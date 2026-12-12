@@ -13,6 +13,10 @@ import {
   setCurrentLangState,
   applyDomTranslations
 } from './i18n.js';
+import {
+  initAttendanceModule,
+  refreshAttendanceLanguage
+} from './attendance.js';
 
 const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzwTmC2wL_QmHgayuxnpSU0aJnw40hDDgOskJB2mhTTVRAcqO9EPx6bAeKNEXiuHcQb/exec';
 
@@ -59,6 +63,9 @@ const els = {
   toolsAttendanceLink: document.getElementById('tools-attendance-link'),
   toolsAttendanceView: document.getElementById('tools-attendance-view'),
   toolsAttendanceBackBtn: document.getElementById('tools-attendance-back-btn'),
+  toolsTrainingLink: document.getElementById('tools-training-link'),
+  toolsTrainingView: document.getElementById('tools-training-view'),
+  toolsTrainingBackBtn: document.getElementById('tools-training-back-btn'),
   toolsFaqLink: document.getElementById('tools-faq-link'),
   toolsFaqView: document.getElementById('tools-faq-view'),
   toolsFaqBackBtn: document.getElementById('tools-faq-back-btn'),
@@ -219,6 +226,13 @@ function init() {
   initAndroidAppEnvironment();
   initClockAutocomplete();
   initIdCardTool();
+  initAttendanceModule({
+    state,
+    callAppsScript,
+    get isAndroidApp() {
+      return appEnvState.isApp || detectAndroidAppContext().isApp;
+    }
+  });
   state.sheetSyncPromise = loadSheetReferenceData();
 }
 
@@ -588,6 +602,22 @@ function initToolsMenu() {
 
   if (els.toolsAttendanceBackBtn) {
     els.toolsAttendanceBackBtn.addEventListener('click', (event) => {
+      event.preventDefault();
+      navigateToHash('#tools');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  if (els.toolsTrainingLink) {
+    els.toolsTrainingLink.addEventListener('click', (event) => {
+      event.preventDefault();
+      navigateToHash('#tools-training');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  if (els.toolsTrainingBackBtn) {
+    els.toolsTrainingBackBtn.addEventListener('click', (event) => {
       event.preventDefault();
       navigateToHash('#tools');
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -2512,6 +2542,7 @@ function applyLanguage(lang) {
   });
 
   renderAndroidAppUpdateUI();
+  refreshAttendanceLanguage();
 
   if (state.portalStage === 'preview' && state.currentRecord) {
     const lookupPayload = state.lastLookupData || {
@@ -2661,6 +2692,7 @@ function canGoBackInPortal() {
     hash === '#tools-download' ||
     hash === '#tools-id-card' ||
     hash === '#tools-attendance' ||
+    hash === '#tools-training' ||
     hash === '#tools-faq' ||
     hash === '#tools-privacy'
   ) {
@@ -2702,6 +2734,7 @@ function handleNavBack() {
   if (
     hash === '#tools-download' ||
     hash === '#tools-attendance' ||
+    hash === '#tools-training' ||
     hash === '#tools-faq' ||
     hash === '#tools-privacy'
   ) {
@@ -2764,6 +2797,7 @@ function syncMobileBottomNav(hash) {
     normalized === '#tools-id-card' ||
     normalized === '#tools-download' ||
     normalized === '#tools-attendance' ||
+    normalized === '#tools-training' ||
     normalized === '#tools-faq' ||
     normalized === '#tools-privacy';
 
@@ -2869,6 +2903,7 @@ function syncToolsRoute() {
     hash === '#tools-download' ||
     hash === '#tools-id-card' ||
     hash === '#tools-attendance' ||
+    hash === '#tools-training' ||
     hash === '#tools-faq' ||
     hash === '#tools-privacy';
 
@@ -2885,6 +2920,7 @@ function syncToolsRoute() {
     hideElement(els.toolsMenuView);
     hideElement(els.toolsDownloadView);
     hideElement(els.toolsAttendanceView);
+    hideElement(els.toolsTrainingView);
     hideElement(els.toolsIdCardView);
     hideElement(els.toolsFaqView);
     hideElement(els.toolsPrivacyView);
@@ -2893,6 +2929,8 @@ function syncToolsRoute() {
       showElement(els.toolsDownloadView);
     } else if (hash === '#tools-attendance') {
       showElement(els.toolsAttendanceView);
+    } else if (hash === '#tools-training') {
+      showElement(els.toolsTrainingView);
     } else if (hash === '#tools-id-card') {
       showElement(els.toolsIdCardView);
     } else if (hash === '#tools-faq') {

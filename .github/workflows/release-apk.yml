@@ -92,9 +92,29 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
-            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            if [ -z "$ANDROID_KEYSTORE_PASSWORD" ] || [ -z "$ANDROID_KEY_ALIAS" ] || [ -z "$ANDROID_KEY_PASSWORD" ]; then
+              echo "::error::ANDROID_KEYSTORE_BASE64 is set, but ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, or ANDROID_KEY_PASSWORD is missing."
+              exit 1
+            fi
+            echo "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > "$RUNNER_TEMP/release.keystore"
+            if [ ! -s "$RUNNER_TEMP/release.keystore" ]; then
+              echo "::error::Decoded release keystore is empty. Check the ANDROID_KEYSTORE_BASE64 GitHub Secret."
+              exit 1
+            fi
+            keytool -list -keystore "$RUNNER_TEMP/release.keystore" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" > /dev/null
             echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+            echo "SIGNING_MODE=persistent-release" >> "$GITHUB_ENV"
+          else
+            echo "::warning::ANDROID_KEYSTORE_BASE64 secret is not set. Using cached debug keystore fallback (expires after 7 days of inactivity) until a persistent keystore is configured in GitHub Secrets."
+            echo "SIGNING_MODE=cached-debug-fallback" >> "$GITHUB_ENV"
           fi
+
+      - name: Reuse fallback debug keystore when release secrets are not set
+        if: env.SIGNING_MODE == 'cached-debug-fallback'
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: android-debug-keystore-v1
 
       - name: Build Android WebView Release APK
         working-directory: android-webview
@@ -108,6 +128,10 @@ jobs:
         shell: bash
         run: |
           cp android-webview/app/build/outputs/apk/release/app-release.apk app-release.apk
+          APKSIGNER="$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -name apksigner -type f 2>/dev/null | sort -V | tail -n 1)"
+          if [ -n "$APKSIGNER" ]; then
+            "$APKSIGNER" verify --print-certs app-release.apk
+          fi
           UPDATED_AT="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
           cat > app-version.json <<EOF
           {
@@ -135,6 +159,9 @@ jobs:
           body: |
             Android WebView APK for G4S Cumilla Branch Provident Fund Inclusion & ID Card Portal.
             Version: v${{ steps.appver.outputs.version_name }} (Build ${{ steps.appver.outputs.version_code }})
+            Signing mode: ${{ env.SIGNING_MODE }}
+
+            If Android shows "package conflicts with an existing package" when installing, uninstall the older G4SCumilla app once and install this APK.
           make_latest: true
           files: |
             app-release.apk

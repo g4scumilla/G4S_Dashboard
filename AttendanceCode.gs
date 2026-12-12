@@ -1,0 +1,655 @@
+/**
+ * G4S Cumilla Branch — Patrol Officers Attendance & Operations
+ * Google Apps Script Backend (AttendanceCode.gs)
+ *
+ * Zero Firebase / 100% Free Google Sheet + Apps Script Web App.
+ *
+ * SETUP:
+ * 1. Create or open a Google Sheet for Patrol Officers Attendance.
+ * 2. Open Extensions -> Apps Script, paste this entire file, and save.
+ * 3. Deploy -> New deployment -> Web app:
+ *    - Execute as: Me
+ *    - Who has access: Anyone
+ * 4. Copy the Web App URL (ending in /exec) and paste it in the Portal under
+ *    Tools -> Patrol & Attendance -> Settings -> Google Sheet Link.
+ *
+ * Auto-managed tabs created on first run:
+ * - "Personnel"  (Officers roster)
+ * - "Attendance" (Daily Check-In / Check-Out logs with duplicate-day protection)
+ * - "Patrols"    (Patrol activity & incident/perimeter reports)
+ * - "Settings"   (Branch operational parameters)
+ */
+
+const ATT_CONFIG = {
+  TIMEZONE: 'Asia/Dhaka',
+  SHEETS: {
+    PERSONNEL: 'Personnel',
+    ATTENDANCE: 'Attendance',
+    PATROLS: 'Patrols',
+    SETTINGS: 'Settings'
+  }
+};
+
+function doGet(e) {
+  try {
+    const params = (e && e.parameter) ? e.parameter : {};
+    const action = String(params.action || 'health').trim().toLowerCase();
+
+    if (action === 'health') {
+      const ss = SpreadsheetApp.getActiveSpreadsheet();
+      return attJsonResponse_({
+        ok: true,
+        service: 'G4S Cumilla Patrol Officers Attendance API',
+        status: 'ready',
+        spreadsheetName: ss ? ss.getName() : 'Active Spreadsheet',
+        serverTime: Utilities.formatDate(new Date(), ATT_CONFIG.TIMEZONE, 'dd-MMM-yyyy, hh:mm:ss a')
+      });
+    }
+
+    if (action === 'sync') {
+      return attJsonResponse_(handleSync_());
+    }
+
+    return attJsonResponse_({
+      ok: false,
+      code: 'UNKNOWN_ACTION',
+      message: 'Unsupported action.'
+    });
+  } catch (err) {
+    return attJsonResponse_({
+      ok: false,
+      code: 'SERVER_ERROR',
+      message: 'Server error: ' + err.message
+    });
+  }
+}
+
+function doPost(e) {
+  try {
+    const payload = parseAttBody_(e);
+    const action = String(payload.action || '').trim().toLowerCase();
+
+    if (action === 'sync') {
+      return attJsonResponse_(handleSync_());
+    }
+    if (action === 'checkin') {
+      return attJsonResponse_(handleCheckIn_(payload));
+    }
+    if (action === 'checkout') {
+      return attJsonResponse_(handleCheckOut_(payload));
+    }
+    if (action === 'createpatrol') {
+      return attJsonResponse_(handleCreatePatrol_(payload));
+    }
+    if (action === 'completepatrol') {
+      return attJsonResponse_(handleCompletePatrol_(payload));
+    }
+    if (action === 'savepersonnel') {
+      return attJsonResponse_(handleSavePersonnel_(payload));
+    }
+    if (action === 'togglepersonnel') {
+      return attJsonResponse_(handleTogglePersonnel_(payload));
+    }
+    if (action === 'savesettings') {
+      return attJsonResponse_(handleSaveSettings_(payload));
+    }
+
+    return attJsonResponse_({
+      ok: false,
+      code: 'UNKNOWN_ACTION',
+      message: 'Unsupported action requested.'
+    });
+  } catch (err) {
+    return attJsonResponse_({
+      ok: false,
+      code: 'SERVER_ERROR',
+      message: 'Server error: ' + err.message
+    });
+  }
+}
+
+function getOrCreateSheets_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (!ss) {
+    throw new Error('No bound Google Spreadsheet found. Open Apps Script from inside your Google Sheet (Extensions -> Apps Script).');
+  }
+
+  const personnel = ensureTab_(ss, ATT_CONFIG.SHEETS.PERSONNEL, [
+    'ID', 'Personnel Code', 'Full Name', 'Designation', 'Branch / Unit',
+    'Duty Post', 'Phone', 'Active Status', 'Notes', 'Created At', 'Updated At'
+  ]);
+
+  const attendance = ensureTab_(ss, ATT_CONFIG.SHEETS.ATTENDANCE, [
+    'ID', 'Personnel ID', 'Personnel Code', 'Officer Name', 'Duty Post',
+    'Date Key', 'Month Key', 'Status', 'Check-In Time', 'Check-Out Time',
+    'Check-In Note', 'Check-Out Note', 'Created At', 'Updated At'
+  ]);
+
+  const patrols = ensureTab_(ss, ATT_CONFIG.SHEETS.PATROLS, [
+    'ID', 'Personnel ID', 'Personnel Code', 'Officer Name', 'Duty Post',
+    'Route / Zone', 'Patrol Type', 'Status', 'Summary', 'Date Key',
+    'Month Key', 'Created At', 'Updated At'
+  ]);
+
+  const settings = ensureTab_(ss, ATT_CONFIG.SHEETS.SETTINGS, [
+    'Key', 'Value', 'Updated At'
+  ]);
+
+  return { ss, personnel, attendance, patrols, settings };
+}
+
+function ensureTab_(ss, name, headers) {
+  let sheet = ss.getSheetByName(name);
+  if (!sheet) {
+    sheet = ss.insertSheet(name);
+    sheet.appendRow(headers);
+    sheet.getRange(1, 1, 1, headers.length).setFontWeight('bold');
+    sheet.setFrozenRows(1);
+  } else if (sheet.getLastRow() === 0) {
+    sheet.appendRow(headers);
+    sheet.getRange(1, 1, 1, headers.length).setFontWeight('bold');
+    sheet.setFrozenRows(1);
+  }
+  return sheet;
+}
+
+function handleSync_() {
+  const tabs = getOrCreateSheets_();
+  const personnel = readRowsAsObjects_(tabs.personnel, function (r) {
+    return {
+      id: r[0],
+      personnelCode: r[1],
+      fullName: r[2],
+      designation: r[3],
+      branchUnit: r[4],
+      dutyPost: r[5],
+      phone: r[6] || '',
+      activeStatus: r[7] || 'ACTIVE',
+      notes: r[8] || '',
+      createdAt: r[9] || '',
+      updatedAt: r[10] || ''
+    };
+  });
+
+  const attendance = readRowsAsObjects_(tabs.attendance, function (r) {
+    return {
+      id: r[0],
+      personnelId: r[1],
+      personnelCode: r[2],
+      personnelName: r[3],
+      dutyPost: r[4],
+      dateKey: r[5],
+      monthKey: r[6],
+      status: r[7] || 'CHECKED_IN',
+      checkInTime: r[8] || '',
+      checkOutTime: r[9] || '',
+      checkInNote: r[10] || '',
+      checkOutNote: r[11] || '',
+      createdAt: r[12] || '',
+      updatedAt: r[13] || ''
+    };
+  }).reverse();
+
+  const patrols = readRowsAsObjects_(tabs.patrols, function (r) {
+    return {
+      id: r[0],
+      personnelId: r[1],
+      personnelCode: r[2],
+      personnelName: r[3],
+      dutyPost: r[4],
+      routeTitle: r[5],
+      patrolType: r[6] || 'ROUTINE',
+      status: r[7] || 'IN_PROGRESS',
+      summary: r[8] || '',
+      dateKey: r[9] || '',
+      monthKey: r[10] || '',
+      createdAt: r[11] || '',
+      updatedAt: r[12] || ''
+    };
+  }).reverse();
+
+  const settings = readSettingsObject_(tabs.settings);
+
+  return {
+    ok: true,
+    personnel: personnel,
+    attendance: attendance,
+    patrols: patrols,
+    settings: settings,
+    syncedAt: new Date().toISOString()
+  };
+}
+
+function handleCheckIn_(payload) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const tabs = getOrCreateSheets_();
+    const code = cleanStr_(payload.personnelCode, 32);
+    const name = cleanStr_(payload.personnelName, 100);
+    const post = cleanStr_(payload.dutyPost, 100);
+    const note = cleanStr_(payload.note, 300);
+    const personnelId = cleanStr_(payload.personnelId, 64) || sanitizeKey_(code);
+
+    if (code.length < 2 || name.length < 2 || post.length < 2) {
+      return { ok: false, code: 'INVALID_INPUT', message: 'Officer Code, Name, and Duty Post are required.' };
+    }
+
+    const now = new Date();
+    const dateKey = cleanStr_(payload.dateKey, 16) || Utilities.formatDate(now, ATT_CONFIG.TIMEZONE, 'yyyy-MM-dd');
+    const monthKey = dateKey.slice(0, 7);
+    const timeLabel = Utilities.formatDate(now, ATT_CONFIG.TIMEZONE, 'hh:mm a');
+    const nowIso = now.toISOString();
+
+    const rows = tabs.attendance.getLastRow() > 1
+      ? tabs.attendance.getRange(2, 1, tabs.attendance.getLastRow() - 1, 14).getDisplayValues()
+      : [];
+
+    for (let i = 0; i < rows.length; i++) {
+      const existingCode = String(rows[i][2] || '').trim().toLowerCase();
+      const existingDate = String(rows[i][5] || '').trim();
+      if (existingCode === code.toLowerCase() && existingDate === dateKey) {
+        return {
+          ok: false,
+          code: 'DUPLICATE_DAY',
+          message: 'Attendance already recorded for ' + code + ' on ' + dateKey + '.'
+        };
+      }
+    }
+
+    const id = 'ATT_' + sanitizeKey_(code) + '_' + dateKey.replace(/-/g, '');
+    tabs.attendance.appendRow([
+      id, personnelId, code, name, post, dateKey, monthKey,
+      'CHECKED_IN', timeLabel, '', note, '', nowIso, nowIso
+    ]);
+    const newRow = tabs.attendance.getLastRow();
+    tabs.attendance.getRange(newRow, 3).setNumberFormat('@').setValue(code);
+    SpreadsheetApp.flush();
+
+    return {
+      ok: true,
+      record: {
+        id: id,
+        personnelId: personnelId,
+        personnelCode: code,
+        personnelName: name,
+        dutyPost: post,
+        dateKey: dateKey,
+        monthKey: monthKey,
+        status: 'CHECKED_IN',
+        checkInTime: timeLabel,
+        checkOutTime: '',
+        checkInNote: note,
+        checkOutNote: '',
+        createdAt: nowIso,
+        updatedAt: nowIso
+      }
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function handleCheckOut_(payload) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const tabs = getOrCreateSheets_();
+    const attendanceId = cleanStr_(payload.attendanceId, 80);
+    const note = cleanStr_(payload.note, 300);
+    if (!attendanceId) {
+      return { ok: false, code: 'INVALID_INPUT', message: 'Attendance ID is required.' };
+    }
+
+    const lastRow = tabs.attendance.getLastRow();
+    if (lastRow < 2) {
+      return { ok: false, code: 'NOT_FOUND', message: 'Attendance record not found.' };
+    }
+
+    const ids = tabs.attendance.getRange(2, 1, lastRow - 1, 1).getDisplayValues();
+    let targetRow = -1;
+    for (let i = 0; i < ids.length; i++) {
+      if (String(ids[i][0] || '').trim() === attendanceId) {
+        targetRow = i + 2;
+        break;
+      }
+    }
+    if (targetRow === -1) {
+      return { ok: false, code: 'NOT_FOUND', message: 'Attendance record not found.' };
+    }
+
+    const now = new Date();
+    const timeLabel = Utilities.formatDate(now, ATT_CONFIG.TIMEZONE, 'hh:mm a');
+    const nowIso = now.toISOString();
+
+    tabs.attendance.getRange(targetRow, 8).setValue('CHECKED_OUT');
+    tabs.attendance.getRange(targetRow, 10).setValue(timeLabel);
+    if (note) {
+      tabs.attendance.getRange(targetRow, 12).setValue(note);
+    }
+    tabs.attendance.getRange(targetRow, 14).setValue(nowIso);
+    SpreadsheetApp.flush();
+
+    return { ok: true, id: attendanceId, checkOutTime: timeLabel, updatedAt: nowIso };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function handleCreatePatrol_(payload) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const tabs = getOrCreateSheets_();
+    const code = cleanStr_(payload.personnelCode, 32);
+    const name = cleanStr_(payload.personnelName, 100);
+    const post = cleanStr_(payload.dutyPost, 100);
+    const routeTitle = cleanStr_(payload.routeTitle, 140);
+    const patrolType = ['ROUTINE', 'PERIMETER', 'INCIDENT'].indexOf(String(payload.patrolType || '').toUpperCase()) !== -1
+      ? String(payload.patrolType).toUpperCase()
+      : 'ROUTINE';
+    const markCompleted = Boolean(payload.markCompleted);
+    const status = markCompleted ? 'COMPLETED' : 'IN_PROGRESS';
+    const summary = cleanStr_(payload.summary, 500);
+    const personnelId = cleanStr_(payload.personnelId, 64) || sanitizeKey_(code);
+
+    if (code.length < 2 || routeTitle.length < 2) {
+      return { ok: false, code: 'INVALID_INPUT', message: 'Officer Code and Patrol Route / Zone are required.' };
+    }
+
+    const now = new Date();
+    const dateKey = Utilities.formatDate(now, ATT_CONFIG.TIMEZONE, 'yyyy-MM-dd');
+    const monthKey = dateKey.slice(0, 7);
+    const nowIso = now.toISOString();
+    const id = 'PAT_' + Utilities.formatDate(now, ATT_CONFIG.TIMEZONE, 'yyyyMMddHHmmss') + '_' + Utilities.getUuid().slice(0, 4).toUpperCase();
+
+    tabs.patrols.appendRow([
+      id, personnelId, code, name, post, routeTitle, patrolType,
+      status, summary, dateKey, monthKey, nowIso, nowIso
+    ]);
+    const newRow = tabs.patrols.getLastRow();
+    tabs.patrols.getRange(newRow, 3).setNumberFormat('@').setValue(code);
+    SpreadsheetApp.flush();
+
+    return {
+      ok: true,
+      record: {
+        id: id,
+        personnelId: personnelId,
+        personnelCode: code,
+        personnelName: name,
+        dutyPost: post,
+        routeTitle: routeTitle,
+        patrolType: patrolType,
+        status: status,
+        summary: summary,
+        dateKey: dateKey,
+        monthKey: monthKey,
+        createdAt: nowIso,
+        updatedAt: nowIso
+      }
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function handleCompletePatrol_(payload) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const tabs = getOrCreateSheets_();
+    const patrolId = cleanStr_(payload.patrolId, 80);
+    const summary = cleanStr_(payload.summary, 500);
+    if (!patrolId) {
+      return { ok: false, code: 'INVALID_INPUT', message: 'Patrol ID is required.' };
+    }
+
+    const lastRow = tabs.patrols.getLastRow();
+    if (lastRow < 2) {
+      return { ok: false, code: 'NOT_FOUND', message: 'Patrol record not found.' };
+    }
+
+    const ids = tabs.patrols.getRange(2, 1, lastRow - 1, 1).getDisplayValues();
+    let targetRow = -1;
+    for (let i = 0; i < ids.length; i++) {
+      if (String(ids[i][0] || '').trim() === patrolId) {
+        targetRow = i + 2;
+        break;
+      }
+    }
+    if (targetRow === -1) {
+      return { ok: false, code: 'NOT_FOUND', message: 'Patrol record not found.' };
+    }
+
+    const nowIso = new Date().toISOString();
+    tabs.patrols.getRange(targetRow, 8).setValue('COMPLETED');
+    if (summary) {
+      tabs.patrols.getRange(targetRow, 9).setValue(summary);
+    }
+    tabs.patrols.getRange(targetRow, 13).setValue(nowIso);
+    SpreadsheetApp.flush();
+
+    return { ok: true, id: patrolId, updatedAt: nowIso };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function handleSavePersonnel_(payload) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const tabs = getOrCreateSheets_();
+    const existingId = cleanStr_(payload.id, 64);
+    const code = cleanStr_(payload.personnelCode, 32);
+    const fullName = cleanStr_(payload.fullName, 100);
+    const designation = cleanStr_(payload.designation, 80) || 'Patrol Officer';
+    const branchUnit = cleanStr_(payload.branchUnit, 80) || 'Cumilla Branch';
+    const dutyPost = cleanStr_(payload.dutyPost, 100);
+    const phone = cleanStr_(payload.phone, 24);
+    const activeStatus = String(payload.activeStatus || 'ACTIVE').toUpperCase() === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE';
+    const notes = cleanStr_(payload.notes, 500);
+
+    if (code.length < 2 || fullName.length < 2 || dutyPost.length < 2) {
+      return { ok: false, code: 'INVALID_INPUT', message: 'Personnel ID, Full Name, and Duty Post are required.' };
+    }
+
+    const nowIso = new Date().toISOString();
+    const id = existingId || sanitizeKey_(code);
+    const lastRow = tabs.personnel.getLastRow();
+    let targetRow = -1;
+
+    if (lastRow >= 2) {
+      const ids = tabs.personnel.getRange(2, 1, lastRow - 1, 2).getDisplayValues();
+      for (let i = 0; i < ids.length; i++) {
+        if (String(ids[i][0] || '').trim() === id || String(ids[i][1] || '').trim().toLowerCase() === code.toLowerCase()) {
+          targetRow = i + 2;
+          break;
+        }
+      }
+    }
+
+    if (targetRow === -1) {
+      tabs.personnel.appendRow([
+        id, code, fullName, designation, branchUnit, dutyPost,
+        phone, activeStatus, notes, nowIso, nowIso
+      ]);
+      const newRow = tabs.personnel.getLastRow();
+      tabs.personnel.getRange(newRow, 2).setNumberFormat('@').setValue(code);
+      if (phone) tabs.personnel.getRange(newRow, 7).setNumberFormat('@').setValue(phone);
+    } else {
+      tabs.personnel.getRange(targetRow, 2).setNumberFormat('@').setValue(code);
+      tabs.personnel.getRange(targetRow, 3).setValue(fullName);
+      tabs.personnel.getRange(targetRow, 4).setValue(designation);
+      tabs.personnel.getRange(targetRow, 5).setValue(branchUnit);
+      tabs.personnel.getRange(targetRow, 6).setValue(dutyPost);
+      tabs.personnel.getRange(targetRow, 7).setNumberFormat('@').setValue(phone);
+      tabs.personnel.getRange(targetRow, 8).setValue(activeStatus);
+      tabs.personnel.getRange(targetRow, 9).setValue(notes);
+      tabs.personnel.getRange(targetRow, 11).setValue(nowIso);
+    }
+    SpreadsheetApp.flush();
+
+    return {
+      ok: true,
+      record: {
+        id: id,
+        personnelCode: code,
+        fullName: fullName,
+        designation: designation,
+        branchUnit: branchUnit,
+        dutyPost: dutyPost,
+        phone: phone,
+        activeStatus: activeStatus,
+        notes: notes,
+        updatedAt: nowIso
+      }
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function handleTogglePersonnel_(payload) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const tabs = getOrCreateSheets_();
+    const id = cleanStr_(payload.personnelId, 64);
+    if (!id) {
+      return { ok: false, code: 'INVALID_INPUT', message: 'Personnel ID is required.' };
+    }
+
+    const lastRow = tabs.personnel.getLastRow();
+    if (lastRow < 2) {
+      return { ok: false, code: 'NOT_FOUND', message: 'Personnel record not found.' };
+    }
+
+    const rows = tabs.personnel.getRange(2, 1, lastRow - 1, 8).getDisplayValues();
+    let targetRow = -1;
+    let currentStatus = 'ACTIVE';
+    for (let i = 0; i < rows.length; i++) {
+      if (String(rows[i][0] || '').trim() === id) {
+        targetRow = i + 2;
+        currentStatus = String(rows[i][7] || 'ACTIVE').trim().toUpperCase();
+        break;
+      }
+    }
+    if (targetRow === -1) {
+      return { ok: false, code: 'NOT_FOUND', message: 'Personnel record not found.' };
+    }
+
+    const nextStatus = currentStatus === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
+    const nowIso = new Date().toISOString();
+    tabs.personnel.getRange(targetRow, 8).setValue(nextStatus);
+    tabs.personnel.getRange(targetRow, 11).setValue(nowIso);
+    SpreadsheetApp.flush();
+
+    return { ok: true, id: id, activeStatus: nextStatus, updatedAt: nowIso };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function handleSaveSettings_(payload) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const tabs = getOrCreateSheets_();
+    const orgName = cleanStr_(payload.organizationName, 100) || 'G4S Cumilla Patrol Operations';
+    const shiftHours = clampNum_(payload.shiftDurationHours, 1, 24, 8);
+    const patrolMins = clampNum_(payload.patrolIntervalMinutes, 5, 480, 60);
+    const retentionDays = clampNum_(payload.archiveRetentionDays, 7, 3650, 90);
+    const nowIso = new Date().toISOString();
+
+    const entries = [
+      ['organizationName', orgName, nowIso],
+      ['shiftDurationHours', String(shiftHours), nowIso],
+      ['patrolIntervalMinutes', String(patrolMins), nowIso],
+      ['archiveRetentionDays', String(retentionDays), nowIso]
+    ];
+
+    if (tabs.settings.getLastRow() > 1) {
+      tabs.settings.getRange(2, 1, tabs.settings.getLastRow() - 1, 3).clearContent();
+    }
+    tabs.settings.getRange(2, 1, entries.length, 3).setValues(entries);
+    SpreadsheetApp.flush();
+
+    return {
+      ok: true,
+      settings: {
+        organizationName: orgName,
+        shiftDurationHours: shiftHours,
+        patrolIntervalMinutes: patrolMins,
+        archiveRetentionDays: retentionDays
+      }
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function readRowsAsObjects_(sheet, mapper) {
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return [];
+  const lastCol = sheet.getLastColumn();
+  const rows = sheet.getRange(2, 1, lastRow - 1, lastCol).getDisplayValues();
+  const list = [];
+  for (let i = 0; i < rows.length; i++) {
+    if (String(rows[i][0] || '').trim()) {
+      list.push(mapper(rows[i]));
+    }
+  }
+  return list;
+}
+
+function readSettingsObject_(sheet) {
+  const defaults = {
+    organizationName: 'G4S Cumilla Patrol Operations',
+    shiftDurationHours: 8,
+    patrolIntervalMinutes: 60,
+    archiveRetentionDays: 90
+  };
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return defaults;
+  const rows = sheet.getRange(2, 1, lastRow - 1, 2).getDisplayValues();
+  for (let i = 0; i < rows.length; i++) {
+    const k = String(rows[i][0] || '').trim();
+    const v = String(rows[i][1] || '').trim();
+    if (k === 'organizationName' && v) defaults.organizationName = v;
+    if (k === 'shiftDurationHours' && v) defaults.shiftDurationHours = clampNum_(v, 1, 24, 8);
+    if (k === 'patrolIntervalMinutes' && v) defaults.patrolIntervalMinutes = clampNum_(v, 5, 480, 60);
+    if (k === 'archiveRetentionDays' && v) defaults.archiveRetentionDays = clampNum_(v, 7, 3650, 90);
+  }
+  return defaults;
+}
+
+function cleanStr_(val, maxLen) {
+  return String(val === null || val === undefined ? '' : val).trim().slice(0, maxLen || 200);
+}
+
+function sanitizeKey_(raw) {
+  return String(raw || '').trim().replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 60) || ('REC_' + Date.now());
+}
+
+function clampNum_(val, minVal, maxVal, fallback) {
+  const num = parseInt(val, 10);
+  if (isNaN(num)) return fallback;
+  return Math.max(minVal, Math.min(maxVal, num));
+}
+
+function parseAttBody_(e) {
+  if (!e || !e.postData || !e.postData.contents) return {};
+  try {
+    return JSON.parse(e.postData.contents);
+  } catch (_) {
+    return {};
+  }
+}
+
+function attJsonResponse_(obj) {
+  return ContentService
+    .createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+}
