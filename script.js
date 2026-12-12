@@ -59,6 +59,12 @@ const els = {
   toolsAttendanceLink: document.getElementById('tools-attendance-link'),
   toolsAttendanceView: document.getElementById('tools-attendance-view'),
   toolsAttendanceBackBtn: document.getElementById('tools-attendance-back-btn'),
+  toolsFaqLink: document.getElementById('tools-faq-link'),
+  toolsFaqView: document.getElementById('tools-faq-view'),
+  toolsFaqBackBtn: document.getElementById('tools-faq-back-btn'),
+  toolsPrivacyLink: document.getElementById('tools-privacy-link'),
+  toolsPrivacyView: document.getElementById('tools-privacy-view'),
+  toolsPrivacyBackBtn: document.getElementById('tools-privacy-back-btn'),
   toolsThemeAvatar: document.getElementById('tools-theme-avatar'),
   toolsThemeAvatarSun: document.getElementById('tools-theme-avatar-sun'),
   toolsThemeAvatarMoon: document.getElementById('tools-theme-avatar-moon'),
@@ -80,6 +86,9 @@ const els = {
   idcardChangeClocksBtn: document.getElementById('idcard-change-clocks-btn'),
   idcardResult: document.getElementById('idcard-result'),
   idcardA4Sheet: document.getElementById('idcard-a4-sheet'),
+  idcardPrintBtn: document.getElementById('idcard-print-btn'),
+  idcardPrintSpinner: document.getElementById('idcard-print-spinner'),
+  idcardPrintLabel: document.getElementById('idcard-print-label'),
   idcardShareBtn: document.getElementById('idcard-share-btn'),
   idcardShareSpinner: document.getElementById('idcard-share-spinner'),
   idcardShareLabel: document.getElementById('idcard-share-label'),
@@ -581,6 +590,39 @@ function initToolsMenu() {
     els.toolsAttendanceBackBtn.addEventListener('click', (event) => {
       event.preventDefault();
       navigateToHash('#tools');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  if (els.toolsFaqLink) {
+    els.toolsFaqLink.addEventListener('click', (event) => {
+      event.preventDefault();
+      navigateToHash('#tools-faq');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  if (els.toolsFaqBackBtn) {
+    els.toolsFaqBackBtn.addEventListener('click', (event) => {
+      event.preventDefault();
+      navigateToHash('#tools');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  if (els.toolsPrivacyLink) {
+    els.toolsPrivacyLink.addEventListener('click', (event) => {
+      event.preventDefault();
+      navigateToHash('#tools-privacy');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  if (els.toolsPrivacyBackBtn) {
+    els.toolsPrivacyBackBtn.addEventListener('click', (event) => {
+      event.preventDefault();
+      navigateToHash('#tools');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     });
   }
 }
@@ -1021,6 +1063,9 @@ function setIdCardSharingState(active) {
   if (els.idcardShareBtn) {
     els.idcardShareBtn.disabled = active;
   }
+  if (els.idcardPrintBtn) {
+    els.idcardPrintBtn.disabled = active;
+  }
   if (els.idcardEditAgainBtn) {
     els.idcardEditAgainBtn.disabled = active;
   }
@@ -1032,6 +1077,46 @@ function setIdCardSharingState(active) {
   } else {
     hideElement(els.idcardShareSpinner);
   }
+}
+
+function setIdCardPrintingState(active) {
+  if (els.idcardPrintBtn) {
+    els.idcardPrintBtn.disabled = active;
+  }
+  if (els.idcardShareBtn) {
+    els.idcardShareBtn.disabled = active;
+  }
+  if (els.idcardEditAgainBtn) {
+    els.idcardEditAgainBtn.disabled = active;
+  }
+  if (els.idcardPrintLabel) {
+    els.idcardPrintLabel.textContent = active ? t('idcard.preparingPrint') : t('idcard.printBtn');
+  }
+  if (active) {
+    showElement(els.idcardPrintSpinner);
+  } else {
+    hideElement(els.idcardPrintSpinner);
+  }
+}
+
+function blobToDataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('Could not encode PDF file.'));
+    reader.readAsDataURL(blob);
+  });
+}
+
+function downloadBlobInBrowser(blob, fileName) {
+  const blobUrl = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = blobUrl;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(blobUrl), 8000);
 }
 
 async function generateIdCardPdfFile(p1Fields, p2Fields) {
@@ -1153,19 +1238,21 @@ async function handleShareIdCardPdf(p1Fields, p2Fields) {
           if (shareErr && shareErr.name === 'AbortError') {
             return;
           }
-          // Fall back to direct PDF download if file sharing was rejected by the environment
+          // Fall back to Android bridge or direct PDF download if file sharing was rejected
         }
       }
     }
 
-    const blobUrl = URL.createObjectURL(pdfBlob);
-    const link = document.createElement('a');
-    link.href = blobUrl;
-    link.download = fileName;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
+    if (
+      window.AndroidBlobBridge &&
+      typeof window.AndroidBlobBridge.saveBase64File === 'function'
+    ) {
+      const dataUrl = await blobToDataUrl(pdfBlob);
+      window.AndroidBlobBridge.saveBase64File(dataUrl, fileName, 'application/pdf');
+      return;
+    }
+
+    downloadBlobInBrowser(pdfBlob, fileName);
     showIdCardShareStatus(
       'info',
       t('idcard.pdfShareFallback', { file: fileName })
@@ -1177,6 +1264,68 @@ async function handleShareIdCardPdf(p1Fields, p2Fields) {
     );
   } finally {
     setIdCardSharingState(false);
+  }
+}
+
+async function handlePrintIdCard(p1Fields, p2Fields) {
+  hideElement(els.idcardShareStatus);
+  syncIdCardSlotToSheet('p1', p1Fields);
+  syncIdCardSlotToSheet('p2', p2Fields);
+
+  const c1 = (p1Fields.clock && p1Fields.clock.input ? p1Fields.clock.input.value.trim() : '').replace(
+    /[^A-Za-z0-9_-]/g,
+    ''
+  );
+  const c2 = (p2Fields.clock && p2Fields.clock.input ? p2Fields.clock.input.value.trim() : '').replace(
+    /[^A-Za-z0-9_-]/g,
+    ''
+  );
+  const suffix = [c1, c2].filter(Boolean).join('_');
+  const jobName = suffix ? 'G4S_ID_Card_' + suffix : 'G4S_ID_Card_Form';
+
+  if (window.AndroidAppBridge && typeof window.AndroidAppBridge.printPage === 'function') {
+    try {
+      window.AndroidAppBridge.printPage(jobName);
+      return;
+    } catch (_) {
+      // Fall through to PDF print fallback below
+    }
+  }
+
+  const runningOlderAndroidApp = Boolean(
+    (typeof appEnvState !== 'undefined' && appEnvState.isApp) ||
+      (typeof detectAndroidAppContext === 'function' && detectAndroidAppContext().isApp)
+  );
+
+  if (!runningOlderAndroidApp && typeof window.print === 'function') {
+    try {
+      window.print();
+      return;
+    } catch (_) {
+      // Fall through to printable PDF fallback below
+    }
+  }
+
+  setIdCardPrintingState(true);
+  try {
+    const { pdfBlob, fileName } = await generateIdCardPdfFile(p1Fields, p2Fields);
+    if (
+      window.AndroidBlobBridge &&
+      typeof window.AndroidBlobBridge.saveBase64File === 'function'
+    ) {
+      const dataUrl = await blobToDataUrl(pdfBlob);
+      window.AndroidBlobBridge.saveBase64File(dataUrl, fileName, 'application/pdf');
+      return;
+    }
+    downloadBlobInBrowser(pdfBlob, fileName);
+    showIdCardShareStatus('info', t('idcard.printPdfFallback', { file: fileName }));
+  } catch (err) {
+    showIdCardShareStatus(
+      'error',
+      (err && err.message) || t('idcard.printErr')
+    );
+  } finally {
+    setIdCardPrintingState(false);
   }
 }
 
@@ -1454,7 +1603,7 @@ async function handleNidScanFiles(slot, fileList, fields) {
       nameFilled = true;
     }
     if (resultData.nid && fields.nid && fields.nid.input) {
-      const nidDigits = toBanglaDigits(resultData.nid).replace(/[^০-৯]/g, '');
+      const nidDigits = toEnglishNumeric(resultData.nid).replace(/[^0-9]/g, '');
       if (nidDigits.length >= 10) {
         fields.nid.input.value = nidDigits;
         filledLabels.push(t('idcard.fieldNid'));
@@ -1597,6 +1746,7 @@ async function handleNidScanFiles(slot, fileList, fields) {
 }
 
 const phonePickerTimers = { p1: null, p2: null };
+const contactSlotFieldsMap = { p1: null, p2: null };
 
 function setPhoneContactPicker(slot, mode, message, choices, fields) {
   const box = document.getElementById('idcard-phone-contact-picker-' + slot);
@@ -1653,22 +1803,202 @@ function setPhoneContactPicker(slot, mode, message, choices, fields) {
   }
 }
 
+function applyPickedContactData(slot, fields, contactName, rawNumbers) {
+  const seen = new Set();
+  const uniqueNumbers = [];
+  (Array.isArray(rawNumbers) ? rawNumbers : []).forEach((entry) => {
+    const normalized = normalizeBangladeshiPhone(entry);
+    if (normalized && !seen.has(normalized)) {
+      seen.add(normalized);
+      uniqueNumbers.push(normalized);
+    }
+  });
+
+  if (uniqueNumbers.length === 0) {
+    setPhoneContactPicker(slot, 'info', t('contact.noNumber'), null, fields);
+    return false;
+  }
+
+  if (uniqueNumbers.length === 1) {
+    if (fields && fields.phone && fields.phone.input) {
+      fields.phone.input.value = uniqueNumbers[0];
+      syncIdCardSlotToSheet(slot, fields);
+    }
+    const label = contactName
+      ? contactName + ': ' + uniqueNumbers[0]
+      : t('contact.added', { num: uniqueNumbers[0] });
+    setPhoneContactPicker(slot, 'success', label, null, fields);
+    return true;
+  }
+
+  const promptText = contactName
+    ? t('contact.chooseTitleNamed', { name: contactName })
+    : t('contact.chooseTitle');
+  setPhoneContactPicker(slot, 'info', promptText, uniqueNumbers, fields);
+  return true;
+}
+
+function parseVCardContact(vcfText) {
+  const unfolded = String(vcfText || '')
+    .replace(/\r\n[ \t]/g, '')
+    .replace(/\n[ \t]/g, '')
+    .replace(/\r\n/g, '\n');
+
+  let name = '';
+  const numbers = [];
+
+  unfolded.split('\n').forEach((line) => {
+    const colonIdx = line.indexOf(':');
+    if (colonIdx <= 0) return;
+    const keyPart = line.slice(0, colonIdx).toUpperCase();
+    let valPart = line.slice(colonIdx + 1).trim();
+    if (!valPart) return;
+
+    if (keyPart.includes('ENCODING=QUOTED-PRINTABLE')) {
+      valPart = valPart.replace(/=([0-9A-F]{2})/gi, (_, hex) =>
+        String.fromCharCode(parseInt(hex, 16))
+      );
+      try {
+        valPart = decodeURIComponent(escape(valPart));
+      } catch (_) {
+        // Keep raw decoded string
+      }
+    }
+
+    const baseKey = keyPart.split(';')[0];
+    if (baseKey === 'FN' && !name) {
+      name = valPart.replace(/\\([,;:\\])/g, '$1').trim();
+    } else if (baseKey === 'N' && !name) {
+      const parts = valPart.split(';').map((p) => p.trim()).filter(Boolean);
+      if (parts.length) name = parts.reverse().join(' ');
+    } else if (baseKey === 'TEL') {
+      const cleaned = valPart.replace(/^tel:/i, '').trim();
+      if (cleaned) numbers.push(cleaned);
+    }
+  });
+
+  return { name, numbers };
+}
+
+function showCrossBrowserContactHelper(slot, fields, customMessage) {
+  const box = document.getElementById('idcard-phone-contact-picker-' + slot);
+  if (!box) return;
+
+  if (phonePickerTimers[slot]) {
+    clearTimeout(phonePickerTimers[slot]);
+    phonePickerTimers[slot] = null;
+  }
+
+  box.textContent = '';
+  box.classList.remove('is-success', 'hidden');
+  box.classList.add('is-info');
+
+  const titleEl = document.createElement('div');
+  titleEl.className = 'idcard-phone-contact-title';
+  titleEl.textContent = customMessage || t('contact.helperTitle');
+  box.appendChild(titleEl);
+
+  const actionsEl = document.createElement('div');
+  actionsEl.className = 'idcard-contact-helper-actions';
+
+  const vcfInput = document.getElementById('idcard-contact-vcf-' + slot);
+  if (vcfInput) {
+    const vcfBtn = document.createElement('label');
+    vcfBtn.setAttribute('for', 'idcard-contact-vcf-' + slot);
+    vcfBtn.className = 'idcard-contact-helper-btn is-vcf';
+    vcfBtn.innerHTML =
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">' +
+      '<rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="12" cy="10" r="2.5"/><path d="M8 17c.8-1.8 2.2-2.6 4-2.6s3.2.8 4 2.6"/>' +
+      '</svg><span></span>';
+    vcfBtn.querySelector('span').textContent = t('contact.vcfBtn');
+    actionsEl.appendChild(vcfBtn);
+  }
+
+  const pasteBtn = document.createElement('button');
+  pasteBtn.type = 'button';
+  pasteBtn.className = 'idcard-contact-helper-btn is-paste';
+  pasteBtn.innerHTML =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">' +
+    '<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>' +
+    '</svg><span></span>';
+  pasteBtn.querySelector('span').textContent = t('contact.pasteBtn');
+  pasteBtn.addEventListener('click', async () => {
+    if (!navigator.clipboard || typeof navigator.clipboard.readText !== 'function') {
+      setPhoneContactPicker(slot, 'info', t('contact.pasteDenied'), null, fields);
+      if (fields && fields.phone && fields.phone.input) fields.phone.input.focus();
+      return;
+    }
+    try {
+      const clipText = await navigator.clipboard.readText();
+      const normalized = normalizeBangladeshiPhone(clipText);
+      if (!normalized || normalized.length < 7) {
+        setPhoneContactPicker(slot, 'info', t('contact.pasteEmpty'), null, fields);
+        return;
+      }
+      if (fields && fields.phone && fields.phone.input) {
+        fields.phone.input.value = normalized;
+        syncIdCardSlotToSheet(slot, fields);
+      }
+      setPhoneContactPicker(slot, 'success', t('contact.added', { num: normalized }), null, fields);
+    } catch (_) {
+      setPhoneContactPicker(slot, 'info', t('contact.pasteDenied'), null, fields);
+      if (fields && fields.phone && fields.phone.input) fields.phone.input.focus();
+    }
+  });
+  actionsEl.appendChild(pasteBtn);
+  box.appendChild(actionsEl);
+
+  const hintEl = document.createElement('div');
+  hintEl.className = 'idcard-contact-helper-note';
+  hintEl.textContent = t('contact.hintAutofill');
+  box.appendChild(hintEl);
+}
+
+window.__onAndroidContactPicked = function (slot, payload) {
+  const targetSlot = slot === 'p2' ? 'p2' : 'p1';
+  const fields = contactSlotFieldsMap[targetSlot] || getIdCardSlotElements(targetSlot);
+  if (!payload || payload.cancelled) {
+    setPhoneContactPicker(targetSlot, '', '', null, fields);
+    return;
+  }
+  if (payload.error === 'permission_denied') {
+    const msg =
+      payload.canAskAgain === false
+        ? t('contact.permissionBlocked')
+        : t('contact.permissionDenied');
+    showCrossBrowserContactHelper(targetSlot, fields, msg);
+    return;
+  }
+  if (payload.error) {
+    showCrossBrowserContactHelper(targetSlot, fields, t('contact.unsupported'));
+    return;
+  }
+  applyPickedContactData(
+    targetSlot,
+    fields,
+    payload.name ? String(payload.name).trim() : '',
+    Array.isArray(payload.numbers) ? payload.numbers : []
+  );
+};
+
 async function handlePickPhoneFromContacts(slot, fields) {
+  contactSlotFieldsMap[slot] = fields;
+
+  if (window.AndroidAppBridge && typeof window.AndroidAppBridge.pickContact === 'function') {
+    try {
+      window.AndroidAppBridge.pickContact(slot);
+      return;
+    } catch (_) {
+      // Fall through to browser contact picker or helper
+    }
+  }
+
   const hasContactPicker =
     typeof navigator !== 'undefined' &&
     Boolean(navigator.contacts && typeof navigator.contacts.select === 'function');
 
   if (!hasContactPicker) {
-    setPhoneContactPicker(
-      slot,
-      'info',
-      t('contact.unsupported'),
-      null,
-      fields
-    );
-    if (fields && fields.phone && fields.phone.input) {
-      fields.phone.input.focus();
-    }
+    showCrossBrowserContactHelper(slot, fields);
     return;
   }
 
@@ -1683,47 +2013,15 @@ async function handlePickPhoneFromContacts(slot, fields) {
     const contactName =
       Array.isArray(picked.name) && picked.name[0] ? String(picked.name[0]).trim() : '';
     const rawNumbers = Array.isArray(picked.tel) ? picked.tel : [];
-    const seen = new Set();
-    const uniqueNumbers = [];
-    rawNumbers.forEach((entry) => {
-      const normalized = normalizeBangladeshiPhone(entry);
-      if (normalized && !seen.has(normalized)) {
-        seen.add(normalized);
-        uniqueNumbers.push(normalized);
-      }
-    });
-
-    if (uniqueNumbers.length === 0) {
-      setPhoneContactPicker(
-        slot,
-        'info',
-        t('contact.noNumber'),
-        null,
-        fields
-      );
-      return;
-    }
-
-    if (uniqueNumbers.length === 1) {
-      if (fields && fields.phone && fields.phone.input) {
-        fields.phone.input.value = uniqueNumbers[0];
-        syncIdCardSlotToSheet(slot, fields);
-      }
-      const label = contactName
-        ? contactName + ': ' + uniqueNumbers[0]
-        : t('contact.added', { num: uniqueNumbers[0] });
-      setPhoneContactPicker(slot, 'success', label, null, fields);
-      return;
-    }
-
-    const promptText = contactName
-      ? t('contact.chooseTitleNamed', { name: contactName })
-      : t('contact.chooseTitle');
-    setPhoneContactPicker(slot, 'info', promptText, uniqueNumbers, fields);
+    applyPickedContactData(slot, fields, contactName, rawNumbers);
   } catch (err) {
     const errName = err && err.name ? String(err.name) : '';
     if (errName === 'AbortError') {
       setPhoneContactPicker(slot, '', '', null, fields);
+      return;
+    }
+    if (errName === 'SecurityError' || errName === 'NotAllowedError') {
+      showCrossBrowserContactHelper(slot, fields, t('contact.unsupported'));
       return;
     }
     setPhoneContactPicker(
@@ -1837,24 +2135,73 @@ function initIdCardTool() {
       });
     }
 
-    if (fields.name && fields.name.input) {
-      fields.name.input.addEventListener('input', () => {
-        const val = fields.name.input.value;
-        const cleaned = val.replace(/[A-Za-z]/g, '');
-        if (val !== cleaned) {
-          fields.name.input.value = cleaned;
+    const vcfInput = document.getElementById('idcard-contact-vcf-' + slot);
+    if (vcfInput) {
+      vcfInput.addEventListener('change', async () => {
+        const file = vcfInput.files && vcfInput.files[0];
+        vcfInput.value = '';
+        if (!file) return;
+        try {
+          const text = await file.text();
+          const parsed = parseVCardContact(text);
+          if (!applyPickedContactData(slot, fields, parsed.name, parsed.numbers)) {
+            setPhoneContactPicker(slot, 'info', t('contact.vcfInvalid'), null, fields);
+          }
+        } catch (_) {
+          setPhoneContactPicker(slot, 'info', t('contact.vcfInvalid'), null, fields);
         }
-        syncIdCardSlotToSheet(slot, fields);
       });
     }
 
+    const sanitizeBanglaName = (raw) =>
+      String(raw || '').replace(/[^\u0980-\u09FF\u200C\u200D .,\-'"’“”()।ঃ]/g, '');
+
+    const sanitizeBanglaAddress = (raw) =>
+      toBanglaDigits(String(raw || '')).replace(
+        /[^\u0980-\u09FF\u200C\u200D\s.,\-/:;#()'"’“”।ঃ]/g,
+        ''
+      );
+
+    const applySanitizedValue = (inputEl, sanitizer) => {
+      const prev = inputEl.value;
+      const next = sanitizer(prev);
+      if (prev === next) return;
+      const selStart = typeof inputEl.selectionStart === 'number' ? inputEl.selectionStart : null;
+      inputEl.value = next;
+      if (selStart !== null && typeof inputEl.setSelectionRange === 'function') {
+        const prefixNext = sanitizer(prev.slice(0, selStart));
+        inputEl.setSelectionRange(prefixNext.length, prefixNext.length);
+      }
+    };
+
+    if (fields.name && fields.name.input) {
+      const handleNameSanitize = (event) => {
+        if (event && event.isComposing) return;
+        applySanitizedValue(fields.name.input, sanitizeBanglaName);
+        syncIdCardSlotToSheet(slot, fields);
+      };
+      fields.name.input.addEventListener('input', handleNameSanitize);
+      fields.name.input.addEventListener('compositionend', handleNameSanitize);
+      fields.name.input.addEventListener('blur', handleNameSanitize);
+    }
+
     if (fields.address && fields.address.input) {
-      fields.address.input.addEventListener('input', () => {
+      const handleAddressSanitize = (event) => {
         delete fields.address.input.dataset.aiFilled;
-        const val = fields.address.input.value;
-        const cleaned = val.replace(/[A-Za-z]/g, '');
-        if (val !== cleaned) {
-          fields.address.input.value = cleaned;
+        if (event && event.isComposing) return;
+        applySanitizedValue(fields.address.input, sanitizeBanglaAddress);
+        syncIdCardSlotToSheet(slot, fields);
+      };
+      fields.address.input.addEventListener('input', handleAddressSanitize);
+      fields.address.input.addEventListener('compositionend', handleAddressSanitize);
+      fields.address.input.addEventListener('blur', handleAddressSanitize);
+    }
+
+    if (fields.nid && fields.nid.input) {
+      fields.nid.input.addEventListener('input', () => {
+        const cleaned = toEnglishNumeric(fields.nid.input.value).replace(/[^0-9]/g, '');
+        if (fields.nid.input.value !== cleaned) {
+          fields.nid.input.value = cleaned;
         }
         syncIdCardSlotToSheet(slot, fields);
       });
@@ -2061,6 +2408,12 @@ function initIdCardTool() {
       if (els.idcardReviewPanel) {
         els.idcardReviewPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       }
+    });
+  }
+
+  if (els.idcardPrintBtn) {
+    els.idcardPrintBtn.addEventListener('click', () => {
+      handlePrintIdCard(p1Fields, p2Fields);
     });
   }
 
@@ -2307,7 +2660,9 @@ function canGoBackInPortal() {
     hash === '#tools' ||
     hash === '#tools-download' ||
     hash === '#tools-id-card' ||
-    hash === '#tools-attendance'
+    hash === '#tools-attendance' ||
+    hash === '#tools-faq' ||
+    hash === '#tools-privacy'
   ) {
     return true;
   }
@@ -2344,7 +2699,12 @@ function handleNavBack() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
     return;
   }
-  if (hash === '#tools-download' || hash === '#tools-attendance') {
+  if (
+    hash === '#tools-download' ||
+    hash === '#tools-attendance' ||
+    hash === '#tools-faq' ||
+    hash === '#tools-privacy'
+  ) {
     navigateToHash('#tools');
     window.scrollTo({ top: 0, behavior: 'smooth' });
     return;
@@ -2403,7 +2763,9 @@ function syncMobileBottomNav(hash) {
     normalized === '#tools' ||
     normalized === '#tools-id-card' ||
     normalized === '#tools-download' ||
-    normalized === '#tools-attendance';
+    normalized === '#tools-attendance' ||
+    normalized === '#tools-faq' ||
+    normalized === '#tools-privacy';
 
   const activeRoute = isModalOpen ? 'info' : isTools ? 'tools' : 'portal';
 
@@ -2506,7 +2868,9 @@ function syncToolsRoute() {
     hash === '#tools' ||
     hash === '#tools-download' ||
     hash === '#tools-id-card' ||
-    hash === '#tools-attendance';
+    hash === '#tools-attendance' ||
+    hash === '#tools-faq' ||
+    hash === '#tools-privacy';
 
   syncMobileBottomNav(hash);
 
@@ -2518,26 +2882,25 @@ function syncToolsRoute() {
       els.toolsMenuBtn.classList.add('is-active');
     }
 
+    hideElement(els.toolsMenuView);
+    hideElement(els.toolsDownloadView);
+    hideElement(els.toolsAttendanceView);
+    hideElement(els.toolsIdCardView);
+    hideElement(els.toolsFaqView);
+    hideElement(els.toolsPrivacyView);
+
     if (hash === '#tools-download') {
-      hideElement(els.toolsMenuView);
       showElement(els.toolsDownloadView);
-      hideElement(els.toolsAttendanceView);
-      hideElement(els.toolsIdCardView);
     } else if (hash === '#tools-attendance') {
-      hideElement(els.toolsMenuView);
-      hideElement(els.toolsDownloadView);
       showElement(els.toolsAttendanceView);
-      hideElement(els.toolsIdCardView);
     } else if (hash === '#tools-id-card') {
-      hideElement(els.toolsMenuView);
-      hideElement(els.toolsDownloadView);
-      hideElement(els.toolsAttendanceView);
       showElement(els.toolsIdCardView);
+    } else if (hash === '#tools-faq') {
+      showElement(els.toolsFaqView);
+    } else if (hash === '#tools-privacy') {
+      showElement(els.toolsPrivacyView);
     } else {
       showElement(els.toolsMenuView);
-      hideElement(els.toolsDownloadView);
-      hideElement(els.toolsAttendanceView);
-      hideElement(els.toolsIdCardView);
     }
     return;
   }

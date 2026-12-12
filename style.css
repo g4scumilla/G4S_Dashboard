@@ -883,6 +883,18 @@ body[data-stage="tools"] .portal-grid {
   color: #0f766e;
 }
 
+.tools-icon-faq {
+  background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
+  border-color: #93c5fd;
+  color: #1d4ed8;
+}
+
+.tools-icon-privacy {
+  background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);
+  border-color: #6ee7b7;
+  color: #047857;
+}
+
 .tools-avatar-badge {
   position: absolute;
   right: -5px;
@@ -937,6 +949,14 @@ body[data-stage="tools"] .portal-grid {
 
 .tools-avatar-badge-lang {
   background: linear-gradient(135deg, #0f766e 0%, #0d9488 100%);
+}
+
+.tools-avatar-badge-faq {
+  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+}
+
+.tools-avatar-badge-privacy {
+  background: linear-gradient(135deg, #059669 0%, #047857 100%);
 }
 
 .tools-card-heading-group {
@@ -1009,6 +1029,12 @@ body[data-stage="tools"] .portal-grid {
   background-color: #eef2ff;
   border: 1px solid #a5b4fc;
   color: #3730a3;
+}
+
+.menu-flag-info {
+  background-color: #eff6ff;
+  border: 1px solid #93c5fd;
+  color: #1e40af;
 }
 
 .app-update-title-row {
@@ -1191,6 +1217,94 @@ body[data-stage="tools"] .portal-grid {
 .tools-upcoming-actions {
   display: flex;
   align-items: center;
+}
+
+.tools-living-note {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background-color: #f0fdf4;
+  border: 1.5px solid var(--accent-emerald-border);
+  color: var(--accent-emerald-deep);
+  font-size: 0.74rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.tools-faq-list,
+.tools-policy-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.tools-faq-item,
+.tools-policy-section {
+  border-radius: 11px;
+  background-color: var(--bg-subtle);
+  border: 1.5px solid var(--border-strong);
+  overflow: hidden;
+}
+
+.tools-faq-q {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 11px;
+  cursor: pointer;
+  font-size: 0.79rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  line-height: 1.35;
+}
+
+.tools-faq-q::-webkit-details-marker {
+  display: none;
+}
+
+.tools-faq-chevron {
+  width: 15px;
+  height: 15px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+  transition: transform 160ms ease, color 160ms ease;
+}
+
+.tools-faq-item[open] .tools-faq-chevron {
+  transform: rotate(180deg);
+  color: var(--accent-emerald);
+}
+
+.tools-faq-a {
+  margin: 0;
+  padding: 0 11px 10px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  line-height: 1.5;
+  border-top: 1px dashed var(--border-strong);
+  padding-top: 8px;
+}
+
+.tools-policy-section {
+  padding: 9px 11px;
+}
+
+.tools-policy-heading {
+  margin: 0 0 4px;
+  font-size: 0.79rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  line-height: 1.35;
+}
+
+.tools-policy-copy {
+  margin: 0;
+  font-size: 0.74rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  line-height: 1.5;
 }
 
 /* ID Card Workflow Header (Compact, Minimal, Visibly Bordered) */
@@ -2106,6 +2220,49 @@ html.dark .btn-scan-cam.has-queued-photo {
   background-color: var(--accent-emerald-soft);
 }
 
+.idcard-contact-helper-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 2px;
+}
+
+.idcard-contact-helper-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 4px 9px;
+  border-radius: 7px;
+  border: 1.5px solid var(--accent-emerald-border);
+  background-color: var(--bg-surface);
+  color: var(--accent-emerald-deep);
+  font-family: var(--font-sans);
+  font-size: 0.7rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.idcard-contact-helper-btn:hover {
+  border-color: var(--accent-emerald);
+  background-color: var(--accent-emerald-soft);
+}
+
+.idcard-contact-helper-btn svg {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+}
+
+.idcard-contact-helper-note {
+  font-size: 0.65rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-top: 1px;
+}
+
 .idcard-edit-textarea {
   min-height: 56px;
   resize: vertical;
@@ -2115,6 +2272,26 @@ html.dark .btn-scan-cam.has-queued-photo {
 .idcard-review-actions {
   margin-top: 10px;
   padding-top: 10px;
+}
+
+.idcard-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.idcard-actions .idcard-edit-again-btn {
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 640px) {
+  .idcard-actions {
+    grid-template-columns: 1fr 1fr auto;
+  }
+
+  .idcard-actions .idcard-edit-again-btn {
+    grid-column: auto;
+  }
 }
 
 .idcard-result {
@@ -2432,13 +2609,21 @@ html.dark .btn-scan-cam.has-queued-photo {
 @media print {
   .topbar,
   .notice-strip,
+  #app-update-banner,
+  #pf-portal-shell,
   .tools-page-header,
   .tools-subview-bar,
+  #tools-menu-view,
+  #tools-download-view,
+  #tools-attendance-view,
+  #tools-faq-view,
+  #tools-privacy-view,
   .idcard-guide-banner,
   .idcard-result-head,
   #idcard-form,
   #idcard-error,
   #idcard-review-panel,
+  #idcard-share-status,
   .idcard-actions,
   .site-footer,
   .mobile-bottom-nav,
@@ -2446,8 +2631,11 @@ html.dark .btn-scan-cam.has-queued-photo {
     display: none !important;
   }
 
+  html,
+  html.dark,
   body {
     background: #ffffff !important;
+    color: #000000 !important;
     min-height: auto;
     padding-bottom: 0 !important;
   }
@@ -2461,6 +2649,7 @@ html.dark .btn-scan-cam.has-queued-photo {
     margin: 0 !important;
     border: none !important;
     box-shadow: none !important;
+    background: #ffffff !important;
   }
 
   .idcard-result {
@@ -2473,6 +2662,7 @@ html.dark .btn-scan-cam.has-queued-photo {
     overflow: visible !important;
     border: none !important;
     padding: 0 !important;
+    background: #ffffff !important;
   }
 
   .idcard-a4-sheet {
@@ -3325,6 +3515,11 @@ html.dark .pf-member-text strong {
 .spinner-light {
   border-color: rgba(255, 255, 255, 0.35);
   border-top-color: #ffffff;
+}
+
+.spinner-emerald {
+  border-color: rgba(5, 150, 105, 0.25);
+  border-top-color: var(--accent-emerald);
 }
 
 @keyframes spin {
@@ -4556,6 +4751,30 @@ html.dark .menu-flag-upcoming {
   background-color: rgba(99, 102, 241, 0.18);
   border-color: rgba(165, 180, 252, 0.4);
   color: #c7d2fe;
+}
+
+html.dark .menu-flag-info {
+  background-color: rgba(59, 130, 246, 0.18);
+  border-color: rgba(147, 197, 253, 0.42);
+  color: #bfdbfe;
+}
+
+html.dark .tools-icon-faq {
+  background: rgba(59, 130, 246, 0.18);
+  border-color: rgba(147, 197, 253, 0.42);
+  color: #93c5fd;
+}
+
+html.dark .tools-icon-privacy {
+  background: rgba(16, 185, 129, 0.16);
+  border-color: rgba(52, 211, 153, 0.38);
+  color: #6ee7b7;
+}
+
+html.dark .tools-living-note {
+  background-color: rgba(16, 185, 129, 0.14);
+  border-color: rgba(52, 211, 153, 0.38);
+  color: #a7f3d0;
 }
 
 html.dark .btn-upcoming-outline {

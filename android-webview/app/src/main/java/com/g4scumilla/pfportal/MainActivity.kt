@@ -4,12 +4,16 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.DownloadManager
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.os.Environment
+import android.print.PrintAttributes
+import android.print.PrintManager
+import android.provider.ContactsContract
 import android.provider.MediaStore
 import android.view.Gravity
 import android.view.View
@@ -34,6 +38,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
 
 class MainActivity : AppCompatActivity() {
@@ -43,6 +49,7 @@ class MainActivity : AppCompatActivity() {
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
     private var pendingCaptureUri: Uri? = null
     private var pendingFileParams: WebChromeClient.FileChooserParams? = null
+    private var pendingContactSlot: String? = null
 
     private val portalBaseUri: Uri by lazy { Uri.parse(BuildConfig.PORTAL_URL) }
 
@@ -55,6 +62,38 @@ class MainActivity : AppCompatActivity() {
             } else {
                 launchFileChooser(params, allowCamera = false)
             }
+        }
+
+    private val contactsPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            val slot = pendingContactSlot ?: "p1"
+            if (granted) {
+                launchNativeContactPicker()
+            } else {
+                pendingContactSlot = null
+                val canAskAgain = shouldShowRequestPermissionRationale(Manifest.permission.READ_CONTACTS)
+                val payload = JSONObject().apply {
+                    put("error", "permission_denied")
+                    put("canAskAgain", canAskAgain)
+                }
+                dispatchContactResultToJs(slot, payload)
+            }
+        }
+
+    private val contactPickerLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            val slot = pendingContactSlot ?: "p1"
+            pendingContactSlot = null
+            if (result.resultCode != Activity.RESULT_OK || result.data?.data == null) {
+                val payload = JSONObject().apply {
+                    put("cancelled", true)
+                }
+                dispatchContactResultToJs(slot, payload)
+                return@registerForActivityResult
+            }
+            val contactUri = result.data!!.data!!
+            val payload = readContactFromUri(contactUri)
+            dispatchContactResultToJs(slot, payload)
         }
 
     private val fileChooserLauncher =
@@ -185,6 +224,17 @@ class MainActivity : AppCompatActivity() {
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
                 offlineOverlay.visibility = View.GONE
+                val printHookJs = """
+                    (function() {
+                      if (window.AndroidAppBridge && typeof window.AndroidAppBridge.printPage === 'function' && !window.__g4sPrintHooked) {
+                        window.__g4sPrintHooked = true;
+                        window.print = function() {
+                          window.AndroidAppBridge.printPage(document.title || 'G4S_ID_Card_Form');
+                        };
+                      }
+                    })();
+                """.trimIndent()
+                view?.evaluateJavascript(printHookJs, null)
             }
 
             override fun onReceivedError(
@@ -324,6 +374,151 @@ class MainActivity : AppCompatActivity() {
             runOnUiThread {
                 openExternalUri(Uri.parse(trimmed))
             }
+        }
+
+        @android.webkit.JavascriptInterface
+        fun printPage(jobName: String?) {
+            val safeName = jobName?.trim().takeIf { !it.isNullOrEmpty() } ?: "G4S_ID_Card_Form"
+            runOnUiThread {
+                try {
+                    val printManager = getSystemService(Context.PRINT_SERVICE) as? PrintManager
+                    if (printManager == null) {
+                        Toast.makeText(
+                            this@MainActivity,
+                            "Printing is not available on this device.",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                        return@runOnUiThread
+                    }
+                    val adapter = webView.createPrintDocumentAdapter(safeName)
+                    val attrs = PrintAttributes.Builder()
+                        .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
+                        .build()
+                    printManager.print(safeName, adapter, attrs)
+                } catch (_: Exception) {
+                    Toast.makeText(
+                        this@MainActivity,
+                        "Could not open print dialog.",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+        }
+
+        @android.webkit.JavascriptInterface
+        fun pickContact(slot: String?) {
+            val cleanSlot = if (slot == "p2") "p2" else "p1"
+            runOnUiThread {
+                pendingContactSlot = cleanSlot
+                val hasContactsPerm = ContextCompat.checkSelfPermission(
+                    this@MainActivity,
+                    Manifest.permission.READ_CONTACTS
+                ) == PackageManager.PERMISSION_GRANTED
+                if (hasContactsPerm) {
+                    launchNativeContactPicker()
+                } else {
+                    contactsPermissionLauncher.launch(Manifest.permission.READ_CONTACTS)
+                }
+            }
+        }
+    }
+
+    private fun launchNativeContactPicker() {
+        val slot = pendingContactSlot ?: "p1"
+        val phoneIntent = Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI)
+        try {
+            contactPickerLauncher.launch(phoneIntent)
+            return
+        } catch (_: Exception) {
+            // Fall back to generic contacts picker URI
+        }
+        val contactIntent = Intent(Intent.ACTION_PICK, ContactsContract.Contacts.CONTENT_URI)
+        try {
+            contactPickerLauncher.launch(contactIntent)
+        } catch (_: Exception) {
+            pendingContactSlot = null
+            val payload = JSONObject().apply {
+                put("error", "unavailable")
+            }
+            dispatchContactResultToJs(slot, payload)
+        }
+    }
+
+    private fun readContactFromUri(uri: Uri): JSONObject {
+        var displayName = ""
+        val numbers = mutableListOf<String>()
+        try {
+            contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val nameIdx = cursor.getColumnIndex(ContactsContract.Contacts.DISPLAY_NAME)
+                    if (nameIdx >= 0) {
+                        displayName = cursor.getString(nameIdx)?.trim().orEmpty()
+                    }
+                    val phoneIdx = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER)
+                    if (phoneIdx >= 0) {
+                        val num = cursor.getString(phoneIdx)?.trim().orEmpty()
+                        if (num.isNotEmpty()) numbers.add(num)
+                    }
+                    val contactIdIdx = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.CONTACT_ID)
+                    val idIdx = cursor.getColumnIndex(ContactsContract.Contacts._ID)
+                    val contactId = when {
+                        contactIdIdx >= 0 -> cursor.getString(contactIdIdx)
+                        phoneIdx < 0 && idIdx >= 0 -> cursor.getString(idIdx)
+                        else -> null
+                    }
+                    if (!contactId.isNullOrBlank()) {
+                        contentResolver.query(
+                            ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                            arrayOf(
+                                ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                                ContactsContract.CommonDataKinds.Phone.NUMBER
+                            ),
+                            "${ContactsContract.CommonDataKinds.Phone.CONTACT_ID} = ?",
+                            arrayOf(contactId),
+                            null
+                        )?.use { phoneCursor ->
+                            val pNameIdx = phoneCursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME)
+                            val pNumIdx = phoneCursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER)
+                            while (phoneCursor.moveToNext()) {
+                                if (displayName.isEmpty() && pNameIdx >= 0) {
+                                    displayName = phoneCursor.getString(pNameIdx)?.trim().orEmpty()
+                                }
+                                if (pNumIdx >= 0) {
+                                    val num = phoneCursor.getString(pNumIdx)?.trim().orEmpty()
+                                    if (num.isNotEmpty() && !numbers.contains(num)) {
+                                        numbers.add(num)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (_: SecurityException) {
+            return JSONObject().apply {
+                put("error", "permission_denied")
+                put("canAskAgain", shouldShowRequestPermissionRationale(Manifest.permission.READ_CONTACTS))
+            }
+        } catch (_: Exception) {
+            return JSONObject().apply {
+                put("error", "read_failed")
+            }
+        }
+
+        val numArr = JSONArray()
+        numbers.forEach { numArr.put(it) }
+        return JSONObject().apply {
+            put("name", displayName)
+            put("numbers", numArr)
+        }
+    }
+
+    private fun dispatchContactResultToJs(slot: String, payload: JSONObject) {
+        val safeSlot = if (slot == "p2") "p2" else "p1"
+        val json = payload.toString()
+        val js = "if (typeof window.__onAndroidContactPicked === 'function') { window.__onAndroidContactPicked('$safeSlot', $json); }"
+        webView.post {
+            webView.evaluateJavascript(js, null)
         }
     }
 
