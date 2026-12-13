@@ -171,6 +171,7 @@ const EN = {
   'tools.train.backBtn': 'Back to Tools',
 
   'tools.dl.title': 'PF Inclusion Form',
+  'tools.dl.rankDownTitle': 'Rank Down Form',
   'tools.dl.sub': 'PDF Document · Tap to download',
 
   'tools.prefsKicker': 'Display & Language',
@@ -656,6 +657,7 @@ const BN = {
   'tools.train.backBtn': 'টুলসে ফিরে যান',
 
   'tools.dl.title': 'পিএফ অন্তর্ভুক্তি ফর্ম',
+  'tools.dl.rankDownTitle': 'র্যাঙ্ক ডাউন ফর্ম (Rank Down Form)',
   'tools.dl.sub': 'পিডিএফ ডকুমেন্ট · ডাউনলোড করতে ট্যাপ করুন',
 
   'tools.prefsKicker': 'ডিসপ্লে ও ভাষা',
