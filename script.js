@@ -72,6 +72,15 @@ const els = {
   toolsPrivacyLink: document.getElementById('tools-privacy-link'),
   toolsPrivacyView: document.getElementById('tools-privacy-view'),
   toolsPrivacyBackBtn: document.getElementById('tools-privacy-back-btn'),
+  toolsTermsLink: document.getElementById('tools-terms-link'),
+  toolsTermsView: document.getElementById('tools-terms-view'),
+  toolsTermsBackBtn: document.getElementById('tools-terms-back-btn'),
+  toolsAboutLink: document.getElementById('tools-about-link'),
+  toolsAboutView: document.getElementById('tools-about-view'),
+  toolsAboutBackBtn: document.getElementById('tools-about-back-btn'),
+  toolsContactLink: document.getElementById('tools-contact-link'),
+  toolsContactView: document.getElementById('tools-contact-view'),
+  toolsContactBackBtn: document.getElementById('tools-contact-back-btn'),
   toolsThemeAvatar: document.getElementById('tools-theme-avatar'),
   toolsThemeAvatarSun: document.getElementById('tools-theme-avatar-sun'),
   toolsThemeAvatarMoon: document.getElementById('tools-theme-avatar-moon'),
@@ -650,6 +659,54 @@ function initToolsMenu() {
 
   if (els.toolsPrivacyBackBtn) {
     els.toolsPrivacyBackBtn.addEventListener('click', (event) => {
+      event.preventDefault();
+      navigateToHash('#tools');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  if (els.toolsTermsLink) {
+    els.toolsTermsLink.addEventListener('click', (event) => {
+      event.preventDefault();
+      navigateToHash('#tools-terms');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  if (els.toolsTermsBackBtn) {
+    els.toolsTermsBackBtn.addEventListener('click', (event) => {
+      event.preventDefault();
+      navigateToHash('#tools');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  if (els.toolsAboutLink) {
+    els.toolsAboutLink.addEventListener('click', (event) => {
+      event.preventDefault();
+      navigateToHash('#tools-about');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  if (els.toolsAboutBackBtn) {
+    els.toolsAboutBackBtn.addEventListener('click', (event) => {
+      event.preventDefault();
+      navigateToHash('#tools');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  if (els.toolsContactLink) {
+    els.toolsContactLink.addEventListener('click', (event) => {
+      event.preventDefault();
+      navigateToHash('#tools-contact');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  if (els.toolsContactBackBtn) {
+    els.toolsContactBackBtn.addEventListener('click', (event) => {
       event.preventDefault();
       navigateToHash('#tools');
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -2905,7 +2962,10 @@ function syncToolsRoute() {
     hash === '#tools-attendance' ||
     hash === '#tools-training' ||
     hash === '#tools-faq' ||
-    hash === '#tools-privacy';
+    hash === '#tools-privacy' ||
+    hash === '#tools-terms' ||
+    hash === '#tools-about' ||
+    hash === '#tools-contact';
 
   syncMobileBottomNav(hash);
 
@@ -2917,6 +2977,15 @@ function syncToolsRoute() {
       els.toolsMenuBtn.classList.add('is-active');
     }
 
+    const toolsPageHeader = document.querySelector('.tools-page-header');
+    if (toolsPageHeader) {
+      if (hash === '#tools-attendance') {
+        hideElement(toolsPageHeader);
+      } else {
+        showElement(toolsPageHeader);
+      }
+    }
+
     hideElement(els.toolsMenuView);
     hideElement(els.toolsDownloadView);
     hideElement(els.toolsAttendanceView);
@@ -2924,6 +2993,9 @@ function syncToolsRoute() {
     hideElement(els.toolsIdCardView);
     hideElement(els.toolsFaqView);
     hideElement(els.toolsPrivacyView);
+    hideElement(els.toolsTermsView);
+    hideElement(els.toolsAboutView);
+    hideElement(els.toolsContactView);
 
     if (hash === '#tools-download') {
       showElement(els.toolsDownloadView);
@@ -2937,6 +3009,12 @@ function syncToolsRoute() {
       showElement(els.toolsFaqView);
     } else if (hash === '#tools-privacy') {
       showElement(els.toolsPrivacyView);
+    } else if (hash === '#tools-terms') {
+      showElement(els.toolsTermsView);
+    } else if (hash === '#tools-about') {
+      showElement(els.toolsAboutView);
+    } else if (hash === '#tools-contact') {
+      showElement(els.toolsContactView);
     } else {
       showElement(els.toolsMenuView);
     }

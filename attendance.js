@@ -1217,6 +1217,8 @@ export function initAttendanceModule(portalRef) {
   attEls.repPeriodLabel = document.getElementById('att-rep-period-label');
   attEls.repPrintBtn = document.getElementById('att-rep-print-btn');
   attEls.repPdfBtn = document.getElementById('att-rep-pdf-btn');
+  attEls.reportsToggleBtn = document.getElementById('att-reports-toggle-btn');
+  attEls.reportSection = document.getElementById('att-report-section');
   attEls.sumDays = document.getElementById('att-sum-days');
   attEls.sumCompleted = document.getElementById('att-sum-completed');
   attEls.sumHours = document.getElementById('att-sum-hours');
@@ -1251,6 +1253,15 @@ export function initAttendanceModule(portalRef) {
   loadLocalStore();
   // Default to Stop Duty if the user already has an active open shift today
   attState.activeDutyMenu = getOpenTodayShift() ? 'stop' : 'start';
+
+  if (attEls.reportsToggleBtn && attEls.reportSection) {
+    attEls.reportsToggleBtn.addEventListener('click', () => {
+      const isHidden = attEls.reportSection.classList.contains('hidden');
+      attEls.reportSection.classList.toggle('hidden', !isHidden);
+      attEls.reportsToggleBtn.setAttribute('aria-expanded', isHidden ? 'true' : 'false');
+      attEls.reportsToggleBtn.classList.toggle('is-open', isHidden);
+    });
+  }
 
   if (attEls.userEditBtn) {
     attEls.userEditBtn.addEventListener('click', () => {
