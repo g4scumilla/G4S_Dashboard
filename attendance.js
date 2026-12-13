@@ -33,7 +33,8 @@ const attState = {
   profile: { ...DEFAULT_USER_PROFILE },
   attendance: [],
   portalRef: null,
-  clockTimerId: null
+  clockTimerId: null,
+  pendingConfirmation: null
 };
 
 const attEls = {};
@@ -437,84 +438,140 @@ function getOpenActiveShift() {
 }
 
 function getMonthToDateRows() {
+  const now = new Date();
+  const year = now.getFullYear();
+  const monthIdx = now.getMonth();
+  const todayDay = now.getDate();
   const todayStr = todayKey();
   const startStr = firstOfMonthKey(todayStr);
 
-  const filtered = getUserRecords()
+  const recordsByDate = new Map();
+  getUserRecords()
     .filter((r) => r.dateKey >= startStr && r.dateKey <= todayStr)
     .sort(
       (a, b) =>
         String(a.dateKey).localeCompare(String(b.dateKey)) ||
         (getRecordStartMs(a) || 0) - (getRecordStartMs(b) || 0)
-    );
+    )
+    .forEach((rec) => {
+      const key = String(rec.dateKey || '');
+      if (!recordsByDate.has(key)) recordsByDate.set(key, []);
+      recordsByDate.get(key).push(rec);
+    });
 
-  return filtered.map((rec, idx) => {
-    const hasIn = Boolean(String(rec.checkInTime || '').trim());
-    const hasOut = Boolean(String(rec.checkOutTime || '').trim());
-    const isAutoStopped = Boolean(rec.autoStopped || rec.status === 'AUTO_STOPPED');
-    const startMs = getRecordStartMs(rec);
-    const isExpired24h = startMs !== null && Date.now() - startMs >= SHIFT_MAX_DURATION_MS;
-    const isStillRunning = isOpenShiftRecord(rec) && !isExpired24h;
-    const mins = computeDutyMinutes(rec);
-    const rawNote = String(rec.checkOutNote || rec.checkInNote || '').trim();
-    const note = rawNote.toLowerCase() === 'missing out' ? '' : rawNote;
+  const rows = [];
+  let slCounter = 1;
 
-    let remarkText = '';
-    let remarkKind = 'ok';
-    let isMissing = false;
+  for (let day = 1; day <= todayDay; day++) {
+    const dKey = `${year}-${pad2(monthIdx + 1)}-${pad2(day)}`;
+    const dayRecords = recordsByDate.get(dKey) || [];
 
-    if (!hasIn && !hasOut) {
-      remarkText = t('att.rem.missingBoth');
-      remarkKind = 'warn';
-      isMissing = true;
-    } else if (!hasIn && hasOut) {
-      remarkText = note ? `${t('att.rem.missingIn')} · ${note}` : t('att.rem.missingIn');
-      remarkKind = 'warn';
-      isMissing = true;
-    } else if (hasIn && !hasOut) {
-      if (isStillRunning && !isAutoStopped) {
-        remarkText = note ? `${t('att.rem.onDuty')} · ${note}` : t('att.rem.onDuty');
-        remarkKind = 'active';
-      } else {
-        remarkText = note ? `${t('att.rem.missingOut')} · ${note}` : t('att.rem.missingOut');
-        remarkKind = 'warn';
-        isMissing = true;
-      }
-    } else {
-      remarkText = note || t('att.rem.completed');
-      remarkKind = 'ok';
+    if (!dayRecords.length) {
+      rows.push({
+        sl: slCounter++,
+        isEmpty: true,
+        raw: null,
+        dateKey: dKey,
+        dateText: formatDisplayDate(dKey),
+        shortDateText: formatCompactDate(dKey),
+        inTimeText: '',
+        outTimeText: '',
+        totalDutyMinutes: 0,
+        totalDutyText: '',
+        hasInLocation: false,
+        inLat: null,
+        inLng: null,
+        inMapUrl: '',
+        hasOutLocation: false,
+        outLat: null,
+        outLng: null,
+        outMapUrl: '',
+        remarkText: '',
+        remarkKind: 'empty',
+        isCompleted: false,
+        isMissing: false
+      });
+      continue;
     }
 
-    const inLat = typeof rec.checkInLat === 'number' && !Number.isNaN(rec.checkInLat) ? rec.checkInLat : null;
-    const inLng = typeof rec.checkInLng === 'number' && !Number.isNaN(rec.checkInLng) ? rec.checkInLng : null;
-    const outLat = typeof rec.checkOutLat === 'number' && !Number.isNaN(rec.checkOutLat) ? rec.checkOutLat : null;
-    const outLng = typeof rec.checkOutLng === 'number' && !Number.isNaN(rec.checkOutLng) ? rec.checkOutLng : null;
-    const mapLat = inLat !== null && inLng !== null ? inLat : outLat;
-    const mapLng = inLat !== null && inLng !== null ? inLng : outLng;
-    const hasLocation = mapLat !== null && mapLng !== null;
-    const mapUrl = hasLocation
-      ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${mapLat},${mapLng}`)}`
-      : '';
+    dayRecords.forEach((rec) => {
+      const hasIn = Boolean(String(rec.checkInTime || '').trim());
+      const hasOut = Boolean(String(rec.checkOutTime || '').trim());
+      const isAutoStopped = Boolean(rec.autoStopped || rec.status === 'AUTO_STOPPED');
+      const startMs = getRecordStartMs(rec);
+      const isExpired24h = startMs !== null && Date.now() - startMs >= SHIFT_MAX_DURATION_MS;
+      const isStillRunning = isOpenShiftRecord(rec) && !isExpired24h;
+      const mins = computeDutyMinutes(rec);
+      const rawNote = String(rec.checkOutNote || rec.checkInNote || '').trim();
+      const note = rawNote.toLowerCase() === 'missing out' ? '' : rawNote;
 
-    return {
-      sl: idx + 1,
-      raw: rec,
-      dateText: formatDisplayDate(rec.dateKey),
-      shortDateText: formatCompactDate(rec.dateKey),
-      inTimeText: hasIn ? rec.checkInTime : '--',
-      outTimeText: hasOut ? rec.checkOutTime : '--',
-      totalDutyMinutes: mins || 0,
-      totalDutyText: mins !== null ? formatDurationMinutes(mins) : '--',
-      hasLocation,
-      mapLat,
-      mapLng,
-      mapUrl,
-      remarkText,
-      remarkKind,
-      isCompleted: hasIn && hasOut,
-      isMissing
-    };
-  });
+      let remarkText = '';
+      let remarkKind = 'ok';
+      let isMissing = false;
+
+      if (!hasIn && !hasOut) {
+        remarkText = t('att.rem.missingBoth');
+        remarkKind = 'warn';
+        isMissing = true;
+      } else if (!hasIn && hasOut) {
+        remarkText = note ? `${t('att.rem.missingIn')} · ${note}` : t('att.rem.missingIn');
+        remarkKind = 'warn';
+        isMissing = true;
+      } else if (hasIn && !hasOut) {
+        if (isStillRunning && !isAutoStopped) {
+          remarkText = note ? `${t('att.rem.onDuty')} · ${note}` : t('att.rem.onDuty');
+          remarkKind = 'active';
+        } else {
+          remarkText = note ? `${t('att.rem.missingOut')} · ${note}` : t('att.rem.missingOut');
+          remarkKind = 'warn';
+          isMissing = true;
+        }
+      } else {
+        remarkText = note || t('att.rem.completed');
+        remarkKind = 'ok';
+      }
+
+      const inLat = typeof rec.checkInLat === 'number' && !Number.isNaN(rec.checkInLat) ? rec.checkInLat : null;
+      const inLng = typeof rec.checkInLng === 'number' && !Number.isNaN(rec.checkInLng) ? rec.checkInLng : null;
+      const outLat = typeof rec.checkOutLat === 'number' && !Number.isNaN(rec.checkOutLat) ? rec.checkOutLat : null;
+      const outLng = typeof rec.checkOutLng === 'number' && !Number.isNaN(rec.checkOutLng) ? rec.checkOutLng : null;
+      const hasInLocation = inLat !== null && inLng !== null;
+      const hasOutLocation = outLat !== null && outLng !== null;
+      const inMapUrl = hasInLocation
+        ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${inLat},${inLng}`)}`
+        : '';
+      const outMapUrl = hasOutLocation
+        ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${outLat},${outLng}`)}`
+        : '';
+
+      rows.push({
+        sl: slCounter++,
+        isEmpty: false,
+        raw: rec,
+        dateKey: dKey,
+        dateText: formatDisplayDate(rec.dateKey),
+        shortDateText: formatCompactDate(rec.dateKey),
+        inTimeText: hasIn ? rec.checkInTime : '--',
+        outTimeText: hasOut ? rec.checkOutTime : '--',
+        totalDutyMinutes: mins || 0,
+        totalDutyText: mins !== null ? formatDurationMinutes(mins) : '--',
+        hasInLocation,
+        inLat,
+        inLng,
+        inMapUrl,
+        hasOutLocation,
+        outLat,
+        outLng,
+        outMapUrl,
+        remarkText,
+        remarkKind,
+        isCompleted: hasIn && hasOut,
+        isMissing
+      });
+    });
+  }
+
+  return rows;
 }
 
 function getElapsedString(shiftRec) {
@@ -531,6 +588,9 @@ function updateLiveClocks() {
   const now = new Date();
   const clockStr = formatClockWithSeconds(now);
   if (attEls.liveClock) attEls.liveClock.textContent = clockStr;
+  if (attState.pendingConfirmation && attEls.confirmTime) {
+    attEls.confirmTime.textContent = clockStr;
+  }
 
   if (!expiredClosed && getOpenActiveShift()) {
     renderDutyActionPanel();
@@ -656,80 +716,96 @@ function renderReportAndPdfSheet() {
   const toLabel = formatDisplayDate(todayStr);
   const rows = getMonthToDateRows();
 
-  const completedCount = rows.filter((r) => r.isCompleted).length;
-  const totalDutyMins = rows.reduce((sum, r) => sum + (r.totalDutyMinutes || 0), 0);
-  const missingCount = rows.filter((r) => r.isMissing).length;
+  const loggedRows = rows.filter((r) => !r.isEmpty);
+  const loggedDayCount = new Set(loggedRows.map((r) => r.dateKey)).size;
+  const completedCount = loggedRows.filter((r) => r.isCompleted).length;
+  const totalDutyMins = loggedRows.reduce((sum, r) => sum + (r.totalDutyMinutes || 0), 0);
+  const missingCount = loggedRows.filter((r) => r.isMissing).length;
   const totalDutyStr = formatDurationMinutes(totalDutyMins);
 
   if (attEls.repPeriodLabel) {
     attEls.repPeriodLabel.textContent = t('att.user.periodRange', { from: fromLabel, to: toLabel });
   }
-  if (attEls.sumDays) attEls.sumDays.textContent = String(rows.length);
+  if (attEls.sumDays) attEls.sumDays.textContent = String(loggedDayCount);
   if (attEls.sumCompleted) attEls.sumCompleted.textContent = String(completedCount);
   if (attEls.sumHours) attEls.sumHours.textContent = totalDutyStr;
   if (attEls.sumMissing) attEls.sumMissing.textContent = String(missingCount);
 
+  const buildScreenLocCell = (hasLoc, mapUrl, ariaKey, extraClass, isEmptyRow) => {
+    const tdLoc = document.createElement('td');
+    tdLoc.className = 'att-loc-cell';
+    if (isEmptyRow) {
+      return tdLoc;
+    }
+    if (hasLoc) {
+      const link = document.createElement('a');
+      link.className = `att-loc-link ${extraClass}`;
+      link.href = mapUrl;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      const mapLabel = t(ariaKey);
+      link.setAttribute('aria-label', mapLabel);
+      link.title = mapLabel;
+      link.appendChild(createLocationPinSvg());
+      tdLoc.appendChild(link);
+    } else {
+      const span = document.createElement('span');
+      span.className = 'att-loc-empty';
+      span.textContent = '--';
+      tdLoc.appendChild(span);
+    }
+    return tdLoc;
+  };
+
   if (attEls.screenTableBody) {
     attEls.screenTableBody.replaceChildren();
-    if (!rows.length) {
+    rows.forEach((row) => {
       const tr = document.createElement('tr');
-      const td = document.createElement('td');
-      td.colSpan = 7;
-      td.className = 'att-table-empty';
-      td.textContent = t('att.rep.emptyMonth', { from: fromLabel, to: toLabel });
-      tr.appendChild(td);
-      attEls.screenTableBody.appendChild(tr);
-    } else {
-      rows.forEach((row) => {
-        const tr = document.createElement('tr');
+      if (row.isEmpty) tr.className = 'att-row-empty';
 
-        const tdSl = document.createElement('td');
-        tdSl.className = 'att-col-mono';
-        tdSl.textContent = String(row.sl);
+      const tdSl = document.createElement('td');
+      tdSl.className = 'att-col-mono';
+      tdSl.textContent = String(row.sl);
 
-        const tdDate = document.createElement('td');
-        tdDate.textContent = row.shortDateText;
+      const tdDate = document.createElement('td');
+      tdDate.textContent = row.shortDateText;
 
-        const tdIn = document.createElement('td');
-        tdIn.className = 'att-col-mono';
-        tdIn.textContent = row.inTimeText;
+      const tdIn = document.createElement('td');
+      tdIn.className = 'att-col-mono';
+      tdIn.textContent = row.inTimeText;
 
-        const tdOut = document.createElement('td');
-        tdOut.className = 'att-col-mono';
-        tdOut.textContent = row.outTimeText;
+      const tdOut = document.createElement('td');
+      tdOut.className = 'att-col-mono';
+      tdOut.textContent = row.outTimeText;
 
-        const tdDur = document.createElement('td');
-        tdDur.className = 'att-col-mono';
-        tdDur.textContent = row.totalDutyText;
+      const tdDur = document.createElement('td');
+      tdDur.className = 'att-col-mono';
+      tdDur.textContent = row.totalDutyText;
 
-        const tdLoc = document.createElement('td');
-        tdLoc.className = 'att-loc-cell';
-        if (row.hasLocation) {
-          const link = document.createElement('a');
-          link.className = 'att-loc-link';
-          link.href = row.mapUrl;
-          link.target = '_blank';
-          link.rel = 'noopener noreferrer';
-          const mapLabel = t('att.rep.viewMapAria');
-          link.setAttribute('aria-label', mapLabel);
-          link.title = mapLabel;
-          link.appendChild(createLocationPinSvg());
-          tdLoc.appendChild(link);
-        } else {
-          const span = document.createElement('span');
-          span.className = 'att-loc-empty';
-          span.textContent = '--';
-          tdLoc.appendChild(span);
-        }
+      const tdInLoc = buildScreenLocCell(
+        row.hasInLocation,
+        row.inMapUrl,
+        'att.rep.viewStartMapAria',
+        'att-loc-link-start',
+        row.isEmpty
+      );
+      const tdOutLoc = buildScreenLocCell(
+        row.hasOutLocation,
+        row.outMapUrl,
+        'att.rep.viewStopMapAria',
+        'att-loc-link-stop',
+        row.isEmpty
+      );
 
-        const tdRem = document.createElement('td');
+      const tdRem = document.createElement('td');
+      if (!row.isEmpty) {
         tdRem.className = `att-remark-${row.remarkKind}`;
-        tdRem.textContent = row.remarkText;
+      }
+      tdRem.textContent = row.remarkText;
 
-        tr.append(tdSl, tdDate, tdIn, tdOut, tdDur, tdLoc, tdRem);
-        attEls.screenTableBody.appendChild(tr);
-      });
-    }
+      tr.append(tdSl, tdDate, tdIn, tdOut, tdDur, tdInLoc, tdOutLoc, tdRem);
+      attEls.screenTableBody.appendChild(tr);
+    });
   }
 
   // Sync printable A4 PDF Sheet (User details + G4S Logo at top-right corner)
@@ -744,7 +820,7 @@ function renderReportAndPdfSheet() {
   if (attEls.pdfUserBranch) attEls.pdfUserBranch.textContent = p.branchUnit || '--';
   if (attEls.pdfUserPhone) attEls.pdfUserPhone.textContent = p.phone || '--';
 
-  if (attEls.pdfSumDays) attEls.pdfSumDays.textContent = String(rows.length);
+  if (attEls.pdfSumDays) attEls.pdfSumDays.textContent = String(loggedDayCount);
   if (attEls.pdfSumCompleted) attEls.pdfSumCompleted.textContent = String(completedCount);
   if (attEls.pdfSumHours) attEls.pdfSumHours.textContent = totalDutyStr;
   if (attEls.pdfSumMissing) attEls.pdfSumMissing.textContent = String(missingCount);
@@ -754,61 +830,63 @@ function renderReportAndPdfSheet() {
     attEls.pdfGeneratedAt.textContent = t('att.pdf.generatedPrefix', { date: genStr });
   }
 
+  const buildPdfLocCell = (hasLoc, lat, lng, mapUrl, isEmptyRow) => {
+    const tdLoc = document.createElement('td');
+    tdLoc.className = 'att-pdf-mono';
+    if (isEmptyRow) {
+      return tdLoc;
+    }
+    if (hasLoc) {
+      const link = document.createElement('a');
+      link.className = 'att-pdf-loc-link';
+      link.href = mapUrl;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.textContent = `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+      tdLoc.appendChild(link);
+    } else {
+      tdLoc.textContent = '--';
+    }
+    return tdLoc;
+  };
+
   if (attEls.pdfTableBody) {
     attEls.pdfTableBody.replaceChildren();
-    if (!rows.length) {
+    rows.forEach((row) => {
       const tr = document.createElement('tr');
-      const td = document.createElement('td');
-      td.colSpan = 7;
-      td.className = 'att-table-empty';
-      td.textContent = t('att.rep.emptyMonth', { from: fromLabel, to: toLabel });
-      tr.appendChild(td);
-      attEls.pdfTableBody.appendChild(tr);
-    } else {
-      rows.forEach((row) => {
-        const tr = document.createElement('tr');
+      if (row.isEmpty) tr.className = 'att-row-empty';
 
-        const tdSl = document.createElement('td');
-        tdSl.className = 'att-pdf-mono';
-        tdSl.textContent = String(row.sl);
+      const tdSl = document.createElement('td');
+      tdSl.className = 'att-pdf-mono';
+      tdSl.textContent = String(row.sl);
 
-        const tdDate = document.createElement('td');
-        tdDate.textContent = row.dateText;
+      const tdDate = document.createElement('td');
+      tdDate.textContent = row.dateText;
 
-        const tdIn = document.createElement('td');
-        tdIn.className = 'att-pdf-mono';
-        tdIn.textContent = row.inTimeText;
+      const tdIn = document.createElement('td');
+      tdIn.className = 'att-pdf-mono';
+      tdIn.textContent = row.inTimeText;
 
-        const tdOut = document.createElement('td');
-        tdOut.className = 'att-pdf-mono';
-        tdOut.textContent = row.outTimeText;
+      const tdOut = document.createElement('td');
+      tdOut.className = 'att-pdf-mono';
+      tdOut.textContent = row.outTimeText;
 
-        const tdDur = document.createElement('td');
-        tdDur.className = 'att-pdf-mono';
-        tdDur.textContent = row.totalDutyText;
+      const tdDur = document.createElement('td');
+      tdDur.className = 'att-pdf-mono';
+      tdDur.textContent = row.totalDutyText;
 
-        const tdLoc = document.createElement('td');
-        tdLoc.className = 'att-pdf-mono';
-        if (row.hasLocation) {
-          const link = document.createElement('a');
-          link.className = 'att-pdf-loc-link';
-          link.href = row.mapUrl;
-          link.target = '_blank';
-          link.rel = 'noopener noreferrer';
-          link.textContent = `${row.mapLat.toFixed(4)}, ${row.mapLng.toFixed(4)}`;
-          tdLoc.appendChild(link);
-        } else {
-          tdLoc.textContent = '--';
-        }
+      const tdInLoc = buildPdfLocCell(row.hasInLocation, row.inLat, row.inLng, row.inMapUrl, row.isEmpty);
+      const tdOutLoc = buildPdfLocCell(row.hasOutLocation, row.outLat, row.outLng, row.outMapUrl, row.isEmpty);
 
-        const tdRem = document.createElement('td');
+      const tdRem = document.createElement('td');
+      if (!row.isEmpty) {
         tdRem.className = `att-pdf-${row.remarkKind}`;
-        tdRem.textContent = row.remarkText;
+      }
+      tdRem.textContent = row.remarkText;
 
-        tr.append(tdSl, tdDate, tdIn, tdOut, tdDur, tdLoc, tdRem);
-        attEls.pdfTableBody.appendChild(tr);
-      });
-    }
+      tr.append(tdSl, tdDate, tdIn, tdOut, tdDur, tdInLoc, tdOutLoc, tdRem);
+      attEls.pdfTableBody.appendChild(tr);
+    });
   }
 }
 
@@ -880,8 +958,81 @@ async function capturePhoneLocation() {
   }
 }
 
-async function handleDutyActionSubmit(event) {
+function renderDutyConfirmModalContent() {
+  const pending = attState.pendingConfirmation;
+  if (!pending || !attEls.confirmModal) return;
+
+  const isStop = pending.mode === 'stop';
+  const p = attState.profile;
+  const now = new Date();
+  const displayDateKey = isStop && pending.dateKey ? pending.dateKey : dateKeyFromDate(now);
+
+  if (attEls.confirmCard) {
+    attEls.confirmCard.classList.toggle('is-stop', isStop);
+    attEls.confirmCard.classList.toggle('is-start', !isStop);
+  }
+  if (attEls.confirmTitle) {
+    attEls.confirmTitle.textContent = t(isStop ? 'att.confirm.stopTitle' : 'att.confirm.startTitle');
+  }
+  if (attEls.confirmSub) {
+    attEls.confirmSub.textContent = t(isStop ? 'att.confirm.stopSub' : 'att.confirm.startSub');
+  }
+  if (attEls.confirmOfficer) {
+    attEls.confirmOfficer.textContent = `${p.fullName || DEFAULT_USER_PROFILE.fullName} (CL# ${p.personnelCode || DEFAULT_USER_PROFILE.personnelCode})`;
+  }
+  if (attEls.confirmZone) {
+    attEls.confirmZone.textContent = pending.post || p.dutyPost || DEFAULT_USER_PROFILE.dutyPost;
+  }
+  if (attEls.confirmDate) {
+    attEls.confirmDate.textContent = formatDisplayDate(displayDateKey);
+  }
+  if (attEls.confirmTimeLbl) {
+    attEls.confirmTimeLbl.textContent = t(isStop ? 'att.confirm.lblStopTime' : 'att.confirm.lblTime');
+  }
+  if (attEls.confirmTime) {
+    attEls.confirmTime.textContent = formatClockWithSeconds(now);
+  }
+  if (attEls.confirmRemarkRow && attEls.confirmRemark) {
+    const hasRemark = Boolean(pending.note);
+    attEls.confirmRemarkRow.classList.toggle('hidden', !hasRemark);
+    attEls.confirmRemark.textContent = pending.note || '';
+  }
+  if (attEls.confirmSubmitBtn) {
+    attEls.confirmSubmitBtn.classList.toggle('is-stop', isStop);
+    attEls.confirmSubmitBtn.classList.toggle('is-start', !isStop);
+    attEls.confirmSubmitBtn.disabled = attState.isBusy;
+  }
+  if (attEls.confirmSubmitLabel) {
+    attEls.confirmSubmitLabel.textContent = t(isStop ? 'att.confirm.stopBtn' : 'att.confirm.startBtn');
+  }
+}
+
+function openDutyConfirmModal(pending) {
+  if (!attEls.confirmModal) {
+    executeDutySubmission(pending);
+    return;
+  }
+  attState.pendingConfirmation = pending;
+  renderDutyConfirmModalContent();
+  attEls.confirmModal.classList.remove('hidden');
+  if (attEls.confirmSubmitBtn) {
+    requestAnimationFrame(() => attEls.confirmSubmitBtn.focus());
+  }
+}
+
+function closeDutyConfirmModal({ restoreFocus = false } = {}) {
+  attState.pendingConfirmation = null;
+  if (attEls.confirmModal) {
+    attEls.confirmModal.classList.add('hidden');
+  }
+  if (restoreFocus && attEls.dutyActionBtn) {
+    attEls.dutyActionBtn.focus();
+  }
+}
+
+function handleDutyActionSubmit(event) {
   event.preventDefault();
+  if (attState.isBusy) return;
   hideAttBanner();
 
   autoCloseExpiredShifts({ silent: false });
@@ -889,9 +1040,39 @@ async function handleDutyActionSubmit(event) {
   const openShift = getOpenActiveShift();
   const note = (attEls.dutyNoteInput?.value || '').trim();
   const p = attState.profile;
+  const post = String((openShift && openShift.dutyPost) || p.dutyPost || '').trim();
+
+  if (!openShift && post.length < 2) {
+    showAttBanner(t('att.err.postRequired'), true);
+    return;
+  }
+
+  openDutyConfirmModal({
+    mode: openShift ? 'stop' : 'start',
+    openShiftId: openShift ? openShift.id : null,
+    dateKey: openShift ? openShift.dateKey : todayKey(),
+    post,
+    note
+  });
+}
+
+async function executeDutySubmission(pending) {
+  if (!pending || attState.isBusy) return;
+  hideAttBanner();
+
+  autoCloseExpiredShifts({ silent: false });
+
+  const openShift = getOpenActiveShift();
+  const note = String(pending.note || '').trim();
+  const p = attState.profile;
   const url = getAttScriptUrl();
 
-  if (openShift) {
+  if (pending.mode === 'stop') {
+    if (!openShift || (pending.openShiftId && openShift.id !== pending.openShiftId)) {
+      renderAllViews();
+      return;
+    }
+
     setBusy(true);
     if (attEls.dutyActionLabel) {
       attEls.dutyActionLabel.textContent = t('att.rep.capturingLoc');
@@ -958,7 +1139,12 @@ async function handleDutyActionSubmit(event) {
     return;
   }
 
-  const post = String(p.dutyPost || '').trim();
+  if (openShift) {
+    renderAllViews();
+    return;
+  }
+
+  const post = String(pending.post || p.dutyPost || '').trim();
   if (post.length < 2) {
     showAttBanner(t('att.err.postRequired'), true);
     return;
@@ -1035,8 +1221,8 @@ async function handleDutyActionSubmit(event) {
     saveLocalStore();
 
     if (attEls.dutyNoteInput) attEls.dutyNoteInput.value = '';
-    const hasCoords = loc.lat !== null && loc.lng !== null;
-    showAttBanner(t(hasCoords ? 'att.msg.started' : 'att.msg.startedNoGps', { time: inTime, post }));
+    // Keep Active Duty notice in one single place (#att-duty-shift-summary) instead of duplicating in #att-banner
+    hideAttBanner();
     renderAllViews();
   } catch (err) {
     showAttBanner(err.message || 'Could not start duty.', true);
@@ -1360,6 +1546,22 @@ export function initAttendanceModule(portalRef) {
   attEls.pdfTableBody = document.getElementById('att-pdf-table-body');
   attEls.pdfGeneratedAt = document.getElementById('att-pdf-generated-at');
 
+  attEls.confirmModal = document.getElementById('att-confirm-modal');
+  attEls.confirmCard = document.getElementById('att-confirm-card');
+  attEls.confirmTitle = document.getElementById('att-confirm-title');
+  attEls.confirmSub = document.getElementById('att-confirm-sub');
+  attEls.confirmOfficer = document.getElementById('att-confirm-officer');
+  attEls.confirmZone = document.getElementById('att-confirm-zone');
+  attEls.confirmDate = document.getElementById('att-confirm-date');
+  attEls.confirmTimeLbl = document.getElementById('att-confirm-time-lbl');
+  attEls.confirmTime = document.getElementById('att-confirm-time');
+  attEls.confirmRemarkRow = document.getElementById('att-confirm-remark-row');
+  attEls.confirmRemark = document.getElementById('att-confirm-remark');
+  attEls.confirmCancelBtn = document.getElementById('att-confirm-cancel-btn');
+  attEls.confirmCloseX = document.getElementById('att-confirm-close-x');
+  attEls.confirmSubmitBtn = document.getElementById('att-confirm-submit-btn');
+  attEls.confirmSubmitLabel = document.getElementById('att-confirm-submit-label');
+
   if (attEls.pdfLogo) {
     attEls.pdfLogo.addEventListener('error', () => {
       if (!attEls.pdfLogo.dataset.fallbackTried) {
@@ -1430,6 +1632,34 @@ export function initAttendanceModule(portalRef) {
     attEls.dutyForm.addEventListener('submit', handleDutyActionSubmit);
   }
 
+  if (attEls.confirmSubmitBtn) {
+    attEls.confirmSubmitBtn.addEventListener('click', () => {
+      const pending = attState.pendingConfirmation;
+      closeDutyConfirmModal();
+      if (pending) {
+        executeDutySubmission(pending);
+      }
+    });
+  }
+  if (attEls.confirmCancelBtn) {
+    attEls.confirmCancelBtn.addEventListener('click', () => closeDutyConfirmModal({ restoreFocus: true }));
+  }
+  if (attEls.confirmCloseX) {
+    attEls.confirmCloseX.addEventListener('click', () => closeDutyConfirmModal({ restoreFocus: true }));
+  }
+  if (attEls.confirmModal) {
+    attEls.confirmModal.addEventListener('click', (e) => {
+      if (e.target === attEls.confirmModal) {
+        closeDutyConfirmModal({ restoreFocus: true });
+      }
+    });
+  }
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && attState.pendingConfirmation) {
+      closeDutyConfirmModal({ restoreFocus: true });
+    }
+  });
+
   if (attEls.repPrintBtn) {
     attEls.repPrintBtn.addEventListener('click', handlePrintPdf);
   }
@@ -1451,4 +1681,7 @@ export function initAttendanceModule(portalRef) {
 export function refreshAttendanceLanguage() {
   if (!attState.initialized) return;
   renderAllViews();
+  if (attState.pendingConfirmation) {
+    renderDutyConfirmModalContent();
+  }
 }

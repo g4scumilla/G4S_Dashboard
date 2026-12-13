@@ -5681,32 +5681,41 @@ html.dark .btn-upcoming-outline:hover:not(:disabled) {
 .att-inline-btns {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: 8px;
 }
 
 .att-rep-head {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  text-align: center;
+  gap: 10px;
+}
+
+.att-rep-title-wrap {
+  width: 100%;
+  text-align: center;
 }
 
 .att-rep-period {
-  margin: 3px 0 0;
+  margin: 4px 0 0;
   font-size: 0.78rem;
+  font-weight: 600;
   color: var(--text-secondary);
+  text-align: center;
 }
 
 .att-summary-strip {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
+  gap: 0;
   margin-top: 12px;
-  padding: 12px;
+  padding: 0;
   border-radius: 12px;
   background: var(--bg-page);
-  border: 1px solid var(--border-subtle);
+  border: 1.5px solid rgba(148, 163, 184, 0.48);
+  overflow: hidden;
 }
 
 @media (max-width: 640px) {
@@ -5879,14 +5888,15 @@ html.dark .btn-upcoming-outline:hover:not(:disabled) {
 
   .att-summary-strip {
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 4px;
-    padding: 8px 6px;
+    gap: 0;
+    padding: 0;
     margin-top: 10px;
   }
 
   .att-sum-cell {
     align-items: center;
     text-align: center;
+    padding: 8px 4px;
   }
 
   .att-sum-label {
@@ -5902,7 +5912,15 @@ html.dark .btn-upcoming-outline:hover:not(:disabled) {
 .att-sum-cell {
   display: flex;
   flex-direction: column;
+  align-items: center;
+  text-align: center;
   gap: 2px;
+  padding: 10px 8px;
+  border-right: 1px solid rgba(148, 163, 184, 0.42);
+}
+
+.att-sum-cell:last-child {
+  border-right: none;
 }
 
 .att-sum-label {
@@ -5924,7 +5942,7 @@ html.dark .btn-upcoming-outline:hover:not(:disabled) {
 
 .att-table-scroll {
   overflow-x: auto;
-  border: 1px solid var(--border-subtle);
+  border: 1.5px solid rgba(148, 163, 184, 0.52);
   border-radius: 12px;
 }
 
@@ -5937,20 +5955,34 @@ html.dark .btn-upcoming-outline:hover:not(:disabled) {
 
 .att-table th,
 .att-table td {
-  padding: 10px 11px;
-  border-bottom: 1px solid var(--border-subtle);
+  padding: 10px 9px;
+  border: 1px solid rgba(148, 163, 184, 0.42);
   text-align: left;
   white-space: nowrap;
+}
+
+.att-table th:first-child,
+.att-table td:first-child {
+  border-left: none;
+}
+
+.att-table th:last-child,
+.att-table td:last-child {
+  border-right: none;
+}
+
+.att-table thead tr:first-child th {
+  border-top: none;
+}
+
+.att-table tbody tr:last-child td {
+  border-bottom: none;
 }
 
 .att-table th {
   background: var(--bg-subtle);
   font-weight: 700;
   color: var(--text-secondary);
-}
-
-.att-table tr:last-child td {
-  border-bottom: none;
 }
 
 .att-table td.att-col-mono {
@@ -5972,14 +6004,24 @@ html.dark .btn-upcoming-outline:hover:not(:disabled) {
   border-radius: 8px;
   color: var(--accent-emerald-deep);
   background: rgba(16, 185, 129, 0.1);
-  border: 1px solid rgba(16, 185, 129, 0.25);
+  border: 1px solid rgba(16, 185, 129, 0.28);
   text-decoration: none;
   transition: transform 150ms ease, background-color 150ms ease;
+}
+
+.att-loc-link-stop {
+  color: #b91c1c;
+  background: rgba(239, 68, 68, 0.1);
+  border-color: rgba(239, 68, 68, 0.28);
 }
 
 .att-loc-link:hover {
   background: rgba(16, 185, 129, 0.18);
   transform: translateY(-1px);
+}
+
+.att-loc-link-stop:hover {
+  background: rgba(239, 68, 68, 0.18);
 }
 
 .att-loc-link svg {
@@ -5992,10 +6034,33 @@ html.dark .btn-upcoming-outline:hover:not(:disabled) {
   font-weight: 600;
 }
 
+html.dark .att-summary-strip {
+  border-color: rgba(148, 163, 184, 0.35);
+}
+
+html.dark .att-sum-cell {
+  border-right-color: rgba(148, 163, 184, 0.28);
+}
+
+html.dark .att-table-scroll {
+  border-color: rgba(148, 163, 184, 0.38);
+}
+
+html.dark .att-table th,
+html.dark .att-table td {
+  border-color: rgba(148, 163, 184, 0.28);
+}
+
 html.dark .att-loc-link {
   color: #6ee7b7;
   background: rgba(16, 185, 129, 0.16);
   border-color: rgba(16, 185, 129, 0.34);
+}
+
+html.dark .att-loc-link-stop {
+  color: #fca5a5;
+  background: rgba(239, 68, 68, 0.16);
+  border-color: rgba(248, 113, 113, 0.34);
 }
 
 .att-pdf-loc-link {
@@ -6013,12 +6078,12 @@ html.dark .att-loc-link {
   .att-table {
     table-layout: fixed;
     width: 100%;
-    font-size: 0.66rem;
+    font-size: 0.62rem;
   }
 
   .att-table th,
   .att-table td {
-    padding: 6px 2px;
+    padding: 5px 2px;
     white-space: normal;
     line-height: 1.2;
     vertical-align: middle;
@@ -6026,79 +6091,86 @@ html.dark .att-loc-link {
 
   .att-table th:first-child,
   .att-table td:first-child {
-    width: 7%;
-    padding-left: 4px;
+    width: 6%;
+    padding-left: 3px;
     text-align: center;
   }
 
   .att-table th:nth-child(2),
   .att-table td:nth-child(2) {
-    width: 14%;
+    width: 12.5%;
   }
 
   .att-table th:nth-child(3),
   .att-table td:nth-child(3) {
-    width: 16%;
+    width: 14.5%;
   }
 
   .att-table th:nth-child(4),
   .att-table td:nth-child(4) {
-    width: 16%;
+    width: 14.5%;
   }
 
   .att-table th:nth-child(5),
   .att-table td:nth-child(5) {
-    width: 13%;
+    width: 12%;
   }
 
   .att-table th:nth-child(6),
   .att-table td:nth-child(6) {
-    width: 12%;
+    width: 10%;
+    text-align: center;
+  }
+
+  .att-table th:nth-child(7),
+  .att-table td:nth-child(7) {
+    width: 10%;
     text-align: center;
   }
 
   .att-table th:last-child,
   .att-table td:last-child {
-    width: 22%;
-    padding-right: 5px;
+    width: 20.5%;
+    padding-right: 4px;
     word-break: break-word;
     overflow-wrap: anywhere;
   }
 
   .att-table th {
-    font-size: 0.59rem;
+    font-size: 0.56rem;
+    text-align: center;
   }
 
   .att-table td.att-col-mono {
-    font-size: 0.59rem;
+    font-size: 0.56rem;
     letter-spacing: -0.025em;
     overflow-wrap: normal;
     word-break: normal;
   }
 
   .att-loc-link {
-    width: 24px;
-    height: 24px;
-    border-radius: 7px;
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
   }
 
   .att-loc-link svg {
-    width: 13px;
-    height: 13px;
+    width: 12px;
+    height: 12px;
   }
 }
 
 @media (max-width: 390px) {
   .att-table {
-    font-size: 0.6rem;
+    font-size: 0.57rem;
   }
 
   .att-table th {
-    font-size: 0.54rem;
+    font-size: 0.52rem;
   }
 
   .att-table td.att-col-mono {
-    font-size: 0.55rem;
+    font-size: 0.52rem;
   }
 }
 
@@ -6249,15 +6321,15 @@ html.dark .att-loc-link {
 .att-pdf-table {
   width: 100%;
   border-collapse: collapse;
-  margin-top: 12px;
-  font-size: 11.5px;
+  margin-top: 10px;
+  font-size: 10.5px;
   font-variant-numeric: tabular-nums;
 }
 
 .att-pdf-table th,
 .att-pdf-table td {
   border: 1px solid #94a3b8;
-  padding: 6px 8px;
+  padding: 4px 6px;
   text-align: left;
 }
 
@@ -6269,7 +6341,15 @@ html.dark .att-loc-link {
 
 .att-pdf-table td.att-pdf-mono {
   font-family: 'JetBrains Mono', monospace;
-  font-size: 11px;
+  font-size: 10px;
+}
+
+.att-row-empty td {
+  color: var(--text-muted);
+}
+
+.att-pdf-table .att-row-empty td {
+  color: #64748b;
 }
 
 .att-pdf-table td.att-pdf-warn {
@@ -6550,3 +6630,204 @@ html.dark .att-reports-toggle-left {
     padding: 10px 10px 12px;
   }
 }
+
+/* Start / Stop Duty Confirmation Modal */
+.att-confirm-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  background-color: rgba(6, 24, 18, 0.64);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.att-confirm-card {
+  width: 100%;
+  max-width: 400px;
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  background: var(--bg-surface);
+  border: 1.5px solid var(--border-strong);
+  border-radius: 20px;
+  padding: 16px;
+  box-shadow: 0 24px 48px -12px rgba(6, 78, 59, 0.42);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.att-confirm-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+}
+
+.att-confirm-icon-wrap {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: #ffffff;
+}
+
+.att-confirm-card.is-start .att-confirm-icon-wrap {
+  background: linear-gradient(135deg, #059669 0%, #047857 100%);
+}
+
+.att-confirm-card.is-stop .att-confirm-icon-wrap {
+  background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%);
+}
+
+.att-confirm-svg {
+  width: 21px;
+  height: 21px;
+}
+
+.att-confirm-card.is-start .att-icon-stop,
+.att-confirm-card.is-stop .att-icon-start {
+  display: none;
+}
+
+.att-confirm-title-group {
+  flex: 1;
+  min-width: 0;
+}
+
+.att-confirm-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  line-height: 1.25;
+}
+
+.att-confirm-sub {
+  margin: 3px 0 0;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  line-height: 1.35;
+}
+
+.att-confirm-close-x {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.att-confirm-close-x:hover {
+  background: var(--border-hairline);
+  color: var(--text-primary);
+}
+
+.att-confirm-close-x svg {
+  width: 16px;
+  height: 16px;
+}
+
+.att-confirm-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 11px 12px;
+  border-radius: 13px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+}
+
+.att-confirm-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.8rem;
+}
+
+.att-confirm-lbl {
+  font-weight: 600;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.att-confirm-val {
+  font-weight: 700;
+  color: var(--text-primary);
+  text-align: right;
+  word-break: break-word;
+}
+
+.att-confirm-mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.att-confirm-note {
+  margin: 0;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  line-height: 1.4;
+  text-align: center;
+}
+
+.att-confirm-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.att-confirm-btn {
+  min-height: 44px;
+  padding: 9px 12px;
+  border-radius: 11px;
+  font-size: 0.84rem;
+  font-weight: 800;
+  white-space: nowrap;
+  justify-content: center;
+}
+
+.att-confirm-submit-btn {
+  color: #ffffff;
+}
+
+.att-confirm-submit-btn.is-start {
+  background: linear-gradient(135deg, #059669 0%, #047857 100%);
+  border: 1.5px solid #047857;
+}
+
+.att-confirm-submit-btn.is-stop {
+  background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%);
+  border: 1.5px solid #991b1b;
+}
+
+html.dark .att-confirm-card {
+  box-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.72);
+}
+
+html.dark .att-confirm-submit-btn.is-start {
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  border-color: #34d399;
+  color: #052e23;
+}
+
+html.dark .att-confirm-submit-btn.is-stop {
+  background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+  border-color: #f87171;
+  color: #ffffff;
+}
+

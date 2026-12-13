@@ -1532,11 +1532,12 @@ function loadImageElement(src) {
   });
 }
 
-async function compressImageForNidScan(file) {
+async function compressImageForNidScan(file, options = {}) {
+  const maxDim = Number(options.maxDim) || 1600;
+  const quality = Number(options.quality) || 0.86;
   const dataUrl = await readFileAsDataUrl(file);
   try {
     const img = await loadImageElement(dataUrl);
-    const maxDim = 1600;
     const width = img.naturalWidth || img.width;
     const height = img.naturalHeight || img.height;
     if (!width || !height) {
@@ -1556,7 +1557,7 @@ async function compressImageForNidScan(file) {
     }
     ctx.drawImage(img, 0, 0, targetW, targetH);
 
-    const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.86);
+    const compressedDataUrl = canvas.toDataURL('image/jpeg', quality);
     const commaIdx = compressedDataUrl.indexOf(',');
     return {
       mimeType: 'image/jpeg',
@@ -1595,9 +1596,12 @@ async function handleNidScanFiles(slot, fileList, fields) {
       window.location.hostname.includes('github.io');
     const isWorkersDomain = window.location.hostname.includes('.workers.dev');
 
+    // Single camera/gallery photos often contain BOTH front & back NID pages on one sheet;
+    // keep higher resolution so tiny Bangla address text stays legible.
+    const compOpts = files.length === 1 ? { maxDim: 2200, quality: 0.9 } : { maxDim: 1600, quality: 0.86 };
     const imagePayloads = [];
     for (const file of files) {
-      const comp = await compressImageForNidScan(file);
+      const comp = await compressImageForNidScan(file, compOpts);
       imagePayloads.push({
         mimeType: comp.mimeType,
         data: comp.data
@@ -1613,7 +1617,10 @@ async function handleNidScanFiles(slot, fileList, fields) {
         headers: {
           'Content-Type': 'application/json'
         },
-        body: JSON.stringify({ images: imagePayloads })
+        body: JSON.stringify({
+          images: imagePayloads,
+          singleImageMode: files.length === 1
+        })
       });
 
       const json = await resp.json().catch(() => null);
@@ -1767,7 +1774,7 @@ async function handleNidScanFiles(slot, fileList, fields) {
       if (issueCode === 'cropped') {
         return t('idcard.issueCropped', { target: targetLabel });
       }
-      if (isAddressTarget && imageCount === 1 && !addressFilled && (nameFilled || nidFilled)) {
+      if (isAddressTarget && imageCount === 1 && !backPresent && !addressFilled && (nameFilled || nidFilled)) {
         return t('idcard.issueNeedBack');
       }
       return t('idcard.issueUnclear', { target: targetLabel });

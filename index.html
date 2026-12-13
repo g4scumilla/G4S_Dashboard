@@ -835,9 +835,9 @@
 
               <div id="att-report-section" class="att-reports-body hidden" aria-label="Recent Attendance Report">
                 <div class="att-rep-head">
-                  <div>
+                  <div class="att-rep-title-wrap">
                     <h3 class="att-card-title" data-i18n="att.menu.reportMenu">Report Menu</h3>
-                    <p id="att-rep-period-label" class="att-rep-period">From 01 Dec 2026 to 12 Dec 2026</p>
+                    <p id="att-rep-period-label" class="att-rep-period">From 01 Dec 2026 to 13 Dec 2026</p>
                   </div>
                   <div class="att-inline-btns">
                     <button type="button" id="att-rep-print-btn" class="btn btn-primary btn-compact att-touch-btn" data-i18n="att.rep.printPdfBtn">Print</button>
@@ -874,7 +874,8 @@
                         <th data-i18n="att.col.inTime">In Time</th>
                         <th data-i18n="att.col.outTime">Out Time</th>
                         <th data-i18n="att.col.totalDuty">Total Duty</th>
-                        <th class="att-loc-col-th" data-i18n="att.col.location">Location</th>
+                        <th class="att-loc-col-th" data-i18n="att.col.inLoc">In Loc</th>
+                        <th class="att-loc-col-th" data-i18n="att.col.outLoc">Out Loc</th>
                         <th data-i18n="att.col.remarks">Remarks</th>
                       </tr>
                     </thead>
@@ -945,7 +946,8 @@
                     <th class="col-in" data-i18n="att.col.inTime">In Time</th>
                     <th class="col-out" data-i18n="att.col.outTime">Out Time</th>
                     <th class="col-dur" data-i18n="att.col.totalDuty">Total Duty</th>
-                    <th class="col-loc" data-i18n="att.col.location">Location</th>
+                    <th class="col-loc" data-i18n="att.col.inLoc">In Loc</th>
+                    <th class="col-loc" data-i18n="att.col.outLoc">Out Loc</th>
                     <th class="col-rem" data-i18n="att.col.remarks">Remarks</th>
                   </tr>
                 </thead>
@@ -2806,6 +2808,68 @@
 
           <button type="button" id="close-portal-info-btn" class="btn btn-primary info-modal-close-full" data-i18n="info.closeBtn">Close</button>
           <p class="info-modal-foot" data-i18n="info.foot">G4S Cumilla Branch · Provident Fund Inclusion Portal</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Start / Stop Duty Confirmation Modal -->
+    <div id="att-confirm-modal" class="att-confirm-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="att-confirm-title">
+      <div id="att-confirm-card" class="att-confirm-card is-start">
+        <div class="att-confirm-head">
+          <div class="att-confirm-icon-wrap" aria-hidden="true">
+            <svg class="att-confirm-svg att-icon-start" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <circle cx="12" cy="12" r="9"></circle>
+              <polygon points="10 8 16 12 10 16 10 8" fill="currentColor" stroke="none"></polygon>
+            </svg>
+            <svg class="att-confirm-svg att-icon-stop" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <circle cx="12" cy="12" r="9"></circle>
+              <rect x="9" y="9" width="6" height="6" rx="1" fill="currentColor" stroke="none"></rect>
+            </svg>
+          </div>
+          <div class="att-confirm-title-group">
+            <h3 id="att-confirm-title" class="att-confirm-title" data-i18n="att.confirm.startTitle">Confirm Start Duty</h3>
+            <p id="att-confirm-sub" class="att-confirm-sub" data-i18n="att.confirm.startSub">Review your duty details before submitting.</p>
+          </div>
+          <button type="button" id="att-confirm-close-x" class="att-confirm-close-x" data-i18n-aria-label="att.confirm.closeAria" aria-label="Close confirmation">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true">
+              <path d="M18 6 6 18"></path>
+              <path d="m6 6 12 12"></path>
+            </svg>
+          </button>
+        </div>
+
+        <div class="att-confirm-summary">
+          <div class="att-confirm-row">
+            <span class="att-confirm-lbl" data-i18n="att.confirm.lblOfficer">Officer</span>
+            <strong id="att-confirm-officer" class="att-confirm-val">--</strong>
+          </div>
+          <div class="att-confirm-row">
+            <span class="att-confirm-lbl" data-i18n="att.confirm.lblZone">Zone</span>
+            <strong id="att-confirm-zone" class="att-confirm-val">--</strong>
+          </div>
+          <div class="att-confirm-row">
+            <span class="att-confirm-lbl" data-i18n="att.confirm.lblDate">Duty Date</span>
+            <strong id="att-confirm-date" class="att-confirm-val att-confirm-mono">--</strong>
+          </div>
+          <div class="att-confirm-row">
+            <span id="att-confirm-time-lbl" class="att-confirm-lbl" data-i18n="att.confirm.lblTime">Current Time</span>
+            <strong id="att-confirm-time" class="att-confirm-val att-confirm-mono">--</strong>
+          </div>
+          <div id="att-confirm-remark-row" class="att-confirm-row hidden">
+            <span class="att-confirm-lbl" data-i18n="att.confirm.lblRemark">Remark</span>
+            <strong id="att-confirm-remark" class="att-confirm-val">--</strong>
+          </div>
+        </div>
+
+        <p class="att-confirm-note" data-i18n="att.confirm.gpsNote">
+          Current phone time and GPS location will be captured automatically.
+        </p>
+
+        <div class="att-confirm-actions">
+          <button type="button" id="att-confirm-cancel-btn" class="btn btn-secondary att-confirm-btn" data-i18n="att.confirm.cancelBtn">Cancel</button>
+          <button type="button" id="att-confirm-submit-btn" class="btn att-confirm-btn att-confirm-submit-btn is-start">
+            <span id="att-confirm-submit-label" data-i18n="att.confirm.startBtn">Confirm Start</span>
+          </button>
         </div>
       </div>
     </div>

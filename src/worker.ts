@@ -111,18 +111,19 @@ const BLOOD_GROUP_BANGLA_MAP: Record<string, string> = {
 
 const NID_EXTRACTION_PROMPT =
   'Inspect the provided Bangladesh National ID (NID) card image(s) strictly pixel-by-pixel. ' +
-  'Return ONLY raw valid JSON with these exact keys: "front_present", "back_present", "name", "nid", "address_readable", "address", "blood_group", "front_issue", "address_issue", "reason".\n' +
-  'STEP 1 — LAYOUT CHECK:\n' +
-  '- First check if a SINGLE image/page already contains BOTH the front side AND the back side of the NID card (e.g., an A4 photocopy, PDF printout, collage, or side-by-side/top-bottom photo).\n' +
-  '- Also handle 2 separate images (front + back), single-sided images (front-only or back-only), rotated cards, Smart NID cards, and old laminated paper NID cards.\n' +
-  '- Set "front_present" (boolean) = true if the front side (photo, নাম, Name, Date of Birth, NID No) is visible anywhere.\n' +
-  '- Set "back_present" (boolean) = true if the back side (ঠিকানা / Address, barcode/MRZ, Blood Group, প্রদানের তারিখ) is visible anywhere.\n\n' +
+  'Return ONLY raw valid JSON with these exact keys: "detected_layout", "front_present", "back_present", "name", "nid", "address_readable", "address", "blood_group", "front_issue", "address_issue", "reason".\n' +
+  'STEP 1 — FULL-FRAME MULTI-PAGE LAYOUT CHECK:\n' +
+  '- If ONLY 1 picture is provided, ALWAYS scan the ENTIRE frame (top half, bottom half, left half, right half, and all corners) to check if BOTH pages/sides of the NID appear in that single picture (e.g., an A4 photocopy, PDF printout, collage, two cards in one shot, or side-by-side/top-bottom photo). Do NOT stop after finding one side; check the remaining area for the other side as well.\n' +
+  '- Also handle 2 separate images (front + back), single-sided images (front-only or back-only), rotated cards (90/180/270 deg), Smart NID cards, and old laminated paper NID cards.\n' +
+  '- Set "detected_layout" = one of "both_sides_in_one_image", "separate_front_and_back", "front_only", "back_only", "not_nid".\n' +
+  '- Set "front_present" (boolean) = true if the front page (photo, নাম, Name, Date of Birth, NID No) is visible ANYWHERE.\n' +
+  '- Set "back_present" (boolean) = true if the back page (ঠিকানা / Address, barcode/MRZ, Blood Group, প্রদানের তারিখ) is visible ANYWHERE.\n\n' +
   'STEP 2 — FIELD EXTRACTION:\n' +
-  '1. "name": Cardholder full name in Bangla script (নাম) from the front side. Never return English name, father name (পিতা), mother name (মাতা), or spouse name. Omit "নাম:". If unreadable, return "".\n' +
+  '1. "name": Cardholder full name in Bangla script (নাম) from whichever region shows the front page. Never return English name, father name (পিতা), mother name (মাতা), or spouse name. Omit "নাম:". If unreadable, return "".\n' +
   '2. "nid": National ID Card number (10, 13, or 17 digits) in Bangla digits (০-৯) only, no spaces or labels. If unreadable, return "".\n' +
-  '3. "address_readable": Boolean (true or false). Set true ONLY if the permanent address (ঠিকানা) on the back side is visibly present AND clearly legible word-for-word; false if back side is missing or text is blurry, tiny, dark, glared, cropped, or uncertain.\n' +
-  '4. "address": If "address_readable" is true, copy the exact printed permanent address in Bangla from under "ঠিকানা" (without the leading word "ঠিকানা:" and without Blood Group or Issue Date). Otherwise return "".\n' +
-  '5. "blood_group": Standard blood group ("A+", "A-", "B+", "B-", "O+", "O-", "AB+", or "AB-") ONLY if clearly printed and legible on the NID card (e.g., under "Blood Group:" on the back side in English or Bangla); otherwise "". Never guess.\n\n' +
+  '3. "address_readable": Boolean (true or false). Set true ONLY if the permanent address (ঠিকানা) on the back page is visibly present AND clearly legible word-for-word; false if back page is truly absent or text is blurry, tiny, dark, glared, cropped, or uncertain.\n' +
+  '4. "address": If "address_readable" is true, copy the exact printed permanent address in Bangla from under "ঠিকানা" on whichever region shows the back page (without the leading word "ঠিকানা:" and without Blood Group or Issue Date). Otherwise return "".\n' +
+  '5. "blood_group": Standard blood group ("A+", "A-", "B+", "B-", "O+", "O-", "AB+", or "AB-") ONLY if clearly printed and legible on the NID card (e.g., under "Blood Group:" on the back page in English or Bangla); otherwise "". Never guess.\n\n' +
   'STEP 3 — ISSUE DIAGNOSTICS:\n' +
   '6. "front_issue": One of "none", "back_only", "blurry", "glare_or_dark", "cropped", "not_nid", "unreadable". Set "none" if both name and nid are read; set "back_only" if only the back side was provided.\n' +
   '7. "address_issue": One of "none", "front_only", "blurry", "glare_or_dark", "cropped", "not_nid", "unreadable". Set "none" if address is read; set "front_only" if only the front side was provided.\n' +
@@ -453,7 +454,7 @@ async function runWorkersAiVision(ai: WorkersAiBinding, images: ImageInput[]): P
       {
         role: 'system',
         content:
-          'You are a strict, literal OCR extractor for Bangladesh National ID (NID) cards. First inspect whether one single page/image contains both front and back sides before concluding a side is missing. Return ONLY raw valid JSON. Extract ONLY text clearly legible in the image(s). NEVER invent, guess, or recall any sample address.'
+          'You are a strict, literal OCR extractor for Bangladesh National ID (NID) cards. When given a single picture, ALWAYS inspect the entire frame (top, bottom, left, right, and rotated orientations) to see whether BOTH the front page and the back page appear in that one picture, and extract fields from both pages together before concluding either side is missing. Return ONLY raw valid JSON. Extract ONLY text clearly legible in the image(s). NEVER invent, guess, or recall any sample address.'
       },
       {
         role: 'user',
