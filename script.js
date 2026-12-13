@@ -17,6 +17,10 @@ import {
   initAttendanceModule,
   refreshAttendanceLanguage
 } from './attendance.js';
+import {
+  initTrainingModule,
+  refreshTrainingLanguage
+} from './training.js';
 
 const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzwTmC2wL_QmHgayuxnpSU0aJnw40hDDgOskJB2mhTTVRAcqO9EPx6bAeKNEXiuHcQb/exec';
 
@@ -238,6 +242,13 @@ function init() {
   initAttendanceModule({
     state,
     callAppsScript,
+    get isAndroidApp() {
+      return appEnvState.isApp || detectAndroidAppContext().isApp;
+    }
+  });
+  initTrainingModule({
+    state,
+    openExternalAppUrl,
     get isAndroidApp() {
       return appEnvState.isApp || detectAndroidAppContext().isApp;
     }
@@ -2607,6 +2618,7 @@ function applyLanguage(lang) {
 
   renderAndroidAppUpdateUI();
   refreshAttendanceLanguage();
+  refreshTrainingLanguage();
 
   if (state.portalStage === 'preview' && state.currentRecord) {
     const lookupPayload = state.lastLookupData || {
@@ -2986,7 +2998,7 @@ function syncToolsRoute() {
 
     const toolsPageHeader = document.querySelector('.tools-page-header');
     if (toolsPageHeader) {
-      if (hash === '#tools-attendance') {
+      if (hash === '#tools-attendance' || hash === '#tools-training') {
         hideElement(toolsPageHeader);
       } else {
         showElement(toolsPageHeader);

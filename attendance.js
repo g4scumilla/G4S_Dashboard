@@ -466,8 +466,8 @@ function getMonthToDateRows() {
     .filter((r) => r.dateKey >= startStr && r.dateKey <= todayStr)
     .sort(
       (a, b) =>
-        String(a.dateKey).localeCompare(String(b.dateKey)) ||
-        (getRecordStartMs(a) || 0) - (getRecordStartMs(b) || 0)
+        String(b.dateKey).localeCompare(String(a.dateKey)) ||
+        (getRecordStartMs(b) || 0) - (getRecordStartMs(a) || 0)
     )
     .forEach((rec) => {
       const key = String(rec.dateKey || '');
@@ -478,7 +478,7 @@ function getMonthToDateRows() {
   const rows = [];
   let slCounter = 1;
 
-  for (let day = 1; day <= todayDay; day++) {
+  for (let day = todayDay; day >= 1; day--) {
     const dKey = `${year}-${pad2(monthIdx + 1)}-${pad2(day)}`;
     const dayRecords = recordsByDate.get(dKey) || [];
 

@@ -312,7 +312,7 @@
                 </div>
                 <div class="tools-card-heading-group">
                   <div class="tools-card-title-row">
-                    <h3 class="tools-card-title" data-i18n="tools.att.title">Patrol &amp; Attendance</h3>
+                    <h3 class="tools-card-title" data-i18n="tools.att.title">Officer's Attendance</h3>
                     <span class="menu-flag menu-flag-new" data-i18n="tools.att.flag">Patrol Ops</span>
                   </div>
                   <p class="tools-card-sub" data-i18n="tools.att.sub">Patrol officers check-in, patrols, roster &amp; Sheet sync.</p>
@@ -324,28 +324,28 @@
               </span>
             </a>
 
-            <!-- Tool 4 (Upcoming): Branch Training -->
-            <a href="#tools-training" id="tools-training-link" class="tools-feature-card tools-card-upcoming">
+            <!-- Tool 4: Branch Training -->
+            <a href="#tools-training" id="tools-training-link" class="tools-feature-card tools-card-emerald">
               <div class="tools-op-row">
                 <div class="tools-card-icon-wrap tools-icon-training" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <path d="M22 10v6M2 10l10-5 10 5-10 5z"></path>
                     <path d="M6 12v5c0 2 2.7 3 6 3s6-1 6-3v-5"></path>
                   </svg>
-                  <span class="tools-avatar-badge tools-avatar-badge-upcoming" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>
+                  <span class="tools-avatar-badge tools-avatar-badge-form" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 6 9 17l-5-5"/></svg>
                   </span>
                 </div>
                 <div class="tools-card-heading-group">
                   <div class="tools-card-title-row">
                     <h3 class="tools-card-title" data-i18n="tools.train.title">Branch Training</h3>
-                    <span class="menu-flag menu-flag-upcoming" data-i18n="tools.train.flag">Upcoming</span>
+                    <span class="menu-flag menu-flag-new" data-i18n="tools.train.flag">Training Ops</span>
                   </div>
-                  <p class="tools-card-sub" data-i18n="tools.train.sub">Staff training schedules, refreshers &amp; completion logs.</p>
+                  <p class="tools-card-sub" data-i18n="tools.train.sub">Training logs, G4S reports, guard roster &amp; Apps Script templates.</p>
                 </div>
               </div>
-              <span class="btn btn-upcoming-outline btn-compact tools-get-started-btn">
-                <span data-i18n="tools.train.btn">Preview Info</span>
+              <span class="btn btn-mint-outline btn-compact tools-get-started-btn">
+                <span data-i18n="tools.train.btn">Open Dashboard</span>
                 <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="m9 18 6-6-6-6"/></svg>
               </span>
             </a>
@@ -704,7 +704,7 @@
         </div>
 
         <!-- Patrol Officers User Attendance Dashboard View -->
-        <div id="tools-attendance-view" class="tools-subview hidden" aria-label="Patrol Attendance">
+        <div id="tools-attendance-view" class="tools-subview hidden" aria-label="Officer's Attendance">
           <div class="att-shell">
             <!-- Welcome Header with G4S Logo and Mild Border -->
             <header class="att-welcome-header att-nonprint">
@@ -972,49 +972,373 @@
           </div>
         </div>
 
-        <!-- Upcoming Feature View: Branch Training -->
+        <!-- Branch Training & Refresher Manager View -->
         <div id="tools-training-view" class="tools-subview hidden" aria-label="Branch Training">
-          <div class="tools-upcoming-panel">
-            <div class="tools-op-row">
-              <div class="tools-card-icon-wrap tools-icon-training" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <path d="M22 10v6M2 10l10-5 10 5-10 5z"></path>
-                  <path d="M6 12v5c0 2 2.7 3 6 3s6-1 6-3v-5"></path>
-                </svg>
-                <span class="tools-avatar-badge tools-avatar-badge-upcoming" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>
-                </span>
-              </div>
-              <div class="tools-card-heading-group">
-                <div class="tools-card-title-row">
-                  <h2 class="tools-card-title" data-i18n="tools.train.title">Branch Training</h2>
-                  <span class="menu-flag menu-flag-upcoming" data-i18n="tools.train.flag">Upcoming</span>
+          <div class="trn-shell">
+            <!-- Header Bar -->
+            <header class="trn-header trn-nonprint">
+              <div class="trn-header-left">
+                <a href="#tools" id="tools-training-back-btn" class="trn-back-btn" aria-label="Back to Tools">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+                </a>
+                <div class="trn-header-logo" aria-hidden="true">
+                  <img src="./public/assets/aistudio/G4S_One-Company_Logo_180x136_e4cbde37.png" alt="G4S Logo" referrerpolicy="no-referrer" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='./public/assets/aistudio/images__1__44af763e.png';}" />
                 </div>
-                <p class="tools-card-sub" data-i18n="tools.train.viewSub">Cumilla Branch staff training &amp; refresher tracker is in preparation.</p>
+                <div class="trn-header-copy">
+                  <h2 class="trn-header-title" data-i18n="tools.train.title">Branch Training</h2>
+                  <p class="trn-header-sub" data-i18n="trn.headerSub">Cumilla Branch · Training Logs, G4S Reports &amp; Roster</p>
+                </div>
               </div>
+              <div class="trn-header-actions">
+                <a id="trn-drive-folder-link" href="https://drive.google.com/drive/folders/1_aC6qrJxvP20DciksE-UFWUZSKDgMuRk" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-compact trn-touch-btn">
+                  <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+                  <span data-i18n="trn.driveBtn">Drive Photos</span>
+                </a>
+                <button type="button" id="trn-open-log-btn" class="btn btn-primary btn-compact trn-touch-btn">
+                  <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                  <span data-i18n="trn.logSessionBtn">Log Training</span>
+                </button>
+              </div>
+            </header>
+
+            <!-- Status Banner -->
+            <div id="trn-banner" class="trn-banner hidden trn-nonprint" role="status" aria-live="polite">
+              <span id="trn-banner-text"></span>
             </div>
 
-            <div class="tools-upcoming-list">
-              <div class="tools-upcoming-item">
-                <span class="tools-upcoming-dot" aria-hidden="true"></span>
-                <span data-i18n="tools.train.item1">View upcoming training sessions and refresher schedules for branch staff.</span>
-              </div>
-              <div class="tools-upcoming-item">
-                <span class="tools-upcoming-dot" aria-hidden="true"></span>
-                <span data-i18n="tools.train.item2">Check training attendance and completion status by Clock No.</span>
-              </div>
-              <div class="tools-upcoming-item">
-                <span class="tools-upcoming-dot" aria-hidden="true"></span>
-                <span data-i18n="tools.train.item3">Prepare clean printable training rosters and refresher records.</span>
-              </div>
-            </div>
+            <!-- Datalists -->
+            <datalist id="trn-clients-datalist"></datalist>
+            <datalist id="trn-trainers-datalist"></datalist>
+            <datalist id="trn-topics-datalist"></datalist>
 
-            <div class="tools-upcoming-actions">
-              <a href="#tools" id="tools-training-back-btn" class="btn btn-mint-outline btn-compact tools-get-started-btn">
-                <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="m15 18-6-6 6-6"/></svg>
-                <span data-i18n="tools.train.backBtn">Back to Tools</span>
-              </a>
-            </div>
+            <!-- Segmented Tabs -->
+            <nav class="trn-tabs-bar trn-nonprint" role="tablist" aria-label="Training sections">
+              <button type="button" class="trn-tab-btn is-active" data-trn-tab="records" role="tab" aria-selected="true" data-i18n="trn.tab.records">Records</button>
+              <button type="button" class="trn-tab-btn" data-trn-tab="report" role="tab" aria-selected="false" data-i18n="trn.tab.report">G4S Report</button>
+              <button type="button" class="trn-tab-btn" data-trn-tab="directory" role="tab" aria-selected="false" data-i18n="trn.tab.directory">Directory</button>
+              <button type="button" class="trn-tab-btn" data-trn-tab="pictures" role="tab" aria-selected="false" data-i18n="trn.tab.pictures">Pictures</button>
+              <button type="button" class="trn-tab-btn" data-trn-tab="scripts" role="tab" aria-selected="false" data-i18n="trn.tab.scripts">Apps Script</button>
+            </nav>
+
+            <!-- Panel 1: Training Records -->
+            <section id="trn-panel-records" class="trn-panel trn-nonprint" aria-label="Training Records">
+              <div class="trn-kpi-strip">
+                <div class="trn-kpi-cell">
+                  <span class="trn-kpi-lbl" data-i18n="trn.kpi.total">Total Logs</span>
+                  <strong id="trn-kpi-total" class="trn-kpi-val">0</strong>
+                </div>
+                <div class="trn-kpi-cell">
+                  <span class="trn-kpi-lbl" data-i18n="trn.kpi.guardsTrained">Guards Trained</span>
+                  <strong id="trn-kpi-guards" class="trn-kpi-val trn-text-ok">0</strong>
+                </div>
+                <div class="trn-kpi-cell">
+                  <span class="trn-kpi-lbl" data-i18n="trn.kpi.clients">Client Sites</span>
+                  <strong id="trn-kpi-clients" class="trn-kpi-val trn-text-subtle">0</strong>
+                </div>
+                <div class="trn-kpi-cell">
+                  <span class="trn-kpi-lbl" data-i18n="trn.kpi.roster">Cumilla Roster</span>
+                  <strong id="trn-kpi-roster" class="trn-kpi-val">0</strong>
+                </div>
+              </div>
+
+              <div class="trn-card">
+                <div class="trn-toolbar">
+                  <h3 class="trn-card-title" data-i18n="trn.records.title">Completed Training Records</h3>
+                  <div class="trn-toolbar-actions">
+                    <button type="button" id="trn-rec-import-btn" class="btn btn-secondary btn-compact trn-touch-btn" data-i18n="trn.rec.importBtn">Paste / Import</button>
+                    <button type="button" id="trn-rec-export-btn" class="btn btn-mint-outline btn-compact trn-touch-btn" data-i18n="trn.rec.exportBtn">Export Report</button>
+                  </div>
+                </div>
+
+                <div class="trn-filter-grid">
+                  <input id="trn-rec-search" type="search" class="trn-input trn-filter-wide" placeholder="Search clock, guard, client, topic, trainer..." />
+                  <select id="trn-rec-client-filter" class="trn-input" aria-label="Filter by client">
+                    <option value="">All Clients</option>
+                  </select>
+                  <select id="trn-rec-topic-filter" class="trn-input" aria-label="Filter by topic">
+                    <option value="">All Topics</option>
+                  </select>
+                  <input id="trn-rec-date-from" type="date" class="trn-input" aria-label="From date" />
+                  <input id="trn-rec-date-to" type="date" class="trn-input" aria-label="To date" />
+                  <button type="button" id="trn-rec-clear-filters" class="btn btn-secondary btn-compact trn-touch-btn" data-i18n="trn.rec.clearBtn">Reset</button>
+                </div>
+
+                <div class="trn-meta-bar">
+                  <span id="trn-rec-count-label" class="trn-muted-note">Showing 0 of 0 record(s)</span>
+                  <span class="trn-muted-note" data-i18n="trn.localNote">Stored locally on this device · Ready for Apps Script sync later</span>
+                </div>
+
+                <div class="trn-table-scroll">
+                  <table class="trn-table">
+                    <thead>
+                      <tr>
+                        <th>Date</th>
+                        <th>Clock#</th>
+                        <th>Guard</th>
+                        <th>Client / Site</th>
+                        <th>Topic / Trainer</th>
+                        <th>Hours</th>
+                        <th>Expiry</th>
+                        <th>Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody id="trn-rec-tbody"></tbody>
+                  </table>
+                </div>
+
+                <div id="trn-rec-empty" class="trn-empty">
+                  <p>No training records yet. Tap <strong>Log Training</strong> or build a session in <strong>G4S Report</strong> to save records locally.</p>
+                </div>
+              </div>
+            </section>
+
+            <!-- Panel 2: G4S Official Report Builder -->
+            <section id="trn-panel-report" class="trn-panel hidden" aria-label="G4S Report Builder">
+              <div class="trn-report-layout">
+                <!-- Left Column: Editor Controls -->
+                <div class="trn-report-editor trn-nonprint">
+                  <div class="trn-card">
+                    <h3 class="trn-card-title" data-i18n="trn.g4s.sessionDetails">1. Session Header Details</h3>
+                    <div class="trn-form-grid">
+                      <label class="trn-field trn-field-full">
+                        <span>Report Title</span>
+                        <input id="trn-g4s-title" type="text" class="trn-input" value="G4S Security Personnel Training" />
+                      </label>
+                      <label class="trn-field">
+                        <span>Session Date</span>
+                        <input id="trn-g4s-date" type="date" class="trn-input" />
+                      </label>
+                      <label class="trn-field">
+                        <span>Client / Site</span>
+                        <input id="trn-g4s-client" type="text" list="trn-clients-datalist" class="trn-input" placeholder="e.g. Sonali Bank PLC, Cumilla" />
+                      </label>
+                      <label class="trn-field trn-field-full">
+                        <span>Training Location</span>
+                        <input id="trn-g4s-location" type="text" class="trn-input" placeholder="e.g. G4S Cumilla Branch Training Room" />
+                      </label>
+                      <label class="trn-field trn-field-full">
+                        <span>Footer Note</span>
+                        <input id="trn-g4s-footer" type="text" class="trn-input" value="Prepared with G4S Cumilla Branch Training Operations." />
+                      </label>
+                    </div>
+                  </div>
+
+                  <div class="trn-card">
+                    <div class="trn-card-head-row">
+                      <h3 class="trn-card-title" data-i18n="trn.g4s.trainersTitle">2. Trainers</h3>
+                      <button type="button" id="trn-g4s-add-trainer-btn" class="btn btn-secondary btn-compact">+ Add Row</button>
+                    </div>
+                    <input id="trn-g4s-trainer-search" type="search" class="trn-input" placeholder="Quick pick from Trainers directory..." />
+                    <div id="trn-g4s-trainer-pick-list" class="trn-pick-wrap"></div>
+                    <div class="trn-table-scroll">
+                      <table class="trn-table trn-table-compact">
+                        <thead>
+                          <tr>
+                            <th style="width:36px;">SL</th>
+                            <th>Name</th>
+                            <th>Designation</th>
+                            <th>Remarks</th>
+                            <th style="width:42px;"></th>
+                          </tr>
+                        </thead>
+                        <tbody id="trn-g4s-trainers-tbody"></tbody>
+                      </table>
+                    </div>
+                  </div>
+
+                  <div class="trn-card">
+                    <div class="trn-card-head-row">
+                      <h3 class="trn-card-title" data-i18n="trn.g4s.topicsTitle">3. Training Topics</h3>
+                      <span id="trn-g4s-selected-topics-summary" class="trn-muted-note">0 topic(s) selected</span>
+                    </div>
+                    <input id="trn-g4s-topic-search" type="search" class="trn-input" placeholder="Filter topics..." />
+                    <div id="trn-g4s-topic-list" class="trn-checklist"></div>
+                    <div class="trn-inline-add-row">
+                      <input id="trn-g4s-custom-topic" type="text" class="trn-input" placeholder="Add custom topic (e.g. Fire Safety & Evacuation)..." />
+                      <button type="button" id="trn-g4s-add-topic-btn" class="btn btn-secondary btn-compact">Add Topic</button>
+                    </div>
+                  </div>
+
+                  <div class="trn-card">
+                    <div class="trn-card-head-row">
+                      <h3 class="trn-card-title" data-i18n="trn.g4s.attendeesTitle">4. Attendees (Clock Lookup &amp; Roster Pick)</h3>
+                      <span id="trn-g4s-attendees-count" class="trn-muted-note">0 attendee(s)</span>
+                    </div>
+                    <div class="trn-clock-lookup-box">
+                      <textarea id="trn-g4s-clock-input" rows="2" class="trn-input" placeholder="Paste Clock# numbers separated by comma, space, or new line (e.g. 98450, 38075)..."></textarea>
+                      <button type="button" id="trn-g4s-lookup-clocks-btn" class="btn btn-mint-outline btn-compact trn-touch-btn">Lookup &amp; Add Clocks</button>
+                    </div>
+                    <input id="trn-g4s-guard-search" type="search" class="trn-input" placeholder="Quick pick guard by Clock# or Name from Cumilla Roster..." />
+                    <div id="trn-g4s-guard-pick-list" class="trn-pick-wrap"></div>
+                    <div class="trn-table-scroll">
+                      <table class="trn-table trn-table-compact">
+                        <thead>
+                          <tr>
+                            <th style="width:36px;">SL</th>
+                            <th style="width:92px;">Clock#</th>
+                            <th>Name</th>
+                            <th>Designation</th>
+                            <th>Remarks</th>
+                            <th style="width:42px;"></th>
+                          </tr>
+                        </thead>
+                        <tbody id="trn-g4s-attendees-tbody"></tbody>
+                      </table>
+                    </div>
+                  </div>
+
+                  <div class="trn-card">
+                    <h3 class="trn-card-title" data-i18n="trn.g4s.emailDraftTitle">5. Email Draft Helper</h3>
+                    <div class="trn-form-grid">
+                      <label class="trn-field">
+                        <span>To (Recipient Email)</span>
+                        <input id="trn-g4s-email-to" type="email" class="trn-input" placeholder="branch@bd.g4s.com" />
+                      </label>
+                      <label class="trn-field">
+                        <span>CC</span>
+                        <input id="trn-g4s-email-cc" type="text" class="trn-input" placeholder="Optional CC addresses" />
+                      </label>
+                      <label class="trn-field trn-field-full">
+                        <span>Subject</span>
+                        <input id="trn-g4s-email-subject" type="text" class="trn-input" value="G4S Security Personnel Training Report" />
+                      </label>
+                      <label class="trn-field trn-field-full">
+                        <span>Message Body</span>
+                        <textarea id="trn-g4s-email-body" rows="3" class="trn-input">Dear Sir/Madam,
+
+Please find attached the G4S Security Personnel Training session report for Cumilla Branch.
+
+Best regards,</textarea>
+                      </label>
+                    </div>
+                    <div class="trn-btn-row-end">
+                      <button type="button" id="trn-g4s-email-btn" class="btn btn-secondary btn-compact trn-touch-btn">Export PDF &amp; Open Email Draft</button>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Right Column: Export Actions + Official A4 Live Sheet -->
+                <div class="trn-report-preview-col">
+                  <div class="trn-card trn-report-actions-bar trn-nonprint">
+                    <button type="button" id="trn-g4s-save-records-btn" class="btn btn-primary btn-compact trn-touch-btn">Save Attendees to Records</button>
+                    <button type="button" id="trn-g4s-pdf-btn" class="btn btn-mint-outline btn-compact trn-touch-btn">Download PDF</button>
+                    <button type="button" id="trn-g4s-doc-btn" class="btn btn-secondary btn-compact trn-touch-btn">Download Word (.doc)</button>
+                    <button type="button" id="trn-g4s-print-btn" class="btn btn-secondary btn-compact trn-touch-btn">Print Sheet</button>
+                  </div>
+
+                  <div class="trn-a4-scroll">
+                    <div id="trn-g4s-print-sheet" class="trn-a4-sheet"></div>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <!-- Panel 3: Directory (Sanitized Guards, Clients, Trainers, Topics) -->
+            <section id="trn-panel-directory" class="trn-panel hidden trn-nonprint" aria-label="Directory Manager">
+              <div class="trn-card">
+                <div class="trn-toolbar">
+                  <div class="trn-status-group" role="tablist" aria-label="Directory sections">
+                    <button type="button" class="trn-seg-btn is-active" data-trn-dir-tab="guards" data-i18n="trn.dir.guards">Guards Roster</button>
+                    <button type="button" class="trn-seg-btn" data-trn-dir-tab="clients" data-i18n="trn.dir.clients">Client Sites</button>
+                    <button type="button" class="trn-seg-btn" data-trn-dir-tab="trainers" data-i18n="trn.dir.trainers">Trainers</button>
+                    <button type="button" class="trn-seg-btn" data-trn-dir-tab="topics" data-i18n="trn.dir.topics">Topics</button>
+                  </div>
+                  <div class="trn-toolbar-actions">
+                    <button type="button" id="trn-dir-add-btn" class="btn btn-primary btn-compact trn-touch-btn">+ Add Entry</button>
+                    <button type="button" id="trn-dir-paste-btn" class="btn btn-secondary btn-compact trn-touch-btn">Paste Rows</button>
+                    <button type="button" id="trn-dir-reset-btn" class="btn btn-secondary btn-compact trn-touch-btn">Restore Default</button>
+                  </div>
+                </div>
+
+                <form id="trn-dir-inline-form" class="trn-inline-form hidden">
+                  <div class="trn-card-head-row">
+                    <h4 id="trn-dir-form-title" class="trn-card-title">Add Entry</h4>
+                    <button type="button" id="trn-dir-form-cancel" class="btn btn-secondary btn-compact">Cancel</button>
+                  </div>
+                  <div id="trn-dir-form-fields" class="trn-form-grid"></div>
+                  <div class="trn-btn-row-end">
+                    <button type="submit" class="btn btn-primary btn-compact">Save Entry</button>
+                  </div>
+                </form>
+
+                <div class="trn-filter-bar-single">
+                  <input id="trn-dir-search" type="search" class="trn-input" placeholder="Search roster by Clock#, Name, Designation, Client, Zone..." />
+                  <span id="trn-dir-count-label" class="trn-muted-note">Showing 0 of 0 entries</span>
+                </div>
+
+                <div class="trn-table-scroll">
+                  <table class="trn-table">
+                    <thead id="trn-dir-thead"></thead>
+                    <tbody id="trn-dir-tbody"></tbody>
+                  </table>
+                </div>
+
+                <div id="trn-dir-empty" class="trn-empty hidden">
+                  <p>No directory entries match your filter. Add an entry or paste rows from Excel/Sheets.</p>
+                </div>
+              </div>
+            </section>
+
+            <!-- Panel 4: Pictures Gallery -->
+            <section id="trn-panel-pictures" class="trn-panel hidden trn-nonprint" aria-label="Training Pictures">
+              <div class="trn-card">
+                <div class="trn-toolbar">
+                  <div class="trn-status-group" role="group" aria-label="Filter photos">
+                    <button type="button" class="trn-seg-btn is-active" data-trn-pic-filter="all">All Photos</button>
+                    <button type="button" class="trn-seg-btn" data-trn-pic-filter="unlinked">Unlinked</button>
+                    <button type="button" class="trn-seg-btn" data-trn-pic-filter="linked">Linked</button>
+                  </div>
+                  <div class="trn-toolbar-actions">
+                    <input id="trn-pic-upload-input" type="file" accept="image/*" class="hidden" />
+                    <button type="button" id="trn-pic-upload-btn" class="btn btn-primary btn-compact trn-touch-btn">+ Upload Photo</button>
+                  </div>
+                </div>
+                <p class="trn-muted-note">Photos uploaded here are stored locally on your device so you can attach them to training logs. Use <strong>Drive Photos</strong> in the top bar to open the Cumilla Branch Google Drive archive folder.</p>
+                <div id="trn-pic-grid" class="trn-pic-grid"></div>
+                <div id="trn-pic-empty" class="trn-empty">
+                  <p>No local training photos yet. Upload a session photo or open the Cumilla Branch Drive folder above.</p>
+                </div>
+              </div>
+            </section>
+
+            <!-- Panel 5: Apps Script Templates & Future Sheet Sync -->
+            <section id="trn-panel-scripts" class="trn-panel hidden trn-nonprint" aria-label="Apps Script Templates">
+              <div class="trn-card">
+                <h3 class="trn-card-title" data-i18n="trn.as.configTitle">Sheet &amp; Drive Connection Settings (Optional — Ready for Later)</h3>
+                <p class="trn-muted-note">Enter your Spreadsheet ID, Google Drive Photos Folder ID, and deployed Web App URL below. Saving updates the copy-ready Apps Script code templates automatically.</p>
+                <div class="trn-form-grid">
+                  <label class="trn-field trn-field-full">
+                    <span>Apps Script Web App URL (optional for later sync)</span>
+                    <input id="trn-as-url-input" type="url" class="trn-input" placeholder="https://script.google.com/macros/s/.../exec" />
+                  </label>
+                  <label class="trn-field">
+                    <span>Google Spreadsheet ID</span>
+                    <input id="trn-as-sheet-id" type="text" class="trn-input" placeholder="Paste Google Sheet ID from URL" />
+                  </label>
+                  <label class="trn-field">
+                    <span>Drive Photos Folder ID</span>
+                    <input id="trn-as-folder-id" type="text" class="trn-input" />
+                  </label>
+                </div>
+                <div class="trn-btn-row-end">
+                  <button type="button" id="trn-as-save-cfg-btn" class="btn btn-primary btn-compact trn-touch-btn">Save Settings &amp; Update Code</button>
+                </div>
+              </div>
+
+              <div class="trn-as-layout">
+                <div id="trn-as-preset-list" class="trn-as-presets"></div>
+                <div class="trn-card trn-as-viewer">
+                  <div class="trn-card-head-row">
+                    <div>
+                      <h3 id="trn-as-code-title" class="trn-card-title">Script Preset</h3>
+                      <p id="trn-as-code-trigger" class="trn-muted-note"></p>
+                    </div>
+                    <button type="button" id="trn-as-copy-btn" class="btn btn-mint-outline btn-compact trn-touch-btn">Copy Script</button>
+                  </div>
+                  <pre id="trn-as-code-pre" class="trn-code-pre"></pre>
+                </div>
+              </div>
+            </section>
           </div>
         </div>
 
@@ -2795,7 +3119,6 @@
             <a href="#tools-training" class="info-quick-btn" data-info-nav="#tools-training">
               <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c0 2 2.7 3 6 3s6-1 6-3v-5"/></svg>
               <span data-i18n="info.qTraining">Branch Training</span>
-              <span class="menu-flag menu-flag-upcoming" data-i18n="tools.train.soonFlag">Soon</span>
             </a>
             <a href="https://kaficumilla.shop" target="_blank" rel="noopener noreferrer" class="info-quick-btn">
               <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
@@ -2871,6 +3194,183 @@
           <button type="button" id="att-confirm-submit-btn" class="btn att-confirm-btn att-confirm-submit-btn is-start">
             <span id="att-confirm-submit-label" data-i18n="att.confirm.startBtn">Confirm Start</span>
           </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Training Modals -->
+    <!-- 1. Log / Edit Training Session Modal -->
+    <div id="trn-log-modal" class="trn-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="trn-log-title">
+      <div class="trn-modal-card trn-modal-wide">
+        <div class="trn-modal-head">
+          <h3 id="trn-log-title" class="trn-modal-title">Log Training Session</h3>
+          <button type="button" id="trn-log-close-x" class="trn-modal-close-x" aria-label="Close">×</button>
+        </div>
+        <form id="trn-log-form" class="trn-modal-body" novalidate>
+          <div class="trn-form-grid">
+            <label class="trn-field">
+              <span>Training Date</span>
+              <input id="trn-log-date" type="date" class="trn-input" required />
+            </label>
+            <label class="trn-field">
+              <span>Client / Site</span>
+              <input id="trn-log-client" type="text" list="trn-clients-datalist" class="trn-input" placeholder="Client or site name" />
+            </label>
+            <label class="trn-field">
+              <span>Trainer</span>
+              <input id="trn-log-trainer" type="text" list="trn-trainers-datalist" class="trn-input" placeholder="Trainer name" />
+            </label>
+            <label class="trn-field">
+              <span>Training Topic *</span>
+              <input id="trn-log-topic" type="text" list="trn-topics-datalist" class="trn-input" placeholder="e.g. Fire Safety & Access Control" required />
+            </label>
+            <label class="trn-field">
+              <span>Duration (Hours)</span>
+              <input id="trn-log-hours" type="number" step="0.5" min="0.5" class="trn-input" value="2" />
+            </label>
+            <div class="trn-field trn-field-full">
+              <span>Expiry / Refresher Due Date</span>
+              <div class="trn-expiry-row">
+                <input id="trn-log-expiry" type="date" class="trn-input" />
+                <button type="button" class="btn btn-secondary btn-compact" data-trn-exp-days="180">+6m</button>
+                <button type="button" class="btn btn-secondary btn-compact" data-trn-exp-days="365">+1y</button>
+                <button type="button" class="btn btn-secondary btn-compact" data-trn-exp-days="730">+2y</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="trn-field">
+            <div class="trn-card-head-row">
+              <span>Select Guard(s) from Cumilla Roster</span>
+              <span id="trn-log-selected-count" class="trn-muted-note">0 selected</span>
+            </div>
+            <input id="trn-log-guard-search" type="search" class="trn-input" placeholder="Search guard by Clock#, Name, or Client..." />
+            <div id="trn-log-guard-list" class="trn-checklist trn-checklist-sm"></div>
+            <input id="trn-log-custom-guard" type="text" class="trn-input" placeholder="Or type Clock# - Name manually (e.g. 98450 - Md. Rafiqul Islam)" />
+          </div>
+
+          <div class="trn-form-grid">
+            <label class="trn-field">
+              <span>Attach Gallery Photo</span>
+              <select id="trn-log-photo-select" class="trn-input">
+                <option value="">-- No attached photo --</option>
+              </select>
+            </label>
+            <label class="trn-field">
+              <span>Or Upload New Photo</span>
+              <input id="trn-log-photo-upload" type="file" accept="image/*" class="trn-input" />
+            </label>
+          </div>
+          <img id="trn-log-photo-preview" src="" alt="Selected photo preview" class="trn-log-photo-preview hidden" />
+
+          <label class="trn-field">
+            <span>Notes / Remarks</span>
+            <textarea id="trn-log-notes" rows="2" class="trn-input" placeholder="Optional remarks..."></textarea>
+          </label>
+
+          <div class="trn-modal-foot">
+            <button type="button" id="trn-log-cancel-btn" class="btn btn-secondary btn-compact trn-touch-btn">Cancel</button>
+            <button type="submit" id="trn-log-submit-btn" class="btn btn-primary btn-compact trn-touch-btn">Save Training Record</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- 2. Paste / Import Rows Modal -->
+    <div id="trn-import-modal" class="trn-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="trn-import-title">
+      <div class="trn-modal-card">
+        <div class="trn-modal-head">
+          <h3 id="trn-import-title" class="trn-modal-title">Paste or Import Rows</h3>
+          <button type="button" id="trn-import-close-x" class="trn-modal-close-x" aria-label="Close">×</button>
+        </div>
+        <div class="trn-modal-body">
+          <p class="trn-muted-note">Copy rows directly from Google Sheets or Excel and paste below, or paste comma-separated CSV rows.</p>
+          <textarea id="trn-import-textarea" rows="7" class="trn-input trn-mono" placeholder="Paste spreadsheet rows here..."></textarea>
+          <label class="trn-check-item">
+            <input id="trn-import-first-header" type="checkbox" />
+            <span>First pasted row contains column headers</span>
+          </label>
+          <p id="trn-import-preview" class="trn-muted-note">Paste CSV or Excel/Sheets rows above to preview.</p>
+          <div class="trn-modal-foot">
+            <button type="button" id="trn-import-cancel-btn" class="btn btn-secondary btn-compact trn-touch-btn">Cancel</button>
+            <button type="button" id="trn-import-replace-btn" class="btn btn-secondary btn-compact trn-touch-btn">Replace Existing</button>
+            <button type="button" id="trn-import-append-btn" class="btn btn-primary btn-compact trn-touch-btn">Append Rows</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. Export Filtered Records Modal -->
+    <div id="trn-export-modal" class="trn-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="trn-export-title">
+      <div class="trn-modal-card">
+        <div class="trn-modal-head">
+          <h3 id="trn-export-title" class="trn-modal-title">Export Filtered Training Records</h3>
+          <button type="button" id="trn-export-close-x" class="trn-modal-close-x" aria-label="Close">×</button>
+        </div>
+        <div class="trn-modal-body">
+          <div class="trn-form-grid">
+            <label class="trn-field trn-field-full">
+              <span>Report Title</span>
+              <input id="trn-export-title-input" type="text" class="trn-input" value="G4S Security Personnel Training" />
+            </label>
+            <label class="trn-field trn-field-full">
+              <span>Subtitle</span>
+              <input id="trn-export-sub-input" type="text" class="trn-input" value="Cumilla Branch Training Records" />
+            </label>
+          </div>
+          <div class="trn-field">
+            <span>Include Columns</span>
+            <div id="trn-export-cols-wrap" class="trn-checklist trn-checklist-sm"></div>
+          </div>
+          <div class="trn-form-grid">
+            <label class="trn-field trn-field-full">
+              <span>Email Recipient (optional)</span>
+              <input id="trn-export-email-to" type="email" class="trn-input" placeholder="branch@bd.g4s.com" />
+            </label>
+          </div>
+          <div class="trn-modal-foot">
+            <button type="button" id="trn-export-cancel-btn" class="btn btn-secondary btn-compact">Close</button>
+            <button type="button" id="trn-export-csv-btn" class="btn btn-secondary btn-compact">CSV</button>
+            <button type="button" id="trn-export-doc-btn" class="btn btn-secondary btn-compact">Word (.doc)</button>
+            <button type="button" id="trn-export-email-btn" class="btn btn-secondary btn-compact">Email</button>
+            <button type="button" id="trn-export-pdf-btn" class="btn btn-primary btn-compact">PDF</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4. Inspect Training Record Modal -->
+    <div id="trn-preview-modal" class="trn-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="trn-preview-title">
+      <div class="trn-modal-card">
+        <div class="trn-modal-head">
+          <h3 id="trn-preview-title" class="trn-modal-title">Training Record Details</h3>
+          <button type="button" id="trn-preview-close-x" class="trn-modal-close-x" aria-label="Close">×</button>
+        </div>
+        <div class="trn-modal-body">
+          <div id="trn-preview-body"></div>
+          <div class="trn-modal-foot">
+            <button type="button" id="trn-preview-delete-btn" class="btn btn-secondary btn-compact is-danger">Delete</button>
+            <button type="button" id="trn-preview-edit-btn" class="btn btn-mint-outline btn-compact">Edit</button>
+            <button type="button" id="trn-preview-close-btn" class="btn btn-primary btn-compact">Close</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 5. Confirm Action Modal -->
+    <div id="trn-confirm-modal" class="trn-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="trn-confirm-title">
+      <div class="trn-modal-card trn-modal-sm">
+        <div class="trn-modal-head">
+          <h3 id="trn-confirm-title" class="trn-modal-title">Confirm Action</h3>
+          <button type="button" id="trn-confirm-close-x" class="trn-modal-close-x" aria-label="Close">×</button>
+        </div>
+        <div class="trn-modal-body">
+          <p id="trn-confirm-desc" class="trn-muted-note"></p>
+          <ul id="trn-confirm-details" class="trn-confirm-details hidden"></ul>
+          <div class="trn-modal-foot">
+            <button type="button" id="trn-confirm-cancel-btn" class="btn btn-secondary btn-compact trn-touch-btn">Cancel</button>
+            <button type="button" id="trn-confirm-ok-btn" class="btn btn-primary btn-compact trn-touch-btn">Confirm</button>
+          </div>
         </div>
       </div>
     </div>
