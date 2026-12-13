@@ -78,6 +78,9 @@ function doPost(e) {
     if (action === 'checkout') {
       return attJsonResponse_(handleCheckOut_(payload));
     }
+    if (action === 'autostop') {
+      return attJsonResponse_(handleAutoStop_(payload));
+    }
     if (action === 'createpatrol') {
       return attJsonResponse_(handleCreatePatrol_(payload));
     }
@@ -122,7 +125,8 @@ function getOrCreateSheets_() {
   const attendance = ensureTab_(ss, ATT_CONFIG.SHEETS.ATTENDANCE, [
     'ID', 'Personnel ID', 'Personnel Code', 'Officer Name', 'Duty Post',
     'Date Key', 'Month Key', 'Status', 'Check-In Time', 'Check-Out Time',
-    'Check-In Note', 'Check-Out Note', 'Created At', 'Updated At'
+    'Check-In Note', 'Check-Out Note', 'Created At', 'Updated At',
+    'Check-In Lat', 'Check-In Lng', 'Check-Out Lat', 'Check-Out Lng'
   ]);
 
   const patrols = ensureTab_(ss, ATT_CONFIG.SHEETS.PATROLS, [
@@ -172,6 +176,10 @@ function handleSync_() {
   });
 
   const attendance = readRowsAsObjects_(tabs.attendance, function (r) {
+    const inLat = r[14] !== '' && r[14] !== undefined ? Number(r[14]) : null;
+    const inLng = r[15] !== '' && r[15] !== undefined ? Number(r[15]) : null;
+    const outLat = r[16] !== '' && r[16] !== undefined ? Number(r[16]) : null;
+    const outLng = r[17] !== '' && r[17] !== undefined ? Number(r[17]) : null;
     return {
       id: r[0],
       personnelId: r[1],
@@ -186,7 +194,11 @@ function handleSync_() {
       checkInNote: r[10] || '',
       checkOutNote: r[11] || '',
       createdAt: r[12] || '',
-      updatedAt: r[13] || ''
+      updatedAt: r[13] || '',
+      checkInLat: inLat !== null && !isNaN(inLat) ? inLat : null,
+      checkInLng: inLng !== null && !isNaN(inLng) ? inLng : null,
+      checkOutLat: outLat !== null && !isNaN(outLat) ? outLat : null,
+      checkOutLng: outLng !== null && !isNaN(outLng) ? outLng : null
     };
   }).reverse();
 
@@ -242,25 +254,29 @@ function handleCheckIn_(payload) {
     const nowIso = now.toISOString();
 
     const rows = tabs.attendance.getLastRow() > 1
-      ? tabs.attendance.getRange(2, 1, tabs.attendance.getLastRow() - 1, 14).getDisplayValues()
+      ? tabs.attendance.getRange(2, 1, tabs.attendance.getLastRow() - 1, 10).getDisplayValues()
       : [];
 
     for (let i = 0; i < rows.length; i++) {
       const existingCode = String(rows[i][2] || '').trim().toLowerCase();
-      const existingDate = String(rows[i][5] || '').trim();
-      if (existingCode === code.toLowerCase() && existingDate === dateKey) {
+      const existingStatus = String(rows[i][7] || '').trim().toUpperCase();
+      const existingOut = String(rows[i][9] || '').trim();
+      if (existingCode === code.toLowerCase() && existingStatus === 'CHECKED_IN' && !existingOut) {
         return {
           ok: false,
-          code: 'DUPLICATE_DAY',
-          message: 'Attendance already recorded for ' + code + ' on ' + dateKey + '.'
+          code: 'ACTIVE_SHIFT_EXISTS',
+          message: 'An open duty shift is already active for ' + code + '.'
         };
       }
     }
 
-    const id = 'ATT_' + sanitizeKey_(code) + '_' + dateKey.replace(/-/g, '');
+    const inLat = typeof payload.lat === 'number' && !isNaN(payload.lat) ? payload.lat : '';
+    const inLng = typeof payload.lng === 'number' && !isNaN(payload.lng) ? payload.lng : '';
+    const id = cleanStr_(payload.attendanceId, 80) || ('ATT_' + sanitizeKey_(code) + '_' + dateKey.replace(/-/g, '') + '_' + now.getTime());
     tabs.attendance.appendRow([
       id, personnelId, code, name, post, dateKey, monthKey,
-      'CHECKED_IN', timeLabel, '', note, '', nowIso, nowIso
+      'CHECKED_IN', timeLabel, '', note, '', nowIso, nowIso,
+      inLat, inLng, '', ''
     ]);
     const newRow = tabs.attendance.getLastRow();
     tabs.attendance.getRange(newRow, 3).setNumberFormat('@').setValue(code);
@@ -281,6 +297,10 @@ function handleCheckIn_(payload) {
         checkOutTime: '',
         checkInNote: note,
         checkOutNote: '',
+        checkInLat: inLat === '' ? null : inLat,
+        checkInLng: inLng === '' ? null : inLng,
+        checkOutLat: null,
+        checkOutLng: null,
         createdAt: nowIso,
         updatedAt: nowIso
       }
@@ -322,15 +342,76 @@ function handleCheckOut_(payload) {
     const timeLabel = Utilities.formatDate(now, ATT_CONFIG.TIMEZONE, 'hh:mm a');
     const nowIso = now.toISOString();
 
+    const outLat = typeof payload.lat === 'number' && !isNaN(payload.lat) ? payload.lat : '';
+    const outLng = typeof payload.lng === 'number' && !isNaN(payload.lng) ? payload.lng : '';
+
     tabs.attendance.getRange(targetRow, 8).setValue('CHECKED_OUT');
     tabs.attendance.getRange(targetRow, 10).setValue(timeLabel);
     if (note) {
       tabs.attendance.getRange(targetRow, 12).setValue(note);
     }
     tabs.attendance.getRange(targetRow, 14).setValue(nowIso);
+    if (outLat !== '' && outLng !== '') {
+      tabs.attendance.getRange(targetRow, 17).setValue(outLat);
+      tabs.attendance.getRange(targetRow, 18).setValue(outLng);
+    }
     SpreadsheetApp.flush();
 
-    return { ok: true, id: attendanceId, checkOutTime: timeLabel, updatedAt: nowIso };
+    return {
+      ok: true,
+      id: attendanceId,
+      checkOutTime: timeLabel,
+      checkOutLat: outLat === '' ? null : outLat,
+      checkOutLng: outLng === '' ? null : outLng,
+      updatedAt: nowIso
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function handleAutoStop_(payload) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const tabs = getOrCreateSheets_();
+    const attendanceId = cleanStr_(payload.attendanceId, 80);
+    if (!attendanceId) {
+      return { ok: false, code: 'INVALID_INPUT', message: 'Attendance ID is required.' };
+    }
+
+    const lastRow = tabs.attendance.getLastRow();
+    if (lastRow < 2) {
+      return { ok: false, code: 'NOT_FOUND', message: 'Attendance record not found.' };
+    }
+
+    const rows = tabs.attendance.getRange(2, 1, lastRow - 1, 10).getDisplayValues();
+    let targetRow = -1;
+    for (let i = 0; i < rows.length; i++) {
+      if (String(rows[i][0] || '').trim() === attendanceId) {
+        targetRow = i + 2;
+        if (String(rows[i][9] || '').trim()) {
+          return { ok: true, id: attendanceId, alreadyStopped: true };
+        }
+        break;
+      }
+    }
+    if (targetRow === -1) {
+      return { ok: false, code: 'NOT_FOUND', message: 'Attendance record not found.' };
+    }
+
+    const nowIso = new Date().toISOString();
+    tabs.attendance.getRange(targetRow, 8).setValue('AUTO_STOPPED');
+    tabs.attendance.getRange(targetRow, 12).setValue('Missing Out');
+    tabs.attendance.getRange(targetRow, 14).setValue(nowIso);
+    SpreadsheetApp.flush();
+
+    return {
+      ok: true,
+      id: attendanceId,
+      status: 'AUTO_STOPPED',
+      updatedAt: nowIso
+    };
   } finally {
     lock.releaseLock();
   }

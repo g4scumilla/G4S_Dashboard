@@ -16,15 +16,16 @@ const DEFAULT_USER_PROFILE = {
   id: '98450',
   personnelCode: '98450',
   fullName: 'Md. Rafiqul Islam',
-  designation: 'Patrol Officer',
-  dutyPost: 'Cumilla Cantonment Gate',
+  designation: 'Assistant Assignment Officer',
+  dutyPost: 'Lima -4',
   branchUnit: 'Cumilla Branch',
   phone: '01711-000123'
 };
 
+const SHIFT_MAX_DURATION_MS = 24 * 60 * 60 * 1000;
+
 const attState = {
   initialized: false,
-  activeDutyMenu: 'start',
   editProfileOpen: false,
   isBusy: false,
   isDemoSeed: false,
@@ -170,11 +171,24 @@ function buildDemoSeedData() {
   const nowIso = now.toISOString();
   const records = [];
 
-  const pushDemoRecord = (dayNum, inTime, outTime, inHour, inMin, outHour, outMin, note, status) => {
+  const pushDemoRecord = (
+    dayNum,
+    inTime,
+    outTime,
+    inHour,
+    inMin,
+    outHour,
+    outMin,
+    note,
+    status,
+    lat = 23.46072,
+    lng = 91.18091
+  ) => {
     const dKey = `${y}-${pad2(m + 1)}-${pad2(dayNum)}`;
     const mKey = monthKeyFromDate(dKey);
     const checkInMs = inTime ? makeDayMs(y, m, dayNum, inHour, inMin) : null;
     const checkOutMs = outTime ? makeDayMs(y, m, dayNum, outHour, outMin) : null;
+    const isAutoMissingOut = status === 'CHECKED_IN' && !outTime;
     records.push({
       id: `ATT_${profile.personnelCode}_${dKey.replace(/-/g, '')}`,
       personnelId: profile.id,
@@ -183,32 +197,37 @@ function buildDemoSeedData() {
       dutyPost: profile.dutyPost,
       dateKey: dKey,
       monthKey: mKey,
-      status,
+      status: isAutoMissingOut ? 'AUTO_STOPPED' : status,
+      autoStopped: isAutoMissingOut,
       checkInTime: inTime,
       checkOutTime: outTime,
       checkInMs,
       checkOutMs,
+      checkInLat: inTime ? lat : null,
+      checkInLng: inTime ? lng : null,
+      checkOutLat: outTime ? lat : null,
+      checkOutLng: outTime ? lng : null,
       checkInNote: note,
-      checkOutNote: '',
+      checkOutNote: isAutoMissingOut ? 'Missing Out' : '',
       createdAt: nowIso,
       updatedAt: nowIso
     });
   };
 
   if (todayDay >= 5) {
-    pushDemoRecord(1, '08:00 AM', '04:08 PM', 8, 0, 16, 8, 'Shift completed', 'CHECKED_OUT');
-    pushDemoRecord(todayDay - 3, '08:12 AM', '', 8, 12, 0, 0, '', 'CHECKED_IN');
-    pushDemoRecord(todayDay - 2, '', '04:05 PM', 0, 0, 16, 5, '', 'CHECKED_OUT');
-    pushDemoRecord(todayDay - 1, '07:58 AM', '04:02 PM', 7, 58, 16, 2, 'Perimeter clear', 'CHECKED_OUT');
+    pushDemoRecord(1, '08:00 AM', '04:08 PM', 8, 0, 16, 8, 'Shift completed', 'CHECKED_OUT', 23.46072, 91.18091);
+    pushDemoRecord(todayDay - 3, '08:12 AM', '', 8, 12, 0, 0, '', 'CHECKED_IN', 23.46145, 91.18215);
+    pushDemoRecord(todayDay - 2, '', '04:05 PM', 0, 0, 16, 5, '', 'CHECKED_OUT', 23.45968, 91.17945);
+    pushDemoRecord(todayDay - 1, '07:58 AM', '04:02 PM', 7, 58, 16, 2, 'Perimeter clear', 'CHECKED_OUT', 23.46108, 91.18142);
   } else if (todayDay === 4) {
-    pushDemoRecord(1, '08:00 AM', '04:05 PM', 8, 0, 16, 5, 'Shift completed', 'CHECKED_OUT');
-    pushDemoRecord(2, '08:10 AM', '', 8, 10, 0, 0, '', 'CHECKED_IN');
-    pushDemoRecord(3, '', '04:00 PM', 0, 0, 16, 0, '', 'CHECKED_OUT');
+    pushDemoRecord(1, '08:00 AM', '04:05 PM', 8, 0, 16, 5, 'Shift completed', 'CHECKED_OUT', 23.46072, 91.18091);
+    pushDemoRecord(2, '08:10 AM', '', 8, 10, 0, 0, '', 'CHECKED_IN', 23.46145, 91.18215);
+    pushDemoRecord(3, '', '04:00 PM', 0, 0, 16, 0, '', 'CHECKED_OUT', 23.45968, 91.17945);
   } else if (todayDay === 3) {
-    pushDemoRecord(1, '08:00 AM', '04:05 PM', 8, 0, 16, 5, 'Shift completed', 'CHECKED_OUT');
-    pushDemoRecord(2, '08:10 AM', '', 8, 10, 0, 0, '', 'CHECKED_IN');
+    pushDemoRecord(1, '08:00 AM', '04:05 PM', 8, 0, 16, 5, 'Shift completed', 'CHECKED_OUT', 23.46072, 91.18091);
+    pushDemoRecord(2, '08:10 AM', '', 8, 10, 0, 0, '', 'CHECKED_IN', 23.46145, 91.18215);
   } else if (todayDay === 2) {
-    pushDemoRecord(1, '08:00 AM', '04:05 PM', 8, 0, 16, 5, 'Shift completed', 'CHECKED_OUT');
+    pushDemoRecord(1, '08:00 AM', '04:05 PM', 8, 0, 16, 5, 'Shift completed', 'CHECKED_OUT', 23.46072, 91.18091);
   }
 
   // Today: active shift starting ~2h ago (or 08:00 AM if morning) so officer can test Stop Duty right away
@@ -229,6 +248,10 @@ function buildDemoSeedData() {
     checkOutTime: '',
     checkInMs: effectiveStart.getTime(),
     checkOutMs: null,
+    checkInLat: 23.46085,
+    checkInLng: 91.18115,
+    checkOutLat: null,
+    checkOutLng: null,
     checkInNote: 'Morning shift handover',
     checkOutNote: '',
     createdAt: nowIso,
@@ -267,17 +290,17 @@ function loadLocalStore() {
     // Ignore parse errors
   }
 
-  if (!hasStoredData) {
-    attState.profile = { ...DEFAULT_USER_PROFILE };
+  if (!hasStoredData || attState.isDemoSeed) {
+    attState.profile = hasStoredData ? attState.profile : { ...DEFAULT_USER_PROFILE };
     attState.attendance = [];
     attState.isDemoSeed = false;
     attState.userClearedDemo = false;
+    if (hasStoredData) {
+      saveLocalStore();
+    }
   }
 
-  if (!getAttScriptUrl() && attState.attendance.length === 0 && !attState.userClearedDemo) {
-    applyDemoSeedData();
-    saveLocalStore();
-  }
+  autoCloseExpiredShifts({ silent: true });
 }
 
 function saveLocalStore() {
@@ -326,15 +349,91 @@ function getUserRecords() {
   });
 }
 
-function getTodayRecord() {
-  const dKey = todayKey();
-  return getUserRecords().find((r) => r.dateKey === dKey) || null;
+function getRecordStartMs(rec) {
+  if (!rec) return null;
+  if (typeof rec.checkInMs === 'number' && !Number.isNaN(rec.checkInMs)) {
+    return rec.checkInMs;
+  }
+  const mins = parseTimeToMinutesOfDay(rec.checkInTime);
+  if (mins === null) return null;
+  const parts = String(rec.dateKey || '').split('-').map((v) => parseInt(v, 10));
+  if (parts.length === 3 && !parts.some(Number.isNaN)) {
+    return new Date(
+      parts[0],
+      parts[1] - 1,
+      parts[2],
+      Math.floor(mins / 60),
+      mins % 60,
+      0,
+      0
+    ).getTime();
+  }
+  return null;
 }
 
-function getOpenTodayShift() {
-  const rec = getTodayRecord();
-  if (rec && rec.checkInTime && !rec.checkOutTime) return rec;
-  return null;
+function isOpenShiftRecord(rec) {
+  if (!rec) return false;
+  const hasIn = Boolean(String(rec.checkInTime || '').trim());
+  const hasOut = Boolean(String(rec.checkOutTime || '').trim());
+  if (!hasIn || hasOut) return false;
+  if (rec.autoStopped || rec.status === 'AUTO_STOPPED') return false;
+  return true;
+}
+
+function autoCloseExpiredShifts({ silent = false } = {}) {
+  const nowMs = Date.now();
+  const nowIso = new Date(nowMs).toISOString();
+  const closedRecords = [];
+  const url = getAttScriptUrl();
+
+  attState.attendance = attState.attendance.map((rec) => {
+    if (!isOpenShiftRecord(rec)) return rec;
+    const startMs = getRecordStartMs(rec);
+    if (startMs === null || nowMs - startMs < SHIFT_MAX_DURATION_MS) return rec;
+
+    const updated = {
+      ...rec,
+      status: 'AUTO_STOPPED',
+      autoStopped: true,
+      autoStoppedAt: new Date(startMs + SHIFT_MAX_DURATION_MS).toISOString(),
+      checkOutTime: '',
+      checkOutMs: null,
+      checkOutNote: rec.checkOutNote || 'Missing Out',
+      updatedAt: nowIso
+    };
+    closedRecords.push(updated);
+    return updated;
+  });
+
+  if (!closedRecords.length) return false;
+  saveLocalStore();
+
+  if (url && attState.portalRef?.callAppsScript) {
+    closedRecords.forEach((rec) => {
+      attState.portalRef
+        .callAppsScript(url, { action: 'autostop', attendanceId: rec.id })
+        .catch(() => {});
+    });
+  }
+
+  if (!silent && attState.initialized) {
+    const latest = closedRecords[closedRecords.length - 1];
+    showAttBanner(t('att.msg.autoStopped24h', { time: latest.checkInTime || '--' }), true);
+    renderAllViews();
+  }
+  return true;
+}
+
+function getOpenActiveShift() {
+  const nowMs = Date.now();
+  const openShifts = getUserRecords()
+    .filter((rec) => {
+      if (!isOpenShiftRecord(rec)) return false;
+      const startMs = getRecordStartMs(rec);
+      return startMs === null || nowMs - startMs < SHIFT_MAX_DURATION_MS;
+    })
+    .sort((a, b) => (getRecordStartMs(b) || 0) - (getRecordStartMs(a) || 0));
+  return openShifts[0] || null;
 }
 
 function getMonthToDateRows() {
@@ -343,14 +442,22 @@ function getMonthToDateRows() {
 
   const filtered = getUserRecords()
     .filter((r) => r.dateKey >= startStr && r.dateKey <= todayStr)
-    .sort((a, b) => String(a.dateKey).localeCompare(String(b.dateKey)));
+    .sort(
+      (a, b) =>
+        String(a.dateKey).localeCompare(String(b.dateKey)) ||
+        (getRecordStartMs(a) || 0) - (getRecordStartMs(b) || 0)
+    );
 
   return filtered.map((rec, idx) => {
     const hasIn = Boolean(String(rec.checkInTime || '').trim());
     const hasOut = Boolean(String(rec.checkOutTime || '').trim());
-    const isToday = rec.dateKey === todayStr;
+    const isAutoStopped = Boolean(rec.autoStopped || rec.status === 'AUTO_STOPPED');
+    const startMs = getRecordStartMs(rec);
+    const isExpired24h = startMs !== null && Date.now() - startMs >= SHIFT_MAX_DURATION_MS;
+    const isStillRunning = isOpenShiftRecord(rec) && !isExpired24h;
     const mins = computeDutyMinutes(rec);
-    const note = String(rec.checkOutNote || rec.checkInNote || '').trim();
+    const rawNote = String(rec.checkOutNote || rec.checkInNote || '').trim();
+    const note = rawNote.toLowerCase() === 'missing out' ? '' : rawNote;
 
     let remarkText = '';
     let remarkKind = 'ok';
@@ -365,7 +472,7 @@ function getMonthToDateRows() {
       remarkKind = 'warn';
       isMissing = true;
     } else if (hasIn && !hasOut) {
-      if (isToday) {
+      if (isStillRunning && !isAutoStopped) {
         remarkText = note ? `${t('att.rem.onDuty')} · ${note}` : t('att.rem.onDuty');
         remarkKind = 'active';
       } else {
@@ -378,6 +485,17 @@ function getMonthToDateRows() {
       remarkKind = 'ok';
     }
 
+    const inLat = typeof rec.checkInLat === 'number' && !Number.isNaN(rec.checkInLat) ? rec.checkInLat : null;
+    const inLng = typeof rec.checkInLng === 'number' && !Number.isNaN(rec.checkInLng) ? rec.checkInLng : null;
+    const outLat = typeof rec.checkOutLat === 'number' && !Number.isNaN(rec.checkOutLat) ? rec.checkOutLat : null;
+    const outLng = typeof rec.checkOutLng === 'number' && !Number.isNaN(rec.checkOutLng) ? rec.checkOutLng : null;
+    const mapLat = inLat !== null && inLng !== null ? inLat : outLat;
+    const mapLng = inLat !== null && inLng !== null ? inLng : outLng;
+    const hasLocation = mapLat !== null && mapLng !== null;
+    const mapUrl = hasLocation
+      ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${mapLat},${mapLng}`)}`
+      : '';
+
     return {
       sl: idx + 1,
       raw: rec,
@@ -387,6 +505,10 @@ function getMonthToDateRows() {
       outTimeText: hasOut ? rec.checkOutTime : '--',
       totalDutyMinutes: mins || 0,
       totalDutyText: mins !== null ? formatDurationMinutes(mins) : '--',
+      hasLocation,
+      mapLat,
+      mapLng,
+      mapUrl,
       remarkText,
       remarkKind,
       isCompleted: hasIn && hasOut,
@@ -398,39 +520,20 @@ function getMonthToDateRows() {
 function getElapsedString(shiftRec) {
   if (!shiftRec || !shiftRec.checkInTime) return '--:--';
   const nowMs = Date.now();
-  let startMs = typeof shiftRec.checkInMs === 'number' ? shiftRec.checkInMs : null;
-  if (!startMs) {
-    const mins = parseTimeToMinutesOfDay(shiftRec.checkInTime);
-    if (mins !== null) {
-      const now = new Date();
-      startMs = new Date(
-        now.getFullYear(),
-        now.getMonth(),
-        now.getDate(),
-        Math.floor(mins / 60),
-        mins % 60,
-        0,
-        0
-      ).getTime();
-    }
-  }
+  const startMs = getRecordStartMs(shiftRec);
   if (!startMs) return '--:--';
   const diffMins = Math.max(0, Math.floor((nowMs - startMs) / 60000));
   return formatDurationMinutes(diffMins);
 }
 
 function updateLiveClocks() {
+  const expiredClosed = autoCloseExpiredShifts({ silent: false });
   const now = new Date();
   const clockStr = formatClockWithSeconds(now);
-  if (attEls.liveClockStart) attEls.liveClockStart.textContent = clockStr;
-  if (attEls.liveClockStop) attEls.liveClockStop.textContent = clockStr;
+  if (attEls.liveClock) attEls.liveClock.textContent = clockStr;
 
-  const openShift = getOpenTodayShift();
-  if (openShift && attEls.statusTimer) {
-    attEls.statusTimer.textContent = getElapsedString(openShift);
-  }
-  if (openShift && attState.activeDutyMenu === 'stop') {
-    renderStopPanelSummary();
+  if (!expiredClosed && getOpenActiveShift()) {
+    renderDutyActionPanel();
   }
 }
 
@@ -444,40 +547,27 @@ function renderProfileHeader() {
   if (attEls.userNameDisplay) {
     attEls.userNameDisplay.textContent = p.fullName || DEFAULT_USER_PROFILE.fullName;
   }
+  if (attEls.userClDisplay) {
+    attEls.userClDisplay.textContent = p.personnelCode || DEFAULT_USER_PROFILE.personnelCode;
+  }
+  if (attEls.userZoneDisplay) {
+    attEls.userZoneDisplay.textContent = p.dutyPost || DEFAULT_USER_PROFILE.dutyPost;
+  }
+  if (attEls.userRankDisplay) {
+    attEls.userRankDisplay.textContent = p.designation || DEFAULT_USER_PROFILE.designation;
+  }
+  if (attEls.userBranchDisplay) {
+    attEls.userBranchDisplay.textContent = p.branchUnit || DEFAULT_USER_PROFILE.branchUnit;
+  }
   if (attEls.userMetaDisplay) {
     attEls.userMetaDisplay.textContent = [
-      p.personnelCode ? `Clock ${p.personnelCode}` : '',
-      p.designation,
+      p.personnelCode ? `CL# ${p.personnelCode}` : '',
       p.dutyPost,
+      p.designation,
       p.branchUnit
     ]
       .filter(Boolean)
       .join(' · ');
-  }
-
-  const todayRec = getTodayRecord();
-  const openShift = getOpenTodayShift();
-
-  if (attEls.statusDot && attEls.statusLabel && attEls.statusTimer) {
-    attEls.statusLabel.classList.remove('is-on-duty');
-    if (openShift) {
-      attEls.statusDot.classList.remove('hidden');
-      attEls.statusLabel.classList.add('is-on-duty');
-      attEls.statusLabel.textContent = t('att.status.onDutySince', { time: openShift.checkInTime });
-      attEls.statusTimer.textContent = getElapsedString(openShift);
-    } else if (todayRec && todayRec.checkOutTime) {
-      attEls.statusDot.classList.add('hidden');
-      attEls.statusLabel.textContent = t('att.status.completedToday', {
-        inTime: todayRec.checkInTime || '--',
-        outTime: todayRec.checkOutTime || '--'
-      });
-      const mins = computeDutyMinutes(todayRec);
-      attEls.statusTimer.textContent = mins !== null ? formatDurationMinutes(mins) : '--:--';
-    } else {
-      attEls.statusDot.classList.add('hidden');
-      attEls.statusLabel.textContent = t('att.status.offDutyReady');
-      attEls.statusTimer.textContent = '--:--';
-    }
   }
 
   if (attEls.userEditPanel) {
@@ -495,81 +585,68 @@ function populateProfileForm() {
   if (attEls.profPhone) attEls.profPhone.value = p.phone || '';
 }
 
-function renderStopPanelSummary() {
-  if (!attEls.stopActiveSummary) return;
-  const openShift = getOpenTodayShift();
-  const todayRec = getTodayRecord();
+function renderDutyActionPanel() {
+  const openShift = getOpenActiveShift();
+  const isStopMode = Boolean(openShift);
 
-  attEls.stopActiveSummary.classList.remove('is-warning');
-  if (openShift) {
-    attEls.stopActiveSummary.textContent = t('att.duty.activeShiftLine', {
-      time: openShift.checkInTime,
-      post: openShift.dutyPost || attState.profile.dutyPost,
-      elapsed: getElapsedString(openShift)
-    });
-    if (attEls.stopSubmitBtn) {
-      attEls.stopSubmitBtn.textContent = t('att.menu.stopDuty');
-      attEls.stopSubmitBtn.disabled = false;
-    }
-  } else if (todayRec && todayRec.checkOutTime) {
-    attEls.stopActiveSummary.textContent = t('att.duty.alreadyDoneToday', {
-      inTime: todayRec.checkInTime || '--',
-      outTime: todayRec.checkOutTime || '--'
-    });
-    if (attEls.stopSubmitBtn) {
-      attEls.stopSubmitBtn.textContent = t('att.menu.stopDuty');
-      attEls.stopSubmitBtn.disabled = true;
-    }
-  } else {
-    attEls.stopActiveSummary.classList.add('is-warning');
-    attEls.stopActiveSummary.textContent = t('att.duty.missingInNotice');
-    if (attEls.stopSubmitBtn) {
-      attEls.stopSubmitBtn.textContent = t('att.menu.stopMissingIn');
-      attEls.stopSubmitBtn.disabled = false;
+  if (attEls.dutyActionBtn) {
+    attEls.dutyActionBtn.classList.toggle('is-stop', isStopMode);
+    attEls.dutyActionBtn.classList.toggle('is-start', !isStopMode);
+    attEls.dutyActionBtn.disabled = attState.isBusy;
+  }
+
+  if (attEls.dutyActionLabel && !attState.isBusy) {
+    attEls.dutyActionLabel.textContent = t(isStopMode ? 'att.menu.stopDuty' : 'att.menu.startDuty');
+  }
+
+  if (attEls.dutyNoteLabel) {
+    attEls.dutyNoteLabel.textContent = t(
+      isStopMode ? 'att.duty.stopNoteLbl' : 'att.duty.startNoteLbl'
+    );
+  }
+
+  if (attEls.dutyNoteInput) {
+    attEls.dutyNoteInput.placeholder = t(isStopMode ? 'att.ph.checkoutNote' : 'att.ph.note');
+    attEls.dutyNoteInput.disabled = attState.isBusy;
+  }
+
+  if (attEls.dutyShiftSummary) {
+    attEls.dutyShiftSummary.classList.remove('is-warning', 'is-active-shift', 'hidden');
+    if (openShift) {
+      attEls.dutyShiftSummary.classList.add('is-active-shift');
+      const startTimeDisplay =
+        openShift.dateKey && openShift.dateKey !== todayKey()
+          ? `${formatCompactDate(openShift.dateKey)}, ${openShift.checkInTime}`
+          : openShift.checkInTime;
+      attEls.dutyShiftSummary.textContent = t('att.duty.activeShiftLine', {
+        time: startTimeDisplay,
+        post: openShift.dutyPost || attState.profile.dutyPost,
+        elapsed: getElapsedString(openShift)
+      });
+    } else {
+      attEls.dutyShiftSummary.textContent = '';
+      attEls.dutyShiftSummary.classList.add('hidden');
     }
   }
 }
 
-function renderDutyMenuPanels() {
-  const isStart = attState.activeDutyMenu === 'start';
-  if (attEls.modeStartBtn) {
-    attEls.modeStartBtn.classList.toggle('is-active', isStart);
-    attEls.modeStartBtn.setAttribute('aria-selected', isStart ? 'true' : 'false');
-  }
-  if (attEls.modeStopBtn) {
-    attEls.modeStopBtn.classList.toggle('is-active', !isStart);
-    attEls.modeStopBtn.setAttribute('aria-selected', !isStart ? 'true' : 'false');
-  }
-  if (attEls.startPanel) attEls.startPanel.classList.toggle('hidden', !isStart);
-  if (attEls.stopPanel) attEls.stopPanel.classList.toggle('hidden', isStart);
+function createLocationPinSvg() {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '2.2');
+  svg.setAttribute('aria-hidden', 'true');
 
-  if (attEls.startPostInput && !attEls.startPostInput.value.trim()) {
-    attEls.startPostInput.value = attState.profile.dutyPost || '';
-  }
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('d', 'M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0Z');
+  const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+  circle.setAttribute('cx', '12');
+  circle.setAttribute('cy', '10');
+  circle.setAttribute('r', '3');
 
-  const openShift = getOpenTodayShift();
-  const todayRec = getTodayRecord();
-  if (attEls.startAlreadyNote && attEls.startAlreadyText && attEls.startSubmitBtn) {
-    if (openShift) {
-      attEls.startAlreadyNote.classList.remove('hidden');
-      attEls.startAlreadyText.textContent = t('att.duty.alreadyOnDuty', { time: openShift.checkInTime });
-      if (attEls.jumpStopBtn) attEls.jumpStopBtn.classList.remove('hidden');
-      attEls.startSubmitBtn.disabled = true;
-    } else if (todayRec && todayRec.checkOutTime) {
-      attEls.startAlreadyNote.classList.remove('hidden');
-      attEls.startAlreadyText.textContent = t('att.duty.alreadyDoneToday', {
-        inTime: todayRec.checkInTime || '--',
-        outTime: todayRec.checkOutTime || '--'
-      });
-      if (attEls.jumpStopBtn) attEls.jumpStopBtn.classList.add('hidden');
-      attEls.startSubmitBtn.disabled = true;
-    } else {
-      attEls.startAlreadyNote.classList.add('hidden');
-      attEls.startSubmitBtn.disabled = false;
-    }
-  }
-
-  renderStopPanelSummary();
+  svg.append(path, circle);
+  return svg;
 }
 
 function renderReportAndPdfSheet() {
@@ -597,7 +674,7 @@ function renderReportAndPdfSheet() {
     if (!rows.length) {
       const tr = document.createElement('tr');
       const td = document.createElement('td');
-      td.colSpan = 6;
+      td.colSpan = 7;
       td.className = 'att-table-empty';
       td.textContent = t('att.rep.emptyMonth', { from: fromLabel, to: toLabel });
       tr.appendChild(td);
@@ -625,11 +702,31 @@ function renderReportAndPdfSheet() {
         tdDur.className = 'att-col-mono';
         tdDur.textContent = row.totalDutyText;
 
+        const tdLoc = document.createElement('td');
+        tdLoc.className = 'att-loc-cell';
+        if (row.hasLocation) {
+          const link = document.createElement('a');
+          link.className = 'att-loc-link';
+          link.href = row.mapUrl;
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          const mapLabel = t('att.rep.viewMapAria');
+          link.setAttribute('aria-label', mapLabel);
+          link.title = mapLabel;
+          link.appendChild(createLocationPinSvg());
+          tdLoc.appendChild(link);
+        } else {
+          const span = document.createElement('span');
+          span.className = 'att-loc-empty';
+          span.textContent = '--';
+          tdLoc.appendChild(span);
+        }
+
         const tdRem = document.createElement('td');
         tdRem.className = `att-remark-${row.remarkKind}`;
         tdRem.textContent = row.remarkText;
 
-        tr.append(tdSl, tdDate, tdIn, tdOut, tdDur, tdRem);
+        tr.append(tdSl, tdDate, tdIn, tdOut, tdDur, tdLoc, tdRem);
         attEls.screenTableBody.appendChild(tr);
       });
     }
@@ -662,7 +759,7 @@ function renderReportAndPdfSheet() {
     if (!rows.length) {
       const tr = document.createElement('tr');
       const td = document.createElement('td');
-      td.colSpan = 6;
+      td.colSpan = 7;
       td.className = 'att-table-empty';
       td.textContent = t('att.rep.emptyMonth', { from: fromLabel, to: toLabel });
       tr.appendChild(td);
@@ -690,11 +787,25 @@ function renderReportAndPdfSheet() {
         tdDur.className = 'att-pdf-mono';
         tdDur.textContent = row.totalDutyText;
 
+        const tdLoc = document.createElement('td');
+        tdLoc.className = 'att-pdf-mono';
+        if (row.hasLocation) {
+          const link = document.createElement('a');
+          link.className = 'att-pdf-loc-link';
+          link.href = row.mapUrl;
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          link.textContent = `${row.mapLat.toFixed(4)}, ${row.mapLng.toFixed(4)}`;
+          tdLoc.appendChild(link);
+        } else {
+          tdLoc.textContent = '--';
+        }
+
         const tdRem = document.createElement('td');
         tdRem.className = `att-pdf-${row.remarkKind}`;
         tdRem.textContent = row.remarkText;
 
-        tr.append(tdSl, tdDate, tdIn, tdOut, tdDur, tdRem);
+        tr.append(tdSl, tdDate, tdIn, tdOut, tdDur, tdLoc, tdRem);
         attEls.pdfTableBody.appendChild(tr);
       });
     }
@@ -704,15 +815,8 @@ function renderReportAndPdfSheet() {
 function renderAllViews() {
   if (!attState.initialized) return;
   renderProfileHeader();
-  renderDutyMenuPanels();
+  renderDutyActionPanel();
   renderReportAndPdfSheet();
-  updateLiveClocks();
-}
-
-function switchDutyMenu(menu) {
-  attState.activeDutyMenu = menu === 'stop' ? 'stop' : 'start';
-  hideAttBanner();
-  renderDutyMenuPanels();
   updateLiveClocks();
 }
 
@@ -723,130 +827,96 @@ function tryDirectoryLookupByClock(clockStr) {
   return portalState.directoryByClock.get(clean) || null;
 }
 
-async function handleStartDutySubmit(event) {
-  event.preventDefault();
-  hideAttBanner();
+function getPositionPromise(options) {
+  return new Promise((resolve, reject) => {
+    if (!navigator.geolocation || typeof navigator.geolocation.getCurrentPosition !== 'function') {
+      reject({ code: 2, message: 'Geolocation not supported' });
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(resolve, reject, options);
+  });
+}
 
-  const openShift = getOpenTodayShift();
-  if (openShift) {
-    showAttBanner(t('att.err.alreadyStarted', { time: openShift.checkInTime }), true);
-    return;
+async function capturePhoneLocation() {
+  if (!navigator.geolocation) {
+    return { lat: null, lng: null, accuracy: null, denied: false };
   }
-
-  const todayRec = getTodayRecord();
-  if (todayRec && todayRec.checkOutTime) {
-    showAttBanner(
-      t('att.duty.alreadyDoneToday', {
-        inTime: todayRec.checkInTime || '--',
-        outTime: todayRec.checkOutTime || '--'
-      }),
-      true
-    );
-    return;
-  }
-
-  const post = (attEls.startPostInput?.value || '').trim() || attState.profile.dutyPost;
-  const note = (attEls.startNoteInput?.value || '').trim();
-  if (post.length < 2) {
-    showAttBanner(t('att.err.postRequired'), true);
-    return;
-  }
-
-  const now = new Date();
-  const dKey = dateKeyFromDate(now);
-  const inTime = formatTimeFromDate(now);
-  const nowIso = now.toISOString();
-  const p = attState.profile;
-  const url = getAttScriptUrl();
-
-  setBusy(true);
   try {
-    let record = {
-      id: `ATT_${sanitizeKey(p.personnelCode)}_${dKey.replace(/-/g, '')}`,
-      personnelId: p.id || sanitizeKey(p.personnelCode),
-      personnelCode: p.personnelCode,
-      personnelName: p.fullName,
-      dutyPost: post,
-      dateKey: dKey,
-      monthKey: monthKeyFromDate(dKey),
-      status: 'CHECKED_IN',
-      checkInTime: inTime,
-      checkOutTime: '',
-      checkInMs: now.getTime(),
-      checkOutMs: null,
-      checkInNote: note,
-      checkOutNote: '',
-      createdAt: nowIso,
-      updatedAt: nowIso
+    const pos = await getPositionPromise({
+      enableHighAccuracy: true,
+      timeout: 7000,
+      maximumAge: 15000
+    });
+    return {
+      lat: Number(pos.coords.latitude.toFixed(6)),
+      lng: Number(pos.coords.longitude.toFixed(6)),
+      accuracy: Math.round(pos.coords.accuracy || 0),
+      denied: false
     };
-
-    if (url && attState.portalRef?.callAppsScript) {
-      const resp = await attState.portalRef.callAppsScript(url, {
-        action: 'checkIn',
-        personnelId: record.personnelId,
-        personnelCode: record.personnelCode,
-        personnelName: record.personnelName,
-        dutyPost: post,
-        note,
-        dateKey: dKey
+  } catch (err) {
+    if (err && err.code === 1) {
+      return { lat: null, lng: null, accuracy: null, denied: true };
+    }
+    try {
+      const pos = await getPositionPromise({
+        enableHighAccuracy: false,
+        timeout: 5000,
+        maximumAge: 60000
       });
-      if (!resp || resp.ok !== true || !resp.record) {
-        throw new Error((resp && resp.message) || 'Start Duty failed.');
-      }
-      record = {
-        ...record,
-        ...resp.record,
-        checkInMs: now.getTime()
+      return {
+        lat: Number(pos.coords.latitude.toFixed(6)),
+        lng: Number(pos.coords.longitude.toFixed(6)),
+        accuracy: Math.round(pos.coords.accuracy || 0),
+        denied: false
+      };
+    } catch (fallbackErr) {
+      return {
+        lat: null,
+        lng: null,
+        accuracy: null,
+        denied: Boolean(fallbackErr && fallbackErr.code === 1)
       };
     }
-
-    attState.profile.dutyPost = post;
-    attState.attendance.push(record);
-    saveLocalStore();
-
-    if (attEls.startNoteInput) attEls.startNoteInput.value = '';
-    showAttBanner(t('att.msg.started', { time: inTime, post }));
-    renderAllViews();
-  } catch (err) {
-    showAttBanner(err.message || 'Could not start duty.', true);
-  } finally {
-    setBusy(false);
   }
 }
 
-async function handleStopDutySubmit(event) {
+async function handleDutyActionSubmit(event) {
   event.preventDefault();
   hideAttBanner();
 
-  const note = (attEls.stopNoteInput?.value || '').trim();
-  const now = new Date();
-  const outTime = formatTimeFromDate(now);
-  const nowIso = now.toISOString();
-  const openShift = getOpenTodayShift();
-  const todayRec = getTodayRecord();
+  autoCloseExpiredShifts({ silent: false });
+
+  const openShift = getOpenActiveShift();
+  const note = (attEls.dutyNoteInput?.value || '').trim();
   const p = attState.profile;
   const url = getAttScriptUrl();
 
-  if (todayRec && todayRec.checkOutTime) {
-    showAttBanner(
-      t('att.duty.alreadyDoneToday', {
-        inTime: todayRec.checkInTime || '--',
-        outTime: todayRec.checkOutTime || '--'
-      }),
-      true
-    );
-    return;
-  }
+  if (openShift) {
+    setBusy(true);
+    if (attEls.dutyActionLabel) {
+      attEls.dutyActionLabel.textContent = t('att.rep.capturingLoc');
+    }
 
-  setBusy(true);
-  try {
-    if (openShift) {
+    try {
+      const loc = await capturePhoneLocation();
+      if (loc.denied) {
+        showAttBanner(t('att.err.locationDenied'), true);
+        return;
+      }
+
+      const now = new Date();
+      const outTime = formatTimeFromDate(now);
+      const nowIso = now.toISOString();
+      const hasCoords = loc.lat !== null && loc.lng !== null;
+
       let finalOutTime = outTime;
       if (url && attState.portalRef?.callAppsScript) {
         const resp = await attState.portalRef.callAppsScript(url, {
           action: 'checkOut',
           attendanceId: openShift.id,
-          note
+          note,
+          lat: loc.lat,
+          lng: loc.lng
         });
         if (!resp || resp.ok !== true) {
           throw new Error((resp && resp.message) || 'Stop Duty failed.');
@@ -859,6 +929,8 @@ async function handleStopDutySubmit(event) {
         status: 'CHECKED_OUT',
         checkOutTime: finalOutTime,
         checkOutMs: now.getTime(),
+        checkOutLat: loc.lat,
+        checkOutLng: loc.lng,
         checkOutNote: note || openShift.checkOutNote,
         updatedAt: nowIso
       };
@@ -869,46 +941,108 @@ async function handleStopDutySubmit(event) {
       saveLocalStore();
 
       const mins = computeDutyMinutes(updatedRec);
-      if (attEls.stopNoteInput) attEls.stopNoteInput.value = '';
+      if (attEls.dutyNoteInput) attEls.dutyNoteInput.value = '';
       showAttBanner(
-        t('att.msg.stopped', {
+        t(hasCoords ? 'att.msg.stopped' : 'att.msg.stoppedNoGps', {
           time: finalOutTime,
           total: mins !== null ? formatDurationMinutes(mins) : '--'
         })
       );
       renderAllViews();
-    } else {
-      // Officer tapped Stop Duty without a Start Duty today -> record Missing In cleanly
-      const dKey = dateKeyFromDate(now);
-      const missingInRecord = {
-        id: `ATT_${sanitizeKey(p.personnelCode)}_${dKey.replace(/-/g, '')}`,
-        personnelId: p.id || sanitizeKey(p.personnelCode),
-        personnelCode: p.personnelCode,
-        personnelName: p.fullName,
-        dutyPost: p.dutyPost,
-        dateKey: dKey,
-        monthKey: monthKeyFromDate(dKey),
-        status: 'CHECKED_OUT',
-        checkInTime: '',
-        checkOutTime: outTime,
-        checkInMs: null,
-        checkOutMs: now.getTime(),
-        checkInNote: '',
-        checkOutNote: note,
-        createdAt: nowIso,
-        updatedAt: nowIso
-      };
-
-      attState.attendance.push(missingInRecord);
-      saveLocalStore();
-      if (attEls.stopNoteInput) attEls.stopNoteInput.value = '';
-      showAttBanner(t('att.msg.stoppedMissingIn', { time: outTime }));
-      renderAllViews();
+    } catch (err) {
+      showAttBanner(err.message || 'Could not stop duty.', true);
+    } finally {
+      setBusy(false);
+      renderDutyActionPanel();
     }
+    return;
+  }
+
+  const post = String(p.dutyPost || '').trim();
+  if (post.length < 2) {
+    showAttBanner(t('att.err.postRequired'), true);
+    return;
+  }
+
+  setBusy(true);
+  if (attEls.dutyActionLabel) {
+    attEls.dutyActionLabel.textContent = t('att.rep.capturingLoc');
+  }
+
+  try {
+    const loc = await capturePhoneLocation();
+    if (loc.denied) {
+      showAttBanner(t('att.err.locationDenied'), true);
+      return;
+    }
+
+    // Duty date is always anchored to the Start Date (dKey), even if stopped the next day
+    const now = new Date();
+    const dKey = dateKeyFromDate(now);
+    const inTime = formatTimeFromDate(now);
+    const nowIso = now.toISOString();
+
+    let record = {
+      id: `ATT_${sanitizeKey(p.personnelCode)}_${dKey.replace(/-/g, '')}_${now.getTime()}`,
+      personnelId: p.id || sanitizeKey(p.personnelCode),
+      personnelCode: p.personnelCode,
+      personnelName: p.fullName,
+      dutyPost: post,
+      dateKey: dKey,
+      monthKey: monthKeyFromDate(dKey),
+      status: 'CHECKED_IN',
+      checkInTime: inTime,
+      checkOutTime: '',
+      checkInMs: now.getTime(),
+      checkOutMs: null,
+      checkInLat: loc.lat,
+      checkInLng: loc.lng,
+      checkOutLat: null,
+      checkOutLng: null,
+      checkInNote: note,
+      checkOutNote: '',
+      createdAt: nowIso,
+      updatedAt: nowIso
+    };
+
+    if (url && attState.portalRef?.callAppsScript) {
+      const resp = await attState.portalRef.callAppsScript(url, {
+        action: 'checkIn',
+        attendanceId: record.id,
+        personnelId: record.personnelId,
+        personnelCode: record.personnelCode,
+        personnelName: record.personnelName,
+        dutyPost: post,
+        note,
+        dateKey: dKey,
+        lat: loc.lat,
+        lng: loc.lng
+      });
+      if (!resp || resp.ok !== true || !resp.record) {
+        throw new Error((resp && resp.message) || 'Start Duty failed.');
+      }
+      record = {
+        ...record,
+        ...resp.record,
+        checkInMs: now.getTime(),
+        checkInLat: resp.record.checkInLat ?? loc.lat,
+        checkInLng: resp.record.checkInLng ?? loc.lng
+      };
+    }
+
+    attState.isDemoSeed = false;
+    attState.attendance.push(record);
+    saveLocalStore();
+
+    if (attEls.dutyNoteInput) attEls.dutyNoteInput.value = '';
+    const hasCoords = loc.lat !== null && loc.lng !== null;
+    showAttBanner(t(hasCoords ? 'att.msg.started' : 'att.msg.startedNoGps', { time: inTime, post }));
+    renderAllViews();
   } catch (err) {
-    showAttBanner(err.message || 'Could not stop duty.', true);
+    showAttBanner(err.message || 'Could not start duty.', true);
   } finally {
     setBusy(false);
+    renderDutyActionPanel();
   }
 }
 
@@ -950,10 +1084,6 @@ function handleProfileSave(event) {
         }
       : rec
   );
-
-  if (attEls.startPostInput) {
-    attEls.startPostInput.value = dutyPost;
-  }
 
   attState.editProfileOpen = false;
   saveLocalStore();
@@ -1177,6 +1307,10 @@ export function initAttendanceModule(portalRef) {
   attEls.headerMeta = document.getElementById('att-header-meta');
 
   attEls.userNameDisplay = document.getElementById('att-user-name-display');
+  attEls.userClDisplay = document.getElementById('att-user-cl-display');
+  attEls.userZoneDisplay = document.getElementById('att-user-zone-display');
+  attEls.userRankDisplay = document.getElementById('att-user-rank-display');
+  attEls.userBranchDisplay = document.getElementById('att-user-branch-display');
   attEls.userMetaDisplay = document.getElementById('att-user-meta-display');
   attEls.userEditBtn = document.getElementById('att-user-edit-btn');
   attEls.userEditPanel = document.getElementById('att-user-edit-panel');
@@ -1191,28 +1325,13 @@ export function initAttendanceModule(portalRef) {
   attEls.loadDemoBtn = document.getElementById('att-load-demo-btn');
   attEls.clearLocalBtn = document.getElementById('att-clear-local-btn');
 
-  attEls.statusDot = document.getElementById('att-status-dot');
-  attEls.statusLabel = document.getElementById('att-status-label');
-  attEls.statusTimer = document.getElementById('att-status-timer');
-
-  attEls.modeStartBtn = document.getElementById('att-mode-start-btn');
-  attEls.modeStopBtn = document.getElementById('att-mode-stop-btn');
-  attEls.startPanel = document.getElementById('att-start-panel');
-  attEls.stopPanel = document.getElementById('att-stop-panel');
-  attEls.liveClockStart = document.getElementById('att-live-clock-start');
-  attEls.liveClockStop = document.getElementById('att-live-clock-stop');
-  attEls.startAlreadyNote = document.getElementById('att-start-already-note');
-  attEls.startAlreadyText = document.getElementById('att-start-already-text');
-  attEls.jumpStopBtn = document.getElementById('att-jump-stop-btn');
-  attEls.startForm = document.getElementById('att-start-form');
-  attEls.startPostInput = document.getElementById('att-start-post-input');
-  attEls.startNoteInput = document.getElementById('att-start-note-input');
-  attEls.startSubmitBtn = document.getElementById('att-start-submit-btn');
-
-  attEls.stopActiveSummary = document.getElementById('att-stop-active-summary');
-  attEls.stopForm = document.getElementById('att-stop-form');
-  attEls.stopNoteInput = document.getElementById('att-stop-note-input');
-  attEls.stopSubmitBtn = document.getElementById('att-stop-submit-btn');
+  attEls.liveClock = document.getElementById('att-live-clock');
+  attEls.dutyShiftSummary = document.getElementById('att-duty-shift-summary');
+  attEls.dutyForm = document.getElementById('att-duty-form');
+  attEls.dutyNoteLabel = document.getElementById('att-duty-note-label');
+  attEls.dutyNoteInput = document.getElementById('att-duty-note-input');
+  attEls.dutyActionBtn = document.getElementById('att-duty-action-btn');
+  attEls.dutyActionLabel = document.getElementById('att-duty-action-label');
 
   attEls.repPeriodLabel = document.getElementById('att-rep-period-label');
   attEls.repPrintBtn = document.getElementById('att-rep-print-btn');
@@ -1251,8 +1370,6 @@ export function initAttendanceModule(portalRef) {
   }
 
   loadLocalStore();
-  // Default to Stop Duty if the user already has an active open shift today
-  attState.activeDutyMenu = getOpenTodayShift() ? 'stop' : 'start';
 
   if (attEls.reportsToggleBtn && attEls.reportSection) {
     attEls.reportsToggleBtn.addEventListener('click', () => {
@@ -1292,8 +1409,6 @@ export function initAttendanceModule(portalRef) {
   if (attEls.loadDemoBtn) {
     attEls.loadDemoBtn.addEventListener('click', () => {
       applyDemoSeedData();
-      attState.activeDutyMenu = getOpenTodayShift() ? 'stop' : 'start';
-      if (attEls.startPostInput) attEls.startPostInput.value = attState.profile.dutyPost;
       populateProfileForm();
       saveLocalStore();
       showAttBanner(t('att.msg.demoLoaded'));
@@ -1305,28 +1420,14 @@ export function initAttendanceModule(portalRef) {
       attState.attendance = [];
       attState.isDemoSeed = false;
       attState.userClearedDemo = true;
-      attState.activeDutyMenu = 'start';
       saveLocalStore();
       showAttBanner(t('att.msg.localCleared'));
       renderAllViews();
     });
   }
 
-  if (attEls.modeStartBtn) {
-    attEls.modeStartBtn.addEventListener('click', () => switchDutyMenu('start'));
-  }
-  if (attEls.modeStopBtn) {
-    attEls.modeStopBtn.addEventListener('click', () => switchDutyMenu('stop'));
-  }
-  if (attEls.jumpStopBtn) {
-    attEls.jumpStopBtn.addEventListener('click', () => switchDutyMenu('stop'));
-  }
-
-  if (attEls.startForm) {
-    attEls.startForm.addEventListener('submit', handleStartDutySubmit);
-  }
-  if (attEls.stopForm) {
-    attEls.stopForm.addEventListener('submit', handleStopDutySubmit);
+  if (attEls.dutyForm) {
+    attEls.dutyForm.addEventListener('submit', handleDutyActionSubmit);
   }
 
   if (attEls.repPrintBtn) {
