@@ -5157,6 +5157,11 @@ html.dark .btn-upcoming-outline:hover:not(:disabled) {
 }
 
 .att-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
   padding: 11px 14px;
   border-radius: 12px;
   font-size: 0.8rem;
@@ -5170,6 +5175,25 @@ html.dark .btn-upcoming-outline:hover:not(:disabled) {
   border-color: #fca5a5;
   background: #fef2f2;
   color: #b91c1c;
+}
+
+.att-banner-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid currentColor;
+  background: #ffffff;
+  color: inherit;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.att-banner-action-btn:hover {
+  opacity: 0.9;
 }
 
 .att-user-grid {

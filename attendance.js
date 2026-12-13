@@ -320,14 +320,30 @@ function saveLocalStore() {
   }
 }
 
-function showAttBanner(message, isError = false) {
+function showAttBanner(message, isError = false, action = null) {
   if (!attEls.banner || !attEls.bannerText) return;
   attEls.bannerText.textContent = message;
+  if (attEls.bannerActionBtn) {
+    if (action && action.label && typeof action.onClick === 'function') {
+      attEls.bannerActionBtn.textContent = action.label;
+      attEls.bannerActionBtn.onclick = action.onClick;
+      attEls.bannerActionBtn.classList.remove('hidden');
+    } else {
+      attEls.bannerActionBtn.textContent = '';
+      attEls.bannerActionBtn.onclick = null;
+      attEls.bannerActionBtn.classList.add('hidden');
+    }
+  }
   attEls.banner.classList.remove('hidden', 'is-error', 'is-ok');
   attEls.banner.classList.add(isError ? 'is-error' : 'is-ok');
 }
 
 function hideAttBanner() {
+  if (attEls.bannerActionBtn) {
+    attEls.bannerActionBtn.textContent = '';
+    attEls.bannerActionBtn.onclick = null;
+    attEls.bannerActionBtn.classList.add('hidden');
+  }
   if (attEls.banner) attEls.banner.classList.add('hidden');
 }
 
@@ -915,44 +931,174 @@ function getPositionPromise(options) {
   });
 }
 
+function isRunningInsideAndroidApk() {
+  if (typeof window.AndroidAppBridge !== 'undefined' || typeof window.AndroidBlobBridge !== 'undefined') {
+    return true;
+  }
+  return /G4SCumillaApp\//i.test(String(navigator.userAgent || ''));
+}
+
+function hasNativeLocationBridge() {
+  return Boolean(
+    window.AndroidAppBridge &&
+      typeof window.AndroidAppBridge.getCurrentLocation === 'function'
+  );
+}
+
+function getAndroidNativeLocation() {
+  return new Promise((resolve) => {
+    if (!hasNativeLocationBridge()) {
+      resolve(null);
+      return;
+    }
+
+    let settled = false;
+    const prevCallback = window.__onAndroidLocationResult;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      if (window.__onAndroidLocationResult === onResult) {
+        window.__onAndroidLocationResult = prevCallback;
+      }
+      resolve({ lat: null, lng: null, accuracy: null, denied: false, providerDisabled: false });
+    }, 25000);
+
+    function onResult(payload) {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (window.__onAndroidLocationResult === onResult) {
+        window.__onAndroidLocationResult = prevCallback;
+      }
+
+      if (payload && payload.ok && typeof payload.lat === 'number' && typeof payload.lng === 'number') {
+        resolve({
+          lat: Number(payload.lat.toFixed(6)),
+          lng: Number(payload.lng.toFixed(6)),
+          accuracy: typeof payload.accuracy === 'number' ? Math.round(payload.accuracy) : null,
+          denied: false,
+          canAskAgain: true,
+          providerDisabled: false
+        });
+        return;
+      }
+
+      resolve({
+        lat: null,
+        lng: null,
+        accuracy: null,
+        denied: Boolean(payload && payload.denied),
+        canAskAgain: payload && typeof payload.canAskAgain === 'boolean' ? payload.canAskAgain : true,
+        providerDisabled: Boolean(payload && payload.providerDisabled)
+      });
+    }
+
+    window.__onAndroidLocationResult = onResult;
+
+    try {
+      window.AndroidAppBridge.getCurrentLocation();
+    } catch (_) {
+      if (!settled) {
+        settled = true;
+        clearTimeout(timer);
+        if (window.__onAndroidLocationResult === onResult) {
+          window.__onAndroidLocationResult = prevCallback;
+        }
+        resolve(null);
+      }
+    }
+  });
+}
+
+function handleLocationCaptureFailure(loc) {
+  if (!loc) return false;
+
+  if (loc.providerDisabled) {
+    const canOpenLocSettings = Boolean(
+      window.AndroidAppBridge && typeof window.AndroidAppBridge.openLocationSettings === 'function'
+    );
+    showAttBanner(
+      t('att.err.locationDisabled'),
+      true,
+      canOpenLocSettings
+        ? {
+            label: t('att.err.openLocationBtn'),
+            onClick: () => window.AndroidAppBridge.openLocationSettings()
+          }
+        : null
+    );
+    return true;
+  }
+
+  if (loc.denied) {
+    const canOpenAppSettings = Boolean(
+      window.AndroidAppBridge && typeof window.AndroidAppBridge.openAppSettings === 'function'
+    );
+    if (loc.canAskAgain === false && canOpenAppSettings) {
+      showAttBanner(t('att.err.locationDeniedSettings'), true, {
+        label: t('att.err.openSettingsBtn'),
+        onClick: () => window.AndroidAppBridge.openAppSettings()
+      });
+    } else if (isRunningInsideAndroidApk() && !hasNativeLocationBridge()) {
+      showAttBanner(t('att.err.locationDeniedApkUpdate'), true);
+    } else {
+      showAttBanner(t('att.err.locationDenied'), true);
+    }
+    return true;
+  }
+
+  return false;
+}
+
 async function capturePhoneLocation() {
+  if (hasNativeLocationBridge()) {
+    const nativeLoc = await getAndroidNativeLocation();
+    if (nativeLoc) return nativeLoc;
+  }
+
   if (!navigator.geolocation) {
-    return { lat: null, lng: null, accuracy: null, denied: false };
+    return { lat: null, lng: null, accuracy: null, denied: false, canAskAgain: true, providerDisabled: false };
   }
   try {
     const pos = await getPositionPromise({
       enableHighAccuracy: true,
-      timeout: 7000,
+      timeout: 12000,
       maximumAge: 15000
     });
     return {
       lat: Number(pos.coords.latitude.toFixed(6)),
       lng: Number(pos.coords.longitude.toFixed(6)),
       accuracy: Math.round(pos.coords.accuracy || 0),
-      denied: false
+      denied: false,
+      canAskAgain: true,
+      providerDisabled: false
     };
   } catch (err) {
     if (err && err.code === 1) {
-      return { lat: null, lng: null, accuracy: null, denied: true };
+      return { lat: null, lng: null, accuracy: null, denied: true, canAskAgain: true, providerDisabled: false };
     }
     try {
       const pos = await getPositionPromise({
         enableHighAccuracy: false,
-        timeout: 5000,
+        timeout: 6000,
         maximumAge: 60000
       });
       return {
         lat: Number(pos.coords.latitude.toFixed(6)),
         lng: Number(pos.coords.longitude.toFixed(6)),
         accuracy: Math.round(pos.coords.accuracy || 0),
-        denied: false
+        denied: false,
+        canAskAgain: true,
+        providerDisabled: false
       };
     } catch (fallbackErr) {
       return {
         lat: null,
         lng: null,
         accuracy: null,
-        denied: Boolean(fallbackErr && fallbackErr.code === 1)
+        denied: Boolean(fallbackErr && fallbackErr.code === 1),
+        canAskAgain: true,
+        providerDisabled: false
       };
     }
   }
@@ -1080,8 +1226,7 @@ async function executeDutySubmission(pending) {
 
     try {
       const loc = await capturePhoneLocation();
-      if (loc.denied) {
-        showAttBanner(t('att.err.locationDenied'), true);
+      if (handleLocationCaptureFailure(loc)) {
         return;
       }
 
@@ -1157,8 +1302,7 @@ async function executeDutySubmission(pending) {
 
   try {
     const loc = await capturePhoneLocation();
-    if (loc.denied) {
-      showAttBanner(t('att.err.locationDenied'), true);
+    if (handleLocationCaptureFailure(loc)) {
       return;
     }
 
@@ -1490,6 +1634,7 @@ export function initAttendanceModule(portalRef) {
 
   attEls.banner = document.getElementById('att-banner');
   attEls.bannerText = document.getElementById('att-banner-text');
+  attEls.bannerActionBtn = document.getElementById('att-banner-action-btn');
   attEls.headerMeta = document.getElementById('att-header-meta');
 
   attEls.userNameDisplay = document.getElementById('att-user-name-display');

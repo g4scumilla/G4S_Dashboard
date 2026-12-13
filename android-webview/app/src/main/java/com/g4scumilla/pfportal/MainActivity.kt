@@ -8,13 +8,21 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.os.CancellationSignal
 import android.os.Environment
+import android.os.Handler
+import android.os.Looper
 import android.print.PrintAttributes
 import android.print.PrintManager
 import android.provider.ContactsContract
 import android.provider.MediaStore
+import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -42,6 +50,8 @@ import androidx.core.content.FileProvider
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.function.Consumer
 
 class MainActivity : AppCompatActivity() {
 
@@ -53,6 +63,9 @@ class MainActivity : AppCompatActivity() {
     private var pendingContactSlot: String? = null
     private var pendingGeoOrigin: String? = null
     private var pendingGeoCallback: GeolocationPermissions.Callback? = null
+    private var pendingNativeLocationRequest: Boolean = false
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var activeLocationCleanup: (() -> Unit)? = null
 
     private val portalBaseUri: Uri by lazy { Uri.parse(BuildConfig.PORTAL_URL) }
 
@@ -60,11 +73,34 @@ class MainActivity : AppCompatActivity() {
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
             val granted = results[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
                 results[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+
             val origin = pendingGeoOrigin
             val cb = pendingGeoCallback
             pendingGeoOrigin = null
             pendingGeoCallback = null
-            cb?.invoke(origin, granted, false)
+            if (cb != null) {
+                if (granted && !origin.isNullOrBlank()) {
+                    GeolocationPermissions.getInstance().allow(origin)
+                }
+                cb.invoke(origin, granted, granted)
+            }
+
+            if (pendingNativeLocationRequest) {
+                pendingNativeLocationRequest = false
+                if (granted) {
+                    captureNativeLocation()
+                } else {
+                    val canAskAgain = shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION) ||
+                        shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_COARSE_LOCATION)
+                    dispatchLocationResultToJs(
+                        JSONObject().apply {
+                            put("ok", false)
+                            put("denied", true)
+                            put("canAskAgain", canAskAgain)
+                        }
+                    )
+                }
+            }
         }
 
     private val cameraPermissionLauncher =
@@ -191,6 +227,12 @@ class MainActivity : AppCompatActivity() {
         webView.saveState(outState)
     }
 
+    override fun onDestroy() {
+        activeLocationCleanup?.invoke()
+        activeLocationCleanup = null
+        super.onDestroy()
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     private fun configureWebView() {
         CookieManager.getInstance().setAcceptCookie(true)
@@ -305,8 +347,12 @@ class MainActivity : AppCompatActivity() {
                 ) == PackageManager.PERMISSION_GRANTED
 
                 if (hasFine || hasCoarse) {
-                    callback.invoke(origin, true, false)
+                    if (!origin.isNullOrBlank()) {
+                        GeolocationPermissions.getInstance().allow(origin)
+                    }
+                    callback.invoke(origin, true, true)
                 } else {
+                    pendingGeoCallback?.invoke(pendingGeoOrigin, false, false)
                     pendingGeoOrigin = origin
                     pendingGeoCallback = callback
                     locationPermissionLauncher.launch(
@@ -463,6 +509,290 @@ class MainActivity : AppCompatActivity() {
                     contactsPermissionLauncher.launch(Manifest.permission.READ_CONTACTS)
                 }
             }
+        }
+
+        @android.webkit.JavascriptInterface
+        fun getCurrentLocation() {
+            runOnUiThread {
+                val hasFine = ContextCompat.checkSelfPermission(
+                    this@MainActivity,
+                    Manifest.permission.ACCESS_FINE_LOCATION
+                ) == PackageManager.PERMISSION_GRANTED
+                val hasCoarse = ContextCompat.checkSelfPermission(
+                    this@MainActivity,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+                ) == PackageManager.PERMISSION_GRANTED
+
+                if (hasFine || hasCoarse) {
+                    captureNativeLocation()
+                } else {
+                    pendingNativeLocationRequest = true
+                    locationPermissionLauncher.launch(
+                        arrayOf(
+                            Manifest.permission.ACCESS_FINE_LOCATION,
+                            Manifest.permission.ACCESS_COARSE_LOCATION
+                        )
+                    )
+                }
+            }
+        }
+
+        @android.webkit.JavascriptInterface
+        fun openAppSettings() {
+            runOnUiThread {
+                try {
+                    val intent = Intent(
+                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.fromParts("package", packageName, null)
+                    ).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    startActivity(intent)
+                } catch (_: Exception) {
+                    Toast.makeText(
+                        this@MainActivity,
+                        "Could not open app settings.",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+        }
+
+        @android.webkit.JavascriptInterface
+        fun openLocationSettings() {
+            runOnUiThread {
+                try {
+                    startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+                } catch (_: Exception) {
+                    openAppSettings()
+                }
+            }
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun captureNativeLocation() {
+        activeLocationCleanup?.invoke()
+        activeLocationCleanup = null
+
+        val hasFine = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+        val hasCoarse = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.ACCESS_COARSE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+
+        if (!hasFine && !hasCoarse) {
+            dispatchLocationResultToJs(
+                JSONObject().apply {
+                    put("ok", false)
+                    put("denied", true)
+                    put("canAskAgain", true)
+                }
+            )
+            return
+        }
+
+        val locationManager = getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+        if (locationManager == null) {
+            dispatchLocationResultToJs(
+                JSONObject().apply {
+                    put("ok", false)
+                    put("unavailable", true)
+                }
+            )
+            return
+        }
+
+        val locationEnabled = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            locationManager.isLocationEnabled
+        } else {
+            runCatching { locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER) }.getOrDefault(false) ||
+                runCatching { locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER) }.getOrDefault(false)
+        }
+
+        if (!locationEnabled) {
+            dispatchLocationResultToJs(
+                JSONObject().apply {
+                    put("ok", false)
+                    put("providerDisabled", true)
+                }
+            )
+            return
+        }
+
+        val nowMs = System.currentTimeMillis()
+        val bestCached = getBestLastKnownLocation(locationManager)
+        if (bestCached != null && (nowMs - bestCached.time) <= 25_000L && bestCached.accuracy <= 150f) {
+            dispatchLocationSuccess(bestCached)
+            return
+        }
+
+        val gpsEnabled = runCatching { locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER) }.getOrDefault(false)
+        val netEnabled = runCatching { locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER) }.getOrDefault(false)
+        val providers = mutableListOf<String>()
+        if (gpsEnabled) providers.add(LocationManager.GPS_PROVIDER)
+        if (netEnabled) providers.add(LocationManager.NETWORK_PROVIDER)
+
+        if (providers.isEmpty()) {
+            if (bestCached != null) {
+                dispatchLocationSuccess(bestCached)
+            } else {
+                dispatchLocationResultToJs(
+                    JSONObject().apply {
+                        put("ok", false)
+                        put("providerDisabled", true)
+                    }
+                )
+            }
+            return
+        }
+
+        val settled = AtomicBoolean(false)
+        val cancellationSignals = mutableListOf<CancellationSignal>()
+        val listeners = mutableListOf<LocationListener>()
+        var timeoutRunnable: Runnable? = null
+
+        val cleanup = {
+            timeoutRunnable?.let { mainHandler.removeCallbacks(it) }
+            timeoutRunnable = null
+            cancellationSignals.forEach { signal ->
+                runCatching { signal.cancel() }
+            }
+            cancellationSignals.clear()
+            listeners.forEach { listener ->
+                runCatching { locationManager.removeUpdates(listener) }
+            }
+            listeners.clear()
+            activeLocationCleanup = null
+        }
+        activeLocationCleanup = cleanup
+
+        val finishWithLocation = { location: Location ->
+            if (settled.compareAndSet(false, true)) {
+                cleanup()
+                dispatchLocationSuccess(location)
+            }
+        }
+
+        val finishWithFallback = {
+            if (settled.compareAndSet(false, true)) {
+                cleanup()
+                val recentCached = bestCached?.takeIf { (System.currentTimeMillis() - it.time) <= 15 * 60_000L }
+                if (recentCached != null) {
+                    dispatchLocationSuccess(recentCached)
+                } else {
+                    dispatchLocationResultToJs(
+                        JSONObject().apply {
+                            put("ok", false)
+                            put("unavailable", true)
+                        }
+                    )
+                }
+            }
+        }
+
+        timeoutRunnable = Runnable { finishWithFallback() }.also {
+            mainHandler.postDelayed(it, 9000L)
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            var remainingCallbacks = providers.size
+            providers.forEach { provider ->
+                val signal = CancellationSignal()
+                cancellationSignals.add(signal)
+                try {
+                    locationManager.getCurrentLocation(
+                        provider,
+                        signal,
+                        ContextCompat.getMainExecutor(this),
+                        Consumer { location ->
+                            if (location != null) {
+                                finishWithLocation(location)
+                            } else {
+                                remainingCallbacks -= 1
+                                if (remainingCallbacks <= 0) {
+                                    finishWithFallback()
+                                }
+                            }
+                        }
+                    )
+                } catch (_: Exception) {
+                    remainingCallbacks -= 1
+                    if (remainingCallbacks <= 0) {
+                        finishWithFallback()
+                    }
+                }
+            }
+        } else {
+            providers.forEach { provider ->
+                val listener = object : LocationListener {
+                    override fun onLocationChanged(location: Location) {
+                        finishWithLocation(location)
+                    }
+
+                    @Deprecated("Deprecated in Android API 29")
+                    override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
+
+                    override fun onProviderEnabled(provider: String) {}
+
+                    override fun onProviderDisabled(provider: String) {}
+                }
+                try {
+                    locationManager.requestLocationUpdates(
+                        provider,
+                        0L,
+                        0f,
+                        listener,
+                        Looper.getMainLooper()
+                    )
+                    listeners.add(listener)
+                } catch (_: Exception) {
+                    // Ignore failing individual provider
+                }
+            }
+            if (listeners.isEmpty()) {
+                finishWithFallback()
+            }
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun getBestLastKnownLocation(locationManager: LocationManager): Location? {
+        val candidates = listOf(
+            LocationManager.GPS_PROVIDER,
+            LocationManager.NETWORK_PROVIDER,
+            LocationManager.PASSIVE_PROVIDER
+        ).mapNotNull { provider ->
+            runCatching { locationManager.getLastKnownLocation(provider) }.getOrNull()
+        }
+        return candidates.maxWithOrNull(Comparator { a, b ->
+            val timeDiff = a.time - b.time
+            if (kotlin.math.abs(timeDiff) > 60_000L) {
+                timeDiff.compareTo(0L)
+            } else {
+                b.accuracy.compareTo(a.accuracy)
+            }
+        })
+    }
+
+    private fun dispatchLocationSuccess(location: Location) {
+        val payload = JSONObject().apply {
+            put("ok", true)
+            put("lat", location.latitude)
+            put("lng", location.longitude)
+            put("accuracy", location.accuracy.toInt())
+        }
+        dispatchLocationResultToJs(payload)
+    }
+
+    private fun dispatchLocationResultToJs(payload: JSONObject) {
+        val json = payload.toString()
+        val js = "if (typeof window.__onAndroidLocationResult === 'function') { window.__onAndroidLocationResult($json); }"
+        webView.post {
+            webView.evaluateJavascript(js, null)
         }
     }
 
