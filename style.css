@@ -9164,3 +9164,113 @@ html.dark .ata-email-token-remove:hover {
   }
 }
 
+/* Attendance Admin Login Gate & Header Badge */
+.ata-admin-gate-card {
+  max-width: 480px;
+  margin: 24px auto 40px;
+  padding: 30px 24px;
+  border-radius: 18px;
+  border: 1.5px solid var(--border-subtle);
+  background: var(--bg-surface);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.06);
+  text-align: center;
+}
+
+.ata-gate-icon {
+  width: 58px;
+  height: 58px;
+  margin: 0 auto 16px;
+  border-radius: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(220, 38, 38, 0.08);
+  color: #dc2626;
+  border: 1.5px solid rgba(220, 38, 38, 0.22);
+}
+
+.ata-gate-icon svg {
+  width: 28px;
+  height: 28px;
+}
+
+.ata-gate-copy {
+  margin-bottom: 22px;
+}
+
+.ata-gate-copy .ata-card-title {
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: var(--text-heading);
+  margin-bottom: 6px;
+}
+
+.ata-gate-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  text-align: left;
+}
+
+.ata-gate-form-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.ata-gate-credentials-hint {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 14px;
+  margin-top: 14px;
+  border-radius: 10px;
+  background: var(--bg-page);
+  border: 1px dashed var(--border-subtle);
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.ata-hint-badge {
+  display: inline-block;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(16, 185, 129, 0.14);
+  color: #059669;
+  border: 1px solid rgba(16, 185, 129, 0.28);
+}
+
+html.dark .ata-hint-badge {
+  background: rgba(16, 185, 129, 0.25);
+  color: #34d399;
+}
+
+.ata-header-auth-badge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--bg-page);
+  padding: 4px 6px 4px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+}
+
+.ata-header-user-name {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-heading);
+  max-width: 140px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+

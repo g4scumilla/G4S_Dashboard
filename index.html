@@ -1013,6 +1013,13 @@
                 </div>
               </div>
               <div class="ata-header-actions">
+                <div id="ata-header-auth-badge" class="ata-header-auth-badge hidden">
+                  <span id="ata-header-user-name" class="ata-header-user-name">admin</span>
+                  <button type="button" id="ata-header-signout-btn" class="btn btn-secondary btn-compact ata-touch-btn" title="Sign Out">
+                    <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                    <span>Sign Out</span>
+                  </button>
+                </div>
                 <a
                   href="#tools-attendance-admin-settings"
                   id="ata-report-menu-btn"
@@ -1029,63 +1036,110 @@
               <span id="ata-banner-text"></span>
             </div>
 
-            <!-- 4-Column Total Summary Overview -->
-            <section class="ata-kpi-strip ata-nonprint" aria-label="Attendance summary">
-              <div class="ata-kpi-cell">
-                <span class="ata-kpi-lbl" data-i18n="ata.kpi.active">On Duty Now</span>
-                <strong id="ata-kpi-active" class="ata-kpi-val ata-status-active">0</strong>
-              </div>
-              <div class="ata-kpi-cell">
-                <span class="ata-kpi-lbl" data-i18n="ata.kpi.total">Shifts Logged</span>
-                <strong id="ata-kpi-total" class="ata-kpi-val">0</strong>
-              </div>
-              <div class="ata-kpi-cell">
-                <span class="ata-kpi-lbl" data-i18n="ata.kpi.hours">Total Duty Hours</span>
-                <strong id="ata-kpi-hours" class="ata-kpi-val">0h 00m</strong>
-              </div>
-              <div class="ata-kpi-cell">
-                <span class="ata-kpi-lbl" data-i18n="ata.kpi.exceptions">Exceptions</span>
-                <strong id="ata-kpi-exceptions" class="ata-kpi-val ata-status-warn">0</strong>
+            <!-- Mandatory Admin Login Gate (Shown when user is not logged in) -->
+            <section id="ata-admin-gate" class="ata-card ata-admin-gate-card ata-nonprint" aria-label="Admin Login Required">
+              <div class="ata-gate-inner">
+                <div class="ata-gate-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="3" y="11" width="18" height="11" rx="2"></rect>
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                  </svg>
+                </div>
+                <div class="ata-gate-copy">
+                  <h3 class="ata-card-title">Attendance Admin Login</h3>
+                  <p class="ata-card-meta">Access to Attendance Admin is restricted. Login is mandatory to view live duties, exceptions, and reports.</p>
+                </div>
+
+                <form id="ata-gate-login-form" class="ata-gate-form" novalidate>
+                  <div class="ata-field">
+                    <span class="ata-field-lbl">
+                      <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                      <span>Username / Clock Number</span>
+                    </span>
+                    <input id="ata-gate-username" type="text" class="ata-input" autocomplete="username" placeholder="Enter username" value="admin" required />
+                  </div>
+                  <div class="ata-field">
+                    <span class="ata-field-lbl">
+                      <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                      <span>Password / PIN</span>
+                    </span>
+                    <input id="ata-gate-pin" type="password" class="ata-input" autocomplete="current-password" placeholder="Enter password" value="admin" required />
+                  </div>
+                  <div class="ata-gate-form-actions">
+                    <button type="submit" id="ata-gate-submit-btn" class="btn btn-primary btn-compact ata-touch-btn">
+                      <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+                      <span>Log In to Admin</span>
+                    </button>
+                    <a href="#tools" class="btn btn-secondary btn-compact ata-touch-btn">Back to Tools</a>
+                  </div>
+                  <div class="ata-gate-credentials-hint">
+                    <span class="ata-hint-badge">First Admin</span>
+                    <span>Username: <strong>admin</strong> &bull; Password: <strong>admin</strong></span>
+                  </div>
+                </form>
               </div>
             </section>
 
-            <!-- On-Duty Personnel & Zones Overview -->
-            <section id="ata-onduty-section" class="ata-card ata-nonprint" aria-labelledby="ata-onduty-title">
-              <div class="ata-card-head">
-                <div class="ata-card-head-copy">
-                  <h3 id="ata-onduty-title" class="ata-card-title" data-i18n="ata.onduty.title">On-Duty Personnel &amp; Zones</h3>
-                  <p id="ata-onduty-meta" class="ata-card-meta">0 active · Synced automatically</p>
+            <!-- Authenticated Admin Content (Hidden Until Logged In) -->
+            <div id="ata-admin-authenticated-content" class="ata-auth-content-wrap hidden">
+              <!-- 4-Column Total Summary Overview -->
+              <section class="ata-kpi-strip ata-nonprint" aria-label="Attendance summary">
+                <div class="ata-kpi-cell">
+                  <span class="ata-kpi-lbl" data-i18n="ata.kpi.active">On Duty Now</span>
+                  <strong id="ata-kpi-active" class="ata-kpi-val ata-status-active">0</strong>
                 </div>
-              </div>
-              <div id="ata-onduty-list" class="ata-onduty-list"></div>
-            </section>
+                <div class="ata-kpi-cell">
+                  <span class="ata-kpi-lbl" data-i18n="ata.kpi.total">Shifts Logged</span>
+                  <strong id="ata-kpi-total" class="ata-kpi-val">0</strong>
+                </div>
+                <div class="ata-kpi-cell">
+                  <span class="ata-kpi-lbl" data-i18n="ata.kpi.hours">Total Duty Hours</span>
+                  <strong id="ata-kpi-hours" class="ata-kpi-val">0h 00m</strong>
+                </div>
+                <div class="ata-kpi-cell">
+                  <span class="ata-kpi-lbl" data-i18n="ata.kpi.exceptions">Exceptions</span>
+                  <strong id="ata-kpi-exceptions" class="ata-kpi-val ata-status-warn">0</strong>
+                </div>
+              </section>
 
-            <!-- Recent Attendance Logs Overview -->
-            <section id="ata-recent-logs-section" class="ata-card ata-nonprint" aria-labelledby="ata-recent-title">
-              <div class="ata-card-head">
-                <div class="ata-card-head-copy">
-                  <h3 id="ata-recent-title" class="ata-card-title" data-i18n="ata.recent.title">Recent Logs</h3>
-                  <p id="ata-recent-meta" class="ata-card-meta"></p>
+              <!-- On-Duty Personnel & Zones Overview -->
+              <section id="ata-onduty-section" class="ata-card ata-nonprint" aria-labelledby="ata-onduty-title">
+                <div class="ata-card-head">
+                  <div class="ata-card-head-copy">
+                    <h3 id="ata-onduty-title" class="ata-card-title" data-i18n="ata.onduty.title">On-Duty Personnel &amp; Zones</h3>
+                    <p id="ata-onduty-meta" class="ata-card-meta">0 active · Synced automatically</p>
+                  </div>
                 </div>
-              </div>
-              <div class="ata-table-scroll ata-table-scroll-fit">
-                <table class="ata-table ata-table-mobile-fit">
-                  <thead>
-                    <tr>
-                      <th data-i18n="att.col.sl">SL</th>
-                      <th data-i18n="att.col.date">Date</th>
-                      <th data-i18n="ata.col.officer">Officer</th>
-                      <th data-i18n="ata.col.zone">Zone</th>
-                      <th data-i18n="att.col.inTime">In Time</th>
-                      <th data-i18n="att.col.outTime">Out Time</th>
-                      <th data-i18n="att.col.totalDuty">Total Duty</th>
-                      <th data-i18n="att.col.remarks">Remarks</th>
-                    </tr>
-                  </thead>
-                  <tbody id="ata-recent-tbody"></tbody>
-                </table>
-              </div>
-            </section>
+                <div id="ata-onduty-list" class="ata-onduty-list"></div>
+              </section>
+
+              <!-- Recent Attendance Logs Overview -->
+              <section id="ata-recent-logs-section" class="ata-card ata-nonprint" aria-labelledby="ata-recent-title">
+                <div class="ata-card-head">
+                  <div class="ata-card-head-copy">
+                    <h3 id="ata-recent-title" class="ata-card-title" data-i18n="ata.recent.title">Recent Logs</h3>
+                    <p id="ata-recent-meta" class="ata-card-meta"></p>
+                  </div>
+                </div>
+                <div class="ata-table-scroll ata-table-scroll-fit">
+                  <table class="ata-table ata-table-mobile-fit">
+                    <thead>
+                      <tr>
+                        <th data-i18n="att.col.sl">SL</th>
+                        <th data-i18n="att.col.date">Date</th>
+                        <th data-i18n="ata.col.officer">Officer</th>
+                        <th data-i18n="ata.col.zone">Zone</th>
+                        <th data-i18n="att.col.inTime">In Time</th>
+                        <th data-i18n="att.col.outTime">Out Time</th>
+                        <th data-i18n="att.col.totalDuty">Total Duty</th>
+                        <th data-i18n="att.col.remarks">Remarks</th>
+                      </tr>
+                    </thead>
+                    <tbody id="ata-recent-tbody"></tbody>
+                  </table>
+                </div>
+              </section>
+            </div>
           </div>
         </div>
 
@@ -1118,8 +1172,28 @@
               <span id="ata-settings-banner-text"></span>
             </div>
 
-            <!-- Settings Menu Navigation (Reports / Set Email) -->
-            <div class="ata-settings-nav" role="tablist" aria-label="Settings sections">
+            <!-- Mandatory Settings Login Gate (Visible When User Is Not Signed In) -->
+            <section id="ata-settings-gate" class="ata-card ata-admin-gate-card ata-nonprint hidden" aria-label="Admin Login Required">
+              <div class="ata-gate-inner">
+                <div class="ata-gate-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="3" y="11" width="18" height="11" rx="2"></rect>
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                  </svg>
+                </div>
+                <div class="ata-gate-copy">
+                  <h3 class="ata-card-title">Admin Login Required</h3>
+                  <p class="ata-card-meta">Please log in with your Admin credentials to configure reports, export data, and manage settings.</p>
+                </div>
+                <div class="ata-gate-form-actions">
+                  <a href="#tools-attendance-admin" class="btn btn-primary btn-compact ata-touch-btn">Go to Admin Login</a>
+                </div>
+              </div>
+            </section>
+
+            <div id="ata-settings-authenticated-content" class="ata-auth-content-wrap">
+              <!-- Settings Menu Navigation (Reports / Set Email) -->
+              <div class="ata-settings-nav" role="tablist" aria-label="Settings sections">
               <button type="button" id="ata-tab-reports" class="ata-settings-tab is-active" role="tab" aria-selected="true" aria-controls="ata-panel-reports">
                 <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
                 <span data-i18n="ata.settings.tabReports">Reports</span>
@@ -1335,6 +1409,7 @@
                 </div>
               </div>
             </section>
+            </div>
           </div>
         </div>
 
@@ -1377,14 +1452,14 @@
                      <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
                      <span data-i18n="ata.auth.usernameLbl">Clock Number (User ID)</span>
                    </span>
-                   <input id="ata-signin-username" type="text" inputmode="numeric" pattern="[0-9]*" class="ata-input" autocomplete="username" data-i18n-placeholder="ata.auth.usernamePh" placeholder="e.g. 98450" required />
+                   <input id="ata-signin-username" type="text" class="ata-input" autocomplete="username" data-i18n-placeholder="ata.auth.usernamePh" placeholder="Clock Number / admin" required />
                  </label>
                  <label class="ata-field">
                    <span class="ata-field-lbl">
                      <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-                     <span data-i18n="ata.auth.pinLbl">PIN (Numeric Keypad)</span>
+                     <span data-i18n="ata.auth.pinLbl">PIN / Password</span>
                    </span>
-                   <input id="ata-signin-pin" type="password" inputmode="numeric" pattern="[0-9]*" class="ata-input" autocomplete="current-password" data-i18n-placeholder="ata.auth.pinPh" placeholder="Enter numeric PIN" required />
+                   <input id="ata-signin-pin" type="password" class="ata-input" autocomplete="current-password" data-i18n-placeholder="ata.auth.pinPh" placeholder="Enter PIN / admin" required />
                  </label>
                  <div class="ata-auth-form-actions">
                    <button type="submit" class="btn btn-primary btn-compact ata-touch-btn">
@@ -1412,14 +1487,14 @@
                      <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
                      <span data-i18n="ata.auth.usernameLbl">Clock Number (User ID)</span>
                    </span>
-                   <input id="ata-reg-username" type="text" inputmode="numeric" pattern="[0-9]*" class="ata-input" autocomplete="username" data-i18n-placeholder="ata.auth.usernamePh" placeholder="e.g. 98450" required />
+                   <input id="ata-reg-username" type="text" class="ata-input" autocomplete="username" data-i18n-placeholder="ata.auth.usernamePh" placeholder="Clock Number / username" required />
                  </label>
                  <label class="ata-field">
                    <span class="ata-field-lbl">
                      <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-                     <span data-i18n="ata.auth.pinLbl">PIN (Numeric Keypad)</span>
+                     <span data-i18n="ata.auth.pinLbl">PIN / Password</span>
                    </span>
-                   <input id="ata-reg-pin" type="password" inputmode="numeric" pattern="[0-9]*" class="ata-input" autocomplete="new-password" data-i18n-placeholder="ata.auth.pinPh" placeholder="Enter numeric PIN" required />
+                   <input id="ata-reg-pin" type="password" class="ata-input" autocomplete="new-password" data-i18n-placeholder="ata.auth.pinPh" placeholder="Enter PIN or password (min 4 chars)" required />
                  </label>
                 <div class="ata-auth-form-actions">
                   <button type="submit" class="btn btn-primary btn-compact ata-touch-btn">

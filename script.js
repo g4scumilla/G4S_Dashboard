@@ -20,8 +20,13 @@ import {
 import {
   initAttendanceAdminModule,
   refreshAttendanceAdminData,
-  refreshAttendanceAdminLanguage
+  refreshAttendanceAdminLanguage,
+  isAttendanceAdminLoggedIn
 } from './attendanceAdmin.js';
+import {
+  seedAdminUserInFirestore,
+  testConnection
+} from './src/firebaseClient.ts';
 import {
   initTrainingModule,
   refreshTrainingLanguage
@@ -270,6 +275,8 @@ function init() {
     }
   });
   state.sheetSyncPromise = loadSheetReferenceData();
+  testConnection();
+  seedAdminUserInFirestore();
 }
 
 function initClockAutocomplete() {
@@ -3086,6 +3093,10 @@ function syncToolsRoute() {
       showElement(els.toolsAttendanceAdminView);
       refreshAttendanceAdminData();
     } else if (hash === '#tools-attendance-admin-settings') {
+      if (!isAttendanceAdminLoggedIn()) {
+        navigateToHash('#tools-attendance-admin');
+        return;
+      }
       showElement(els.toolsAttendanceAdminSettingsView);
       refreshAttendanceAdminData();
     } else if (hash === '#tools-training') {

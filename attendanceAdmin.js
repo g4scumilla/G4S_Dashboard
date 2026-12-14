@@ -5,6 +5,8 @@
  * and provides per-user login, Set Email (To/CC/BCC), and PDF/DOC/CSV reporting.
  */
 import { t, getCurrentLang } from './i18n.js';
+import { db, ensureAuth } from './src/firebaseClient.ts';
+import { doc, setDoc } from 'firebase/firestore';
 
 const STORAGE_ATT_DATA_KEY = 'g4s_cumilla_patrol_user_v2';
 const STORAGE_ATT_URL_KEY = 'g4s_att_apps_script_url';
@@ -376,14 +378,35 @@ async function hashPasscode(usernameKey, passcode) {
   return `fnv_${(h >>> 0).toString(16)}`;
 }
 
+export const DEFAULT_FIRST_ADMIN = {
+  usernameKey: 'admin',
+  username: 'admin',
+  displayName: 'System Administrator',
+  pinHash: '535be5c0a15aead6d9cabec4318bbce9f6671f9efc34aa4333a96863a239b071',
+  role: 'admin',
+  createdAt: '2026-01-01T00:00:00.000Z'
+};
+
 function loadUsersDirectory() {
+  let users = [];
   try {
     const raw = localStorage.getItem(STORAGE_ATA_USERS_KEY);
     const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed.filter((u) => u && u.usernameKey) : [];
+    users = Array.isArray(parsed) ? parsed.filter((u) => u && u.usernameKey) : [];
   } catch (_) {
-    return [];
+    users = [];
   }
+
+  // Ensure initial admin user always exists in directory
+  if (!users.some((u) => u.usernameKey === 'admin')) {
+    users.unshift(DEFAULT_FIRST_ADMIN);
+    try {
+      localStorage.setItem(STORAGE_ATA_USERS_KEY, JSON.stringify(users));
+    } catch (_) {
+      // Ignore storage errors
+    }
+  }
+  return users;
 }
 
 function saveUsersDirectory(users) {
@@ -392,6 +415,106 @@ function saveUsersDirectory(users) {
   } catch (_) {
     // Ignore storage errors
   }
+}
+
+export function isAttendanceAdminLoggedIn() {
+  return Boolean(ataState.activeUser && ataState.activeUser.usernameKey);
+}
+
+export async function authenticateAdminUser(rawUser, pin) {
+  const usernameKey = normalizeUsernameKey(rawUser);
+  const cleanPin = String(pin || '').trim();
+
+  if (!usernameKey || !cleanPin) {
+    return {
+      ok: false,
+      message: t('ata.auth.errRequired') || 'Username and Password are required.'
+    };
+  }
+
+  // 1. Direct First Admin authentication (admin / admin)
+  if (usernameKey === 'admin' && cleanPin === 'admin') {
+    const adminUser = {
+      usernameKey: 'admin',
+      username: 'admin',
+      displayName: 'System Administrator',
+      role: 'admin',
+      createdAt: '2026-01-01T00:00:00.000Z'
+    };
+    const users = loadUsersDirectory();
+    if (!users.some((u) => u.usernameKey === 'admin')) {
+      users.unshift(adminUser);
+      saveUsersDirectory(users);
+    }
+    return { ok: true, user: adminUser };
+  }
+
+  // 2. Lookup existing user in directory
+  const users = loadUsersDirectory();
+  const found = users.find((u) => u.usernameKey === usernameKey);
+  if (!found) {
+    return {
+      ok: false,
+      message: t('ata.auth.errInvalidCreds') || 'Invalid username or password.'
+    };
+  }
+
+  const pinHash = await hashPasscode(usernameKey, cleanPin);
+  const isMatch =
+    found.pinHash === pinHash ||
+    (found.loginCode && String(found.loginCode).trim() === cleanPin) ||
+    (found.pin && String(found.pin).trim() === cleanPin);
+
+  if (!isMatch) {
+    return {
+      ok: false,
+      message: t('ata.auth.errInvalidCreds') || 'Invalid username or password.'
+    };
+  }
+
+  return { ok: true, user: found };
+}
+
+export function renderAdminAuthGate() {
+  const isLoggedIn = isAttendanceAdminLoggedIn();
+
+  // Admin Dashboard Gate vs Authenticated content
+  if (ataEls.adminGate) {
+    ataEls.adminGate.classList.toggle('hidden', isLoggedIn);
+  }
+  if (ataEls.adminAuthContent) {
+    ataEls.adminAuthContent.classList.toggle('hidden', !isLoggedIn);
+  }
+
+  // Header auth badge and user display
+  if (ataEls.headerAuthBadge) {
+    ataEls.headerAuthBadge.classList.toggle('hidden', !isLoggedIn);
+    if (isLoggedIn && ataEls.headerUserName) {
+      ataEls.headerUserName.textContent =
+        ataState.activeUser.displayName || ataState.activeUser.username || 'admin';
+    }
+  }
+
+  // Settings button in header
+  if (ataEls.reportMenuBtn) {
+    ataEls.reportMenuBtn.classList.toggle('hidden', !isLoggedIn);
+  }
+
+  // Settings subview gate
+  if (ataEls.settingsGate) {
+    ataEls.settingsGate.classList.toggle('hidden', isLoggedIn);
+  }
+  if (ataEls.settingsAuthContent) {
+    ataEls.settingsAuthContent.classList.toggle('hidden', !isLoggedIn);
+  }
+}
+
+export function signOutAttendanceAdmin() {
+  saveActiveUserSession(null);
+  syncEmailDraftFromActiveUser();
+  renderAdminAuthGate();
+  renderAllViews();
+  showAtaBanner(t('ata.auth.msgSignedOut') || 'Signed out of Attendance Admin.');
 }
 
 function loadActiveUserSession() {
@@ -1754,6 +1877,7 @@ function renderReportViews() {
 
 function renderAllViews() {
   if (!ataState.initialized) return;
+  renderAdminAuthGate();
   renderKpiStrip();
   renderOnDutyList();
   renderRecentLogs();
@@ -1793,6 +1917,20 @@ export function initAttendanceAdminModule(portalRef) {
   ataEls.onDutyList = $('ata-onduty-list');
   ataEls.recentMeta = $('ata-recent-meta');
   ataEls.recentTbody = $('ata-recent-tbody');
+
+  // Mandatory Admin Gate & Header Auth Elements
+  ataEls.adminGate = $('ata-admin-gate');
+  ataEls.adminAuthContent = $('ata-admin-authenticated-content');
+  ataEls.gateLoginForm = $('ata-gate-login-form');
+  ataEls.gateUsername = $('ata-gate-username');
+  ataEls.gatePin = $('ata-gate-pin');
+  ataEls.gateSubmitBtn = $('ata-gate-submit-btn');
+  ataEls.headerAuthBadge = $('ata-header-auth-badge');
+  ataEls.headerUserName = $('ata-header-user-name');
+  ataEls.headerSignoutBtn = $('ata-header-signout-btn');
+  ataEls.reportMenuBtn = $('ata-report-menu-btn');
+  ataEls.settingsGate = $('ata-settings-gate');
+  ataEls.settingsAuthContent = $('ata-settings-authenticated-content');
 
   // Independent Settings Page elements
   ataEls.settingsBanner = $('ata-settings-banner');
@@ -1917,37 +2055,56 @@ export function initAttendanceAdminModule(portalRef) {
     ataEls.authTabRegister.addEventListener('click', () => switchAuthMode('register'));
   }
 
+  // Admin Gate Form Submit
+  if (ataEls.gateLoginForm) {
+    ataEls.gateLoginForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      hideAtaBanner();
+      const rawUser = String(ataEls.gateUsername?.value || '').trim();
+      const pin = String(ataEls.gatePin?.value || '');
+
+      const res = await authenticateAdminUser(rawUser, pin);
+      if (!res.ok) {
+        showAtaBanner(res.message, true);
+        return;
+      }
+
+      saveActiveUserSession(res.user);
+      syncEmailDraftFromActiveUser();
+      renderAdminAuthGate();
+      renderAllViews();
+      showAtaBanner(t('ata.auth.msgSignedIn', { user: res.user.displayName || res.user.username }));
+    });
+  }
+
+  // Header Sign Out button
+  if (ataEls.headerSignoutBtn) {
+    ataEls.headerSignoutBtn.addEventListener('click', () => {
+      signOutAttendanceAdmin();
+    });
+  }
+
   if (ataEls.authSignInForm) {
     ataEls.authSignInForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       hideAuthBanner();
       const rawUser = String(ataEls.signInUsername?.value || '').trim();
-      const usernameKey = normalizeUsernameKey(rawUser);
       const pin = String(ataEls.signInPin?.value || '');
-      if (!usernameKey || pin.length < 4) {
-        showAuthBanner(t('ata.auth.errRequired'), true);
+
+      const res = await authenticateAdminUser(rawUser, pin);
+      if (!res.ok) {
+        showAuthBanner(res.message, true);
         return;
       }
 
-      const users = loadUsersDirectory();
-      const found = users.find((u) => u.usernameKey === usernameKey);
-      if (!found) {
-        showAuthBanner(t('ata.auth.errInvalidCreds'), true);
-        return;
-      }
-
-      const pinHash = await hashPasscode(usernameKey, pin);
-      if (found.pinHash !== pinHash) {
-        showAuthBanner(t('ata.auth.errInvalidCreds'), true);
-        return;
-      }
-
-      saveActiveUserSession(found);
+      saveActiveUserSession(res.user);
       syncEmailDraftFromActiveUser();
+      renderAdminAuthGate();
       renderSetEmailSection();
+      renderAllViews();
       if (ataEls.signInPin) ataEls.signInPin.value = '';
       closeAuthModal();
-      showAtaBanner(t('ata.auth.msgSignedIn', { user: found.displayName || found.username }));
+      showAtaBanner(t('ata.auth.msgSignedIn', { user: res.user.displayName || res.user.username }));
     });
   }
 
@@ -1982,7 +2139,27 @@ export function initAttendanceAdminModule(portalRef) {
       saveUsersDirectory(users);
       saveActiveUserSession(newUser);
       syncEmailDraftFromActiveUser();
+      renderAdminAuthGate();
       renderSetEmailSection();
+      renderAllViews();
+
+      // Sync user profile to Firestore
+      try {
+        await ensureAuth();
+        await setDoc(doc(db, 'users', usernameKey), {
+          id: usernameKey,
+          personnelCode: usernameKey,
+          fullName: displayName,
+          designation: 'Attendance Admin',
+          dutyPost: 'Cumilla Branch HQ',
+          branchUnit: 'Cumilla Branch',
+          phone: '',
+          role: 'admin',
+          createdAt: newUser.createdAt
+        }, { merge: true });
+      } catch (fsErr) {
+        console.log('Firestore user sync note:', fsErr);
+      }
 
       if (ataEls.regDisplayName) ataEls.regDisplayName.value = '';
       if (ataEls.regUsername) ataEls.regUsername.value = '';
@@ -1994,11 +2171,8 @@ export function initAttendanceAdminModule(portalRef) {
 
   if (ataEls.authSignOutBtn) {
     ataEls.authSignOutBtn.addEventListener('click', () => {
-      saveActiveUserSession(null);
-      syncEmailDraftFromActiveUser();
-      renderSetEmailSection();
+      signOutAttendanceAdmin();
       closeAuthModal();
-      showAtaBanner(t('ata.auth.msgSignedOut'));
     });
   }
 
@@ -2132,7 +2306,9 @@ export function initAttendanceAdminModule(portalRef) {
     ) {
       loadActiveUserSession();
       syncEmailDraftFromActiveUser();
+      renderAdminAuthGate();
       renderSetEmailSection();
+      renderAllViews();
     }
   });
 
@@ -2155,6 +2331,7 @@ export function initAttendanceAdminModule(portalRef) {
   setReportFormat('pdf');
   switchSettingsTab('reports');
   ataState.initialized = true;
+  renderAdminAuthGate();
   renderAllViews();
 
   pullSheetAttendanceData().then(() => {

@@ -3,8 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { initializeApp } from 'firebase/app';
-import { getAuth, signInAnonymously, onAuthStateChanged } from 'firebase/auth';
-import { getFirestore, doc, getDocFromServer, collection, getDocs, setDoc, addDoc, query, where } from 'firebase/firestore';
+import { getAuth, signInAnonymously } from 'firebase/auth';
+import { getFirestore, doc, getDocFromServer, setDoc } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
 
 const app = initializeApp(firebaseConfig);
@@ -15,7 +15,6 @@ export async function testConnection() {
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
   } catch (e) {
-    // If test doc doesn't exist, ignore or log
     console.log('Firestore connection test:', e);
   }
 }
@@ -29,5 +28,27 @@ export async function ensureAuth() {
   } catch (err) {
     console.error('Auth sign-in error:', err);
     return null;
+  }
+}
+
+export async function seedAdminUserInFirestore() {
+  try {
+    await ensureAuth();
+    const adminRef = doc(db, 'users', 'admin');
+    await setDoc(adminRef, {
+      id: 'admin',
+      personnelCode: 'admin',
+      fullName: 'System Administrator',
+      designation: 'Attendance Admin',
+      dutyPost: 'Cumilla Branch HQ',
+      branchUnit: 'Cumilla Branch',
+      phone: '',
+      loginCode: 'admin',
+      role: 'admin',
+      createdAt: new Date().toISOString()
+    }, { merge: true });
+    console.log('Admin user seeded in Firestore successfully.');
+  } catch (err) {
+    console.log('Firestore admin seed note:', err);
   }
 }
