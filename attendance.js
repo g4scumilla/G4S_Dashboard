@@ -13,13 +13,13 @@ const STORAGE_ATT_URL_KEY = 'g4s_att_apps_script_url';
 const ATTENDANCE_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxebExuIxwfkvyPvApRu_7En77fxXieSHxuz63aX-Um8bT_e67jLYPeXxQho5BZadI0Sg/exec';
 
 const DEFAULT_USER_PROFILE = {
-  id: '98450',
-  personnelCode: '98450',
-  fullName: 'Md. Rafiqul Islam',
-  designation: 'Assistant Assignment Officer',
-  dutyPost: 'Lima -4',
+  id: '',
+  personnelCode: '',
+  fullName: '',
+  designation: 'Patrol Officer',
+  dutyPost: 'Alpha - 1',
   branchUnit: 'Cumilla Branch',
-  phone: '01711-000123'
+  phone: ''
 };
 
 const SHIFT_MAX_DURATION_MS = 24 * 60 * 60 * 1000;
@@ -1187,6 +1187,15 @@ function handleDutyActionSubmit(event) {
   const note = (attEls.dutyNoteInput?.value || '').trim();
   const p = attState.profile;
   const post = String((openShift && openShift.dutyPost) || p.dutyPost || '').trim();
+
+  if (!p.personnelCode || !p.fullName || p.personnelCode.trim().length < 2 || p.fullName.trim().length < 2) {
+    showAttBanner(t('att.err.profileFields'), true);
+    attState.editProfileOpen = true;
+    renderProfileHeader();
+    populateProfileForm();
+    if (attEls.profCode) attEls.profCode.focus();
+    return;
+  }
 
   if (!openShift && post.length < 2) {
     showAttBanner(t('att.err.postRequired'), true);
