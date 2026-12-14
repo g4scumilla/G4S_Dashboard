@@ -5,7 +5,14 @@
  * and provides per-user login, Set Email (To/CC/BCC), and PDF/DOC/CSV reporting.
  */
 import { t, getCurrentLang } from './i18n.js';
-import { db, ensureAuth } from './src/firebaseClient.ts';
+import {
+  db,
+  ensureAuth,
+  saveUserProfileToFirestore,
+  getUserProfileFromFirestore,
+  saveUserEmailSettingsToFirestore,
+  getUserEmailSettingsFromFirestore
+} from './src/firebaseClient.ts';
 import { doc, setDoc } from 'firebase/firestore';
 
 const STORAGE_ATT_DATA_KEY = 'g4s_cumilla_patrol_user_v2';
@@ -584,31 +591,77 @@ function getSavedEmailsForUser(usernameKey) {
 
 function saveEmailsForUser(usernameKey, prefs) {
   if (!usernameKey) return;
+  const cleanTo = Array.isArray(prefs.to) ? prefs.to : [];
+  const cleanCc = Array.isArray(prefs.cc) ? prefs.cc : [];
+  const cleanBcc = Array.isArray(prefs.bcc) ? prefs.bcc : [];
+  const updatedAt = new Date().toISOString();
+
   const map = loadAllEmailPrefsMap();
   map[usernameKey] = {
-    to: Array.isArray(prefs.to) ? prefs.to : [],
-    cc: Array.isArray(prefs.cc) ? prefs.cc : [],
-    bcc: Array.isArray(prefs.bcc) ? prefs.bcc : [],
-    updatedAt: new Date().toISOString()
+    to: cleanTo,
+    cc: cleanCc,
+    bcc: cleanBcc,
+    updatedAt
   };
   try {
     localStorage.setItem(STORAGE_ATA_EMAIL_PREFS_KEY, JSON.stringify(map));
   } catch (_) {
     // Ignore storage errors
   }
+
+  // Persist directly to Firebase Firestore for this user
+  saveUserEmailSettingsToFirestore(usernameKey, {
+    to: cleanTo,
+    cc: cleanCc,
+    bcc: cleanBcc,
+    updatedAt
+  }).catch((err) => {
+    console.warn('Firebase email save notice:', err);
+  });
 }
 
-function syncEmailDraftFromActiveUser() {
+async function syncEmailDraftFromActiveUser() {
   if (!ataState.activeUser) {
     ataState.emailDraft = { to: [], cc: [], bcc: [] };
     return;
   }
-  const saved = getSavedEmailsForUser(ataState.activeUser.usernameKey);
+  const usernameKey = ataState.activeUser.usernameKey;
+  const saved = getSavedEmailsForUser(usernameKey);
   ataState.emailDraft = {
     to: [...saved.to],
     cc: [...saved.cc],
     bcc: [...saved.bcc]
   };
+
+  // Sync cloud settings from Firebase Firestore
+  try {
+    const cloud = await getUserEmailSettingsFromFirestore(usernameKey);
+    if (cloud && Array.isArray(cloud.to)) {
+      ataState.emailDraft = {
+        to: [...cloud.to],
+        cc: [...(cloud.cc || [])],
+        bcc: [...(cloud.bcc || [])]
+      };
+      // Keep local store cached
+      const map = loadAllEmailPrefsMap();
+      map[usernameKey] = {
+        to: ataState.emailDraft.to,
+        cc: ataState.emailDraft.cc,
+        bcc: ataState.emailDraft.bcc,
+        updatedAt: cloud.updatedAt || new Date().toISOString()
+      };
+      try {
+        localStorage.setItem(STORAGE_ATA_EMAIL_PREFS_KEY, JSON.stringify(map));
+      } catch (_) {
+        // Ignore
+      }
+      if (ataState.settingsTab === 'email') {
+        renderSetEmailSection();
+      }
+    }
+  } catch (err) {
+    console.warn('Firebase email fetch notice:', err);
+  }
 }
 
 function renderEmailTokenList(fieldKey, containerEl) {

@@ -23,9 +23,18 @@ service cloud.firestore {
       return resource.data;
     }
 
+    function isValidEmailSettings(settings) {
+      return settings is map &&
+             settings.keys().hasOnly(['to', 'cc', 'bcc', 'updatedAt']) &&
+             (!settings.keys().hasAny(['to']) || (settings.to is list && settings.to.size() <= 30)) &&
+             (!settings.keys().hasAny(['cc']) || (settings.cc is list && settings.cc.size() <= 30)) &&
+             (!settings.keys().hasAny(['bcc']) || (settings.bcc is list && settings.bcc.size() <= 30)) &&
+             (!settings.keys().hasAny(['updatedAt']) || (settings.updatedAt is string && settings.updatedAt.size() <= 50));
+    }
+
     function isValidUser(data) {
       return data.keys().hasAll(['id', 'personnelCode', 'fullName', 'role']) &&
-             data.keys().hasOnly(['id', 'personnelCode', 'fullName', 'designation', 'dutyPost', 'branchUnit', 'phone', 'loginCode', 'role', 'createdAt']) &&
+             data.keys().hasOnly(['id', 'personnelCode', 'fullName', 'designation', 'dutyPost', 'branchUnit', 'phone', 'loginCode', 'role', 'emailSettings', 'createdAt', 'updatedAt']) &&
              data.id is string && data.id.size() <= 100 &&
              data.personnelCode is string && data.personnelCode.size() <= 50 &&
              data.fullName is string && data.fullName.size() <= 150 &&
@@ -34,7 +43,21 @@ service cloud.firestore {
              (!data.keys().hasAny(['dutyPost']) || (data.dutyPost is string && data.dutyPost.size() <= 100)) &&
              (!data.keys().hasAny(['branchUnit']) || (data.branchUnit is string && data.branchUnit.size() <= 100)) &&
              (!data.keys().hasAny(['phone']) || (data.phone is string && data.phone.size() <= 50)) &&
-             (!data.keys().hasAny(['loginCode']) || (data.loginCode is string && data.loginCode.size() <= 50));
+             (!data.keys().hasAny(['loginCode']) || (data.loginCode is string && data.loginCode.size() <= 50)) &&
+             (!data.keys().hasAny(['createdAt']) || (data.createdAt is string && data.createdAt.size() <= 50)) &&
+             (!data.keys().hasAny(['updatedAt']) || (data.updatedAt is string && data.updatedAt.size() <= 50)) &&
+             (!data.keys().hasAny(['emailSettings']) || isValidEmailSettings(data.emailSettings));
+    }
+
+    function isValidUserSettings(data) {
+      return data.keys().hasAll(['id', 'userId']) &&
+             data.keys().hasOnly(['id', 'userId', 'to', 'cc', 'bcc', 'updatedAt']) &&
+             data.id is string && data.id.size() <= 50 &&
+             data.userId is string && data.userId.size() <= 100 &&
+             (!data.keys().hasAny(['to']) || (data.to is list && data.to.size() <= 30)) &&
+             (!data.keys().hasAny(['cc']) || (data.cc is list && data.cc.size() <= 30)) &&
+             (!data.keys().hasAny(['bcc']) || (data.bcc is list && data.bcc.size() <= 30)) &&
+             (!data.keys().hasAny(['updatedAt']) || (data.updatedAt is string && data.updatedAt.size() <= 50));
     }
 
     function isValidAttendanceRecord(data) {
@@ -58,6 +81,12 @@ service cloud.firestore {
       allow create: if isSignedIn() && isValidId(userId) && isValidUser(incoming());
       allow update: if isSignedIn() && isValidId(userId) && isValidUser(incoming()) && incoming().id == existing().id;
       allow delete: if isSignedIn();
+
+      match /settings/{settingId} {
+        allow read: if isSignedIn() && isValidId(userId);
+        allow create, update: if isSignedIn() && isValidId(userId) && isValidId(settingId) && isValidUserSettings(incoming()) && incoming().userId == userId;
+        allow delete: if isSignedIn() && isValidId(userId);
+      }
     }
 
     match /attendance/{attendanceId} {

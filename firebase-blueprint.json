@@ -2,7 +2,7 @@
   "entities": {
     "User": {
       "title": "User",
-      "description": "Patrol Officer or Attendance Admin user profile with login code and role",
+      "description": "Patrol Officer or Attendance Admin user profile with login code, role, and mail settings",
       "type": "object",
       "properties": {
         "id": { "type": "string", "maxLength": 100, "pattern": "^[a-zA-Z0-9_\\-]+$" },
@@ -14,9 +14,33 @@
         "phone": { "type": "string", "maxLength": 50 },
         "loginCode": { "type": "string", "maxLength": 50 },
         "role": { "type": "string", "enum": ["admin", "officer"] },
-        "createdAt": { "type": "string", "format": "date-time" }
+        "emailSettings": {
+          "type": "object",
+          "properties": {
+            "to": { "type": "array", "items": { "type": "string", "maxLength": 150 } },
+            "cc": { "type": "array", "items": { "type": "string", "maxLength": 150 } },
+            "bcc": { "type": "array", "items": { "type": "string", "maxLength": 150 } },
+            "updatedAt": { "type": "string", "format": "date-time" }
+          }
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "personnelCode", "fullName", "role"]
+    },
+    "UserSettings": {
+      "title": "User Settings",
+      "description": "Per-user configuration including recipient email addresses for attendance reports",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 50, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 100 },
+        "to": { "type": "array", "items": { "type": "string", "maxLength": 150 } },
+        "cc": { "type": "array", "items": { "type": "string", "maxLength": 150 } },
+        "bcc": { "type": "array", "items": { "type": "string", "maxLength": 150 } },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId"]
     },
     "AttendanceRecord": {
       "title": "Attendance Record",
@@ -49,7 +73,11 @@
   "firestore": {
     "/users/{userId}": {
       "schema": "User",
-      "description": "User profiles and login credentials for officers and admins"
+      "description": "User profiles, credentials, and email settings for officers and admins"
+    },
+    "/users/{userId}/settings/{settingId}": {
+      "schema": "UserSettings",
+      "description": "Specific user configuration subcollection such as email settings"
     },
     "/attendance/{attendanceId}": {
       "schema": "AttendanceRecord",
