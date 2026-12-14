@@ -1,0 +1,59 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Patrol Officer or Attendance Admin user profile with login code and role",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 100, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "personnelCode": { "type": "string", "maxLength": 50 },
+        "fullName": { "type": "string", "maxLength": 150 },
+        "designation": { "type": "string", "maxLength": 100 },
+        "dutyPost": { "type": "string", "maxLength": 100 },
+        "branchUnit": { "type": "string", "maxLength": 100 },
+        "phone": { "type": "string", "maxLength": 50 },
+        "loginCode": { "type": "string", "maxLength": 50 },
+        "role": { "type": "string", "enum": ["admin", "officer"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "personnelCode", "fullName", "role"]
+    },
+    "AttendanceRecord": {
+      "title": "Attendance Record",
+      "description": "Check-in and check-out record for patrol officers",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 120, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "personnelCode": { "type": "string", "maxLength": 50 },
+        "personnelName": { "type": "string", "maxLength": 150 },
+        "dutyPost": { "type": "string", "maxLength": 100 },
+        "dateKey": { "type": "string", "maxLength": 20 },
+        "monthKey": { "type": "string", "maxLength": 20 },
+        "status": { "type": "string", "enum": ["CHECKED_IN", "CHECKED_OUT", "AUTO_STOPPED"] },
+        "checkInTime": { "type": "string", "maxLength": 30 },
+        "checkOutTime": { "type": "string", "maxLength": 30 },
+        "checkInMs": { "type": "number" },
+        "checkOutMs": { "type": "number" },
+        "checkInLat": { "type": "number" },
+        "checkInLng": { "type": "number" },
+        "checkOutLat": { "type": "number" },
+        "checkOutLng": { "type": "number" },
+        "checkInNote": { "type": "string", "maxLength": 500 },
+        "checkOutNote": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "personnelCode", "dateKey", "status"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profiles and login credentials for officers and admins"
+    },
+    "/attendance/{attendanceId}": {
+      "schema": "AttendanceRecord",
+      "description": "Daily check-in and check-out logs for patrol officers"
+    }
+  }
+}

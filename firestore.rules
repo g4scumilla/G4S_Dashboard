@@ -1,0 +1,70 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['id', 'personnelCode', 'fullName', 'role']) &&
+             data.keys().hasOnly(['id', 'personnelCode', 'fullName', 'designation', 'dutyPost', 'branchUnit', 'phone', 'loginCode', 'role', 'createdAt']) &&
+             data.id is string && data.id.size() <= 100 &&
+             data.personnelCode is string && data.personnelCode.size() <= 50 &&
+             data.fullName is string && data.fullName.size() <= 150 &&
+             data.role is string && (data.role == 'admin' || data.role == 'officer') &&
+             (!data.keys().hasAny(['designation']) || (data.designation is string && data.designation.size() <= 100)) &&
+             (!data.keys().hasAny(['dutyPost']) || (data.dutyPost is string && data.dutyPost.size() <= 100)) &&
+             (!data.keys().hasAny(['branchUnit']) || (data.branchUnit is string && data.branchUnit.size() <= 100)) &&
+             (!data.keys().hasAny(['phone']) || (data.phone is string && data.phone.size() <= 50)) &&
+             (!data.keys().hasAny(['loginCode']) || (data.loginCode is string && data.loginCode.size() <= 50));
+    }
+
+    function isValidAttendanceRecord(data) {
+      return data.keys().hasAll(['id', 'personnelCode', 'dateKey', 'status']) &&
+             data.keys().hasOnly(['id', 'personnelCode', 'personnelName', 'dutyPost', 'dateKey', 'monthKey', 'status', 'checkInTime', 'checkOutTime', 'checkInMs', 'checkOutMs', 'checkInLat', 'checkInLng', 'checkOutLat', 'checkOutLng', 'checkInNote', 'checkOutNote', 'createdAt', 'updatedAt']) &&
+             data.id is string && data.id.size() <= 120 &&
+             data.personnelCode is string && data.personnelCode.size() <= 50 &&
+             data.dateKey is string && data.dateKey.size() <= 20 &&
+             data.status is string && (data.status == 'CHECKED_IN' || data.status == 'CHECKED_OUT' || data.status == 'AUTO_STOPPED') &&
+             (!data.keys().hasAny(['personnelName']) || (data.personnelName is string && data.personnelName.size() <= 150)) &&
+             (!data.keys().hasAny(['dutyPost']) || (data.dutyPost is string && data.dutyPost.size() <= 100)) &&
+             (!data.keys().hasAny(['monthKey']) || (data.monthKey is string && data.monthKey.size() <= 20)) &&
+             (!data.keys().hasAny(['checkInTime']) || (data.checkInTime is string && data.checkInTime.size() <= 30)) &&
+             (!data.keys().hasAny(['checkOutTime']) || (data.checkOutTime is string && data.checkOutTime.size() <= 30)) &&
+             (!data.keys().hasAny(['checkInNote']) || (data.checkInNote is string && data.checkInNote.size() <= 500)) &&
+             (!data.keys().hasAny(['checkOutNote']) || (data.checkOutNote is string && data.checkOutNote.size() <= 500));
+    }
+
+    match /users/{userId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(userId) && isValidUser(incoming());
+      allow update: if isSignedIn() && isValidId(userId) && isValidUser(incoming()) && incoming().id == existing().id;
+      allow delete: if isSignedIn();
+    }
+
+    match /attendance/{attendanceId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(attendanceId) && isValidAttendanceRecord(incoming());
+      allow update: if isSignedIn() && isValidId(attendanceId) && isValidAttendanceRecord(incoming()) && incoming().id == existing().id;
+      allow delete: if isSignedIn();
+    }
+  }
+}
