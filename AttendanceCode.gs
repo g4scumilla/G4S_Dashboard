@@ -26,7 +26,8 @@ const ATT_CONFIG = {
     PERSONNEL: 'Personnel',
     ATTENDANCE: 'Attendance',
     PATROLS: 'Patrols',
-    SETTINGS: 'Settings'
+    SETTINGS: 'Settings',
+    MAIL_LOGS: 'MailLogs'
   }
 };
 
@@ -39,14 +40,15 @@ function doGet(e) {
       const ss = SpreadsheetApp.getActiveSpreadsheet();
       return attJsonResponse_({
         ok: true,
-        service: 'G4S Cumilla Patrol Officers Attendance API',
+        service: 'G4S Cumilla Patrol Officers Attendance & Admin API',
         status: 'ready',
         spreadsheetName: ss ? ss.getName() : 'Active Spreadsheet',
+        remainingMailQuota: getSafeRemainingMailQuota_(),
         serverTime: Utilities.formatDate(new Date(), ATT_CONFIG.TIMEZONE, 'dd-MMM-yyyy, hh:mm:ss a')
       });
     }
 
-    if (action === 'sync') {
+    if (action === 'sync' || action === 'adminlist' || action === 'list') {
       return attJsonResponse_(handleSync_());
     }
 
@@ -69,7 +71,7 @@ function doPost(e) {
     const payload = parseAttBody_(e);
     const action = String(payload.action || '').trim().toLowerCase();
 
-    if (action === 'sync') {
+    if (action === 'sync' || action === 'adminlist' || action === 'list') {
       return attJsonResponse_(handleSync_());
     }
     if (action === 'checkin') {
@@ -96,6 +98,9 @@ function doPost(e) {
     if (action === 'savesettings') {
       return attJsonResponse_(handleSaveSettings_(payload));
     }
+    if (action === 'sendattendancereportemail') {
+      return attJsonResponse_(handleSendAttendanceReportEmail_(payload));
+    }
 
     return attJsonResponse_({
       ok: false,
@@ -109,6 +114,16 @@ function doPost(e) {
       message: 'Server error: ' + err.message
     });
   }
+}
+
+/**
+ * Optional one-time helper: Select "authorizeSheetsAndMail" in the Apps Script toolbar
+ * and click Run to grant Spreadsheet + MailApp permissions before deploying.
+ */
+function authorizeSheetsAndMail() {
+  const tabs = getOrCreateSheets_();
+  const quota = getSafeRemainingMailQuota_();
+  Logger.log('Sheets ready: ' + tabs.ss.getName() + ' | Remaining MailApp daily quota: ' + quota);
 }
 
 function getOrCreateSheets_() {
@@ -139,7 +154,12 @@ function getOrCreateSheets_() {
     'Key', 'Value', 'Updated At'
   ]);
 
-  return { ss, personnel, attendance, patrols, settings };
+  const mailLogs = ensureTab_(ss, ATT_CONFIG.SHEETS.MAIL_LOGS, [
+    'ID', 'Sent At', 'Sender User', 'Format', 'To', 'CC', 'BCC',
+    'Subject', 'Rows', 'Status'
+  ]);
+
+  return { ss, personnel, attendance, patrols, settings, mailLogs };
 }
 
 function ensureTab_(ss, name, headers) {
@@ -226,6 +246,7 @@ function handleSync_() {
     ok: true,
     personnel: personnel,
     attendance: attendance,
+    records: attendance,
     patrols: patrols,
     settings: settings,
     syncedAt: new Date().toISOString()
@@ -669,6 +690,312 @@ function handleSaveSettings_(payload) {
   } finally {
     lock.releaseLock();
   }
+}
+
+function handleSendAttendanceReportEmail_(payload) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const tabs = getOrCreateSheets_();
+    const toList = normalizeEmailList_(payload.toList, payload.to);
+    const ccList = normalizeEmailList_(payload.ccList, payload.cc);
+    const bccList = normalizeEmailList_(payload.bccList, payload.bcc);
+
+    if (toList.length === 0) {
+      return {
+        ok: false,
+        code: 'INVALID_RECIPIENT',
+        message: 'At least one valid To email address is required.'
+      };
+    }
+
+    const remainingQuota = getSafeRemainingMailQuota_();
+    if (remainingQuota !== null && remainingQuota < 1) {
+      return {
+        ok: false,
+        code: 'QUOTA_EXCEEDED',
+        message: 'Daily Gmail/Apps Script email limit reached. Try again tomorrow.'
+      };
+    }
+
+    const rawFormat = String(payload.format || 'pdf').trim().toLowerCase();
+    const format = (rawFormat === 'doc' || rawFormat === 'csv') ? rawFormat : 'pdf';
+    const reportTitle = cleanStr_(payload.reportTitle, 140) || 'Branch Attendance Report';
+    const scopeName = cleanStr_(payload.scopeName, 120) || 'All Personnel';
+    const scopeCode = cleanStr_(payload.scopeCode, 60) || 'Branch-Wide';
+    const scopeZone = cleanStr_(payload.scopeZone, 80) || 'All Zones';
+    const periodLabel = cleanStr_(payload.periodLabel, 80) || 'Current Period';
+    const senderUser = cleanStr_(payload.senderUser, 80) || 'Admin';
+    const subject = cleanStr_(payload.subject, 200) || (reportTitle + ' - ' + scopeName + ' (' + periodLabel + ')');
+    const summary = (payload.summary && typeof payload.summary === 'object') ? payload.summary : {};
+    const records = Array.isArray(payload.records) ? payload.records : [];
+    const textBody = String(payload.textBody || '').trim() || buildPlainReportBody_({
+      reportTitle, scopeName, scopeCode, scopeZone, periodLabel, summary, records
+    });
+
+    const slugScope = sanitizeKey_(scopeCode || scopeName || 'All_Users');
+    const slugPeriod = sanitizeKey_(periodLabel || 'Report');
+    const baseName = 'G4S_Admin_Attendance_' + slugScope + '_' + slugPeriod;
+
+    const attachmentBlob = buildReportAttachmentBlob_({
+      format,
+      baseName,
+      reportTitle,
+      scopeName,
+      scopeCode,
+      scopeZone,
+      periodLabel,
+      summary,
+      records
+    });
+
+    const htmlBody = buildReportHtmlDocument_({
+      reportTitle,
+      scopeName,
+      scopeCode,
+      scopeZone,
+      periodLabel,
+      summary,
+      records,
+      forWord: false
+    });
+
+    const mailOptions = {
+      to: toList.join(','),
+      subject: subject,
+      body: textBody,
+      htmlBody: htmlBody,
+      name: 'G4S Cumilla Attendance Admin',
+      attachments: [attachmentBlob]
+    };
+    if (ccList.length > 0) {
+      mailOptions.cc = ccList.join(',');
+    }
+    if (bccList.length > 0) {
+      mailOptions.bcc = bccList.join(',');
+    }
+
+    MailApp.sendEmail(mailOptions);
+
+    const now = new Date();
+    const sentAtLabel = Utilities.formatDate(now, ATT_CONFIG.TIMEZONE, 'yyyy-MM-dd hh:mm a');
+    const logId = 'MAIL_' + now.getTime();
+    tabs.mailLogs.appendRow([
+      logId,
+      sentAtLabel,
+      senderUser,
+      format.toUpperCase(),
+      toList.join(', '),
+      ccList.join(', '),
+      bccList.join(', '),
+      subject,
+      records.length,
+      'SENT'
+    ]);
+    SpreadsheetApp.flush();
+
+    return {
+      ok: true,
+      id: logId,
+      format: format.toUpperCase(),
+      attachmentName: attachmentBlob.getName(),
+      recipientCount: toList.length + ccList.length + bccList.length,
+      remainingQuota: getSafeRemainingMailQuota_()
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function normalizeEmailList_(arrVal, strVal) {
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+  const rawItems = [];
+  if (Array.isArray(arrVal)) {
+    for (let i = 0; i < arrVal.length; i++) {
+      rawItems.push(String(arrVal[i] || ''));
+    }
+  }
+  if (typeof strVal === 'string' && strVal.trim()) {
+    const split = strVal.split(/[\s,;]+/);
+    for (let j = 0; j < split.length; j++) {
+      rawItems.push(split[j]);
+    }
+  }
+  const seen = {};
+  const result = [];
+  for (let k = 0; k < rawItems.length; k++) {
+    const clean = String(rawItems[k] || '').trim();
+    const lower = clean.toLowerCase();
+    if (clean && emailRegex.test(clean) && !seen[lower]) {
+      seen[lower] = true;
+      result.push(clean);
+    }
+  }
+  return result;
+}
+
+function getSafeRemainingMailQuota_() {
+  try {
+    return MailApp.getRemainingDailyQuota();
+  } catch (_) {
+    return null;
+  }
+}
+
+function buildReportAttachmentBlob_(opts) {
+  if (opts.format === 'csv') {
+    const header = ['SL', 'Date', 'CL#', 'Officer Name', 'Zone', 'In Time', 'Out Time', 'Total Duty', 'Remarks'];
+    const lines = [header.map(escapeCsvCell_).join(',')];
+    for (let i = 0; i < opts.records.length; i++) {
+      const r = opts.records[i] || {};
+      lines.push([
+        i + 1,
+        r.dateKey || '',
+        r.personnelCode || '',
+        r.personnelName || '',
+        r.dutyPost || '',
+        r.checkInTime || '',
+        r.checkOutTime || '',
+        r.dutyHours || '',
+        r.remarks || ''
+      ].map(escapeCsvCell_).join(','));
+    }
+    return Utilities.newBlob('\uFEFF' + lines.join('\r\n'), 'text/csv', opts.baseName + '.csv');
+  }
+
+  if (opts.format === 'doc') {
+    const docHtml = buildReportHtmlDocument_({
+      reportTitle: opts.reportTitle,
+      scopeName: opts.scopeName,
+      scopeCode: opts.scopeCode,
+      scopeZone: opts.scopeZone,
+      periodLabel: opts.periodLabel,
+      summary: opts.summary,
+      records: opts.records,
+      forWord: true
+    });
+    return Utilities.newBlob('\ufeff' + docHtml, 'application/msword', opts.baseName + '.doc');
+  }
+
+  const pdfHtml = buildReportHtmlDocument_({
+    reportTitle: opts.reportTitle,
+    scopeName: opts.scopeName,
+    scopeCode: opts.scopeCode,
+    scopeZone: opts.scopeZone,
+    periodLabel: opts.periodLabel,
+    summary: opts.summary,
+    records: opts.records,
+    forWord: false
+  });
+  return Utilities.newBlob(pdfHtml, 'text/html', opts.baseName + '.html')
+    .getAs('application/pdf')
+    .setName(opts.baseName + '.pdf');
+}
+
+function buildReportHtmlDocument_(opts) {
+  const s = opts.summary || {};
+  const officerCount = s.officerCount !== undefined ? s.officerCount : 0;
+  const shiftCount = s.shiftCount !== undefined ? s.shiftCount : opts.records.length;
+  const completedCount = s.completedCount !== undefined ? s.completedCount : 0;
+  const totalHours = s.totalHoursFormatted || '0h 00m';
+  const exceptions = s.exceptionCount !== undefined ? s.exceptionCount : 0;
+  const nowStr = Utilities.formatDate(new Date(), ATT_CONFIG.TIMEZONE, 'dd-MMM-yyyy, hh:mm a');
+
+  let rowsHtml = '';
+  if (!opts.records || opts.records.length === 0) {
+    rowsHtml = '<tr><td colspan="8" style="border:1px solid #cbd5e1;padding:12px;text-align:center;color:#64748b;">No attendance records for the selected filters.</td></tr>';
+  } else {
+    for (let i = 0; i < opts.records.length; i++) {
+      const r = opts.records[i] || {};
+      const officerStr = r.personnelCode
+        ? (String(r.personnelName || 'Officer') + ' (' + r.personnelCode + ')')
+        : String(r.personnelName || 'Officer');
+      rowsHtml += '<tr>' +
+        '<td style="border:1px solid #cbd5e1;padding:6px 8px;text-align:center;">' + (i + 1) + '</td>' +
+        '<td style="border:1px solid #cbd5e1;padding:6px 8px;">' + escapeHtml_(r.dateKey || '--') + '</td>' +
+        '<td style="border:1px solid #cbd5e1;padding:6px 8px;">' + escapeHtml_(officerStr) + '</td>' +
+        '<td style="border:1px solid #cbd5e1;padding:6px 8px;">' + escapeHtml_(r.dutyPost || '--') + '</td>' +
+        '<td style="border:1px solid #cbd5e1;padding:6px 8px;">' + escapeHtml_(r.checkInTime || '--') + '</td>' +
+        '<td style="border:1px solid #cbd5e1;padding:6px 8px;">' + escapeHtml_(r.checkOutTime || '--') + '</td>' +
+        '<td style="border:1px solid #cbd5e1;padding:6px 8px;">' + escapeHtml_(r.dutyHours || '--') + '</td>' +
+        '<td style="border:1px solid #cbd5e1;padding:6px 8px;">' + escapeHtml_(r.remarks || '--') + '</td>' +
+        '</tr>';
+    }
+  }
+
+  const htmlOpen = opts.forWord
+    ? '<!DOCTYPE html><html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word">'
+    : '<!DOCTYPE html><html>';
+
+  return htmlOpen +
+    '<head><meta charset="utf-8"><title>' + escapeHtml_(opts.reportTitle) + '</title></head>' +
+    '<body style="font-family:Arial,Helvetica,sans-serif;color:#0f172a;margin:24px;font-size:12px;">' +
+      '<div style="border-bottom:2px solid #065f46;padding-bottom:10px;margin-bottom:14px;">' +
+        '<div style="font-size:11px;font-weight:bold;color:#065f46;letter-spacing:0.4px;">G4S Secure Solutions · Cumilla Branch</div>' +
+        '<div style="font-size:18px;font-weight:bold;color:#0f172a;margin-top:3px;">' + escapeHtml_(opts.reportTitle) + '</div>' +
+        '<div style="font-size:11px;color:#475569;margin-top:3px;">Period: ' + escapeHtml_(opts.periodLabel) + '</div>' +
+      '</div>' +
+      '<table style="width:100%;border-collapse:collapse;margin-bottom:14px;font-size:11px;">' +
+        '<tr>' +
+          '<td style="border:1px solid #cbd5e1;padding:6px 8px;background:#f8fafc;"><strong>Scope:</strong> ' + escapeHtml_(opts.scopeName) + '</td>' +
+          '<td style="border:1px solid #cbd5e1;padding:6px 8px;background:#f8fafc;"><strong>CL#:</strong> ' + escapeHtml_(opts.scopeCode) + '</td>' +
+          '<td style="border:1px solid #cbd5e1;padding:6px 8px;background:#f8fafc;"><strong>Zone:</strong> ' + escapeHtml_(opts.scopeZone) + '</td>' +
+        '</tr>' +
+        '<tr>' +
+          '<td style="border:1px solid #cbd5e1;padding:6px 8px;background:#f8fafc;"><strong>Users:</strong> ' + escapeHtml_(officerCount) + '</td>' +
+          '<td style="border:1px solid #cbd5e1;padding:6px 8px;background:#f8fafc;"><strong>Shifts:</strong> ' + escapeHtml_(shiftCount) + ' (Completed: ' + escapeHtml_(completedCount) + ')</td>' +
+          '<td style="border:1px solid #cbd5e1;padding:6px 8px;background:#f8fafc;"><strong>Total Duty:</strong> ' + escapeHtml_(totalHours) + ' · <strong>Exceptions:</strong> ' + escapeHtml_(exceptions) + '</td>' +
+        '</tr>' +
+      '</table>' +
+      '<table style="width:100%;border-collapse:collapse;font-size:10.5px;">' +
+        '<thead>' +
+          '<tr style="background:#f1f5f9;">' +
+            '<th style="border:1px solid #cbd5e1;padding:6px 8px;">SL</th>' +
+            '<th style="border:1px solid #cbd5e1;padding:6px 8px;">Date</th>' +
+            '<th style="border:1px solid #cbd5e1;padding:6px 8px;">Officer</th>' +
+            '<th style="border:1px solid #cbd5e1;padding:6px 8px;">Zone</th>' +
+            '<th style="border:1px solid #cbd5e1;padding:6px 8px;">In Time</th>' +
+            '<th style="border:1px solid #cbd5e1;padding:6px 8px;">Out Time</th>' +
+            '<th style="border:1px solid #cbd5e1;padding:6px 8px;">Total Duty</th>' +
+            '<th style="border:1px solid #cbd5e1;padding:6px 8px;">Remarks</th>' +
+          '</tr>' +
+        '</thead>' +
+        '<tbody>' + rowsHtml + '</tbody>' +
+      '</table>' +
+      '<p style="margin-top:16px;font-size:10px;color:#64748b;">Generated via G4S Cumilla Attendance Admin · ' + escapeHtml_(nowStr) + '</p>' +
+    '</body></html>';
+}
+
+function buildPlainReportBody_(opts) {
+  const s = opts.summary || {};
+  const lines = [
+    'G4S Secure Solutions · Cumilla Branch',
+    opts.reportTitle,
+    'Scope: ' + opts.scopeName + ' (' + opts.scopeCode + ')',
+    'Zone: ' + opts.scopeZone,
+    'Period: ' + opts.periodLabel,
+    'Summary: Users ' + (s.officerCount || 0) + ' | Shifts ' + (s.shiftCount || opts.records.length) +
+      ' | Completed ' + (s.completedCount || 0) + ' | Total Duty ' + (s.totalHoursFormatted || '0h 00m') +
+      ' | Exceptions ' + (s.exceptionCount || 0)
+  ];
+  return lines.join('\n');
+}
+
+function escapeHtml_(str) {
+  return String(str === null || str === undefined ? '' : str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function escapeCsvCell_(val) {
+  const s = String(val === null || val === undefined ? '' : val);
+  if (/[",\n\r]/.test(s)) {
+    return '"' + s.replace(/"/g, '""') + '"';
+  }
+  return s;
 }
 
 function readRowsAsObjects_(sheet, mapper) {

@@ -18,6 +18,11 @@ import {
   refreshAttendanceLanguage
 } from './attendance.js';
 import {
+  initAttendanceAdminModule,
+  refreshAttendanceAdminData,
+  refreshAttendanceAdminLanguage
+} from './attendanceAdmin.js';
+import {
   initTrainingModule,
   refreshTrainingLanguage
 } from './training.js';
@@ -67,6 +72,9 @@ const els = {
   toolsAttendanceLink: document.getElementById('tools-attendance-link'),
   toolsAttendanceView: document.getElementById('tools-attendance-view'),
   toolsAttendanceBackBtn: document.getElementById('tools-attendance-back-btn'),
+  toolsAttendanceAdminLink: document.getElementById('tools-attendance-admin-link'),
+  toolsAttendanceAdminView: document.getElementById('tools-attendance-admin-view'),
+  toolsAttendanceAdminSettingsView: document.getElementById('tools-attendance-admin-settings-view'),
   toolsTrainingLink: document.getElementById('tools-training-link'),
   toolsTrainingView: document.getElementById('tools-training-view'),
   toolsTrainingBackBtn: document.getElementById('tools-training-back-btn'),
@@ -242,6 +250,14 @@ function init() {
   initAttendanceModule({
     state,
     callAppsScript,
+    get isAndroidApp() {
+      return appEnvState.isApp || detectAndroidAppContext().isApp;
+    }
+  });
+  initAttendanceAdminModule({
+    state,
+    callAppsScript,
+    navigate: navigateToHash,
     get isAndroidApp() {
       return appEnvState.isApp || detectAndroidAppContext().isApp;
     }
@@ -624,6 +640,32 @@ function initToolsMenu() {
     els.toolsAttendanceBackBtn.addEventListener('click', (event) => {
       event.preventDefault();
       navigateToHash('#tools');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  if (els.toolsAttendanceAdminLink) {
+    els.toolsAttendanceAdminLink.addEventListener('click', (event) => {
+      event.preventDefault();
+      navigateToHash('#tools-attendance-admin');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  const ataSettingsLink = document.getElementById('ata-report-menu-btn');
+  if (ataSettingsLink) {
+    ataSettingsLink.addEventListener('click', (event) => {
+      event.preventDefault();
+      navigateToHash('#tools-attendance-admin-settings');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  const ataSettingsBackBtn = document.getElementById('ata-settings-back-btn');
+  if (ataSettingsBackBtn) {
+    ataSettingsBackBtn.addEventListener('click', (event) => {
+      event.preventDefault();
+      navigateToHash('#tools-attendance-admin');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     });
   }
@@ -2618,6 +2660,7 @@ function applyLanguage(lang) {
 
   renderAndroidAppUpdateUI();
   refreshAttendanceLanguage();
+  refreshAttendanceAdminLanguage();
   refreshTrainingLanguage();
 
   if (state.portalStage === 'preview' && state.currentRecord) {
@@ -2768,6 +2811,8 @@ function canGoBackInPortal() {
     hash === '#tools-download' ||
     hash === '#tools-id-card' ||
     hash === '#tools-attendance' ||
+    hash === '#tools-attendance-admin' ||
+    hash === '#tools-attendance-admin-settings' ||
     hash === '#tools-training' ||
     hash === '#tools-faq' ||
     hash === '#tools-privacy'
@@ -2784,6 +2829,11 @@ function handleNavBack() {
     return;
   }
   const hash = String(window.location.hash || '').toLowerCase();
+  if (hash === '#tools-attendance-admin-settings') {
+    navigateToHash('#tools-attendance-admin');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    return;
+  }
   if (hash === '#tools-id-card') {
     if (els.idcardResult && !els.idcardResult.classList.contains('hidden')) {
       hideElement(els.idcardResult);
@@ -2810,6 +2860,7 @@ function handleNavBack() {
   if (
     hash === '#tools-download' ||
     hash === '#tools-attendance' ||
+    hash === '#tools-attendance-admin' ||
     hash === '#tools-training' ||
     hash === '#tools-faq' ||
     hash === '#tools-privacy'
@@ -2873,6 +2924,8 @@ function syncMobileBottomNav(hash) {
     normalized === '#tools-id-card' ||
     normalized === '#tools-download' ||
     normalized === '#tools-attendance' ||
+    normalized === '#tools-attendance-admin' ||
+    normalized === '#tools-attendance-admin-settings' ||
     normalized === '#tools-training' ||
     normalized === '#tools-faq' ||
     normalized === '#tools-privacy';
@@ -2979,6 +3032,8 @@ function syncToolsRoute() {
     hash === '#tools-download' ||
     hash === '#tools-id-card' ||
     hash === '#tools-attendance' ||
+    hash === '#tools-attendance-admin' ||
+    hash === '#tools-attendance-admin-settings' ||
     hash === '#tools-training' ||
     hash === '#tools-faq' ||
     hash === '#tools-privacy' ||
@@ -2998,7 +3053,12 @@ function syncToolsRoute() {
 
     const toolsPageHeader = document.querySelector('.tools-page-header');
     if (toolsPageHeader) {
-      if (hash === '#tools-attendance' || hash === '#tools-training') {
+      if (
+        hash === '#tools-attendance' ||
+        hash === '#tools-attendance-admin' ||
+        hash === '#tools-attendance-admin-settings' ||
+        hash === '#tools-training'
+      ) {
         hideElement(toolsPageHeader);
       } else {
         showElement(toolsPageHeader);
@@ -3008,6 +3068,8 @@ function syncToolsRoute() {
     hideElement(els.toolsMenuView);
     hideElement(els.toolsDownloadView);
     hideElement(els.toolsAttendanceView);
+    hideElement(els.toolsAttendanceAdminView);
+    hideElement(els.toolsAttendanceAdminSettingsView);
     hideElement(els.toolsTrainingView);
     hideElement(els.toolsIdCardView);
     hideElement(els.toolsFaqView);
@@ -3020,6 +3082,12 @@ function syncToolsRoute() {
       showElement(els.toolsDownloadView);
     } else if (hash === '#tools-attendance') {
       showElement(els.toolsAttendanceView);
+    } else if (hash === '#tools-attendance-admin') {
+      showElement(els.toolsAttendanceAdminView);
+      refreshAttendanceAdminData();
+    } else if (hash === '#tools-attendance-admin-settings') {
+      showElement(els.toolsAttendanceAdminSettingsView);
+      refreshAttendanceAdminData();
     } else if (hash === '#tools-training') {
       showElement(els.toolsTrainingView);
     } else if (hash === '#tools-id-card') {

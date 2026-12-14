@@ -324,6 +324,32 @@
               </span>
             </a>
 
+            <!-- Tool 3B: Attendance Admin Dashboard -->
+            <a href="#tools-attendance-admin" id="tools-attendance-admin-link" class="tools-feature-card tools-card-emerald">
+              <div class="tools-op-row">
+                <div class="tools-card-icon-wrap tools-icon-att-admin" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                    <path d="m9 12 2 2 4-4"></path>
+                  </svg>
+                  <span class="tools-avatar-badge tools-avatar-badge-new" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 3v18M3 12h18"/></svg>
+                  </span>
+                </div>
+                <div class="tools-card-heading-group">
+                  <div class="tools-card-title-row">
+                    <h3 class="tools-card-title" data-i18n="tools.attAdmin.title">Attendance Admin</h3>
+                    <span class="menu-flag menu-flag-form" data-i18n="tools.attAdmin.flag">Admin Ops</span>
+                  </div>
+                  <p class="tools-card-sub" data-i18n="tools.attAdmin.sub">Supervise live duties, fix exceptions, reports &amp; Sheet sync.</p>
+                </div>
+              </div>
+              <span class="btn btn-mint-outline btn-compact tools-get-started-btn">
+                <span data-i18n="tools.attAdmin.btn">Open Admin</span>
+                <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="m9 18 6-6-6-6"/></svg>
+              </span>
+            </a>
+
             <!-- Tool 4: Branch Training -->
             <a href="#tools-training" id="tools-training-link" class="tools-feature-card tools-card-emerald">
               <div class="tools-op-row">
@@ -972,6 +998,521 @@
           </div>
         </div>
 
+        <!-- Attendance Admin Supervision Dashboard View -->
+        <div id="tools-attendance-admin-view" class="tools-subview hidden" aria-label="Attendance Admin Dashboard">
+          <div class="ata-shell">
+            <!-- Header Bar (ata-nonprint) -->
+            <header class="ata-header ata-nonprint">
+              <div class="ata-header-left">
+                <div class="ata-header-logo" aria-hidden="true">
+                  <img src="./public/assets/aistudio/G4S_One-Company_Logo_180x136_e4cbde37.png" alt="G4S Logo" referrerpolicy="no-referrer" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='./public/assets/aistudio/images__1__44af763e.png';}" />
+                </div>
+                <div class="ata-header-copy">
+                  <h2 class="ata-header-title" data-i18n="ata.dashboardTitle">Attendance Admin Dashboard</h2>
+                  <p class="ata-header-sub" data-i18n="ata.headerSub">Cumilla Branch · Live Duty &amp; Monthly Reports</p>
+                </div>
+              </div>
+              <div class="ata-header-actions">
+                <a
+                  href="#tools-attendance-admin-settings"
+                  id="ata-report-menu-btn"
+                  class="btn btn-primary btn-compact ata-touch-btn"
+                >
+                  <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                  <span data-i18n="ata.menu.reportMenu">Settings</span>
+                </a>
+              </div>
+            </header>
+
+            <!-- Status Banner -->
+            <div id="ata-banner" class="ata-banner hidden ata-nonprint" role="status" aria-live="polite">
+              <span id="ata-banner-text"></span>
+            </div>
+
+            <!-- 4-Column Total Summary Overview -->
+            <section class="ata-kpi-strip ata-nonprint" aria-label="Attendance summary">
+              <div class="ata-kpi-cell">
+                <span class="ata-kpi-lbl" data-i18n="ata.kpi.active">On Duty Now</span>
+                <strong id="ata-kpi-active" class="ata-kpi-val ata-status-active">0</strong>
+              </div>
+              <div class="ata-kpi-cell">
+                <span class="ata-kpi-lbl" data-i18n="ata.kpi.total">Shifts Logged</span>
+                <strong id="ata-kpi-total" class="ata-kpi-val">0</strong>
+              </div>
+              <div class="ata-kpi-cell">
+                <span class="ata-kpi-lbl" data-i18n="ata.kpi.hours">Total Duty Hours</span>
+                <strong id="ata-kpi-hours" class="ata-kpi-val">0h 00m</strong>
+              </div>
+              <div class="ata-kpi-cell">
+                <span class="ata-kpi-lbl" data-i18n="ata.kpi.exceptions">Exceptions</span>
+                <strong id="ata-kpi-exceptions" class="ata-kpi-val ata-status-warn">0</strong>
+              </div>
+            </section>
+
+            <!-- On-Duty Personnel & Zones Overview -->
+            <section id="ata-onduty-section" class="ata-card ata-nonprint" aria-labelledby="ata-onduty-title">
+              <div class="ata-card-head">
+                <div class="ata-card-head-copy">
+                  <h3 id="ata-onduty-title" class="ata-card-title" data-i18n="ata.onduty.title">On-Duty Personnel &amp; Zones</h3>
+                  <p id="ata-onduty-meta" class="ata-card-meta">0 active · Synced automatically</p>
+                </div>
+              </div>
+              <div id="ata-onduty-list" class="ata-onduty-list"></div>
+            </section>
+
+            <!-- Recent Attendance Logs Overview -->
+            <section id="ata-recent-logs-section" class="ata-card ata-nonprint" aria-labelledby="ata-recent-title">
+              <div class="ata-card-head">
+                <div class="ata-card-head-copy">
+                  <h3 id="ata-recent-title" class="ata-card-title" data-i18n="ata.recent.title">Recent Logs</h3>
+                  <p id="ata-recent-meta" class="ata-card-meta"></p>
+                </div>
+              </div>
+              <div class="ata-table-scroll ata-table-scroll-fit">
+                <table class="ata-table ata-table-mobile-fit">
+                  <thead>
+                    <tr>
+                      <th data-i18n="att.col.sl">SL</th>
+                      <th data-i18n="att.col.date">Date</th>
+                      <th data-i18n="ata.col.officer">Officer</th>
+                      <th data-i18n="ata.col.zone">Zone</th>
+                      <th data-i18n="att.col.inTime">In Time</th>
+                      <th data-i18n="att.col.outTime">Out Time</th>
+                      <th data-i18n="att.col.totalDuty">Total Duty</th>
+                      <th data-i18n="att.col.remarks">Remarks</th>
+                    </tr>
+                  </thead>
+                  <tbody id="ata-recent-tbody"></tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+        </div>
+
+        <!-- Independent Attendance Admin Settings & Reports Page -->
+        <div id="tools-attendance-admin-settings-view" class="tools-subview hidden ata-nonprint" aria-label="Attendance Settings and Reports">
+          <div class="ata-shell">
+            <header class="ata-header">
+              <div class="ata-header-left">
+                <a href="#tools-attendance-admin" id="ata-settings-back-btn" class="ata-back-btn" data-i18n-aria-label="ata.settings.backBtn" aria-label="Back to Dashboard">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+                </a>
+                <div class="ata-header-logo" aria-hidden="true">
+                  <img src="./public/assets/aistudio/G4S_One-Company_Logo_180x136_e4cbde37.png" alt="G4S Logo" referrerpolicy="no-referrer" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='./public/assets/aistudio/images__1__44af763e.png';}" />
+                </div>
+                <div class="ata-header-copy">
+                  <h2 class="ata-header-title" data-i18n="ata.settings.pageTitle">Settings &amp; Reports</h2>
+                  <p class="ata-header-sub" data-i18n="ata.settings.pageSub">Cumilla Branch · Monthly Reports, Formats &amp; Set Email</p>
+                </div>
+              </div>
+              <div class="ata-header-actions">
+                <button type="button" id="ata-user-account-btn" class="btn btn-secondary btn-compact ata-touch-btn">
+                  <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                  <span id="ata-user-account-label" data-i18n="ata.auth.loginBtn">User Login</span>
+                </button>
+              </div>
+            </header>
+
+            <!-- Page Status Banner -->
+            <div id="ata-settings-banner" class="ata-banner hidden" role="status" aria-live="polite">
+              <span id="ata-settings-banner-text"></span>
+            </div>
+
+            <!-- Settings Menu Navigation (Reports / Set Email) -->
+            <div class="ata-settings-nav" role="tablist" aria-label="Settings sections">
+              <button type="button" id="ata-tab-reports" class="ata-settings-tab is-active" role="tab" aria-selected="true" aria-controls="ata-panel-reports">
+                <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+                <span data-i18n="ata.settings.tabReports">Reports</span>
+              </button>
+              <button type="button" id="ata-tab-email" class="ata-settings-tab" role="tab" aria-selected="false" aria-controls="ata-panel-email">
+                <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+                <span data-i18n="ata.settings.tabEmail">Set Email</span>
+              </button>
+            </div>
+
+            <!-- Tab 1: Reports & Export -->
+            <section id="ata-panel-reports" class="ata-settings-panel" role="tabpanel" aria-labelledby="ata-tab-reports">
+              <div id="ata-report-section" class="ata-card ata-settings-card">
+                <div class="ata-card-head ata-settings-card-head">
+                  <div class="ata-section-title-row">
+                    <span class="ata-title-icon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 16v-5"/><path d="M12 16V7"/><path d="M17 16v-3"/></svg>
+                    </span>
+                    <div class="ata-card-head-copy">
+                      <h3 class="ata-card-title" data-i18n="ata.report.title">User &amp; Monthly Reports</h3>
+                      <p id="ata-report-scope-meta" class="ata-card-meta"></p>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Filter Menu (Month defaults to current month, User defaults to All Users) -->
+                <div class="ata-filter-menu" role="search" aria-label="Filter attendance reports">
+                  <label class="ata-field">
+                    <span class="ata-field-lbl">
+                      <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                      <span data-i18n="ata.filter.monthLbl">Month</span>
+                    </span>
+                    <input id="ata-filter-month" type="month" class="ata-input ata-mono" />
+                  </label>
+                  <label class="ata-field">
+                    <span class="ata-field-lbl">
+                      <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                      <span data-i18n="ata.filter.officerLbl">User</span>
+                    </span>
+                    <select id="ata-filter-officer" class="ata-input">
+                      <option value="">All Users</option>
+                    </select>
+                  </label>
+                  <label class="ata-field">
+                    <span class="ata-field-lbl">
+                      <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                      <span data-i18n="ata.filter.zoneLbl">Zone</span>
+                    </span>
+                    <select id="ata-filter-zone" class="ata-input">
+                      <option value="">All Zones</option>
+                    </select>
+                  </label>
+                  <label class="ata-field">
+                    <span class="ata-field-lbl">
+                      <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                      <span data-i18n="ata.filter.searchLbl">Search</span>
+                    </span>
+                    <input id="ata-filter-search" type="search" class="ata-input" data-i18n-placeholder="ata.filter.searchPh" placeholder="Name, CL#, or Zone..." />
+                  </label>
+                  <div class="ata-filter-reset-wrap">
+                    <button type="button" id="ata-filter-reset-btn" class="btn btn-secondary btn-compact ata-touch-btn">
+                      <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+                      <span data-i18n="ata.filter.reset">Reset</span>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Report Format (PDF default, DOC, CSV) & Unified Actions (Download, Print, Send Mail) -->
+                <div class="ata-report-export-bar">
+                  <div class="ata-format-group-wrap">
+                    <span class="ata-format-lbl">
+                      <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                      <span data-i18n="ata.format.label">Report Format</span>
+                    </span>
+                    <div id="ata-format-group" class="ata-format-group" role="radiogroup" aria-label="Report format">
+                      <button type="button" class="ata-format-btn is-active" data-format="pdf" aria-checked="true" role="radio">
+                        <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M9 15h6"/><path d="M9 11h6"/></svg>
+                        <span data-i18n="ata.format.pdf">PDF</span>
+                      </button>
+                      <button type="button" class="ata-format-btn" data-format="doc" aria-checked="false" role="radio">
+                        <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><line x1="10" y1="9" x2="8" y2="9"/></svg>
+                        <span data-i18n="ata.format.doc">DOC (.doc)</span>
+                      </button>
+                      <button type="button" class="ata-format-btn" data-format="csv" aria-checked="false" role="radio">
+                        <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="9" x2="9" y2="21"/></svg>
+                        <span data-i18n="ata.format.csv">CSV</span>
+                      </button>
+                    </div>
+                  </div>
+                  <div class="ata-export-actions">
+                    <button type="button" id="ata-action-download-btn" class="btn btn-primary btn-compact ata-touch-btn">
+                      <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                      <span data-i18n="ata.actions.download">Download</span>
+                    </button>
+                    <button type="button" id="ata-action-print-btn" class="btn btn-secondary btn-compact ata-touch-btn">
+                      <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+                      <span data-i18n="ata.actions.print">Print</span>
+                    </button>
+                    <button type="button" id="ata-action-mail-btn" class="btn btn-mint-outline btn-compact ata-touch-btn">
+                      <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+                      <span data-i18n="ata.actions.sendMail">Send Mail</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <!-- Tab 2: Set Email (Per-User Saved To / CC / BCC Multi-Email Lists) -->
+            <section id="ata-panel-email" class="ata-settings-panel hidden" role="tabpanel" aria-labelledby="ata-tab-email">
+              <!-- Login Prompt if User Not Signed In -->
+              <div id="ata-email-login-gate" class="ata-card ata-settings-card ata-login-gate">
+                <div class="ata-section-title-row">
+                  <span class="ata-title-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                  </span>
+                  <div class="ata-card-head-copy">
+                    <h3 class="ata-card-title" data-i18n="ata.email.gateTitle">Sign in to set your email recipients</h3>
+                    <p class="ata-card-meta" data-i18n="ata.email.gateSub">Each user login keeps its own To, CC, and BCC recipient lists for reports.</p>
+                  </div>
+                </div>
+                <div class="ata-login-gate-actions">
+                  <button type="button" id="ata-email-gate-login-btn" class="btn btn-primary btn-compact ata-touch-btn">
+                    <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+                    <span data-i18n="ata.email.gateBtn">Sign In / Create Login</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Multi-Email Editor (Visible When Signed In) -->
+              <div id="ata-email-config-card" class="ata-card ata-settings-card hidden">
+                <div class="ata-card-head ata-settings-card-head">
+                  <div class="ata-section-title-row">
+                    <span class="ata-title-icon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+                    </span>
+                    <div class="ata-card-head-copy">
+                      <h3 class="ata-card-title" data-i18n="ata.email.title">Set Email</h3>
+                      <p class="ata-card-meta" data-i18n="ata.email.sub">Add multiple To, CC, and BCC addresses for your login so you never have to write them again.</p>
+                      <p id="ata-email-active-user-note" class="ata-email-user-note"></p>
+                    </div>
+                  </div>
+                  <div class="ata-toolbar-actions">
+                    <button type="button" id="ata-email-switch-user-btn" class="btn btn-secondary btn-compact ata-touch-btn">
+                      <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><polyline points="17 11 19 13 23 9"/></svg>
+                      <span data-i18n="ata.auth.switchBtn">Switch User</span>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- To: Field -->
+                <div class="ata-email-group">
+                  <label class="ata-field" for="ata-email-to-input">
+                    <span class="ata-field-lbl">
+                      <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+                      <span data-i18n="ata.email.toLbl">To: Mail</span>
+                    </span>
+                  </label>
+                  <div class="ata-email-input-row">
+                    <input id="ata-email-to-input" type="text" inputmode="email" class="ata-input" data-i18n-placeholder="ata.email.inputPh" placeholder="Enter email(s), separate with comma or tap Add" />
+                    <button type="button" id="ata-email-to-add-btn" class="btn btn-secondary btn-compact ata-touch-btn">
+                      <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                      <span data-i18n="ata.email.addBtn">Add</span>
+                    </button>
+                  </div>
+                  <div id="ata-email-to-list" class="ata-email-token-list" aria-live="polite"></div>
+                </div>
+
+                <!-- CC: Field -->
+                <div class="ata-email-group">
+                  <label class="ata-field" for="ata-email-cc-input">
+                    <span class="ata-field-lbl">
+                      <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                      <span data-i18n="ata.email.ccLbl">CC: Mail</span>
+                    </span>
+                  </label>
+                  <div class="ata-email-input-row">
+                    <input id="ata-email-cc-input" type="text" inputmode="email" class="ata-input" data-i18n-placeholder="ata.email.inputPh" placeholder="Enter email(s), separate with comma or tap Add" />
+                    <button type="button" id="ata-email-cc-add-btn" class="btn btn-secondary btn-compact ata-touch-btn">
+                      <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                      <span data-i18n="ata.email.addBtn">Add</span>
+                    </button>
+                  </div>
+                  <div id="ata-email-cc-list" class="ata-email-token-list" aria-live="polite"></div>
+                </div>
+
+                <!-- BCC: Field -->
+                <div class="ata-email-group">
+                  <label class="ata-field" for="ata-email-bcc-input">
+                    <span class="ata-field-lbl">
+                      <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+                      <span data-i18n="ata.email.bccLbl">BCC: Mail</span>
+                    </span>
+                  </label>
+                  <div class="ata-email-input-row">
+                    <input id="ata-email-bcc-input" type="text" inputmode="email" class="ata-input" data-i18n-placeholder="ata.email.inputPh" placeholder="Enter email(s), separate with comma or tap Add" />
+                    <button type="button" id="ata-email-bcc-add-btn" class="btn btn-secondary btn-compact ata-touch-btn">
+                      <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                      <span data-i18n="ata.email.addBtn">Add</span>
+                    </button>
+                  </div>
+                  <div id="ata-email-bcc-list" class="ata-email-token-list" aria-live="polite"></div>
+                </div>
+
+                <div class="ata-email-actions-foot">
+                  <button type="button" id="ata-email-clear-btn" class="btn btn-secondary btn-compact ata-touch-btn">
+                    <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+                    <span data-i18n="ata.email.clearBtn">Clear All</span>
+                  </button>
+                  <button type="button" id="ata-email-save-btn" class="btn btn-primary btn-compact ata-touch-btn">
+                    <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                    <span data-i18n="ata.email.saveBtn">Save Email Settings</span>
+                  </button>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+
+        <!-- User Login / Account Switch Modal -->
+        <div id="ata-auth-modal" class="ata-modal-backdrop hidden ata-nonprint" role="dialog" aria-modal="true" aria-labelledby="ata-auth-modal-title">
+          <div class="ata-modal-card ata-auth-modal-card">
+            <div class="ata-modal-head">
+              <div class="ata-section-title-row">
+                <span class="ata-title-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                </span>
+                <div class="ata-card-head-copy">
+                  <h3 id="ata-auth-modal-title" class="ata-modal-title" data-i18n="ata.auth.modalTitle">User Login</h3>
+                  <p class="ata-card-meta" data-i18n="ata.auth.modalSub">Each user login saves its own To, CC, and BCC email lists for sending reports.</p>
+                </div>
+              </div>
+              <button type="button" id="ata-auth-modal-close-x" class="ata-modal-close-x" aria-label="Close">×</button>
+            </div>
+            <div class="ata-modal-body">
+              <div id="ata-auth-banner" class="ata-banner hidden" role="status" aria-live="polite">
+                <span id="ata-auth-banner-text"></span>
+              </div>
+
+              <div class="ata-settings-nav" role="tablist" aria-label="Account mode">
+                <button type="button" id="ata-auth-tab-signin" class="ata-settings-tab is-active" role="tab" aria-selected="true">
+                  <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+                  <span data-i18n="ata.auth.tabSignIn">Sign In</span>
+                </button>
+                <button type="button" id="ata-auth-tab-register" class="ata-settings-tab" role="tab" aria-selected="false">
+                  <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="17" y1="11" x2="23" y2="11"/></svg>
+                  <span data-i18n="ata.auth.tabRegister">Create New Login</span>
+                </button>
+              </div>
+
+              <!-- Sign In Form -->
+              <form id="ata-auth-signin-form" class="ata-auth-form">
+                <label class="ata-field">
+                  <span class="ata-field-lbl">
+                    <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                    <span data-i18n="ata.auth.usernameLbl">Username / Login ID</span>
+                  </span>
+                  <input id="ata-signin-username" type="text" class="ata-input" autocomplete="username" data-i18n-placeholder="ata.auth.usernamePh" placeholder="e.g. ops_admin1" required />
+                </label>
+                <label class="ata-field">
+                  <span class="ata-field-lbl">
+                    <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                    <span data-i18n="ata.auth.pinLbl">Passcode (4+ chars)</span>
+                  </span>
+                  <input id="ata-signin-pin" type="password" class="ata-input" autocomplete="current-password" data-i18n-placeholder="ata.auth.pinPh" placeholder="Enter passcode" required />
+                </label>
+                <div class="ata-auth-form-actions">
+                  <button type="submit" class="btn btn-primary btn-compact ata-touch-btn">
+                    <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+                    <span data-i18n="ata.auth.signInSubmit">Sign In</span>
+                  </button>
+                  <button type="button" id="ata-auth-signout-btn" class="btn btn-secondary btn-compact ata-touch-btn hidden">
+                    <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                    <span data-i18n="ata.auth.signOutBtn">Sign Out</span>
+                  </button>
+                </div>
+              </form>
+
+              <!-- Create New Login Form -->
+              <form id="ata-auth-register-form" class="ata-auth-form hidden">
+                <label class="ata-field">
+                  <span class="ata-field-lbl">
+                    <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M6 16c0-1.5 1.5-2.5 3-2.5s3 1 3 2.5"/><line x1="15" y1="9" x2="18" y2="9"/><line x1="15" y1="13" x2="18" y2="13"/></svg>
+                    <span data-i18n="ata.auth.displayNameLbl">Full Name</span>
+                  </span>
+                  <input id="ata-reg-displayname" type="text" class="ata-input" autocomplete="name" data-i18n-placeholder="ata.auth.displayNamePh" placeholder="e.g. Md. Karim" required />
+                </label>
+                <label class="ata-field">
+                  <span class="ata-field-lbl">
+                    <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                    <span data-i18n="ata.auth.usernameLbl">Username / Login ID</span>
+                  </span>
+                  <input id="ata-reg-username" type="text" class="ata-input" autocomplete="username" data-i18n-placeholder="ata.auth.usernamePh" placeholder="e.g. ops_admin1" required />
+                </label>
+                <label class="ata-field">
+                  <span class="ata-field-lbl">
+                    <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                    <span data-i18n="ata.auth.pinLbl">Passcode (4+ chars)</span>
+                  </span>
+                  <input id="ata-reg-pin" type="password" class="ata-input" autocomplete="new-password" data-i18n-placeholder="ata.auth.pinPh" placeholder="Enter passcode" required />
+                </label>
+                <div class="ata-auth-form-actions">
+                  <button type="submit" class="btn btn-primary btn-compact ata-touch-btn">
+                    <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="17" y1="11" x2="23" y2="11"/></svg>
+                    <span data-i18n="ata.auth.registerSubmit">Create Login &amp; Sign In</span>
+                  </button>
+                </div>
+              </form>
+
+              <!-- Quick-Select Existing Logins (fills Username to sign in) -->
+              <div id="ata-saved-users-wrap" class="ata-saved-users-wrap hidden">
+                <span class="ata-saved-users-lbl" data-i18n="ata.auth.savedProfilesLbl">Saved User Logins on This Device</span>
+                <div id="ata-saved-users-list" class="ata-saved-users-list"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Official A4 Print / PDF Sheet (hidden on screen, rendered for print & PDF capture) -->
+        <section id="ata-pdf-sheet" class="att-pdf-sheet ata-print-only" aria-label="Printable Attendance Admin Report">
+          <div class="att-pdf-header">
+            <div class="att-pdf-title-block">
+              <p class="att-pdf-org" data-i18n="att.pdf.orgTitle">G4S Secure Solutions · Cumilla Branch</p>
+              <h2 id="ata-pdf-title" class="att-pdf-title">Branch Attendance Report</h2>
+              <p id="ata-pdf-period" class="att-pdf-period"></p>
+            </div>
+            <div class="att-pdf-logo-corner">
+              <img id="ata-pdf-g4s-logo" class="att-pdf-logo-img" src="./public/assets/aistudio/G4S_One-Company_Logo_180x136_e4cbde37.png" alt="G4S Logo" crossorigin="anonymous" />
+            </div>
+          </div>
+
+          <div class="att-pdf-user-grid">
+            <div class="att-pdf-user-item">
+              <span class="att-pdf-meta-lbl" data-i18n="ata.pdf.lblScope">Personnel Scope</span>
+              <strong id="ata-pdf-scope-name" class="att-pdf-meta-val">--</strong>
+            </div>
+            <div class="att-pdf-user-item">
+              <span class="att-pdf-meta-lbl" data-i18n="ata.pdf.lblCode">CL# / Roster</span>
+              <strong id="ata-pdf-scope-code" class="att-pdf-meta-val">--</strong>
+            </div>
+            <div class="att-pdf-user-item">
+              <span class="att-pdf-meta-lbl" data-i18n="ata.pdf.lblZone">Zone</span>
+              <strong id="ata-pdf-scope-zone" class="att-pdf-meta-val">--</strong>
+            </div>
+            <div class="att-pdf-user-item">
+              <span class="att-pdf-meta-lbl" data-i18n="att.user.lblBranch">Branch</span>
+              <strong id="ata-pdf-scope-branch" class="att-pdf-meta-val">Cumilla Branch</strong>
+            </div>
+            <div class="att-pdf-user-item">
+              <span class="att-pdf-meta-lbl" data-i18n="ata.sum.officers">Users</span>
+              <strong id="ata-pdf-scope-officers" class="att-pdf-meta-val">0</strong>
+            </div>
+            <div class="att-pdf-user-item">
+              <span class="att-pdf-meta-lbl" data-i18n="ata.pdf.lblPeriod">Month / Period</span>
+              <strong id="ata-pdf-scope-period" class="att-pdf-meta-val">--</strong>
+            </div>
+          </div>
+
+          <div class="att-pdf-totals-row">
+            <span><strong data-i18n="ata.sum.shifts">Shifts</strong>: <b id="ata-pdf-sum-shifts">0</b></span>
+            <span><strong data-i18n="ata.sum.completed">Completed</strong>: <b id="ata-pdf-sum-completed">0</b></span>
+            <span><strong data-i18n="ata.sum.hours">Total Duty</strong>: <b id="ata-pdf-sum-hours">0h 00m</b></span>
+            <span><strong data-i18n="ata.sum.exceptions">Exceptions</strong>: <b id="ata-pdf-sum-exceptions">0</b></span>
+          </div>
+
+          <table class="att-pdf-table">
+            <thead>
+              <tr>
+                <th data-i18n="att.col.sl">SL</th>
+                <th data-i18n="att.col.date">Date</th>
+                <th data-i18n="ata.col.officer">Officer</th>
+                <th data-i18n="ata.col.zone">Zone</th>
+                <th data-i18n="att.col.inTime">In Time</th>
+                <th data-i18n="att.col.outTime">Out Time</th>
+                <th data-i18n="att.col.totalDuty">Total Duty</th>
+                <th data-i18n="att.col.remarks">Remarks</th>
+              </tr>
+            </thead>
+            <tbody id="ata-pdf-table-body"></tbody>
+          </table>
+
+          <div class="att-pdf-footer">
+            <div class="att-pdf-sig">
+              <div class="att-pdf-sig-line"></div>
+              <span data-i18n="ata.pdf.sigAdmin">Admin / Operations Officer</span>
+            </div>
+            <div id="ata-pdf-generated-at" class="att-pdf-generated"></div>
+            <div class="att-pdf-sig">
+              <div class="att-pdf-sig-line"></div>
+              <span data-i18n="ata.pdf.sigSupervisor">Supervisor / Branch In-Charge</span>
+            </div>
+          </div>
+        </section>
+
         <!-- Branch Training & Refresher Manager View -->
         <div id="tools-training-view" class="tools-subview hidden" aria-label="Branch Training">
           <div class="trn-shell">
@@ -1192,7 +1733,7 @@
                     <div class="trn-form-grid">
                       <label class="trn-field">
                         <span>To (Recipient Email)</span>
-                        <input id="trn-g4s-email-to" type="email" class="trn-input" placeholder="branch@bd.g4s.com" />
+                        <input id="trn-g4s-email-to" type="email" class="trn-input" placeholder="Enter recipient email" />
                       </label>
                       <label class="trn-field">
                         <span>CC</span>
@@ -3325,7 +3866,7 @@ Best regards,</textarea>
           <div class="trn-form-grid">
             <label class="trn-field trn-field-full">
               <span>Email Recipient (optional)</span>
-              <input id="trn-export-email-to" type="email" class="trn-input" placeholder="branch@bd.g4s.com" />
+              <input id="trn-export-email-to" type="email" class="trn-input" placeholder="Enter recipient email" />
             </label>
           </div>
           <div class="trn-modal-foot">

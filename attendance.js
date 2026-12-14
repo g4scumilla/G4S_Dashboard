@@ -10,7 +10,7 @@ const STORAGE_ATT_DATA_KEY = 'g4s_cumilla_patrol_user_v2';
 const STORAGE_ATT_URL_KEY = 'g4s_att_apps_script_url';
 
 // Optional: paste your deployed AttendanceCode.gs Web App /exec URL later
-const ATTENDANCE_APPS_SCRIPT_URL = '';
+const ATTENDANCE_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxebExuIxwfkvyPvApRu_7En77fxXieSHxuz63aX-Um8bT_e67jLYPeXxQho5BZadI0Sg/exec';
 
 const DEFAULT_USER_PROFILE = {
   id: '98450',
