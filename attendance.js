@@ -9,6 +9,7 @@ import {
   saveUserProfileToFirestore,
   getUserProfileFromFirestore
 } from './src/firebaseClient.ts';
+import { authenticateAdminUser } from './attendanceAdmin.js';
 
 const STORAGE_ATT_DATA_KEY = 'g4s_cumilla_patrol_user_v2';
 const STORAGE_ATT_URL_KEY = 'g4s_att_apps_script_url';
@@ -2047,6 +2048,34 @@ export function initAttendanceModule(portalRef) {
     });
   }
 
+  attEls.switchToAdminBtn = document.getElementById('att-switch-to-admin-btn');
+  attEls.switchToOfficerBtn = document.getElementById('att-switch-to-officer-btn');
+  attEls.gateAdminForm = document.getElementById('att-gate-admin-form');
+  attEls.adminGateUser = document.getElementById('att-admin-gate-user');
+  attEls.adminGatePin = document.getElementById('att-admin-gate-pin');
+  attEls.adminGateSubmitBtn = document.getElementById('att-admin-gate-submit-btn');
+  attEls.gateTitle = document.getElementById('att-gate-title');
+  attEls.gateSub = document.getElementById('att-gate-sub');
+
+  const switchLoginMode = (mode) => {
+    const isAdmin = mode === 'admin';
+    if (attEls.gateLoginForm) attEls.gateLoginForm.classList.toggle('hidden', isAdmin);
+    if (attEls.gateAdminForm) attEls.gateAdminForm.classList.toggle('hidden', !isAdmin);
+    if (attEls.gateTitle) {
+      attEls.gateTitle.textContent = isAdmin ? 'Attendance Admin Login' : 'Attendance Login';
+    }
+    if (attEls.gateSub) {
+      attEls.gateSub.textContent = isAdmin ? 'Sign in with your Admin credentials' : 'Sign in with your Clock Number and PIN';
+    }
+  };
+
+  if (attEls.switchToAdminBtn) {
+    attEls.switchToAdminBtn.addEventListener('click', () => switchLoginMode('admin'));
+  }
+  if (attEls.switchToOfficerBtn) {
+    attEls.switchToOfficerBtn.addEventListener('click', () => switchLoginMode('officer'));
+  }
+
   loadLocalStore();
   loadActiveOfficerSession();
 
@@ -2086,6 +2115,29 @@ export function initAttendanceModule(portalRef) {
         showAttBanner(`Signed in as ${attState.profile.fullName} (CL# ${attState.profile.personnelCode}).`);
       } finally {
         if (attEls.gateSubmitBtn) attEls.gateSubmitBtn.disabled = false;
+      }
+    });
+  }
+
+  if (attEls.gateAdminForm) {
+    attEls.gateAdminForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      hideAttBanner();
+      const userVal = String(attEls.adminGateUser?.value || '').trim();
+      const pinVal = String(attEls.adminGatePin?.value || '').trim();
+      if (attEls.adminGateSubmitBtn) attEls.adminGateSubmitBtn.disabled = true;
+      try {
+        const res = await authenticateAdminUser(userVal, pinVal);
+        if (!res.ok) {
+          showAttBanner(res.message, true);
+          return;
+        }
+        localStorage.setItem('g4s_ata_active_user_v1', JSON.stringify(res.user));
+        window.location.hash = '#tools-attendance-admin';
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        showAttBanner(`Signed in as Admin (${res.user.displayName || res.user.username}).`);
+      } finally {
+        if (attEls.adminGateSubmitBtn) attEls.adminGateSubmitBtn.disabled = false;
       }
     });
   }
