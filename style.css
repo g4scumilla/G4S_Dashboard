@@ -5135,6 +5135,8 @@ html.dark .btn-upcoming-outline:hover:not(:disabled) {
   display: flex;
   flex-direction: column;
   gap: 14px;
+  width: 100%;
+  flex: 1;
 }
 
 .att-touch-btn {
@@ -5238,7 +5240,11 @@ html.dark .btn-upcoming-outline:hover:not(:disabled) {
   padding: 16px;
   border-radius: 16px;
   background: var(--bg-surface);
-  border: 1.5px solid var(--border-subtle);
+  border: 1.5px solid var(--border-strong, #b7d2c6);
+}
+
+html.dark .att-card {
+  border-color: var(--border-strong, #2b4b3e);
 }
 
 .att-card-title {
@@ -6518,7 +6524,7 @@ html.dark .att-remark-active {
   border: none;
   border-radius: 0;
   background: transparent;
-  border-bottom: 1.5px solid rgba(16, 185, 129, 0.22);
+  border-bottom: 1.5px solid var(--border-strong, #b7d2c6);
 }
 
 .att-welcome-left {
@@ -6570,7 +6576,7 @@ html.dark .att-remark-active {
 html.dark .att-welcome-header {
   background: transparent;
   border: none;
-  border-bottom: 1.5px solid rgba(16, 185, 129, 0.28);
+  border-bottom: 1.5px solid var(--border-strong, #2b4b3e);
 }
 
 html.dark .att-welcome-logo-wrap {
@@ -8007,9 +8013,21 @@ html.dark .trn-as-trigger {
    Attendance Admin Supervision Dashboard (.ata-*)
    ============================================================================ */
 
+.container:has(#tools-attendance-view:not(.hidden)),
+.container:has(#tools-attendance-admin-view:not(.hidden)),
+.container:has(#tools-attendance-admin-settings-view:not(.hidden)) {
+  max-width: 100%;
+}
+
+.tools-page:has(#tools-attendance-view:not(.hidden)),
 .tools-page:has(#tools-attendance-admin-view:not(.hidden)),
 .tools-page:has(#tools-attendance-admin-settings-view:not(.hidden)) {
+  width: 100%;
+  max-width: 100%;
+  min-height: calc(100dvh - 110px);
   padding: 14px;
+  display: flex;
+  flex-direction: column;
 }
 
 .ata-shell {
@@ -8025,7 +8043,11 @@ html.dark .trn-as-trigger {
   flex-wrap: nowrap;
   gap: 10px;
   padding-bottom: 10px;
-  border-bottom: 1.5px solid rgba(16, 185, 129, 0.22);
+  border-bottom: 1.5px solid var(--border-strong, #b7d2c6);
+}
+
+html.dark .ata-header {
+  border-bottom-color: var(--border-strong, #2b4b3e);
 }
 
 .ata-header-left {
@@ -8298,7 +8320,11 @@ html.dark .ata-status-warn {
   padding: 14px;
   border-radius: 14px;
   background: var(--bg-surface);
-  border: 1.5px solid var(--border-subtle);
+  border: 1.5px solid var(--border-strong, #b7d2c6);
+}
+
+html.dark .ata-card {
+  border-color: var(--border-strong, #2b4b3e);
 }
 
 .ata-card-head {
@@ -8958,9 +8984,17 @@ html.dark .ata-email-token-remove:hover {
 }
 
 @media (max-width: 640px) {
+  .tools-page:has(#tools-attendance-view:not(.hidden)),
   .tools-page:has(#tools-attendance-admin-view:not(.hidden)),
   .tools-page:has(#tools-attendance-admin-settings-view:not(.hidden)) {
     padding: 10px;
+    min-height: calc(100dvh - 90px);
+  }
+
+  .ata-admin-gate-card {
+    padding: 24px 14px;
+    min-height: calc(100dvh - 160px);
+    border-radius: 14px;
   }
 
   .ata-header-left {
@@ -9210,14 +9244,34 @@ html.dark .ata-email-token-remove:hover {
 
 /* Attendance Admin Login Gate & Header Badge */
 .ata-admin-gate-card {
-  max-width: 480px;
-  margin: 24px auto 40px;
-  padding: 30px 24px;
+  width: 100%;
+  max-width: 100%;
+  margin: 10px 0 16px;
+  padding: 36px 20px;
+  min-height: calc(100dvh - 220px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
   border-radius: 18px;
-  border: 1.5px solid var(--border-subtle);
+  border: 1.5px solid var(--border-strong, #b7d2c6);
+  border-top: 4px solid var(--accent-emerald, #059669);
   background: var(--bg-surface);
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.06);
+  box-shadow: 0 4px 20px rgba(6, 78, 59, 0.06);
   text-align: center;
+  box-sizing: border-box;
+}
+
+html.dark .ata-admin-gate-card {
+  border: 1.5px solid var(--border-strong, #2b4b3e);
+  border-top: 4px solid var(--accent-emerald, #10b981);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35);
+}
+
+.ata-gate-inner {
+  width: 100%;
+  max-width: 440px;
+  margin: 0 auto;
 }
 
 .ata-gate-icon {
@@ -9230,7 +9284,19 @@ html.dark .ata-email-token-remove:hover {
   justify-content: center;
   background: rgba(220, 38, 38, 0.08);
   color: #dc2626;
-  border: 1.5px solid rgba(220, 38, 38, 0.22);
+  border: 1.5px solid rgba(220, 38, 38, 0.28);
+}
+
+#att-user-gate .ata-gate-icon {
+  background: rgba(16, 185, 129, 0.1);
+  color: #059669;
+  border: 1.5px solid rgba(16, 185, 129, 0.35);
+}
+
+html.dark #att-user-gate .ata-gate-icon {
+  background: rgba(16, 185, 129, 0.2);
+  color: #34d399;
+  border-color: rgba(52, 211, 153, 0.45);
 }
 
 .ata-gate-icon svg {
@@ -9252,8 +9318,64 @@ html.dark .ata-email-token-remove:hover {
 .ata-gate-form {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  text-align: left;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  text-align: center;
+}
+
+.ata-gate-form .ata-field {
+  width: 100%;
+  max-width: 360px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.ata-gate-form .ata-field-lbl {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 6px;
+}
+
+.ata-gate-form .ata-input {
+  width: 100%;
+  max-width: 360px;
+  text-align: center;
+  letter-spacing: 0.5px;
+  border: 1.5px solid var(--border-strong, #b7d2c6);
+  border-radius: 12px;
+  background: var(--bg-surface);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.03);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.ata-gate-form .ata-input:hover {
+  border-color: var(--accent-emerald, #059669);
+}
+
+.ata-gate-form .ata-input:focus {
+  outline: none;
+  border-color: var(--accent-emerald, #059669);
+  box-shadow: 0 0 0 3.5px rgba(16, 185, 129, 0.2);
+}
+
+html.dark .ata-gate-form .ata-input {
+  border-color: var(--border-strong, #2b4b3e);
+  background: rgba(15, 23, 42, 0.55);
+}
+
+html.dark .ata-gate-form .ata-input:hover {
+  border-color: var(--accent-emerald, #10b981);
+}
+
+html.dark .ata-gate-form .ata-input:focus {
+  border-color: var(--accent-emerald, #10b981);
+  box-shadow: 0 0 0 3.5px rgba(16, 185, 129, 0.28);
 }
 
 .ata-gate-form-actions {
@@ -9263,6 +9385,56 @@ html.dark .ata-email-token-remove:hover {
   flex-wrap: wrap;
   gap: 10px;
   margin-top: 8px;
+  width: 100%;
+  max-width: 360px;
+}
+
+.ata-gate-form .btn-primary {
+  border: 1.5px solid #047857;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(5, 150, 105, 0.25);
+}
+
+.ata-gate-form .btn-primary:hover {
+  border-color: #065f46;
+  box-shadow: 0 4px 14px rgba(5, 150, 105, 0.35);
+}
+
+.att-gate-mode-switch {
+  width: 100%;
+  max-width: 360px;
+  margin: 16px auto 0;
+  text-align: center;
+  border-top: 1.5px dashed var(--border-strong, #b7d2c6);
+  padding-top: 14px;
+}
+
+html.dark .att-gate-mode-switch {
+  border-top-color: var(--border-strong, #2b4b3e);
+}
+
+.att-gate-mode-switch .btn-secondary {
+  border: 1.5px solid var(--border-strong, #b7d2c6);
+  border-radius: 12px;
+  background: var(--bg-surface);
+  transition: all 0.18s ease;
+}
+
+.att-gate-mode-switch .btn-secondary:hover {
+  border-color: var(--accent-emerald, #059669);
+  color: var(--accent-emerald, #059669);
+  background: var(--accent-emerald-soft, #ecfdf5);
+}
+
+html.dark .att-gate-mode-switch .btn-secondary {
+  border-color: var(--border-strong, #2b4b3e);
+  background: rgba(15, 23, 42, 0.6);
+}
+
+html.dark .att-gate-mode-switch .btn-secondary:hover {
+  border-color: var(--accent-emerald, #10b981);
+  color: #6ee7b7;
+  background: rgba(16, 185, 129, 0.15);
 }
 
 .ata-gate-credentials-hint {
@@ -9273,11 +9445,15 @@ html.dark .ata-email-token-remove:hover {
   gap: 8px;
   padding: 10px 14px;
   margin-top: 14px;
-  border-radius: 10px;
+  border-radius: 12px;
   background: var(--bg-page);
-  border: 1px dashed var(--border-subtle);
+  border: 1.5px dashed var(--border-strong, #b7d2c6);
   font-size: 0.8rem;
   color: var(--text-muted);
+}
+
+html.dark .ata-gate-credentials-hint {
+  border-color: var(--border-strong, #2b4b3e);
 }
 
 .ata-hint-badge {
