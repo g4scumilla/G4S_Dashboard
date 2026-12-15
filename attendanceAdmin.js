@@ -6,14 +6,13 @@
  */
 import { t, getCurrentLang } from './i18n.js';
 import {
-  db,
-  ensureAuth,
   saveUserProfileToFirestore,
   getUserProfileFromFirestore,
+  listUsersFromFirestore,
+  deleteUserFromFirestore,
   saveUserEmailSettingsToFirestore,
   getUserEmailSettingsFromFirestore
 } from './src/firebaseClient.ts';
-import { doc, setDoc } from 'firebase/firestore';
 
 const STORAGE_ATT_DATA_KEY = 'g4s_cumilla_patrol_user_v2';
 const STORAGE_ATT_URL_KEY = 'g4s_att_apps_script_url';
@@ -38,10 +37,15 @@ const ataState = {
   lastPullSource: 'local', // 'sheet' | 'local'
   lastPullAt: null,
   liveTickerId: null,
-  settingsTab: 'reports', // 'reports' | 'email'
+  settingsTab: null, // null (menu list) | 'reports' | 'users' | 'email' | 'profile'
   reportFormat: 'pdf', // 'pdf' | 'doc' | 'csv'
   authMode: 'signin', // 'signin' | 'register'
   activeUser: null, // { usernameKey, username, displayName }
+  usersDirectory: [],
+  usersLoading: false,
+  userSearch: '',
+  editingUserId: '',
+  confirmDeleteUserId: '',
   emailDraft: {
     to: [],
     cc: [],
@@ -439,8 +443,33 @@ export async function authenticateAdminUser(rawUser, pin) {
     };
   }
 
-  // 1. Direct First Admin authentication (admin / admin)
-  if (usernameKey === 'admin' && cleanPin === 'admin') {
+  // Lookup existing user in Firebase Firestore first, then local directory
+  const users = loadUsersDirectory();
+  let found = users.find((u) => u.usernameKey === usernameKey);
+  try {
+    const cloudUser = await getUserProfileFromFirestore(rawUser);
+    const resolvedCloud = cloudUser || (usernameKey !== rawUser ? await getUserProfileFromFirestore(usernameKey) : null);
+    if (resolvedCloud && resolvedCloud.personnelCode) {
+      found = {
+        usernameKey: normalizeUsernameKey(resolvedCloud.personnelCode),
+        username: resolvedCloud.personnelCode,
+        displayName: resolvedCloud.fullName || resolvedCloud.personnelCode,
+        pinHash: resolvedCloud.pinHash || found?.pinHash || '',
+        loginCode: resolvedCloud.loginCode || found?.loginCode || '',
+        role: resolvedCloud.role === 'admin' ? 'admin' : 'officer',
+        createdAt: resolvedCloud.createdAt || found?.createdAt || new Date().toISOString()
+      };
+      const idx = users.findIndex((u) => u.usernameKey === found.usernameKey);
+      if (idx >= 0) users[idx] = { ...users[idx], ...found };
+      else users.push(found);
+      saveUsersDirectory(users);
+    }
+  } catch (_) {
+    // Ignore Firestore lookup fallback error
+  }
+
+  // Fallback for initial First Admin (admin / admin) when not yet customized
+  if (!found && usernameKey === 'admin' && cleanPin === 'admin') {
     const adminUser = {
       usernameKey: 'admin',
       username: 'admin',
@@ -448,7 +477,6 @@ export async function authenticateAdminUser(rawUser, pin) {
       role: 'admin',
       createdAt: '2026-01-01T00:00:00.000Z'
     };
-    const users = loadUsersDirectory();
     if (!users.some((u) => u.usernameKey === 'admin')) {
       users.unshift(adminUser);
       saveUsersDirectory(users);
@@ -456,9 +484,6 @@ export async function authenticateAdminUser(rawUser, pin) {
     return { ok: true, user: adminUser };
   }
 
-  // 2. Lookup existing user in directory
-  const users = loadUsersDirectory();
-  const found = users.find((u) => u.usernameKey === usernameKey);
   if (!found) {
     return {
       ok: false,
@@ -466,9 +491,22 @@ export async function authenticateAdminUser(rawUser, pin) {
     };
   }
 
+  if (found.role && found.role !== 'admin' && usernameKey !== 'admin') {
+    return {
+      ok: false,
+      message: 'Admin access required. Patrol Officers must sign in from Officer Attendance.'
+    };
+  }
+
   const pinHash = await hashPasscode(usernameKey, cleanPin);
+  const isDefaultAdminUnchanged =
+    usernameKey === 'admin' &&
+    cleanPin === 'admin' &&
+    (!found.loginCode || found.loginCode === 'admin') &&
+    (!found.pinHash || found.pinHash === DEFAULT_FIRST_ADMIN.pinHash || found.pinHash === pinHash);
   const isMatch =
-    found.pinHash === pinHash ||
+    isDefaultAdminUnchanged ||
+    (found.pinHash && found.pinHash === pinHash) ||
     (found.loginCode && String(found.loginCode).trim() === cleanPin) ||
     (found.pin && String(found.pin).trim() === cleanPin);
 
@@ -502,7 +540,7 @@ export function renderAdminAuthGate() {
     }
   }
 
-  // Settings button in header
+  // Header action buttons
   if (ataEls.reportMenuBtn) {
     ataEls.reportMenuBtn.classList.toggle('hidden', !isLoggedIn);
   }
@@ -848,23 +886,558 @@ function closeAuthModal({ restoreFocus = false } = {}) {
 }
 
 function switchSettingsTab(tabName) {
-  ataState.settingsTab = tabName === 'email' ? 'email' : 'reports';
-  const isEmail = ataState.settingsTab === 'email';
+  const validTab =
+    tabName === 'reports' ||
+    tabName === 'users' ||
+    tabName === 'email' ||
+    tabName === 'profile'
+      ? tabName
+      : null;
+  ataState.settingsTab = validTab;
 
-  if (ataEls.tabReports) {
-    ataEls.tabReports.classList.toggle('is-active', !isEmail);
-    ataEls.tabReports.setAttribute('aria-selected', !isEmail ? 'true' : 'false');
+  const titleByTab = {
+    reports: t('ata.settings.tabReports') || 'Reports',
+    users: 'Users',
+    email: t('ata.settings.tabEmail') || 'Set Email',
+    profile: 'Profile'
+  };
+
+  if (ataEls.settingsMenuList) {
+    ataEls.settingsMenuList.classList.toggle('hidden', Boolean(validTab));
   }
-  if (ataEls.tabEmail) {
-    ataEls.tabEmail.classList.toggle('is-active', isEmail);
-    ataEls.tabEmail.setAttribute('aria-selected', isEmail ? 'true' : 'false');
+  if (ataEls.menuBackBar) {
+    ataEls.menuBackBar.classList.toggle('hidden', !validTab);
   }
-  if (ataEls.panelReports) ataEls.panelReports.classList.toggle('hidden', isEmail);
-  if (ataEls.panelEmail) ataEls.panelEmail.classList.toggle('hidden', !isEmail);
+  if (ataEls.menuActiveTitle) {
+    ataEls.menuActiveTitle.textContent = validTab ? titleByTab[validTab] || '' : '';
+  }
+
+  const tabMap = [
+    ['reports', ataEls.tabReports, ataEls.panelReports],
+    ['users', ataEls.tabUsers, ataEls.panelUsers],
+    ['email', ataEls.tabEmail, ataEls.panelEmail],
+    ['profile', ataEls.tabProfile, ataEls.panelProfile]
+  ];
+
+  tabMap.forEach(([key, tabEl, panelEl]) => {
+    const active = key === validTab;
+    if (tabEl) {
+      tabEl.classList.toggle('is-active', active);
+    }
+    if (panelEl) {
+      panelEl.classList.toggle('hidden', !active);
+    }
+  });
 
   hideAtaBanner();
-  if (isEmail) {
+  if (validTab === 'email') {
     renderSetEmailSection();
+  } else if (validTab === 'users') {
+    loadAndRenderUsersDirectory();
+  } else if (validTab === 'profile') {
+    populateAdminProfileForm();
+  }
+}
+
+/* ---------- Admin User Management & Admin Profile ---------- */
+
+function mapLocalEntryToDirectoryItem(u) {
+  const code = String(u.username || u.personnelCode || u.usernameKey || '').trim();
+  const id = sanitizeKey(u.id || code);
+  return {
+    id,
+    personnelCode: code,
+    fullName: String(u.displayName || u.fullName || code).trim(),
+    designation: String(u.designation || (u.role === 'admin' ? 'Attendance Admin' : 'Patrol Officer')).trim(),
+    dutyPost: String(u.dutyPost || (u.role === 'admin' ? 'Cumilla Branch HQ' : 'Alpha - 1')).trim(),
+    branchUnit: String(u.branchUnit || 'Cumilla Branch').trim(),
+    phone: String(u.phone || '').trim(),
+    pinHash: u.pinHash || '',
+    loginCode: u.loginCode || '',
+    role: u.role === 'admin' ? 'admin' : 'officer',
+    createdAt: u.createdAt || ''
+  };
+}
+
+function syncDirectoryItemToLocal(item) {
+  const users = loadUsersDirectory();
+  const usernameKey = normalizeUsernameKey(item.personnelCode || item.id);
+  if (!usernameKey) return;
+  const idx = users.findIndex((u) => u.usernameKey === usernameKey);
+  const prev = idx >= 0 ? users[idx] : {};
+  const next = {
+    ...prev,
+    id: item.id || sanitizeKey(item.personnelCode),
+    usernameKey,
+    username: item.personnelCode,
+    displayName: item.fullName,
+    designation: item.designation || prev.designation || '',
+    dutyPost: item.dutyPost || prev.dutyPost || '',
+    branchUnit: item.branchUnit || prev.branchUnit || 'Cumilla Branch',
+    phone: item.phone ?? prev.phone ?? '',
+    role: item.role === 'admin' ? 'admin' : 'officer',
+    pinHash: item.pinHash || prev.pinHash || '',
+    loginCode: item.loginCode || prev.loginCode || '',
+    createdAt: item.createdAt || prev.createdAt || new Date().toISOString()
+  };
+  if (idx >= 0) {
+    users[idx] = next;
+  } else {
+    users.push(next);
+  }
+  saveUsersDirectory(users);
+}
+
+async function loadAndRenderUsersDirectory() {
+  ataState.usersLoading = true;
+  renderUsersDirectoryList();
+
+  const mergedById = new Map();
+  loadUsersDirectory().forEach((u) => {
+    const mapped = mapLocalEntryToDirectoryItem(u);
+    if (mapped.id) mergedById.set(mapped.id, mapped);
+  });
+
+  try {
+    const cloudUsers = await listUsersFromFirestore();
+    cloudUsers.forEach((cu) => {
+      const id = sanitizeKey(cu.id || cu.personnelCode);
+      const prev = mergedById.get(id) || {};
+      const merged = {
+        ...prev,
+        ...cu,
+        id,
+        personnelCode: String(cu.personnelCode || prev.personnelCode || id).trim(),
+        fullName: String(cu.fullName || prev.fullName || id).trim(),
+        role: cu.role === 'admin' ? 'admin' : 'officer',
+        pinHash: cu.pinHash || prev.pinHash || '',
+        loginCode: cu.loginCode || prev.loginCode || ''
+      };
+      mergedById.set(id, merged);
+      syncDirectoryItemToLocal(merged);
+    });
+  } catch (_) {
+    // Keep local merged users if offline
+  }
+
+  ataState.usersDirectory = Array.from(mergedById.values()).sort((a, b) => {
+    if (a.id === 'admin') return -1;
+    if (b.id === 'admin') return 1;
+    if (a.role !== b.role) return a.role === 'admin' ? -1 : 1;
+    return String(a.fullName || a.personnelCode).localeCompare(String(b.fullName || b.personnelCode));
+  });
+  ataState.usersLoading = false;
+  renderUsersDirectoryList();
+}
+
+function renderUsersDirectoryList() {
+  if (!ataEls.umList) return;
+  ataEls.umList.replaceChildren();
+
+  if (ataState.usersLoading && ataState.usersDirectory.length === 0) {
+    const loading = document.createElement('div');
+    loading.className = 'ata-um-empty';
+    loading.textContent = 'Loading users from Firebase...';
+    ataEls.umList.appendChild(loading);
+    return;
+  }
+
+  const q = String(ataState.userSearch || '').trim().toLowerCase();
+  const filtered = ataState.usersDirectory.filter((u) => {
+    if (!q) return true;
+    const hay = `${u.personnelCode} ${u.fullName} ${u.dutyPost || ''} ${u.designation || ''} ${u.role}`.toLowerCase();
+    return hay.includes(q);
+  });
+
+  if (filtered.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'ata-um-empty';
+    empty.textContent = q ? 'No matching users found.' : 'No users added yet. Use the form above to add an Officer or Admin.';
+    ataEls.umList.appendChild(empty);
+    return;
+  }
+
+  const activeKey = ataState.activeUser?.usernameKey || '';
+
+  filtered.forEach((user) => {
+    const item = document.createElement('div');
+    item.className = 'ata-um-item';
+
+    const main = document.createElement('div');
+    main.className = 'ata-um-item-main';
+
+    const top = document.createElement('div');
+    top.className = 'ata-um-item-top';
+
+    const nameEl = document.createElement('strong');
+    nameEl.className = 'ata-um-item-name';
+    nameEl.textContent = user.fullName || user.personnelCode;
+
+    const codeEl = document.createElement('span');
+    codeEl.className = 'ata-um-item-code';
+    codeEl.textContent = `CL# ${user.personnelCode}`;
+
+    const roleBadge = document.createElement('span');
+    const isAdmin = user.role === 'admin';
+    roleBadge.className = `ata-um-role-badge ${isAdmin ? 'is-admin' : 'is-officer'}`;
+    roleBadge.textContent = isAdmin ? 'Admin' : 'Officer';
+
+    top.append(nameEl, codeEl, roleBadge);
+
+    const meta = document.createElement('div');
+    meta.className = 'ata-um-item-meta';
+    meta.textContent = [
+      user.designation || (isAdmin ? 'Attendance Admin' : 'Patrol Officer'),
+      user.dutyPost,
+      user.branchUnit,
+      user.phone
+    ]
+      .filter(Boolean)
+      .join(' · ');
+
+    main.append(top, meta);
+
+    const actions = document.createElement('div');
+    actions.className = 'ata-um-item-actions';
+
+    const editBtn = document.createElement('button');
+    editBtn.type = 'button';
+    editBtn.className = 'btn btn-secondary btn-compact ata-touch-btn';
+    editBtn.textContent = 'Edit';
+    editBtn.addEventListener('click', () => startEditingUser(user));
+    actions.appendChild(editBtn);
+
+    const isProtected =
+      user.id === 'admin' || normalizeUsernameKey(user.personnelCode) === activeKey;
+
+    if (!isProtected) {
+      if (ataState.confirmDeleteUserId === user.id) {
+        const confirmBtn = document.createElement('button');
+        confirmBtn.type = 'button';
+        confirmBtn.className = 'btn btn-danger btn-compact ata-touch-btn';
+        confirmBtn.textContent = 'Confirm Remove';
+        confirmBtn.addEventListener('click', () => handleDeleteUser(user));
+
+        const cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button';
+        cancelBtn.className = 'btn btn-secondary btn-compact ata-touch-btn';
+        cancelBtn.textContent = 'Cancel';
+        cancelBtn.addEventListener('click', () => {
+          ataState.confirmDeleteUserId = '';
+          renderUsersDirectoryList();
+        });
+        actions.append(confirmBtn, cancelBtn);
+      } else {
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'btn btn-secondary btn-compact ata-touch-btn';
+        delBtn.textContent = 'Remove';
+        delBtn.addEventListener('click', () => {
+          ataState.confirmDeleteUserId = user.id;
+          renderUsersDirectoryList();
+        });
+        actions.appendChild(delBtn);
+      }
+    }
+
+    item.append(main, actions);
+    ataEls.umList.appendChild(item);
+  });
+}
+
+function resetUserManageForm() {
+  ataState.editingUserId = '';
+  if (ataEls.umEditId) ataEls.umEditId.value = '';
+  if (ataEls.umCode) {
+    ataEls.umCode.value = '';
+    ataEls.umCode.readOnly = false;
+  }
+  if (ataEls.umName) ataEls.umName.value = '';
+  if (ataEls.umRole) {
+    ataEls.umRole.value = 'officer';
+    ataEls.umRole.disabled = false;
+  }
+  if (ataEls.umPin) ataEls.umPin.value = '';
+  if (ataEls.umPinHint) ataEls.umPinHint.textContent = '(4+ digits)';
+  if (ataEls.umRank) ataEls.umRank.value = 'Patrol Officer';
+  if (ataEls.umPost) ataEls.umPost.value = 'Alpha - 1';
+  if (ataEls.umUnit) ataEls.umUnit.value = 'Cumilla Branch';
+  if (ataEls.umPhone) ataEls.umPhone.value = '';
+  if (ataEls.umSubmitLbl) ataEls.umSubmitLbl.textContent = 'Add User';
+  if (ataEls.umCancelBtn) ataEls.umCancelBtn.classList.add('hidden');
+}
+
+function startEditingUser(user) {
+  if (!user) return;
+  hideAtaBanner();
+  ataState.editingUserId = user.id;
+  if (ataEls.umEditId) ataEls.umEditId.value = user.id;
+  if (ataEls.umCode) {
+    ataEls.umCode.value = user.personnelCode || '';
+    ataEls.umCode.readOnly = true;
+  }
+  if (ataEls.umName) ataEls.umName.value = user.fullName || '';
+  if (ataEls.umRole) {
+    ataEls.umRole.value = user.role === 'admin' ? 'admin' : 'officer';
+    ataEls.umRole.disabled = user.id === 'admin';
+  }
+  if (ataEls.umPin) ataEls.umPin.value = '';
+  if (ataEls.umPinHint) ataEls.umPinHint.textContent = '(leave blank to keep current)';
+  if (ataEls.umRank) ataEls.umRank.value = user.designation || '';
+  if (ataEls.umPost) ataEls.umPost.value = user.dutyPost || '';
+  if (ataEls.umUnit) ataEls.umUnit.value = user.branchUnit || 'Cumilla Branch';
+  if (ataEls.umPhone) ataEls.umPhone.value = user.phone || '';
+  if (ataEls.umSubmitLbl) ataEls.umSubmitLbl.textContent = 'Save Changes';
+  if (ataEls.umCancelBtn) ataEls.umCancelBtn.classList.remove('hidden');
+  if (ataEls.umName) ataEls.umName.focus();
+}
+
+async function handleUserManageSubmit(event) {
+  event.preventDefault();
+  hideAtaBanner();
+  if (!isAttendanceAdminLoggedIn()) return;
+
+  const editId = String(ataEls.umEditId?.value || ataState.editingUserId || '').trim();
+  const code = String(ataEls.umCode?.value || '').trim();
+  const fullName = String(ataEls.umName?.value || '').trim();
+  const rawRole = ataEls.umRole?.value === 'admin' ? 'admin' : 'officer';
+  const pin = String(ataEls.umPin?.value || '').trim();
+  const designation = String(ataEls.umRank?.value || '').trim() || (rawRole === 'admin' ? 'Attendance Admin' : 'Patrol Officer');
+  const dutyPost = String(ataEls.umPost?.value || '').trim() || (rawRole === 'admin' ? 'Cumilla Branch HQ' : 'Alpha - 1');
+  const branchUnit = String(ataEls.umUnit?.value || '').trim() || 'Cumilla Branch';
+  const phone = String(ataEls.umPhone?.value || '').trim();
+
+  if (code.length < 2 || fullName.length < 2) {
+    showAtaBanner('Clock Number / User ID and Full Name are required (at least 2 characters).', true);
+    return;
+  }
+
+  if (!editId && pin.length < 4) {
+    showAtaBanner('Please enter a PIN / Password of at least 4 characters or digits for the new user.', true);
+    if (ataEls.umPin) ataEls.umPin.focus();
+    return;
+  }
+
+  if (editId && pin && pin.length < 4) {
+    showAtaBanner('New PIN / Password must be at least 4 characters or digits.', true);
+    if (ataEls.umPin) ataEls.umPin.focus();
+    return;
+  }
+
+  const targetId = editId || sanitizeKey(code);
+  const finalRole = targetId === 'admin' ? 'admin' : rawRole;
+  const userKey = normalizeUsernameKey(code);
+  const existing = ataState.usersDirectory.find((u) => u.id === targetId);
+
+  if (!editId && existing) {
+    showAtaBanner(`User "${code}" already exists. Click Edit on the existing user instead.`, true);
+    return;
+  }
+
+  const pinHash = pin ? await hashPasscode(userKey, pin) : (existing?.pinHash || '');
+  const loginCode = pin || existing?.loginCode || '';
+
+  if (ataEls.umSubmitBtn) ataEls.umSubmitBtn.disabled = true;
+  try {
+    const saved = await saveUserProfileToFirestore(
+      {
+        id: targetId,
+        personnelCode: code,
+        fullName,
+        designation,
+        dutyPost,
+        branchUnit,
+        phone,
+        ...(loginCode ? { loginCode } : {}),
+        ...(pinHash ? { pinHash } : {}),
+        role: finalRole
+      },
+      { allowRoleOverride: true }
+    );
+
+    syncDirectoryItemToLocal({
+      id: targetId,
+      personnelCode: code,
+      fullName,
+      designation,
+      dutyPost,
+      branchUnit,
+      phone,
+      pinHash,
+      loginCode,
+      role: finalRole,
+      createdAt: existing?.createdAt || new Date().toISOString()
+    });
+
+    if (ataState.activeUser && ataState.activeUser.usernameKey === userKey) {
+      saveActiveUserSession({
+        usernameKey: userKey,
+        username: code,
+        displayName: fullName
+      });
+      renderAdminAuthGate();
+    }
+
+    resetUserManageForm();
+    await loadAndRenderUsersDirectory();
+    if (saved) {
+      showAtaBanner(editId ? `Updated user ${fullName} (CL# ${code}).` : `Added user ${fullName} (CL# ${code}).`);
+    } else {
+      showAtaBanner(`Saved ${fullName} locally; Firebase sync will retry when online.`, true);
+    }
+  } finally {
+    if (ataEls.umSubmitBtn) ataEls.umSubmitBtn.disabled = false;
+  }
+}
+
+async function handleDeleteUser(user) {
+  hideAtaBanner();
+  if (!user || user.id === 'admin') {
+    showAtaBanner('Primary admin account cannot be removed.', true);
+    return;
+  }
+  if (normalizeUsernameKey(user.personnelCode) === (ataState.activeUser?.usernameKey || '')) {
+    showAtaBanner('You cannot remove your own currently signed-in account.', true);
+    return;
+  }
+
+  const deletedCloud = await deleteUserFromFirestore(user.id);
+  const users = loadUsersDirectory().filter(
+    (u) => u.usernameKey !== normalizeUsernameKey(user.personnelCode || user.id) && sanitizeKey(u.id || u.username) !== user.id
+  );
+  saveUsersDirectory(users);
+  ataState.confirmDeleteUserId = '';
+  if (ataState.editingUserId === user.id) {
+    resetUserManageForm();
+  }
+  await loadAndRenderUsersDirectory();
+  if (deletedCloud) {
+    showAtaBanner(`Removed user ${user.fullName} (CL# ${user.personnelCode}).`);
+  } else {
+    showAtaBanner(`Removed ${user.fullName} locally; could not delete from Firebase right now.`, true);
+  }
+}
+
+async function populateAdminProfileForm() {
+  if (!ataState.activeUser) return;
+  const userKey = ataState.activeUser.usernameKey;
+  const localUsers = loadUsersDirectory();
+  const localMatch = localUsers.find((u) => u.usernameKey === userKey);
+
+  if (ataEls.apCode) ataEls.apCode.value = ataState.activeUser.username || userKey;
+  if (ataEls.apRole) ataEls.apRole.value = 'Attendance Admin';
+  if (ataEls.apName) ataEls.apName.value = localMatch?.displayName || ataState.activeUser.displayName || '';
+  if (ataEls.apRank) ataEls.apRank.value = localMatch?.designation || 'Attendance Admin';
+  if (ataEls.apPost) ataEls.apPost.value = localMatch?.dutyPost || 'Cumilla Branch HQ';
+  if (ataEls.apUnit) ataEls.apUnit.value = localMatch?.branchUnit || 'Cumilla Branch';
+  if (ataEls.apPhone) ataEls.apPhone.value = localMatch?.phone || '';
+  if (ataEls.apPin) ataEls.apPin.value = '';
+
+  try {
+    const cloud = await getUserProfileFromFirestore(ataState.activeUser.username || userKey);
+    if (cloud && cloud.personnelCode) {
+      if (ataEls.apCode) ataEls.apCode.value = cloud.personnelCode;
+      if (ataEls.apName) ataEls.apName.value = cloud.fullName || ataEls.apName.value;
+      if (ataEls.apRank) ataEls.apRank.value = cloud.designation || 'Attendance Admin';
+      if (ataEls.apPost) ataEls.apPost.value = cloud.dutyPost || 'Cumilla Branch HQ';
+      if (ataEls.apUnit) ataEls.apUnit.value = cloud.branchUnit || 'Cumilla Branch';
+      if (ataEls.apPhone) ataEls.apPhone.value = cloud.phone || '';
+      syncDirectoryItemToLocal({
+        id: cloud.id || sanitizeKey(cloud.personnelCode),
+        personnelCode: cloud.personnelCode,
+        fullName: cloud.fullName || ataState.activeUser.displayName,
+        designation: cloud.designation || 'Attendance Admin',
+        dutyPost: cloud.dutyPost || 'Cumilla Branch HQ',
+        branchUnit: cloud.branchUnit || 'Cumilla Branch',
+        phone: cloud.phone || '',
+        pinHash: cloud.pinHash || localMatch?.pinHash || '',
+        loginCode: cloud.loginCode || localMatch?.loginCode || '',
+        role: 'admin'
+      });
+    }
+  } catch (_) {
+    // Keep local values if offline
+  }
+}
+
+async function handleAdminProfileSubmit(event) {
+  event.preventDefault();
+  hideAtaBanner();
+  if (!ataState.activeUser) return;
+
+  const code = String(ataEls.apCode?.value || ataState.activeUser.username || '').trim();
+  const fullName = String(ataEls.apName?.value || '').trim();
+  const designation = String(ataEls.apRank?.value || '').trim() || 'Attendance Admin';
+  const dutyPost = String(ataEls.apPost?.value || '').trim() || 'Cumilla Branch HQ';
+  const branchUnit = String(ataEls.apUnit?.value || '').trim() || 'Cumilla Branch';
+  const phone = String(ataEls.apPhone?.value || '').trim();
+  const newPin = String(ataEls.apPin?.value || '').trim();
+
+  if (fullName.length < 2) {
+    showAtaBanner('Full Name must be at least 2 characters.', true);
+    if (ataEls.apName) ataEls.apName.focus();
+    return;
+  }
+
+  if (newPin && newPin.length < 4) {
+    showAtaBanner('New Password / PIN must be at least 4 characters.', true);
+    if (ataEls.apPin) ataEls.apPin.focus();
+    return;
+  }
+
+  const userKey = normalizeUsernameKey(code);
+  const existing = loadUsersDirectory().find((u) => u.usernameKey === userKey);
+  const pinHash = newPin ? await hashPasscode(userKey, newPin) : (existing?.pinHash || '');
+  const loginCode = newPin || existing?.loginCode || '';
+  const targetId = sanitizeKey(code);
+
+  if (ataEls.apSaveBtn) ataEls.apSaveBtn.disabled = true;
+  try {
+    const saved = await saveUserProfileToFirestore(
+      {
+        id: targetId,
+        personnelCode: code,
+        fullName,
+        designation,
+        dutyPost,
+        branchUnit,
+        phone,
+        ...(loginCode ? { loginCode } : {}),
+        ...(pinHash ? { pinHash } : {}),
+        role: 'admin'
+      },
+      { allowRoleOverride: true }
+    );
+
+    syncDirectoryItemToLocal({
+      id: targetId,
+      personnelCode: code,
+      fullName,
+      designation,
+      dutyPost,
+      branchUnit,
+      phone,
+      pinHash,
+      loginCode,
+      role: 'admin',
+      createdAt: existing?.createdAt || new Date().toISOString()
+    });
+
+    saveActiveUserSession({
+      usernameKey: userKey,
+      username: code,
+      displayName: fullName
+    });
+    renderAdminAuthGate();
+    renderSetEmailSection();
+    if (ataEls.apPin) ataEls.apPin.value = '';
+    if (saved) {
+      showAtaBanner('Admin profile saved to Firebase.');
+    } else {
+      showAtaBanner('Admin profile saved locally; Firebase sync will retry when online.', true);
+    }
+  } finally {
+    if (ataEls.apSaveBtn) ataEls.apSaveBtn.disabled = false;
   }
 }
 
@@ -1801,7 +2374,26 @@ async function handleMailReport({ everyone = false } = {}) {
     return;
   }
 
-  const saved = getSavedEmailsForUser(ataState.activeUser.usernameKey);
+  // Always check Firebase Firestore first so cloud email settings are used for Apps Script mailing
+  let saved = getSavedEmailsForUser(ataState.activeUser.usernameKey);
+  try {
+    const cloudEmails = await getUserEmailSettingsFromFirestore(ataState.activeUser.usernameKey);
+    if (cloudEmails && Array.isArray(cloudEmails.to) && cloudEmails.to.length > 0) {
+      saved = {
+        to: cloudEmails.to.map((e) => String(e || '').trim()).filter((e) => EMAIL_PATTERN.test(e)),
+        cc: (cloudEmails.cc || []).map((e) => String(e || '').trim()).filter((e) => EMAIL_PATTERN.test(e)),
+        bcc: (cloudEmails.bcc || []).map((e) => String(e || '').trim()).filter((e) => EMAIL_PATTERN.test(e))
+      };
+      ataState.emailDraft = {
+        to: [...saved.to],
+        cc: [...saved.cc],
+        bcc: [...saved.bcc]
+      };
+    }
+  } catch (err) {
+    console.warn('Firebase email fetch before mail send notice:', err);
+  }
+
   if (saved.to.length === 0) {
     showAtaBanner(t('ata.email.errNoTo'), true);
     switchSettingsTab('email');
@@ -1990,10 +2582,49 @@ export function initAttendanceAdminModule(portalRef) {
   ataEls.settingsBannerText = $('ata-settings-banner-text');
   ataEls.userAccountBtn = $('ata-user-account-btn');
   ataEls.userAccountLabel = $('ata-user-account-label');
+  ataEls.settingsMenuList = $('ata-settings-menu-list');
+  ataEls.menuBackBar = $('ata-menu-back-bar');
+  ataEls.menuBackBtn = $('ata-menu-back-btn');
+  ataEls.menuActiveTitle = $('ata-menu-active-title');
   ataEls.tabReports = $('ata-tab-reports');
+  ataEls.tabUsers = $('ata-tab-users');
   ataEls.tabEmail = $('ata-tab-email');
+  ataEls.tabProfile = $('ata-tab-profile');
   ataEls.panelReports = $('ata-panel-reports');
+  ataEls.panelUsers = $('ata-panel-users');
   ataEls.panelEmail = $('ata-panel-email');
+  ataEls.panelProfile = $('ata-panel-profile');
+
+  // Admin User Management elements
+  ataEls.umForm = $('ata-user-manage-form');
+  ataEls.umEditId = $('ata-um-edit-id');
+  ataEls.umCode = $('ata-um-code');
+  ataEls.umName = $('ata-um-name');
+  ataEls.umRole = $('ata-um-role');
+  ataEls.umPin = $('ata-um-pin');
+  ataEls.umPinHint = $('ata-um-pin-hint');
+  ataEls.umRank = $('ata-um-rank');
+  ataEls.umPost = $('ata-um-post');
+  ataEls.umUnit = $('ata-um-unit');
+  ataEls.umPhone = $('ata-um-phone');
+  ataEls.umSubmitBtn = $('ata-um-submit-btn');
+  ataEls.umSubmitLbl = $('ata-um-submit-lbl');
+  ataEls.umCancelBtn = $('ata-um-cancel-btn');
+  ataEls.umSearch = $('ata-um-search');
+  ataEls.umRefreshBtn = $('ata-um-refresh-btn');
+  ataEls.umList = $('ata-um-list');
+
+  // Admin Profile elements
+  ataEls.apForm = $('ata-admin-profile-form');
+  ataEls.apCode = $('ata-ap-code');
+  ataEls.apRole = $('ata-ap-role');
+  ataEls.apName = $('ata-ap-name');
+  ataEls.apRank = $('ata-ap-rank');
+  ataEls.apPost = $('ata-ap-post');
+  ataEls.apUnit = $('ata-ap-unit');
+  ataEls.apPhone = $('ata-ap-phone');
+  ataEls.apPin = $('ata-ap-pin');
+  ataEls.apSaveBtn = $('ata-ap-save-btn');
 
   // Reports panel elements
   ataEls.reportSection = $('ata-report-section');
@@ -2070,12 +2701,54 @@ export function initAttendanceAdminModule(portalRef) {
     });
   }
 
-  // Settings tab navigation
+  // Settings listed menu navigation & header quick links
   if (ataEls.tabReports) {
     ataEls.tabReports.addEventListener('click', () => switchSettingsTab('reports'));
   }
+  if (ataEls.tabUsers) {
+    ataEls.tabUsers.addEventListener('click', () => switchSettingsTab('users'));
+  }
   if (ataEls.tabEmail) {
     ataEls.tabEmail.addEventListener('click', () => switchSettingsTab('email'));
+  }
+  if (ataEls.tabProfile) {
+    ataEls.tabProfile.addEventListener('click', () => switchSettingsTab('profile'));
+  }
+  if (ataEls.menuBackBtn) {
+    ataEls.menuBackBtn.addEventListener('click', () => {
+      switchSettingsTab(null);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+  if (ataEls.reportMenuBtn) {
+    ataEls.reportMenuBtn.addEventListener('click', () => {
+      switchSettingsTab(null);
+    });
+  }
+
+  // Admin User Management & Admin Profile bindings
+  if (ataEls.umForm) {
+    ataEls.umForm.addEventListener('submit', handleUserManageSubmit);
+  }
+  if (ataEls.umCancelBtn) {
+    ataEls.umCancelBtn.addEventListener('click', () => {
+      hideAtaBanner();
+      resetUserManageForm();
+    });
+  }
+  if (ataEls.umSearch) {
+    ataEls.umSearch.addEventListener('input', () => {
+      ataState.userSearch = ataEls.umSearch.value || '';
+      renderUsersDirectoryList();
+    });
+  }
+  if (ataEls.umRefreshBtn) {
+    ataEls.umRefreshBtn.addEventListener('click', () => {
+      loadAndRenderUsersDirectory();
+    });
+  }
+  if (ataEls.apForm) {
+    ataEls.apForm.addEventListener('submit', handleAdminProfileSubmit);
   }
 
   // Account & Auth Modal events
@@ -2123,7 +2796,7 @@ export function initAttendanceAdminModule(portalRef) {
       }
 
       saveActiveUserSession(res.user);
-      syncEmailDraftFromActiveUser();
+      await syncEmailDraftFromActiveUser();
       renderAdminAuthGate();
       renderAllViews();
       showAtaBanner(t('ata.auth.msgSignedIn', { user: res.user.displayName || res.user.username }));
@@ -2151,7 +2824,7 @@ export function initAttendanceAdminModule(portalRef) {
       }
 
       saveActiveUserSession(res.user);
-      syncEmailDraftFromActiveUser();
+      await syncEmailDraftFromActiveUser();
       renderAdminAuthGate();
       renderSetEmailSection();
       renderAllViews();
@@ -2186,33 +2859,35 @@ export function initAttendanceAdminModule(portalRef) {
         username: rawUser,
         displayName,
         pinHash,
+        loginCode: pin,
+        role: 'admin',
         createdAt: new Date().toISOString()
       };
       users.push(newUser);
       saveUsersDirectory(users);
       saveActiveUserSession(newUser);
-      syncEmailDraftFromActiveUser();
+      await syncEmailDraftFromActiveUser();
       renderAdminAuthGate();
       renderSetEmailSection();
       renderAllViews();
 
-      // Sync user profile to Firestore
-      try {
-        await ensureAuth();
-        await setDoc(doc(db, 'users', usernameKey), {
+      // Persist all user profile details to Firebase Firestore (not Sheet)
+      await saveUserProfileToFirestore(
+        {
           id: usernameKey,
-          personnelCode: usernameKey,
+          personnelCode: rawUser,
           fullName: displayName,
           designation: 'Attendance Admin',
           dutyPost: 'Cumilla Branch HQ',
           branchUnit: 'Cumilla Branch',
           phone: '',
+          pinHash,
+          loginCode: pin,
           role: 'admin',
           createdAt: newUser.createdAt
-        }, { merge: true });
-      } catch (fsErr) {
-        console.log('Firestore user sync note:', fsErr);
-      }
+        },
+        { allowRoleOverride: true }
+      );
 
       if (ataEls.regDisplayName) ataEls.regDisplayName.value = '';
       if (ataEls.regUsername) ataEls.regUsername.value = '';
@@ -2380,12 +3055,14 @@ export function initAttendanceAdminModule(portalRef) {
 
   loadSharedAttendanceStore();
   loadActiveUserSession();
-  syncEmailDraftFromActiveUser();
   setReportFormat('pdf');
-  switchSettingsTab('reports');
+  switchSettingsTab(null);
   ataState.initialized = true;
   renderAdminAuthGate();
   renderAllViews();
+  syncEmailDraftFromActiveUser().then(() => {
+    renderSetEmailSection();
+  });
 
   pullSheetAttendanceData().then(() => {
     renderAllViews();

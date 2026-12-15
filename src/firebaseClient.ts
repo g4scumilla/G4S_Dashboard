@@ -3,14 +3,19 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { initializeApp } from 'firebase/app';
-import { getAuth, signInAnonymously } from 'firebase/auth';
+import { getAuth } from 'firebase/auth';
 import {
   getFirestore,
+  collection,
   doc,
   getDoc,
+  getDocs,
   getDocFromServer,
   setDoc,
-  updateDoc
+  deleteDoc,
+  query,
+  where,
+  limit
 } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
 
@@ -48,11 +53,11 @@ export function handleFirestoreError(error: unknown, operationType: OperationTyp
   const errInfo: FirestoreErrorInfo = {
     error: error instanceof Error ? error.message : String(error),
     authInfo: {
-      userId: auth.currentUser?.uid,
-      email: auth.currentUser?.email,
-      emailVerified: auth.currentUser?.emailVerified,
-      isAnonymous: auth.currentUser?.isAnonymous,
-      tenantId: auth.currentUser?.tenantId,
+      userId: auth.currentUser?.uid ?? null,
+      email: auth.currentUser?.email ?? null,
+      emailVerified: auth.currentUser?.emailVerified ?? null,
+      isAnonymous: auth.currentUser?.isAnonymous ?? null,
+      tenantId: auth.currentUser?.tenantId ?? null,
       providerInfo: auth.currentUser?.providerData?.map(provider => ({
         providerId: provider.providerId,
         email: provider.email
@@ -75,16 +80,8 @@ export async function testConnection() {
   }
 }
 
-// Ensure anonymous or authenticated session so rules pass
 export async function ensureAuth() {
-  if (auth.currentUser) return auth.currentUser;
-  try {
-    const cred = await signInAnonymously(auth);
-    return cred.user;
-  } catch (err) {
-    console.error('Auth sign-in error:', err);
-    return null;
-  }
+  return auth.currentUser || null;
 }
 
 export interface UserProfileData {
@@ -96,6 +93,7 @@ export interface UserProfileData {
   branchUnit?: string;
   phone?: string;
   loginCode?: string;
+  pinHash?: string;
   role: 'admin' | 'officer';
   emailSettings?: {
     to: string[];
@@ -117,30 +115,52 @@ export interface UserEmailSettings {
 /**
  * Persists a user profile (officer or admin) directly to Firebase Firestore.
  */
-export async function saveUserProfileToFirestore(profile: Partial<UserProfileData> & { personnelCode: string; fullName: string }) {
+export async function saveUserProfileToFirestore(
+  profile: Partial<UserProfileData> & { personnelCode: string; fullName: string },
+  options: { allowRoleOverride?: boolean } = {}
+) {
   try {
-    await ensureAuth();
     const cleanId = String(profile.id || profile.personnelCode || '').trim().replace(/[^a-zA-Z0-9_-]/g, '_');
     if (!cleanId) return null;
 
-    const path = `users/${cleanId}`;
     const nowIso = new Date().toISOString();
     const userDocRef = doc(db, 'users', cleanId);
+
+    let existingRole: 'admin' | 'officer' | null = null;
+    let existingCreatedAt = '';
+    try {
+      const existingSnap = await getDoc(userDocRef);
+      if (existingSnap.exists()) {
+        const existingData = existingSnap.data();
+        existingRole = existingData?.role === 'admin' ? 'admin' : 'officer';
+        existingCreatedAt = existingData?.createdAt || '';
+      }
+    } catch (_) {
+      // Proceed with create payload
+    }
+
+    const requestedRole = profile.role === 'admin' ? 'admin' : 'officer';
+    const finalRole = options.allowRoleOverride ? requestedRole : (existingRole || requestedRole);
 
     const payload: UserProfileData = {
       id: cleanId,
       personnelCode: String(profile.personnelCode || cleanId).trim(),
       fullName: String(profile.fullName || '').trim(),
-      role: profile.role === 'admin' ? 'admin' : 'officer',
-      createdAt: profile.createdAt || nowIso,
+      role: finalRole,
+      createdAt: existingCreatedAt || profile.createdAt || nowIso,
       updatedAt: nowIso
     };
 
-    if (profile.designation) payload.designation = String(profile.designation).trim();
-    if (profile.dutyPost) payload.dutyPost = String(profile.dutyPost).trim();
-    if (profile.branchUnit) payload.branchUnit = String(profile.branchUnit).trim();
-    if (profile.phone) payload.phone = String(profile.phone).trim();
-    if (profile.loginCode) payload.loginCode = String(profile.loginCode).trim();
+    if (profile.designation !== undefined) payload.designation = String(profile.designation || '').trim();
+    if (profile.dutyPost !== undefined) payload.dutyPost = String(profile.dutyPost || '').trim();
+    if (profile.branchUnit !== undefined) payload.branchUnit = String(profile.branchUnit || '').trim();
+    if (profile.phone !== undefined) payload.phone = String(profile.phone || '').trim();
+    if (profile.loginCode !== undefined && String(profile.loginCode).trim() !== '') {
+      payload.loginCode = String(profile.loginCode).trim();
+    }
+    if (profile.pinHash !== undefined && String(profile.pinHash).trim() !== '') {
+      payload.pinHash = String(profile.pinHash).trim();
+    }
     if (profile.emailSettings) payload.emailSettings = profile.emailSettings;
 
     await setDoc(userDocRef, payload, { merge: true });
@@ -152,11 +172,10 @@ export async function saveUserProfileToFirestore(profile: Partial<UserProfileDat
 }
 
 /**
- * Fetches a user profile from Firebase Firestore.
+ * Fetches a single user profile from Firebase Firestore by Clock Number / user ID.
  */
 export async function getUserProfileFromFirestore(userId: string): Promise<UserProfileData | null> {
   try {
-    await ensureAuth();
     const cleanId = String(userId || '').trim().replace(/[^a-zA-Z0-9_-]/g, '_');
     if (!cleanId) return null;
 
@@ -172,11 +191,56 @@ export async function getUserProfileFromFirestore(userId: string): Promise<UserP
 }
 
 /**
+ * Lists all users (officers and admins) from Firebase Firestore for Admin User Management.
+ */
+export async function listUsersFromFirestore(): Promise<UserProfileData[]> {
+  try {
+    const q = query(
+      collection(db, 'users'),
+      where('role', 'in', ['admin', 'officer']),
+      limit(100)
+    );
+    const snap = await getDocs(q);
+    const results: UserProfileData[] = [];
+    snap.forEach((docSnap) => {
+      const data = docSnap.data() as UserProfileData;
+      if (data && data.id) {
+        results.push(data);
+      }
+    });
+    return results;
+  } catch (err) {
+    console.warn('Failed to list users from Firestore:', err);
+    return [];
+  }
+}
+
+/**
+ * Removes a user profile (and its settings doc) from Firebase Firestore.
+ */
+export async function deleteUserFromFirestore(userId: string): Promise<boolean> {
+  try {
+    const cleanId = String(userId || '').trim().replace(/[^a-zA-Z0-9_-]/g, '_');
+    if (!cleanId || cleanId === 'admin') return false;
+
+    try {
+      await deleteDoc(doc(db, 'users', cleanId, 'settings', 'email'));
+    } catch (_) {
+      // Settings doc may not exist
+    }
+    await deleteDoc(doc(db, 'users', cleanId));
+    return true;
+  } catch (err) {
+    console.warn('Failed to delete user from Firestore:', err);
+    return false;
+  }
+}
+
+/**
  * Persists user mail settings (To, CC, BCC) directly to Firebase Firestore.
  */
 export async function saveUserEmailSettingsToFirestore(userId: string, emailSettings: UserEmailSettings) {
   try {
-    await ensureAuth();
     const cleanId = String(userId || '').trim().replace(/[^a-zA-Z0-9_-]/g, '_');
     if (!cleanId) return false;
 
@@ -186,17 +250,24 @@ export async function saveUserEmailSettingsToFirestore(userId: string, emailSett
     const cleanBcc = (emailSettings.bcc || []).map(s => String(s).trim()).filter(Boolean).slice(0, 30);
 
     const userDocRef = doc(db, 'users', cleanId);
+    const existingSnap = await getDoc(userDocRef);
+    const existingData = existingSnap.exists() ? existingSnap.data() : null;
+
     await setDoc(userDocRef, {
+      id: cleanId,
+      personnelCode: existingData?.personnelCode || cleanId,
+      fullName: existingData?.fullName || (cleanId === 'admin' ? 'System Administrator' : cleanId),
+      role: existingData?.role || (cleanId === 'admin' ? 'admin' : 'officer'),
       emailSettings: {
         to: cleanTo,
         cc: cleanCc,
         bcc: cleanBcc,
         updatedAt: nowIso
       },
+      createdAt: existingData?.createdAt || nowIso,
       updatedAt: nowIso
     }, { merge: true });
 
-    // Also persist to settings subcollection
     const settingsDocRef = doc(db, 'users', cleanId, 'settings', 'email');
     await setDoc(settingsDocRef, {
       id: 'email',
@@ -219,11 +290,9 @@ export async function saveUserEmailSettingsToFirestore(userId: string, emailSett
  */
 export async function getUserEmailSettingsFromFirestore(userId: string): Promise<UserEmailSettings | null> {
   try {
-    await ensureAuth();
     const cleanId = String(userId || '').trim().replace(/[^a-zA-Z0-9_-]/g, '_');
     if (!cleanId) return null;
 
-    // First check user document
     const userSnap = await getDoc(doc(db, 'users', cleanId));
     if (userSnap.exists()) {
       const data = userSnap.data();
@@ -237,7 +306,6 @@ export async function getUserEmailSettingsFromFirestore(userId: string): Promise
       }
     }
 
-    // Fallback to settings subcollection
     const settingSnap = await getDoc(doc(db, 'users', cleanId, 'settings', 'email'));
     if (settingSnap.exists()) {
       const data = settingSnap.data();
@@ -257,8 +325,11 @@ export async function getUserEmailSettingsFromFirestore(userId: string): Promise
 
 export async function seedAdminUserInFirestore() {
   try {
-    await ensureAuth();
     const adminRef = doc(db, 'users', 'admin');
+    const existingSnap = await getDoc(adminRef);
+    if (existingSnap.exists()) {
+      return;
+    }
     await setDoc(adminRef, {
       id: 'admin',
       personnelCode: 'admin',
@@ -271,7 +342,7 @@ export async function seedAdminUserInFirestore() {
       role: 'admin',
       createdAt: '2026-01-01T00:00:00.000Z',
       updatedAt: new Date().toISOString()
-    }, { merge: true });
+    });
     console.log('Admin user seeded in Firestore successfully.');
   } catch (err) {
     console.log('Firestore admin seed note:', err);

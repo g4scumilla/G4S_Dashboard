@@ -34,7 +34,7 @@ service cloud.firestore {
 
     function isValidUser(data) {
       return data.keys().hasAll(['id', 'personnelCode', 'fullName', 'role']) &&
-             data.keys().hasOnly(['id', 'personnelCode', 'fullName', 'designation', 'dutyPost', 'branchUnit', 'phone', 'loginCode', 'role', 'emailSettings', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['id', 'personnelCode', 'fullName', 'designation', 'dutyPost', 'branchUnit', 'phone', 'loginCode', 'pinHash', 'role', 'emailSettings', 'createdAt', 'updatedAt']) &&
              data.id is string && data.id.size() <= 100 &&
              data.personnelCode is string && data.personnelCode.size() <= 50 &&
              data.fullName is string && data.fullName.size() <= 150 &&
@@ -44,6 +44,7 @@ service cloud.firestore {
              (!data.keys().hasAny(['branchUnit']) || (data.branchUnit is string && data.branchUnit.size() <= 100)) &&
              (!data.keys().hasAny(['phone']) || (data.phone is string && data.phone.size() <= 50)) &&
              (!data.keys().hasAny(['loginCode']) || (data.loginCode is string && data.loginCode.size() <= 50)) &&
+             (!data.keys().hasAny(['pinHash']) || (data.pinHash is string && data.pinHash.size() <= 128)) &&
              (!data.keys().hasAny(['createdAt']) || (data.createdAt is string && data.createdAt.size() <= 50)) &&
              (!data.keys().hasAny(['updatedAt']) || (data.updatedAt is string && data.updatedAt.size() <= 50)) &&
              (!data.keys().hasAny(['emailSettings']) || isValidEmailSettings(data.emailSettings));
@@ -77,15 +78,17 @@ service cloud.firestore {
     }
 
     match /users/{userId} {
-      allow read: if isSignedIn();
-      allow create: if isSignedIn() && isValidId(userId) && isValidUser(incoming());
-      allow update: if isSignedIn() && isValidId(userId) && isValidUser(incoming()) && incoming().id == existing().id;
-      allow delete: if isSignedIn();
+      allow get: if isValidId(userId);
+      allow list: if resource.data.role in ['admin', 'officer'];
+      allow create: if isValidId(userId) && isValidUser(incoming()) && incoming().id == userId;
+      allow update: if isValidId(userId) && isValidUser(incoming()) && incoming().id == existing().id;
+      allow delete: if isValidId(userId) && userId != 'admin';
 
       match /settings/{settingId} {
-        allow read: if isSignedIn() && isValidId(userId);
-        allow create, update: if isSignedIn() && isValidId(userId) && isValidId(settingId) && isValidUserSettings(incoming()) && incoming().userId == userId;
-        allow delete: if isSignedIn() && isValidId(userId);
+        allow get: if isValidId(userId) && isValidId(settingId);
+        allow list: if false;
+        allow create, update: if isValidId(userId) && isValidId(settingId) && isValidUserSettings(incoming()) && incoming().userId == userId;
+        allow delete: if isValidId(userId) && isValidId(settingId);
       }
     }
 

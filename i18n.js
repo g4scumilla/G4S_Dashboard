@@ -163,7 +163,7 @@ const EN = {
   'ata.msg.docExported': 'Word document exported as {file}.',
 
   'ata.settings.pageTitle': 'Settings & Reports',
-  'ata.settings.pageSub': 'Cumilla Branch · Monthly Reports, Formats & Set Email',
+  'ata.settings.pageSub': 'Cumilla Branch · Reports, Users, Set Email & Profile',
   'ata.settings.backBtn': 'Back to Dashboard',
   'ata.settings.tabReports': 'Reports',
   'ata.settings.tabEmail': 'Set Email',
@@ -904,7 +904,7 @@ const BN = {
   'ata.msg.docExported': '{file} হিসেবে Word ডকুমেন্ট সংরক্ষণ করা হয়েছে।',
 
   'ata.settings.pageTitle': 'সেটিংস ও রিপোর্ট',
-  'ata.settings.pageSub': 'কুমিল্লা ব্রাঞ্চ · মাসিক রিপোর্ট, ফরম্যাট ও সংরক্ষিত ইমেইল',
+  'ata.settings.pageSub': 'কুমিল্লা ব্রাঞ্চ · রিপোর্ট, ইউজার, ইমেইল সেট ও প্রোফাইল',
   'ata.settings.backBtn': 'ড্যাশবোর্ডে ফিরুন',
   'ata.settings.tabReports': 'রিপোর্ট',
   'ata.settings.tabEmail': 'ইমেইল সেট করুন',

@@ -5,9 +5,15 @@
  * Runs locally without Firebase and preserves Google Sheets Apps Script hooks for later linking.
  */
 import { t, getCurrentLang } from './i18n.js';
+import {
+  saveUserProfileToFirestore,
+  getUserProfileFromFirestore
+} from './src/firebaseClient.ts';
 
 const STORAGE_ATT_DATA_KEY = 'g4s_cumilla_patrol_user_v2';
 const STORAGE_ATT_URL_KEY = 'g4s_att_apps_script_url';
+const STORAGE_ATT_ACTIVE_USER_KEY = 'g4s_att_active_user_v1';
+const STORAGE_ATA_USERS_KEY = 'g4s_ata_admin_users_v1';
 
 // Optional: paste your deployed AttendanceCode.gs Web App /exec URL later
 const ATTENDANCE_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxebExuIxwfkvyPvApRu_7En77fxXieSHxuz63aX-Um8bT_e67jLYPeXxQho5BZadI0Sg/exec';
@@ -27,6 +33,8 @@ const SHIFT_MAX_DURATION_MS = 24 * 60 * 60 * 1000;
 const attState = {
   initialized: false,
   editProfileOpen: false,
+  profileMenuOpen: false,
+  activeUser: null,
   isBusy: false,
   isDemoSeed: false,
   userClearedDemo: false,
@@ -141,6 +149,244 @@ function computeDutyMinutes(rec) {
 
 function sanitizeKey(raw) {
   return String(raw || '').trim().replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 60) || `REC_${Date.now()}`;
+}
+
+function normalizeUserKey(raw) {
+  return String(raw || '').trim().toLowerCase().replace(/[^a-z0-9._@-]/g, '');
+}
+
+async function hashPasscode(usernameKey, passcode) {
+  const payload = `g4s_ata:${usernameKey}:${String(passcode || '')}`;
+  if (window.crypto && window.crypto.subtle && typeof TextEncoder === 'function') {
+    try {
+      const buf = new TextEncoder().encode(payload);
+      const digest = await window.crypto.subtle.digest('SHA-256', buf);
+      return Array.from(new Uint8Array(digest))
+        .map((b) => b.toString(16).padStart(2, '0'))
+        .join('');
+    } catch (_) {
+      // Fallback below
+    }
+  }
+  let h = 2166136261;
+  for (let i = 0; i < payload.length; i += 1) {
+    h ^= payload.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return `fnv_${(h >>> 0).toString(16)}`;
+}
+
+function isOfficerLoggedIn() {
+  return Boolean(attState.activeUser && attState.activeUser.personnelCode);
+}
+
+function saveActiveOfficerSession(user) {
+  attState.activeUser = user
+    ? {
+        userId: String(user.userId || user.id || sanitizeKey(user.personnelCode)),
+        personnelCode: String(user.personnelCode || '').trim(),
+        fullName: String(user.fullName || user.displayName || user.personnelCode || '').trim(),
+        role: user.role === 'admin' ? 'admin' : 'officer'
+      }
+    : null;
+  try {
+    if (attState.activeUser) {
+      localStorage.setItem(STORAGE_ATT_ACTIVE_USER_KEY, JSON.stringify(attState.activeUser));
+    } else {
+      localStorage.removeItem(STORAGE_ATT_ACTIVE_USER_KEY);
+    }
+  } catch (_) {
+    // Ignore storage errors
+  }
+}
+
+function loadActiveOfficerSession() {
+  try {
+    const raw = localStorage.getItem(STORAGE_ATT_ACTIVE_USER_KEY);
+    const parsed = raw ? JSON.parse(raw) : null;
+    if (parsed && parsed.personnelCode) {
+      attState.activeUser = {
+        userId: String(parsed.userId || sanitizeKey(parsed.personnelCode)),
+        personnelCode: String(parsed.personnelCode).trim(),
+        fullName: String(parsed.fullName || parsed.personnelCode).trim(),
+        role: parsed.role === 'admin' ? 'admin' : 'officer'
+      };
+      return;
+    }
+  } catch (_) {
+    // Ignore parse errors
+  }
+  attState.activeUser = null;
+}
+
+function loadLocalUsersDirectory() {
+  try {
+    const raw = localStorage.getItem(STORAGE_ATA_USERS_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (_) {
+    return [];
+  }
+}
+
+function upsertLocalUserDirectoryEntry(profile, extra = {}) {
+  try {
+    const users = loadLocalUsersDirectory();
+    const uKey = normalizeUserKey(profile.personnelCode);
+    if (!uKey) return;
+    const idx = users.findIndex((u) => u && normalizeUserKey(u.usernameKey || u.username) === uKey);
+    const prev = idx >= 0 ? users[idx] : {};
+    const next = {
+      ...prev,
+      usernameKey: uKey,
+      username: profile.personnelCode,
+      displayName: profile.fullName || prev.displayName || profile.personnelCode,
+      designation: profile.designation || prev.designation || 'Patrol Officer',
+      dutyPost: profile.dutyPost || prev.dutyPost || 'Alpha - 1',
+      branchUnit: profile.branchUnit || prev.branchUnit || 'Cumilla Branch',
+      phone: profile.phone ?? prev.phone ?? '',
+      role: profile.role || prev.role || 'officer',
+      ...extra
+    };
+    if (idx >= 0) {
+      users[idx] = next;
+    } else {
+      users.push(next);
+    }
+    localStorage.setItem(STORAGE_ATA_USERS_KEY, JSON.stringify(users));
+  } catch (_) {
+    // Ignore storage errors
+  }
+}
+
+async function authenticateOfficerUser(rawClock, rawPin) {
+  const cleanClock = String(rawClock || '').trim();
+  const userKey = normalizeUserKey(cleanClock);
+  const cleanPin = String(rawPin || '').trim();
+
+  if (!userKey || !cleanPin) {
+    return { ok: false, message: 'Please enter both Clock Number and numeric PIN.' };
+  }
+
+  let matchedUser = null;
+  try {
+    matchedUser = await getUserProfileFromFirestore(cleanClock);
+    if (!matchedUser && userKey !== cleanClock) {
+      matchedUser = await getUserProfileFromFirestore(userKey);
+    }
+  } catch (_) {
+    matchedUser = null;
+  }
+
+  if (matchedUser && matchedUser.personnelCode) {
+    const expectedHash = await hashPasscode(normalizeUserKey(matchedUser.personnelCode), cleanPin);
+    const isAdminDefault =
+      normalizeUserKey(matchedUser.personnelCode) === 'admin' &&
+      cleanPin === 'admin' &&
+      !matchedUser.pinHash &&
+      (!matchedUser.loginCode || matchedUser.loginCode === 'admin');
+    const isMatch =
+      isAdminDefault ||
+      (matchedUser.pinHash && matchedUser.pinHash === expectedHash) ||
+      (matchedUser.loginCode && String(matchedUser.loginCode).trim() === cleanPin);
+
+    if (!isMatch) {
+      return { ok: false, message: 'Invalid Clock Number or PIN.' };
+    }
+    return { ok: true, user: matchedUser };
+  }
+
+  // Fallback to local directory if offline or user was created locally
+  const localUsers = loadLocalUsersDirectory();
+  const localMatch = localUsers.find(
+    (u) => u && (normalizeUserKey(u.usernameKey) === userKey || normalizeUserKey(u.username) === userKey)
+  );
+  if (localMatch) {
+    const expectedHash = await hashPasscode(userKey, cleanPin);
+    const isMatch =
+      (userKey === 'admin' && cleanPin === 'admin' && (!localMatch.loginCode || localMatch.loginCode === 'admin')) ||
+      (localMatch.pinHash && localMatch.pinHash === expectedHash) ||
+      (localMatch.loginCode && String(localMatch.loginCode).trim() === cleanPin) ||
+      (localMatch.pin && String(localMatch.pin).trim() === cleanPin);
+
+    if (!isMatch) {
+      return { ok: false, message: 'Invalid Clock Number or PIN.' };
+    }
+    return {
+      ok: true,
+      user: {
+        id: sanitizeKey(localMatch.username || cleanClock),
+        personnelCode: localMatch.username || cleanClock,
+        fullName: localMatch.displayName || localMatch.username || cleanClock,
+        designation: localMatch.designation || (localMatch.role === 'admin' ? 'Attendance Admin' : 'Patrol Officer'),
+        dutyPost: localMatch.dutyPost || 'Alpha - 1',
+        branchUnit: localMatch.branchUnit || 'Cumilla Branch',
+        phone: localMatch.phone || '',
+        role: localMatch.role === 'admin' ? 'admin' : 'officer'
+      }
+    };
+  }
+
+  return {
+    ok: false,
+    message: 'User not found. Please ask Attendance Admin to add your Clock Number and PIN.'
+  };
+}
+
+function applyAuthenticatedUserToState(userObj) {
+  if (!userObj) return;
+  const code = String(userObj.personnelCode || '').trim();
+  const prev = attState.profile || {};
+  const isSameUser = prev.personnelCode && normalizeUserKey(prev.personnelCode) === normalizeUserKey(code);
+
+  attState.profile = {
+    id: String(userObj.id || sanitizeKey(code)),
+    personnelCode: code,
+    fullName: String(userObj.fullName || (isSameUser ? prev.fullName : '') || code).trim(),
+    designation: String(userObj.designation || (isSameUser ? prev.designation : '') || (userObj.role === 'admin' ? 'Attendance Admin' : 'Patrol Officer')).trim(),
+    dutyPost: String(userObj.dutyPost || (isSameUser ? prev.dutyPost : '') || 'Alpha - 1').trim(),
+    branchUnit: String(userObj.branchUnit || (isSameUser ? prev.branchUnit : '') || 'Cumilla Branch').trim(),
+    phone: String(userObj.phone ?? (isSameUser ? prev.phone : '') ?? '').trim()
+  };
+
+  saveActiveOfficerSession({
+    userId: attState.profile.id,
+    personnelCode: attState.profile.personnelCode,
+    fullName: attState.profile.fullName,
+    role: userObj.role === 'admin' ? 'admin' : 'officer'
+  });
+  saveLocalStore();
+}
+
+function renderUserAuthGate() {
+  const loggedIn = isOfficerLoggedIn();
+  if (attEls.userGate) {
+    attEls.userGate.classList.toggle('hidden', loggedIn);
+  }
+  if (attEls.authContent) {
+    attEls.authContent.classList.toggle('hidden', !loggedIn);
+  }
+  if (attEls.headerActions) {
+    attEls.headerActions.classList.toggle('hidden', !loggedIn);
+  }
+  if (!loggedIn) {
+    attState.profileMenuOpen = false;
+    attState.editProfileOpen = false;
+    if (attEls.profileMenuPanel) {
+      attEls.profileMenuPanel.classList.add('hidden');
+    }
+  }
+}
+
+function signOutOfficer() {
+  saveActiveOfficerSession(null);
+  attState.profileMenuOpen = false;
+  attState.editProfileOpen = false;
+  attState.profile = { ...DEFAULT_USER_PROFILE };
+  if (attEls.gatePin) attEls.gatePin.value = '';
+  if (attEls.profPin) attEls.profPin.value = '';
+  renderAllViews();
+  showAttBanner('Signed out of Officer Attendance.');
 }
 
 function isValidScriptUrl(url) {
@@ -621,16 +867,16 @@ function renderProfileHeader() {
       : t('att.user.headerSub');
   }
   if (attEls.userNameDisplay) {
-    attEls.userNameDisplay.textContent = p.fullName || DEFAULT_USER_PROFILE.fullName;
+    attEls.userNameDisplay.textContent = p.fullName || '--';
   }
   if (attEls.userClDisplay) {
-    attEls.userClDisplay.textContent = p.personnelCode || DEFAULT_USER_PROFILE.personnelCode;
+    attEls.userClDisplay.textContent = p.personnelCode || '--';
   }
   if (attEls.userZoneDisplay) {
-    attEls.userZoneDisplay.textContent = p.dutyPost || DEFAULT_USER_PROFILE.dutyPost;
+    attEls.userZoneDisplay.textContent = p.dutyPost || '--';
   }
   if (attEls.userRankDisplay) {
-    attEls.userRankDisplay.textContent = p.designation || DEFAULT_USER_PROFILE.designation;
+    attEls.userRankDisplay.textContent = p.designation || '--';
   }
   if (attEls.userBranchDisplay) {
     attEls.userBranchDisplay.textContent = p.branchUnit || DEFAULT_USER_PROFILE.branchUnit;
@@ -646,8 +892,16 @@ function renderProfileHeader() {
       .join(' · ');
   }
 
+  const isProfileOpen = Boolean(attState.profileMenuOpen || attState.editProfileOpen);
+  if (attEls.profileMenuPanel) {
+    attEls.profileMenuPanel.classList.toggle('hidden', !isProfileOpen);
+  }
+  if (attEls.profileMenuBtn) {
+    attEls.profileMenuBtn.setAttribute('aria-expanded', isProfileOpen ? 'true' : 'false');
+    attEls.profileMenuBtn.classList.toggle('is-active', isProfileOpen);
+  }
   if (attEls.userEditPanel) {
-    attEls.userEditPanel.classList.toggle('hidden', !attState.editProfileOpen);
+    attEls.userEditPanel.classList.toggle('hidden', !isProfileOpen);
   }
 }
 
@@ -659,6 +913,7 @@ function populateProfileForm() {
   if (attEls.profPost) attEls.profPost.value = p.dutyPost || '';
   if (attEls.profUnit) attEls.profUnit.value = p.branchUnit || '';
   if (attEls.profPhone) attEls.profPhone.value = p.phone || '';
+  if (attEls.profPin) attEls.profPin.value = '';
 }
 
 function renderDutyActionPanel() {
@@ -908,6 +1163,7 @@ function renderReportAndPdfSheet() {
 
 function renderAllViews() {
   if (!attState.initialized) return;
+  renderUserAuthGate();
   renderProfileHeader();
   renderDutyActionPanel();
   renderReportAndPdfSheet();
@@ -1181,6 +1437,13 @@ function handleDutyActionSubmit(event) {
   if (attState.isBusy) return;
   hideAttBanner();
 
+  if (!isOfficerLoggedIn()) {
+    showAttBanner('Please log in with your Clock Number and numeric PIN first.', true);
+    renderUserAuthGate();
+    if (attEls.gateClock) attEls.gateClock.focus();
+    return;
+  }
+
   autoCloseExpiredShifts({ silent: false });
 
   const openShift = getOpenActiveShift();
@@ -1190,10 +1453,11 @@ function handleDutyActionSubmit(event) {
 
   if (!p.personnelCode || !p.fullName || p.personnelCode.trim().length < 2 || p.fullName.trim().length < 2) {
     showAttBanner(t('att.err.profileFields'), true);
+    attState.profileMenuOpen = true;
     attState.editProfileOpen = true;
     renderProfileHeader();
     populateProfileForm();
-    if (attEls.profCode) attEls.profCode.focus();
+    if (attEls.profName) attEls.profName.focus();
     return;
   }
 
@@ -1385,19 +1649,32 @@ async function executeDutySubmission(pending) {
   }
 }
 
-function handleProfileSave(event) {
+async function handleProfileSave(event) {
   event.preventDefault();
   hideAttBanner();
 
-  const code = (attEls.profCode?.value || '').trim();
+  if (!isOfficerLoggedIn()) {
+    showAttBanner('Please log in first.', true);
+    renderUserAuthGate();
+    return;
+  }
+
+  const code = (attEls.profCode?.value || attState.profile.personnelCode || '').trim();
   const fullName = (attEls.profName?.value || '').trim();
   const designation = (attEls.profRank?.value || '').trim() || 'Patrol Officer';
   const dutyPost = (attEls.profPost?.value || '').trim();
   const branchUnit = (attEls.profUnit?.value || '').trim() || 'Cumilla Branch';
   const phone = (attEls.profPhone?.value || '').trim();
+  const newPin = (attEls.profPin?.value || '').trim();
 
   if (code.length < 2 || fullName.length < 2 || dutyPost.length < 2) {
     showAttBanner(t('att.err.profileFields'), true);
+    return;
+  }
+
+  if (newPin && newPin.length < 4) {
+    showAttBanner('New PIN must be at least 4 characters/digits.', true);
+    if (attEls.profPin) attEls.profPin.focus();
     return;
   }
 
@@ -1424,9 +1701,42 @@ function handleProfileSave(event) {
       : rec
   );
 
+  saveActiveOfficerSession({
+    userId: attState.profile.id,
+    personnelCode: code,
+    fullName,
+    role: attState.activeUser?.role || 'officer'
+  });
+
+  attState.profileMenuOpen = false;
   attState.editProfileOpen = false;
   saveLocalStore();
-  showAttBanner(t('att.msg.profileSaved'));
+
+  const pinHash = newPin ? await hashPasscode(normalizeUserKey(code), newPin) : '';
+  upsertLocalUserDirectoryEntry(
+    { ...attState.profile, role: attState.activeUser?.role || 'officer' },
+    newPin ? { loginCode: newPin, pinHash } : {}
+  );
+
+  // Save all user profile details directly to Firebase Firestore (not Sheet)
+  const savedCloud = await saveUserProfileToFirestore({
+    id: attState.profile.id,
+    personnelCode: code,
+    fullName,
+    designation,
+    dutyPost,
+    branchUnit,
+    phone,
+    ...(newPin ? { loginCode: newPin, pinHash } : {}),
+    role: attState.activeUser?.role || 'officer'
+  });
+
+  if (attEls.profPin) attEls.profPin.value = '';
+  if (!savedCloud) {
+    showAttBanner('Profile updated locally; cloud sync will retry when online.', true);
+  } else {
+    showAttBanner(t('att.msg.profileSaved'));
+  }
   renderAllViews();
 }
 
@@ -1646,6 +1956,17 @@ export function initAttendanceModule(portalRef) {
   attEls.bannerActionBtn = document.getElementById('att-banner-action-btn');
   attEls.headerMeta = document.getElementById('att-header-meta');
 
+  attEls.userGate = document.getElementById('att-user-gate');
+  attEls.authContent = document.getElementById('att-authenticated-content');
+  attEls.headerActions = document.getElementById('att-header-actions');
+  attEls.profileMenuBtn = document.getElementById('att-profile-menu-btn');
+  attEls.userSignoutBtn = document.getElementById('att-user-signout-btn');
+  attEls.gateLoginForm = document.getElementById('att-gate-login-form');
+  attEls.gateClock = document.getElementById('att-gate-clock');
+  attEls.gatePin = document.getElementById('att-gate-pin');
+  attEls.gateSubmitBtn = document.getElementById('att-gate-submit-btn');
+  attEls.profileMenuPanel = document.getElementById('att-profile-menu-panel');
+
   attEls.userNameDisplay = document.getElementById('att-user-name-display');
   attEls.userClDisplay = document.getElementById('att-user-cl-display');
   attEls.userZoneDisplay = document.getElementById('att-user-zone-display');
@@ -1662,6 +1983,7 @@ export function initAttendanceModule(portalRef) {
   attEls.profPost = document.getElementById('att-prof-post');
   attEls.profUnit = document.getElementById('att-prof-unit');
   attEls.profPhone = document.getElementById('att-prof-phone');
+  attEls.profPin = document.getElementById('att-prof-pin');
   attEls.loadDemoBtn = document.getElementById('att-load-demo-btn');
   attEls.clearLocalBtn = document.getElementById('att-clear-local-btn');
 
@@ -1726,6 +2048,65 @@ export function initAttendanceModule(portalRef) {
   }
 
   loadLocalStore();
+  loadActiveOfficerSession();
+
+  if (isOfficerLoggedIn()) {
+    getUserProfileFromFirestore(attState.activeUser.personnelCode)
+      .then((cloudProf) => {
+        if (cloudProf && cloudProf.personnelCode) {
+          applyAuthenticatedUserToState(cloudProf);
+          if (attState.profileMenuOpen) populateProfileForm();
+          renderAllViews();
+        }
+      })
+      .catch(() => {});
+  } else {
+    attState.profile = { ...DEFAULT_USER_PROFILE };
+  }
+
+  if (attEls.gateLoginForm) {
+    attEls.gateLoginForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      hideAttBanner();
+      const clockVal = String(attEls.gateClock?.value || '').trim();
+      const pinVal = String(attEls.gatePin?.value || '').trim();
+      if (attEls.gateSubmitBtn) attEls.gateSubmitBtn.disabled = true;
+      try {
+        const res = await authenticateOfficerUser(clockVal, pinVal);
+        if (!res.ok) {
+          showAttBanner(res.message, true);
+          return;
+        }
+        applyAuthenticatedUserToState(res.user);
+        if (attEls.gatePin) attEls.gatePin.value = '';
+        attState.profileMenuOpen = false;
+        attState.editProfileOpen = false;
+        populateProfileForm();
+        renderAllViews();
+        showAttBanner(`Signed in as ${attState.profile.fullName} (CL# ${attState.profile.personnelCode}).`);
+      } finally {
+        if (attEls.gateSubmitBtn) attEls.gateSubmitBtn.disabled = false;
+      }
+    });
+  }
+
+  if (attEls.profileMenuBtn) {
+    attEls.profileMenuBtn.addEventListener('click', () => {
+      if (!isOfficerLoggedIn()) return;
+      attState.profileMenuOpen = !attState.profileMenuOpen;
+      attState.editProfileOpen = attState.profileMenuOpen;
+      if (attState.profileMenuOpen) {
+        populateProfileForm();
+      }
+      renderProfileHeader();
+    });
+  }
+
+  if (attEls.userSignoutBtn) {
+    attEls.userSignoutBtn.addEventListener('click', () => {
+      signOutOfficer();
+    });
+  }
 
   if (attEls.reportsToggleBtn && attEls.reportSection) {
     attEls.reportsToggleBtn.addEventListener('click', () => {
@@ -1738,13 +2119,15 @@ export function initAttendanceModule(portalRef) {
 
   if (attEls.userEditBtn) {
     attEls.userEditBtn.addEventListener('click', () => {
-      attState.editProfileOpen = !attState.editProfileOpen;
-      if (attState.editProfileOpen) populateProfileForm();
+      attState.profileMenuOpen = !attState.profileMenuOpen;
+      attState.editProfileOpen = attState.profileMenuOpen;
+      if (attState.profileMenuOpen) populateProfileForm();
       renderProfileHeader();
     });
   }
   if (attEls.userCancelBtn) {
     attEls.userCancelBtn.addEventListener('click', () => {
+      attState.profileMenuOpen = false;
       attState.editProfileOpen = false;
       renderProfileHeader();
     });

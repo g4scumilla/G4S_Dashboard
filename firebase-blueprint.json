@@ -13,6 +13,7 @@
         "branchUnit": { "type": "string", "maxLength": 100 },
         "phone": { "type": "string", "maxLength": 50 },
         "loginCode": { "type": "string", "maxLength": 50 },
+        "pinHash": { "type": "string", "maxLength": 128 },
         "role": { "type": "string", "enum": ["admin", "officer"] },
         "emailSettings": {
           "type": "object",
