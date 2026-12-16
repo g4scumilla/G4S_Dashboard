@@ -29,6 +29,7 @@ import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.DownloadListener
 import android.webkit.GeolocationPermissions
+import android.webkit.PermissionRequest
 import android.webkit.URLUtil
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -63,6 +64,7 @@ class MainActivity : AppCompatActivity() {
     private var pendingContactSlot: String? = null
     private var pendingGeoOrigin: String? = null
     private var pendingGeoCallback: GeolocationPermissions.Callback? = null
+    private var pendingWebPermissionRequest: PermissionRequest? = null
     private var pendingNativeLocationRequest: Boolean = false
     private val mainHandler = Handler(Looper.getMainLooper())
     private var activeLocationCleanup: (() -> Unit)? = null
@@ -105,6 +107,22 @@ class MainActivity : AppCompatActivity() {
 
     private val cameraPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            val webReq = pendingWebPermissionRequest
+            pendingWebPermissionRequest = null
+            if (webReq != null) {
+                if (granted) {
+                    val videoRes = webReq.resources.filter { it == PermissionRequest.RESOURCE_VIDEO_CAPTURE }
+                    if (videoRes.isNotEmpty()) {
+                        webReq.grant(videoRes.toTypedArray())
+                    } else {
+                        webReq.deny()
+                    }
+                } else {
+                    webReq.deny()
+                }
+                return@registerForActivityResult
+            }
+
             val params = pendingFileParams
             pendingFileParams = null
             if (granted) {
@@ -228,6 +246,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        pendingWebPermissionRequest?.deny()
+        pendingWebPermissionRequest = null
         activeLocationCleanup?.invoke()
         activeLocationCleanup = null
         super.onDestroy()
@@ -361,6 +381,34 @@ class MainActivity : AppCompatActivity() {
                             Manifest.permission.ACCESS_COARSE_LOCATION
                         )
                     )
+                }
+            }
+
+            override fun onPermissionRequest(request: PermissionRequest?) {
+                if (request == null) return
+                val wantsVideo = request.resources.contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE)
+                if (!wantsVideo) {
+                    request.deny()
+                    return
+                }
+                runOnUiThread {
+                    val hasCameraPerm = ContextCompat.checkSelfPermission(
+                        this@MainActivity,
+                        Manifest.permission.CAMERA
+                    ) == PackageManager.PERMISSION_GRANTED
+                    if (hasCameraPerm) {
+                        request.grant(arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE))
+                    } else {
+                        pendingWebPermissionRequest?.deny()
+                        pendingWebPermissionRequest = request
+                        cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                    }
+                }
+            }
+
+            override fun onPermissionRequestCanceled(request: PermissionRequest?) {
+                if (request != null && pendingWebPermissionRequest === request) {
+                    pendingWebPermissionRequest = null
                 }
             }
         }
