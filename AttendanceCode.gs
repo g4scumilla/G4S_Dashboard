@@ -165,7 +165,8 @@ function cleanupSheetDataAndTabs() {
   return summary;
 }
 
-function getOrCreateSheets_() {
+function getOrCreateSheets_(options) {
+  const opts = options || {};
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   if (!ss) {
     throw new Error('No bound Google Spreadsheet found. Open Apps Script from inside your Google Sheet (Extensions -> Apps Script).');
@@ -174,11 +175,16 @@ function getOrCreateSheets_() {
   const attendance = ensureTab_(ss, ATT_CONFIG.SHEETS.ATTENDANCE, ATT_CONFIG.ATTENDANCE_HEADERS);
   ensureAttendancePhotoHeaders_(attendance);
 
-  const mailLogs = ensureTab_(ss, ATT_CONFIG.SHEETS.MAIL_LOGS, ATT_CONFIG.MAIL_LOG_HEADERS);
+  let mailLogs = ss.getSheetByName(ATT_CONFIG.SHEETS.MAIL_LOGS);
+  if (opts.requireMailLogs) {
+    mailLogs = ensureTab_(ss, ATT_CONFIG.SHEETS.MAIL_LOGS, ATT_CONFIG.MAIL_LOG_HEADERS);
+  }
 
   removeUnnecessaryTabs_(ss, false);
   trimExtraColumns_(attendance, ATT_CONFIG.ATTENDANCE_HEADERS.length);
-  trimExtraColumns_(mailLogs, ATT_CONFIG.MAIL_LOG_HEADERS.length);
+  if (mailLogs) {
+    trimExtraColumns_(mailLogs, ATT_CONFIG.MAIL_LOG_HEADERS.length);
+  }
 
   return { ss, attendance, mailLogs };
 }
@@ -186,7 +192,7 @@ function getOrCreateSheets_() {
 function cleanupSpreadsheet_(ss, options) {
   const opts = options || {};
   const attendance = ensureTab_(ss, ATT_CONFIG.SHEETS.ATTENDANCE, ATT_CONFIG.ATTENDANCE_HEADERS);
-  const mailLogs = ensureTab_(ss, ATT_CONFIG.SHEETS.MAIL_LOGS, ATT_CONFIG.MAIL_LOG_HEADERS);
+  const mailLogs = ss.getSheetByName(ATT_CONFIG.SHEETS.MAIL_LOGS);
 
   // Normalize canonical header rows
   attendance.getRange(1, 1, 1, ATT_CONFIG.ATTENDANCE_HEADERS.length)
@@ -194,16 +200,18 @@ function cleanupSpreadsheet_(ss, options) {
     .setFontWeight('bold');
   attendance.setFrozenRows(1);
 
-  mailLogs.getRange(1, 1, 1, ATT_CONFIG.MAIL_LOG_HEADERS.length)
-    .setValues([ATT_CONFIG.MAIL_LOG_HEADERS])
-    .setFontWeight('bold');
-  mailLogs.setFrozenRows(1);
+  if (mailLogs) {
+    mailLogs.getRange(1, 1, 1, ATT_CONFIG.MAIL_LOG_HEADERS.length)
+      .setValues([ATT_CONFIG.MAIL_LOG_HEADERS])
+      .setFontWeight('bold');
+    mailLogs.setFrozenRows(1);
+  }
 
   const removedTabs = removeUnnecessaryTabs_(ss, Boolean(opts.deleteAllOtherTabs));
   const trimmedAttCols = opts.trimColumns !== false
     ? trimExtraColumns_(attendance, ATT_CONFIG.ATTENDANCE_HEADERS.length)
     : 0;
-  const trimmedMailCols = opts.trimColumns !== false
+  const trimmedMailCols = (mailLogs && opts.trimColumns !== false)
     ? trimExtraColumns_(mailLogs, ATT_CONFIG.MAIL_LOG_HEADERS.length)
     : 0;
 
@@ -211,11 +219,15 @@ function cleanupSpreadsheet_(ss, options) {
   let removedMailRows = 0;
   if (opts.cleanRows !== false) {
     removedAttRows = cleanSheetRows_(attendance, { dropDemo: true, updatedAtColIdx: 13 });
-    removedMailRows = cleanSheetRows_(mailLogs, { dropDemo: false, updatedAtColIdx: 1 });
+    if (mailLogs) {
+      removedMailRows = cleanSheetRows_(mailLogs, { dropDemo: false, updatedAtColIdx: 1 });
+    }
   }
 
   formatSheetBeautifully_(attendance, 'attendance');
-  formatSheetBeautifully_(mailLogs, 'mailLogs');
+  if (mailLogs) {
+    formatSheetBeautifully_(mailLogs, 'mailLogs');
+  }
 
   SpreadsheetApp.flush();
   return {
@@ -280,7 +292,8 @@ function cleanSheetRows_(sheet, opts) {
   for (let i = 0; i < values.length; i++) {
     const rowNum = i + 2;
     const id = String(values[i][0] || '').trim();
-    if (!id || (dropDemo && /^DEMO_/i.test(id))) {
+    const rowCode = values[i].length > 2 ? String(values[i][2] || '').trim() : '';
+    if (!id || (dropDemo && (/^DEMO_/i.test(id) || /^ATT__/i.test(id) || !rowCode))) {
       rowsToDelete.push(rowNum);
       continue;
     }
@@ -809,14 +822,14 @@ function handleUpsertRecord_(payload) {
     const rec = (payload && payload.record && typeof payload.record === 'object') ? payload.record : payload;
     const id = cleanStr_(rec.id || rec.attendanceId, 80);
     const code = cleanStr_(rec.personnelCode, 32);
-    if (!id || !code) {
-      return { ok: false, code: 'INVALID_INPUT', message: 'Record ID and Personnel Code are required.' };
+    const dateKey = cleanStr_(rec.dateKey, 16);
+    if (!id || !code || !dateKey || /^DEMO_/i.test(id) || /^ATT__/i.test(id) || rec.isDemo === true) {
+      return { ok: false, code: 'INVALID_INPUT', message: 'Valid Record ID, Personnel Code, and Date Key are required.' };
     }
 
     const personnelId = cleanStr_(rec.personnelId, 64) || sanitizeKey_(code);
     const name = cleanStr_(rec.personnelName, 100);
     const post = cleanStr_(rec.dutyPost, 100);
-    const dateKey = cleanStr_(rec.dateKey, 16);
     const monthKey = cleanStr_(rec.monthKey || dateKey.slice(0, 7), 12);
     const status = cleanStr_(rec.status, 24) || 'CHECKED_IN';
     const checkInTime = cleanStr_(rec.checkInTime, 30);
@@ -872,7 +885,7 @@ function handleSendAttendanceReportEmail_(payload) {
   const lock = LockService.getScriptLock();
   lock.waitLock(15000);
   try {
-    const tabs = getOrCreateSheets_();
+    const tabs = getOrCreateSheets_({ requireMailLogs: true });
     const toList = normalizeEmailList_(payload.toList, payload.to);
     const ccList = normalizeEmailList_(payload.ccList, payload.cc);
     const bccList = normalizeEmailList_(payload.bccList, payload.bcc);
@@ -988,7 +1001,7 @@ function handleLogMail_(payload) {
   const lock = LockService.getScriptLock();
   lock.waitLock(15000);
   try {
-    const tabs = getOrCreateSheets_();
+    const tabs = getOrCreateSheets_({ requireMailLogs: true });
     const now = new Date();
     const sentAtLabel = Utilities.formatDate(now, ATT_CONFIG.TIMEZONE, 'yyyy-MM-dd hh:mm a');
     const logId = cleanStr_(payload.id, 80) || ('MAIL_' + now.getTime());

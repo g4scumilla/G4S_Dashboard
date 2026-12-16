@@ -473,7 +473,8 @@ function buildDemoSeedData() {
     const checkOutMs = outTime ? makeDayMs(y, m, dayNum, outHour, outMin) : null;
     const isAutoMissingOut = status === 'CHECKED_IN' && !outTime;
     records.push({
-      id: `ATT_${profile.personnelCode}_${dKey.replace(/-/g, '')}`,
+      id: `DEMO_${profile.personnelCode || 'SAMPLE'}_${dKey.replace(/-/g, '')}`,
+      isDemo: true,
       personnelId: profile.id,
       personnelCode: profile.personnelCode,
       personnelName: profile.fullName,
@@ -519,7 +520,8 @@ function buildDemoSeedData() {
   const effectiveStart = startSameDay ? demoStartDate : new Date(y, m, todayDay, 0, 5, 0, 0);
   const todayStr = todayKey();
   records.push({
-    id: `ATT_${profile.personnelCode}_${todayStr.replace(/-/g, '')}`,
+    id: `DEMO_${profile.personnelCode || 'SAMPLE'}_${todayStr.replace(/-/g, '')}`,
+    isDemo: true,
     personnelId: profile.id,
     personnelCode: profile.personnelCode,
     personnelName: profile.fullName,
@@ -775,20 +777,43 @@ async function syncAttendanceFromSheet({ silent = true } = {}) {
     if (!Array.isArray(rawList)) return false;
 
     const sheetIds = new Set(rawList.map((r) => String(r?.id || '')).filter(Boolean));
-    const localUnsynced = (attState.attendance || [])
-      .filter((r) => r && r.id && !r.id.startsWith('DEMO_') && !sheetIds.has(String(r.id)))
+    // Only push explicitly queued offline records (pendingSync: true).
+    // Never resurrect historical/deleted/demo records from localStorage back to the sheet.
+    const pendingLocal = (attState.attendance || [])
+      .filter((r) => (
+        r &&
+        r.id &&
+        r.pendingSync === true &&
+        !r.isDemo &&
+        !String(r.id).startsWith('DEMO_') &&
+        !String(r.id).startsWith('ATT__') &&
+        Boolean(String(r.personnelCode || '').trim()) &&
+        !sheetIds.has(String(r.id))
+      ))
       .slice(0, 10);
 
-    const merged = mergeAttendanceRecords(rawList, attState.attendance);
+    const merged = mergeAttendanceRecords(rawList, pendingLocal);
     attState.attendance = merged;
     attState.isDemoSeed = false;
     saveLocalStore();
     autoCloseExpiredShifts({ silent: true });
     renderAllViews();
 
-    if (localUnsynced.length) {
-      localUnsynced.forEach((rec) => {
-        attState.portalRef.callAppsScript(url, { action: 'upsertRecord', record: rec }).catch(() => {});
+    if (pendingLocal.length) {
+      pendingLocal.forEach((rec) => {
+        const cleanRec = { ...rec };
+        delete cleanRec.pendingSync;
+        attState.portalRef
+          .callAppsScript(url, { action: 'upsertRecord', record: cleanRec })
+          .then((res) => {
+            if (res && res.ok) {
+              attState.attendance = attState.attendance.map((item) =>
+                item.id === rec.id ? { ...item, pendingSync: false } : item
+              );
+              saveLocalStore();
+            }
+          })
+          .catch(() => {});
       });
     }
 
@@ -2052,6 +2077,7 @@ async function executeDutySubmission(pending) {
         checkOutLng: loc.lng,
         checkOutPhotoUrl: finalOutPhotoUrl || openShift.checkOutPhotoUrl || '',
         checkOutNote: note || openShift.checkOutNote,
+        pendingSync: !url,
         updatedAt: nowIso
       };
 
@@ -2176,6 +2202,7 @@ async function executeDutySubmission(pending) {
     }
 
     attState.isDemoSeed = false;
+    record.pendingSync = !url;
     attState.attendance.push(record);
     saveLocalStore();
 

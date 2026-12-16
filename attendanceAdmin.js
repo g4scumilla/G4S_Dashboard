@@ -239,9 +239,13 @@ function loadSharedAttendanceStore() {
   }
 
   if (parsed && typeof parsed === 'object') {
+    const rawAtt = !parsed.isDemoSeed && Array.isArray(parsed.attendance) ? parsed.attendance : [];
     ataState.store = {
       profile: parsed.profile && typeof parsed.profile === 'object' ? parsed.profile : null,
-      attendance: Array.isArray(parsed.attendance) ? parsed.attendance.map(normalizeRecord).filter(Boolean) : []
+      attendance: rawAtt
+        .filter((r) => r && !r.isDemo && !String(r.id || '').startsWith('DEMO_') && !String(r.id || '').startsWith('ATT__'))
+        .map(normalizeRecord)
+        .filter(Boolean)
     };
   } else {
     ataState.store = {
