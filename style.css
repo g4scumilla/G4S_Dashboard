@@ -11976,6 +11976,68 @@ html.dark #ata-recent-logs-section .ata-table tbody td {
   cursor: zoom-out;
 }
 
+/* Officer Attendance Report 2nd-line photo sub-row */
+.att-photo-subrow td {
+  padding: 5px 8px 7px !important;
+  background: rgba(15, 23, 42, 0.025);
+  border-top: none !important;
+}
+
+html.dark .att-photo-subrow td {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.att-photo-subrow-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.att-photo-subrow-item {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.att-photo-subrow-item .ata-photo-thumb-btn {
+  margin-left: 0;
+  border-radius: 7px;
+  border: 1.5px solid rgba(148, 163, 184, 0.55);
+  background: #0f172a;
+}
+
+.att-photo-subrow-item .att-photo-thumb {
+  width: 48px;
+  height: 48px;
+  object-fit: cover;
+  display: block;
+}
+
+.att-subrow-tag {
+  position: absolute;
+  left: 3px;
+  bottom: 3px;
+  padding: 0 3px;
+  border-radius: 3px;
+  font-size: 7px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: 0.02em;
+  color: rgba(255, 255, 255, 0.92);
+  background: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(2px);
+  pointer-events: none;
+}
+
+.att-subrow-tag.is-in {
+  background: rgba(22, 163, 74, 0.48);
+}
+
+.att-subrow-tag.is-out {
+  background: rgba(220, 38, 38, 0.48);
+}
+
 
 
 

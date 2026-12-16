@@ -1200,38 +1200,63 @@ function renderReportAndPdfSheet() {
         row.isEmpty
       );
 
-      const tdPic = document.createElement('td');
-      tdPic.className = 'att-pic-col';
-      if (!row.isEmpty) {
-        const pair = document.createElement('div');
-        pair.className = 'att-pic-pair';
-        const inBtn = buildOfficerPhotoThumbBtn(
-          row.raw && row.raw.checkInPhotoUrl,
-          'Check-In Photo',
-          `${row.dateText || ''} ${row.inTimeText || ''}`.trim()
-        );
-        const outBtn = buildOfficerPhotoThumbBtn(
-          row.raw && row.raw.checkOutPhotoUrl,
-          'Check-Out Photo',
-          `${row.dateText || ''} ${row.outTimeText || ''}`.trim()
-        );
-        if (inBtn) pair.appendChild(inBtn);
-        if (outBtn) pair.appendChild(outBtn);
-        if (pair.childNodes.length > 0) {
-          tdPic.appendChild(pair);
-        } else {
-          tdPic.textContent = '--';
-        }
-      }
-
       const tdRem = document.createElement('td');
       if (!row.isEmpty) {
         tdRem.className = `att-remark-${row.remarkKind}`;
       }
       tdRem.textContent = row.remarkText;
 
-      tr.append(tdSl, tdDate, tdIn, tdOut, tdDur, tdInLoc, tdOutLoc, tdPic, tdRem);
+      tr.append(tdSl, tdDate, tdIn, tdOut, tdDur, tdInLoc, tdOutLoc, tdRem);
       attEls.screenTableBody.appendChild(tr);
+
+      const inPhotoUrl = !row.isEmpty && row.raw && row.raw.checkInPhotoUrl;
+      const outPhotoUrl = !row.isEmpty && row.raw && row.raw.checkOutPhotoUrl;
+      if (inPhotoUrl || outPhotoUrl) {
+        const subTr = document.createElement('tr');
+        subTr.className = 'att-photo-subrow';
+        const subTd = document.createElement('td');
+        subTd.colSpan = 8;
+        const wrap = document.createElement('div');
+        wrap.className = 'att-photo-subrow-wrap';
+
+        if (inPhotoUrl) {
+          const item = document.createElement('div');
+          item.className = 'att-photo-subrow-item';
+          const btn = buildOfficerPhotoThumbBtn(
+            inPhotoUrl,
+            'Check-In Photo',
+            `${row.dateText || ''} ${row.inTimeText || ''}`.trim()
+          );
+          if (btn) {
+            const tag = document.createElement('span');
+            tag.className = 'att-subrow-tag is-in';
+            tag.textContent = 'IN';
+            item.append(btn, tag);
+            wrap.appendChild(item);
+          }
+        }
+
+        if (outPhotoUrl) {
+          const item = document.createElement('div');
+          item.className = 'att-photo-subrow-item';
+          const btn = buildOfficerPhotoThumbBtn(
+            outPhotoUrl,
+            'Check-Out Photo',
+            `${row.dateText || ''} ${row.outTimeText || ''}`.trim()
+          );
+          if (btn) {
+            const tag = document.createElement('span');
+            tag.className = 'att-subrow-tag is-out';
+            tag.textContent = 'OUT';
+            item.append(btn, tag);
+            wrap.appendChild(item);
+          }
+        }
+
+        subTd.appendChild(wrap);
+        subTr.appendChild(subTd);
+        attEls.screenTableBody.appendChild(subTr);
+      }
     });
   }
 
