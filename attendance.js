@@ -1955,7 +1955,14 @@ async function executeDutySubmission(pending) {
       );
       renderAllViews();
     } catch (err) {
-      showAttBanner(err.message || 'Could not stop duty.', true);
+      const msg = String((err && err.message) || 'Could not stop duty.');
+      const synced = await syncAttendanceFromSheet({ silent: true });
+      if (synced && !getOpenActiveShift()) {
+        if (attEls.dutyNoteInput) attEls.dutyNoteInput.value = '';
+        showAttBanner('Your previous duty is no longer active. You can start a new duty now.', false);
+      } else {
+        showAttBanner(msg, true);
+      }
     } finally {
       setBusy(false);
       renderDutyActionPanel();
@@ -2051,8 +2058,8 @@ async function executeDutySubmission(pending) {
     renderAllViews();
   } catch (err) {
     const msg = String((err && err.message) || 'Could not start duty.');
-    if (/already active|open duty shift/i.test(msg)) {
-      await syncAttendanceFromSheet({ silent: true });
+    const synced = await syncAttendanceFromSheet({ silent: true });
+    if (synced && getOpenActiveShift()) {
       showAttBanner('An active duty was found and loaded. You can stop it now.', true);
     } else {
       showAttBanner(msg, true);
