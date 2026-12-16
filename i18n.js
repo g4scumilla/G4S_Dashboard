@@ -103,8 +103,8 @@ const EN = {
 
   'ata.onduty.title': 'Active Duties',
   'ata.onduty.metaLine': '{count} active · {source}',
-  'ata.onduty.sourceSheet': 'Pulled from Sheet',
-  'ata.onduty.sourceLocal': 'Synced with live duty logs',
+  'ata.onduty.sourceSheet': 'Up to date',
+  'ata.onduty.sourceLocal': 'Live duty records',
   'ata.onduty.empty': 'No personnel are currently on active duty.',
   'ata.onduty.since': 'Since',
   'ata.onduty.elapsed': 'Elapsed',
@@ -137,7 +137,7 @@ const EN = {
   'ata.report.empty': 'No attendance records match the selected filters.',
 
   'ata.mail.title': 'Mail Attendance Report',
-  'ata.mail.hint': 'Sends via Apps Script when linked, or prepares an email draft locally.',
+  'ata.mail.hint': 'Sends reports directly to your saved recipient list, or opens an email draft.',
   'ata.mail.placeholder': 'Enter recipient email',
   'ata.mail.sendFiltered': 'Mail Filtered',
   'ata.mail.sendAll': "Mail Everyone's Report",
@@ -158,7 +158,7 @@ const EN = {
   'ata.err.invalidEmail': 'Please enter a valid email address.',
   'ata.err.mailFailed': 'Could not send the attendance report email.',
   'ata.msg.mailSent': 'Attendance report sent to {email}.',
-  'ata.msg.mailDraftPrepared': 'Email draft prepared for {email}. Direct automated sending activates once Apps Script is linked.',
+  'ata.msg.mailDraftPrepared': 'Email draft prepared for {email}.',
   'ata.msg.csvExported': 'CSV exported as {file}.',
   'ata.msg.docExported': 'Word document exported as {file}.',
 
@@ -225,7 +225,7 @@ const EN = {
   'ata.email.msgSaved': 'Saved {to} To, {cc} CC, and {bcc} BCC email(s) for {user}.',
   'ata.email.msgCleared': 'Cleared saved email lists for {user}.',
   'ata.msg.mailSentMulti': 'Attendance report ({format}) sent to {count} recipient(s).',
-  'ata.msg.mailDraftMulti': 'Email draft prepared for To: {to} (CC: {cc} · BCC: {bcc}). Direct automated sending activates once Apps Script is linked.',
+  'ata.msg.mailDraftMulti': 'Email draft prepared for To: {to} (CC: {cc} · BCC: {bcc}).',
 
   'att.welcome.title': 'Welcome to G4S Cumilla Branch!',
   'att.welcome.sub': 'Patrol Attendance & Duty Operations',
@@ -844,8 +844,8 @@ const BN = {
 
   'ata.onduty.title': 'সক্রিয় ডিউটি',
   'ata.onduty.metaLine': '{count} জন ডিউটিতে · {source}',
-  'ata.onduty.sourceSheet': 'গুগল শিট থেকে সিঙ্ককৃত',
-  'ata.onduty.sourceLocal': 'লাইভ ডিউটি লগের সাথে সিঙ্ককৃত',
+  'ata.onduty.sourceSheet': 'আপডেটকৃত',
+  'ata.onduty.sourceLocal': 'লাইভ ডিউটি রেকর্ড',
   'ata.onduty.empty': 'বর্তমানে কোনো কর্মী চলমান ডিউটিতে নেই।',
   'ata.onduty.since': 'শুরু',
   'ata.onduty.elapsed': 'অতিবাহিত',
@@ -878,7 +878,7 @@ const BN = {
   'ata.report.empty': 'নির্বাচিত ফিল্টারে কোনো হাজিরা রেকর্ড পাওয়া যায়নি।',
 
   'ata.mail.title': 'হাজিরা রিপোর্ট ইমেইল করুন',
-  'ata.mail.hint': 'Apps Script যুক্ত হলে সরাসরি পাঠানো যাবে, নতুবা লোকাল ইমেইল ড্রাফট খুলবে।',
+  'ata.mail.hint': 'সংরক্ষিত প্রাপক তালিকায় সরাসরি রিপোর্ট পাঠানো হবে, অথবা ইমেইল ড্রাফট খুলবে।',
   'ata.mail.placeholder': 'প্রাপকের ইমেইল লিখুন',
   'ata.mail.sendFiltered': 'ফিল্টারকৃত ইমেইল',
   'ata.mail.sendAll': 'সবার রিপোর্ট ইমেইল করুন',
@@ -899,7 +899,7 @@ const BN = {
   'ata.err.invalidEmail': 'দয়া করে একটি সঠিক ইমেইল ঠিকানা লিখুন।',
   'ata.err.mailFailed': 'হাজিরা রিপোর্ট ইমেইল পাঠানো যায়নি।',
   'ata.msg.mailSent': '{email} ঠিকানায় হাজিরা রিপোর্ট পাঠানো হয়েছে।',
-  'ata.msg.mailDraftPrepared': '{email} এর জন্য ইমেইল ড্রাফট প্রস্তুত হয়েছে। Apps Script যুক্ত হলে সরাসরি পাঠানো যাবে।',
+  'ata.msg.mailDraftPrepared': '{email} এর জন্য ইমেইল ড্রাফট প্রস্তুত হয়েছে।',
   'ata.msg.csvExported': '{file} হিসেবে সিএসভি সংরক্ষণ করা হয়েছে।',
   'ata.msg.docExported': '{file} হিসেবে Word ডকুমেন্ট সংরক্ষণ করা হয়েছে।',
 
@@ -966,7 +966,7 @@ const BN = {
   'ata.email.msgSaved': '{user} এর জন্য {to}টি To, {cc}টি CC এবং {bcc}টি BCC ইমেইল সংরক্ষিত হয়েছে।',
   'ata.email.msgCleared': '{user} এর সংরক্ষিত ইমেইল তালিকা মুছে ফেলা হয়েছে।',
   'ata.msg.mailSentMulti': 'হাজিরা রিপোর্ট ({format}) {count} জন প্রাপকের কাছে পাঠানো হয়েছে।',
-  'ata.msg.mailDraftMulti': 'To: {to} (CC: {cc} · BCC: {bcc}) এর জন্য ইমেইল ড্রাফট প্রস্তুত হয়েছে। Apps Script যুক্ত হলে সরাসরি পাঠানো যাবে।',
+  'ata.msg.mailDraftMulti': 'To: {to} (CC: {cc} · BCC: {bcc}) এর জন্য ইমেইল ড্রাফট প্রস্তুত হয়েছে।',
 
   'att.welcome.title': 'জি৪এস কুমিল্লা ব্রাঞ্চে আপনাকে স্বাগতম!',
   'att.welcome.sub': 'টহল হাজিরা ও ডিউটি কার্যক্রম',

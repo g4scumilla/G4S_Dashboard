@@ -268,8 +268,12 @@ function getAllRecords() {
     }
   };
 
-  (ataState.store.attendance || []).forEach(addRec);
-  (ataState.sheetRecords || []).forEach(addRec);
+  if (ataState.lastPullSource === 'sheet') {
+    (ataState.sheetRecords || []).forEach(addRec);
+  } else {
+    (ataState.store.attendance || []).forEach(addRec);
+    (ataState.sheetRecords || []).forEach(addRec);
+  }
 
   return Array.from(byId.values()).sort((a, b) => {
     const dCmp = String(b.dateKey || '').localeCompare(String(a.dateKey || ''));
@@ -1720,21 +1724,36 @@ async function pullSheetAttendanceData() {
   try {
     let resp = null;
     try {
-      resp = await ataState.portalRef.callAppsScript(url, { action: 'adminList' });
+      resp = await ataState.portalRef.callAppsScript(url, { action: 'sync' });
     } catch (_) {
       resp = null;
     }
-    if (!resp || resp.ok === false || (!Array.isArray(resp.records) && !Array.isArray(resp.attendance) && !Array.isArray(resp.rows))) {
-      resp = await ataState.portalRef.callAppsScript(url, { action: 'list' });
+    if (!resp || resp.ok === false || (!Array.isArray(resp.attendance) && !Array.isArray(resp.records) && !Array.isArray(resp.rows))) {
+      try {
+        resp = await ataState.portalRef.callAppsScript(url, { action: 'adminList' });
+      } catch (_) {
+        resp = null;
+      }
     }
-    const rawList = (resp && (resp.records || resp.attendance || resp.rows || resp.data)) || [];
-    if (Array.isArray(rawList)) {
-      ataState.sheetRecords = rawList.map(normalizeRecord).filter(Boolean);
+    const rawList = resp && (resp.attendance || resp.records || resp.rows || resp.data);
+    if (resp && resp.ok !== false && Array.isArray(rawList)) {
+      const normalized = rawList.map(normalizeRecord).filter(Boolean);
+      ataState.sheetRecords = normalized;
+      ataState.store.attendance = normalized;
+      try {
+        const rawStore = localStorage.getItem(STORAGE_ATT_STORE_KEY);
+        const parsedStore = rawStore ? JSON.parse(rawStore) : {};
+        parsedStore.attendance = normalized;
+        parsedStore.isDemoSeed = false;
+        localStorage.setItem(STORAGE_ATT_STORE_KEY, JSON.stringify(parsedStore));
+      } catch (_) {
+        // Ignore storage errors
+      }
       ataState.lastPullSource = 'sheet';
       ataState.lastPullAt = new Date();
     }
   } catch (_) {
-    // Keep local data silently if Sheet pull fails temporarily
+    // Keep local data silently if fetch fails temporarily
   } finally {
     ataState.isPulling = false;
   }
@@ -1965,13 +1984,13 @@ function openAdminPhotoViewer(url, title = 'Attendance Photo', subtitle = 'View-
   const img = document.getElementById('att-photo-viewer-img');
   const titleEl = document.getElementById('att-photo-viewer-title');
   const subEl = document.getElementById('att-photo-viewer-sub');
-  const driveLink = document.getElementById('att-photo-viewer-drive-link');
+  const fsBtn = document.getElementById('att-photo-viewer-fullscreen-btn');
   if (!modal || !img || !url) return;
   if (titleEl) titleEl.textContent = title;
   if (subEl) subEl.textContent = subtitle;
-  img.src = getDriveImageUrl(url, 1200);
-  if (driveLink) driveLink.href = url;
-  modal.classList.remove('hidden');
+  img.src = getDriveImageUrl(url, 1600);
+  modal.classList.remove('is-fullscreen', 'hidden');
+  if (fsBtn) fsBtn.textContent = 'Full Screen';
 }
 
 function buildPhotoLinkNode(url, label = 'Photo', title = 'Attendance Photo', subtitle = 'View-only') {
@@ -2039,28 +2058,7 @@ function renderOnDutyList() {
   activeItems.forEach((item) => {
     const rec = item.record;
     const row = document.createElement('div');
-    row.className = 'ata-onduty-row';
-
-    const left = document.createElement('div');
-    left.className = 'ata-onduty-person';
-
-    const nameRow = document.createElement('div');
-    nameRow.className = 'ata-inline-icon-row';
-    const liveDot = document.createElement('span');
-    liveDot.className = 'ata-live-dot';
-    liveDot.setAttribute('aria-hidden', 'true');
-    const nameEl = document.createElement('strong');
-    nameEl.className = 'ata-onduty-name';
-    nameEl.textContent = rec.personnelName || 'Officer';
-    nameRow.append(liveDot, nameEl);
-
-    const metaEl = document.createElement('span');
-    metaEl.className = 'ata-onduty-sub ata-mono';
-    const parts = [];
-    if (rec.personnelCode) parts.push(`#${rec.personnelCode}`);
-    if (rec.checkInTime) parts.push(rec.checkInTime);
-    if (rec.dateKey) parts.push(formatDisplayDate(rec.dateKey));
-    metaEl.textContent = parts.join(' · ');
+    row.className = 'ata-onduty-row ata-onduty-card';
 
     const inPhotoBtn = buildPhotoLinkNode(
       rec.checkInPhotoUrl,
@@ -2069,45 +2067,27 @@ function renderOnDutyList() {
       `${formatDisplayDate(rec.dateKey)} ${rec.checkInTime || ''}`.trim()
     );
     if (inPhotoBtn) {
-      left.classList.add('has-photo');
-      const personText = document.createElement('div');
-      personText.className = 'ata-onduty-person-text';
-      personText.append(nameRow, metaEl);
-      left.replaceChildren(inPhotoBtn, personText);
-    } else {
-      left.append(nameRow, metaEl);
+      row.classList.add('has-photo');
+      inPhotoBtn.classList.add('ata-onduty-avatar');
+      row.appendChild(inPhotoBtn);
     }
 
-    const zoneCol = document.createElement('div');
-    zoneCol.className = 'ata-onduty-zone-col';
-    const zoneVal = document.createElement('span');
-    zoneVal.className = 'ata-onduty-zone ata-inline-icon-row';
-    zoneVal.innerHTML =
-      '<svg class="ata-mini-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>';
-    const zoneText = document.createElement('strong');
-    zoneText.className = 'ata-trunc';
-    zoneText.textContent = rec.dutyPost || '--';
-    zoneVal.appendChild(zoneText);
+    const body = document.createElement('div');
+    body.className = 'ata-onduty-body';
 
-    const inLocRow = document.createElement('div');
-    inLocRow.className = 'ata-onduty-loc';
-    const inLocLbl = document.createElement('span');
-    inLocLbl.className = 'ata-loc-lbl';
-    inLocLbl.textContent = 'In:';
-    inLocRow.append(
-      inLocLbl,
-      buildLocationNode(
-        rec.checkInLat,
-        rec.checkInLng,
-        'In Location',
-        rec.checkInLocationName || rec.checkInAddress || rec.dutyPost
-      )
-    );
+    const topRow = document.createElement('div');
+    topRow.className = 'ata-onduty-top';
 
-    zoneCol.append(zoneVal, inLocRow);
+    const nameRow = document.createElement('div');
+    nameRow.className = 'ata-onduty-title-wrap';
+    const liveDot = document.createElement('span');
+    liveDot.className = 'ata-live-dot';
+    liveDot.setAttribute('aria-hidden', 'true');
+    const nameEl = document.createElement('strong');
+    nameEl.className = 'ata-onduty-name';
+    nameEl.textContent = rec.personnelName || 'Officer';
+    nameRow.append(liveDot, nameEl);
 
-    const elapsedCol = document.createElement('div');
-    elapsedCol.className = 'ata-onduty-elapsed-col';
     const elapsedVal = document.createElement('span');
     elapsedVal.className = 'ata-onduty-elapsed ata-mono ata-inline-icon-row';
     elapsedVal.innerHTML =
@@ -2116,9 +2096,66 @@ function renderOnDutyList() {
     const elapsedText = document.createElement('strong');
     elapsedText.textContent = formatDurationMinutes(elapsedMins);
     elapsedVal.appendChild(elapsedText);
-    elapsedCol.appendChild(elapsedVal);
 
-    row.append(left, zoneCol, elapsedCol);
+    topRow.append(nameRow);
+
+    const codeNorm = String(rec.personnelCode || '').trim().toLowerCase();
+    const idNorm = String(rec.personnelId || '').trim().toLowerCase();
+    const knownUsers =
+      Array.isArray(ataState.usersDirectory) && ataState.usersDirectory.length > 0
+        ? ataState.usersDirectory
+        : loadUsersDirectory();
+    const dirUser = knownUsers.find((u) => {
+      const uCode = String(u.personnelCode || '').trim().toLowerCase();
+      const uId = String(u.id || '').trim().toLowerCase();
+      return (codeNorm && uCode === codeNorm) || (idNorm && uId === idNorm);
+    }) || null;
+    const rankValue = String(rec.designation || dirUser?.designation || '').trim();
+    const rawCode = String(rec.personnelCode || '').trim();
+    const clValue = rawCode ? (rawCode.toUpperCase().startsWith('CL') ? rawCode.toUpperCase() : `CL${rawCode}`) : '';
+    const zoneValue = String(rec.dutyPost || dirUser?.dutyPost || '--').trim();
+
+    const metaEl = document.createElement('div');
+    metaEl.className = 'ata-onduty-sub ata-mono';
+    const metaParts = [];
+    if (rankValue) metaParts.push(rankValue);
+    if (clValue) metaParts.push(clValue);
+    if (zoneValue) metaParts.push(zoneValue);
+    metaEl.textContent = metaParts.join(' | ');
+
+    const detailsRow = document.createElement('div');
+    detailsRow.className = 'ata-onduty-details';
+
+    const inTimeWrap = document.createElement('div');
+    inTimeWrap.className = 'ata-onduty-in-meta ata-mono';
+    const inLbl = document.createElement('span');
+    inLbl.className = 'ata-loc-lbl';
+    inLbl.textContent = 'IN:';
+    const inVal = document.createElement('span');
+    const inParts = [];
+    if (rec.checkInTime) inParts.push(rec.checkInTime);
+    if (rec.dateKey) inParts.push(formatDisplayDate(rec.dateKey));
+    inVal.textContent = inParts.join(', ') || '--';
+    inTimeWrap.append(inLbl, inVal);
+
+    const inLocWrap = document.createElement('div');
+    inLocWrap.className = 'ata-onduty-loc';
+    inLocWrap.appendChild(
+      buildLocationNode(
+        rec.checkInLat,
+        rec.checkInLng,
+        'In Location',
+        rec.checkInLocationName || rec.checkInAddress || rec.dutyPost
+      )
+    );
+
+    const durationWrap = document.createElement('div');
+    durationWrap.className = 'ata-onduty-duration-row';
+    durationWrap.appendChild(elapsedVal);
+
+    detailsRow.append(inTimeWrap, inLocWrap, durationWrap);
+    body.append(topRow, metaEl, detailsRow);
+    row.appendChild(body);
     ataEls.onDutyList.appendChild(row);
   });
 }
@@ -3465,6 +3502,9 @@ export async function refreshAttendanceAdminData() {
   if (!ataState.initialized) return;
   loadSharedAttendanceStore();
   renderAllViews();
+  loadAndRenderUsersDirectory()
+    .then(() => renderOnDutyList())
+    .catch(() => {});
   await pullSheetAttendanceData();
   renderAllViews();
 }

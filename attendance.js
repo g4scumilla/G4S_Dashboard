@@ -688,18 +688,19 @@ async function syncAttendanceFromSheet({ silent = true } = {}) {
   isSyncingOfficerSheet = true;
   try {
     const resp = await attState.portalRef.callAppsScript(url, { action: 'sync' });
-    const rawList = (resp && (resp.attendance || resp.records || resp.rows || resp.data)) || null;
-    if (!Array.isArray(rawList)) return false;
+    const rawList = resp && (resp.attendance || resp.records || resp.rows || resp.data);
+    if (!resp || resp.ok === false || !Array.isArray(rawList)) return false;
 
-    const mergedById = new Map();
+    const prevById = new Map();
     attState.attendance.forEach((rec) => {
-      if (rec && rec.id) mergedById.set(String(rec.id), rec);
+      if (rec && rec.id) prevById.set(String(rec.id), rec);
     });
 
+    const freshRecords = [];
     rawList.forEach((row) => {
       if (!row || !row.id) return;
       const id = String(row.id);
-      const prev = mergedById.get(id) || {};
+      const prev = prevById.get(id) || {};
       const parsedInMs =
         typeof row.checkInMs === 'number' && !Number.isNaN(row.checkInMs)
           ? row.checkInMs
@@ -713,21 +714,21 @@ async function syncAttendanceFromSheet({ silent = true } = {}) {
             ? Date.parse(row.updatedAt)
             : prev.checkOutMs ?? null;
 
-      mergedById.set(id, {
+      freshRecords.push({
         ...prev,
         ...row,
         id,
         personnelCode: String(row.personnelCode ?? prev.personnelCode ?? '').trim(),
         personnelName: String(row.personnelName ?? prev.personnelName ?? '').trim().toUpperCase(),
-        status: String(row.status || prev.status || (row.checkOutTime ? 'CHECKED_OUT' : 'CHECKED_IN')),
+        status: String(row.status || (row.checkOutTime ? 'CHECKED_OUT' : 'CHECKED_IN')),
         checkInMs: parsedInMs && !Number.isNaN(parsedInMs) ? parsedInMs : null,
         checkOutMs: parsedOutMs && !Number.isNaN(parsedOutMs) ? parsedOutMs : null,
-        checkInPhotoUrl: String(row.checkInPhotoUrl || prev.checkInPhotoUrl || ''),
-        checkOutPhotoUrl: String(row.checkOutPhotoUrl || prev.checkOutPhotoUrl || '')
+        checkInPhotoUrl: String(row.checkInPhotoUrl || ''),
+        checkOutPhotoUrl: String(row.checkOutPhotoUrl || '')
       });
     });
 
-    attState.attendance = Array.from(mergedById.values());
+    attState.attendance = freshRecords;
     attState.isDemoSeed = false;
     saveLocalStore();
     autoCloseExpiredShifts({ silent: true });
@@ -735,7 +736,7 @@ async function syncAttendanceFromSheet({ silent = true } = {}) {
     return true;
   } catch (_) {
     if (!silent) {
-      showAttBanner('Could not refresh attendance history from server.', true);
+      showAttBanner('Could not refresh attendance history right now.', true);
     }
     return false;
   } finally {
@@ -1640,19 +1641,30 @@ export function openAttendancePhotoViewer(url, title = 'Attendance Photo', subti
   const img = document.getElementById('att-photo-viewer-img');
   const titleEl = document.getElementById('att-photo-viewer-title');
   const subEl = document.getElementById('att-photo-viewer-sub');
-  const driveLink = document.getElementById('att-photo-viewer-drive-link');
+  const fsBtn = document.getElementById('att-photo-viewer-fullscreen-btn');
   if (!modal || !img || !url) return;
   if (titleEl) titleEl.textContent = title;
   if (subEl) subEl.textContent = subtitle;
-  img.src = getDriveImageUrl(url, 1200);
-  if (driveLink) driveLink.href = url;
-  modal.classList.remove('hidden');
+  img.src = getDriveImageUrl(url, 1600);
+  modal.classList.remove('is-fullscreen', 'hidden');
+  if (fsBtn) fsBtn.textContent = 'Full Screen';
+}
+
+function toggleAttendancePhotoFullscreen() {
+  const modal = document.getElementById('att-photo-viewer-modal');
+  const fsBtn = document.getElementById('att-photo-viewer-fullscreen-btn');
+  if (!modal) return;
+  const active = modal.classList.toggle('is-fullscreen');
+  if (fsBtn) fsBtn.textContent = active ? 'Exit Full Screen' : 'Full Screen';
 }
 
 function closeAttendancePhotoViewer() {
   const modal = document.getElementById('att-photo-viewer-modal');
   const img = document.getElementById('att-photo-viewer-img');
+  const fsBtn = document.getElementById('att-photo-viewer-fullscreen-btn');
+  if (modal) modal.classList.remove('is-fullscreen', 'hidden');
   if (modal) modal.classList.add('hidden');
+  if (fsBtn) fsBtn.textContent = 'Full Screen';
   if (img) img.removeAttribute('src');
 }
 
@@ -2041,7 +2053,7 @@ async function executeDutySubmission(pending) {
     const msg = String((err && err.message) || 'Could not start duty.');
     if (/already active|open duty shift/i.test(msg)) {
       await syncAttendanceFromSheet({ silent: true });
-      showAttBanner('An active duty was found and synced from the server. You can stop it now.', true);
+      showAttBanner('An active duty was found and loaded. You can stop it now.', true);
     } else {
       showAttBanner(msg, true);
     }
@@ -2481,8 +2493,12 @@ export function initAttendanceModule(portalRef) {
   const pvModal = document.getElementById('att-photo-viewer-modal');
   const pvCloseX = document.getElementById('att-photo-viewer-close-x');
   const pvCloseBtn = document.getElementById('att-photo-viewer-close-btn');
+  const pvFsBtn = document.getElementById('att-photo-viewer-fullscreen-btn');
+  const pvImg = document.getElementById('att-photo-viewer-img');
   if (pvCloseX) pvCloseX.addEventListener('click', closeAttendancePhotoViewer);
   if (pvCloseBtn) pvCloseBtn.addEventListener('click', closeAttendancePhotoViewer);
+  if (pvFsBtn) pvFsBtn.addEventListener('click', toggleAttendancePhotoFullscreen);
+  if (pvImg) pvImg.addEventListener('click', toggleAttendancePhotoFullscreen);
   if (pvModal) {
     pvModal.addEventListener('click', (e) => {
       if (e.target === pvModal) closeAttendancePhotoViewer();

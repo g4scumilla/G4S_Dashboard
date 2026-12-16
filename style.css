@@ -10333,26 +10333,28 @@ html.dark .ata-rem-ok {
   #ata-recent-logs-section .ata-table-mobile-fit tbody {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 7px;
   }
 
   #ata-recent-logs-section .ata-table-mobile-fit tbody tr {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
-    gap: 3px 8px;
-    padding: 7px 9px;
-    border: 1px solid var(--border-strong, #b7d2c6);
-    border-radius: 9px;
+    gap: 1px 8px;
+    padding: 6px 9px;
+    border: 1.5px solid var(--border-strong, #b7d2c6);
+    border-radius: 10px;
     background: var(--bg-page);
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
   }
 
   html.dark #ata-recent-logs-section .ata-table-mobile-fit tbody tr {
     border-color: var(--border-strong, #2b4b3e);
-    background: rgba(15, 23, 42, 0.35);
+    background: rgba(15, 23, 42, 0.4);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
   }
 
   #ata-recent-logs-section .ata-table-mobile-fit tbody tr:last-child {
-    border-bottom: 1px solid var(--border-strong, #b7d2c6);
+    border-bottom: 1.5px solid var(--border-strong, #b7d2c6);
   }
 
   html.dark #ata-recent-logs-section .ata-table-mobile-fit tbody tr:last-child {
@@ -10363,12 +10365,14 @@ html.dark .ata-rem-ok {
     padding: 0;
     border: none !important;
     border-radius: 0 !important;
-    font-size: 0.7rem;
+    font-size: 0.68rem;
+    line-height: 1.12;
   }
 
   #ata-recent-logs-section .ata-table-mobile-fit td[data-col="in"]::before,
   #ata-recent-logs-section .ata-table-mobile-fit td[data-col="out"]::before,
-  #ata-recent-logs-section .ata-table-mobile-fit td[data-col="dur"]::before {
+  #ata-recent-logs-section .ata-table-mobile-fit td[data-col="dur"]::before,
+  #ata-recent-logs-section .ata-table-mobile-fit td[data-col="pic"]::before {
     content: none;
   }
 
@@ -10376,6 +10380,7 @@ html.dark .ata-rem-ok {
     grid-column: 1;
     grid-row: 1;
     min-width: 0;
+    line-height: 1.1;
   }
 
   #ata-recent-logs-section .ata-table-mobile-fit td[data-col="rem"] {
@@ -10389,6 +10394,7 @@ html.dark .ata-rem-ok {
     grid-column: 1;
     grid-row: 2;
     color: var(--text-muted);
+    padding-top: 1px;
   }
 
   #ata-recent-logs-section .ata-table-mobile-fit td[data-col="zone"] {
@@ -10397,12 +10403,14 @@ html.dark .ata-rem-ok {
     justify-self: end;
     max-width: 155px;
     color: var(--text-secondary);
+    padding-top: 1px;
   }
 
   #ata-recent-logs-section .ata-table-mobile-fit td[data-col="in"] {
     grid-column: 1;
     grid-row: 3;
     color: var(--text-secondary);
+    padding-top: 1px;
   }
 
   #ata-recent-logs-section .ata-table-mobile-fit td[data-col="out"] {
@@ -10410,16 +10418,35 @@ html.dark .ata-rem-ok {
     grid-row: 3;
     justify-self: end;
     color: var(--text-secondary);
+    padding-top: 1px;
   }
 
   #ata-recent-logs-section .ata-table-mobile-fit td[data-col="dur"] {
-    grid-column: 1 / -1;
+    grid-column: 1;
     grid-row: 4;
     padding-top: 3px;
-    margin-top: 1px;
-    border-top: 1px dashed var(--border-hairline) !important;
+    margin-top: 2px;
+    border-top: 1px dashed var(--border-hairline, rgba(148, 163, 184, 0.35)) !important;
     font-weight: 700;
     color: var(--text-primary);
+    align-self: center;
+  }
+
+  #ata-recent-logs-section .ata-table-mobile-fit td[data-col="pic"] {
+    grid-column: 2;
+    grid-row: 4;
+    justify-self: end;
+    align-self: center;
+    padding-top: 3px;
+    margin-top: 2px;
+    border-top: 1px dashed var(--border-hairline, rgba(148, 163, 184, 0.35)) !important;
+    width: 100%;
+    text-align: right;
+  }
+
+  #ata-recent-logs-section .ata-table-mobile-fit td[data-col="pic"] .att-photo-thumb {
+    width: 40px;
+    height: 40px;
   }
 
   .ata-inline-icon-end-sm {
@@ -11616,26 +11643,27 @@ html.dark .ata-loc-link {
 
 #tools-attendance-admin-view .ata-photo-tag {
   position: absolute;
-  left: 3px;
-  bottom: 3px;
-  padding: 1px 5px;
-  border-radius: 4px;
-  font-size: 9px;
-  font-weight: 800;
-  line-height: 1.2;
-  letter-spacing: 0.03em;
+  left: 2px;
+  bottom: 2px;
+  padding: 0 3px;
+  border-radius: 3px;
+  font-size: 7px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: 0.02em;
   text-transform: uppercase;
-  color: #fff;
-  background: rgba(15, 23, 42, 0.78);
+  color: rgba(255, 255, 255, 0.92);
+  background: rgba(15, 23, 42, 0.42);
+  backdrop-filter: blur(2px);
   pointer-events: none;
 }
 
 #tools-attendance-admin-view .ata-photo-tag.is-in {
-  background: rgba(22, 163, 74, 0.88);
+  background: rgba(22, 163, 74, 0.45);
 }
 
 #tools-attendance-admin-view .ata-photo-tag.is-out {
-  background: rgba(220, 38, 38, 0.88);
+  background: rgba(220, 38, 38, 0.45);
 }
 
 .ata-onduty-person.has-photo {
@@ -11657,9 +11685,295 @@ html.dark .ata-loc-link {
   min-width: 0;
 }
 
+html.dark #tools-attendance-admin-view .ata-photo-thumb-btn,
 [data-theme="dark"] #tools-attendance-admin-view .ata-photo-thumb-btn {
   border-color: rgba(148, 163, 184, 0.35);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+}
+
+/* Polished Active Duties Card Layout */
+#ata-onduty-section .ata-onduty-row.ata-onduty-card {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1.5px solid var(--border-strong, #b7d2c6);
+  background: var(--bg-page);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.07);
+  overflow: hidden;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+}
+
+#ata-onduty-section .ata-onduty-row.ata-onduty-card:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.1);
+}
+
+html.dark #ata-onduty-section .ata-onduty-row.ata-onduty-card {
+  border-color: var(--border-strong, #2b4b3e);
+  background: rgba(15, 23, 42, 0.42);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
+}
+
+#ata-onduty-section .ata-onduty-avatar {
+  margin-left: 0;
+  flex-shrink: 0;
+}
+
+#ata-onduty-section .ata-onduty-body {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+}
+
+#ata-onduty-section .ata-onduty-row.ata-onduty-card.has-photo .ata-onduty-body {
+  padding-left: 12px;
+  border-left: 1px solid rgba(148, 163, 184, 0.35);
+}
+
+html.dark #ata-onduty-section .ata-onduty-row.ata-onduty-card.has-photo .ata-onduty-body {
+  border-left-color: rgba(148, 163, 184, 0.22);
+}
+
+#ata-onduty-section .ata-onduty-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+#ata-onduty-section .ata-onduty-title-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+#ata-onduty-section .ata-onduty-name {
+  font-size: 0.88rem;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#ata-onduty-section .ata-onduty-sub {
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+  line-height: 1.15;
+  margin-top: -1px;
+}
+
+#ata-onduty-section .ata-onduty-details {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  margin-top: 4px;
+  padding-top: 5px;
+  border-top: 1px dashed rgba(148, 163, 184, 0.35);
+}
+
+html.dark #ata-onduty-section .ata-onduty-details {
+  border-top-color: rgba(148, 163, 184, 0.2);
+}
+
+#ata-onduty-section .ata-onduty-details .ata-onduty-zone {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--text-primary, inherit);
+}
+
+#ata-onduty-section .ata-onduty-details .ata-onduty-in-meta {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.69rem;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--text-primary, inherit);
+}
+
+#ata-onduty-section .ata-onduty-details .ata-onduty-loc {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 0.69rem;
+  line-height: 1.2;
+  min-width: 0;
+}
+
+#ata-onduty-section .ata-onduty-duration-row {
+  display: flex;
+  align-items: center;
+  margin-top: 1px;
+}
+
+#ata-onduty-section .ata-onduty-details .ata-onduty-elapsed {
+  font-size: 0.66rem;
+  padding: 1px 6px;
+  border-radius: 5px;
+  line-height: 1.2;
+}
+
+@keyframes ataLiveBlink {
+  0%, 100% {
+    opacity: 1;
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.65);
+  }
+  50% {
+    opacity: 0.35;
+    box-shadow: 0 0 0 5px rgba(16, 185, 129, 0);
+  }
+}
+
+#ata-onduty-section .ata-live-dot,
+.ata-live-dot {
+  animation: ataLiveBlink 1.3s ease-in-out infinite;
+}
+
+@media (max-width: 640px) {
+  #ata-onduty-section .ata-onduty-row.ata-onduty-card {
+    padding: 9px 10px;
+    gap: 10px;
+    align-items: center;
+  }
+
+  #ata-onduty-section .ata-onduty-row.ata-onduty-card.has-photo .ata-onduty-body {
+    padding-left: 10px;
+  }
+
+  #ata-onduty-section .ata-onduty-name {
+    font-size: 0.82rem;
+  }
+}
+
+/* Crisp bordered styling for Attendance Admin Dashboard data & tables */
+#ata-onduty-section,
+#ata-recent-logs-section {
+  border: 1.5px solid var(--border-strong, #b7d2c6);
+  border-radius: 14px;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+}
+
+html.dark #ata-onduty-section,
+html.dark #ata-recent-logs-section {
+  border-color: var(--border-strong, #2b4b3e);
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.28);
+}
+
+#ata-recent-logs-section .ata-table-scroll {
+  border: 1px solid var(--border-strong, #b7d2c6);
+  border-radius: 10px;
+  overflow: auto;
+}
+
+html.dark #ata-recent-logs-section .ata-table-scroll {
+  border-color: var(--border-strong, #2b4b3e);
+}
+
+#ata-recent-logs-section .ata-table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+#ata-recent-logs-section .ata-table thead th {
+  border-bottom: 1.5px solid var(--border-strong, #b7d2c6);
+  border-right: 1px solid rgba(148, 163, 184, 0.28);
+  padding: 8px 10px;
+}
+
+#ata-recent-logs-section .ata-table thead th:last-child {
+  border-right: none;
+}
+
+#ata-recent-logs-section .ata-table tbody td {
+  border-bottom: 1px solid rgba(148, 163, 184, 0.3);
+  border-right: 1px solid rgba(148, 163, 184, 0.22);
+  padding: 8px 10px;
+}
+
+#ata-recent-logs-section .ata-table tbody td:last-child {
+  border-right: none;
+}
+
+#ata-recent-logs-section .ata-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+html.dark #ata-recent-logs-section .ata-table thead th {
+  border-bottom-color: var(--border-strong, #2b4b3e);
+  border-right-color: rgba(148, 163, 184, 0.16);
+}
+
+html.dark #ata-recent-logs-section .ata-table tbody td {
+  border-bottom-color: rgba(148, 163, 184, 0.16);
+  border-right-color: rgba(148, 163, 184, 0.12);
+}
+
+@media (max-width: 640px) {
+  #ata-recent-logs-section .ata-table-scroll {
+    border: none;
+    border-radius: 0;
+  }
+
+  #ata-recent-logs-section .ata-table tbody tr {
+    border: 1.5px solid var(--border-strong, #b7d2c6);
+    border-radius: 12px;
+    margin-bottom: 10px;
+    overflow: hidden;
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.06);
+  }
+
+  html.dark #ata-recent-logs-section .ata-table tbody tr {
+    border-color: var(--border-strong, #2b4b3e);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  }
+
+  #ata-recent-logs-section .ata-table tbody td {
+    border-right: none;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.22);
+  }
+
+  #ata-recent-logs-section .ata-table tbody tr td:last-child {
+    border-bottom: none;
+  }
+}
+
+/* In-page full-screen mode for Attendance Photo Viewer */
+#att-photo-viewer-img {
+  cursor: zoom-in;
+}
+
+#att-photo-viewer-modal.is-fullscreen .att-photo-viewer-card {
+  max-width: 98vw;
+  width: 98vw;
+  height: 96vh;
+  max-height: 96vh;
+  display: flex;
+  flex-direction: column;
+}
+
+#att-photo-viewer-modal.is-fullscreen .att-photo-viewer-stage {
+  flex: 1 1 auto;
+  max-height: none;
+  height: 100%;
+}
+
+#att-photo-viewer-modal.is-fullscreen .att-photo-viewer-img {
+  max-height: 100%;
+  max-width: 100%;
+  width: auto;
+  height: auto;
+  cursor: zoom-out;
 }
 
 
