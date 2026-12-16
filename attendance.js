@@ -680,6 +680,69 @@ function getUserRecords() {
   });
 }
 
+let isSyncingOfficerSheet = false;
+
+async function syncAttendanceFromSheet({ silent = true } = {}) {
+  const url = getAttScriptUrl();
+  if (!url || !attState.portalRef?.callAppsScript || isSyncingOfficerSheet) return false;
+  isSyncingOfficerSheet = true;
+  try {
+    const resp = await attState.portalRef.callAppsScript(url, { action: 'sync' });
+    const rawList = (resp && (resp.attendance || resp.records || resp.rows || resp.data)) || null;
+    if (!Array.isArray(rawList)) return false;
+
+    const mergedById = new Map();
+    attState.attendance.forEach((rec) => {
+      if (rec && rec.id) mergedById.set(String(rec.id), rec);
+    });
+
+    rawList.forEach((row) => {
+      if (!row || !row.id) return;
+      const id = String(row.id);
+      const prev = mergedById.get(id) || {};
+      const parsedInMs =
+        typeof row.checkInMs === 'number' && !Number.isNaN(row.checkInMs)
+          ? row.checkInMs
+          : row.createdAt
+            ? Date.parse(row.createdAt)
+            : prev.checkInMs ?? null;
+      const parsedOutMs =
+        typeof row.checkOutMs === 'number' && !Number.isNaN(row.checkOutMs)
+          ? row.checkOutMs
+          : row.checkOutTime && row.updatedAt
+            ? Date.parse(row.updatedAt)
+            : prev.checkOutMs ?? null;
+
+      mergedById.set(id, {
+        ...prev,
+        ...row,
+        id,
+        personnelCode: String(row.personnelCode ?? prev.personnelCode ?? '').trim(),
+        personnelName: String(row.personnelName ?? prev.personnelName ?? '').trim().toUpperCase(),
+        status: String(row.status || prev.status || (row.checkOutTime ? 'CHECKED_OUT' : 'CHECKED_IN')),
+        checkInMs: parsedInMs && !Number.isNaN(parsedInMs) ? parsedInMs : null,
+        checkOutMs: parsedOutMs && !Number.isNaN(parsedOutMs) ? parsedOutMs : null,
+        checkInPhotoUrl: String(row.checkInPhotoUrl || prev.checkInPhotoUrl || ''),
+        checkOutPhotoUrl: String(row.checkOutPhotoUrl || prev.checkOutPhotoUrl || '')
+      });
+    });
+
+    attState.attendance = Array.from(mergedById.values());
+    attState.isDemoSeed = false;
+    saveLocalStore();
+    autoCloseExpiredShifts({ silent: true });
+    renderAllViews();
+    return true;
+  } catch (_) {
+    if (!silent) {
+      showAttBanner('Could not refresh attendance history from server.', true);
+    }
+    return false;
+  } finally {
+    isSyncingOfficerSheet = false;
+  }
+}
+
 function getRecordStartMs(rec) {
   if (!rec) return null;
   if (typeof rec.checkInMs === 'number' && !Number.isNaN(rec.checkInMs)) {
@@ -1951,7 +2014,13 @@ async function executeDutySubmission(pending) {
     hideAttBanner();
     renderAllViews();
   } catch (err) {
-    showAttBanner(err.message || 'Could not start duty.', true);
+    const msg = String((err && err.message) || 'Could not start duty.');
+    if (/already active|open duty shift/i.test(msg)) {
+      await syncAttendanceFromSheet({ silent: true });
+      showAttBanner('An active duty was found and synced from the server. You can stop it now.', true);
+    } else {
+      showAttBanner(msg, true);
+    }
   } finally {
     setBusy(false);
     renderDutyActionPanel();
@@ -2437,6 +2506,7 @@ export function initAttendanceModule(portalRef) {
   loadActiveOfficerSession();
 
   if (isOfficerLoggedIn()) {
+    syncAttendanceFromSheet({ silent: true });
     getUserProfileFromFirestore(attState.activeUser.personnelCode)
       .then((cloudProf) => {
         if (cloudProf && cloudProf.personnelCode) {
@@ -2469,6 +2539,7 @@ export function initAttendanceModule(portalRef) {
         attState.editProfileOpen = false;
         populateProfileForm();
         renderAllViews();
+        syncAttendanceFromSheet({ silent: true });
         showAttBanner(`Signed in as ${attState.profile.fullName} (CL# ${attState.profile.personnelCode}).`, false, null, {
           toast: true,
           autoDismissMs: 2800
