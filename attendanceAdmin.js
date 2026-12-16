@@ -3281,7 +3281,13 @@ function buildEmailTextBody(data) {
   const lines = [
     'G4S Secure Solutions · Cumilla Branch',
     data.titleText,
-    `Report Type: ${data.reportMode === 'individual' ? 'Individual (1 PDF per user)' : 'Combined (user by user)'}`,
+    `Report Type: ${
+      data.reportMode === 'individual'
+        ? (Array.isArray(data.officerGroups) && data.officerGroups.length > 1
+          ? `Individual (1 email · ${data.officerGroups.length} ${String(ataState.reportFormat || 'pdf').toUpperCase()} attachments)`
+          : 'Individual (1 file per user)')
+        : 'Combined (user by user)'
+    }`,
     `Scope: ${data.scopeName} (${data.scopeCode})`,
     `Zone: ${data.scopeZone}`,
     `Period: ${data.periodLabel}`,
@@ -3290,7 +3296,7 @@ function buildEmailTextBody(data) {
     ''
   ];
 
-  if (data.reportMode === 'combined' && Array.isArray(data.officerGroups) && data.officerGroups.length > 1) {
+  if (Array.isArray(data.officerGroups) && data.officerGroups.length > 1) {
     let rowCount = 0;
     data.officerGroups.forEach((group, gIdx) => {
       if (rowCount >= 120) return;
@@ -3366,12 +3372,13 @@ function openMailConfirmModal(payload) {
   if (ataEls.mailConfirmSummary) {
     ataEls.mailConfirmSummary.replaceChildren();
     const userCount = Array.isArray(data.officerGroups) ? data.officerGroups.length : 1;
+    const fmtUpper = String(format || 'pdf').toUpperCase();
     const modeDesc =
       data.reportMode === 'individual' && !data.isSingleOfficer && userCount > 1
-        ? `Individual (${userCount} PDFs, 1/user)`
+        ? `Individual (1 mail · ${userCount} ${fmtUpper} attachments)`
         : data.reportMode === 'combined'
-        ? `Combined (1 file, ${userCount} user${userCount === 1 ? '' : 's'})`
-        : 'Individual (1 PDF)';
+        ? `Combined (1 mail · ${userCount} user${userCount === 1 ? '' : 's'})`
+        : `Individual (1 mail · 1 ${fmtUpper})`;
     const rows = [
       ['Report', data.titleText || 'Attendance Report'],
       ['Scope', data.scopeName || 'All Users'],
@@ -3502,48 +3509,17 @@ async function executePendingMailReport(overridePayload = null) {
         remarks: item.remarkText
       });
 
-      const sendIndividualBatch =
+      const selectedFormat = format || ataState.reportFormat || 'pdf';
+      const isMultiIndividual =
         data.reportMode === 'individual' &&
         !data.isSingleOfficer &&
         Array.isArray(data.officerGroups) &&
         data.officerGroups.length > 1;
 
-      if (sendIndividualBatch) {
-        for (let i = 0; i < data.officerGroups.length; i += 1) {
-          const group = data.officerGroups[i];
-          const userData = buildOfficerReportData(group, data);
-          if (ataEls.mailConfirmSendLbl) {
-            ataEls.mailConfirmSendLbl.textContent = `Sending ${i + 1}/${data.officerGroups.length}...`;
-          }
-          const resp = await ataState.portalRef.callAppsScript(url, {
-            action: 'sendAttendanceReportEmail',
-            to: toJoined,
-            cc: ccJoined,
-            bcc: bccJoined,
-            toList: saved.to,
-            ccList: saved.cc,
-            bccList: saved.bcc,
-            format: format || ataState.reportFormat,
-            reportMode: 'individual',
-            senderUser: ataState.activeUser.username,
-            subject: `${userData.titleText} — ${userData.scopeName} (${userData.periodLabel})`,
-            reportTitle: userData.titleText,
-            scopeName: userData.scopeName,
-            scopeCode: userData.scopeCode,
-            scopeZone: userData.scopeZone,
-            periodLabel: userData.periodLabel,
-            logoDataUrl,
-            summary: userData.summary,
-            textBody: buildEmailTextBody(userData),
-            records: userData.records.map(mapEmailRecord)
-          });
-          if (!resp || resp.ok !== true) {
-            throw new Error((resp && resp.message) || t('ata.err.mailFailed'));
-          }
-        }
-        closeMailConfirmModal();
-        showAtaBanner(`Sent ${data.officerGroups.length} individual PDF report emails (1 per user).`);
-        return;
+      if (ataEls.mailConfirmSendLbl) {
+        ataEls.mailConfirmSendLbl.textContent = isMultiIndividual
+          ? `Sending (${data.officerGroups.length} files in 1 mail)...`
+          : (t('ata.mail.sending') || 'Sending...');
       }
 
       const resp = await ataState.portalRef.callAppsScript(url, {
@@ -3554,8 +3530,9 @@ async function executePendingMailReport(overridePayload = null) {
         toList: saved.to,
         ccList: saved.cc,
         bccList: saved.bcc,
-        format: format || ataState.reportFormat,
+        format: selectedFormat,
         reportMode: data.reportMode || 'combined',
+        individualDocTitle: t('ata.pdf.userDocTitle'),
         senderUser: ataState.activeUser.username,
         subject,
         reportTitle: data.titleText,
@@ -3580,10 +3557,17 @@ async function executePendingMailReport(overridePayload = null) {
       }
       closeMailConfirmModal();
       const totalCount = saved.to.length + saved.cc.length + saved.bcc.length;
-      showAtaBanner(t('ata.msg.mailSentMulti', {
-        format: (format || ataState.reportFormat).toUpperCase(),
-        count: totalCount
-      }));
+      if (isMultiIndividual) {
+        const attachedCount = Number(resp.attachmentCount) || data.officerGroups.length;
+        showAtaBanner(
+          `Sent 1 email with ${attachedCount} individual ${selectedFormat.toUpperCase()} attachments (1 per user) to ${totalCount} recipient(s).`
+        );
+      } else {
+        showAtaBanner(t('ata.msg.mailSentMulti', {
+          format: selectedFormat.toUpperCase(),
+          count: totalCount
+        }));
+      }
       return;
     } catch (err) {
       closeMailConfirmModal();

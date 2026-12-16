@@ -896,7 +896,11 @@ function handleSendAttendanceReportEmail_(payload) {
 
     const rawFormat = String(payload.format || 'pdf').trim().toLowerCase();
     const format = (rawFormat === 'doc' || rawFormat === 'csv') ? rawFormat : 'pdf';
+    const reportMode = String(payload.reportMode || 'combined').trim().toLowerCase() === 'individual'
+      ? 'individual'
+      : 'combined';
     const reportTitle = cleanStr_(payload.reportTitle, 140) || 'Branch Attendance Report';
+    const individualDocTitle = cleanStr_(payload.individualDocTitle, 140) || 'User Monthly Attendance Report';
     const scopeName = cleanStr_(payload.scopeName, 120) || 'All Personnel';
     const scopeCode = cleanStr_(payload.scopeCode, 60) || 'Branch-Wide';
     const scopeZone = cleanStr_(payload.scopeZone, 80) || 'All Zones';
@@ -905,6 +909,7 @@ function handleSendAttendanceReportEmail_(payload) {
     const subject = cleanStr_(payload.subject, 200) || (reportTitle + ' - ' + scopeName + ' (' + periodLabel + ')');
     const summary = (payload.summary && typeof payload.summary === 'object') ? payload.summary : {};
     const records = Array.isArray(payload.records) ? payload.records : [];
+    const officerGroups = Array.isArray(payload.officerGroups) ? payload.officerGroups : [];
     const textBody = String(payload.textBody || '').trim() || buildPlainReportBody_({
       reportTitle, scopeName, scopeCode, scopeZone, periodLabel, summary, records
     });
@@ -919,19 +924,73 @@ function handleSendAttendanceReportEmail_(payload) {
     const slugPeriod = sanitizeKey_(periodLabel || 'Report');
     const baseName = 'G4S_Admin_Attendance_' + slugScope + '_' + slugPeriod;
 
-    const attachmentBlob = buildReportAttachmentBlob_({
-      format,
-      baseName,
-      reportTitle,
-      scopeName,
-      scopeCode,
-      scopeZone,
-      periodLabel,
-      logoDataUrl,
-      summary,
-      records
-    });
+    const thumbCache = {};
+    const attachmentPhotoState = { embeddedCount: 0, maxPhotos: 50 };
+    const attachments = [];
+    const attachPerOfficer = reportMode === 'individual' && officerGroups.length > 1;
 
+    if (attachPerOfficer) {
+      const usedBaseNames = {};
+      for (let gIdx = 0; gIdx < officerGroups.length; gIdx++) {
+        const g = officerGroups[gIdx] || {};
+        const gRecords = Array.isArray(g.records) ? g.records : [];
+        if (gRecords.length === 0) continue;
+
+        const gName = cleanStr_(g.name, 120) || 'Officer';
+        const gCode = cleanStr_(g.code, 60);
+        const gScopeCode = gCode ? ('CL# ' + gCode) : '--';
+        const gZone = cleanStr_(g.zone, 80) || scopeZone;
+        const gSummary = (g.summary && typeof g.summary === 'object') ? g.summary : {
+          officerCount: 1,
+          shiftCount: gRecords.length,
+          completedCount: 0,
+          totalHoursFormatted: '0h 00m',
+          exceptionCount: 0
+        };
+        const gSlugUser = sanitizeKey_(gCode || gName || ('Officer_' + (gIdx + 1)));
+        let gBaseName = 'G4S_Admin_Attendance_' + gSlugUser + '_' + slugPeriod;
+        if (usedBaseNames[gBaseName]) {
+          usedBaseNames[gBaseName] += 1;
+          gBaseName = gBaseName + '_' + usedBaseNames[gBaseName];
+        } else {
+          usedBaseNames[gBaseName] = 1;
+        }
+
+        attachments.push(buildReportAttachmentBlob_({
+          format,
+          baseName: gBaseName,
+          reportTitle: individualDocTitle,
+          scopeName: gName,
+          scopeCode: gScopeCode,
+          scopeZone: gZone,
+          periodLabel,
+          logoDataUrl,
+          summary: gSummary,
+          records: gRecords,
+          thumbCache,
+          photoState: attachmentPhotoState
+        }));
+      }
+    }
+
+    if (attachments.length === 0) {
+      attachments.push(buildReportAttachmentBlob_({
+        format,
+        baseName,
+        reportTitle,
+        scopeName,
+        scopeCode,
+        scopeZone,
+        periodLabel,
+        logoDataUrl,
+        summary,
+        records,
+        thumbCache,
+        photoState: attachmentPhotoState
+      }));
+    }
+
+    const attachmentNames = attachments.map(function (b) { return b.getName(); });
     const htmlBody = buildReportHtmlDocument_({
       reportTitle,
       scopeName,
@@ -941,7 +1000,10 @@ function handleSendAttendanceReportEmail_(payload) {
       logoDataUrl,
       summary,
       records,
-      forWord: false
+      forWord: false,
+      thumbCache,
+      photoState: { embeddedCount: 0, maxPhotos: 30 },
+      attachmentNames: attachmentNames
     });
 
     const mailOptions = {
@@ -950,7 +1012,7 @@ function handleSendAttendanceReportEmail_(payload) {
       body: textBody,
       htmlBody: htmlBody,
       name: 'G4S Cumilla Attendance Admin',
-      attachments: [attachmentBlob]
+      attachments: attachments
     };
     if (ccList.length > 0) {
       mailOptions.cc = ccList.join(',');
@@ -964,11 +1026,14 @@ function handleSendAttendanceReportEmail_(payload) {
     const now = new Date();
     const sentAtLabel = Utilities.formatDate(now, ATT_CONFIG.TIMEZONE, 'yyyy-MM-dd hh:mm a');
     const logId = 'MAIL_' + now.getTime();
+    const loggedFormat = attachments.length > 1
+      ? (format.toUpperCase() + ' x' + attachments.length)
+      : format.toUpperCase();
     tabs.mailLogs.appendRow([
       logId,
       sentAtLabel,
       senderUser,
-      format.toUpperCase(),
+      loggedFormat,
       toList.join(', '),
       ccList.join(', '),
       bccList.join(', '),
@@ -983,7 +1048,9 @@ function handleSendAttendanceReportEmail_(payload) {
       ok: true,
       id: logId,
       format: format.toUpperCase(),
-      attachmentName: attachmentBlob.getName(),
+      attachmentName: attachmentNames.join(', '),
+      attachmentNames: attachmentNames,
+      attachmentCount: attachments.length,
       recipientCount: toList.length + ccList.length + bccList.length,
       remainingQuota: getSafeRemainingMailQuota_()
     };
@@ -1130,7 +1197,9 @@ function buildReportAttachmentBlob_(opts) {
       logoDataUrl: opts.logoDataUrl || '',
       summary: opts.summary,
       records: opts.records,
-      forWord: true
+      forWord: true,
+      thumbCache: opts.thumbCache,
+      photoState: opts.photoState
     });
     return Utilities.newBlob('\ufeff' + docHtml, 'application/msword', opts.baseName + '.doc');
   }
@@ -1144,7 +1213,9 @@ function buildReportAttachmentBlob_(opts) {
     logoDataUrl: opts.logoDataUrl || '',
     summary: opts.summary,
     records: opts.records,
-    forWord: false
+    forWord: false,
+    thumbCache: opts.thumbCache,
+    photoState: opts.photoState
   });
   return Utilities.newBlob(pdfHtml, 'text/html', opts.baseName + '.html')
     .getAs('application/pdf')
@@ -1159,16 +1230,17 @@ function buildReportHtmlDocument_(opts) {
   const totalHours = s.totalHoursFormatted || '0h 00m';
   const exceptions = s.exceptionCount !== undefined ? s.exceptionCount : 0;
   const nowStr = Utilities.formatDate(new Date(), ATT_CONFIG.TIMEZONE, 'dd-MMM-yyyy, hh:mm a');
-  const thumbCache = {};
-  let embeddedPhotoCount = 0;
+  const thumbCache = opts.thumbCache || {};
+  const photoState = opts.photoState || { embeddedCount: 0, maxPhotos: 40 };
+  const maxPhotos = typeof photoState.maxPhotos === 'number' ? photoState.maxPhotos : 40;
 
   const renderRecordPicHtml = (rawUrl, label) => {
     const cleanUrl = String(rawUrl || '').trim();
     if (!cleanUrl) return '';
     let dataUrl = '';
-    if (embeddedPhotoCount < 40) {
+    if (photoState.embeddedCount < maxPhotos) {
       dataUrl = getDriveThumbDataUrl_(cleanUrl, thumbCache);
-      if (dataUrl) embeddedPhotoCount++;
+      if (dataUrl) photoState.embeddedCount++;
     }
     if (dataUrl) {
       return '<img src="' + dataUrl + '" width="32" height="32" alt="' + escapeHtml_(label) + '" style="width:32px;height:32px;object-fit:cover;border:1px solid #94a3b8;vertical-align:middle;" />';
@@ -1214,6 +1286,11 @@ function buildReportHtmlDocument_(opts) {
     ? '<img src="' + opts.logoDataUrl + '" width="88" height="66" alt="G4S Logo" style="width:88px;height:66px;object-fit:contain;display:block;margin-left:auto;" />'
     : '<span style="display:inline-block;padding:5px 10px;background:#ce1126;color:#ffffff;font-weight:bold;font-size:14px;border-radius:4px;">G4S</span>';
 
+  const attachmentList = Array.isArray(opts.attachmentNames) ? opts.attachmentNames : [];
+  const attachmentBannerHtml = attachmentList.length > 1
+    ? '<div style="border:1px solid #a7f3d0;background:#ecfdf5;color:#065f46;padding:8px 10px;border-radius:4px;margin-bottom:12px;font-size:11px;"><strong>Attached Individual Reports (' + attachmentList.length + '):</strong> ' + escapeHtml_(attachmentList.join(', ')) + '</div>'
+    : '';
+
   return htmlOpen +
     '<head><meta charset="utf-8"><title>' + escapeHtml_(opts.reportTitle) + '</title></head>' +
     '<body style="font-family:Arial,Helvetica,sans-serif;color:#0f172a;margin:24px;font-size:12px;">' +
@@ -1241,6 +1318,7 @@ function buildReportHtmlDocument_(opts) {
           '<td style="border:1px solid #cbd5e1;padding:6px 8px;background:#f8fafc;"><strong>Total Duty:</strong> ' + escapeHtml_(totalHours) + ' · <strong>Exceptions:</strong> ' + escapeHtml_(exceptions) + '</td>' +
         '</tr>' +
       '</table>' +
+      attachmentBannerHtml +
       '<table style="width:100%;border-collapse:collapse;font-size:10.5px;">' +
         '<thead>' +
           '<tr style="background:#f1f5f9;">' +
