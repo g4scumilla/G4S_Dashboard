@@ -720,14 +720,33 @@
                 </div>
               </div>
               <div id="att-header-actions" class="att-header-actions hidden">
-                <button type="button" id="att-profile-menu-btn" class="btn btn-secondary btn-compact att-touch-btn" aria-expanded="false" aria-controls="att-profile-menu-panel">
-                  <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-                  <span>Profile</span>
-                </button>
-                <button type="button" id="att-user-signout-btn" class="btn btn-secondary btn-compact att-touch-btn" title="Sign Out">
-                  <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-                  <span>Sign Out</span>
-                </button>
+                <div id="att-gear-menu-wrap" class="ata-gear-menu-wrap">
+                  <button
+                    type="button"
+                    id="att-gear-menu-btn"
+                    class="ata-gear-icon-btn"
+                    aria-haspopup="menu"
+                    aria-expanded="false"
+                    aria-controls="att-gear-menu-dropdown"
+                    aria-label="Profile and Account Menu"
+                    title="Menu"
+                  >
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                  </button>
+                  <div id="att-gear-menu-dropdown" class="ata-gear-menu-dropdown hidden" role="menu" aria-label="Officer menu">
+                    <div id="att-gear-menu-user" class="ata-gear-menu-user hidden">
+                      <span id="att-gear-menu-user-name" class="ata-gear-menu-user-name">Officer</span>
+                    </div>
+                    <button type="button" id="att-profile-menu-btn" class="ata-gear-menu-item" role="menuitem" aria-expanded="false" aria-controls="att-profile-menu-panel">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                      <span>Profile</span>
+                    </button>
+                    <button type="button" id="att-user-signout-btn" class="ata-gear-menu-item is-danger" role="menuitem" title="Sign Out">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                      <span>Sign Out</span>
+                    </button>
+                  </div>
+                </div>
               </div>
             </header>
 
@@ -1125,21 +1144,38 @@
                 </div>
               </div>
               <div class="ata-header-actions">
-                <div id="ata-header-auth-badge" class="ata-header-auth-badge hidden">
-                  <span id="ata-header-user-name" class="ata-header-user-name">admin</span>
-                  <button type="button" id="ata-header-signout-btn" class="btn btn-secondary btn-compact ata-touch-btn" title="Sign Out" aria-label="Sign Out">
-                    <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-                    <span class="ata-signout-lbl">Sign Out</span>
+                <div id="ata-gear-menu-wrap" class="ata-gear-menu-wrap hidden">
+                  <button
+                    type="button"
+                    id="ata-gear-menu-btn"
+                    class="ata-gear-icon-btn"
+                    aria-haspopup="menu"
+                    aria-expanded="false"
+                    aria-controls="ata-gear-menu-dropdown"
+                    aria-label="Settings and Account Menu"
+                    title="Menu"
+                  >
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
                   </button>
+                  <div id="ata-gear-menu-dropdown" class="ata-gear-menu-dropdown hidden" role="menu" aria-label="Admin menu">
+                    <div id="ata-header-auth-badge" class="ata-gear-menu-user hidden">
+                      <span id="ata-header-user-name" class="ata-gear-menu-user-name">admin</span>
+                    </div>
+                    <a
+                      href="#tools-attendance-admin-settings"
+                      id="ata-report-menu-btn"
+                      class="ata-gear-menu-item"
+                      role="menuitem"
+                    >
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                      <span data-i18n="ata.menu.reportMenu">Settings &amp; Reports</span>
+                    </a>
+                    <button type="button" id="ata-header-signout-btn" class="ata-gear-menu-item is-danger" role="menuitem">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                      <span>Sign Out</span>
+                    </button>
+                  </div>
                 </div>
-                <a
-                  href="#tools-attendance-admin-settings"
-                  id="ata-report-menu-btn"
-                  class="btn btn-primary btn-compact ata-touch-btn ata-settings-corner-btn"
-                >
-                  <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-                  <span data-i18n="ata.menu.reportMenu">Settings</span>
-                </a>
               </div>
             </header>
 
@@ -1215,22 +1251,32 @@
               </section>
 
               <!-- On-Duty Personnel & Zones Overview -->
-              <section id="ata-onduty-section" class="ata-card ata-nonprint" aria-labelledby="ata-onduty-title">
-                <div class="ata-card-head">
-                  <div class="ata-card-head-copy">
-                    <h3 id="ata-onduty-title" class="ata-card-title" data-i18n="ata.onduty.title">On-Duty Personnel &amp; Zones</h3>
-                    <p id="ata-onduty-meta" class="ata-card-meta">0 active · Synced automatically</p>
+              <section id="ata-onduty-section" class="ata-card ata-compact-card ata-nonprint" aria-labelledby="ata-onduty-title">
+                <div class="ata-card-head ata-compact-head">
+                  <div class="ata-section-title-row ata-compact-title-row">
+                    <span class="ata-title-icon ata-title-icon-sm ata-title-icon-live" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                    </span>
+                    <div class="ata-card-head-copy">
+                      <h3 id="ata-onduty-title" class="ata-card-title" data-i18n="ata.onduty.title">On-Duty Personnel &amp; Zones</h3>
+                      <p id="ata-onduty-meta" class="ata-card-meta">0 active · Synced automatically</p>
+                    </div>
                   </div>
                 </div>
                 <div id="ata-onduty-list" class="ata-onduty-list"></div>
               </section>
 
               <!-- Recent Attendance Logs Overview -->
-              <section id="ata-recent-logs-section" class="ata-card ata-nonprint" aria-labelledby="ata-recent-title">
-                <div class="ata-card-head">
-                  <div class="ata-card-head-copy">
-                    <h3 id="ata-recent-title" class="ata-card-title" data-i18n="ata.recent.title">Recent Logs</h3>
-                    <p id="ata-recent-meta" class="ata-card-meta"></p>
+              <section id="ata-recent-logs-section" class="ata-card ata-compact-card ata-nonprint" aria-labelledby="ata-recent-title">
+                <div class="ata-card-head ata-compact-head">
+                  <div class="ata-section-title-row ata-compact-title-row">
+                    <span class="ata-title-icon ata-title-icon-sm" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/></svg>
+                    </span>
+                    <div class="ata-card-head-copy">
+                      <h3 id="ata-recent-title" class="ata-card-title" data-i18n="ata.recent.title">Recent Logs</h3>
+                      <p id="ata-recent-meta" class="ata-card-meta"></p>
+                    </div>
                   </div>
                 </div>
                 <div class="ata-table-scroll ata-table-scroll-fit">
@@ -1272,7 +1318,7 @@
                 </div>
               </div>
               <div class="ata-header-actions">
-                <button type="button" id="ata-user-account-btn" class="btn btn-secondary btn-compact ata-touch-btn">
+                <button type="button" id="ata-user-account-btn" class="btn btn-secondary btn-compact ata-touch-btn hidden">
                   <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
                   <span id="ata-user-account-label" data-i18n="ata.auth.loginBtn">User Login</span>
                 </button>
@@ -1494,27 +1540,28 @@
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
                     </span>
                     <div class="ata-card-head-copy">
-                      <h3 class="ata-card-title" data-i18n="ata.email.title">Set Email</h3>
-                      <p class="ata-card-meta" data-i18n="ata.email.sub">Add multiple To, CC, and BCC addresses for your login so you never have to write them again.</p>
+                      <div class="ata-um-title-line">
+                        <h3 class="ata-card-title" data-i18n="ata.email.title">Set Email</h3>
+                        <span id="ata-email-status-badge" class="ata-email-status-badge is-saved">Saved</span>
+                      </div>
+                      <p class="ata-card-meta" data-i18n="ata.email.sub">Add, edit, or remove To, CC, and BCC addresses. Tap any saved email to edit it directly.</p>
                       <p id="ata-email-active-user-note" class="ata-email-user-note"></p>
                     </div>
-                  </div>
-                  <div class="ata-toolbar-actions">
-                    <button type="button" id="ata-email-switch-user-btn" class="btn btn-secondary btn-compact ata-touch-btn">
-                      <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><polyline points="17 11 19 13 23 9"/></svg>
-                      <span data-i18n="ata.auth.switchBtn">Switch User</span>
-                    </button>
                   </div>
                 </div>
 
                 <!-- To: Field -->
                 <div class="ata-email-group">
-                  <label class="ata-field" for="ata-email-to-input">
-                    <span class="ata-field-lbl">
-                      <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
-                      <span data-i18n="ata.email.toLbl">To: Mail</span>
-                    </span>
-                  </label>
+                  <div class="ata-email-group-head">
+                    <label class="ata-field" for="ata-email-to-input">
+                      <span class="ata-field-lbl">
+                        <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+                        <span data-i18n="ata.email.toLbl">To: Mail</span>
+                      </span>
+                    </label>
+                    <span id="ata-email-to-count" class="ata-um-count-badge">0</span>
+                  </div>
+                  <div id="ata-email-to-list" class="ata-email-token-list" aria-live="polite"></div>
                   <div class="ata-email-input-row">
                     <input id="ata-email-to-input" type="text" inputmode="email" class="ata-input" data-i18n-placeholder="ata.email.inputPh" placeholder="Enter email(s), separate with comma or tap Add" />
                     <button type="button" id="ata-email-to-add-btn" class="btn btn-secondary btn-compact ata-touch-btn">
@@ -1522,17 +1569,20 @@
                       <span data-i18n="ata.email.addBtn">Add</span>
                     </button>
                   </div>
-                  <div id="ata-email-to-list" class="ata-email-token-list" aria-live="polite"></div>
                 </div>
 
                 <!-- CC: Field -->
                 <div class="ata-email-group">
-                  <label class="ata-field" for="ata-email-cc-input">
-                    <span class="ata-field-lbl">
-                      <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-                      <span data-i18n="ata.email.ccLbl">CC: Mail</span>
-                    </span>
-                  </label>
+                  <div class="ata-email-group-head">
+                    <label class="ata-field" for="ata-email-cc-input">
+                      <span class="ata-field-lbl">
+                        <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                        <span data-i18n="ata.email.ccLbl">CC: Mail</span>
+                      </span>
+                    </label>
+                    <span id="ata-email-cc-count" class="ata-um-count-badge">0</span>
+                  </div>
+                  <div id="ata-email-cc-list" class="ata-email-token-list" aria-live="polite"></div>
                   <div class="ata-email-input-row">
                     <input id="ata-email-cc-input" type="text" inputmode="email" class="ata-input" data-i18n-placeholder="ata.email.inputPh" placeholder="Enter email(s), separate with comma or tap Add" />
                     <button type="button" id="ata-email-cc-add-btn" class="btn btn-secondary btn-compact ata-touch-btn">
@@ -1540,17 +1590,20 @@
                       <span data-i18n="ata.email.addBtn">Add</span>
                     </button>
                   </div>
-                  <div id="ata-email-cc-list" class="ata-email-token-list" aria-live="polite"></div>
                 </div>
 
                 <!-- BCC: Field -->
                 <div class="ata-email-group">
-                  <label class="ata-field" for="ata-email-bcc-input">
-                    <span class="ata-field-lbl">
-                      <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
-                      <span data-i18n="ata.email.bccLbl">BCC: Mail</span>
-                    </span>
-                  </label>
+                  <div class="ata-email-group-head">
+                    <label class="ata-field" for="ata-email-bcc-input">
+                      <span class="ata-field-lbl">
+                        <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+                        <span data-i18n="ata.email.bccLbl">BCC: Mail</span>
+                      </span>
+                    </label>
+                    <span id="ata-email-bcc-count" class="ata-um-count-badge">0</span>
+                  </div>
+                  <div id="ata-email-bcc-list" class="ata-email-token-list" aria-live="polite"></div>
                   <div class="ata-email-input-row">
                     <input id="ata-email-bcc-input" type="text" inputmode="email" class="ata-input" data-i18n-placeholder="ata.email.inputPh" placeholder="Enter email(s), separate with comma or tap Add" />
                     <button type="button" id="ata-email-bcc-add-btn" class="btn btn-secondary btn-compact ata-touch-btn">
@@ -1558,7 +1611,6 @@
                       <span data-i18n="ata.email.addBtn">Add</span>
                     </button>
                   </div>
-                  <div id="ata-email-bcc-list" class="ata-email-token-list" aria-live="polite"></div>
                 </div>
 
                 <div class="ata-email-actions-foot">
@@ -1583,48 +1635,93 @@
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
                     </span>
                     <div class="ata-card-head-copy">
-                      <h3 class="ata-card-title">Manage Users (Officers &amp; Admins)</h3>
+                      <div class="ata-um-title-line">
+                        <h3 class="ata-card-title">Manage Users (Officers &amp; Admins)</h3>
+                        <span id="ata-um-count-badge" class="ata-um-count-badge" aria-live="polite">0</span>
+                      </div>
                       <p class="ata-card-meta">Add, edit, or remove users in Firebase. Officers log into Attendance using their Clock Number and numeric PIN.</p>
                     </div>
                   </div>
+                  <div class="ata-toolbar-actions">
+                    <button type="button" id="ata-um-open-add-btn" class="btn btn-primary btn-compact ata-touch-btn">
+                      <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="17" y1="11" x2="23" y2="11"/></svg>
+                      <span>Add New User</span>
+                    </button>
+                  </div>
                 </div>
 
-                <form id="ata-user-manage-form" class="ata-um-form" novalidate>
+                <form id="ata-user-manage-form" class="ata-um-form hidden" novalidate>
+                  <div class="ata-um-form-head">
+                    <div class="ata-um-form-title-wrap">
+                      <span class="ata-um-form-badge" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="17" y1="11" x2="23" y2="11"/></svg>
+                      </span>
+                      <div>
+                        <h4 id="ata-um-form-title" class="ata-um-form-title">Add New User</h4>
+                        <p id="ata-um-form-sub" class="ata-um-form-sub">Enter details below to create an Officer or Admin account.</p>
+                      </div>
+                    </div>
+                    <button type="button" id="ata-um-close-x-btn" class="ata-modal-close-x ata-um-close-x" aria-label="Close user form">×</button>
+                  </div>
                   <input type="hidden" id="ata-um-edit-id" value="" />
                   <div class="ata-um-grid">
                     <label class="ata-field">
-                      <span class="ata-field-lbl">Clock Number / User ID</span>
+                      <span class="ata-field-lbl">
+                        <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M6 16c0-1.5 1.5-2.5 3-2.5s3 1 3 2.5"/><line x1="15" y1="9" x2="18" y2="9"/><line x1="15" y1="13" x2="18" y2="13"/></svg>
+                        <span>Clock Number / User ID</span>
+                      </span>
                       <input id="ata-um-code" type="text" inputmode="numeric" class="ata-input" placeholder="e.g. 98450" required />
                     </label>
                     <label class="ata-field">
-                      <span class="ata-field-lbl">Full Name</span>
+                      <span class="ata-field-lbl">
+                        <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                        <span>Full Name</span>
+                      </span>
                       <input id="ata-um-name" type="text" class="ata-input" placeholder="e.g. Md. Karim" required />
                     </label>
                     <label class="ata-field">
-                      <span class="ata-field-lbl">Role</span>
+                      <span class="ata-field-lbl">
+                        <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                        <span>Role</span>
+                      </span>
                       <select id="ata-um-role" class="ata-select">
                         <option value="officer">Patrol Officer (User)</option>
                         <option value="admin">Attendance Admin</option>
                       </select>
                     </label>
                     <label class="ata-field">
-                      <span class="ata-field-lbl">PIN / Password <small id="ata-um-pin-hint">(4+ digits)</small></span>
+                      <span class="ata-field-lbl">
+                        <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                        <span>PIN / Password <small id="ata-um-pin-hint">(4+ digits)</small></span>
+                      </span>
                       <input id="ata-um-pin" type="password" inputmode="numeric" class="ata-input" placeholder="Enter PIN" />
                     </label>
                     <label class="ata-field">
-                      <span class="ata-field-lbl">Rank / Designation</span>
+                      <span class="ata-field-lbl">
+                        <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2l2.4 7.4H22l-6 4.4 2.3 7.2-6.3-4.6L5.7 21 8 13.8 2 9.4h7.6z"/></svg>
+                        <span>Rank / Designation</span>
+                      </span>
                       <input id="ata-um-rank" type="text" class="ata-input" placeholder="e.g. Patrol Officer" value="Patrol Officer" />
                     </label>
                     <label class="ata-field">
-                      <span class="ata-field-lbl">Zone / Duty Post</span>
+                      <span class="ata-field-lbl">
+                        <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                        <span>Zone / Duty Post</span>
+                      </span>
                       <input id="ata-um-post" type="text" class="ata-input" placeholder="e.g. Alpha - 1" value="Alpha - 1" />
                     </label>
                     <label class="ata-field">
-                      <span class="ata-field-lbl">Branch / Unit</span>
+                      <span class="ata-field-lbl">
+                        <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-4h6v4"/></svg>
+                        <span>Branch / Unit</span>
+                      </span>
                       <input id="ata-um-unit" type="text" class="ata-input" placeholder="Cumilla Branch" value="Cumilla Branch" />
                     </label>
                     <label class="ata-field">
-                      <span class="ata-field-lbl">Phone</span>
+                      <span class="ata-field-lbl">
+                        <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+                        <span>Phone</span>
+                      </span>
                       <input id="ata-um-phone" type="tel" class="ata-input" placeholder="01XXXXXXXXX" />
                     </label>
                   </div>
@@ -1633,13 +1730,19 @@
                       <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
                       <span id="ata-um-submit-lbl">Add User</span>
                     </button>
-                    <button type="button" id="ata-um-cancel-btn" class="btn btn-secondary btn-compact ata-touch-btn hidden">Cancel Edit</button>
+                    <button type="button" id="ata-um-cancel-btn" class="btn btn-secondary btn-compact ata-touch-btn">
+                      <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                      <span>Cancel</span>
+                    </button>
                   </div>
                 </form>
 
                 <div class="ata-um-list-head">
                   <input id="ata-um-search" type="search" class="ata-input ata-um-search" placeholder="Search by Clock Number, Name, or Zone..." />
-                  <button type="button" id="ata-um-refresh-btn" class="btn btn-secondary btn-compact ata-touch-btn">Refresh</button>
+                  <button type="button" id="ata-um-refresh-btn" class="btn btn-secondary btn-compact ata-touch-btn">
+                    <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+                    <span>Refresh</span>
+                  </button>
                 </div>
 
                 <div id="ata-um-list" class="ata-um-list" aria-live="polite"></div>
@@ -1664,40 +1767,67 @@
                 <form id="ata-admin-profile-form" class="ata-um-form" novalidate>
                   <div class="ata-um-grid">
                     <label class="ata-field">
-                      <span class="ata-field-lbl">Username / Clock Number</span>
+                      <span class="ata-field-lbl">
+                        <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M6 16c0-1.5 1.5-2.5 3-2.5s3 1 3 2.5"/><line x1="15" y1="9" x2="18" y2="9"/><line x1="15" y1="13" x2="18" y2="13"/></svg>
+                        <span>Username / Clock Number</span>
+                      </span>
                       <input id="ata-ap-code" type="text" class="ata-input" readonly />
                     </label>
                     <label class="ata-field">
-                      <span class="ata-field-lbl">Role</span>
+                      <span class="ata-field-lbl">
+                        <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                        <span>Role</span>
+                      </span>
                       <input id="ata-ap-role" type="text" class="ata-input" value="Attendance Admin" readonly />
                     </label>
                     <label class="ata-field">
-                      <span class="ata-field-lbl">Full Name</span>
+                      <span class="ata-field-lbl">
+                        <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                        <span>Full Name</span>
+                      </span>
                       <input id="ata-ap-name" type="text" class="ata-input" placeholder="Full Name" required />
                     </label>
                     <label class="ata-field">
-                      <span class="ata-field-lbl">Designation / Rank</span>
+                      <span class="ata-field-lbl">
+                        <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2l2.4 7.4H22l-6 4.4 2.3 7.2-6.3-4.6L5.7 21 8 13.8 2 9.4h7.6z"/></svg>
+                        <span>Designation / Rank</span>
+                      </span>
                       <input id="ata-ap-rank" type="text" class="ata-input" placeholder="e.g. Attendance Admin" />
                     </label>
                     <label class="ata-field">
-                      <span class="ata-field-lbl">Zone / Duty Post</span>
+                      <span class="ata-field-lbl">
+                        <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                        <span>Zone / Duty Post</span>
+                      </span>
                       <input id="ata-ap-post" type="text" class="ata-input" placeholder="e.g. Cumilla Branch HQ" />
                     </label>
                     <label class="ata-field">
-                      <span class="ata-field-lbl">Branch / Unit</span>
+                      <span class="ata-field-lbl">
+                        <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-4h6v4"/></svg>
+                        <span>Branch / Unit</span>
+                      </span>
                       <input id="ata-ap-unit" type="text" class="ata-input" placeholder="Cumilla Branch" />
                     </label>
                     <label class="ata-field">
-                      <span class="ata-field-lbl">Phone Number</span>
+                      <span class="ata-field-lbl">
+                        <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+                        <span>Phone Number</span>
+                      </span>
                       <input id="ata-ap-phone" type="tel" class="ata-input" placeholder="01XXXXXXXXX" />
                     </label>
                     <label class="ata-field">
-                      <span class="ata-field-lbl">New Password / PIN (Optional)</span>
+                      <span class="ata-field-lbl">
+                        <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                        <span>New Password / PIN (Optional)</span>
+                      </span>
                       <input id="ata-ap-pin" type="password" class="ata-input" placeholder="Leave blank to keep current" />
                     </label>
                   </div>
                   <div class="ata-um-form-actions">
-                    <button type="submit" id="ata-ap-save-btn" class="btn btn-primary btn-compact ata-touch-btn">Save Admin Profile</button>
+                    <button type="submit" id="ata-ap-save-btn" class="btn btn-primary btn-compact ata-touch-btn">
+                      <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                      <span>Save Admin Profile</span>
+                    </button>
                   </div>
                 </form>
               </div>
@@ -1726,20 +1856,8 @@
                 <span id="ata-auth-banner-text"></span>
               </div>
 
-              <div class="ata-settings-nav" role="tablist" aria-label="Account mode">
-                <button type="button" id="ata-auth-tab-signin" class="ata-settings-tab is-active" role="tab" aria-selected="true">
-                  <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
-                  <span data-i18n="ata.auth.tabSignIn">Sign In</span>
-                </button>
-                <button type="button" id="ata-auth-tab-register" class="ata-settings-tab" role="tab" aria-selected="false">
-                  <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="17" y1="11" x2="23" y2="11"/></svg>
-                  <span data-i18n="ata.auth.tabRegister">Create New Login</span>
-                </button>
-              </div>
-
               <!-- Sign In Form -->
-                             <!-- Sign In Form -->
-               <form id="ata-auth-signin-form" class="ata-auth-form">
+              <form id="ata-auth-signin-form" class="ata-auth-form">
                  <label class="ata-field">
                    <span class="ata-field-lbl">
                      <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
@@ -1766,41 +1884,80 @@
                  </div>
                </form>
 
-               <!-- Create New Login Form -->
-               <form id="ata-auth-register-form" class="ata-auth-form hidden">
-                 <label class="ata-field">
-                   <span class="ata-field-lbl">
-                     <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M6 16c0-1.5 1.5-2.5 3-2.5s3 1 3 2.5"/><line x1="15" y1="9" x2="18" y2="9"/><line x1="15" y1="13" x2="18" y2="13"/></svg>
-                     <span data-i18n="ata.auth.displayNameLbl">Full Name</span>
-                   </span>
-                   <input id="ata-reg-displayname" type="text" class="ata-input" autocomplete="name" data-i18n-placeholder="ata.auth.displayNamePh" placeholder="e.g. Md. Karim" required />
-                 </label>
-                 <label class="ata-field">
-                   <span class="ata-field-lbl">
-                     <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-                     <span data-i18n="ata.auth.usernameLbl">Clock Number (User ID)</span>
-                   </span>
-                   <input id="ata-reg-username" type="text" class="ata-input" autocomplete="username" data-i18n-placeholder="ata.auth.usernamePh" placeholder="Clock Number / username" required />
-                 </label>
-                 <label class="ata-field">
-                   <span class="ata-field-lbl">
-                     <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-                     <span data-i18n="ata.auth.pinLbl">PIN / Password</span>
-                   </span>
-                   <input id="ata-reg-pin" type="password" class="ata-input" autocomplete="new-password" data-i18n-placeholder="ata.auth.pinPh" placeholder="Enter PIN or password (min 4 chars)" required />
-                 </label>
-                <div class="ata-auth-form-actions">
-                  <button type="submit" class="btn btn-primary btn-compact ata-touch-btn">
-                    <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="17" y1="11" x2="23" y2="11"/></svg>
-                    <span data-i18n="ata.auth.registerSubmit">Create Login &amp; Sign In</span>
-                  </button>
-                </div>
-              </form>
-
               <!-- Quick-Select Existing Logins (fills Username to sign in) -->
               <div id="ata-saved-users-wrap" class="ata-saved-users-wrap hidden">
                 <span class="ata-saved-users-lbl" data-i18n="ata.auth.savedProfilesLbl">Saved User Logins on This Device</span>
                 <div id="ata-saved-users-list" class="ata-saved-users-list"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Report Send Mail Confirmation Modal -->
+        <div id="ata-mail-confirm-modal" class="ata-modal-backdrop hidden ata-nonprint" role="dialog" aria-modal="true" aria-labelledby="ata-mail-confirm-title">
+          <div class="ata-modal-card ata-mail-confirm-card">
+            <div class="ata-modal-head">
+              <div class="ata-section-title-row">
+                <span class="ata-title-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+                </span>
+                <div class="ata-card-head-copy">
+                  <h3 id="ata-mail-confirm-title" class="ata-modal-title">Confirm Send Report Email</h3>
+                  <p class="ata-card-meta">Review the report details and recipient email addresses before sending.</p>
+                </div>
+              </div>
+              <button type="button" id="ata-mail-confirm-close-x" class="ata-modal-close-x" aria-label="Close">×</button>
+            </div>
+            <div class="ata-modal-body ata-mail-confirm-body">
+              <div id="ata-mail-confirm-summary" class="ata-mail-confirm-summary"></div>
+
+              <div class="ata-mail-confirm-recipients">
+                <div id="ata-mail-confirm-to-group" class="ata-mail-confirm-group">
+                  <div class="ata-mail-confirm-group-head">
+                    <span class="ata-mail-confirm-lbl">
+                      <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+                      <span>To</span>
+                    </span>
+                    <span id="ata-mail-confirm-to-count" class="ata-mail-confirm-count">0</span>
+                  </div>
+                  <div id="ata-mail-confirm-to-list" class="ata-mail-confirm-chips"></div>
+                </div>
+
+                <div id="ata-mail-confirm-cc-group" class="ata-mail-confirm-group hidden">
+                  <div class="ata-mail-confirm-group-head">
+                    <span class="ata-mail-confirm-lbl">
+                      <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                      <span>CC</span>
+                    </span>
+                    <span id="ata-mail-confirm-cc-count" class="ata-mail-confirm-count">0</span>
+                  </div>
+                  <div id="ata-mail-confirm-cc-list" class="ata-mail-confirm-chips"></div>
+                </div>
+
+                <div id="ata-mail-confirm-bcc-group" class="ata-mail-confirm-group hidden">
+                  <div class="ata-mail-confirm-group-head">
+                    <span class="ata-mail-confirm-lbl">
+                      <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+                      <span>BCC</span>
+                    </span>
+                    <span id="ata-mail-confirm-bcc-count" class="ata-mail-confirm-count">0</span>
+                  </div>
+                  <div id="ata-mail-confirm-bcc-list" class="ata-mail-confirm-chips"></div>
+                </div>
+              </div>
+
+              <div class="ata-mail-confirm-actions">
+                <button type="button" id="ata-mail-confirm-edit-btn" class="btn btn-secondary btn-compact ata-touch-btn">
+                  <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                  <span>Edit Emails</span>
+                </button>
+                <div class="ata-mail-confirm-actions-right">
+                  <button type="button" id="ata-mail-confirm-cancel-btn" class="btn btn-secondary btn-compact ata-touch-btn">Cancel</button>
+                  <button type="button" id="ata-mail-confirm-send-btn" class="btn btn-primary btn-compact ata-touch-btn">
+                    <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+                    <span id="ata-mail-confirm-send-lbl">Confirm &amp; Send</span>
+                  </button>
+                </div>
               </div>
             </div>
           </div>

@@ -46,10 +46,15 @@ const ataState = {
   userSearch: '',
   editingUserId: '',
   confirmDeleteUserId: '',
+  pendingMailPayload: null,
   emailDraft: {
     to: [],
     cc: [],
     bcc: []
+  },
+  editingEmail: {
+    fieldKey: null,
+    index: -1
   },
   store: {
     profile: null,
@@ -341,18 +346,54 @@ function isAuthModalOpen() {
   return Boolean(ataEls.authModal && !ataEls.authModal.classList.contains('hidden'));
 }
 
-function showAtaBanner(message, isError = false) {
+let ataBannerTimer = null;
+
+function showAtaBanner(message, isError = false, options = {}) {
   const targetBanner = isSettingsViewVisible() && ataEls.settingsBanner ? ataEls.settingsBanner : ataEls.banner;
   const targetText = isSettingsViewVisible() && ataEls.settingsBannerText ? ataEls.settingsBannerText : ataEls.bannerText;
   if (!targetBanner || !targetText) return;
+
+  if (ataBannerTimer) {
+    clearTimeout(ataBannerTimer);
+    ataBannerTimer = null;
+  }
+
+  const isToast = Boolean(options.toast);
   targetText.textContent = message;
-  targetBanner.classList.remove('hidden', 'is-error', 'is-ok');
+  targetBanner.classList.remove('hidden', 'is-error', 'is-ok', 'is-toast', 'is-leaving');
   targetBanner.classList.add(isError ? 'is-error' : 'is-ok');
+  if (isToast) {
+    targetBanner.classList.add('is-toast');
+    targetBanner.title = 'Tap to dismiss';
+    targetBanner.onclick = () => hideAtaBanner();
+  } else {
+    targetBanner.removeAttribute('title');
+    targetBanner.onclick = null;
+  }
+
+  const dismissMs = Number(options.autoDismissMs) > 0
+    ? Number(options.autoDismissMs)
+    : (!isError ? 4000 : 0);
+
+  if (dismissMs > 0) {
+    ataBannerTimer = setTimeout(() => {
+      targetBanner.classList.add('is-leaving');
+      ataBannerTimer = setTimeout(() => {
+        hideAtaBanner();
+      }, 220);
+    }, dismissMs);
+  }
 }
 
 function hideAtaBanner() {
+  if (ataBannerTimer) {
+    clearTimeout(ataBannerTimer);
+    ataBannerTimer = null;
+  }
   if (ataEls.banner) ataEls.banner.classList.add('hidden');
+  if (ataEls.banner) ataEls.banner.classList.remove('is-toast', 'is-leaving');
   if (ataEls.settingsBanner) ataEls.settingsBanner.classList.add('hidden');
+  if (ataEls.settingsBanner) ataEls.settingsBanner.classList.remove('is-toast', 'is-leaving');
 }
 
 function showAuthBanner(message, isError = false) {
@@ -531,7 +572,14 @@ export function renderAdminAuthGate() {
     ataEls.adminAuthContent.classList.toggle('hidden', !isLoggedIn);
   }
 
-  // Header auth badge and user display
+  // Header gear menu wrapper and auth badge
+  if (ataEls.gearMenuWrap) {
+    ataEls.gearMenuWrap.classList.toggle('hidden', !isLoggedIn);
+    if (!isLoggedIn && ataEls.gearMenuDropdown) {
+      ataEls.gearMenuDropdown.classList.add('hidden');
+      if (ataEls.gearMenuBtn) ataEls.gearMenuBtn.setAttribute('aria-expanded', 'false');
+    }
+  }
   if (ataEls.headerAuthBadge) {
     ataEls.headerAuthBadge.classList.toggle('hidden', !isLoggedIn);
     if (isLoggedIn && ataEls.headerUserName) {
@@ -543,6 +591,9 @@ export function renderAdminAuthGate() {
   // Header action buttons
   if (ataEls.reportMenuBtn) {
     ataEls.reportMenuBtn.classList.toggle('hidden', !isLoggedIn);
+  }
+  if (ataEls.userAccountBtn) {
+    ataEls.userAccountBtn.classList.toggle('hidden', isLoggedIn);
   }
 
   // Settings subview gate
@@ -559,7 +610,10 @@ export function signOutAttendanceAdmin() {
   syncEmailDraftFromActiveUser();
   renderAdminAuthGate();
   renderAllViews();
-  showAtaBanner(t('ata.auth.msgSignedOut') || 'Signed out of Attendance Admin.');
+  showAtaBanner(t('ata.auth.msgSignedOut') || 'Signed out of Attendance Admin.', false, {
+    toast: true,
+    autoDismissMs: 2800
+  });
 }
 
 function loadActiveUserSession() {
@@ -569,19 +623,26 @@ function loadActiveUserSession() {
     if (parsed && parsed.usernameKey) {
       const users = loadUsersDirectory();
       const match = users.find((u) => u.usernameKey === parsed.usernameKey);
-      if (match) {
-        ataState.activeUser = {
-          usernameKey: match.usernameKey,
-          username: match.username,
-          displayName: match.displayName || match.username
-        };
-        return;
-      }
+      const source = match || parsed;
+      ataState.activeUser = {
+        usernameKey: source.usernameKey,
+        username: source.username || source.usernameKey,
+        displayName: source.displayName || source.username || source.usernameKey
+      };
+      return;
     }
   } catch (_) {
     // Ignore
   }
   ataState.activeUser = null;
+}
+
+export async function setAttendanceAdminSession(user) {
+  saveActiveUserSession(user);
+  await syncEmailDraftFromActiveUser();
+  renderAdminAuthGate();
+  renderSetEmailSection();
+  renderAllViews();
 }
 
 function saveActiveUserSession(user) {
@@ -702,9 +763,98 @@ async function syncEmailDraftFromActiveUser() {
   }
 }
 
+function getEmailFieldElements(fieldKey) {
+  if (fieldKey === 'to') {
+    return {
+      inputEl: ataEls.emailToInput,
+      addBtn: ataEls.emailToAddBtn,
+      listEl: ataEls.emailToList,
+      countEl: ataEls.emailToCount
+    };
+  }
+  if (fieldKey === 'cc') {
+    return {
+      inputEl: ataEls.emailCcInput,
+      addBtn: ataEls.emailCcAddBtn,
+      listEl: ataEls.emailCcList,
+      countEl: ataEls.emailCcCount
+    };
+  }
+  return {
+    inputEl: ataEls.emailBccInput,
+    addBtn: ataEls.emailBccAddBtn,
+    listEl: ataEls.emailBccList,
+    countEl: ataEls.emailBccCount
+  };
+}
+
+function setEmailAddBtnLabel(addBtn, isEditing) {
+  if (!addBtn) return;
+  const label = addBtn.querySelector('span');
+  if (label) {
+    label.textContent = isEditing ? 'Update' : (t('ata.email.addBtn') || 'Add');
+  }
+}
+
+function clearEmailEditState() {
+  const prevKey = ataState.editingEmail?.fieldKey;
+  ataState.editingEmail = { fieldKey: null, index: -1 };
+  if (prevKey) {
+    const { addBtn, listEl } = getEmailFieldElements(prevKey);
+    setEmailAddBtnLabel(addBtn, false);
+    renderEmailTokenList(prevKey, listEl);
+  }
+}
+
+function startEditingEmailToken(fieldKey, idx) {
+  const list = ataState.emailDraft[fieldKey] || [];
+  const email = list[idx];
+  if (!email) return;
+
+  if (ataState.editingEmail?.fieldKey && ataState.editingEmail.fieldKey !== fieldKey) {
+    const prev = getEmailFieldElements(ataState.editingEmail.fieldKey);
+    setEmailAddBtnLabel(prev.addBtn, false);
+    ataState.editingEmail = { fieldKey: null, index: -1 };
+    renderEmailTokenList(ataState.editingEmail.fieldKey, prev.listEl);
+  }
+
+  ataState.editingEmail = { fieldKey, index: idx };
+  const { inputEl, addBtn, listEl } = getEmailFieldElements(fieldKey);
+  if (inputEl) {
+    inputEl.value = email;
+    inputEl.focus();
+    inputEl.select?.();
+  }
+  setEmailAddBtnLabel(addBtn, true);
+  renderEmailTokenList(fieldKey, listEl);
+}
+
+function isEmailDraftDirty() {
+  if (!ataState.activeUser) return false;
+  const saved = getSavedEmailsForUser(ataState.activeUser.usernameKey);
+  const norm = (arr) => (arr || []).map((e) => String(e || '').trim().toLowerCase()).join('|');
+  return (
+    norm(ataState.emailDraft.to) !== norm(saved.to) ||
+    norm(ataState.emailDraft.cc) !== norm(saved.cc) ||
+    norm(ataState.emailDraft.bcc) !== norm(saved.bcc)
+  );
+}
+
+function updateEmailStatusBadge() {
+  if (!ataEls.emailStatusBadge) return;
+  const dirty = isEmailDraftDirty();
+  ataEls.emailStatusBadge.textContent = dirty ? 'Unsaved changes' : 'Saved';
+  ataEls.emailStatusBadge.classList.toggle('is-dirty', dirty);
+  ataEls.emailStatusBadge.classList.toggle('is-saved', !dirty);
+}
+
 function renderEmailTokenList(fieldKey, containerEl) {
   if (!containerEl) return;
   const list = ataState.emailDraft[fieldKey] || [];
+  const { countEl } = getEmailFieldElements(fieldKey);
+  if (countEl) {
+    countEl.textContent = String(list.length);
+  }
   containerEl.replaceChildren();
 
   if (list.length === 0) {
@@ -712,30 +862,56 @@ function renderEmailTokenList(fieldKey, containerEl) {
     empty.className = 'ata-email-empty';
     empty.textContent = t('ata.email.emptyList');
     containerEl.appendChild(empty);
+    updateEmailStatusBadge();
     return;
   }
 
-  list.forEach((email, idx) => {
-    const token = document.createElement('span');
-    token.className = 'ata-email-token';
+  const editingThisField = ataState.editingEmail?.fieldKey === fieldKey;
 
-    const txt = document.createElement('span');
+  list.forEach((email, idx) => {
+    const isEditingThis = editingThisField && ataState.editingEmail.index === idx;
+    const token = document.createElement('span');
+    token.className = `ata-email-token${isEditingThis ? ' is-editing' : ''}`;
+
+    const txt = document.createElement('button');
+    txt.type = 'button';
     txt.className = 'ata-email-token-text ata-mono';
+    txt.title = 'Tap to edit email';
     txt.textContent = email;
+    txt.addEventListener('click', () => startEditingEmailToken(fieldKey, idx));
+
+    const editBtn = document.createElement('button');
+    editBtn.type = 'button';
+    editBtn.className = 'ata-email-token-edit';
+    editBtn.setAttribute('aria-label', `Edit ${email}`);
+    editBtn.title = 'Edit email';
+    editBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>';
+    editBtn.addEventListener('click', () => startEditingEmailToken(fieldKey, idx));
 
     const rm = document.createElement('button');
     rm.type = 'button';
     rm.className = 'ata-email-token-remove';
     rm.setAttribute('aria-label', `Remove ${email}`);
+    rm.title = 'Remove email';
     rm.textContent = '×';
     rm.addEventListener('click', () => {
+      if (isEditingThis) {
+        ataState.editingEmail = { fieldKey: null, index: -1 };
+        const { inputEl, addBtn } = getEmailFieldElements(fieldKey);
+        if (inputEl) inputEl.value = '';
+        setEmailAddBtnLabel(addBtn, false);
+      } else if (editingThisField && ataState.editingEmail.index > idx) {
+        ataState.editingEmail.index -= 1;
+      }
       ataState.emailDraft[fieldKey].splice(idx, 1);
       renderEmailTokenList(fieldKey, containerEl);
     });
 
-    token.append(txt, rm);
+    token.append(txt, editBtn, rm);
     containerEl.appendChild(token);
   });
+
+  updateEmailStatusBadge();
 }
 
 function appendEmailsToDraft(fieldKey, rawInput) {
@@ -768,6 +944,41 @@ function appendEmailsToDraft(fieldKey, rawInput) {
 function handleAddEmailField(fieldKey, inputEl, listEl) {
   hideAtaBanner();
   if (!inputEl) return true;
+
+  const isEditing =
+    ataState.editingEmail?.fieldKey === fieldKey &&
+    ataState.editingEmail.index >= 0 &&
+    ataState.editingEmail.index < (ataState.emailDraft[fieldKey] || []).length;
+
+  if (isEditing) {
+    const updated = String(inputEl.value || '').trim();
+    if (!updated) {
+      clearEmailEditState();
+      return true;
+    }
+    if (!EMAIL_PATTERN.test(updated)) {
+      showAtaBanner(`${t('ata.err.invalidEmail')} (${updated})`, true);
+      inputEl.focus();
+      return false;
+    }
+    const list = ataState.emailDraft[fieldKey];
+    const editIdx = ataState.editingEmail.index;
+    const duplicateIdx = list.findIndex(
+      (e, i) => i !== editIdx && e.toLowerCase() === updated.toLowerCase()
+    );
+    if (duplicateIdx >= 0) {
+      list.splice(editIdx, 1);
+    } else {
+      list[editIdx] = updated;
+    }
+    ataState.editingEmail = { fieldKey: null, index: -1 };
+    const { addBtn } = getEmailFieldElements(fieldKey);
+    setEmailAddBtnLabel(addBtn, false);
+    inputEl.value = '';
+    renderEmailTokenList(fieldKey, listEl);
+    return true;
+  }
+
   const res = appendEmailsToDraft(fieldKey, inputEl.value);
   if (res.invalid) {
     showAtaBanner(`${t('ata.err.invalidEmail')} (${res.invalid})`, true);
@@ -806,22 +1017,13 @@ function renderSetEmailSection() {
     renderEmailTokenList('to', ataEls.emailToList);
     renderEmailTokenList('cc', ataEls.emailCcList);
     renderEmailTokenList('bcc', ataEls.emailBccList);
+    updateEmailStatusBadge();
   }
 }
 
-function switchAuthMode(mode) {
-  ataState.authMode = mode === 'register' ? 'register' : 'signin';
-  const isReg = ataState.authMode === 'register';
-  if (ataEls.authTabSignIn) {
-    ataEls.authTabSignIn.classList.toggle('is-active', !isReg);
-    ataEls.authTabSignIn.setAttribute('aria-selected', !isReg ? 'true' : 'false');
-  }
-  if (ataEls.authTabRegister) {
-    ataEls.authTabRegister.classList.toggle('is-active', isReg);
-    ataEls.authTabRegister.setAttribute('aria-selected', isReg ? 'true' : 'false');
-  }
-  if (ataEls.authSignInForm) ataEls.authSignInForm.classList.toggle('hidden', isReg);
-  if (ataEls.authRegisterForm) ataEls.authRegisterForm.classList.toggle('hidden', !isReg);
+function switchAuthMode() {
+  ataState.authMode = 'signin';
+  if (ataEls.authSignInForm) ataEls.authSignInForm.classList.remove('hidden');
   hideAuthBanner();
 }
 
@@ -870,9 +1072,7 @@ function openAuthModal(defaultMode = 'signin') {
   }
   ataEls.authModal.classList.remove('hidden');
   requestAnimationFrame(() => {
-    if (defaultMode === 'register' && ataEls.regDisplayName) {
-      ataEls.regDisplayName.focus();
-    } else if (ataEls.signInUsername) {
+    if (ataEls.signInUsername) {
       ataEls.signInUsername.focus();
     }
   });
@@ -903,10 +1103,21 @@ function switchSettingsTab(tabName) {
   };
 
   if (ataEls.settingsMenuList) {
-    ataEls.settingsMenuList.classList.toggle('hidden', Boolean(validTab));
+    const showMenu = !validTab;
+    ataEls.settingsMenuList.classList.toggle('hidden', !showMenu);
+    if (showMenu) {
+      ataEls.settingsMenuList.classList.remove('ata-view-enter');
+      void ataEls.settingsMenuList.offsetWidth;
+      ataEls.settingsMenuList.classList.add('ata-view-enter');
+    }
   }
   if (ataEls.menuBackBar) {
     ataEls.menuBackBar.classList.toggle('hidden', !validTab);
+    if (validTab) {
+      ataEls.menuBackBar.classList.remove('ata-view-enter');
+      void ataEls.menuBackBar.offsetWidth;
+      ataEls.menuBackBar.classList.add('ata-view-enter');
+    }
   }
   if (ataEls.menuActiveTitle) {
     ataEls.menuActiveTitle.textContent = validTab ? titleByTab[validTab] || '' : '';
@@ -926,8 +1137,18 @@ function switchSettingsTab(tabName) {
     }
     if (panelEl) {
       panelEl.classList.toggle('hidden', !active);
+      if (active) {
+        panelEl.classList.remove('ata-view-enter');
+        void panelEl.offsetWidth;
+        panelEl.classList.add('ata-view-enter');
+      }
     }
   });
+
+  if (validTab !== 'users') {
+    ataState.confirmDeleteUserId = '';
+    resetUserManageForm();
+  }
 
   hideAtaBanner();
   if (validTab === 'email') {
@@ -1049,10 +1270,15 @@ function renderUsersDirectoryList() {
     return hay.includes(q);
   });
 
+  if (ataEls.umCountBadge) {
+    const total = ataState.usersDirectory.length;
+    ataEls.umCountBadge.textContent = q && total > 0 ? `${filtered.length} / ${total}` : `${total}`;
+  }
+
   if (filtered.length === 0) {
     const empty = document.createElement('div');
     empty.className = 'ata-um-empty';
-    empty.textContent = q ? 'No matching users found.' : 'No users added yet. Use the form above to add an Officer or Admin.';
+    empty.textContent = q ? 'No matching users found.' : 'No users added yet. Click "Add New User" above to create an Officer or Admin.';
     ataEls.umList.appendChild(empty);
     return;
   }
@@ -1147,6 +1373,7 @@ function renderUsersDirectoryList() {
 
 function resetUserManageForm() {
   ataState.editingUserId = '';
+  ataState.confirmDeleteUserId = '';
   if (ataEls.umEditId) ataEls.umEditId.value = '';
   if (ataEls.umCode) {
     ataEls.umCode.value = '';
@@ -1163,14 +1390,38 @@ function resetUserManageForm() {
   if (ataEls.umPost) ataEls.umPost.value = 'Alpha - 1';
   if (ataEls.umUnit) ataEls.umUnit.value = 'Cumilla Branch';
   if (ataEls.umPhone) ataEls.umPhone.value = '';
+  if (ataEls.umFormTitle) ataEls.umFormTitle.textContent = 'Add New User';
+  if (ataEls.umFormSub) ataEls.umFormSub.textContent = 'Enter details below to create an Officer or Admin account.';
   if (ataEls.umSubmitLbl) ataEls.umSubmitLbl.textContent = 'Add User';
-  if (ataEls.umCancelBtn) ataEls.umCancelBtn.classList.add('hidden');
+  if (ataEls.umForm) {
+    ataEls.umForm.classList.add('hidden');
+    ataEls.umForm.classList.remove('ata-view-enter');
+  }
+  if (ataEls.umOpenAddBtn) ataEls.umOpenAddBtn.classList.remove('hidden');
+}
+
+function revealUserManageForm() {
+  if (!ataEls.umForm) return;
+  ataEls.umForm.classList.remove('hidden');
+  ataEls.umForm.classList.remove('ata-view-enter');
+  void ataEls.umForm.offsetWidth;
+  ataEls.umForm.classList.add('ata-view-enter');
+  if (ataEls.umOpenAddBtn) ataEls.umOpenAddBtn.classList.add('hidden');
+  ataEls.umForm.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function openAddUserForm() {
+  hideAtaBanner();
+  resetUserManageForm();
+  revealUserManageForm();
+  if (ataEls.umCode) ataEls.umCode.focus({ preventScroll: true });
 }
 
 function startEditingUser(user) {
   if (!user) return;
   hideAtaBanner();
   ataState.editingUserId = user.id;
+  ataState.confirmDeleteUserId = '';
   if (ataEls.umEditId) ataEls.umEditId.value = user.id;
   if (ataEls.umCode) {
     ataEls.umCode.value = user.personnelCode || '';
@@ -1187,9 +1438,11 @@ function startEditingUser(user) {
   if (ataEls.umPost) ataEls.umPost.value = user.dutyPost || '';
   if (ataEls.umUnit) ataEls.umUnit.value = user.branchUnit || 'Cumilla Branch';
   if (ataEls.umPhone) ataEls.umPhone.value = user.phone || '';
+  if (ataEls.umFormTitle) ataEls.umFormTitle.textContent = `Edit User · CL# ${user.personnelCode || user.id}`;
+  if (ataEls.umFormSub) ataEls.umFormSub.textContent = 'Update profile details or leave PIN blank to keep the current one.';
   if (ataEls.umSubmitLbl) ataEls.umSubmitLbl.textContent = 'Save Changes';
-  if (ataEls.umCancelBtn) ataEls.umCancelBtn.classList.remove('hidden');
-  if (ataEls.umName) ataEls.umName.focus();
+  revealUserManageForm();
+  if (ataEls.umName) ataEls.umName.focus({ preventScroll: true });
 }
 
 async function handleUserManageSubmit(event) {
@@ -1586,40 +1839,49 @@ function renderOnDutyList() {
     const left = document.createElement('div');
     left.className = 'ata-onduty-person';
 
+    const nameRow = document.createElement('div');
+    nameRow.className = 'ata-inline-icon-row';
+    const liveDot = document.createElement('span');
+    liveDot.className = 'ata-live-dot';
+    liveDot.setAttribute('aria-hidden', 'true');
     const nameEl = document.createElement('strong');
     nameEl.className = 'ata-onduty-name';
     nameEl.textContent = rec.personnelName || 'Officer';
+    nameRow.append(liveDot, nameEl);
 
     const metaEl = document.createElement('span');
     metaEl.className = 'ata-onduty-sub ata-mono';
     const parts = [];
-    if (rec.personnelCode) parts.push(`CL# ${rec.personnelCode}`);
-    if (rec.checkInTime) parts.push(`${t('ata.onduty.since')} ${rec.checkInTime}`);
+    if (rec.personnelCode) parts.push(`#${rec.personnelCode}`);
+    if (rec.checkInTime) parts.push(rec.checkInTime);
     if (rec.dateKey) parts.push(formatDisplayDate(rec.dateKey));
     metaEl.textContent = parts.join(' · ');
 
-    left.append(nameEl, metaEl);
+    left.append(nameRow, metaEl);
 
     const zoneCol = document.createElement('div');
     zoneCol.className = 'ata-onduty-zone-col';
-    const zoneLbl = document.createElement('span');
-    zoneLbl.className = 'ata-onduty-col-lbl';
-    zoneLbl.textContent = t('ata.col.zone');
-    const zoneVal = document.createElement('strong');
-    zoneVal.className = 'ata-onduty-zone';
-    zoneVal.textContent = rec.dutyPost || '--';
-    zoneCol.append(zoneLbl, zoneVal);
+    const zoneVal = document.createElement('span');
+    zoneVal.className = 'ata-onduty-zone ata-inline-icon-row';
+    zoneVal.innerHTML =
+      '<svg class="ata-mini-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>';
+    const zoneText = document.createElement('strong');
+    zoneText.className = 'ata-trunc';
+    zoneText.textContent = rec.dutyPost || '--';
+    zoneVal.appendChild(zoneText);
+    zoneCol.appendChild(zoneVal);
 
     const elapsedCol = document.createElement('div');
     elapsedCol.className = 'ata-onduty-elapsed-col';
-    const elapsedLbl = document.createElement('span');
-    elapsedLbl.className = 'ata-onduty-col-lbl';
-    elapsedLbl.textContent = t('ata.onduty.elapsed');
-    const elapsedVal = document.createElement('strong');
-    elapsedVal.className = 'ata-onduty-elapsed ata-mono';
+    const elapsedVal = document.createElement('span');
+    elapsedVal.className = 'ata-onduty-elapsed ata-mono ata-inline-icon-row';
+    elapsedVal.innerHTML =
+      '<svg class="ata-mini-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>';
     const elapsedMins = item.startMs ? Math.max(1, Math.round((nowMs - item.startMs) / 60000)) : 0;
-    elapsedVal.textContent = formatDurationMinutes(elapsedMins);
-    elapsedCol.append(elapsedLbl, elapsedVal);
+    const elapsedText = document.createElement('strong');
+    elapsedText.textContent = formatDurationMinutes(elapsedMins);
+    elapsedVal.appendChild(elapsedText);
+    elapsedCol.appendChild(elapsedVal);
 
     row.append(left, zoneCol, elapsedCol);
     ataEls.onDutyList.appendChild(row);
@@ -1732,7 +1994,14 @@ function appendAttendanceTableRow(tbody, item, idx) {
   tdDate.className = 'ata-mono';
   tdDate.dataset.col = 'date';
   tdDate.dataset.label = t('att.col.date');
-  tdDate.textContent = formatDisplayDate(rec.dateKey);
+  const dateWrap = document.createElement('span');
+  dateWrap.className = 'ata-inline-icon-row';
+  dateWrap.innerHTML =
+    '<svg class="ata-mini-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>';
+  const dateText = document.createElement('span');
+  dateText.textContent = formatDisplayDate(rec.dateKey);
+  dateWrap.appendChild(dateText);
+  tdDate.appendChild(dateWrap);
 
   const tdOfficer = document.createElement('td');
   tdOfficer.dataset.col = 'officer';
@@ -1748,25 +2017,54 @@ function appendAttendanceTableRow(tbody, item, idx) {
   const tdZone = document.createElement('td');
   tdZone.dataset.col = 'zone';
   tdZone.dataset.label = t('ata.col.zone');
-  tdZone.textContent = rec.dutyPost || '--';
+  const zoneWrap = document.createElement('span');
+  zoneWrap.className = 'ata-inline-icon-row ata-inline-icon-end-sm';
+  zoneWrap.innerHTML =
+    '<svg class="ata-mini-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>';
+  const zoneText = document.createElement('span');
+  zoneText.className = 'ata-trunc';
+  zoneText.textContent = rec.dutyPost || '--';
+  zoneWrap.appendChild(zoneText);
+  tdZone.appendChild(zoneWrap);
 
   const tdIn = document.createElement('td');
   tdIn.className = 'ata-mono';
   tdIn.dataset.col = 'in';
   tdIn.dataset.label = t('att.col.inTime');
-  tdIn.textContent = rec.checkInTime || '--';
+  const inWrap = document.createElement('span');
+  inWrap.className = 'ata-inline-icon-row';
+  inWrap.innerHTML =
+    '<svg class="ata-mini-icon ata-icon-in" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>';
+  const inText = document.createElement('span');
+  inText.textContent = rec.checkInTime || '--';
+  inWrap.appendChild(inText);
+  tdIn.appendChild(inWrap);
 
   const tdOut = document.createElement('td');
   tdOut.className = 'ata-mono';
   tdOut.dataset.col = 'out';
   tdOut.dataset.label = t('att.col.outTime');
-  tdOut.textContent = rec.checkOutTime || '--';
+  const outWrap = document.createElement('span');
+  outWrap.className = 'ata-inline-icon-row ata-inline-icon-end-sm';
+  outWrap.innerHTML =
+    '<svg class="ata-mini-icon ata-icon-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>';
+  const outText = document.createElement('span');
+  outText.textContent = rec.checkOutTime || '--';
+  outWrap.appendChild(outText);
+  tdOut.appendChild(outWrap);
 
   const tdDur = document.createElement('td');
   tdDur.className = 'ata-mono';
   tdDur.dataset.col = 'dur';
   tdDur.dataset.label = t('att.col.totalDuty');
-  tdDur.textContent = item.dutyMinutes > 0 ? formatDurationMinutes(item.dutyMinutes) : '--';
+  const durWrap = document.createElement('span');
+  durWrap.className = 'ata-inline-icon-row';
+  durWrap.innerHTML =
+    '<svg class="ata-mini-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>';
+  const durText = document.createElement('span');
+  durText.textContent = item.dutyMinutes > 0 ? formatDurationMinutes(item.dutyMinutes) : '--';
+  durWrap.appendChild(durText);
+  tdDur.appendChild(durWrap);
 
   const tdRem = document.createElement('td');
   tdRem.dataset.col = 'rem';
@@ -1777,7 +2075,18 @@ function appendAttendanceTableRow(tbody, item, idx) {
       : item.remarkKind === 'warn'
       ? 'ata-status-warn'
       : 'ata-status-ok';
-  tdRem.textContent = item.remarkText;
+  const remBadge = document.createElement('span');
+  remBadge.className = `ata-rem-pill ata-rem-${item.remarkKind || 'ok'}`;
+  remBadge.innerHTML =
+    item.remarkKind === 'active'
+      ? '<span class="ata-live-dot" aria-hidden="true"></span>'
+      : item.remarkKind === 'warn'
+      ? '<svg class="ata-mini-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg>'
+      : '<svg class="ata-mini-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
+  const remText = document.createElement('span');
+  remText.textContent = item.remarkText;
+  remBadge.appendChild(remText);
+  tdRem.appendChild(remBadge);
 
   tr.append(tdSl, tdDate, tdOfficer, tdZone, tdIn, tdOut, tdDur, tdRem);
   tbody.appendChild(tr);
@@ -2364,6 +2673,74 @@ async function handleDownloadSelectedFormat() {
   }
 }
 
+function renderEmailChipList(container, emails) {
+  if (!container) return;
+  container.replaceChildren();
+  (emails || []).forEach((email) => {
+    const chip = document.createElement('span');
+    chip.className = 'ata-mail-confirm-chip';
+    chip.textContent = email;
+    container.appendChild(chip);
+  });
+}
+
+function closeMailConfirmModal() {
+  ataState.pendingMailPayload = null;
+  if (ataEls.mailConfirmModal) {
+    ataEls.mailConfirmModal.classList.add('hidden');
+  }
+  if (ataEls.mailConfirmSendBtn) ataEls.mailConfirmSendBtn.disabled = false;
+  if (ataEls.mailConfirmSendLbl) ataEls.mailConfirmSendLbl.textContent = 'Confirm & Send';
+}
+
+function openMailConfirmModal(payload) {
+  if (!ataEls.mailConfirmModal || !payload) return;
+  ataState.pendingMailPayload = payload;
+  const { saved, data, format } = payload;
+
+  if (ataEls.mailConfirmSummary) {
+    ataEls.mailConfirmSummary.replaceChildren();
+    const rows = [
+      ['Report', data.titleText || 'Attendance Report'],
+      ['Scope', data.scopeName || 'All Users'],
+      ['Period', data.periodLabel || '--'],
+      ['Format', `${String(format || 'pdf').toUpperCase()} · ${data.records.length} record${data.records.length === 1 ? '' : 's'}`]
+    ];
+    rows.forEach(([label, val]) => {
+      const row = document.createElement('div');
+      row.className = 'ata-mail-confirm-sum-row';
+      const k = document.createElement('span');
+      k.className = 'ata-mail-confirm-sum-k';
+      k.textContent = label;
+      const v = document.createElement('strong');
+      v.className = 'ata-mail-confirm-sum-v';
+      v.textContent = val;
+      row.append(k, v);
+      ataEls.mailConfirmSummary.appendChild(row);
+    });
+  }
+
+  renderEmailChipList(ataEls.mailConfirmToList, saved.to);
+  if (ataEls.mailConfirmToCount) ataEls.mailConfirmToCount.textContent = String(saved.to.length);
+
+  const hasCc = saved.cc.length > 0;
+  if (ataEls.mailConfirmCcGroup) ataEls.mailConfirmCcGroup.classList.toggle('hidden', !hasCc);
+  if (hasCc) {
+    renderEmailChipList(ataEls.mailConfirmCcList, saved.cc);
+    if (ataEls.mailConfirmCcCount) ataEls.mailConfirmCcCount.textContent = String(saved.cc.length);
+  }
+
+  const hasBcc = saved.bcc.length > 0;
+  if (ataEls.mailConfirmBccGroup) ataEls.mailConfirmBccGroup.classList.toggle('hidden', !hasBcc);
+  if (hasBcc) {
+    renderEmailChipList(ataEls.mailConfirmBccList, saved.bcc);
+    if (ataEls.mailConfirmBccCount) ataEls.mailConfirmBccCount.textContent = String(saved.bcc.length);
+  }
+
+  ataEls.mailConfirmModal.classList.remove('hidden');
+  if (ataEls.mailConfirmSendBtn) ataEls.mailConfirmSendBtn.focus();
+}
+
 async function handleMailReport({ everyone = false } = {}) {
   if (ataState.isBusyMail) return;
   hideAtaBanner();
@@ -2407,6 +2784,20 @@ async function handleMailReport({ everyone = false } = {}) {
     return;
   }
 
+  const payload = { saved, data, format: ataState.reportFormat };
+  if (ataEls.mailConfirmModal) {
+    openMailConfirmModal(payload);
+    return;
+  }
+  await executePendingMailReport(payload);
+}
+
+async function executePendingMailReport(overridePayload = null) {
+  if (ataState.isBusyMail) return;
+  const payload = overridePayload || ataState.pendingMailPayload;
+  if (!payload) return;
+
+  const { saved, data, format } = payload;
   const toJoined = saved.to.join(', ');
   const ccJoined = saved.cc.join(', ');
   const bccJoined = saved.bcc.join(', ');
@@ -2421,6 +2812,8 @@ async function handleMailReport({ everyone = false } = {}) {
     const origText = labelEl ? labelEl.textContent : '';
     if (activeBtn) activeBtn.disabled = true;
     if (labelEl) labelEl.textContent = t('ata.mail.sending');
+    if (ataEls.mailConfirmSendBtn) ataEls.mailConfirmSendBtn.disabled = true;
+    if (ataEls.mailConfirmSendLbl) ataEls.mailConfirmSendLbl.textContent = t('ata.mail.sending') || 'Sending...';
 
     try {
       const resp = await ataState.portalRef.callAppsScript(url, {
@@ -2431,7 +2824,7 @@ async function handleMailReport({ everyone = false } = {}) {
         toList: saved.to,
         ccList: saved.cc,
         bccList: saved.bcc,
-        format: ataState.reportFormat,
+        format: format || ataState.reportFormat,
         senderUser: ataState.activeUser.username,
         subject,
         reportTitle: data.titleText,
@@ -2455,13 +2848,15 @@ async function handleMailReport({ everyone = false } = {}) {
       if (!resp || resp.ok !== true) {
         throw new Error((resp && resp.message) || t('ata.err.mailFailed'));
       }
+      closeMailConfirmModal();
       const totalCount = saved.to.length + saved.cc.length + saved.bcc.length;
       showAtaBanner(t('ata.msg.mailSentMulti', {
-        format: ataState.reportFormat.toUpperCase(),
+        format: (format || ataState.reportFormat).toUpperCase(),
         count: totalCount
       }));
       return;
     } catch (err) {
+      closeMailConfirmModal();
       showAtaBanner((err && err.message) || t('ata.err.mailFailed'), true);
       return;
     } finally {
@@ -2472,6 +2867,7 @@ async function handleMailReport({ everyone = false } = {}) {
   }
 
   // Local fallback until Apps Script backend is linked
+  closeMailConfirmModal();
   if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
     navigator.clipboard.writeText(textBody).catch(() => {});
   }
@@ -2570,6 +2966,9 @@ export function initAttendanceAdminModule(portalRef) {
   ataEls.gateUsername = $('ata-gate-username');
   ataEls.gatePin = $('ata-gate-pin');
   ataEls.gateSubmitBtn = $('ata-gate-submit-btn');
+  ataEls.gearMenuWrap = $('ata-gear-menu-wrap');
+  ataEls.gearMenuBtn = $('ata-gear-menu-btn');
+  ataEls.gearMenuDropdown = $('ata-gear-menu-dropdown');
   ataEls.headerAuthBadge = $('ata-header-auth-badge');
   ataEls.headerUserName = $('ata-header-user-name');
   ataEls.headerSignoutBtn = $('ata-header-signout-btn');
@@ -2596,7 +2995,12 @@ export function initAttendanceAdminModule(portalRef) {
   ataEls.panelProfile = $('ata-panel-profile');
 
   // Admin User Management elements
+  ataEls.umCountBadge = $('ata-um-count-badge');
+  ataEls.umOpenAddBtn = $('ata-um-open-add-btn');
   ataEls.umForm = $('ata-user-manage-form');
+  ataEls.umFormTitle = $('ata-um-form-title');
+  ataEls.umFormSub = $('ata-um-form-sub');
+  ataEls.umCloseXBtn = $('ata-um-close-x-btn');
   ataEls.umEditId = $('ata-um-edit-id');
   ataEls.umCode = $('ata-um-code');
   ataEls.umName = $('ata-um-name');
@@ -2613,6 +3017,24 @@ export function initAttendanceAdminModule(portalRef) {
   ataEls.umSearch = $('ata-um-search');
   ataEls.umRefreshBtn = $('ata-um-refresh-btn');
   ataEls.umList = $('ata-um-list');
+
+  // Report Send Mail Confirmation Modal elements
+  ataEls.mailConfirmModal = $('ata-mail-confirm-modal');
+  ataEls.mailConfirmCloseX = $('ata-mail-confirm-close-x');
+  ataEls.mailConfirmSummary = $('ata-mail-confirm-summary');
+  ataEls.mailConfirmToGroup = $('ata-mail-confirm-to-group');
+  ataEls.mailConfirmToCount = $('ata-mail-confirm-to-count');
+  ataEls.mailConfirmToList = $('ata-mail-confirm-to-list');
+  ataEls.mailConfirmCcGroup = $('ata-mail-confirm-cc-group');
+  ataEls.mailConfirmCcCount = $('ata-mail-confirm-cc-count');
+  ataEls.mailConfirmCcList = $('ata-mail-confirm-cc-list');
+  ataEls.mailConfirmBccGroup = $('ata-mail-confirm-bcc-group');
+  ataEls.mailConfirmBccCount = $('ata-mail-confirm-bcc-count');
+  ataEls.mailConfirmBccList = $('ata-mail-confirm-bcc-list');
+  ataEls.mailConfirmEditBtn = $('ata-mail-confirm-edit-btn');
+  ataEls.mailConfirmCancelBtn = $('ata-mail-confirm-cancel-btn');
+  ataEls.mailConfirmSendBtn = $('ata-mail-confirm-send-btn');
+  ataEls.mailConfirmSendLbl = $('ata-mail-confirm-send-lbl');
 
   // Admin Profile elements
   ataEls.apForm = $('ata-admin-profile-form');
@@ -2644,13 +3066,16 @@ export function initAttendanceAdminModule(portalRef) {
   ataEls.emailGateLoginBtn = $('ata-email-gate-login-btn');
   ataEls.emailConfigCard = $('ata-email-config-card');
   ataEls.emailActiveUserNote = $('ata-email-active-user-note');
-  ataEls.emailSwitchUserBtn = $('ata-email-switch-user-btn');
+  ataEls.emailStatusBadge = $('ata-email-status-badge');
+  ataEls.emailToCount = $('ata-email-to-count');
   ataEls.emailToInput = $('ata-email-to-input');
   ataEls.emailToAddBtn = $('ata-email-to-add-btn');
   ataEls.emailToList = $('ata-email-to-list');
+  ataEls.emailCcCount = $('ata-email-cc-count');
   ataEls.emailCcInput = $('ata-email-cc-input');
   ataEls.emailCcAddBtn = $('ata-email-cc-add-btn');
   ataEls.emailCcList = $('ata-email-cc-list');
+  ataEls.emailBccCount = $('ata-email-bcc-count');
   ataEls.emailBccInput = $('ata-email-bcc-input');
   ataEls.emailBccAddBtn = $('ata-email-bcc-add-btn');
   ataEls.emailBccList = $('ata-email-bcc-list');
@@ -2662,16 +3087,10 @@ export function initAttendanceAdminModule(portalRef) {
   ataEls.authModalCloseX = $('ata-auth-modal-close-x');
   ataEls.authBanner = $('ata-auth-banner');
   ataEls.authBannerText = $('ata-auth-banner-text');
-  ataEls.authTabSignIn = $('ata-auth-tab-signin');
-  ataEls.authTabRegister = $('ata-auth-tab-register');
   ataEls.authSignInForm = $('ata-auth-signin-form');
   ataEls.signInUsername = $('ata-signin-username');
   ataEls.signInPin = $('ata-signin-pin');
   ataEls.authSignOutBtn = $('ata-auth-signout-btn');
-  ataEls.authRegisterForm = $('ata-auth-register-form');
-  ataEls.regDisplayName = $('ata-reg-displayname');
-  ataEls.regUsername = $('ata-reg-username');
-  ataEls.regPin = $('ata-reg-pin');
   ataEls.savedUsersWrap = $('ata-saved-users-wrap');
   ataEls.savedUsersList = $('ata-saved-users-list');
 
@@ -2720,13 +3139,43 @@ export function initAttendanceAdminModule(portalRef) {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     });
   }
+  const closeGearMenu = () => {
+    if (ataEls.gearMenuDropdown) ataEls.gearMenuDropdown.classList.add('hidden');
+    if (ataEls.gearMenuBtn) ataEls.gearMenuBtn.setAttribute('aria-expanded', 'false');
+  };
+  if (ataEls.gearMenuBtn && ataEls.gearMenuDropdown) {
+    ataEls.gearMenuBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const willOpen = ataEls.gearMenuDropdown.classList.contains('hidden');
+      ataEls.gearMenuDropdown.classList.toggle('hidden', !willOpen);
+      ataEls.gearMenuBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+    });
+    document.addEventListener('click', (e) => {
+      if (
+        ataEls.gearMenuWrap &&
+        !ataEls.gearMenuDropdown.classList.contains('hidden') &&
+        !ataEls.gearMenuWrap.contains(e.target)
+      ) {
+        closeGearMenu();
+      }
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !ataEls.gearMenuDropdown.classList.contains('hidden')) {
+        closeGearMenu();
+      }
+    });
+  }
   if (ataEls.reportMenuBtn) {
     ataEls.reportMenuBtn.addEventListener('click', () => {
+      closeGearMenu();
       switchSettingsTab(null);
     });
   }
 
   // Admin User Management & Admin Profile bindings
+  if (ataEls.umOpenAddBtn) {
+    ataEls.umOpenAddBtn.addEventListener('click', openAddUserForm);
+  }
   if (ataEls.umForm) {
     ataEls.umForm.addEventListener('submit', handleUserManageSubmit);
   }
@@ -2736,6 +3185,42 @@ export function initAttendanceAdminModule(portalRef) {
       resetUserManageForm();
     });
   }
+  if (ataEls.umCloseXBtn) {
+    ataEls.umCloseXBtn.addEventListener('click', () => {
+      hideAtaBanner();
+      resetUserManageForm();
+    });
+  }
+  if (ataEls.mailConfirmCloseX) {
+    ataEls.mailConfirmCloseX.addEventListener('click', closeMailConfirmModal);
+  }
+  if (ataEls.mailConfirmCancelBtn) {
+    ataEls.mailConfirmCancelBtn.addEventListener('click', closeMailConfirmModal);
+  }
+  if (ataEls.mailConfirmEditBtn) {
+    ataEls.mailConfirmEditBtn.addEventListener('click', () => {
+      closeMailConfirmModal();
+      switchSettingsTab('email');
+      if (ataEls.emailToInput) ataEls.emailToInput.focus();
+    });
+  }
+  if (ataEls.mailConfirmSendBtn) {
+    ataEls.mailConfirmSendBtn.addEventListener('click', () => {
+      executePendingMailReport();
+    });
+  }
+  if (ataEls.mailConfirmModal) {
+    ataEls.mailConfirmModal.addEventListener('click', (e) => {
+      if (e.target === ataEls.mailConfirmModal) {
+        closeMailConfirmModal();
+      }
+    });
+  }
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && ataEls.mailConfirmModal && !ataEls.mailConfirmModal.classList.contains('hidden')) {
+      closeMailConfirmModal();
+    }
+  });
   if (ataEls.umSearch) {
     ataEls.umSearch.addEventListener('input', () => {
       ataState.userSearch = ataEls.umSearch.value || '';
@@ -2758,9 +3243,6 @@ export function initAttendanceAdminModule(portalRef) {
   if (ataEls.emailGateLoginBtn) {
     ataEls.emailGateLoginBtn.addEventListener('click', () => openAuthModal('signin'));
   }
-  if (ataEls.emailSwitchUserBtn) {
-    ataEls.emailSwitchUserBtn.addEventListener('click', () => openAuthModal('signin'));
-  }
   if (ataEls.authModalCloseX) {
     ataEls.authModalCloseX.addEventListener('click', () => closeAuthModal({ restoreFocus: true }));
   }
@@ -2776,9 +3258,6 @@ export function initAttendanceAdminModule(portalRef) {
   });
   if (ataEls.authTabSignIn) {
     ataEls.authTabSignIn.addEventListener('click', () => switchAuthMode('signin'));
-  }
-  if (ataEls.authTabRegister) {
-    ataEls.authTabRegister.addEventListener('click', () => switchAuthMode('register'));
   }
 
   // Admin Gate Form Submit
@@ -2799,13 +3278,17 @@ export function initAttendanceAdminModule(portalRef) {
       await syncEmailDraftFromActiveUser();
       renderAdminAuthGate();
       renderAllViews();
-      showAtaBanner(t('ata.auth.msgSignedIn', { user: res.user.displayName || res.user.username }));
+      showAtaBanner(t('ata.auth.msgSignedIn', { user: res.user.displayName || res.user.username }), false, {
+        toast: true,
+        autoDismissMs: 2800
+      });
     });
   }
 
   // Header Sign Out button
   if (ataEls.headerSignoutBtn) {
     ataEls.headerSignoutBtn.addEventListener('click', () => {
+      closeGearMenu();
       signOutAttendanceAdmin();
     });
   }
@@ -2830,70 +3313,10 @@ export function initAttendanceAdminModule(portalRef) {
       renderAllViews();
       if (ataEls.signInPin) ataEls.signInPin.value = '';
       closeAuthModal();
-      showAtaBanner(t('ata.auth.msgSignedIn', { user: res.user.displayName || res.user.username }));
-    });
-  }
-
-  if (ataEls.authRegisterForm) {
-    ataEls.authRegisterForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      hideAuthBanner();
-      const displayName = String(ataEls.regDisplayName?.value || '').trim();
-      const rawUser = String(ataEls.regUsername?.value || '').trim();
-      const usernameKey = normalizeUsernameKey(rawUser);
-      const pin = String(ataEls.regPin?.value || '');
-      if (!displayName || !usernameKey || pin.length < 4) {
-        showAuthBanner(t('ata.auth.errNameRequired'), true);
-        return;
-      }
-
-      const users = loadUsersDirectory();
-      if (users.some((u) => u.usernameKey === usernameKey)) {
-        showAuthBanner(t('ata.auth.errExists'), true);
-        return;
-      }
-
-      const pinHash = await hashPasscode(usernameKey, pin);
-      const newUser = {
-        usernameKey,
-        username: rawUser,
-        displayName,
-        pinHash,
-        loginCode: pin,
-        role: 'admin',
-        createdAt: new Date().toISOString()
-      };
-      users.push(newUser);
-      saveUsersDirectory(users);
-      saveActiveUserSession(newUser);
-      await syncEmailDraftFromActiveUser();
-      renderAdminAuthGate();
-      renderSetEmailSection();
-      renderAllViews();
-
-      // Persist all user profile details to Firebase Firestore (not Sheet)
-      await saveUserProfileToFirestore(
-        {
-          id: usernameKey,
-          personnelCode: rawUser,
-          fullName: displayName,
-          designation: 'Attendance Admin',
-          dutyPost: 'Cumilla Branch HQ',
-          branchUnit: 'Cumilla Branch',
-          phone: '',
-          pinHash,
-          loginCode: pin,
-          role: 'admin',
-          createdAt: newUser.createdAt
-        },
-        { allowRoleOverride: true }
-      );
-
-      if (ataEls.regDisplayName) ataEls.regDisplayName.value = '';
-      if (ataEls.regUsername) ataEls.regUsername.value = '';
-      if (ataEls.regPin) ataEls.regPin.value = '';
-      closeAuthModal();
-      showAtaBanner(t('ata.auth.msgRegistered', { user: newUser.displayName }));
+      showAtaBanner(t('ata.auth.msgSignedIn', { user: res.user.displayName || res.user.username }), false, {
+        toast: true,
+        autoDismissMs: 2800
+      });
     });
   }
 
@@ -2914,6 +3337,10 @@ export function initAttendanceAdminModule(portalRef) {
         if (e.key === 'Enter' || e.key === ',') {
           e.preventDefault();
           handleAddEmailField(fieldKey, inputEl, listEl);
+        } else if (e.key === 'Escape' && ataState.editingEmail?.fieldKey === fieldKey) {
+          e.preventDefault();
+          inputEl.value = '';
+          clearEmailEditState();
         }
       });
     }

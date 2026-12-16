@@ -9,7 +9,7 @@ import {
   saveUserProfileToFirestore,
   getUserProfileFromFirestore
 } from './src/firebaseClient.ts';
-import { authenticateAdminUser } from './attendanceAdmin.js';
+import { authenticateAdminUser, setAttendanceAdminSession } from './attendanceAdmin.js';
 
 const STORAGE_ATT_DATA_KEY = 'g4s_cumilla_patrol_user_v2';
 const STORAGE_ATT_URL_KEY = 'g4s_att_apps_script_url';
@@ -370,9 +370,23 @@ function renderUserAuthGate() {
   if (attEls.headerActions) {
     attEls.headerActions.classList.toggle('hidden', !loggedIn);
   }
+  if (attEls.gearMenuUser && attEls.gearMenuUserName) {
+    attEls.gearMenuUser.classList.toggle('hidden', !loggedIn);
+    if (loggedIn) {
+      const name = attState.profile?.fullName || 'Officer';
+      const code = attState.profile?.personnelCode ? ` (#${attState.profile.personnelCode})` : '';
+      attEls.gearMenuUserName.textContent = `${name}${code}`;
+    }
+  }
   if (!loggedIn) {
     attState.profileMenuOpen = false;
     attState.editProfileOpen = false;
+    if (attEls.gearMenuDropdown) {
+      attEls.gearMenuDropdown.classList.add('hidden');
+    }
+    if (attEls.gearMenuBtn) {
+      attEls.gearMenuBtn.setAttribute('aria-expanded', 'false');
+    }
     if (attEls.profileMenuPanel) {
       attEls.profileMenuPanel.classList.add('hidden');
     }
@@ -387,7 +401,10 @@ function signOutOfficer() {
   if (attEls.gatePin) attEls.gatePin.value = '';
   if (attEls.profPin) attEls.profPin.value = '';
   renderAllViews();
-  showAttBanner('Signed out of Officer Attendance.');
+  showAttBanner('Signed out of Officer Attendance.', false, null, {
+    toast: true,
+    autoDismissMs: 2800
+  });
 }
 
 function isValidScriptUrl(url) {
@@ -567,8 +584,16 @@ function saveLocalStore() {
   }
 }
 
-function showAttBanner(message, isError = false, action = null) {
+let attBannerTimer = null;
+
+function showAttBanner(message, isError = false, action = null, options = {}) {
   if (!attEls.banner || !attEls.bannerText) return;
+  if (attBannerTimer) {
+    clearTimeout(attBannerTimer);
+    attBannerTimer = null;
+  }
+
+  const isToast = Boolean(options.toast);
   attEls.bannerText.textContent = message;
   if (attEls.bannerActionBtn) {
     if (action && action.label && typeof action.onClick === 'function') {
@@ -581,17 +606,45 @@ function showAttBanner(message, isError = false, action = null) {
       attEls.bannerActionBtn.classList.add('hidden');
     }
   }
-  attEls.banner.classList.remove('hidden', 'is-error', 'is-ok');
+  attEls.banner.classList.remove('hidden', 'is-error', 'is-ok', 'is-toast', 'is-leaving');
   attEls.banner.classList.add(isError ? 'is-error' : 'is-ok');
+  if (isToast) {
+    attEls.banner.classList.add('is-toast');
+    attEls.banner.title = 'Tap to dismiss';
+    attEls.banner.onclick = () => hideAttBanner();
+  } else {
+    attEls.banner.removeAttribute('title');
+    attEls.banner.onclick = null;
+  }
+
+  const dismissMs = Number(options.autoDismissMs) > 0
+    ? Number(options.autoDismissMs)
+    : (!isError && !action ? 4000 : 0);
+
+  if (dismissMs > 0) {
+    attBannerTimer = setTimeout(() => {
+      attEls.banner.classList.add('is-leaving');
+      attBannerTimer = setTimeout(() => {
+        hideAttBanner();
+      }, 220);
+    }, dismissMs);
+  }
 }
 
 function hideAttBanner() {
+  if (attBannerTimer) {
+    clearTimeout(attBannerTimer);
+    attBannerTimer = null;
+  }
   if (attEls.bannerActionBtn) {
     attEls.bannerActionBtn.textContent = '';
     attEls.bannerActionBtn.onclick = null;
     attEls.bannerActionBtn.classList.add('hidden');
   }
-  if (attEls.banner) attEls.banner.classList.add('hidden');
+  if (attEls.banner) {
+    attEls.banner.classList.add('hidden');
+    attEls.banner.classList.remove('is-toast', 'is-leaving');
+  }
 }
 
 function setBusy(busy) {
@@ -1960,6 +2013,11 @@ export function initAttendanceModule(portalRef) {
   attEls.userGate = document.getElementById('att-user-gate');
   attEls.authContent = document.getElementById('att-authenticated-content');
   attEls.headerActions = document.getElementById('att-header-actions');
+  attEls.gearMenuWrap = document.getElementById('att-gear-menu-wrap');
+  attEls.gearMenuBtn = document.getElementById('att-gear-menu-btn');
+  attEls.gearMenuDropdown = document.getElementById('att-gear-menu-dropdown');
+  attEls.gearMenuUser = document.getElementById('att-gear-menu-user');
+  attEls.gearMenuUserName = document.getElementById('att-gear-menu-user-name');
   attEls.profileMenuBtn = document.getElementById('att-profile-menu-btn');
   attEls.userSignoutBtn = document.getElementById('att-user-signout-btn');
   attEls.gateLoginForm = document.getElementById('att-gate-login-form');
@@ -2112,7 +2170,10 @@ export function initAttendanceModule(portalRef) {
         attState.editProfileOpen = false;
         populateProfileForm();
         renderAllViews();
-        showAttBanner(`Signed in as ${attState.profile.fullName} (CL# ${attState.profile.personnelCode}).`);
+        showAttBanner(`Signed in as ${attState.profile.fullName} (CL# ${attState.profile.personnelCode}).`, false, null, {
+          toast: true,
+          autoDismissMs: 2800
+        });
       } finally {
         if (attEls.gateSubmitBtn) attEls.gateSubmitBtn.disabled = false;
       }
@@ -2132,12 +2193,42 @@ export function initAttendanceModule(portalRef) {
           showAttBanner(res.message, true);
           return;
         }
-        localStorage.setItem('g4s_ata_active_user_v1', JSON.stringify(res.user));
+        await setAttendanceAdminSession(res.user);
         window.location.hash = '#tools-attendance-admin';
         window.scrollTo({ top: 0, behavior: 'smooth' });
-        showAttBanner(`Signed in as Admin (${res.user.displayName || res.user.username}).`);
+        showAttBanner(`Signed in as Admin (${res.user.displayName || res.user.username}).`, false, null, {
+          toast: true,
+          autoDismissMs: 2800
+        });
       } finally {
         if (attEls.adminGateSubmitBtn) attEls.adminGateSubmitBtn.disabled = false;
+      }
+    });
+  }
+
+  const closeAttGearMenu = () => {
+    if (attEls.gearMenuDropdown) attEls.gearMenuDropdown.classList.add('hidden');
+    if (attEls.gearMenuBtn) attEls.gearMenuBtn.setAttribute('aria-expanded', 'false');
+  };
+  if (attEls.gearMenuBtn && attEls.gearMenuDropdown) {
+    attEls.gearMenuBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const willOpen = attEls.gearMenuDropdown.classList.contains('hidden');
+      attEls.gearMenuDropdown.classList.toggle('hidden', !willOpen);
+      attEls.gearMenuBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+    });
+    document.addEventListener('click', (e) => {
+      if (
+        attEls.gearMenuWrap &&
+        !attEls.gearMenuDropdown.classList.contains('hidden') &&
+        !attEls.gearMenuWrap.contains(e.target)
+      ) {
+        closeAttGearMenu();
+      }
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !attEls.gearMenuDropdown.classList.contains('hidden')) {
+        closeAttGearMenu();
       }
     });
   }
@@ -2145,6 +2236,7 @@ export function initAttendanceModule(portalRef) {
   if (attEls.profileMenuBtn) {
     attEls.profileMenuBtn.addEventListener('click', () => {
       if (!isOfficerLoggedIn()) return;
+      closeAttGearMenu();
       attState.profileMenuOpen = !attState.profileMenuOpen;
       attState.editProfileOpen = attState.profileMenuOpen;
       if (attState.profileMenuOpen) {
@@ -2156,6 +2248,7 @@ export function initAttendanceModule(portalRef) {
 
   if (attEls.userSignoutBtn) {
     attEls.userSignoutBtn.addEventListener('click', () => {
+      closeAttGearMenu();
       signOutOfficer();
     });
   }
