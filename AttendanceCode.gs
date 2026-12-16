@@ -25,7 +25,33 @@ const ATT_CONFIG = {
   SHEETS: {
     ATTENDANCE: 'Attendance',
     MAIL_LOGS: 'MailLogs'
-  }
+  },
+  ATTENDANCE_HEADERS: [
+    'ID', 'Personnel ID', 'Personnel Code', 'Officer Name', 'Duty Post',
+    'Date Key', 'Month Key', 'Status', 'Check-In Time', 'Check-Out Time',
+    'Check-In Note', 'Check-Out Note', 'Created At', 'Updated At',
+    'Check-In Lat', 'Check-In Lng', 'Check-Out Lat', 'Check-Out Lng',
+    'In Photo URL', 'Out Photo URL'
+  ],
+  ATTENDANCE_COL_WIDTHS: [
+    140, 95, 110, 175, 165,
+    105, 90, 125, 110, 110,
+    180, 180, 155, 155,
+    92, 92, 92, 92,
+    185, 185
+  ],
+  MAIL_LOG_HEADERS: [
+    'ID', 'Sent At', 'Sender User', 'Format', 'To', 'CC', 'BCC',
+    'Subject', 'Rows', 'Status'
+  ],
+  MAIL_LOG_COL_WIDTHS: [
+    140, 145, 120, 80, 210, 170, 160, 240, 70, 115
+  ],
+  LEGACY_TABS: [
+    'Sheet1', 'Users', 'User', 'Admins', 'Admin', 'Settings',
+    'MailSettings', 'EmailSettings', 'UserSettings', 'Config',
+    'Personnel', 'Officers', 'Training', 'Refresher', 'AuditLogs'
+  ]
 };
 
 function doGet(e) {
@@ -105,18 +131,38 @@ function doPost(e) {
 }
 
 /**
- * Optional one-time helper: Select "authorizeSheetsAndMail" in the Apps Script toolbar
- * and click Run to grant Spreadsheet + MailApp permissions before deploying.
+ * One-time setup & cleanup helper: Select "authorizeSheetsAndMail" in the Apps Script
+ * toolbar and click Run to grant Sheets + Drive + Mail permissions and remove
+ * unnecessary tabs/columns/duplicate/demo rows from the spreadsheet.
  */
 function authorizeSheetsAndMail() {
-  const tabs = getOrCreateSheets_();
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (!ss) {
+    throw new Error('No bound Google Spreadsheet found. Open Apps Script from inside your Google Sheet (Extensions -> Apps Script).');
+  }
+  const cleanup = cleanupSpreadsheet_(ss, { deleteAllOtherTabs: true, cleanRows: true, trimColumns: true });
   const folder = DriveApp.getFolderById(ATT_CONFIG.PHOTO_FOLDER_ID);
   const quota = getSafeRemainingMailQuota_();
   Logger.log(
-    'Sheets ready: ' + tabs.ss.getName() +
+    'Sheets ready: ' + ss.getName() +
+    ' | Cleanup: ' + JSON.stringify(cleanup) +
     ' | Drive photo folder: ' + folder.getName() +
     ' | Remaining MailApp daily quota: ' + quota
   );
+}
+
+/**
+ * Manual cleanup helper: Removes any tab other than Attendance & MailLogs,
+ * trims extra columns, and deletes blank, DEMO_, or duplicate rows.
+ */
+function cleanupSheetDataAndTabs() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (!ss) {
+    throw new Error('No bound Google Spreadsheet found. Open Apps Script from inside your Google Sheet (Extensions -> Apps Script).');
+  }
+  const summary = cleanupSpreadsheet_(ss, { deleteAllOtherTabs: true, cleanRows: true, trimColumns: true });
+  Logger.log('Cleanup complete: ' + JSON.stringify(summary));
+  return summary;
 }
 
 function getOrCreateSheets_() {
@@ -125,36 +171,320 @@ function getOrCreateSheets_() {
     throw new Error('No bound Google Spreadsheet found. Open Apps Script from inside your Google Sheet (Extensions -> Apps Script).');
   }
 
-  const attendance = ensureTab_(ss, ATT_CONFIG.SHEETS.ATTENDANCE, [
-    'ID', 'Personnel ID', 'Personnel Code', 'Officer Name', 'Duty Post',
-    'Date Key', 'Month Key', 'Status', 'Check-In Time', 'Check-Out Time',
-    'Check-In Note', 'Check-Out Note', 'Created At', 'Updated At',
-    'Check-In Lat', 'Check-In Lng', 'Check-Out Lat', 'Check-Out Lng',
-    'In Photo URL', 'Out Photo URL'
-  ]);
+  const attendance = ensureTab_(ss, ATT_CONFIG.SHEETS.ATTENDANCE, ATT_CONFIG.ATTENDANCE_HEADERS);
   ensureAttendancePhotoHeaders_(attendance);
 
-  const mailLogs = ensureTab_(ss, ATT_CONFIG.SHEETS.MAIL_LOGS, [
-    'ID', 'Sent At', 'Sender User', 'Format', 'To', 'CC', 'BCC',
-    'Subject', 'Rows', 'Status'
-  ]);
+  const mailLogs = ensureTab_(ss, ATT_CONFIG.SHEETS.MAIL_LOGS, ATT_CONFIG.MAIL_LOG_HEADERS);
+
+  removeUnnecessaryTabs_(ss, false);
+  trimExtraColumns_(attendance, ATT_CONFIG.ATTENDANCE_HEADERS.length);
+  trimExtraColumns_(mailLogs, ATT_CONFIG.MAIL_LOG_HEADERS.length);
 
   return { ss, attendance, mailLogs };
 }
 
+function cleanupSpreadsheet_(ss, options) {
+  const opts = options || {};
+  const attendance = ensureTab_(ss, ATT_CONFIG.SHEETS.ATTENDANCE, ATT_CONFIG.ATTENDANCE_HEADERS);
+  const mailLogs = ensureTab_(ss, ATT_CONFIG.SHEETS.MAIL_LOGS, ATT_CONFIG.MAIL_LOG_HEADERS);
+
+  // Normalize canonical header rows
+  attendance.getRange(1, 1, 1, ATT_CONFIG.ATTENDANCE_HEADERS.length)
+    .setValues([ATT_CONFIG.ATTENDANCE_HEADERS])
+    .setFontWeight('bold');
+  attendance.setFrozenRows(1);
+
+  mailLogs.getRange(1, 1, 1, ATT_CONFIG.MAIL_LOG_HEADERS.length)
+    .setValues([ATT_CONFIG.MAIL_LOG_HEADERS])
+    .setFontWeight('bold');
+  mailLogs.setFrozenRows(1);
+
+  const removedTabs = removeUnnecessaryTabs_(ss, Boolean(opts.deleteAllOtherTabs));
+  const trimmedAttCols = opts.trimColumns !== false
+    ? trimExtraColumns_(attendance, ATT_CONFIG.ATTENDANCE_HEADERS.length)
+    : 0;
+  const trimmedMailCols = opts.trimColumns !== false
+    ? trimExtraColumns_(mailLogs, ATT_CONFIG.MAIL_LOG_HEADERS.length)
+    : 0;
+
+  let removedAttRows = 0;
+  let removedMailRows = 0;
+  if (opts.cleanRows !== false) {
+    removedAttRows = cleanSheetRows_(attendance, { dropDemo: true, updatedAtColIdx: 13 });
+    removedMailRows = cleanSheetRows_(mailLogs, { dropDemo: false, updatedAtColIdx: 1 });
+  }
+
+  formatSheetBeautifully_(attendance, 'attendance');
+  formatSheetBeautifully_(mailLogs, 'mailLogs');
+
+  SpreadsheetApp.flush();
+  return {
+    removedTabs: removedTabs,
+    trimmedColumns: trimmedAttCols + trimmedMailCols,
+    removedAttendanceRows: removedAttRows,
+    removedMailLogRows: removedMailRows
+  };
+}
+
+function removeUnnecessaryTabs_(ss, deleteAllOtherTabs) {
+  const keepSet = {};
+  keepSet[ATT_CONFIG.SHEETS.ATTENDANCE.toLowerCase()] = true;
+  keepSet[ATT_CONFIG.SHEETS.MAIL_LOGS.toLowerCase()] = true;
+
+  const legacySet = {};
+  for (let i = 0; i < ATT_CONFIG.LEGACY_TABS.length; i++) {
+    legacySet[ATT_CONFIG.LEGACY_TABS[i].toLowerCase()] = true;
+  }
+
+  const removed = [];
+  const sheets = ss.getSheets();
+  for (let i = 0; i < sheets.length; i++) {
+    const sh = sheets[i];
+    const name = sh.getName();
+    const lower = name.trim().toLowerCase();
+    if (keepSet[lower]) continue;
+    if (deleteAllOtherTabs || legacySet[lower]) {
+      if (ss.getSheets().length > 1) {
+        ss.deleteSheet(sh);
+        removed.push(name);
+      }
+    }
+  }
+  return removed;
+}
+
+function trimExtraColumns_(sheet, expectedCols) {
+  if (!sheet) return 0;
+  const maxCols = sheet.getMaxColumns();
+  if (maxCols > expectedCols) {
+    const count = maxCols - expectedCols;
+    sheet.deleteColumns(expectedCols + 1, count);
+    return count;
+  }
+  return 0;
+}
+
+function cleanSheetRows_(sheet, opts) {
+  if (!sheet) return 0;
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return 0;
+
+  const lastCol = Math.max(sheet.getLastColumn(), 1);
+  const values = sheet.getRange(2, 1, lastRow - 1, lastCol).getDisplayValues();
+  const dropDemo = Boolean(opts && opts.dropDemo);
+  const updatedCol = (opts && typeof opts.updatedAtColIdx === 'number') ? opts.updatedAtColIdx : -1;
+
+  const seenById = {};
+  const rowsToDelete = [];
+
+  for (let i = 0; i < values.length; i++) {
+    const rowNum = i + 2;
+    const id = String(values[i][0] || '').trim();
+    if (!id || (dropDemo && /^DEMO_/i.test(id))) {
+      rowsToDelete.push(rowNum);
+      continue;
+    }
+
+    if (seenById[id]) {
+      const prev = seenById[id];
+      const prevStamp = updatedCol >= 0 ? String(prev.stamp || '') : '';
+      const currStamp = updatedCol >= 0 ? String(values[i][updatedCol] || '') : '';
+      if (currStamp >= prevStamp) {
+        rowsToDelete.push(prev.rowNum);
+        seenById[id] = { rowNum: rowNum, stamp: currStamp };
+      } else {
+        rowsToDelete.push(rowNum);
+      }
+    } else {
+      seenById[id] = {
+        rowNum: rowNum,
+        stamp: updatedCol >= 0 ? String(values[i][updatedCol] || '') : ''
+      };
+    }
+  }
+
+  if (rowsToDelete.length === 0) return 0;
+  rowsToDelete.sort(function (a, b) { return b - a; });
+  for (let j = 0; j < rowsToDelete.length; j++) {
+    sheet.deleteRow(rowsToDelete[j]);
+  }
+  return rowsToDelete.length;
+}
+
 function ensureTab_(ss, name, headers) {
   let sheet = ss.getSheetByName(name);
+  let shouldFormat = false;
   if (!sheet) {
     sheet = ss.insertSheet(name);
     sheet.appendRow(headers);
-    sheet.getRange(1, 1, 1, headers.length).setFontWeight('bold');
-    sheet.setFrozenRows(1);
+    shouldFormat = true;
   } else if (sheet.getLastRow() === 0) {
     sheet.appendRow(headers);
-    sheet.getRange(1, 1, 1, headers.length).setFontWeight('bold');
-    sheet.setFrozenRows(1);
+    shouldFormat = true;
+  }
+  if (shouldFormat) {
+    const type = name === ATT_CONFIG.SHEETS.MAIL_LOGS ? 'mailLogs' : 'attendance';
+    formatSheetBeautifully_(sheet, type);
   }
   return sheet;
+}
+
+function formatSheetBeautifully_(sheet, type) {
+  if (!sheet) return;
+  const isMail = type === 'mailLogs';
+  const headers = isMail ? ATT_CONFIG.MAIL_LOG_HEADERS : ATT_CONFIG.ATTENDANCE_HEADERS;
+  const widths = isMail ? ATT_CONFIG.MAIL_LOG_COL_WIDTHS : ATT_CONFIG.ATTENDANCE_COL_WIDTHS;
+  const colCount = headers.length;
+  const lastRow = Math.max(sheet.getLastRow(), 1);
+
+  // Clean headers & freeze top row
+  sheet.setFrozenRows(1);
+  const headerRange = sheet.getRange(1, 1, 1, colCount);
+  headerRange
+    .setValues([headers])
+    .setBackground('#064e3b')
+    .setFontColor('#ffffff')
+    .setFontFamily('Arial')
+    .setFontSize(10)
+    .setFontWeight('bold')
+    .setHorizontalAlignment('center')
+    .setVerticalAlignment('middle')
+    .setWrapStrategy(SpreadsheetApp.WrapStrategy.WRAP)
+    .setBorder(true, true, true, true, true, true, '#047857', SpreadsheetApp.BorderStyle.SOLID);
+  sheet.setRowHeight(1, 34);
+
+  // Tailored column widths
+  for (let c = 0; c < widths.length; c++) {
+    sheet.setColumnWidth(c + 1, widths[c]);
+  }
+
+  // Alternating row shading (zebra striping) extending across table
+  const bandings = sheet.getBandings();
+  for (let b = 0; b < bandings.length; b++) {
+    bandings[b].remove();
+  }
+  const bandingRows = Math.max(lastRow, 2);
+  const bandRange = sheet.getRange(1, 1, bandingRows, colCount);
+  const banding = bandRange.applyRowBanding(SpreadsheetApp.BandingTheme.LIGHT_GREY, true, false);
+  banding
+    .setHeaderRowColor('#064e3b')
+    .setFirstRowColor('#ffffff')
+    .setSecondRowColor('#f8fafc');
+
+  // Re-ensure crisp white header text after banding
+  headerRange.setFontColor('#ffffff').setFontWeight('bold');
+
+  // Style existing data rows
+  if (lastRow > 1) {
+    styleDataRange_(sheet, 2, lastRow - 1, type);
+  }
+
+  // Conditional status badge colors
+  sheet.clearConditionalFormatRules();
+  const statusCol = isMail ? 10 : 8;
+  const statusRange = sheet.getRange(2, statusCol, Math.max(sheet.getMaxRows() - 1, 1), 1);
+  const rules = [];
+  if (isMail) {
+    rules.push(
+      SpreadsheetApp.newConditionalFormatRule()
+        .whenTextEqualTo('SENT')
+        .setBackground('#dcfce7')
+        .setFontColor('#166534')
+        .setBold(true)
+        .setRanges([statusRange])
+        .build(),
+      SpreadsheetApp.newConditionalFormatRule()
+        .whenTextEqualTo('DRAFT_OPENED')
+        .setBackground('#fef3c7')
+        .setFontColor('#92400e')
+        .setBold(true)
+        .setRanges([statusRange])
+        .build()
+    );
+  } else {
+    rules.push(
+      SpreadsheetApp.newConditionalFormatRule()
+        .whenTextEqualTo('CHECKED_IN')
+        .setBackground('#dcfce7')
+        .setFontColor('#166534')
+        .setBold(true)
+        .setRanges([statusRange])
+        .build(),
+      SpreadsheetApp.newConditionalFormatRule()
+        .whenTextEqualTo('CHECKED_OUT')
+        .setBackground('#e0f2fe')
+        .setFontColor('#075985')
+        .setBold(true)
+        .setRanges([statusRange])
+        .build(),
+      SpreadsheetApp.newConditionalFormatRule()
+        .whenTextEqualTo('AUTO_STOPPED')
+        .setBackground('#fee2e2')
+        .setFontColor('#b91c1c')
+        .setBold(true)
+        .setRanges([statusRange])
+        .build()
+    );
+  }
+  sheet.setConditionalFormatRules(rules);
+
+  // Clean header filter
+  try {
+    const existingFilter = sheet.getFilter();
+    if (existingFilter) existingFilter.remove();
+    sheet.getRange(1, 1, lastRow, colCount).createFilter();
+  } catch (_) {
+    // Ignore filter errors if concurrent filter exists
+  }
+}
+
+function styleLiveRow_(sheet, rowNum, type) {
+  if (!sheet || !rowNum || rowNum < 2) return;
+  try {
+    styleDataRange_(sheet, rowNum, 1, type);
+  } catch (_) {
+    // Non-blocking row polish
+  }
+}
+
+function styleDataRange_(sheet, startRow, numRows, type) {
+  if (!sheet || numRows < 1) return;
+  const isMail = type === 'mailLogs';
+  const colCount = isMail ? ATT_CONFIG.MAIL_LOG_HEADERS.length : ATT_CONFIG.ATTENDANCE_HEADERS.length;
+
+  const range = sheet.getRange(startRow, 1, numRows, colCount);
+  range
+    .setFontFamily('Arial')
+    .setFontSize(10)
+    .setFontColor('#0f172a')
+    .setFontWeight('normal')
+    .setVerticalAlignment('middle')
+    .setBorder(true, true, true, true, true, true, '#e2e8f0', SpreadsheetApp.BorderStyle.SOLID);
+
+  sheet.setRowHeights(startRow, numRows, 28);
+
+  if (isMail) {
+    sheet.getRange(startRow, 1, numRows, 1).setWrapStrategy(SpreadsheetApp.WrapStrategy.CLIP).setFontColor('#64748b').setFontSize(9);
+    sheet.getRange(startRow, 2, numRows, 1).setHorizontalAlignment('center').setWrapStrategy(SpreadsheetApp.WrapStrategy.CLIP);
+    sheet.getRange(startRow, 3, numRows, 1).setHorizontalAlignment('left').setWrapStrategy(SpreadsheetApp.WrapStrategy.CLIP);
+    sheet.getRange(startRow, 4, numRows, 1).setHorizontalAlignment('center').setFontWeight('bold');
+    sheet.getRange(startRow, 5, numRows, 4).setHorizontalAlignment('left').setWrapStrategy(SpreadsheetApp.WrapStrategy.WRAP);
+    sheet.getRange(startRow, 9, numRows, 1).setHorizontalAlignment('center').setNumberFormat('0');
+    sheet.getRange(startRow, 10, numRows, 1).setHorizontalAlignment('center').setFontWeight('bold');
+    return;
+  }
+
+  // Attendance column styling
+  sheet.getRange(startRow, 1, numRows, 2).setWrapStrategy(SpreadsheetApp.WrapStrategy.CLIP).setFontColor('#64748b').setFontSize(9);
+  sheet.getRange(startRow, 3, numRows, 1).setHorizontalAlignment('center').setNumberFormat('@').setFontWeight('bold');
+  sheet.getRange(startRow, 4, numRows, 2).setHorizontalAlignment('left').setWrapStrategy(SpreadsheetApp.WrapStrategy.WRAP);
+  sheet.getRange(startRow, 6, numRows, 2).setHorizontalAlignment('center').setNumberFormat('@');
+  sheet.getRange(startRow, 8, numRows, 1).setHorizontalAlignment('center').setFontWeight('bold');
+  sheet.getRange(startRow, 9, numRows, 2).setHorizontalAlignment('center').setNumberFormat('@');
+  sheet.getRange(startRow, 11, numRows, 2).setHorizontalAlignment('left').setWrapStrategy(SpreadsheetApp.WrapStrategy.WRAP);
+  sheet.getRange(startRow, 13, numRows, 2).setWrapStrategy(SpreadsheetApp.WrapStrategy.CLIP).setFontColor('#64748b').setFontSize(9);
+  sheet.getRange(startRow, 15, numRows, 4).setHorizontalAlignment('right').setNumberFormat('0.00000').setFontSize(9);
+  sheet.getRange(startRow, 19, numRows, 2).setHorizontalAlignment('left').setWrapStrategy(SpreadsheetApp.WrapStrategy.CLIP).setFontColor('#0369a1').setFontSize(9);
 }
 
 function ensureAttendancePhotoHeaders_(sheet) {
@@ -309,6 +639,7 @@ function handleCheckIn_(payload) {
     ]);
     const newRow = tabs.attendance.getLastRow();
     tabs.attendance.getRange(newRow, 3).setNumberFormat('@').setValue(code);
+    styleLiveRow_(tabs.attendance, newRow, 'attendance');
     SpreadsheetApp.flush();
 
     return {
@@ -405,6 +736,7 @@ function handleCheckOut_(payload) {
     if (outPhotoUrl) {
       tabs.attendance.getRange(targetRow, 20).setValue(outPhotoUrl);
     }
+    styleLiveRow_(tabs.attendance, targetRow, 'attendance');
     SpreadsheetApp.flush();
 
     return {
@@ -455,6 +787,7 @@ function handleAutoStop_(payload) {
     tabs.attendance.getRange(targetRow, 8).setValue('AUTO_STOPPED');
     tabs.attendance.getRange(targetRow, 12).setValue('Missing Out');
     tabs.attendance.getRange(targetRow, 14).setValue(nowIso);
+    styleLiveRow_(tabs.attendance, targetRow, 'attendance');
     SpreadsheetApp.flush();
 
     return {
@@ -521,9 +854,11 @@ function handleUpsertRecord_(payload) {
       tabs.attendance.appendRow(rowValues);
       const newRow = tabs.attendance.getLastRow();
       tabs.attendance.getRange(newRow, 3).setNumberFormat('@').setValue(code);
+      styleLiveRow_(tabs.attendance, newRow, 'attendance');
     } else {
       tabs.attendance.getRange(targetRow, 1, 1, rowValues.length).setValues([rowValues]);
       tabs.attendance.getRange(targetRow, 3).setNumberFormat('@').setValue(code);
+      styleLiveRow_(tabs.attendance, targetRow, 'attendance');
     }
     SpreadsheetApp.flush();
     return { ok: true, id: id };
@@ -633,6 +968,7 @@ function handleSendAttendanceReportEmail_(payload) {
       records.length,
       'SENT'
     ]);
+    styleLiveRow_(tabs.mailLogs, tabs.mailLogs.getLastRow(), 'mailLogs');
     SpreadsheetApp.flush();
 
     return {
@@ -677,6 +1013,7 @@ function handleLogMail_(payload) {
       rowCount,
       status
     ]);
+    styleLiveRow_(tabs.mailLogs, tabs.mailLogs.getLastRow(), 'mailLogs');
     SpreadsheetApp.flush();
     return { ok: true, id: logId };
   } finally {
