@@ -375,6 +375,9 @@ function applyAuthenticatedUserToState(userObj) {
 
 function renderUserAuthGate() {
   const loggedIn = isOfficerLoggedIn();
+  if (attEls.welcomeHeader) {
+    attEls.welcomeHeader.classList.toggle('hidden', !loggedIn);
+  }
   if (attEls.userGate) {
     attEls.userGate.classList.toggle('hidden', loggedIn);
   }
@@ -682,61 +685,116 @@ function getUserRecords() {
 
 let isSyncingOfficerSheet = false;
 
+function mergeAttendanceRecords(sheetRows, prevRows) {
+  const map = new Map();
+
+  const parseUpdatedMs = (r) => {
+    const tMs = r?.updatedAt ? Date.parse(r.updatedAt) : NaN;
+    if (!Number.isNaN(tMs)) return tMs;
+    if (typeof r?.checkOutMs === 'number' && !Number.isNaN(r.checkOutMs)) return r.checkOutMs;
+    if (typeof r?.checkInMs === 'number' && !Number.isNaN(r.checkInMs)) return r.checkInMs;
+    return 0;
+  };
+
+  const upsert = (row, isPrev = false) => {
+    if (!row || !row.id) return;
+    const id = String(row.id);
+    const existing = map.get(id);
+    const parsedInMs =
+      typeof row.checkInMs === 'number' && !Number.isNaN(row.checkInMs)
+        ? row.checkInMs
+        : row.createdAt
+          ? Date.parse(row.createdAt)
+          : existing?.checkInMs ?? null;
+    const parsedOutMs =
+      typeof row.checkOutMs === 'number' && !Number.isNaN(row.checkOutMs)
+        ? row.checkOutMs
+        : row.checkOutTime && row.updatedAt
+          ? Date.parse(row.updatedAt)
+          : existing?.checkOutMs ?? null;
+
+    const cleanRow = {
+      ...(existing || {}),
+      ...row,
+      id,
+      personnelId: String(row.personnelId ?? existing?.personnelId ?? '').trim(),
+      personnelCode: String(row.personnelCode ?? existing?.personnelCode ?? '').trim(),
+      personnelName: String(row.personnelName ?? existing?.personnelName ?? '').trim().toUpperCase(),
+      dutyPost: String(row.dutyPost ?? existing?.dutyPost ?? '').trim(),
+      status: String(row.status || existing?.status || (row.checkOutTime ? 'CHECKED_OUT' : 'CHECKED_IN')),
+      checkInTime: String(row.checkInTime ?? existing?.checkInTime ?? '').trim(),
+      checkOutTime: String(row.checkOutTime ?? existing?.checkOutTime ?? '').trim(),
+      checkInMs: parsedInMs && !Number.isNaN(parsedInMs) ? parsedInMs : null,
+      checkOutMs: parsedOutMs && !Number.isNaN(parsedOutMs) ? parsedOutMs : null,
+      checkInNote: String(row.checkInNote ?? existing?.checkInNote ?? '').trim(),
+      checkOutNote: String(row.checkOutNote ?? existing?.checkOutNote ?? '').trim(),
+      checkInPhotoUrl: String(row.checkInPhotoUrl || existing?.checkInPhotoUrl || '').trim(),
+      checkOutPhotoUrl: String(row.checkOutPhotoUrl || existing?.checkOutPhotoUrl || '').trim()
+    };
+
+    if (!existing) {
+      map.set(id, cleanRow);
+      return;
+    }
+
+    if (isPrev) return;
+
+    // Prefer whichever cloud record has a terminal/newer state
+    const existingMs = parseUpdatedMs(existing);
+    const incomingMs = parseUpdatedMs(cleanRow);
+    const incomingClosed = cleanRow.status !== 'CHECKED_IN';
+    const existingClosed = existing.status !== 'CHECKED_IN';
+
+    if ((incomingClosed && !existingClosed) || incomingMs >= existingMs) {
+      map.set(id, {
+        ...existing,
+        ...cleanRow,
+        checkInPhotoUrl: cleanRow.checkInPhotoUrl || existing.checkInPhotoUrl || '',
+        checkOutPhotoUrl: cleanRow.checkOutPhotoUrl || existing.checkOutPhotoUrl || ''
+      });
+    }
+  };
+
+  (prevRows || []).forEach((r) => upsert(r, true));
+  (sheetRows || []).forEach((r) => upsert(r, false));
+
+  return Array.from(map.values());
+}
+
 async function syncAttendanceFromSheet({ silent = true } = {}) {
   const url = getAttScriptUrl();
-  if (!url || !attState.portalRef?.callAppsScript || isSyncingOfficerSheet) return false;
+  if (!url || !attState.portalRef?.callAppsScript) return false;
+  if (isSyncingOfficerSheet) return false;
   isSyncingOfficerSheet = true;
   try {
     const resp = await attState.portalRef.callAppsScript(url, { action: 'sync' });
-    const rawList = resp && (resp.attendance || resp.records || resp.rows || resp.data);
-    if (!resp || resp.ok === false || !Array.isArray(rawList)) return false;
+    if (!resp || resp.ok === false) return false;
 
-    const prevById = new Map();
-    attState.attendance.forEach((rec) => {
-      if (rec && rec.id) prevById.set(String(rec.id), rec);
-    });
+    const rawList = resp.attendance || resp.records || resp.rows || resp.data;
+    if (!Array.isArray(rawList)) return false;
 
-    const freshRecords = [];
-    rawList.forEach((row) => {
-      if (!row || !row.id) return;
-      const id = String(row.id);
-      const prev = prevById.get(id) || {};
-      const parsedInMs =
-        typeof row.checkInMs === 'number' && !Number.isNaN(row.checkInMs)
-          ? row.checkInMs
-          : row.createdAt
-            ? Date.parse(row.createdAt)
-            : prev.checkInMs ?? null;
-      const parsedOutMs =
-        typeof row.checkOutMs === 'number' && !Number.isNaN(row.checkOutMs)
-          ? row.checkOutMs
-          : row.checkOutTime && row.updatedAt
-            ? Date.parse(row.updatedAt)
-            : prev.checkOutMs ?? null;
+    const sheetIds = new Set(rawList.map((r) => String(r?.id || '')).filter(Boolean));
+    const localUnsynced = (attState.attendance || [])
+      .filter((r) => r && r.id && !r.id.startsWith('DEMO_') && !sheetIds.has(String(r.id)))
+      .slice(0, 10);
 
-      freshRecords.push({
-        ...prev,
-        ...row,
-        id,
-        personnelCode: String(row.personnelCode ?? prev.personnelCode ?? '').trim(),
-        personnelName: String(row.personnelName ?? prev.personnelName ?? '').trim().toUpperCase(),
-        status: String(row.status || (row.checkOutTime ? 'CHECKED_OUT' : 'CHECKED_IN')),
-        checkInMs: parsedInMs && !Number.isNaN(parsedInMs) ? parsedInMs : null,
-        checkOutMs: parsedOutMs && !Number.isNaN(parsedOutMs) ? parsedOutMs : null,
-        checkInPhotoUrl: String(row.checkInPhotoUrl || ''),
-        checkOutPhotoUrl: String(row.checkOutPhotoUrl || '')
-      });
-    });
-
-    attState.attendance = freshRecords;
+    const merged = mergeAttendanceRecords(rawList, attState.attendance);
+    attState.attendance = merged;
     attState.isDemoSeed = false;
     saveLocalStore();
     autoCloseExpiredShifts({ silent: true });
     renderAllViews();
+
+    if (localUnsynced.length) {
+      localUnsynced.forEach((rec) => {
+        attState.portalRef.callAppsScript(url, { action: 'upsertRecord', record: rec }).catch(() => {});
+      });
+    }
+
     return true;
   } catch (_) {
     if (!silent) {
-      showAttBanner('Could not refresh attendance history right now.', true);
+      showAttBanner('Could not refresh attendance history from Google Sheet right now.', true);
     }
     return false;
   } finally {
@@ -2028,6 +2086,7 @@ async function executeDutySubmission(pending) {
       personnelId: p.id || sanitizeKey(p.personnelCode),
       personnelCode: p.personnelCode,
       personnelName: p.fullName,
+      designation: p.designation || 'Patrol Officer',
       dutyPost: post,
       dateKey: dKey,
       monthKey: monthKeyFromDate(dKey),
@@ -2042,6 +2101,8 @@ async function executeDutySubmission(pending) {
       checkOutLng: null,
       checkInNote: note,
       checkOutNote: '',
+      checkInPhotoUrl: '',
+      checkOutPhotoUrl: '',
       createdAt: nowIso,
       updatedAt: nowIso
     };
@@ -2164,7 +2225,7 @@ async function handleProfileSave(event) {
     newPin ? { loginCode: newPin, pinHash } : {}
   );
 
-  // Save all user profile details directly to Firebase Firestore (not Sheet)
+  // Save all user profile details directly to Firebase Firestore
   const savedCloud = await saveUserProfileToFirestore({
     id: attState.profile.id,
     personnelCode: code,
@@ -2402,6 +2463,7 @@ export function initAttendanceModule(portalRef) {
   attEls.bannerActionBtn = document.getElementById('att-banner-action-btn');
   attEls.headerMeta = document.getElementById('att-header-meta');
 
+  attEls.welcomeHeader = attEls.root.querySelector('.att-welcome-header');
   attEls.userGate = document.getElementById('att-user-gate');
   attEls.authContent = document.getElementById('att-authenticated-content');
   attEls.headerActions = document.getElementById('att-header-actions');
@@ -2554,17 +2616,66 @@ export function initAttendanceModule(portalRef) {
   attEls.adminGateSubmitBtn = document.getElementById('att-admin-gate-submit-btn');
   attEls.gateTitle = document.getElementById('att-gate-title');
   attEls.gateSub = document.getElementById('att-gate-sub');
+  attEls.gateBadgeText = document.getElementById('att-gate-badge-text');
+  attEls.gatePinToggle = document.getElementById('att-gate-pin-toggle');
+  attEls.adminGatePinToggle = document.getElementById('att-admin-gate-pin-toggle');
+
+  const syncEyeToggleState = (toggleBtn, inputEl, showLabel, hideLabel, visible) => {
+    if (!inputEl) return;
+    inputEl.type = visible ? 'text' : 'password';
+    if (!toggleBtn) return;
+    toggleBtn.setAttribute('aria-pressed', visible ? 'true' : 'false');
+    toggleBtn.setAttribute('aria-label', visible ? hideLabel : showLabel);
+    const openIcon = toggleBtn.querySelector('.ata-eye-open');
+    const closedIcon = toggleBtn.querySelector('.ata-eye-closed');
+    if (openIcon) openIcon.classList.toggle('hidden', visible);
+    if (closedIcon) closedIcon.classList.toggle('hidden', !visible);
+  };
+
+  if (attEls.gatePinToggle && attEls.gatePin) {
+    attEls.gatePinToggle.addEventListener('click', () => {
+      const nextVisible = attEls.gatePin.type === 'password';
+      syncEyeToggleState(attEls.gatePinToggle, attEls.gatePin, 'Show PIN', 'Hide PIN', nextVisible);
+    });
+  }
+  if (attEls.adminGatePinToggle && attEls.adminGatePin) {
+    attEls.adminGatePinToggle.addEventListener('click', () => {
+      const nextVisible = attEls.adminGatePin.type === 'password';
+      syncEyeToggleState(
+        attEls.adminGatePinToggle,
+        attEls.adminGatePin,
+        'Show password',
+        'Hide password',
+        nextVisible
+      );
+    });
+  }
 
   const switchLoginMode = (mode) => {
     const isAdmin = mode === 'admin';
     if (attEls.gateLoginForm) attEls.gateLoginForm.classList.toggle('hidden', isAdmin);
     if (attEls.gateAdminForm) attEls.gateAdminForm.classList.toggle('hidden', !isAdmin);
+    if (attEls.gateBadgeText) {
+      attEls.gateBadgeText.textContent = isAdmin
+        ? 'G4S CUMILLA · ADMIN PORTAL'
+        : 'G4S CUMILLA BRANCH';
+    }
     if (attEls.gateTitle) {
       attEls.gateTitle.textContent = isAdmin ? 'Attendance Admin Login' : 'Attendance Login';
     }
     if (attEls.gateSub) {
-      attEls.gateSub.textContent = isAdmin ? 'Sign in with your Admin credentials' : 'Sign in with your Clock Number and PIN';
+      attEls.gateSub.textContent = isAdmin
+        ? 'Sign in with your Admin credentials to manage Attendance'
+        : 'Sign in with your Clock Number and PIN to continue to Patrol Attendance';
     }
+    syncEyeToggleState(attEls.gatePinToggle, attEls.gatePin, 'Show PIN', 'Hide PIN', false);
+    syncEyeToggleState(
+      attEls.adminGatePinToggle,
+      attEls.adminGatePin,
+      'Show password',
+      'Hide password',
+      false
+    );
   };
 
   if (attEls.switchToAdminBtn) {
@@ -2607,6 +2718,7 @@ export function initAttendanceModule(portalRef) {
         }
         applyAuthenticatedUserToState(res.user);
         if (attEls.gatePin) attEls.gatePin.value = '';
+        syncEyeToggleState(attEls.gatePinToggle, attEls.gatePin, 'Show PIN', 'Hide PIN', false);
         attState.profileMenuOpen = false;
         attState.editProfileOpen = false;
         populateProfileForm();

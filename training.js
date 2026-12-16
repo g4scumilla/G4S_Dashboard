@@ -146,18 +146,18 @@ function loadWorkspace() {
     const raw = localStorage.getItem(LOCAL_DATA_KEY);
     if (!raw) {
       trnState.workspace = cloneDefaultWorkspace();
-      return;
+    } else {
+      const parsed = JSON.parse(raw);
+      const def = cloneDefaultWorkspace();
+      trnState.workspace = {
+        records: parsed.records?.headers?.length ? parsed.records : def.records,
+        guards: parsed.guards?.headers?.length && parsed.guards?.rows?.length ? parsed.guards : def.guards,
+        clients: parsed.clients?.headers?.length && parsed.clients?.rows?.length ? parsed.clients : def.clients,
+        trainers: parsed.trainers?.headers?.length ? parsed.trainers : def.trainers,
+        topics: parsed.topics?.headers?.length ? parsed.topics : def.topics,
+        photos: Array.isArray(parsed.photos) ? parsed.photos : []
+      };
     }
-    const parsed = JSON.parse(raw);
-    const def = cloneDefaultWorkspace();
-    trnState.workspace = {
-      records: parsed.records?.headers?.length ? parsed.records : def.records,
-      guards: parsed.guards?.headers?.length && parsed.guards?.rows?.length ? parsed.guards : def.guards,
-      clients: parsed.clients?.headers?.length && parsed.clients?.rows?.length ? parsed.clients : def.clients,
-      trainers: parsed.trainers?.headers?.length ? parsed.trainers : def.trainers,
-      topics: parsed.topics?.headers?.length ? parsed.topics : def.topics,
-      photos: Array.isArray(parsed.photos) ? parsed.photos : []
-    };
   } catch (_) {
     trnState.workspace = cloneDefaultWorkspace();
   }
@@ -877,8 +877,8 @@ function handleSaveG4SReportAttendeesToRecords() {
       );
       trnState.workspace.records.rows.push(...newRows);
       saveWorkspace();
-      showTrnBanner(`Saved ${newRows.length} attendee record(s) to Training Records.`);
       renderRecordsView();
+      showTrnBanner(`Saved ${newRows.length} attendee record(s) to Training Records.`);
     }
   });
 }
@@ -1529,7 +1529,7 @@ function handleLogFormSubmit(event) {
   saveWorkspace();
   closeLogTrainingModal();
   renderRecordsView();
-  showTrnBanner(`Logged ${newRows.length} training record(s).`);
+  showTrnBanner(`Logged ${newRows.length} training record(s) locally.`);
 }
 
 function openImportModal(targetKey) {
@@ -1558,13 +1558,13 @@ function runImport(replace) {
   const firstAsHeaders = Boolean(trnEls.importFirstHeader?.checked);
 
   const commit = () => {
+    const addedRows = firstAsHeaders && rows.length > 1 ? rows.slice(1) : rows;
     if (replace && firstAsHeaders && rows.length > 1) {
-      trnState.workspace[key] = { headers: rows[0], rows: rows.slice(1) };
+      trnState.workspace[key] = { headers: rows[0], rows: addedRows };
     } else if (replace) {
       trnState.workspace[key].rows = rows;
     } else {
-      const payload = firstAsHeaders && rows.length > 1 ? rows.slice(1) : rows;
-      trnState.workspace[key].rows.push(...payload);
+      trnState.workspace[key].rows.push(...addedRows);
     }
     saveWorkspace();
     syncDatalists();
@@ -1577,7 +1577,7 @@ function runImport(replace) {
   if (replace) {
     openConfirmModal({
       title: `Replace Existing ${key} Rows?`,
-      description: 'Replacing will overwrite the current local rows in this table.',
+      description: 'Replacing will overwrite the current rows in this table.',
       details: [`Rows to import: ${rows.length}`],
       confirmLabel: 'Replace Rows',
       destructive: true,
@@ -1759,14 +1759,53 @@ function readPhotoFile(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => {
-      const item = {
-        id: `photo-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      const rawDataUrl = String(reader.result || '');
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const maxDim = 960;
+          let w = img.naturalWidth || maxDim;
+          let h = img.naturalHeight || maxDim;
+          if (w > maxDim || h > maxDim) {
+            const ratio = Math.min(maxDim / w, maxDim / h);
+            w = Math.max(1, Math.round(w * ratio));
+            h = Math.max(1, Math.round(h * ratio));
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          if (ctx) {
+            ctx.drawImage(img, 0, 0, w, h);
+            const compressed = canvas.toDataURL('image/jpeg', 0.76);
+            resolve({
+              id: `photo_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+              name: file.name || 'Training_Photo.jpg',
+              mimeType: 'image/jpeg',
+              modifiedTime: new Date().toISOString(),
+              dataUrl: compressed.length <= 290000 ? compressed : canvas.toDataURL('image/jpeg', 0.55)
+            });
+            return;
+          }
+        } catch (_) {
+          // Fallback to raw data URL
+        }
+        resolve({
+          id: `photo_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          name: file.name || 'Training_Photo.jpg',
+          mimeType: file.type || 'image/jpeg',
+          modifiedTime: new Date().toISOString(),
+          dataUrl: rawDataUrl
+        });
+      };
+      img.onerror = () => resolve({
+        id: `photo_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
         name: file.name || 'Training_Photo.jpg',
         mimeType: file.type || 'image/jpeg',
         modifiedTime: new Date().toISOString(),
-        dataUrl: String(reader.result || '')
-      };
-      resolve(item);
+        dataUrl: rawDataUrl
+      });
+      img.src = rawDataUrl;
     };
     reader.onerror = () => reject(new Error('Could not read image file.'));
     reader.readAsDataURL(file);
@@ -2430,7 +2469,7 @@ export function initTrainingModule(portalRef) {
       if (idx === null) return;
       openConfirmModal({
         title: 'Delete Training Record?',
-        description: 'Remove this record from local training logs.',
+        description: 'Remove this record from local Training logs.',
         confirmLabel: 'Delete Record',
         destructive: true,
         onConfirm: () => {

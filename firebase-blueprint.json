@@ -42,47 +42,16 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "userId"]
-    },
-    "AttendanceRecord": {
-      "title": "Attendance Record",
-      "description": "Check-in and check-out record for patrol officers",
-      "type": "object",
-      "properties": {
-        "id": { "type": "string", "maxLength": 120, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "personnelCode": { "type": "string", "maxLength": 50 },
-        "personnelName": { "type": "string", "maxLength": 150 },
-        "dutyPost": { "type": "string", "maxLength": 100 },
-        "dateKey": { "type": "string", "maxLength": 20 },
-        "monthKey": { "type": "string", "maxLength": 20 },
-        "status": { "type": "string", "enum": ["CHECKED_IN", "CHECKED_OUT", "AUTO_STOPPED"] },
-        "checkInTime": { "type": "string", "maxLength": 30 },
-        "checkOutTime": { "type": "string", "maxLength": 30 },
-        "checkInMs": { "type": "number" },
-        "checkOutMs": { "type": "number" },
-        "checkInLat": { "type": "number" },
-        "checkInLng": { "type": "number" },
-        "checkOutLat": { "type": "number" },
-        "checkOutLng": { "type": "number" },
-        "checkInNote": { "type": "string", "maxLength": 500 },
-        "checkOutNote": { "type": "string", "maxLength": 500 },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
-      },
-      "required": ["id", "personnelCode", "dateKey", "status"]
     }
   },
   "firestore": {
     "/users/{userId}": {
       "schema": "User",
-      "description": "User profiles, credentials, and email settings for officers and admins"
+      "description": "User profiles, login credentials, and email settings for officers and admins"
     },
     "/users/{userId}/settings/{settingId}": {
       "schema": "UserSettings",
       "description": "Specific user configuration subcollection such as email settings"
-    },
-    "/attendance/{attendanceId}": {
-      "schema": "AttendanceRecord",
-      "description": "Daily check-in and check-out logs for patrol officers"
     }
   }
 }

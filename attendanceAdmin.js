@@ -694,8 +694,8 @@ function getSavedEmailsForUser(usernameKey) {
   };
 }
 
-function saveEmailsForUser(usernameKey, prefs) {
-  if (!usernameKey) return;
+async function saveEmailsForUser(usernameKey, prefs) {
+  if (!usernameKey) return false;
   const cleanTo = Array.isArray(prefs.to) ? prefs.to : [];
   const cleanCc = Array.isArray(prefs.cc) ? prefs.cc : [];
   const cleanBcc = Array.isArray(prefs.bcc) ? prefs.bcc : [];
@@ -715,14 +715,17 @@ function saveEmailsForUser(usernameKey, prefs) {
   }
 
   // Persist directly to Firebase Firestore for this user
-  saveUserEmailSettingsToFirestore(usernameKey, {
-    to: cleanTo,
-    cc: cleanCc,
-    bcc: cleanBcc,
-    updatedAt
-  }).catch((err) => {
+  try {
+    return await saveUserEmailSettingsToFirestore(usernameKey, {
+      to: cleanTo,
+      cc: cleanCc,
+      bcc: cleanBcc,
+      updatedAt
+    });
+  } catch (err) {
     console.warn('Firebase email save notice:', err);
-  });
+    return false;
+  }
 }
 
 async function syncEmailDraftFromActiveUser() {
@@ -1714,8 +1717,9 @@ function setReportFormat(fmt) {
 /* ---------- Sheet Sync & Data Aggregation ---------- */
 
 async function pullSheetAttendanceData() {
+  if (ataState.isPulling) return;
   const url = getAttScriptUrl();
-  if (!url || !ataState.portalRef?.callAppsScript || ataState.isPulling) {
+  if (!url || !ataState.portalRef?.callAppsScript) {
     ataState.lastPullSource = 'local';
     return;
   }
@@ -1735,22 +1739,25 @@ async function pullSheetAttendanceData() {
         resp = null;
       }
     }
-    const rawList = resp && (resp.attendance || resp.records || resp.rows || resp.data);
-    if (resp && resp.ok !== false && Array.isArray(rawList)) {
+
+    const rawList = resp && resp.ok !== false ? (resp.attendance || resp.records || resp.rows || resp.data) : null;
+    if (Array.isArray(rawList)) {
       const normalized = rawList.map(normalizeRecord).filter(Boolean);
       ataState.sheetRecords = normalized;
       ataState.store.attendance = normalized;
       try {
-        const rawStore = localStorage.getItem(STORAGE_ATT_STORE_KEY);
+        const rawStore = localStorage.getItem(STORAGE_ATT_DATA_KEY);
         const parsedStore = rawStore ? JSON.parse(rawStore) : {};
         parsedStore.attendance = normalized;
         parsedStore.isDemoSeed = false;
-        localStorage.setItem(STORAGE_ATT_STORE_KEY, JSON.stringify(parsedStore));
+        localStorage.setItem(STORAGE_ATT_DATA_KEY, JSON.stringify(parsedStore));
       } catch (_) {
         // Ignore storage errors
       }
       ataState.lastPullSource = 'sheet';
       ataState.lastPullAt = new Date();
+    } else {
+      ataState.lastPullSource = 'local';
     }
   } catch (_) {
     // Keep local data silently if fetch fails temporarily
@@ -3443,6 +3450,20 @@ async function executePendingMailReport(overridePayload = null) {
     navigator.clipboard.writeText(textBody).catch(() => {});
   }
 
+  if (url && ataState.portalRef?.callAppsScript) {
+    ataState.portalRef.callAppsScript(url, {
+      action: 'logMail',
+      senderUser: ataState.activeUser?.username || 'admin',
+      format: 'MAILTO',
+      toList: saved.to,
+      ccList: saved.cc,
+      bccList: saved.bcc,
+      subject,
+      rowCount: data.records.length,
+      status: 'DRAFT_OPENED'
+    }).catch(() => {});
+  }
+
   const shortBody = textBody.length > 1500 ? `${textBody.slice(0, 1500)}\n\n...` : textBody;
   const queryParams = [
     saved.cc.length ? `cc=${encodeURIComponent(saved.cc.join(','))}` : '',
@@ -3842,7 +3863,25 @@ export function initAttendanceAdminModule(portalRef) {
     ataEls.authTabSignIn.addEventListener('click', () => switchAuthMode('signin'));
   }
 
-  // Admin Gate Form Submit
+  // Admin Gate Password Toggle & Form Submit
+  const ataGatePinToggle = $('ata-gate-pin-toggle');
+  const setAtaGatePinVisible = (visible) => {
+    if (!ataEls.gatePin) return;
+    ataEls.gatePin.type = visible ? 'text' : 'password';
+    if (!ataGatePinToggle) return;
+    ataGatePinToggle.setAttribute('aria-pressed', visible ? 'true' : 'false');
+    ataGatePinToggle.setAttribute('aria-label', visible ? 'Hide password' : 'Show password');
+    const openIcon = ataGatePinToggle.querySelector('.ata-eye-open');
+    const closedIcon = ataGatePinToggle.querySelector('.ata-eye-closed');
+    if (openIcon) openIcon.classList.toggle('hidden', visible);
+    if (closedIcon) closedIcon.classList.toggle('hidden', !visible);
+  };
+  if (ataGatePinToggle && ataEls.gatePin) {
+    ataGatePinToggle.addEventListener('click', () => {
+      setAtaGatePinVisible(ataEls.gatePin.type === 'password');
+    });
+  }
+
   if (ataEls.gateLoginForm) {
     ataEls.gateLoginForm.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -3856,6 +3895,7 @@ export function initAttendanceAdminModule(portalRef) {
         return;
       }
 
+      setAtaGatePinVisible(false);
       saveActiveUserSession(res.user);
       await syncEmailDraftFromActiveUser();
       renderAdminAuthGate();
@@ -3932,7 +3972,7 @@ export function initAttendanceAdminModule(portalRef) {
   bindEmailField('bcc', ataEls.emailBccInput, ataEls.emailBccAddBtn, ataEls.emailBccList);
 
   if (ataEls.emailSaveBtn) {
-    ataEls.emailSaveBtn.addEventListener('click', () => {
+    ataEls.emailSaveBtn.addEventListener('click', async () => {
       hideAtaBanner();
       if (!ataState.activeUser) {
         showAtaBanner(t('ata.email.errNeedLogin'), true);
@@ -3950,28 +3990,46 @@ export function initAttendanceAdminModule(portalRef) {
         return;
       }
 
-      saveEmailsForUser(ataState.activeUser.usernameKey, ataState.emailDraft);
-      renderSetEmailSection();
-      showAtaBanner(t('ata.email.msgSaved', {
-        to: ataState.emailDraft.to.length,
-        cc: ataState.emailDraft.cc.length,
-        bcc: ataState.emailDraft.bcc.length,
-        user: ataState.activeUser.displayName
-      }));
+      ataEls.emailSaveBtn.disabled = true;
+      try {
+        const cloudSaved = await saveEmailsForUser(ataState.activeUser.usernameKey, ataState.emailDraft);
+        renderSetEmailSection();
+        if (cloudSaved) {
+          showAtaBanner(t('ata.email.msgSaved', {
+            to: ataState.emailDraft.to.length,
+            cc: ataState.emailDraft.cc.length,
+            bcc: ataState.emailDraft.bcc.length,
+            user: ataState.activeUser.displayName
+          }));
+        } else {
+          showAtaBanner('Email settings saved locally; Firebase sync will retry when online.', true);
+        }
+      } finally {
+        ataEls.emailSaveBtn.disabled = false;
+      }
     });
   }
 
   if (ataEls.emailClearBtn) {
-    ataEls.emailClearBtn.addEventListener('click', () => {
+    ataEls.emailClearBtn.addEventListener('click', async () => {
       hideAtaBanner();
       if (!ataState.activeUser) return;
       ataState.emailDraft = { to: [], cc: [], bcc: [] };
       if (ataEls.emailToInput) ataEls.emailToInput.value = '';
       if (ataEls.emailCcInput) ataEls.emailCcInput.value = '';
       if (ataEls.emailBccInput) ataEls.emailBccInput.value = '';
-      saveEmailsForUser(ataState.activeUser.usernameKey, ataState.emailDraft);
-      renderSetEmailSection();
-      showAtaBanner(t('ata.email.msgCleared', { user: ataState.activeUser.displayName }));
+      ataEls.emailClearBtn.disabled = true;
+      try {
+        const cloudSaved = await saveEmailsForUser(ataState.activeUser.usernameKey, ataState.emailDraft);
+        renderSetEmailSection();
+        if (cloudSaved) {
+          showAtaBanner(t('ata.email.msgCleared', { user: ataState.activeUser.displayName }));
+        } else {
+          showAtaBanner('Cleared emails locally; Firebase sync will retry when online.', true);
+        }
+      } finally {
+        ataEls.emailClearBtn.disabled = false;
+      }
     });
   }
 
