@@ -110,8 +110,13 @@ function doPost(e) {
  */
 function authorizeSheetsAndMail() {
   const tabs = getOrCreateSheets_();
+  const folder = DriveApp.getFolderById(ATT_CONFIG.PHOTO_FOLDER_ID);
   const quota = getSafeRemainingMailQuota_();
-  Logger.log('Sheets ready: ' + tabs.ss.getName() + ' | Remaining MailApp daily quota: ' + quota);
+  Logger.log(
+    'Sheets ready: ' + tabs.ss.getName() +
+    ' | Drive photo folder: ' + folder.getName() +
+    ' | Remaining MailApp daily quota: ' + quota
+  );
 }
 
 function getOrCreateSheets_() {
@@ -352,16 +357,27 @@ function handleCheckOut_(payload) {
       return { ok: false, code: 'NOT_FOUND', message: 'Attendance record not found.' };
     }
 
-    const ids = tabs.attendance.getRange(2, 1, lastRow - 1, 1).getDisplayValues();
+    const rows = tabs.attendance.getRange(2, 1, lastRow - 1, 10).getDisplayValues();
     let targetRow = -1;
-    for (let i = 0; i < ids.length; i++) {
-      if (String(ids[i][0] || '').trim() === attendanceId) {
+    let existingStatus = '';
+    let existingOut = '';
+    for (let i = 0; i < rows.length; i++) {
+      if (String(rows[i][0] || '').trim() === attendanceId) {
         targetRow = i + 2;
+        existingStatus = String(rows[i][7] || '').trim().toUpperCase();
+        existingOut = String(rows[i][9] || '').trim();
         break;
       }
     }
     if (targetRow === -1) {
       return { ok: false, code: 'NOT_FOUND', message: 'Attendance record not found.' };
+    }
+    if (existingStatus === 'CHECKED_OUT' && existingOut) {
+      return {
+        ok: false,
+        code: 'ALREADY_CHECKED_OUT',
+        message: 'This shift is already checked out at ' + existingOut + '.'
+      };
     }
 
     const now = new Date();
