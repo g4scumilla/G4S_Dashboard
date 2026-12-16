@@ -357,7 +357,7 @@ function applyAuthenticatedUserToState(userObj) {
   attState.profile = {
     id: String(userObj.id || sanitizeKey(code)),
     personnelCode: code,
-    fullName: String(userObj.fullName || (isSameUser ? prev.fullName : '') || code).trim(),
+    fullName: String(userObj.fullName || (isSameUser ? prev.fullName : '') || code).trim().toUpperCase(),
     designation: String(userObj.designation || (isSameUser ? prev.designation : '') || (userObj.role === 'admin' ? 'Attendance Admin' : 'Patrol Officer')).trim(),
     dutyPost: String(userObj.dutyPost || (isSameUser ? prev.dutyPost : '') || 'Alpha - 1').trim(),
     branchUnit: String(userObj.branchUnit || (isSameUser ? prev.branchUnit : '') || 'Cumilla Branch').trim(),
@@ -1728,7 +1728,7 @@ async function handleProfileSave(event) {
   }
 
   const code = (attEls.profCode?.value || attState.profile.personnelCode || '').trim();
-  const fullName = (attEls.profName?.value || '').trim();
+  const fullName = (attEls.profName?.value || '').trim().toUpperCase();
   const designation = (attEls.profRank?.value || '').trim() || 'Patrol Officer';
   const dutyPost = (attEls.profPost?.value || '').trim();
   const branchUnit = (attEls.profUnit?.value || '').trim() || 'Cumilla Branch';
@@ -2052,6 +2052,13 @@ export function initAttendanceModule(portalRef) {
   attEls.userCancelBtn = document.getElementById('att-user-cancel-btn');
   attEls.profCode = document.getElementById('att-prof-code');
   attEls.profName = document.getElementById('att-prof-name');
+  if (attEls.profName) {
+    attEls.profName.addEventListener('input', () => {
+      const pos = attEls.profName.selectionStart;
+      attEls.profName.value = attEls.profName.value.toUpperCase();
+      if (pos !== null) attEls.profName.setSelectionRange(pos, pos);
+    });
+  }
   attEls.profRank = document.getElementById('att-prof-rank');
   attEls.profPost = document.getElementById('att-prof-post');
   attEls.profUnit = document.getElementById('att-prof-unit');

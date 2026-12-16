@@ -145,7 +145,7 @@ export async function saveUserProfileToFirestore(
     const payload: UserProfileData = {
       id: cleanId,
       personnelCode: String(profile.personnelCode || cleanId).trim(),
-      fullName: String(profile.fullName || '').trim(),
+      fullName: String(profile.fullName || '').trim().toUpperCase(),
       role: finalRole,
       createdAt: existingCreatedAt || profile.createdAt || nowIso,
       updatedAt: nowIso

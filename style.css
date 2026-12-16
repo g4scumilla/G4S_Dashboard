@@ -11330,5 +11330,21 @@ html.dark .ata-loc-link {
   justify-content: flex-end;
 }
 
+/* Always display user names in UPPERCASE */
+#ata-um-name,
+#ata-ap-name,
+#att-prof-name,
+.ata-onduty-name,
+.ata-um-item-name,
+.ata-cell-strong,
+.att-profile-name,
+#ata-gear-menu-user,
+#att-gear-menu-user,
+#ata-pdf-scope-name,
+#att-pdf-officer-name {
+  text-transform: uppercase;
+}
+
+
 
 

@@ -1454,7 +1454,7 @@ async function handleUserManageSubmit(event) {
 
   const editId = String(ataEls.umEditId?.value || ataState.editingUserId || '').trim();
   const code = String(ataEls.umCode?.value || '').trim();
-  const fullName = String(ataEls.umName?.value || '').trim();
+  const fullName = String(ataEls.umName?.value || '').trim().toUpperCase();
   const rawRole = ataEls.umRole?.value === 'admin' ? 'admin' : 'officer';
   const pin = String(ataEls.umPin?.value || '').trim();
   const designation = String(ataEls.umRank?.value || '').trim() || (rawRole === 'admin' ? 'Attendance Admin' : 'Patrol Officer');
@@ -1621,7 +1621,7 @@ async function handleAdminProfileSubmit(event) {
   if (!ataState.activeUser) return;
 
   const code = String(ataEls.apCode?.value || ataState.activeUser.username || '').trim();
-  const fullName = String(ataEls.apName?.value || '').trim();
+  const fullName = String(ataEls.apName?.value || '').trim().toUpperCase();
   const designation = String(ataEls.apRank?.value || '').trim() || 'Attendance Admin';
   const dutyPost = String(ataEls.apPost?.value || '').trim() || 'Cumilla Branch HQ';
   const branchUnit = String(ataEls.apUnit?.value || '').trim() || 'Cumilla Branch';
@@ -3635,6 +3635,20 @@ export function initAttendanceAdminModule(portalRef) {
   if (ataEls.umRefreshBtn) {
     ataEls.umRefreshBtn.addEventListener('click', () => {
       loadAndRenderUsersDirectory();
+    });
+  }
+  if (ataEls.umName) {
+    ataEls.umName.addEventListener('input', () => {
+      const pos = ataEls.umName.selectionStart;
+      ataEls.umName.value = ataEls.umName.value.toUpperCase();
+      if (pos !== null) ataEls.umName.setSelectionRange(pos, pos);
+    });
+  }
+  if (ataEls.apName) {
+    ataEls.apName.addEventListener('input', () => {
+      const pos = ataEls.apName.selectionStart;
+      ataEls.apName.value = ataEls.apName.value.toUpperCase();
+      if (pos !== null) ataEls.apName.setSelectionRange(pos, pos);
     });
   }
   if (ataEls.apForm) {
