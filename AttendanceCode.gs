@@ -165,8 +165,7 @@ function cleanupSheetDataAndTabs() {
   return summary;
 }
 
-function getOrCreateSheets_(options) {
-  const opts = options || {};
+function getOrCreateSheets_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   if (!ss) {
     throw new Error('No bound Google Spreadsheet found. Open Apps Script from inside your Google Sheet (Extensions -> Apps Script).');
@@ -175,16 +174,11 @@ function getOrCreateSheets_(options) {
   const attendance = ensureTab_(ss, ATT_CONFIG.SHEETS.ATTENDANCE, ATT_CONFIG.ATTENDANCE_HEADERS);
   ensureAttendancePhotoHeaders_(attendance);
 
-  let mailLogs = ss.getSheetByName(ATT_CONFIG.SHEETS.MAIL_LOGS);
-  if (opts.requireMailLogs) {
-    mailLogs = ensureTab_(ss, ATT_CONFIG.SHEETS.MAIL_LOGS, ATT_CONFIG.MAIL_LOG_HEADERS);
-  }
+  const mailLogs = ensureTab_(ss, ATT_CONFIG.SHEETS.MAIL_LOGS, ATT_CONFIG.MAIL_LOG_HEADERS);
 
   removeUnnecessaryTabs_(ss, false);
   trimExtraColumns_(attendance, ATT_CONFIG.ATTENDANCE_HEADERS.length);
-  if (mailLogs) {
-    trimExtraColumns_(mailLogs, ATT_CONFIG.MAIL_LOG_HEADERS.length);
-  }
+  trimExtraColumns_(mailLogs, ATT_CONFIG.MAIL_LOG_HEADERS.length);
 
   return { ss, attendance, mailLogs };
 }
@@ -192,7 +186,7 @@ function getOrCreateSheets_(options) {
 function cleanupSpreadsheet_(ss, options) {
   const opts = options || {};
   const attendance = ensureTab_(ss, ATT_CONFIG.SHEETS.ATTENDANCE, ATT_CONFIG.ATTENDANCE_HEADERS);
-  const mailLogs = ss.getSheetByName(ATT_CONFIG.SHEETS.MAIL_LOGS);
+  const mailLogs = ensureTab_(ss, ATT_CONFIG.SHEETS.MAIL_LOGS, ATT_CONFIG.MAIL_LOG_HEADERS);
 
   // Normalize canonical header rows
   attendance.getRange(1, 1, 1, ATT_CONFIG.ATTENDANCE_HEADERS.length)
@@ -200,18 +194,16 @@ function cleanupSpreadsheet_(ss, options) {
     .setFontWeight('bold');
   attendance.setFrozenRows(1);
 
-  if (mailLogs) {
-    mailLogs.getRange(1, 1, 1, ATT_CONFIG.MAIL_LOG_HEADERS.length)
-      .setValues([ATT_CONFIG.MAIL_LOG_HEADERS])
-      .setFontWeight('bold');
-    mailLogs.setFrozenRows(1);
-  }
+  mailLogs.getRange(1, 1, 1, ATT_CONFIG.MAIL_LOG_HEADERS.length)
+    .setValues([ATT_CONFIG.MAIL_LOG_HEADERS])
+    .setFontWeight('bold');
+  mailLogs.setFrozenRows(1);
 
   const removedTabs = removeUnnecessaryTabs_(ss, Boolean(opts.deleteAllOtherTabs));
   const trimmedAttCols = opts.trimColumns !== false
     ? trimExtraColumns_(attendance, ATT_CONFIG.ATTENDANCE_HEADERS.length)
     : 0;
-  const trimmedMailCols = (mailLogs && opts.trimColumns !== false)
+  const trimmedMailCols = opts.trimColumns !== false
     ? trimExtraColumns_(mailLogs, ATT_CONFIG.MAIL_LOG_HEADERS.length)
     : 0;
 
@@ -219,15 +211,11 @@ function cleanupSpreadsheet_(ss, options) {
   let removedMailRows = 0;
   if (opts.cleanRows !== false) {
     removedAttRows = cleanSheetRows_(attendance, { dropDemo: true, updatedAtColIdx: 13 });
-    if (mailLogs) {
-      removedMailRows = cleanSheetRows_(mailLogs, { dropDemo: false, updatedAtColIdx: 1 });
-    }
+    removedMailRows = cleanSheetRows_(mailLogs, { dropDemo: false, updatedAtColIdx: 1 });
   }
 
   formatSheetBeautifully_(attendance, 'attendance');
-  if (mailLogs) {
-    formatSheetBeautifully_(mailLogs, 'mailLogs');
-  }
+  formatSheetBeautifully_(mailLogs, 'mailLogs');
 
   SpreadsheetApp.flush();
   return {
@@ -292,8 +280,7 @@ function cleanSheetRows_(sheet, opts) {
   for (let i = 0; i < values.length; i++) {
     const rowNum = i + 2;
     const id = String(values[i][0] || '').trim();
-    const rowCode = values[i].length > 2 ? String(values[i][2] || '').trim() : '';
-    if (!id || (dropDemo && (/^DEMO_/i.test(id) || /^ATT__/i.test(id) || !rowCode))) {
+    if (!id || (dropDemo && /^DEMO_/i.test(id))) {
       rowsToDelete.push(rowNum);
       continue;
     }
@@ -822,14 +809,14 @@ function handleUpsertRecord_(payload) {
     const rec = (payload && payload.record && typeof payload.record === 'object') ? payload.record : payload;
     const id = cleanStr_(rec.id || rec.attendanceId, 80);
     const code = cleanStr_(rec.personnelCode, 32);
-    const dateKey = cleanStr_(rec.dateKey, 16);
-    if (!id || !code || !dateKey || /^DEMO_/i.test(id) || /^ATT__/i.test(id) || rec.isDemo === true) {
-      return { ok: false, code: 'INVALID_INPUT', message: 'Valid Record ID, Personnel Code, and Date Key are required.' };
+    if (!id || !code) {
+      return { ok: false, code: 'INVALID_INPUT', message: 'Record ID and Personnel Code are required.' };
     }
 
     const personnelId = cleanStr_(rec.personnelId, 64) || sanitizeKey_(code);
     const name = cleanStr_(rec.personnelName, 100);
     const post = cleanStr_(rec.dutyPost, 100);
+    const dateKey = cleanStr_(rec.dateKey, 16);
     const monthKey = cleanStr_(rec.monthKey || dateKey.slice(0, 7), 12);
     const status = cleanStr_(rec.status, 24) || 'CHECKED_IN';
     const checkInTime = cleanStr_(rec.checkInTime, 30);
@@ -885,7 +872,7 @@ function handleSendAttendanceReportEmail_(payload) {
   const lock = LockService.getScriptLock();
   lock.waitLock(15000);
   try {
-    const tabs = getOrCreateSheets_({ requireMailLogs: true });
+    const tabs = getOrCreateSheets_();
     const toList = normalizeEmailList_(payload.toList, payload.to);
     const ccList = normalizeEmailList_(payload.ccList, payload.cc);
     const bccList = normalizeEmailList_(payload.bccList, payload.bcc);
@@ -922,6 +909,12 @@ function handleSendAttendanceReportEmail_(payload) {
       reportTitle, scopeName, scopeCode, scopeZone, periodLabel, summary, records
     });
 
+    const rawLogo = String(payload.logoDataUrl || '').trim();
+    const logoDataUrl =
+      /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(rawLogo) && rawLogo.length <= 120000
+        ? rawLogo
+        : '';
+
     const slugScope = sanitizeKey_(scopeCode || scopeName || 'All_Users');
     const slugPeriod = sanitizeKey_(periodLabel || 'Report');
     const baseName = 'G4S_Admin_Attendance_' + slugScope + '_' + slugPeriod;
@@ -934,6 +927,7 @@ function handleSendAttendanceReportEmail_(payload) {
       scopeCode,
       scopeZone,
       periodLabel,
+      logoDataUrl,
       summary,
       records
     });
@@ -944,6 +938,7 @@ function handleSendAttendanceReportEmail_(payload) {
       scopeCode,
       scopeZone,
       periodLabel,
+      logoDataUrl,
       summary,
       records,
       forWord: false
@@ -1001,7 +996,7 @@ function handleLogMail_(payload) {
   const lock = LockService.getScriptLock();
   lock.waitLock(15000);
   try {
-    const tabs = getOrCreateSheets_({ requireMailLogs: true });
+    const tabs = getOrCreateSheets_();
     const now = new Date();
     const sentAtLabel = Utilities.formatDate(now, ATT_CONFIG.TIMEZONE, 'yyyy-MM-dd hh:mm a');
     const logId = cleanStr_(payload.id, 80) || ('MAIL_' + now.getTime());
@@ -1069,6 +1064,41 @@ function getSafeRemainingMailQuota_() {
   }
 }
 
+function extractDriveFileId_(rawUrl) {
+  const url = String(rawUrl || '').trim();
+  if (!url || url.indexOf('data:image/') === 0) return '';
+  const m =
+    url.match(/\/file\/d\/([a-zA-Z0-9_-]+)/) ||
+    url.match(/[?&]id=([a-zA-Z0-9_-]+)/) ||
+    url.match(/\/d\/([a-zA-Z0-9_-]+)/);
+  return m && m[1] ? m[1] : '';
+}
+
+function getDriveThumbDataUrl_(rawUrl, cacheMap) {
+  const url = String(rawUrl || '').trim();
+  if (!url) return '';
+  if (url.indexOf('data:image/') === 0) return url;
+  const fileId = extractDriveFileId_(url);
+  if (!fileId) return '';
+  if (cacheMap && cacheMap[fileId] !== undefined) return cacheMap[fileId];
+  let result = '';
+  try {
+    const file = DriveApp.getFileById(fileId);
+    const blob = file.getThumbnail() || file.getBlob();
+    if (blob) {
+      const bytes = blob.getBytes();
+      if (bytes && bytes.length > 0 && bytes.length <= 250000) {
+        const mime = blob.getContentType() || 'image/png';
+        result = 'data:' + mime + ';base64,' + Utilities.base64Encode(bytes);
+      }
+    }
+  } catch (_) {
+    result = '';
+  }
+  if (cacheMap) cacheMap[fileId] = result;
+  return result;
+}
+
 function buildReportAttachmentBlob_(opts) {
   if (opts.format === 'csv') {
     const header = ['SL', 'Date', 'CL#', 'Officer Name', 'Zone', 'In Time', 'Out Time', 'Total Duty', 'Remarks'];
@@ -1097,6 +1127,7 @@ function buildReportAttachmentBlob_(opts) {
       scopeCode: opts.scopeCode,
       scopeZone: opts.scopeZone,
       periodLabel: opts.periodLabel,
+      logoDataUrl: opts.logoDataUrl || '',
       summary: opts.summary,
       records: opts.records,
       forWord: true
@@ -1110,6 +1141,7 @@ function buildReportAttachmentBlob_(opts) {
     scopeCode: opts.scopeCode,
     scopeZone: opts.scopeZone,
     periodLabel: opts.periodLabel,
+    logoDataUrl: opts.logoDataUrl || '',
     summary: opts.summary,
     records: opts.records,
     forWord: false
@@ -1127,16 +1159,39 @@ function buildReportHtmlDocument_(opts) {
   const totalHours = s.totalHoursFormatted || '0h 00m';
   const exceptions = s.exceptionCount !== undefined ? s.exceptionCount : 0;
   const nowStr = Utilities.formatDate(new Date(), ATT_CONFIG.TIMEZONE, 'dd-MMM-yyyy, hh:mm a');
+  const thumbCache = {};
+  let embeddedPhotoCount = 0;
+
+  const renderRecordPicHtml = (rawUrl, label) => {
+    const cleanUrl = String(rawUrl || '').trim();
+    if (!cleanUrl) return '';
+    let dataUrl = '';
+    if (embeddedPhotoCount < 40) {
+      dataUrl = getDriveThumbDataUrl_(cleanUrl, thumbCache);
+      if (dataUrl) embeddedPhotoCount++;
+    }
+    if (dataUrl) {
+      return '<img src="' + dataUrl + '" width="32" height="32" alt="' + escapeHtml_(label) + '" style="width:32px;height:32px;object-fit:cover;border:1px solid #94a3b8;vertical-align:middle;" />';
+    }
+    return '<a href="' + escapeHtml_(cleanUrl) + '" style="font-size:9px;color:#0369a1;text-decoration:underline;">' + escapeHtml_(label) + '</a>';
+  };
 
   let rowsHtml = '';
   if (!opts.records || opts.records.length === 0) {
-    rowsHtml = '<tr><td colspan="8" style="border:1px solid #cbd5e1;padding:12px;text-align:center;color:#64748b;">No attendance records for the selected filters.</td></tr>';
+    rowsHtml = '<tr><td colspan="9" style="border:1px solid #cbd5e1;padding:12px;text-align:center;color:#64748b;">No attendance records for the selected filters.</td></tr>';
   } else {
     for (let i = 0; i < opts.records.length; i++) {
       const r = opts.records[i] || {};
       const officerStr = r.personnelCode
         ? (String(r.personnelName || 'Officer') + ' (' + r.personnelCode + ')')
         : String(r.personnelName || 'Officer');
+      const picParts = [];
+      const inPic = renderRecordPicHtml(r.checkInPhotoUrl, 'In');
+      const outPic = renderRecordPicHtml(r.checkOutPhotoUrl, 'Out');
+      if (inPic) picParts.push(inPic);
+      if (outPic) picParts.push(outPic);
+      const picCell = picParts.length > 0 ? picParts.join(' ') : '--';
+
       rowsHtml += '<tr>' +
         '<td style="border:1px solid #cbd5e1;padding:6px 8px;text-align:center;">' + (i + 1) + '</td>' +
         '<td style="border:1px solid #cbd5e1;padding:6px 8px;">' + escapeHtml_(r.dateKey || '--') + '</td>' +
@@ -1145,6 +1200,7 @@ function buildReportHtmlDocument_(opts) {
         '<td style="border:1px solid #cbd5e1;padding:6px 8px;">' + escapeHtml_(r.checkInTime || '--') + '</td>' +
         '<td style="border:1px solid #cbd5e1;padding:6px 8px;">' + escapeHtml_(r.checkOutTime || '--') + '</td>' +
         '<td style="border:1px solid #cbd5e1;padding:6px 8px;">' + escapeHtml_(r.dutyHours || '--') + '</td>' +
+        '<td style="border:1px solid #cbd5e1;padding:4px 6px;text-align:center;white-space:nowrap;">' + picCell + '</td>' +
         '<td style="border:1px solid #cbd5e1;padding:6px 8px;">' + escapeHtml_(r.remarks || '--') + '</td>' +
         '</tr>';
     }
@@ -1154,14 +1210,25 @@ function buildReportHtmlDocument_(opts) {
     ? '<!DOCTYPE html><html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word">'
     : '<!DOCTYPE html><html>';
 
+  const logoHtml = opts.logoDataUrl
+    ? '<img src="' + opts.logoDataUrl + '" width="88" height="66" alt="G4S Logo" style="width:88px;height:66px;object-fit:contain;display:block;margin-left:auto;" />'
+    : '<span style="display:inline-block;padding:5px 10px;background:#ce1126;color:#ffffff;font-weight:bold;font-size:14px;border-radius:4px;">G4S</span>';
+
   return htmlOpen +
     '<head><meta charset="utf-8"><title>' + escapeHtml_(opts.reportTitle) + '</title></head>' +
     '<body style="font-family:Arial,Helvetica,sans-serif;color:#0f172a;margin:24px;font-size:12px;">' +
-      '<div style="border-bottom:2px solid #065f46;padding-bottom:10px;margin-bottom:14px;">' +
-        '<div style="font-size:11px;font-weight:bold;color:#065f46;letter-spacing:0.4px;">G4S Secure Solutions · Cumilla Branch</div>' +
-        '<div style="font-size:18px;font-weight:bold;color:#0f172a;margin-top:3px;">' + escapeHtml_(opts.reportTitle) + '</div>' +
-        '<div style="font-size:11px;color:#475569;margin-top:3px;">Period: ' + escapeHtml_(opts.periodLabel) + '</div>' +
-      '</div>' +
+      '<table style="width:100%;border-collapse:collapse;border-bottom:2px solid #065f46;margin-bottom:14px;">' +
+        '<tr>' +
+          '<td style="vertical-align:top;padding-bottom:10px;">' +
+            '<div style="font-size:11px;font-weight:bold;color:#065f46;letter-spacing:0.4px;">G4S Secure Solutions · Cumilla Branch</div>' +
+            '<div style="font-size:18px;font-weight:bold;color:#0f172a;margin-top:3px;">' + escapeHtml_(opts.reportTitle) + '</div>' +
+            '<div style="font-size:11px;color:#475569;margin-top:3px;">Period: ' + escapeHtml_(opts.periodLabel) + '</div>' +
+          '</td>' +
+          '<td style="text-align:right;vertical-align:top;padding-bottom:10px;width:110px;">' +
+            logoHtml +
+          '</td>' +
+        '</tr>' +
+      '</table>' +
       '<table style="width:100%;border-collapse:collapse;margin-bottom:14px;font-size:11px;">' +
         '<tr>' +
           '<td style="border:1px solid #cbd5e1;padding:6px 8px;background:#f8fafc;"><strong>Scope:</strong> ' + escapeHtml_(opts.scopeName) + '</td>' +
@@ -1184,6 +1251,7 @@ function buildReportHtmlDocument_(opts) {
             '<th style="border:1px solid #cbd5e1;padding:6px 8px;">In Time</th>' +
             '<th style="border:1px solid #cbd5e1;padding:6px 8px;">Out Time</th>' +
             '<th style="border:1px solid #cbd5e1;padding:6px 8px;">Total Duty</th>' +
+            '<th style="border:1px solid #cbd5e1;padding:6px 8px;">Picture</th>' +
             '<th style="border:1px solid #cbd5e1;padding:6px 8px;">Remarks</th>' +
           '</tr>' +
         '</thead>' +

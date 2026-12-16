@@ -883,20 +883,136 @@ function handleSaveG4SReportAttendeesToRecords() {
   });
 }
 
+let trnLogoDataUrlPromise = null;
+const trnPhotoDataUrlCache = new Map();
+
+function extractTrainingDriveFileId(rawUrl) {
+  const url = String(rawUrl || '').trim();
+  if (!url || url.startsWith('data:image/')) return '';
+  const match =
+    url.match(/\/file\/d\/([a-zA-Z0-9_-]+)/) ||
+    url.match(/[?&]id=([a-zA-Z0-9_-]+)/) ||
+    url.match(/\/d\/([a-zA-Z0-9_-]+)/);
+  return match && match[1] ? match[1] : '';
+}
+
 async function fetchImageAsDataUrl(url) {
   try {
     const res = await fetch(url);
     if (!res.ok) return null;
+    const ct = String(res.headers.get('content-type') || '').toLowerCase();
+    if (ct && !ct.startsWith('image/')) return null;
     const blob = await res.blob();
     return await new Promise((resolve) => {
       const r = new FileReader();
-      r.onload = () => resolve(typeof r.result === 'string' ? r.result : null);
+      r.onload = () => {
+        const val = typeof r.result === 'string' ? r.result : '';
+        resolve(val.startsWith('data:image/') ? val : null);
+      };
       r.onerror = () => resolve(null);
       r.readAsDataURL(blob);
     });
   } catch (_) {
     return null;
   }
+}
+
+async function loadTrainingLogoDataUrl() {
+  if (!trnLogoDataUrlPromise) {
+    trnLogoDataUrlPromise = (async () => {
+      return (await fetchImageAsDataUrl(LOGO_PRIMARY_URL)) || (await fetchImageAsDataUrl(LOGO_FALLBACK_URL)) || '';
+    })();
+  }
+  const res = await trnLogoDataUrlPromise;
+  if (!res) trnLogoDataUrlPromise = null;
+  return res;
+}
+
+async function resolveTrainingPhotoDataUrl(rawUrl, size = 240) {
+  const cleanUrl = String(rawUrl || '').trim();
+  if (!cleanUrl) return '';
+  if (cleanUrl.startsWith('data:image/')) return cleanUrl;
+  const fileId = extractTrainingDriveFileId(cleanUrl);
+  const key = fileId ? `drive:${fileId}:w${size}` : `url:${cleanUrl}`;
+  if (trnPhotoDataUrlCache.has(key)) return trnPhotoDataUrlCache.get(key);
+
+  const fetchUrl = fileId
+    ? `/api/drive-image?id=${encodeURIComponent(fileId)}&sz=${size}`
+    : cleanUrl;
+  const dataUrl = await fetchImageAsDataUrl(fetchUrl);
+  if (dataUrl) {
+    trnPhotoDataUrlCache.set(key, dataUrl);
+    return dataUrl;
+  }
+  return '';
+}
+
+function getTrainingImgRenderSrc(rawUrl, size = 240) {
+  const cleanUrl = String(rawUrl || '').trim();
+  if (!cleanUrl) return '';
+  if (cleanUrl.startsWith('data:image/')) return cleanUrl;
+  const fileId = extractTrainingDriveFileId(cleanUrl);
+  return fileId ? `https://drive.google.com/thumbnail?id=${fileId}&sz=w${size}` : cleanUrl;
+}
+
+function waitForTrainingImgReady(img, timeoutMs = 8000) {
+  return new Promise((resolve) => {
+    if (img.complete && img.naturalWidth > 0) {
+      if (typeof img.decode === 'function') {
+        img.decode().catch(() => {}).finally(resolve);
+      } else {
+        resolve();
+      }
+      return;
+    }
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      if (img.naturalWidth > 0 && typeof img.decode === 'function') {
+        img.decode().catch(() => {}).finally(resolve);
+      } else {
+        resolve();
+      }
+    };
+    const timer = setTimeout(finish, timeoutMs);
+    img.addEventListener('load', finish, { once: true });
+    img.addEventListener('error', finish, { once: true });
+  });
+}
+
+async function prepareTrainingElementImages(rootEl) {
+  if (!rootEl) return;
+  const logoDataUrl = await loadTrainingLogoDataUrl();
+  const imgs = Array.from(rootEl.querySelectorAll('img'));
+  await Promise.all(
+    imgs.map(async (img) => {
+      img.loading = 'eager';
+      img.decoding = 'sync';
+      if (img.classList.contains('trn-a4-logo')) {
+        if (logoDataUrl && img.src !== logoDataUrl) {
+          img.src = logoDataUrl;
+        } else if (!img.getAttribute('src')) {
+          img.src = LOGO_PRIMARY_URL;
+        }
+        await waitForTrainingImgReady(img, 4000);
+        return;
+      }
+
+      const rawUrl = img.dataset.rawUrl || img.getAttribute('src') || '';
+      const resolved = await resolveTrainingPhotoDataUrl(rawUrl, 240);
+      if (resolved) {
+        img.src = resolved;
+      }
+      await waitForTrainingImgReady(img, 8000);
+      if (!img.complete || img.naturalWidth === 0) {
+        const fallbackSpan = document.createElement('span');
+        fallbackSpan.textContent = 'Photo';
+        img.replaceWith(fallbackSpan);
+      }
+    })
+  );
 }
 
 function downloadBlob(blob, filename) {
@@ -931,17 +1047,7 @@ async function exportElementToPdf(element, filename) {
   document.body.appendChild(stage);
 
   try {
-    const imgs = Array.from(stage.querySelectorAll('img'));
-    await Promise.all(
-      imgs.map((img) => {
-        if (img.complete && img.naturalWidth > 0) return Promise.resolve();
-        return new Promise((res) => {
-          img.addEventListener('load', res, { once: true });
-          img.addEventListener('error', res, { once: true });
-          setTimeout(res, 1500);
-        });
-      })
-    );
+    await prepareTrainingElementImages(stage);
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
 
     const canvas = await window.html2canvas(stage, {
@@ -985,7 +1091,7 @@ async function exportElementToPdf(element, filename) {
 
 async function exportG4SWordDoc() {
   const g = trnState.g4s;
-  const logoDataUrl = (await fetchImageAsDataUrl(LOGO_PRIMARY_URL)) || (await fetchImageAsDataUrl(LOGO_FALLBACK_URL));
+  const logoDataUrl = await loadTrainingLogoDataUrl();
   const metaLine = [
     g.date ? `Date: ${escapeHtml(g.date)}` : '',
     g.client ? `Client / Site: ${escapeHtml(g.client)}` : '',
@@ -1026,14 +1132,15 @@ async function exportG4SWordDoc() {
     .join('');
 
   const html = `<!DOCTYPE html><html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>${escapeHtml(g.headerTitle)}</title></head><body style="font-family:Calibri,Arial,sans-serif;color:#0f172a;margin:28px;">
-    <table style="width:100%;border-collapse:collapse;border-bottom:1px solid #cbd5e1;margin-bottom:16px;">
+    <table style="width:100%;border-collapse:collapse;border-bottom:2px solid #065f46;margin-bottom:16px;">
       <tr>
         <td style="vertical-align:top;padding-bottom:10px;">
-          <div style="font-size:18pt;font-weight:bold;color:#0f172a;">${escapeHtml(g.headerTitle || 'G4S Security Personnel Training')}</div>
+          <div style="font-size:10pt;font-weight:bold;color:#047857;">G4S Secure Solutions · Cumilla Branch</div>
+          <div style="font-size:18pt;font-weight:bold;color:#0f172a;margin-top:2px;">${escapeHtml(g.headerTitle || 'G4S Security Personnel Training')}</div>
           <div style="font-size:10pt;color:#475569;margin-top:4px;">${metaLine}</div>
         </td>
-        <td style="text-align:right;vertical-align:top;padding-bottom:10px;width:130px;">
-          ${logoDataUrl ? `<img src="${logoDataUrl}" width="105" height="79" alt="G4S Logo" />` : '<strong style="font-size:14pt;">G4S</strong>'}
+        <td style="text-align:right;vertical-align:top;padding-bottom:10px;width:120px;">
+          ${logoDataUrl ? `<img src="${logoDataUrl}" width="96" height="72" alt="G4S Logo" />` : '<strong style="font-size:14pt;">G4S</strong>'}
         </td>
       </tr>
     </table>
@@ -1062,8 +1169,14 @@ async function exportG4SWordDoc() {
   downloadBlob(blob, filename);
 }
 
-function handlePrintG4SReport() {
+async function handlePrintG4SReport() {
   renderG4SPreviewSheet();
+  if (trnEls.g4sPrintBtn) trnEls.g4sPrintBtn.disabled = true;
+  try {
+    await prepareTrainingElementImages(trnEls.g4sPrintSheet);
+  } finally {
+    if (trnEls.g4sPrintBtn) trnEls.g4sPrintBtn.disabled = false;
+  }
   document.body.classList.add('print-training-report');
   const cleanup = () => document.body.classList.remove('print-training-report');
   window.addEventListener('afterprint', cleanup, { once: true });
@@ -1615,7 +1728,7 @@ function closeExportModal() {
   if (trnEls.exportModal) trnEls.exportModal.classList.add('hidden');
 }
 
-function buildFilteredExportHtml() {
+function buildFilteredExportHtml(photoSrcMap = null) {
   const title = (trnEls.exportTitleInput?.value || 'G4S Security Personnel Training').trim();
   const sub = (trnEls.exportSubInput?.value || 'Cumilla Branch Training Records').trim();
   const cols = ALL_EXPORT_COLUMNS.filter((c) => trnState.exportCols.has(c));
@@ -1625,7 +1738,19 @@ function buildFilteredExportHtml() {
   const bodyHtml = records
     .map(
       (r) =>
-        `<tr>${cols.map((c) => `<td style="border:1px solid #cbd5e1;padding:6px 8px;">${escapeHtml(r[c] || '--')}</td>`).join('')}</tr>`
+        `<tr>${cols
+          .map((c) => {
+            if (c === 'photoUrl') {
+              const rawPhoto = String(r.photoUrl || '').trim();
+              if (!rawPhoto) {
+                return '<td style="border:1px solid #cbd5e1;padding:6px 8px;text-align:center;">--</td>';
+              }
+              const resolvedSrc = (photoSrcMap && photoSrcMap.get(rawPhoto)) || getTrainingImgRenderSrc(rawPhoto, 240);
+              return `<td style="border:1px solid #cbd5e1;padding:4px 6px;text-align:center;"><img src="${escapeHtml(resolvedSrc)}" data-raw-url="${escapeHtml(rawPhoto)}" width="44" height="44" alt="Training Photo" style="width:44px;height:44px;object-fit:cover;border-radius:4px;border:1px solid #cbd5e1;display:block;margin:0 auto;" /></td>`;
+            }
+            return `<td style="border:1px solid #cbd5e1;padding:6px 8px;">${escapeHtml(r[c] || '--')}</td>`;
+          })
+          .join('')}</tr>`
     )
     .join('');
   return { title, sub, cols, records, headHtml, bodyHtml };
@@ -1637,6 +1762,7 @@ async function handleExportRecordsPdf() {
     showTrnBanner('No records match your current filter to export.', true);
     return;
   }
+  const logoDataUrl = await loadTrainingLogoDataUrl();
   const wrapper = document.createElement('div');
   wrapper.className = 'trn-a4-sheet';
   wrapper.innerHTML = `
@@ -1647,7 +1773,7 @@ async function handleExportRecordsPdf() {
         <p class="trn-a4-meta">${escapeHtml(sub)} (${records.length} record(s))</p>
       </div>
       <div class="trn-a4-logo-box">
-        <img src="${LOGO_PRIMARY_URL}" alt="G4S Logo" class="trn-a4-logo" referrerpolicy="no-referrer" />
+        <img src="${escapeHtml(logoDataUrl || LOGO_PRIMARY_URL)}" alt="G4S Logo" class="trn-a4-logo" referrerpolicy="no-referrer" />
       </div>
     </div>
     <table class="trn-a4-table">
@@ -1664,12 +1790,38 @@ async function handleExportRecordsPdf() {
 }
 
 async function handleExportRecordsWord() {
-  const { title, sub, headHtml, bodyHtml, records } = buildFilteredExportHtml();
-  if (!records.length) {
+  const baseData = buildFilteredExportHtml();
+  if (!baseData.records.length) {
     showTrnBanner('No records match your current filter to export.', true);
     return;
   }
-  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title></head><body style="font-family:Calibri,Arial,sans-serif;margin:28px;"><h2>${escapeHtml(title)}</h2><p style="font-size:10pt;color:#475569;">${escapeHtml(sub)}</p><table style="width:100%;border-collapse:collapse;font-size:10pt;"><thead><tr style="background:#f1f5f9;">${headHtml}</tr></thead><tbody>${bodyHtml}</tbody></table></body></html>`;
+  const logoDataUrl = await loadTrainingLogoDataUrl();
+  const photoSrcMap = new Map();
+  if (baseData.cols.includes('photoUrl')) {
+    const uniquePhotos = Array.from(new Set(baseData.records.map((r) => String(r.photoUrl || '').trim()).filter(Boolean)));
+    await Promise.all(
+      uniquePhotos.map(async (rawUrl) => {
+        const resolved = await resolveTrainingPhotoDataUrl(rawUrl, 200);
+        if (resolved) photoSrcMap.set(rawUrl, resolved);
+      })
+    );
+  }
+  const { title, sub, headHtml, bodyHtml, records } = buildFilteredExportHtml(photoSrcMap);
+  const html = `<!DOCTYPE html><html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>${escapeHtml(title)}</title></head><body style="font-family:Calibri,Arial,sans-serif;color:#0f172a;margin:28px;">
+    <table style="width:100%;border-collapse:collapse;border-bottom:2px solid #065f46;margin-bottom:16px;">
+      <tr>
+        <td style="vertical-align:top;padding-bottom:10px;">
+          <div style="font-size:10pt;font-weight:bold;color:#047857;">G4S Secure Solutions · Cumilla Branch</div>
+          <div style="font-size:18pt;font-weight:bold;color:#0f172a;margin-top:2px;">${escapeHtml(title)}</div>
+          <div style="font-size:10pt;color:#475569;margin-top:4px;">${escapeHtml(sub)} (${records.length} record(s))</div>
+        </td>
+        <td style="text-align:right;vertical-align:top;padding-bottom:10px;width:120px;">
+          ${logoDataUrl ? `<img src="${logoDataUrl}" width="96" height="72" alt="G4S Logo" />` : '<strong style="font-size:14pt;">G4S</strong>'}
+        </td>
+      </tr>
+    </table>
+    <table style="width:100%;border-collapse:collapse;font-size:10pt;"><thead><tr style="background:#f1f5f9;">${headHtml}</tr></thead><tbody>${bodyHtml}</tbody></table>
+  </body></html>`;
   const filename = `g4s-training-records-${new Date().toISOString().slice(0, 10)}.doc`;
   const blob = new Blob(['\ufeff', html], { type: 'application/msword' });
   if (window.AndroidBlobBridge && typeof window.AndroidBlobBridge.saveBase64File === 'function') {

@@ -239,13 +239,9 @@ function loadSharedAttendanceStore() {
   }
 
   if (parsed && typeof parsed === 'object') {
-    const rawAtt = !parsed.isDemoSeed && Array.isArray(parsed.attendance) ? parsed.attendance : [];
     ataState.store = {
       profile: parsed.profile && typeof parsed.profile === 'object' ? parsed.profile : null,
-      attendance: rawAtt
-        .filter((r) => r && !r.isDemo && !String(r.id || '').startsWith('DEMO_') && !String(r.id || '').startsWith('ATT__'))
-        .map(normalizeRecord)
-        .filter(Boolean)
+      attendance: Array.isArray(parsed.attendance) ? parsed.attendance.map(normalizeRecord).filter(Boolean) : []
     };
   } else {
     ataState.store = {
@@ -1977,16 +1973,26 @@ function buildLocationNode(lat, lng, titlePrefix = 'Location', namedHint = '') {
   return link;
 }
 
-function getDriveImageUrl(rawUrl, size = 160) {
+const ataImageDataUrlCache = new Map();
+let ataLogoDataUrlPromise = null;
+
+function extractDriveFileId(rawUrl) {
   const url = String(rawUrl || '').trim();
-  if (!url) return '';
-  if (url.startsWith('data:image/')) return url;
+  if (!url || url.startsWith('data:image/')) return '';
   const match =
     url.match(/\/file\/d\/([a-zA-Z0-9_-]+)/) ||
     url.match(/[?&]id=([a-zA-Z0-9_-]+)/) ||
     url.match(/\/d\/([a-zA-Z0-9_-]+)/);
-  if (match && match[1]) {
-    return `https://drive.google.com/thumbnail?id=${match[1]}&sz=w${size}`;
+  return match && match[1] ? match[1] : '';
+}
+
+function getDriveImageUrl(rawUrl, size = 160) {
+  const url = String(rawUrl || '').trim();
+  if (!url) return '';
+  if (url.startsWith('data:image/')) return url;
+  const fileId = extractDriveFileId(url);
+  if (fileId) {
+    return `https://drive.google.com/thumbnail?id=${fileId}&sz=w${size}`;
   }
   return url;
 }
@@ -2005,18 +2011,22 @@ function openAdminPhotoViewer(url, title = 'Attendance Photo', subtitle = 'View-
   if (fsBtn) fsBtn.textContent = 'Full Screen';
 }
 
-function buildPhotoLinkNode(url, label = 'Photo', title = 'Attendance Photo', subtitle = 'View-only') {
+function buildPhotoLinkNode(url, label = 'Photo', title = 'Attendance Photo', subtitle = 'View-only', options = {}) {
   const cleanUrl = String(url || '').trim();
   if (!cleanUrl) return null;
+  const { eager = false } = options || {};
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.className = 'ata-photo-thumb-btn';
   btn.title = `${title} (click to enlarge)`;
   const img = document.createElement('img');
   img.className = 'att-photo-thumb';
+  img.dataset.rawUrl = cleanUrl;
+  img.dataset.fallbackLabel = label || 'Photo';
   img.src = getDriveImageUrl(cleanUrl, 240);
   img.alt = label;
-  img.loading = 'lazy';
+  img.loading = eager ? 'eager' : 'lazy';
+  img.decoding = eager ? 'sync' : 'async';
   img.onerror = () => {
     btn.replaceChildren();
     btn.classList.add('ata-photo-link');
@@ -2641,13 +2651,15 @@ function populatePdfSheet({ everyone = false, overrideData = null } = {}) {
           rec.checkInPhotoUrl,
           'In',
           `${rec.personnelName || 'Officer'} — Check-In`,
-          `${formatDisplayDate(rec.dateKey)} ${rec.checkInTime || ''}`.trim()
+          `${formatDisplayDate(rec.dateKey)} ${rec.checkInTime || ''}`.trim(),
+          { eager: true }
         );
         const outBtn = buildPhotoLinkNode(
           rec.checkOutPhotoUrl,
           'Out',
           `${rec.personnelName || 'Officer'} — Check-Out`,
-          `${formatDisplayDate(rec.dateKey)} ${rec.checkOutTime || ''}`.trim()
+          `${formatDisplayDate(rec.dateKey)} ${rec.checkOutTime || ''}`.trim(),
+          { eager: true }
         );
         if (inBtn) picPair.appendChild(inBtn);
         if (outBtn) picPair.appendChild(outBtn);
@@ -2691,20 +2703,124 @@ function downloadBlobInBrowser(blob, fileName) {
 }
 
 async function loadLogoDataUrl() {
-  const candidates = [
-    './assets/aistudio/images__1__44af763e.png'
-  ];
-  for (const src of candidates) {
-    try {
-      const resp = await fetch(src);
-      if (!resp.ok) continue;
-      const blob = await resp.blob();
-      return await blobToDataUrl(blob);
-    } catch (_) {
-      // Try next
+  if (!ataLogoDataUrlPromise) {
+    ataLogoDataUrlPromise = (async () => {
+      const candidates = [
+        './assets/aistudio/images__1__44af763e.png'
+      ];
+      for (const src of candidates) {
+        try {
+          const resp = await fetch(src);
+          if (!resp.ok) continue;
+          const blob = await resp.blob();
+          return await blobToDataUrl(blob);
+        } catch (_) {
+          // Try next
+        }
+      }
+      return '';
+    })();
+  }
+  const res = await ataLogoDataUrlPromise;
+  if (!res) ataLogoDataUrlPromise = null;
+  return res;
+}
+
+async function resolveAdminPhotoDataUrl(rawUrl, size = 240) {
+  const url = String(rawUrl || '').trim();
+  if (!url) return '';
+  if (url.startsWith('data:image/')) return url;
+
+  const fileId = extractDriveFileId(url);
+  const cacheKey = fileId ? `drive:${fileId}:w${size}` : `url:${url}`;
+  if (ataImageDataUrlCache.has(cacheKey)) {
+    return ataImageDataUrlCache.get(cacheKey);
+  }
+
+  const fetchSrc = fileId
+    ? `/api/drive-image?id=${encodeURIComponent(fileId)}&sz=${size}`
+    : url;
+
+  try {
+    const resp = await fetch(fetchSrc);
+    if (resp.ok) {
+      const ct = String(resp.headers.get('content-type') || '').toLowerCase();
+      if (!ct || ct.startsWith('image/')) {
+        const blob = await resp.blob();
+        const dataUrl = await blobToDataUrl(blob);
+        if (typeof dataUrl === 'string' && dataUrl.startsWith('data:image/')) {
+          ataImageDataUrlCache.set(cacheKey, dataUrl);
+          return dataUrl;
+        }
+      }
     }
+  } catch (_) {
+    // Fall back to direct URL loading in browser
   }
   return '';
+}
+
+function waitForAdminImgReady(img, timeoutMs = 8000) {
+  return new Promise((resolve) => {
+    if (img.complete && img.naturalWidth > 0) {
+      if (typeof img.decode === 'function') {
+        img.decode().catch(() => {}).finally(resolve);
+      } else {
+        resolve();
+      }
+      return;
+    }
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      if (img.naturalWidth > 0 && typeof img.decode === 'function') {
+        img.decode().catch(() => {}).finally(resolve);
+      } else {
+        resolve();
+      }
+    };
+    const timer = setTimeout(finish, timeoutMs);
+    img.addEventListener('load', finish, { once: true });
+    img.addEventListener('error', finish, { once: true });
+  });
+}
+
+async function prepareAdminSheetImages(rootEl) {
+  if (!rootEl) return;
+  const logoDataUrl = await loadLogoDataUrl();
+  const imgs = Array.from(rootEl.querySelectorAll('img'));
+  await Promise.all(
+    imgs.map(async (img) => {
+      img.loading = 'eager';
+      img.decoding = 'sync';
+      if (img.classList.contains('att-pdf-logo-img')) {
+        if (logoDataUrl && img.src !== logoDataUrl) {
+          img.src = logoDataUrl;
+        } else if (!img.getAttribute('src')) {
+          img.src = './assets/aistudio/images__1__44af763e.png';
+        }
+        await waitForAdminImgReady(img, 4000);
+        return;
+      }
+
+      const rawUrl = img.dataset.rawUrl || img.getAttribute('src') || '';
+      const resolvedDataUrl = await resolveAdminPhotoDataUrl(rawUrl, 240);
+      if (resolvedDataUrl) {
+        img.src = resolvedDataUrl;
+      }
+      await waitForAdminImgReady(img, 8000);
+      if (!img.complete || img.naturalWidth === 0) {
+        const btn = img.closest('.ata-photo-thumb-btn');
+        if (btn) {
+          btn.replaceChildren();
+          btn.classList.add('ata-photo-link');
+          btn.textContent = img.dataset.fallbackLabel || 'Photo';
+        }
+      }
+    })
+  );
 }
 
 function buildOfficerReportData(group, baseData) {
@@ -2743,28 +2859,7 @@ async function capturePdfSheetCanvas(sheetData) {
   document.body.appendChild(stage);
 
   try {
-    const imgs = Array.from(stage.querySelectorAll('img'));
-    await Promise.all(
-      imgs.map((img) => {
-        if (img.complete && img.naturalWidth > 0) return Promise.resolve();
-        return new Promise((resolve) => {
-          img.addEventListener('load', resolve, { once: true });
-          img.addEventListener(
-            'error',
-            () => {
-              if (!img.dataset.fallbackTried) {
-                img.dataset.fallbackTried = '1';
-                img.src = './assets/aistudio/images__1__44af763e.png';
-              } else {
-                resolve();
-              }
-            },
-            { once: true }
-          );
-          setTimeout(resolve, 1500);
-        });
-      })
-    );
+    await prepareAdminSheetImages(stage);
 
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
@@ -2959,9 +3054,40 @@ async function handleExportDoc({ everyone = false } = {}) {
 
   try {
     const logoDataUrl = await loadLogoDataUrl();
+    const resolvedPics = await Promise.all(
+      data.records.map(async (item) => {
+        const rec = item.record;
+        const [inDataUrl, outDataUrl] = await Promise.all([
+          rec.checkInPhotoUrl ? resolveAdminPhotoDataUrl(rec.checkInPhotoUrl, 160) : Promise.resolve(''),
+          rec.checkOutPhotoUrl ? resolveAdminPhotoDataUrl(rec.checkOutPhotoUrl, 160) : Promise.resolve('')
+        ]);
+        return {
+          inUrl: rec.checkInPhotoUrl || '',
+          outUrl: rec.checkOutPhotoUrl || '',
+          inDataUrl,
+          outDataUrl
+        };
+      })
+    );
+
+    const buildWordPicTag = (rawUrl, dataUrl, label) => {
+      if (!rawUrl) return '';
+      if (dataUrl) {
+        return `<img src="${dataUrl}" width="36" height="36" alt="${escapeHtml(label)}" style="width:36px;height:36px;object-fit:cover;border:1px solid #cbd5e1;vertical-align:middle;" />`;
+      }
+      return `<a href="${escapeHtml(rawUrl)}" style="font-size:8pt;color:#0369a1;text-decoration:underline;">${escapeHtml(label)}</a>`;
+    };
+
     const rowsHtml = data.records
       .map((item, idx) => {
         const rec = item.record;
+        const pics = resolvedPics[idx] || {};
+        const picHtml = [
+          buildWordPicTag(pics.inUrl, pics.inDataUrl, 'In'),
+          buildWordPicTag(pics.outUrl, pics.outDataUrl, 'Out')
+        ]
+          .filter(Boolean)
+          .join(' ');
         const officerStr = rec.personnelCode ? `${rec.personnelName} (${rec.personnelCode})` : rec.personnelName;
         const dutyStr = item.dutyMinutes > 0 ? formatDurationMinutes(item.dutyMinutes) : '--';
         return `
@@ -2973,6 +3099,7 @@ async function handleExportDoc({ everyone = false } = {}) {
             <td style="border:1px solid #cbd5e1;padding:6px 8px;">${escapeHtml(rec.checkInTime || '--')}</td>
             <td style="border:1px solid #cbd5e1;padding:6px 8px;">${escapeHtml(rec.checkOutTime || '--')}</td>
             <td style="border:1px solid #cbd5e1;padding:6px 8px;">${escapeHtml(dutyStr)}</td>
+            <td style="border:1px solid #cbd5e1;padding:4px 6px;text-align:center;white-space:nowrap;">${picHtml || '--'}</td>
             <td style="border:1px solid #cbd5e1;padding:6px 8px;">${escapeHtml(item.remarkText || '--')}</td>
           </tr>
         `;
@@ -3024,6 +3151,7 @@ async function handleExportDoc({ everyone = false } = {}) {
             <th style="border:1px solid #cbd5e1;padding:6px 8px;">${escapeHtml(t('att.col.inTime'))}</th>
             <th style="border:1px solid #cbd5e1;padding:6px 8px;">${escapeHtml(t('att.col.outTime'))}</th>
             <th style="border:1px solid #cbd5e1;padding:6px 8px;">${escapeHtml(t('att.col.totalDuty'))}</th>
+            <th style="border:1px solid #cbd5e1;padding:6px 8px;">Picture</th>
             <th style="border:1px solid #cbd5e1;padding:6px 8px;">${escapeHtml(t('att.col.remarks'))}</th>
           </tr>
         </thead>
@@ -3055,6 +3183,12 @@ async function handleExportDoc({ everyone = false } = {}) {
 async function handlePrintAdminReport({ everyone = false } = {}) {
   hideAtaBanner();
   const data = populatePdfSheet({ everyone });
+  if (ataEls.actionPrintBtn) ataEls.actionPrintBtn.disabled = true;
+  try {
+    await prepareAdminSheetImages(ataEls.pdfSheet);
+  } finally {
+    if (ataEls.actionPrintBtn) ataEls.actionPrintBtn.disabled = false;
+  }
 
   const scopeSlug = data.isSingleOfficer ? sanitizeKey(data.scopeCode) : 'All_Users';
   const monthSlug = ataState.filters.month || 'All_Months';
@@ -3354,6 +3488,20 @@ async function executePendingMailReport(overridePayload = null) {
     if (ataEls.mailConfirmSendLbl) ataEls.mailConfirmSendLbl.textContent = t('ata.mail.sending') || 'Sending...';
 
     try {
+      const logoDataUrl = await loadLogoDataUrl();
+      const mapEmailRecord = (item) => ({
+        dateKey: item.record.dateKey,
+        personnelCode: item.record.personnelCode,
+        personnelName: item.record.personnelName,
+        dutyPost: item.record.dutyPost,
+        checkInTime: item.record.checkInTime,
+        checkOutTime: item.record.checkOutTime,
+        dutyHours: item.dutyMinutes > 0 ? formatDurationMinutes(item.dutyMinutes) : '--',
+        checkInPhotoUrl: item.record.checkInPhotoUrl || '',
+        checkOutPhotoUrl: item.record.checkOutPhotoUrl || '',
+        remarks: item.remarkText
+      });
+
       const sendIndividualBatch =
         data.reportMode === 'individual' &&
         !data.isSingleOfficer &&
@@ -3384,18 +3532,10 @@ async function executePendingMailReport(overridePayload = null) {
             scopeCode: userData.scopeCode,
             scopeZone: userData.scopeZone,
             periodLabel: userData.periodLabel,
+            logoDataUrl,
             summary: userData.summary,
             textBody: buildEmailTextBody(userData),
-            records: userData.records.map((item) => ({
-              dateKey: item.record.dateKey,
-              personnelCode: item.record.personnelCode,
-              personnelName: item.record.personnelName,
-              dutyPost: item.record.dutyPost,
-              checkInTime: item.record.checkInTime,
-              checkOutTime: item.record.checkOutTime,
-              dutyHours: item.dutyMinutes > 0 ? formatDurationMinutes(item.dutyMinutes) : '--',
-              remarks: item.remarkText
-            }))
+            records: userData.records.map(mapEmailRecord)
           });
           if (!resp || resp.ok !== true) {
             throw new Error((resp && resp.message) || t('ata.err.mailFailed'));
@@ -3423,6 +3563,7 @@ async function executePendingMailReport(overridePayload = null) {
         scopeCode: data.scopeCode,
         scopeZone: data.scopeZone,
         periodLabel: data.periodLabel,
+        logoDataUrl,
         summary: data.summary,
         textBody,
         officerGroups: (data.officerGroups || []).map((g) => ({
@@ -3430,27 +3571,9 @@ async function executePendingMailReport(overridePayload = null) {
           code: g.code,
           zone: g.zone,
           summary: g.summary,
-          records: g.records.map((item) => ({
-            dateKey: item.record.dateKey,
-            personnelCode: item.record.personnelCode,
-            personnelName: item.record.personnelName,
-            dutyPost: item.record.dutyPost,
-            checkInTime: item.record.checkInTime,
-            checkOutTime: item.record.checkOutTime,
-            dutyHours: item.dutyMinutes > 0 ? formatDurationMinutes(item.dutyMinutes) : '--',
-            remarks: item.remarkText
-          }))
+          records: g.records.map(mapEmailRecord)
         })),
-        records: data.records.map((item) => ({
-          dateKey: item.record.dateKey,
-          personnelCode: item.record.personnelCode,
-          personnelName: item.record.personnelName,
-          dutyPost: item.record.dutyPost,
-          checkInTime: item.record.checkInTime,
-          checkOutTime: item.record.checkOutTime,
-          dutyHours: item.dutyMinutes > 0 ? formatDurationMinutes(item.dutyMinutes) : '--',
-          remarks: item.remarkText
-        }))
+        records: data.records.map(mapEmailRecord)
       });
       if (!resp || resp.ok !== true) {
         throw new Error((resp && resp.message) || t('ata.err.mailFailed'));

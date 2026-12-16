@@ -473,8 +473,7 @@ function buildDemoSeedData() {
     const checkOutMs = outTime ? makeDayMs(y, m, dayNum, outHour, outMin) : null;
     const isAutoMissingOut = status === 'CHECKED_IN' && !outTime;
     records.push({
-      id: `DEMO_${profile.personnelCode || 'SAMPLE'}_${dKey.replace(/-/g, '')}`,
-      isDemo: true,
+      id: `ATT_${profile.personnelCode}_${dKey.replace(/-/g, '')}`,
       personnelId: profile.id,
       personnelCode: profile.personnelCode,
       personnelName: profile.fullName,
@@ -520,8 +519,7 @@ function buildDemoSeedData() {
   const effectiveStart = startSameDay ? demoStartDate : new Date(y, m, todayDay, 0, 5, 0, 0);
   const todayStr = todayKey();
   records.push({
-    id: `DEMO_${profile.personnelCode || 'SAMPLE'}_${todayStr.replace(/-/g, '')}`,
-    isDemo: true,
+    id: `ATT_${profile.personnelCode}_${todayStr.replace(/-/g, '')}`,
     personnelId: profile.id,
     personnelCode: profile.personnelCode,
     personnelName: profile.fullName,
@@ -777,43 +775,20 @@ async function syncAttendanceFromSheet({ silent = true } = {}) {
     if (!Array.isArray(rawList)) return false;
 
     const sheetIds = new Set(rawList.map((r) => String(r?.id || '')).filter(Boolean));
-    // Only push explicitly queued offline records (pendingSync: true).
-    // Never resurrect historical/deleted/demo records from localStorage back to the sheet.
-    const pendingLocal = (attState.attendance || [])
-      .filter((r) => (
-        r &&
-        r.id &&
-        r.pendingSync === true &&
-        !r.isDemo &&
-        !String(r.id).startsWith('DEMO_') &&
-        !String(r.id).startsWith('ATT__') &&
-        Boolean(String(r.personnelCode || '').trim()) &&
-        !sheetIds.has(String(r.id))
-      ))
+    const localUnsynced = (attState.attendance || [])
+      .filter((r) => r && r.id && !r.id.startsWith('DEMO_') && !sheetIds.has(String(r.id)))
       .slice(0, 10);
 
-    const merged = mergeAttendanceRecords(rawList, pendingLocal);
+    const merged = mergeAttendanceRecords(rawList, attState.attendance);
     attState.attendance = merged;
     attState.isDemoSeed = false;
     saveLocalStore();
     autoCloseExpiredShifts({ silent: true });
     renderAllViews();
 
-    if (pendingLocal.length) {
-      pendingLocal.forEach((rec) => {
-        const cleanRec = { ...rec };
-        delete cleanRec.pendingSync;
-        attState.portalRef
-          .callAppsScript(url, { action: 'upsertRecord', record: cleanRec })
-          .then((res) => {
-            if (res && res.ok) {
-              attState.attendance = attState.attendance.map((item) =>
-                item.id === rec.id ? { ...item, pendingSync: false } : item
-              );
-              saveLocalStore();
-            }
-          })
-          .catch(() => {});
+    if (localUnsynced.length) {
+      localUnsynced.forEach((rec) => {
+        attState.portalRef.callAppsScript(url, { action: 'upsertRecord', record: rec }).catch(() => {});
       });
     }
 
@@ -1422,12 +1397,14 @@ function renderReportAndPdfSheet() {
         const inBtn = buildOfficerPhotoThumbBtn(
           row.raw && row.raw.checkInPhotoUrl,
           'Check-In Photo',
-          `${row.dateText || ''} ${row.inTimeText || ''}`.trim()
+          `${row.dateText || ''} ${row.inTimeText || ''}`.trim(),
+          { eager: true, badgeLabel: 'In' }
         );
         const outBtn = buildOfficerPhotoThumbBtn(
           row.raw && row.raw.checkOutPhotoUrl,
           'Check-Out Photo',
-          `${row.dateText || ''} ${row.outTimeText || ''}`.trim()
+          `${row.dateText || ''} ${row.outTimeText || ''}`.trim(),
+          { eager: true, badgeLabel: 'Out' }
         );
         if (inBtn) pair.appendChild(inBtn);
         if (outBtn) pair.appendChild(outBtn);
@@ -1703,37 +1680,58 @@ let dutyCapturedPhotoBase64 = '';
 let dutyAutoCaptureTimer = null;
 let preservedRetryPhoto = null;
 
-function getDriveImageUrl(rawUrl, size = 160) {
+const attImageDataUrlCache = new Map();
+let attLogoDataUrlPromise = null;
+
+function extractDriveFileId(rawUrl) {
   const url = String(rawUrl || '').trim();
-  if (!url) return '';
-  if (url.startsWith('data:image/')) return url;
+  if (!url || url.startsWith('data:image/')) return '';
   const match =
     url.match(/\/file\/d\/([a-zA-Z0-9_-]+)/) ||
     url.match(/[?&]id=([a-zA-Z0-9_-]+)/) ||
     url.match(/\/d\/([a-zA-Z0-9_-]+)/);
-  if (match && match[1]) {
-    return `https://drive.google.com/thumbnail?id=${match[1]}&sz=w${size}`;
+  return match && match[1] ? match[1] : '';
+}
+
+function getDriveImageUrl(rawUrl, size = 160) {
+  const url = String(rawUrl || '').trim();
+  if (!url) return '';
+  if (url.startsWith('data:image/')) return url;
+  const fileId = extractDriveFileId(url);
+  if (fileId) {
+    return `https://drive.google.com/thumbnail?id=${fileId}&sz=w${size}`;
   }
   return url;
 }
 
-function buildOfficerPhotoThumbBtn(rawUrl, title, subtitle) {
+function buildOfficerPhotoThumbBtn(rawUrl, title, subtitle, options = {}) {
   const cleanUrl = String(rawUrl || '').trim();
   if (!cleanUrl) return null;
+  const { eager = false, badgeLabel = '' } = options || {};
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.className = 'ata-photo-thumb-btn';
   btn.title = `${title} (click to enlarge)`;
   const img = document.createElement('img');
   img.className = 'att-photo-thumb';
-  img.src = getDriveImageUrl(cleanUrl, 160);
+  img.dataset.rawUrl = cleanUrl;
+  img.dataset.fallbackLabel = badgeLabel || 'Photo';
+  img.src = getDriveImageUrl(cleanUrl, eager ? 240 : 160);
   img.alt = title;
-  img.loading = 'lazy';
+  img.loading = eager ? 'eager' : 'lazy';
+  img.decoding = eager ? 'sync' : 'async';
   img.onerror = () => {
+    btn.replaceChildren();
     btn.classList.add('ata-photo-link');
-    btn.textContent = 'Photo';
+    btn.textContent = badgeLabel || 'Photo';
   };
   btn.appendChild(img);
+  if (badgeLabel === 'In' || badgeLabel === 'Out') {
+    const tag = document.createElement('span');
+    tag.className = `ata-photo-tag ${badgeLabel === 'In' ? 'is-in' : 'is-out'}`;
+    tag.textContent = badgeLabel;
+    btn.appendChild(tag);
+  }
   btn.addEventListener('click', (e) => {
     e.stopPropagation();
     openAttendancePhotoViewer(cleanUrl, title, subtitle);
@@ -2077,7 +2075,6 @@ async function executeDutySubmission(pending) {
         checkOutLng: loc.lng,
         checkOutPhotoUrl: finalOutPhotoUrl || openShift.checkOutPhotoUrl || '',
         checkOutNote: note || openShift.checkOutNote,
-        pendingSync: !url,
         updatedAt: nowIso
       };
 
@@ -2202,7 +2199,6 @@ async function executeDutySubmission(pending) {
     }
 
     attState.isDemoSeed = false;
-    record.pendingSync = !url;
     attState.attendance.push(record);
     saveLocalStore();
 
@@ -2335,6 +2331,121 @@ function downloadBlobInBrowser(blob, fileName) {
   setTimeout(() => URL.revokeObjectURL(blobUrl), 8000);
 }
 
+async function loadAttLogoDataUrl() {
+  if (!attLogoDataUrlPromise) {
+    attLogoDataUrlPromise = (async () => {
+      try {
+        const resp = await fetch('./assets/aistudio/images__1__44af763e.png');
+        if (!resp.ok) return '';
+        const blob = await resp.blob();
+        return await blobToDataUrl(blob);
+      } catch (_) {
+        return '';
+      }
+    })();
+  }
+  const res = await attLogoDataUrlPromise;
+  if (!res) attLogoDataUrlPromise = null;
+  return res;
+}
+
+async function resolvePhotoDataUrl(rawUrl, size = 240) {
+  const url = String(rawUrl || '').trim();
+  if (!url) return '';
+  if (url.startsWith('data:image/')) return url;
+
+  const fileId = extractDriveFileId(url);
+  const cacheKey = fileId ? `drive:${fileId}:w${size}` : `url:${url}`;
+  if (attImageDataUrlCache.has(cacheKey)) {
+    return attImageDataUrlCache.get(cacheKey);
+  }
+
+  const fetchSrc = fileId
+    ? `/api/drive-image?id=${encodeURIComponent(fileId)}&sz=${size}`
+    : url;
+
+  try {
+    const resp = await fetch(fetchSrc);
+    if (resp.ok) {
+      const ct = String(resp.headers.get('content-type') || '').toLowerCase();
+      if (!ct || ct.startsWith('image/')) {
+        const blob = await resp.blob();
+        const dataUrl = await blobToDataUrl(blob);
+        if (typeof dataUrl === 'string' && dataUrl.startsWith('data:image/')) {
+          attImageDataUrlCache.set(cacheKey, dataUrl);
+          return dataUrl;
+        }
+      }
+    }
+  } catch (_) {
+    // Fall back to direct URL loading in browser
+  }
+  return '';
+}
+
+function waitForImgReady(img, timeoutMs = 8000) {
+  return new Promise((resolve) => {
+    if (img.complete && img.naturalWidth > 0) {
+      if (typeof img.decode === 'function') {
+        img.decode().catch(() => {}).finally(resolve);
+      } else {
+        resolve();
+      }
+      return;
+    }
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      if (img.naturalWidth > 0 && typeof img.decode === 'function') {
+        img.decode().catch(() => {}).finally(resolve);
+      } else {
+        resolve();
+      }
+    };
+    const timer = setTimeout(finish, timeoutMs);
+    img.addEventListener('load', finish, { once: true });
+    img.addEventListener('error', finish, { once: true });
+  });
+}
+
+async function prepareAttendanceSheetImages(rootEl) {
+  if (!rootEl) return;
+  const logoDataUrl = await loadAttLogoDataUrl();
+  const imgs = Array.from(rootEl.querySelectorAll('img'));
+  await Promise.all(
+    imgs.map(async (img) => {
+      img.loading = 'eager';
+      img.decoding = 'sync';
+      if (img.classList.contains('att-pdf-logo-img')) {
+        if (logoDataUrl && img.src !== logoDataUrl) {
+          img.src = logoDataUrl;
+        } else if (!img.getAttribute('src')) {
+          img.src = './assets/aistudio/images__1__44af763e.png';
+        }
+        await waitForImgReady(img, 4000);
+        return;
+      }
+
+      const rawUrl = img.dataset.rawUrl || img.getAttribute('src') || '';
+      const resolvedDataUrl = await resolvePhotoDataUrl(rawUrl, 240);
+      if (resolvedDataUrl) {
+        img.src = resolvedDataUrl;
+      }
+      await waitForImgReady(img, 8000);
+      if (!img.complete || img.naturalWidth === 0) {
+        const btn = img.closest('.ata-photo-thumb-btn');
+        if (btn) {
+          btn.replaceChildren();
+          btn.classList.add('ata-photo-link');
+          btn.textContent = img.dataset.fallbackLabel || 'Photo';
+        }
+      }
+    })
+  );
+}
+
 async function generateAttendancePdfFile() {
   if (typeof window.html2canvas !== 'function' || !window.jspdf || !window.jspdf.jsPDF) {
     throw new Error(t('att.err.pdfUnavailable'));
@@ -2363,28 +2474,7 @@ async function generateAttendancePdfFile() {
   document.body.appendChild(stage);
 
   try {
-    const imgs = Array.from(stage.querySelectorAll('img'));
-    await Promise.all(
-      imgs.map((img) => {
-        if (img.complete && img.naturalWidth > 0) return Promise.resolve();
-        return new Promise((resolve) => {
-          img.addEventListener('load', resolve, { once: true });
-          img.addEventListener(
-            'error',
-            () => {
-              if (!img.dataset.fallbackTried) {
-                img.dataset.fallbackTried = '1';
-                img.src = './assets/aistudio/images__1__44af763e.png';
-              } else {
-                resolve();
-              }
-            },
-            { once: true }
-          );
-          setTimeout(resolve, 1500);
-        });
-      })
-    );
+    await prepareAttendanceSheetImages(stage);
 
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
@@ -2486,6 +2576,12 @@ async function handleShareOrSavePdf() {
 async function handlePrintPdf() {
   hideAttBanner();
   renderReportAndPdfSheet();
+  if (attEls.repPrintBtn) attEls.repPrintBtn.disabled = true;
+  try {
+    await prepareAttendanceSheetImages(attEls.pdfSheet);
+  } finally {
+    if (attEls.repPrintBtn) attEls.repPrintBtn.disabled = false;
+  }
 
   const codeSlug = sanitizeKey(attState.profile.personnelCode || 'Officer');
   const monthSlug = monthKeyFromDate(todayKey());

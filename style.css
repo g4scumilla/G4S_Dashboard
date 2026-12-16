@@ -2681,6 +2681,23 @@ html.dark .btn-scan-cam.has-queued-photo {
     border: none !important;
     box-shadow: none !important;
     background: #ffffff !important;
+    overflow: visible !important;
+  }
+
+  .att-pdf-sheet,
+  .att-pdf-sheet *,
+  .trn-a4-sheet,
+  .trn-a4-sheet *,
+  .idcard-a4-sheet,
+  .idcard-a4-sheet * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .att-pdf-table tr,
+  .trn-a4-table tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
   }
 
   .idcard-result {
@@ -11994,6 +12011,75 @@ html.dark .ata-photo-link,
 
 .att-pic-pair .ata-photo-thumb-btn {
   margin-left: 0;
+}
+
+/* Printable & A4 PDF Report Thumbnails and In/Out Tags */
+.att-pdf-sheet .att-pic-col,
+.att-a4-pdf-stage .att-pic-col {
+  vertical-align: middle;
+  text-align: center;
+  padding: 3px 4px;
+}
+
+.att-pdf-sheet .ata-photo-thumb-btn,
+.att-a4-pdf-stage .ata-photo-thumb-btn {
+  position: relative;
+  margin-left: 0;
+  border-radius: 5px;
+  border: 1px solid #94a3b8;
+  background: #0f172a;
+  box-shadow: none;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.att-pdf-sheet .att-photo-thumb,
+.att-a4-pdf-stage .att-photo-thumb {
+  width: 34px;
+  height: 34px;
+  object-fit: cover;
+  display: block;
+}
+
+.att-pdf-sheet .ata-photo-tag,
+.att-a4-pdf-stage .ata-photo-tag {
+  position: absolute;
+  left: 1px;
+  bottom: 1px;
+  padding: 1px 3px;
+  border-radius: 2px;
+  font-size: 6.5px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: #ffffff;
+  background: rgba(15, 23, 42, 0.78);
+  pointer-events: none;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.att-pdf-sheet .ata-photo-tag.is-in,
+.att-a4-pdf-stage .ata-photo-tag.is-in {
+  background: rgba(22, 163, 74, 0.85);
+}
+
+.att-pdf-sheet .ata-photo-tag.is-out,
+.att-a4-pdf-stage .ata-photo-tag.is-out {
+  background: rgba(220, 38, 38, 0.85);
+}
+
+.att-pdf-sheet .ata-photo-thumb-btn.ata-photo-link,
+.att-a4-pdf-stage .ata-photo-thumb-btn.ata-photo-link {
+  padding: 2px 5px;
+  min-height: 22px;
+  line-height: 1.1;
+  font-size: 8.5px;
+  font-weight: 700;
+  color: #0369a1;
+  background: #f0f9ff;
+  border: 1px solid #bae6fd;
 }
 
 /* Attendance Admin Dashboard: 200% larger framed photo previews */

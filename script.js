@@ -1266,6 +1266,61 @@ function downloadBlobInBrowser(blob, fileName) {
   setTimeout(() => URL.revokeObjectURL(blobUrl), 8000);
 }
 
+let idcardLogoDataUrlPromise = null;
+
+async function loadIdCardLogoDataUrl() {
+  if (!idcardLogoDataUrlPromise) {
+    idcardLogoDataUrlPromise = (async () => {
+      try {
+        const resp = await fetch('./assets/aistudio/images__1__44af763e.png');
+        if (!resp.ok) return '';
+        const blob = await resp.blob();
+        const dataUrl = await blobToDataUrl(blob);
+        return typeof dataUrl === 'string' && dataUrl.startsWith('data:image/') ? dataUrl : '';
+      } catch (_) {
+        return '';
+      }
+    })();
+  }
+  const res = await idcardLogoDataUrlPromise;
+  if (!res) idcardLogoDataUrlPromise = null;
+  return res;
+}
+
+async function prepareIdCardImages(rootEl) {
+  if (!rootEl) return;
+  const logoDataUrl = await loadIdCardLogoDataUrl();
+  const imgs = Array.from(rootEl.querySelectorAll('img'));
+  await Promise.all(
+    imgs.map(async (img) => {
+      img.loading = 'eager';
+      img.decoding = 'sync';
+      if (img.classList.contains('idcard-company-logo')) {
+        if (logoDataUrl && img.src !== logoDataUrl) {
+          img.src = logoDataUrl;
+        } else if (!img.getAttribute('src')) {
+          img.src = './assets/aistudio/images__1__44af763e.png';
+        }
+        img.classList.remove('hidden');
+        const fallback = img.parentElement
+          ? img.parentElement.querySelector('.idcard-company-logo-fallback')
+          : null;
+        if (fallback) fallback.classList.add('hidden');
+      }
+      if (!img.complete || img.naturalWidth === 0) {
+        await new Promise((resolve) => {
+          const timer = setTimeout(resolve, 4000);
+          img.addEventListener('load', () => { clearTimeout(timer); resolve(); }, { once: true });
+          img.addEventListener('error', () => { clearTimeout(timer); resolve(); }, { once: true });
+        });
+      }
+      if (img.naturalWidth > 0 && typeof img.decode === 'function') {
+        await img.decode().catch(() => {});
+      }
+    })
+  );
+}
+
 async function generateIdCardPdfFile(p1Fields, p2Fields) {
   if (typeof window.html2canvas !== 'function' || !window.jspdf || !window.jspdf.jsPDF) {
     throw new Error(t('idcard.pdfLibMissing'));
@@ -1291,17 +1346,7 @@ async function generateIdCardPdfFile(p1Fields, p2Fields) {
   document.body.appendChild(stage);
 
   try {
-    const imgs = Array.from(stage.querySelectorAll('img'));
-    await Promise.all(
-      imgs.map((img) => {
-        if (img.complete) return Promise.resolve();
-        return new Promise((resolve) => {
-          img.addEventListener('load', resolve, { once: true });
-          img.addEventListener('error', resolve, { once: true });
-          setTimeout(resolve, 1500);
-        });
-      })
-    );
+    await prepareIdCardImages(stage);
 
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
@@ -1418,6 +1463,7 @@ async function handlePrintIdCard(p1Fields, p2Fields) {
   hideElement(els.idcardShareStatus);
   syncIdCardSlotToSheet('p1', p1Fields);
   syncIdCardSlotToSheet('p2', p2Fields);
+  await prepareIdCardImages(els.idcardA4Sheet);
 
   const c1 = (p1Fields.clock && p1Fields.clock.input ? p1Fields.clock.input.value.trim() : '').replace(
     /[^A-Za-z0-9_-]/g,
