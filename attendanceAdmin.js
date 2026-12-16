@@ -239,9 +239,14 @@ function loadSharedAttendanceStore() {
   }
 
   if (parsed && typeof parsed === 'object') {
+    const rawList = parsed.isDemoSeed
+      ? []
+      : (Array.isArray(parsed.attendance)
+          ? parsed.attendance.filter((r) => r && r.id && !/^DEMO_/i.test(String(r.id)))
+          : []);
     ataState.store = {
       profile: parsed.profile && typeof parsed.profile === 'object' ? parsed.profile : null,
-      attendance: Array.isArray(parsed.attendance) ? parsed.attendance.map(normalizeRecord).filter(Boolean) : []
+      attendance: rawList.map(normalizeRecord).filter(Boolean)
     };
   } else {
     ataState.store = {
@@ -1750,7 +1755,8 @@ async function pullSheetAttendanceData() {
         const rawStore = localStorage.getItem(STORAGE_ATT_DATA_KEY);
         const parsedStore = rawStore ? JSON.parse(rawStore) : {};
         parsedStore.attendance = normalized;
-        parsedStore.isDemoSeed = false;
+        delete parsedStore.isDemoSeed;
+        delete parsedStore.userClearedDemo;
         localStorage.setItem(STORAGE_ATT_DATA_KEY, JSON.stringify(parsedStore));
       } catch (_) {
         // Ignore storage errors
@@ -3278,7 +3284,10 @@ function handleExportCsv({ everyone = false } = {}) {
 }
 
 function buildEmailTextBody(data) {
+  const doNotReplyNote = 'NOTE: This is an automated email from G4S Cumilla Branch. Please do not reply to this email.';
   const lines = [
+    doNotReplyNote,
+    '',
     'G4S Secure Solutions · Cumilla Branch',
     data.titleText,
     `Report Type: ${
@@ -3315,6 +3324,7 @@ function buildEmailTextBody(data) {
     if (data.records.length > 120) {
       lines.push(`... (${data.records.length - 120} more rows)`);
     }
+    lines.push('', doNotReplyNote);
     return lines.join('\n');
   }
 
@@ -3330,6 +3340,7 @@ function buildEmailTextBody(data) {
     lines.push(`... (${data.records.length - 120} more rows)`);
   }
 
+  lines.push('', doNotReplyNote);
   return lines.join('\n');
 }
 

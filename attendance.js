@@ -37,8 +37,6 @@ const attState = {
   profileMenuOpen: false,
   activeUser: null,
   isBusy: false,
-  isDemoSeed: false,
-  userClearedDemo: false,
   profile: { ...DEFAULT_USER_PROFILE },
   attendance: [],
   portalRef: null,
@@ -441,146 +439,38 @@ function getAttScriptUrl() {
   return '';
 }
 
-function makeDayMs(year, monthIdx, day, hour24, minute) {
-  return new Date(year, monthIdx, day, hour24, minute, 0, 0).getTime();
-}
-
-function buildDemoSeedData() {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = now.getMonth();
-  const todayDay = now.getDate();
-  const profile = { ...DEFAULT_USER_PROFILE };
-  const nowIso = now.toISOString();
-  const records = [];
-
-  const pushDemoRecord = (
-    dayNum,
-    inTime,
-    outTime,
-    inHour,
-    inMin,
-    outHour,
-    outMin,
-    note,
-    status,
-    lat = 23.46072,
-    lng = 91.18091
-  ) => {
-    const dKey = `${y}-${pad2(m + 1)}-${pad2(dayNum)}`;
-    const mKey = monthKeyFromDate(dKey);
-    const checkInMs = inTime ? makeDayMs(y, m, dayNum, inHour, inMin) : null;
-    const checkOutMs = outTime ? makeDayMs(y, m, dayNum, outHour, outMin) : null;
-    const isAutoMissingOut = status === 'CHECKED_IN' && !outTime;
-    records.push({
-      id: `ATT_${profile.personnelCode}_${dKey.replace(/-/g, '')}`,
-      personnelId: profile.id,
-      personnelCode: profile.personnelCode,
-      personnelName: profile.fullName,
-      dutyPost: profile.dutyPost,
-      dateKey: dKey,
-      monthKey: mKey,
-      status: isAutoMissingOut ? 'AUTO_STOPPED' : status,
-      autoStopped: isAutoMissingOut,
-      checkInTime: inTime,
-      checkOutTime: outTime,
-      checkInMs,
-      checkOutMs,
-      checkInLat: inTime ? lat : null,
-      checkInLng: inTime ? lng : null,
-      checkOutLat: outTime ? lat : null,
-      checkOutLng: outTime ? lng : null,
-      checkInNote: note,
-      checkOutNote: isAutoMissingOut ? 'Missing Out' : '',
-      createdAt: nowIso,
-      updatedAt: nowIso
-    });
-  };
-
-  if (todayDay >= 5) {
-    pushDemoRecord(1, '08:00 AM', '04:08 PM', 8, 0, 16, 8, 'Shift completed', 'CHECKED_OUT', 23.46072, 91.18091);
-    pushDemoRecord(todayDay - 3, '08:12 AM', '', 8, 12, 0, 0, '', 'CHECKED_IN', 23.46145, 91.18215);
-    pushDemoRecord(todayDay - 2, '', '04:05 PM', 0, 0, 16, 5, '', 'CHECKED_OUT', 23.45968, 91.17945);
-    pushDemoRecord(todayDay - 1, '07:58 AM', '04:02 PM', 7, 58, 16, 2, 'Perimeter clear', 'CHECKED_OUT', 23.46108, 91.18142);
-  } else if (todayDay === 4) {
-    pushDemoRecord(1, '08:00 AM', '04:05 PM', 8, 0, 16, 5, 'Shift completed', 'CHECKED_OUT', 23.46072, 91.18091);
-    pushDemoRecord(2, '08:10 AM', '', 8, 10, 0, 0, '', 'CHECKED_IN', 23.46145, 91.18215);
-    pushDemoRecord(3, '', '04:00 PM', 0, 0, 16, 0, '', 'CHECKED_OUT', 23.45968, 91.17945);
-  } else if (todayDay === 3) {
-    pushDemoRecord(1, '08:00 AM', '04:05 PM', 8, 0, 16, 5, 'Shift completed', 'CHECKED_OUT', 23.46072, 91.18091);
-    pushDemoRecord(2, '08:10 AM', '', 8, 10, 0, 0, '', 'CHECKED_IN', 23.46145, 91.18215);
-  } else if (todayDay === 2) {
-    pushDemoRecord(1, '08:00 AM', '04:05 PM', 8, 0, 16, 5, 'Shift completed', 'CHECKED_OUT', 23.46072, 91.18091);
-  }
-
-  // Today: active shift starting ~2h ago (or 08:00 AM if morning) so officer can test Stop Duty right away
-  const demoStartDate = new Date(now.getTime() - 125 * 60000);
-  const startSameDay = dateKeyFromDate(demoStartDate) === dateKeyFromDate(now);
-  const effectiveStart = startSameDay ? demoStartDate : new Date(y, m, todayDay, 0, 5, 0, 0);
-  const todayStr = todayKey();
-  records.push({
-    id: `ATT_${profile.personnelCode}_${todayStr.replace(/-/g, '')}`,
-    personnelId: profile.id,
-    personnelCode: profile.personnelCode,
-    personnelName: profile.fullName,
-    dutyPost: profile.dutyPost,
-    dateKey: todayStr,
-    monthKey: monthKeyFromDate(todayStr),
-    status: 'CHECKED_IN',
-    checkInTime: formatTimeFromDate(effectiveStart),
-    checkOutTime: '',
-    checkInMs: effectiveStart.getTime(),
-    checkOutMs: null,
-    checkInLat: 23.46085,
-    checkInLng: 91.18115,
-    checkOutLat: null,
-    checkOutLng: null,
-    checkInNote: 'Morning shift handover',
-    checkOutNote: '',
-    createdAt: nowIso,
-    updatedAt: nowIso
-  });
-
-  return { profile, attendance: records };
-}
-
-function applyDemoSeedData() {
-  const demo = buildDemoSeedData();
-  attState.profile = { ...demo.profile };
-  attState.attendance = demo.attendance;
-  attState.isDemoSeed = true;
-  attState.userClearedDemo = false;
-}
-
 function loadLocalStore() {
   let hasStoredData = false;
+  let hadLegacyDemo = false;
   try {
     const raw = localStorage.getItem(STORAGE_ATT_DATA_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && typeof parsed === 'object') {
         hasStoredData = true;
+        hadLegacyDemo = Boolean(parsed.isDemoSeed);
         attState.profile = {
           ...DEFAULT_USER_PROFILE,
           ...(parsed.profile && typeof parsed.profile === 'object' ? parsed.profile : {})
         };
-        attState.attendance = Array.isArray(parsed.attendance) ? parsed.attendance : [];
-        attState.isDemoSeed = Boolean(parsed.isDemoSeed);
-        attState.userClearedDemo = Boolean(parsed.userClearedDemo);
+        const rawAtt = Array.isArray(parsed.attendance) ? parsed.attendance : [];
+        attState.attendance = hadLegacyDemo
+          ? []
+          : rawAtt.filter((r) => r && r.id && !/^DEMO_/i.test(String(r.id)));
+        if (attState.attendance.length !== rawAtt.length) {
+          hadLegacyDemo = true;
+        }
       }
     }
   } catch (_) {
     // Ignore parse errors
   }
 
-  if (!hasStoredData || attState.isDemoSeed) {
-    attState.profile = hasStoredData ? attState.profile : { ...DEFAULT_USER_PROFILE };
+  if (!hasStoredData) {
+    attState.profile = { ...DEFAULT_USER_PROFILE };
     attState.attendance = [];
-    attState.isDemoSeed = false;
-    attState.userClearedDemo = false;
-    if (hasStoredData) {
-      saveLocalStore();
-    }
+  } else if (hadLegacyDemo) {
+    saveLocalStore();
   }
 
   autoCloseExpiredShifts({ silent: true });
@@ -592,9 +482,7 @@ function saveLocalStore() {
       STORAGE_ATT_DATA_KEY,
       JSON.stringify({
         profile: attState.profile,
-        attendance: attState.attendance,
-        isDemoSeed: attState.isDemoSeed,
-        userClearedDemo: attState.userClearedDemo
+        attendance: attState.attendance
       })
     );
   } catch (_) {
@@ -781,7 +669,6 @@ async function syncAttendanceFromSheet({ silent = true } = {}) {
 
     const merged = mergeAttendanceRecords(rawList, attState.attendance);
     attState.attendance = merged;
-    attState.isDemoSeed = false;
     saveLocalStore();
     autoCloseExpiredShifts({ silent: true });
     renderAllViews();
@@ -1053,9 +940,7 @@ function updateLiveClocks() {
 function renderProfileHeader() {
   const p = attState.profile;
   if (attEls.headerMeta) {
-    attEls.headerMeta.textContent = attState.isDemoSeed
-      ? t('att.user.headerSubDemo')
-      : t('att.user.headerSub');
+    attEls.headerMeta.textContent = t('att.user.headerSub');
   }
   if (attEls.userNameDisplay) {
     attEls.userNameDisplay.textContent = p.fullName || '--';
@@ -2198,7 +2083,6 @@ async function executeDutySubmission(pending) {
       };
     }
 
-    attState.isDemoSeed = false;
     attState.attendance.push(record);
     saveLocalStore();
 
@@ -2668,7 +2552,6 @@ export function initAttendanceModule(portalRef) {
   attEls.profUnit = document.getElementById('att-prof-unit');
   attEls.profPhone = document.getElementById('att-prof-phone');
   attEls.profPin = document.getElementById('att-prof-pin');
-  attEls.loadDemoBtn = document.getElementById('att-load-demo-btn');
   attEls.clearLocalBtn = document.getElementById('att-clear-local-btn');
 
   attEls.liveClock = document.getElementById('att-live-clock');
@@ -3009,20 +2892,9 @@ export function initAttendanceModule(portalRef) {
     attEls.userProfileForm.addEventListener('submit', handleProfileSave);
   }
 
-  if (attEls.loadDemoBtn) {
-    attEls.loadDemoBtn.addEventListener('click', () => {
-      applyDemoSeedData();
-      populateProfileForm();
-      saveLocalStore();
-      showAttBanner(t('att.msg.demoLoaded'));
-      renderAllViews();
-    });
-  }
   if (attEls.clearLocalBtn) {
     attEls.clearLocalBtn.addEventListener('click', () => {
       attState.attendance = [];
-      attState.isDemoSeed = false;
-      attState.userClearedDemo = true;
       saveLocalStore();
       showAttBanner(t('att.msg.localCleared'));
       renderAllViews();

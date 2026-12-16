@@ -21,6 +21,7 @@
 
 const ATT_CONFIG = {
   TIMEZONE: 'Asia/Dhaka',
+  MAIL_RETENTION_DAYS: 60,
   PHOTO_FOLDER_ID: '1LyP990yFRv4xwMRomUtl0WebfUMxD95T',
   SHEETS: {
     ATTENDANCE: 'Attendance',
@@ -143,11 +144,19 @@ function authorizeSheetsAndMail() {
   const cleanup = cleanupSpreadsheet_(ss, { deleteAllOtherTabs: true, cleanRows: true, trimColumns: true });
   const folder = DriveApp.getFolderById(ATT_CONFIG.PHOTO_FOLDER_ID);
   const quota = getSafeRemainingMailQuota_();
+  let gmailCleanupNote = 'skipped';
+  try {
+    const prunedGmail = cleanupOldSentReportEmails_(ATT_CONFIG.MAIL_RETENTION_DAYS);
+    gmailCleanupNote = 'pruned ' + prunedGmail;
+  } catch (e) {
+    gmailCleanupNote = 'unavailable: ' + (e && e.message ? e.message : e);
+  }
   Logger.log(
     'Sheets ready: ' + ss.getName() +
     ' | Cleanup: ' + JSON.stringify(cleanup) +
     ' | Drive photo folder: ' + folder.getName() +
-    ' | Remaining MailApp daily quota: ' + quota
+    ' | Remaining MailApp daily quota: ' + quota +
+    ' | Sent mail cleanup (60d): ' + gmailCleanupNote
   );
 }
 
@@ -212,8 +221,10 @@ function cleanupSpreadsheet_(ss, options) {
   if (opts.cleanRows !== false) {
     removedAttRows = cleanSheetRows_(attendance, { dropDemo: true, updatedAtColIdx: 13 });
     removedMailRows = cleanSheetRows_(mailLogs, { dropDemo: false, updatedAtColIdx: 1 });
+    removedMailRows += pruneOldMailLogs_(mailLogs, ATT_CONFIG.MAIL_RETENTION_DAYS);
   }
 
+  normalizeLegacyDateCells_(attendance);
   formatSheetBeautifully_(attendance, 'attendance');
   formatSheetBeautifully_(mailLogs, 'mailLogs');
 
@@ -487,6 +498,48 @@ function styleDataRange_(sheet, startRow, numRows, type) {
   sheet.getRange(startRow, 19, numRows, 2).setHorizontalAlignment('left').setWrapStrategy(SpreadsheetApp.WrapStrategy.CLIP).setFontColor('#0369a1').setFontSize(9);
 }
 
+function normalizeLegacyDateCells_(sheet) {
+  if (!sheet) return;
+  try {
+    const lastRow = sheet.getLastRow();
+    if (lastRow < 2) return;
+    const numRows = lastRow - 1;
+    const dateRange = sheet.getRange(2, 6, numRows, 2); // dateKey, monthKey
+    const dateRaw = dateRange.getValues();
+    let dateDirty = false;
+    for (let r = 0; r < numRows; r++) {
+      if (dateRaw[r][0] instanceof Date && !isNaN(dateRaw[r][0].getTime())) {
+        dateRaw[r][0] = Utilities.formatDate(dateRaw[r][0], ATT_CONFIG.TIMEZONE, 'yyyy-MM-dd');
+        dateDirty = true;
+      }
+      if (dateRaw[r][1] instanceof Date && !isNaN(dateRaw[r][1].getTime())) {
+        dateRaw[r][1] = Utilities.formatDate(dateRaw[r][1], ATT_CONFIG.TIMEZONE, 'yyyy-MM');
+        dateDirty = true;
+      }
+    }
+    if (dateDirty) {
+      dateRange.setNumberFormat('@').setValues(dateRaw);
+    }
+
+    const timeRange = sheet.getRange(2, 9, numRows, 2); // checkInTime, checkOutTime
+    const timeRaw = timeRange.getValues();
+    let timeDirty = false;
+    for (let r = 0; r < numRows; r++) {
+      for (let c = 0; c < 2; c++) {
+        if (timeRaw[r][c] instanceof Date && !isNaN(timeRaw[r][c].getTime())) {
+          timeRaw[r][c] = Utilities.formatDate(timeRaw[r][c], ATT_CONFIG.TIMEZONE, 'hh:mm a');
+          timeDirty = true;
+        }
+      }
+    }
+    if (timeDirty) {
+      timeRange.setNumberFormat('@').setValues(timeRaw);
+    }
+  } catch (_) {
+    // Non-blocking normalization
+  }
+}
+
 function ensureAttendancePhotoHeaders_(sheet) {
   if (!sheet) return;
   try {
@@ -632,13 +685,15 @@ function handleCheckIn_(payload) {
     const inPhotoUrl = payload.photoBase64
       ? saveAttendancePhoto_(payload.photoBase64, sanitizeKey_(code) + '_' + dateKey + '_IN.jpg', dateKey)
       : '';
-    tabs.attendance.appendRow([
+    const newRow = tabs.attendance.getLastRow() + 1;
+    tabs.attendance.getRange(newRow, 3).setNumberFormat('@');
+    tabs.attendance.getRange(newRow, 6, 1, 2).setNumberFormat('@');
+    tabs.attendance.getRange(newRow, 9, 1, 2).setNumberFormat('@');
+    tabs.attendance.getRange(newRow, 1, 1, 20).setValues([[
       id, personnelId, code, name, post, dateKey, monthKey,
       'CHECKED_IN', timeLabel, '', note, '', nowIso, nowIso,
       inLat, inLng, '', '', inPhotoUrl, ''
-    ]);
-    const newRow = tabs.attendance.getLastRow();
-    tabs.attendance.getRange(newRow, 3).setNumberFormat('@').setValue(code);
+    ]]);
     styleLiveRow_(tabs.attendance, newRow, 'attendance');
     SpreadsheetApp.flush();
 
@@ -724,7 +779,7 @@ function handleCheckOut_(payload) {
       : '';
 
     tabs.attendance.getRange(targetRow, 8).setValue('CHECKED_OUT');
-    tabs.attendance.getRange(targetRow, 10).setValue(timeLabel);
+    tabs.attendance.getRange(targetRow, 10).setNumberFormat('@').setValue(timeLabel);
     if (note) {
       tabs.attendance.getRange(targetRow, 12).setValue(note);
     }
@@ -850,16 +905,12 @@ function handleUpsertRecord_(payload) {
       createdAt, updatedAt, inLat, inLng, outLat, outLng, inPhotoUrl, outPhotoUrl
     ];
 
-    if (targetRow === -1) {
-      tabs.attendance.appendRow(rowValues);
-      const newRow = tabs.attendance.getLastRow();
-      tabs.attendance.getRange(newRow, 3).setNumberFormat('@').setValue(code);
-      styleLiveRow_(tabs.attendance, newRow, 'attendance');
-    } else {
-      tabs.attendance.getRange(targetRow, 1, 1, rowValues.length).setValues([rowValues]);
-      tabs.attendance.getRange(targetRow, 3).setNumberFormat('@').setValue(code);
-      styleLiveRow_(tabs.attendance, targetRow, 'attendance');
-    }
+    const writeRow = targetRow === -1 ? (tabs.attendance.getLastRow() + 1) : targetRow;
+    tabs.attendance.getRange(writeRow, 3).setNumberFormat('@');
+    tabs.attendance.getRange(writeRow, 6, 1, 2).setNumberFormat('@');
+    tabs.attendance.getRange(writeRow, 9, 1, 2).setNumberFormat('@');
+    tabs.attendance.getRange(writeRow, 1, 1, rowValues.length).setValues([rowValues]);
+    styleLiveRow_(tabs.attendance, writeRow, 'attendance');
     SpreadsheetApp.flush();
     return { ok: true, id: id };
   } finally {
@@ -1001,6 +1052,7 @@ function handleSendAttendanceReportEmail_(payload) {
       summary,
       records,
       forWord: false,
+      isEmailBody: true,
       thumbCache,
       photoState: { embeddedCount: 0, maxPhotos: 30 },
       attachmentNames: attachmentNames
@@ -1011,7 +1063,7 @@ function handleSendAttendanceReportEmail_(payload) {
       subject: subject,
       body: textBody,
       htmlBody: htmlBody,
-      name: 'G4S Cumilla Attendance Admin',
+      name: 'G4S Cumilla Attendance Admin (Do Not Reply)',
       attachments: attachments
     };
     if (ccList.length > 0) {
@@ -1042,6 +1094,9 @@ function handleSendAttendanceReportEmail_(payload) {
       'SENT'
     ]);
     styleLiveRow_(tabs.mailLogs, tabs.mailLogs.getLastRow(), 'mailLogs');
+
+    const prunedMailLogs = pruneOldMailLogs_(tabs.mailLogs, ATT_CONFIG.MAIL_RETENTION_DAYS);
+    const prunedSentEmails = cleanupOldSentReportEmails_(ATT_CONFIG.MAIL_RETENTION_DAYS);
     SpreadsheetApp.flush();
 
     return {
@@ -1052,6 +1107,8 @@ function handleSendAttendanceReportEmail_(payload) {
       attachmentNames: attachmentNames,
       attachmentCount: attachments.length,
       recipientCount: toList.length + ccList.length + bccList.length,
+      prunedMailLogs: prunedMailLogs,
+      prunedSentEmails: prunedSentEmails,
       remainingQuota: getSafeRemainingMailQuota_()
     };
   } finally {
@@ -1089,10 +1146,86 @@ function handleLogMail_(payload) {
       status
     ]);
     styleLiveRow_(tabs.mailLogs, tabs.mailLogs.getLastRow(), 'mailLogs');
+    pruneOldMailLogs_(tabs.mailLogs, ATT_CONFIG.MAIL_RETENTION_DAYS);
     SpreadsheetApp.flush();
     return { ok: true, id: logId };
   } finally {
     lock.releaseLock();
+  }
+}
+
+function pruneOldMailLogs_(mailLogsSheet, retentionDays) {
+  if (!mailLogsSheet) return 0;
+  try {
+    const lastRow = mailLogsSheet.getLastRow();
+    if (lastRow < 2) return 0;
+    const days = typeof retentionDays === 'number' && retentionDays > 0 ? retentionDays : 60;
+    const cutoffMs = Date.now() - days * 24 * 60 * 60 * 1000;
+    const rows = mailLogsSheet.getRange(2, 1, lastRow - 1, 2).getValues();
+    const toDelete = [];
+
+    for (let i = 0; i < rows.length; i++) {
+      const rowNum = i + 2;
+      const idStr = String(rows[i][0] || '').trim();
+      const sentVal = rows[i][1];
+      let rowMs = NaN;
+
+      const idMatch = idStr.match(/^MAIL_(\d{10,15})$/);
+      if (idMatch && idMatch[1]) {
+        rowMs = Number(idMatch[1]);
+      } else if (sentVal instanceof Date && !isNaN(sentVal.getTime())) {
+        rowMs = sentVal.getTime();
+      } else if (sentVal) {
+        const parsed = Date.parse(String(sentVal).trim());
+        if (!isNaN(parsed)) rowMs = parsed;
+      }
+
+      if (!isNaN(rowMs) && rowMs < cutoffMs) {
+        toDelete.push(rowNum);
+      }
+    }
+
+    if (toDelete.length === 0) return 0;
+    toDelete.sort(function (a, b) { return b - a; });
+    for (let j = 0; j < toDelete.length; j++) {
+      mailLogsSheet.deleteRow(toDelete[j]);
+    }
+    return toDelete.length;
+  } catch (_) {
+    return 0;
+  }
+}
+
+function cleanupOldSentReportEmails_(retentionDays) {
+  try {
+    if (typeof GmailApp === 'undefined') return 0;
+    const days = typeof retentionDays === 'number' && retentionDays > 0 ? retentionDays : 60;
+    const cutoffMs = Date.now() - days * 24 * 60 * 60 * 1000;
+    const query = 'in:sent older_than:' + days + 'd ("G4S Secure Solutions" OR "Branch Attendance Report" OR "User Monthly Attendance Report")';
+    const threads = GmailApp.search(query, 0, 50);
+    let trashedCount = 0;
+
+    for (let t = 0; t < threads.length; t++) {
+      const messages = threads[t].getMessages();
+      for (let m = 0; m < messages.length; m++) {
+        const msg = messages[m];
+        const msgDate = msg.getDate();
+        if (!msgDate || msgDate.getTime() >= cutoffMs) continue;
+        const subj = String(msg.getSubject() || '');
+        const body = String(msg.getPlainBody() || '');
+        const isPortalReport =
+          body.indexOf('G4S Secure Solutions') !== -1 ||
+          body.indexOf('G4S Cumilla Attendance Admin') !== -1 ||
+          subj.indexOf('Attendance Report') !== -1;
+        if (isPortalReport) {
+          msg.moveToTrash();
+          trashedCount++;
+        }
+      }
+    }
+    return trashedCount;
+  } catch (_) {
+    return 0;
   }
 }
 
@@ -1154,7 +1287,7 @@ function getDriveThumbDataUrl_(rawUrl, cacheMap) {
     const blob = file.getThumbnail() || file.getBlob();
     if (blob) {
       const bytes = blob.getBytes();
-      if (bytes && bytes.length > 0 && bytes.length <= 250000) {
+      if (bytes && bytes.length > 0 && bytes.length <= 400000) {
         const mime = blob.getContentType() || 'image/png';
         result = 'data:' + mime + ';base64,' + Utilities.base64Encode(bytes);
       }
@@ -1292,7 +1425,9 @@ function buildReportHtmlDocument_(opts) {
     : '';
 
   return htmlOpen +
-    '<head><meta charset="utf-8"><title>' + escapeHtml_(opts.reportTitle) + '</title></head>' +
+    '<head><meta charset="utf-8"><title>' + escapeHtml_(opts.reportTitle) + '</title>' +
+    '<style>table{border-collapse:collapse;}thead{display:table-header-group;}tr{page-break-inside:avoid;break-inside:avoid;}</style>' +
+    '</head>' +
     '<body style="font-family:Arial,Helvetica,sans-serif;color:#0f172a;margin:24px;font-size:12px;">' +
       '<table style="width:100%;border-collapse:collapse;border-bottom:2px solid #065f46;margin-bottom:14px;">' +
         '<tr>' +
@@ -1319,6 +1454,9 @@ function buildReportHtmlDocument_(opts) {
         '</tr>' +
       '</table>' +
       attachmentBannerHtml +
+      (opts.isEmailBody
+        ? '<div style="border:1px solid #fde68a;background:#fffbeb;color:#92400e;padding:8px 10px;border-radius:4px;margin-bottom:12px;font-size:11px;"><strong>Do Not Reply:</strong> This is an automated attendance report from G4S Cumilla Branch. Please do not reply to this email.</div>'
+        : '') +
       '<table style="width:100%;border-collapse:collapse;font-size:10.5px;">' +
         '<thead>' +
           '<tr style="background:#f1f5f9;">' +
@@ -1335,7 +1473,10 @@ function buildReportHtmlDocument_(opts) {
         '</thead>' +
         '<tbody>' + rowsHtml + '</tbody>' +
       '</table>' +
-      '<p style="margin-top:16px;font-size:10px;color:#64748b;">Generated via G4S Cumilla Attendance Admin · ' + escapeHtml_(nowStr) + '</p>' +
+      (opts.isEmailBody
+        ? '<p style="margin-top:14px;font-size:10.5px;color:#92400e;"><strong>Please do not reply to this email.</strong> This automated mailbox is not monitored.</p>'
+        : '') +
+      '<p style="margin-top:10px;font-size:10px;color:#64748b;">Generated via G4S Cumilla Attendance Admin · ' + escapeHtml_(nowStr) + '</p>' +
     '</body></html>';
 }
 
@@ -1349,7 +1490,9 @@ function buildPlainReportBody_(opts) {
     'Period: ' + opts.periodLabel,
     'Summary: Users ' + (s.officerCount || 0) + ' | Shifts ' + (s.shiftCount || opts.records.length) +
       ' | Completed ' + (s.completedCount || 0) + ' | Total Duty ' + (s.totalHoursFormatted || '0h 00m') +
-      ' | Exceptions ' + (s.exceptionCount || 0)
+      ' | Exceptions ' + (s.exceptionCount || 0),
+    '',
+    'NOTE: This is an automated email. Please do not reply to this mail.'
   ];
   return lines.join('\n');
 }
