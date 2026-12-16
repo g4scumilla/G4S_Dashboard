@@ -23,6 +23,7 @@ const ATTENDANCE_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxeb
 const STORAGE_ATA_USERS_KEY = 'g4s_ata_admin_users_v1';
 const STORAGE_ATA_ACTIVE_USER_KEY = 'g4s_ata_active_user_v1';
 const STORAGE_ATA_EMAIL_PREFS_KEY = 'g4s_ata_email_prefs_by_user_v1';
+const STORAGE_ATA_GEO_CACHE_KEY = 'g4s_ata_geo_cache_v1';
 const SHIFT_MAX_DURATION_MS = 24 * 60 * 60 * 1000;
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -65,7 +66,8 @@ const ataState = {
     officer: '',
     zone: '',
     month: '',
-    search: ''
+    search: '',
+    reportMode: 'combined' // 'combined' | 'individual'
   }
 };
 
@@ -1800,6 +1802,150 @@ function renderKpiStrip() {
   if (ataEls.kpiExceptions) ataEls.kpiExceptions.textContent = String(summary.exceptionCount);
 }
 
+let geoNameCache = null;
+const geoInFlight = new Map();
+const geoQueue = [];
+let geoQueueRunning = false;
+
+function loadGeoNameCache() {
+  if (geoNameCache) return geoNameCache;
+  try {
+    const raw = localStorage.getItem(STORAGE_ATA_GEO_CACHE_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    geoNameCache = parsed && typeof parsed === 'object' ? parsed : {};
+  } catch (_) {
+    geoNameCache = {};
+  }
+  return geoNameCache;
+}
+
+function saveGeoNameCache() {
+  try {
+    if (geoNameCache) {
+      localStorage.setItem(STORAGE_ATA_GEO_CACHE_KEY, JSON.stringify(geoNameCache));
+    }
+  } catch (_) {
+    // Ignore quota errors
+  }
+}
+
+function formatReverseGeoName(data) {
+  if (!data || typeof data !== 'object') return '';
+  const addr = data.address || {};
+  const primary =
+    addr.neighbourhood ||
+    addr.suburb ||
+    addr.road ||
+    addr.quarter ||
+    addr.village ||
+    addr.hamlet ||
+    addr.town ||
+    data.name ||
+    '';
+  const secondary = addr.city || addr.town || addr.county || addr.state_district || '';
+  if (primary && secondary && primary.toLowerCase() !== secondary.toLowerCase()) {
+    return `${primary}, ${secondary}`;
+  }
+  if (primary) return primary;
+  if (secondary) return secondary;
+  if (typeof data.display_name === 'string' && data.display_name.trim()) {
+    return data.display_name.split(',').slice(0, 2).map((s) => s.trim()).filter(Boolean).join(', ');
+  }
+  return '';
+}
+
+function applyResolvedLocationName(geoKey, placeName) {
+  if (!placeName) return;
+  const escaped = geoKey.replace(/"/g, '\\"');
+  document.querySelectorAll(`[data-geo-key="${escaped}"]`).forEach((el) => {
+    const lbl = el.querySelector('.ata-loc-text');
+    if (lbl) lbl.textContent = placeName;
+    const prefix = el.dataset.geoPrefix || 'Location';
+    el.title = `${prefix}: ${placeName} (open in Google Maps)`;
+  });
+}
+
+async function processGeoQueue() {
+  if (geoQueueRunning) return;
+  geoQueueRunning = true;
+  while (geoQueue.length > 0) {
+    const { key, lat, lng } = geoQueue.shift();
+    const cache = loadGeoNameCache();
+    if (cache[key]) {
+      applyResolvedLocationName(key, cache[key]);
+      continue;
+    }
+    try {
+      const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}&zoom=16&accept-language=en`;
+      const resp = await fetch(url, { headers: { Accept: 'application/json' } });
+      if (resp.ok) {
+        const json = await resp.json();
+        const named = formatReverseGeoName(json);
+        if (named) {
+          cache[key] = named;
+          saveGeoNameCache();
+          applyResolvedLocationName(key, named);
+        }
+      }
+    } catch (_) {
+      // Keep fallback named label silently if offline
+    } finally {
+      geoInFlight.delete(key);
+    }
+    if (geoQueue.length > 0) {
+      await new Promise((r) => setTimeout(r, 350));
+    }
+  }
+  geoQueueRunning = false;
+}
+
+function queueReverseGeocode(key, lat, lng) {
+  const cache = loadGeoNameCache();
+  if (cache[key] || geoInFlight.has(key)) return;
+  geoInFlight.set(key, true);
+  geoQueue.push({ key, lat, lng });
+  processGeoQueue();
+}
+
+function buildLocationNode(lat, lng, titlePrefix = 'Location', namedHint = '') {
+  const cleanHint = String(namedHint || '').trim();
+  const nLat = typeof lat === 'number' ? lat : (lat !== null && lat !== undefined && lat !== '' ? Number(lat) : NaN);
+  const nLng = typeof lng === 'number' ? lng : (lng !== null && lng !== undefined && lng !== '' ? Number(lng) : NaN);
+  const valid = Number.isFinite(nLat) && Number.isFinite(nLng) && (Math.abs(nLat) > 0.0001 || Math.abs(nLng) > 0.0001);
+
+  if (!valid) {
+    const empty = document.createElement('span');
+    empty.className = 'ata-loc-empty';
+    empty.textContent = '--';
+    return empty;
+  }
+
+  const geoKey = `${nLat.toFixed(4)},${nLng.toFixed(4)}`;
+  const cache = loadGeoNameCache();
+  const cachedName = cache[geoKey] || '';
+  const initialLabel = cachedName || (cleanHint && cleanHint !== '--' ? cleanHint : 'View on Map');
+
+  const link = document.createElement('a');
+  link.className = 'ata-loc-link';
+  link.href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${nLat},${nLng}`)}`;
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  link.dataset.geoKey = geoKey;
+  link.dataset.geoPrefix = titlePrefix;
+  link.title = `${titlePrefix}: ${initialLabel} (open in Google Maps)`;
+  link.innerHTML =
+    '<svg class="ata-loc-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>';
+  const txt = document.createElement('span');
+  txt.className = 'ata-loc-text ata-trunc';
+  txt.textContent = initialLabel;
+  link.appendChild(txt);
+
+  if (!cachedName) {
+    queueReverseGeocode(geoKey, nLat, nLng);
+  }
+  return link;
+}
+
 function renderOnDutyList() {
   if (!ataEls.onDutyList) return;
 
@@ -1869,7 +2015,23 @@ function renderOnDutyList() {
     zoneText.className = 'ata-trunc';
     zoneText.textContent = rec.dutyPost || '--';
     zoneVal.appendChild(zoneText);
-    zoneCol.appendChild(zoneVal);
+
+    const inLocRow = document.createElement('div');
+    inLocRow.className = 'ata-onduty-loc';
+    const inLocLbl = document.createElement('span');
+    inLocLbl.className = 'ata-loc-lbl';
+    inLocLbl.textContent = 'In:';
+    inLocRow.append(
+      inLocLbl,
+      buildLocationNode(
+        rec.checkInLat,
+        rec.checkInLng,
+        'In Location',
+        rec.checkInLocationName || rec.checkInAddress || rec.dutyPost
+      )
+    );
+
+    zoneCol.append(zoneVal, inLocRow);
 
     const elapsedCol = document.createElement('div');
     elapsedCol.className = 'ata-onduty-elapsed-col';
@@ -2031,6 +2193,8 @@ function appendAttendanceTableRow(tbody, item, idx) {
   tdIn.className = 'ata-mono';
   tdIn.dataset.col = 'in';
   tdIn.dataset.label = t('att.col.inTime');
+  const inCell = document.createElement('div');
+  inCell.className = 'ata-time-loc-cell';
   const inWrap = document.createElement('span');
   inWrap.className = 'ata-inline-icon-row';
   inWrap.innerHTML =
@@ -2038,12 +2202,25 @@ function appendAttendanceTableRow(tbody, item, idx) {
   const inText = document.createElement('span');
   inText.textContent = rec.checkInTime || '--';
   inWrap.appendChild(inText);
-  tdIn.appendChild(inWrap);
+  const inLocWrap = document.createElement('div');
+  inLocWrap.className = 'ata-cell-loc';
+  inLocWrap.appendChild(
+    buildLocationNode(
+      rec.checkInLat,
+      rec.checkInLng,
+      'In Location',
+      rec.checkInLocationName || rec.checkInAddress || rec.dutyPost
+    )
+  );
+  inCell.append(inWrap, inLocWrap);
+  tdIn.appendChild(inCell);
 
   const tdOut = document.createElement('td');
   tdOut.className = 'ata-mono';
   tdOut.dataset.col = 'out';
   tdOut.dataset.label = t('att.col.outTime');
+  const outCell = document.createElement('div');
+  outCell.className = 'ata-time-loc-cell ata-time-loc-end-sm';
   const outWrap = document.createElement('span');
   outWrap.className = 'ata-inline-icon-row ata-inline-icon-end-sm';
   outWrap.innerHTML =
@@ -2051,7 +2228,18 @@ function appendAttendanceTableRow(tbody, item, idx) {
   const outText = document.createElement('span');
   outText.textContent = rec.checkOutTime || '--';
   outWrap.appendChild(outText);
-  tdOut.appendChild(outWrap);
+  const outLocWrap = document.createElement('div');
+  outLocWrap.className = 'ata-cell-loc';
+  outLocWrap.appendChild(
+    buildLocationNode(
+      rec.checkOutLat,
+      rec.checkOutLng,
+      'Out Location',
+      rec.checkOutLocationName || rec.checkOutAddress || rec.dutyPost
+    )
+  );
+  outCell.append(outWrap, outLocWrap);
+  tdOut.appendChild(outCell);
 
   const tdDur = document.createElement('td');
   tdDur.className = 'ata-mono';
@@ -2131,13 +2319,47 @@ function renderReportScopeMeta() {
   const officerLabel = getSelectedOfficerLabel();
   const zoneLabel = getSelectedZoneLabel();
   const periodLabel = formatMonthLabel(ataState.filters.month);
-  ataEls.reportScopeMeta.textContent = `${officerLabel} · ${zoneLabel} · ${periodLabel}`;
+  const modeLabel = ataState.filters.reportMode === 'individual'
+    ? 'Individual (1 PDF/user)'
+    : 'Combined (user by user)';
+  ataEls.reportScopeMeta.textContent = `${officerLabel} · ${zoneLabel} · ${periodLabel} · ${modeLabel}`;
 }
 
 /* ---------- Report Generation (PDF, DOC, CSV, Print, Mail) ---------- */
 
+function groupRecordsByOfficer(records) {
+  const map = new Map();
+  (records || []).forEach((item) => {
+    const rec = item.record;
+    const key = getOfficerIdentityKey(rec);
+    if (!map.has(key)) {
+      map.set(key, {
+        key,
+        name: rec.personnelName || (rec.personnelCode ? `CL# ${rec.personnelCode}` : 'Officer'),
+        code: rec.personnelCode || '',
+        zone: rec.dutyPost || '--',
+        records: []
+      });
+    }
+    map.get(key).records.push(item);
+  });
+
+  return Array.from(map.values())
+    .sort((a, b) => a.name.localeCompare(b.name) || a.code.localeCompare(b.code))
+    .map((group) => ({
+      ...group,
+      summary: summarizeClassified(group.records)
+    }));
+}
+
 function buildReportData({ everyone = false } = {}) {
-  const records = getFilteredClassifiedRecords({ ignoreOfficerAndSearch: everyone });
+  const rawRecords = getFilteredClassifiedRecords({ ignoreOfficerAndSearch: everyone });
+  const officerGroups = groupRecordsByOfficer(rawRecords);
+  const reportMode = ataState.filters.reportMode === 'individual' ? 'individual' : 'combined';
+  // Order records sequentially user-by-user in combined mode
+  const records = reportMode === 'combined' && officerGroups.length > 0
+    ? officerGroups.flatMap((g) => g.records)
+    : rawRecords;
   const sum = summarizeClassified(records);
   const periodLabel = formatMonthLabel(ataState.filters.month);
   const isSingleOfficer = !everyone && Boolean(ataState.filters.officer);
@@ -2160,6 +2382,8 @@ function buildReportData({ everyone = false } = {}) {
 
   return {
     records,
+    officerGroups,
+    reportMode,
     summary: sum,
     periodLabel,
     isSingleOfficer,
@@ -2170,8 +2394,8 @@ function buildReportData({ everyone = false } = {}) {
   };
 }
 
-function populatePdfSheet({ everyone = false } = {}) {
-  const data = buildReportData({ everyone });
+function populatePdfSheet({ everyone = false, overrideData = null } = {}) {
+  const data = overrideData || buildReportData({ everyone });
 
   if (ataEls.pdfTitle) ataEls.pdfTitle.textContent = data.titleText;
   if (ataEls.pdfPeriod) ataEls.pdfPeriod.textContent = `${t('ata.pdf.lblPeriod')}: ${data.periodLabel}`;
@@ -2272,8 +2496,7 @@ function downloadBlobInBrowser(blob, fileName) {
 
 async function loadLogoDataUrl() {
   const candidates = [
-    './public/assets/aistudio/G4S_One-Company_Logo_180x136_e4cbde37.png',
-    './public/assets/aistudio/images__1__44af763e.png'
+    './assets/aistudio/images__1__44af763e.png'
   ];
   for (const src of candidates) {
     try {
@@ -2288,15 +2511,23 @@ async function loadLogoDataUrl() {
   return '';
 }
 
-async function generateAdminPdfFile({ everyone = false } = {}) {
-  if (typeof window.html2canvas !== 'function' || !window.jspdf || !window.jspdf.jsPDF) {
-    throw new Error(t('att.err.pdfUnavailable'));
-  }
-  if (!ataEls.pdfSheet) {
-    throw new Error(t('att.err.pdfFailed'));
-  }
+function buildOfficerReportData(group, baseData) {
+  return {
+    records: group.records,
+    officerGroups: [group],
+    reportMode: 'individual',
+    summary: group.summary,
+    periodLabel: baseData.periodLabel,
+    isSingleOfficer: true,
+    scopeName: group.name,
+    scopeCode: group.code ? `CL# ${group.code}` : '--',
+    scopeZone: group.zone || baseData.scopeZone || '--',
+    titleText: t('ata.pdf.userDocTitle')
+  };
+}
 
-  const data = populatePdfSheet({ everyone });
+async function capturePdfSheetCanvas(sheetData) {
+  populatePdfSheet({ overrideData: sheetData });
 
   if (document.fonts && document.fonts.ready) {
     try {
@@ -2327,7 +2558,7 @@ async function generateAdminPdfFile({ everyone = false } = {}) {
             () => {
               if (!img.dataset.fallbackTried) {
                 img.dataset.fallbackTried = '1';
-                img.src = './public/assets/aistudio/images__1__44af763e.png';
+                img.src = './assets/aistudio/images__1__44af763e.png';
               } else {
                 resolve();
               }
@@ -2341,7 +2572,7 @@ async function generateAdminPdfFile({ everyone = false } = {}) {
 
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
-    const canvas = await window.html2canvas(stage, {
+    return await window.html2canvas(stage, {
       scale: 2,
       useCORS: true,
       backgroundColor: '#ffffff',
@@ -2350,43 +2581,100 @@ async function generateAdminPdfFile({ everyone = false } = {}) {
       height: stage.offsetHeight,
       windowWidth: stage.offsetWidth
     });
+  } finally {
+    stage.remove();
+  }
+}
 
-    const { jsPDF } = window.jspdf;
+function addCanvasToPdfPage(doc, canvas) {
+  const pageWidth = 210;
+  const pageHeight = 297;
+  const margin = 10;
+  const maxW = pageWidth - margin * 2;
+  const maxH = pageHeight - margin * 2;
+  const ratio = canvas.width / canvas.height;
+
+  let renderW = maxW;
+  let renderH = renderW / ratio;
+  if (renderH > maxH) {
+    renderH = maxH;
+    renderW = renderH * ratio;
+  }
+
+  const x = (pageWidth - renderW) / 2;
+  const y = margin;
+  const imgData = canvas.toDataURL('image/jpeg', 0.96);
+  doc.addImage(imgData, 'JPEG', x, y, renderW, renderH);
+}
+
+async function generateAdminPdfFile({ everyone = false } = {}) {
+  if (typeof window.html2canvas !== 'function' || !window.jspdf || !window.jspdf.jsPDF) {
+    throw new Error(t('att.err.pdfUnavailable'));
+  }
+  if (!ataEls.pdfSheet) {
+    throw new Error(t('att.err.pdfFailed'));
+  }
+
+  const data = buildReportData({ everyone });
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({
+    orientation: 'portrait',
+    unit: 'mm',
+    format: 'a4',
+    compress: true
+  });
+
+  if (data.reportMode === 'combined' && !data.isSingleOfficer && data.officerGroups.length > 1) {
+    for (let i = 0; i < data.officerGroups.length; i += 1) {
+      if (i > 0) doc.addPage();
+      const userData = buildOfficerReportData(data.officerGroups[i], data);
+      const canvas = await capturePdfSheetCanvas(userData);
+      addCanvasToPdfPage(doc, canvas);
+    }
+  } else {
+    const canvas = await capturePdfSheetCanvas(data);
+    addCanvasToPdfPage(doc, canvas);
+  }
+
+  const scopeSlug = data.isSingleOfficer ? sanitizeKey(data.scopeCode) : 'All_Users_Combined';
+  const monthSlug = ataState.filters.month || 'All_Months';
+  const fileName = `G4S_Admin_Attendance_${scopeSlug}_${monthSlug}.pdf`;
+  const pdfBlob = doc.output('blob');
+  const pdfFile = new File([pdfBlob], fileName, { type: 'application/pdf' });
+  return { pdfBlob, pdfFile, fileName, data };
+}
+
+async function generateIndividualPdfFiles({ everyone = false } = {}) {
+  if (typeof window.html2canvas !== 'function' || !window.jspdf || !window.jspdf.jsPDF) {
+    throw new Error(t('att.err.pdfUnavailable'));
+  }
+  if (!ataEls.pdfSheet) {
+    throw new Error(t('att.err.pdfFailed'));
+  }
+
+  const data = buildReportData({ everyone });
+  const { jsPDF } = window.jspdf;
+  const monthSlug = ataState.filters.month || 'All_Months';
+  const files = [];
+
+  for (const group of data.officerGroups) {
+    const userData = buildOfficerReportData(group, data);
+    const canvas = await capturePdfSheetCanvas(userData);
     const doc = new jsPDF({
       orientation: 'portrait',
       unit: 'mm',
       format: 'a4',
       compress: true
     });
-
-    const pageWidth = 210;
-    const pageHeight = 297;
-    const margin = 10;
-    const maxW = pageWidth - margin * 2;
-    const maxH = pageHeight - margin * 2;
-    const ratio = canvas.width / canvas.height;
-
-    let renderW = maxW;
-    let renderH = renderW / ratio;
-    if (renderH > maxH) {
-      renderH = maxH;
-      renderW = renderH * ratio;
-    }
-
-    const x = (pageWidth - renderW) / 2;
-    const y = margin;
-    const imgData = canvas.toDataURL('image/jpeg', 0.96);
-    doc.addImage(imgData, 'JPEG', x, y, renderW, renderH);
-
-    const scopeSlug = data.isSingleOfficer ? sanitizeKey(data.scopeCode) : 'All_Users';
-    const monthSlug = ataState.filters.month || 'All_Months';
-    const fileName = `G4S_Admin_Attendance_${scopeSlug}_${monthSlug}.pdf`;
+    addCanvasToPdfPage(doc, canvas);
+    const userSlug = sanitizeKey(group.code || group.name || group.key);
+    const fileName = `G4S_Attendance_${userSlug}_${monthSlug}.pdf`;
     const pdfBlob = doc.output('blob');
     const pdfFile = new File([pdfBlob], fileName, { type: 'application/pdf' });
-    return { pdfBlob, pdfFile, fileName, data };
-  } finally {
-    stage.remove();
+    files.push({ pdfBlob, pdfFile, fileName, data: userData });
   }
+
+  return { files, data };
 }
 
 async function handleSaveOrSharePdf({ everyone = false } = {}) {
@@ -2400,6 +2688,30 @@ async function handleSaveOrSharePdf({ everyone = false } = {}) {
   if (labelEl) labelEl.textContent = t('att.rep.preparingPdf');
 
   try {
+    const previewData = buildReportData({ everyone });
+    if (previewData.records.length === 0) {
+      showAtaBanner(t('ata.report.empty'), true);
+      return;
+    }
+
+    if (previewData.reportMode === 'individual' && !previewData.isSingleOfficer && previewData.officerGroups.length > 1) {
+      const { files } = await generateIndividualPdfFiles({ everyone });
+      for (let i = 0; i < files.length; i += 1) {
+        const f = files[i];
+        if (window.AndroidBlobBridge && typeof window.AndroidBlobBridge.saveBase64File === 'function') {
+          const dataUrl = await blobToDataUrl(f.pdfBlob);
+          window.AndroidBlobBridge.saveBase64File(dataUrl, f.fileName, 'application/pdf');
+        } else {
+          downloadBlobInBrowser(f.pdfBlob, f.fileName);
+        }
+        if (i < files.length - 1) {
+          await new Promise((r) => setTimeout(r, 250));
+        }
+      }
+      showAtaBanner(`Downloaded ${files.length} individual PDF reports (1 per user).`);
+      return;
+    }
+
     const { pdfBlob, pdfFile, fileName, data } = await generateAdminPdfFile({ everyone });
 
     if (typeof navigator.share === 'function') {
@@ -2639,15 +2951,38 @@ function buildEmailTextBody(data) {
   const lines = [
     'G4S Secure Solutions · Cumilla Branch',
     data.titleText,
+    `Report Type: ${data.reportMode === 'individual' ? 'Individual (1 PDF per user)' : 'Combined (user by user)'}`,
     `Scope: ${data.scopeName} (${data.scopeCode})`,
     `Zone: ${data.scopeZone}`,
     `Period: ${data.periodLabel}`,
     `Format Selected: ${ataState.reportFormat.toUpperCase()}`,
     `Summary: Users ${data.summary.officerCount} | Shifts ${data.summary.shiftCount} | Completed ${data.summary.completedCount} | Total Duty ${data.summary.totalHoursFormatted} | Exceptions ${data.summary.exceptionCount}`,
-    '',
-    'SL | Date | Officer | Zone | In | Out | Duty | Remarks'
+    ''
   ];
 
+  if (data.reportMode === 'combined' && Array.isArray(data.officerGroups) && data.officerGroups.length > 1) {
+    let rowCount = 0;
+    data.officerGroups.forEach((group, gIdx) => {
+      if (rowCount >= 120) return;
+      lines.push(`--- User ${gIdx + 1}: ${group.name}${group.code ? ` (CL# ${group.code})` : ''} · Zone: ${group.zone || '--'} · Shifts: ${group.summary.shiftCount} · Duty: ${group.summary.totalHoursFormatted} ---`);
+      lines.push('SL | Date | Zone | In | Out | Duty | Remarks');
+      group.records.forEach((item, idx) => {
+        if (rowCount >= 120) return;
+        const r = item.record;
+        lines.push(
+          `${idx + 1} | ${formatDisplayDate(r.dateKey)} | ${r.dutyPost || '--'} | ${r.checkInTime || '--'} | ${r.checkOutTime || '--'} | ${item.dutyMinutes > 0 ? formatDurationMinutes(item.dutyMinutes) : '--'} | ${item.remarkText}`
+        );
+        rowCount += 1;
+      });
+      lines.push('');
+    });
+    if (data.records.length > 120) {
+      lines.push(`... (${data.records.length - 120} more rows)`);
+    }
+    return lines.join('\n');
+  }
+
+  lines.push('SL | Date | Officer | Zone | In | Out | Duty | Remarks');
   data.records.slice(0, 120).forEach((item, idx) => {
     const r = item.record;
     lines.push(
@@ -2700,11 +3035,18 @@ function openMailConfirmModal(payload) {
 
   if (ataEls.mailConfirmSummary) {
     ataEls.mailConfirmSummary.replaceChildren();
+    const userCount = Array.isArray(data.officerGroups) ? data.officerGroups.length : 1;
+    const modeDesc =
+      data.reportMode === 'individual' && !data.isSingleOfficer && userCount > 1
+        ? `Individual (${userCount} PDFs, 1/user)`
+        : data.reportMode === 'combined'
+        ? `Combined (1 file, ${userCount} user${userCount === 1 ? '' : 's'})`
+        : 'Individual (1 PDF)';
     const rows = [
       ['Report', data.titleText || 'Attendance Report'],
       ['Scope', data.scopeName || 'All Users'],
-      ['Period', data.periodLabel || '--'],
-      ['Format', `${String(format || 'pdf').toUpperCase()} · ${data.records.length} record${data.records.length === 1 ? '' : 's'}`]
+      ['Report Type', modeDesc],
+      ['Period', `${data.periodLabel || '--'} · ${String(format || 'pdf').toUpperCase()}`]
     ];
     rows.forEach(([label, val]) => {
       const row = document.createElement('div');
@@ -2816,6 +3158,58 @@ async function executePendingMailReport(overridePayload = null) {
     if (ataEls.mailConfirmSendLbl) ataEls.mailConfirmSendLbl.textContent = t('ata.mail.sending') || 'Sending...';
 
     try {
+      const sendIndividualBatch =
+        data.reportMode === 'individual' &&
+        !data.isSingleOfficer &&
+        Array.isArray(data.officerGroups) &&
+        data.officerGroups.length > 1;
+
+      if (sendIndividualBatch) {
+        for (let i = 0; i < data.officerGroups.length; i += 1) {
+          const group = data.officerGroups[i];
+          const userData = buildOfficerReportData(group, data);
+          if (ataEls.mailConfirmSendLbl) {
+            ataEls.mailConfirmSendLbl.textContent = `Sending ${i + 1}/${data.officerGroups.length}...`;
+          }
+          const resp = await ataState.portalRef.callAppsScript(url, {
+            action: 'sendAttendanceReportEmail',
+            to: toJoined,
+            cc: ccJoined,
+            bcc: bccJoined,
+            toList: saved.to,
+            ccList: saved.cc,
+            bccList: saved.bcc,
+            format: format || ataState.reportFormat,
+            reportMode: 'individual',
+            senderUser: ataState.activeUser.username,
+            subject: `${userData.titleText} — ${userData.scopeName} (${userData.periodLabel})`,
+            reportTitle: userData.titleText,
+            scopeName: userData.scopeName,
+            scopeCode: userData.scopeCode,
+            scopeZone: userData.scopeZone,
+            periodLabel: userData.periodLabel,
+            summary: userData.summary,
+            textBody: buildEmailTextBody(userData),
+            records: userData.records.map((item) => ({
+              dateKey: item.record.dateKey,
+              personnelCode: item.record.personnelCode,
+              personnelName: item.record.personnelName,
+              dutyPost: item.record.dutyPost,
+              checkInTime: item.record.checkInTime,
+              checkOutTime: item.record.checkOutTime,
+              dutyHours: item.dutyMinutes > 0 ? formatDurationMinutes(item.dutyMinutes) : '--',
+              remarks: item.remarkText
+            }))
+          });
+          if (!resp || resp.ok !== true) {
+            throw new Error((resp && resp.message) || t('ata.err.mailFailed'));
+          }
+        }
+        closeMailConfirmModal();
+        showAtaBanner(`Sent ${data.officerGroups.length} individual PDF report emails (1 per user).`);
+        return;
+      }
+
       const resp = await ataState.portalRef.callAppsScript(url, {
         action: 'sendAttendanceReportEmail',
         to: toJoined,
@@ -2825,6 +3219,7 @@ async function executePendingMailReport(overridePayload = null) {
         ccList: saved.cc,
         bccList: saved.bcc,
         format: format || ataState.reportFormat,
+        reportMode: data.reportMode || 'combined',
         senderUser: ataState.activeUser.username,
         subject,
         reportTitle: data.titleText,
@@ -2834,6 +3229,22 @@ async function executePendingMailReport(overridePayload = null) {
         periodLabel: data.periodLabel,
         summary: data.summary,
         textBody,
+        officerGroups: (data.officerGroups || []).map((g) => ({
+          name: g.name,
+          code: g.code,
+          zone: g.zone,
+          summary: g.summary,
+          records: g.records.map((item) => ({
+            dateKey: item.record.dateKey,
+            personnelCode: item.record.personnelCode,
+            personnelName: item.record.personnelName,
+            dutyPost: item.record.dutyPost,
+            checkInTime: item.record.checkInTime,
+            checkOutTime: item.record.checkOutTime,
+            dutyHours: item.dutyMinutes > 0 ? formatDurationMinutes(item.dutyMinutes) : '--',
+            remarks: item.remarkText
+          }))
+        })),
         records: data.records.map((item) => ({
           dateKey: item.record.dateKey,
           personnelCode: item.record.personnelCode,
@@ -2902,11 +3313,12 @@ function resetFilters({ clearMonth = false } = {}) {
   ataState.filters.zone = '';
   ataState.filters.month = clearMonth ? '' : currentMonthKey();
   ataState.filters.search = '';
+  ataState.filters.reportMode = 'combined';
 
   if (ataEls.filterOfficer) ataEls.filterOfficer.value = '';
   if (ataEls.filterZone) ataEls.filterZone.value = '';
   if (ataEls.filterMonth) ataEls.filterMonth.value = ataState.filters.month;
-  if (ataEls.filterSearch) ataEls.filterSearch.value = '';
+  if (ataEls.filterReportMode) ataEls.filterReportMode.value = 'combined';
 
   renderReportViews();
 }
@@ -3014,7 +3426,6 @@ export function initAttendanceAdminModule(portalRef) {
   ataEls.umSubmitBtn = $('ata-um-submit-btn');
   ataEls.umSubmitLbl = $('ata-um-submit-lbl');
   ataEls.umCancelBtn = $('ata-um-cancel-btn');
-  ataEls.umSearch = $('ata-um-search');
   ataEls.umRefreshBtn = $('ata-um-refresh-btn');
   ataEls.umList = $('ata-um-list');
 
@@ -3054,7 +3465,7 @@ export function initAttendanceAdminModule(portalRef) {
   ataEls.filterOfficer = $('ata-filter-officer');
   ataEls.filterZone = $('ata-filter-zone');
   ataEls.filterMonth = $('ata-filter-month');
-  ataEls.filterSearch = $('ata-filter-search');
+  ataEls.filterReportMode = $('ata-filter-report-mode');
   ataEls.filterResetBtn = $('ata-filter-reset-btn');
   ataEls.formatGroup = $('ata-format-group');
   ataEls.actionDownloadBtn = $('ata-action-download-btn');
@@ -3115,7 +3526,7 @@ export function initAttendanceAdminModule(portalRef) {
     ataEls.pdfLogo.addEventListener('error', () => {
       if (!ataEls.pdfLogo.dataset.fallbackTried) {
         ataEls.pdfLogo.dataset.fallbackTried = '1';
-        ataEls.pdfLogo.src = './public/assets/aistudio/images__1__44af763e.png';
+        ataEls.pdfLogo.src = './assets/aistudio/images__1__44af763e.png';
       }
     });
   }
@@ -3221,12 +3632,6 @@ export function initAttendanceAdminModule(portalRef) {
       closeMailConfirmModal();
     }
   });
-  if (ataEls.umSearch) {
-    ataEls.umSearch.addEventListener('input', () => {
-      ataState.userSearch = ataEls.umSearch.value || '';
-      renderUsersDirectoryList();
-    });
-  }
   if (ataEls.umRefreshBtn) {
     ataEls.umRefreshBtn.addEventListener('click', () => {
       loadAndRenderUsersDirectory();
@@ -3413,9 +3818,10 @@ export function initAttendanceAdminModule(portalRef) {
       renderReportScopeMeta();
     });
   }
-  if (ataEls.filterSearch) {
-    ataEls.filterSearch.addEventListener('input', () => {
-      ataState.filters.search = ataEls.filterSearch.value;
+  if (ataEls.filterReportMode) {
+    ataEls.filterReportMode.value = ataState.filters.reportMode || 'combined';
+    ataEls.filterReportMode.addEventListener('change', () => {
+      ataState.filters.reportMode = ataEls.filterReportMode.value === 'individual' ? 'individual' : 'combined';
       renderReportScopeMeta();
     });
   }

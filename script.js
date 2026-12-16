@@ -220,7 +220,7 @@ function init() {
     brandLogoImg.addEventListener('error', () => {
       if (!triedPublicPath) {
         triedPublicPath = true;
-        brandLogoImg.src = './public/assets/aistudio/images__1__44af763e.png';
+        brandLogoImg.src = './assets/aistudio/images__1__44af763e.png';
         return;
       }
       brandLogoImg.classList.add('hidden');
@@ -1185,7 +1185,7 @@ function wireIdCardCompanyLogos() {
     img.addEventListener('error', () => {
       if (!triedPublicPath) {
         triedPublicPath = true;
-        img.src = './public/assets/aistudio/images__1__44af763e.png';
+        img.src = './assets/aistudio/images__1__44af763e.png';
         return;
       }
       img.classList.add('hidden');

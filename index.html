@@ -1136,7 +1136,7 @@
             <header class="ata-header ata-nonprint">
               <div class="ata-header-left">
                 <div class="ata-header-logo" aria-hidden="true">
-                  <img src="./public/assets/aistudio/G4S_One-Company_Logo_180x136_e4cbde37.png" alt="G4S Logo" referrerpolicy="no-referrer" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='./public/assets/aistudio/images__1__44af763e.png';}" />
+                  <img src="./assets/aistudio/images__1__44af763e.png" alt="G4S Logo" referrerpolicy="no-referrer" />
                 </div>
                 <div class="ata-header-copy">
                   <h2 class="ata-header-title" data-i18n="ata.dashboardTitle">Attendance Admin Dashboard</h2>
@@ -1258,7 +1258,7 @@
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
                     </span>
                     <div class="ata-card-head-copy">
-                      <h3 id="ata-onduty-title" class="ata-card-title" data-i18n="ata.onduty.title">On-Duty Personnel &amp; Zones</h3>
+                      <h3 id="ata-onduty-title" class="ata-card-title" data-i18n="ata.onduty.title">Active Duties</h3>
                       <p id="ata-onduty-meta" class="ata-card-meta">0 active · Synced automatically</p>
                     </div>
                   </div>
@@ -1310,7 +1310,7 @@
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
                 </a>
                 <div class="ata-header-logo" aria-hidden="true">
-                  <img src="./public/assets/aistudio/G4S_One-Company_Logo_180x136_e4cbde37.png" alt="G4S Logo" referrerpolicy="no-referrer" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='./public/assets/aistudio/images__1__44af763e.png';}" />
+                  <img src="./assets/aistudio/images__1__44af763e.png" alt="G4S Logo" referrerpolicy="no-referrer" />
                 </div>
                 <div class="ata-header-copy">
                   <h2 class="ata-header-title" data-i18n="ata.settings.pageTitle">Settings &amp; Reports</h2>
@@ -1458,10 +1458,13 @@
                   </label>
                   <label class="ata-field">
                     <span class="ata-field-lbl">
-                      <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                      <span data-i18n="ata.filter.searchLbl">Search</span>
+                      <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+                      <span>Report Type</span>
                     </span>
-                    <input id="ata-filter-search" type="search" class="ata-input" data-i18n-placeholder="ata.filter.searchPh" placeholder="Name, CL#, or Zone..." />
+                    <select id="ata-filter-report-mode" class="ata-input">
+                      <option value="combined">Combined (1 file, user by user)</option>
+                      <option value="individual">Individual (1 PDF per user)</option>
+                    </select>
                   </label>
                   <div class="ata-filter-reset-wrap">
                     <button type="button" id="ata-filter-reset-btn" class="btn btn-secondary btn-compact ata-touch-btn">
@@ -1737,8 +1740,7 @@
                   </div>
                 </form>
 
-                <div class="ata-um-list-head">
-                  <input id="ata-um-search" type="search" class="ata-input ata-um-search" placeholder="Search by Clock Number, Name, or Zone..." />
+                <div class="ata-um-list-head ata-um-list-head-end">
                   <button type="button" id="ata-um-refresh-btn" class="btn btn-secondary btn-compact ata-touch-btn">
                     <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
                     <span>Refresh</span>
@@ -1972,7 +1974,7 @@
               <p id="ata-pdf-period" class="att-pdf-period"></p>
             </div>
             <div class="att-pdf-logo-corner">
-              <img id="ata-pdf-g4s-logo" class="att-pdf-logo-img" src="./public/assets/aistudio/G4S_One-Company_Logo_180x136_e4cbde37.png" alt="G4S Logo" crossorigin="anonymous" />
+              <img id="ata-pdf-g4s-logo" class="att-pdf-logo-img" src="./assets/aistudio/images__1__44af763e.png" alt="G4S Logo" crossorigin="anonymous" />
             </div>
           </div>
 
@@ -2049,7 +2051,7 @@
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
                 </a>
                 <div class="trn-header-logo" aria-hidden="true">
-                  <img src="./public/assets/aistudio/G4S_One-Company_Logo_180x136_e4cbde37.png" alt="G4S Logo" referrerpolicy="no-referrer" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='./public/assets/aistudio/images__1__44af763e.png';}" />
+                  <img src="./assets/aistudio/images__1__44af763e.png" alt="G4S Logo" referrerpolicy="no-referrer" />
                 </div>
                 <div class="trn-header-copy">
                   <h2 class="trn-header-title" data-i18n="tools.train.title">Branch Training</h2>

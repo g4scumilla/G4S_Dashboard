@@ -14,8 +14,8 @@ import {
 
 const LOCAL_DATA_KEY = 'g4s_training_workspace_v1';
 const SCRIPT_CFG_KEY = 'g4s_training_apps_script_cfg_v1';
-const LOGO_PRIMARY_URL = './public/assets/aistudio/G4S_One-Company_Logo_180x136_e4cbde37.png';
-const LOGO_FALLBACK_URL = './public/assets/aistudio/images__1__44af763e.png';
+const LOGO_PRIMARY_URL = './assets/aistudio/images__1__44af763e.png';
+const LOGO_FALLBACK_URL = './assets/aistudio/images__1__44af763e.png';
 
 const REPORT_COLUMN_LABELS = {
   recordId: 'Record ID',

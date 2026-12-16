@@ -101,7 +101,7 @@ const EN = {
   'ata.kpi.hours': 'Total Duty Hours',
   'ata.kpi.exceptions': 'Exceptions',
 
-  'ata.onduty.title': 'On-Duty Personnel & Zones',
+  'ata.onduty.title': 'Active Duties',
   'ata.onduty.metaLine': '{count} active · {source}',
   'ata.onduty.sourceSheet': 'Pulled from Sheet',
   'ata.onduty.sourceLocal': 'Synced with live duty logs',
@@ -842,7 +842,7 @@ const BN = {
   'ata.kpi.hours': 'মোট ডিউটি ঘণ্টা',
   'ata.kpi.exceptions': 'অসম্পূর্ণ / ত্রুটি',
 
-  'ata.onduty.title': 'ডিউটিতে থাকা কর্মী ও জোন',
+  'ata.onduty.title': 'সক্রিয় ডিউটি',
   'ata.onduty.metaLine': '{count} জন ডিউটিতে · {source}',
   'ata.onduty.sourceSheet': 'গুগল শিট থেকে সিঙ্ককৃত',
   'ata.onduty.sourceLocal': 'লাইভ ডিউটি লগের সাথে সিঙ্ককৃত',

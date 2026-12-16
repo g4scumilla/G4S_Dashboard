@@ -269,6 +269,11 @@ async function authenticateOfficerUser(rawClock, rawPin) {
     return { ok: false, message: 'Please enter both Clock Number and numeric PIN.' };
   }
 
+  const adminBlockedMsg = 'Admin accounts cannot sign in through Officer/User Login. Please use Admin Login instead.';
+  if (userKey === 'admin') {
+    return { ok: false, message: adminBlockedMsg };
+  }
+
   let matchedUser = null;
   try {
     matchedUser = await getUserProfileFromFirestore(cleanClock);
@@ -280,14 +285,16 @@ async function authenticateOfficerUser(rawClock, rawPin) {
   }
 
   if (matchedUser && matchedUser.personnelCode) {
+    const isAdminAccount =
+      matchedUser.role === 'admin' ||
+      normalizeUserKey(matchedUser.id) === 'admin' ||
+      normalizeUserKey(matchedUser.personnelCode) === 'admin';
+    if (isAdminAccount) {
+      return { ok: false, message: adminBlockedMsg };
+    }
+
     const expectedHash = await hashPasscode(normalizeUserKey(matchedUser.personnelCode), cleanPin);
-    const isAdminDefault =
-      normalizeUserKey(matchedUser.personnelCode) === 'admin' &&
-      cleanPin === 'admin' &&
-      !matchedUser.pinHash &&
-      (!matchedUser.loginCode || matchedUser.loginCode === 'admin');
     const isMatch =
-      isAdminDefault ||
       (matchedUser.pinHash && matchedUser.pinHash === expectedHash) ||
       (matchedUser.loginCode && String(matchedUser.loginCode).trim() === cleanPin);
 
@@ -303,9 +310,16 @@ async function authenticateOfficerUser(rawClock, rawPin) {
     (u) => u && (normalizeUserKey(u.usernameKey) === userKey || normalizeUserKey(u.username) === userKey)
   );
   if (localMatch) {
+    const isAdminLocal =
+      localMatch.role === 'admin' ||
+      normalizeUserKey(localMatch.username) === 'admin' ||
+      normalizeUserKey(localMatch.usernameKey) === 'admin';
+    if (isAdminLocal) {
+      return { ok: false, message: adminBlockedMsg };
+    }
+
     const expectedHash = await hashPasscode(userKey, cleanPin);
     const isMatch =
-      (userKey === 'admin' && cleanPin === 'admin' && (!localMatch.loginCode || localMatch.loginCode === 'admin')) ||
       (localMatch.pinHash && localMatch.pinHash === expectedHash) ||
       (localMatch.loginCode && String(localMatch.loginCode).trim() === cleanPin) ||
       (localMatch.pin && String(localMatch.pin).trim() === cleanPin);
@@ -319,11 +333,11 @@ async function authenticateOfficerUser(rawClock, rawPin) {
         id: sanitizeKey(localMatch.username || cleanClock),
         personnelCode: localMatch.username || cleanClock,
         fullName: localMatch.displayName || localMatch.username || cleanClock,
-        designation: localMatch.designation || (localMatch.role === 'admin' ? 'Attendance Admin' : 'Patrol Officer'),
+        designation: localMatch.designation || 'Patrol Officer',
         dutyPost: localMatch.dutyPost || 'Alpha - 1',
         branchUnit: localMatch.branchUnit || 'Cumilla Branch',
         phone: localMatch.phone || '',
-        role: localMatch.role === 'admin' ? 'admin' : 'officer'
+        role: 'officer'
       }
     };
   }
@@ -1853,7 +1867,7 @@ async function generateAttendancePdfFile() {
             () => {
               if (!img.dataset.fallbackTried) {
                 img.dataset.fallbackTried = '1';
-                img.src = './public/assets/aistudio/images__1__44af763e.png';
+                img.src = './assets/aistudio/images__1__44af763e.png';
               } else {
                 resolve();
               }
@@ -2101,7 +2115,7 @@ export function initAttendanceModule(portalRef) {
     attEls.pdfLogo.addEventListener('error', () => {
       if (!attEls.pdfLogo.dataset.fallbackTried) {
         attEls.pdfLogo.dataset.fallbackTried = '1';
-        attEls.pdfLogo.src = './public/assets/aistudio/images__1__44af763e.png';
+        attEls.pdfLogo.src = './assets/aistudio/images__1__44af763e.png';
       }
     });
   }
