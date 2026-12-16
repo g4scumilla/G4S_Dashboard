@@ -1946,6 +1946,35 @@ function buildLocationNode(lat, lng, titlePrefix = 'Location', namedHint = '') {
   return link;
 }
 
+function openAdminPhotoViewer(url, title = 'Attendance Photo', subtitle = 'View-only') {
+  const modal = document.getElementById('att-photo-viewer-modal');
+  const img = document.getElementById('att-photo-viewer-img');
+  const titleEl = document.getElementById('att-photo-viewer-title');
+  const subEl = document.getElementById('att-photo-viewer-sub');
+  const driveLink = document.getElementById('att-photo-viewer-drive-link');
+  if (!modal || !img || !url) return;
+  if (titleEl) titleEl.textContent = title;
+  if (subEl) subEl.textContent = subtitle;
+  img.src = url;
+  if (driveLink) driveLink.href = url;
+  modal.classList.remove('hidden');
+}
+
+function buildPhotoLinkNode(url, label = 'Photo', title = 'Attendance Photo', subtitle = 'View-only') {
+  const cleanUrl = String(url || '').trim();
+  if (!cleanUrl) return null;
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'ata-photo-link';
+  btn.textContent = label;
+  btn.title = `${title} (view-only)`;
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    openAdminPhotoViewer(cleanUrl, title, subtitle);
+  });
+  return btn;
+}
+
 function renderOnDutyList() {
   if (!ataEls.onDutyList) return;
 
@@ -2030,6 +2059,16 @@ function renderOnDutyList() {
         rec.checkInLocationName || rec.checkInAddress || rec.dutyPost
       )
     );
+
+    const inPhotoBtn = buildPhotoLinkNode(
+      rec.checkInPhotoUrl,
+      'Photo',
+      `${rec.personnelName || 'Officer'} — Check-In`,
+      `${formatDisplayDate(rec.dateKey)} ${rec.checkInTime || ''}`.trim()
+    );
+    if (inPhotoBtn) {
+      inLocRow.appendChild(inPhotoBtn);
+    }
 
     zoneCol.append(zoneVal, inLocRow);
 
@@ -2212,6 +2251,13 @@ function appendAttendanceTableRow(tbody, item, idx) {
       rec.checkInLocationName || rec.checkInAddress || rec.dutyPost
     )
   );
+  const inPhotoBtn = buildPhotoLinkNode(
+    rec.checkInPhotoUrl,
+    'Photo',
+    `${rec.personnelName || 'Officer'} — Check-In`,
+    `${formatDisplayDate(rec.dateKey)} ${rec.checkInTime || ''}`.trim()
+  );
+  if (inPhotoBtn) inLocWrap.appendChild(inPhotoBtn);
   inCell.append(inWrap, inLocWrap);
   tdIn.appendChild(inCell);
 
@@ -2238,6 +2284,13 @@ function appendAttendanceTableRow(tbody, item, idx) {
       rec.checkOutLocationName || rec.checkOutAddress || rec.dutyPost
     )
   );
+  const outPhotoBtn = buildPhotoLinkNode(
+    rec.checkOutPhotoUrl,
+    'Photo',
+    `${rec.personnelName || 'Officer'} — Check-Out`,
+    `${formatDisplayDate(rec.dateKey)} ${rec.checkOutTime || ''}`.trim()
+  );
+  if (outPhotoBtn) outLocWrap.appendChild(outPhotoBtn);
   outCell.append(outWrap, outLocWrap);
   tdOut.appendChild(outCell);
 

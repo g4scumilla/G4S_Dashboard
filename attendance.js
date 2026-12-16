@@ -1112,10 +1112,36 @@ function renderReportAndPdfSheet() {
       const tdIn = document.createElement('td');
       tdIn.className = 'att-col-mono';
       tdIn.textContent = row.inTimeText;
+      const inPhotoUrl = row.raw && row.raw.checkInPhotoUrl;
+      if (inPhotoUrl) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'ata-photo-link';
+        btn.textContent = 'Photo';
+        btn.title = 'View check-in photo (view-only)';
+        btn.addEventListener('click', () => {
+          openAttendancePhotoViewer(inPhotoUrl, 'Check-In Photo', `${row.dateText || ''} ${row.inTimeText || ''}`.trim());
+        });
+        tdIn.appendChild(document.createTextNode(' '));
+        tdIn.appendChild(btn);
+      }
 
       const tdOut = document.createElement('td');
       tdOut.className = 'att-col-mono';
       tdOut.textContent = row.outTimeText;
+      const outPhotoUrl = row.raw && row.raw.checkOutPhotoUrl;
+      if (outPhotoUrl) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'ata-photo-link';
+        btn.textContent = 'Photo';
+        btn.title = 'View check-out photo (view-only)';
+        btn.addEventListener('click', () => {
+          openAttendancePhotoViewer(outPhotoUrl, 'Check-Out Photo', `${row.dateText || ''} ${row.outTimeText || ''}`.trim());
+        });
+        tdOut.appendChild(document.createTextNode(' '));
+        tdOut.appendChild(btn);
+      }
 
       const tdDur = document.createElement('td');
       tdDur.className = 'att-col-mono';
@@ -1477,14 +1503,162 @@ function renderDutyConfirmModalContent() {
   }
 }
 
+let dutyCamStream = null;
+let dutyCamFacingMode = 'user';
+let dutyCapturedPhotoBase64 = '';
+
+export function openAttendancePhotoViewer(url, title = 'Attendance Photo', subtitle = 'View-only') {
+  const modal = document.getElementById('att-photo-viewer-modal');
+  const img = document.getElementById('att-photo-viewer-img');
+  const titleEl = document.getElementById('att-photo-viewer-title');
+  const subEl = document.getElementById('att-photo-viewer-sub');
+  const driveLink = document.getElementById('att-photo-viewer-drive-link');
+  if (!modal || !img || !url) return;
+  if (titleEl) titleEl.textContent = title;
+  if (subEl) subEl.textContent = subtitle;
+  img.src = url;
+  if (driveLink) driveLink.href = url;
+  modal.classList.remove('hidden');
+}
+
+function closeAttendancePhotoViewer() {
+  const modal = document.getElementById('att-photo-viewer-modal');
+  const img = document.getElementById('att-photo-viewer-img');
+  if (modal) modal.classList.add('hidden');
+  if (img) img.removeAttribute('src');
+}
+
+function stopDutyCamera() {
+  if (dutyCamStream) {
+    dutyCamStream.getTracks().forEach((track) => {
+      try {
+        track.stop();
+      } catch (_) {
+        // Ignore stop errors
+      }
+    });
+    dutyCamStream = null;
+  }
+  if (attEls.camVideo) {
+    attEls.camVideo.srcObject = null;
+    attEls.camVideo.classList.add('hidden');
+  }
+}
+
+function compressVideoOrImageToJpegBase64(sourceEl, maxWidth = 640, quality = 0.68) {
+  const srcW = sourceEl.videoWidth || sourceEl.naturalWidth || 0;
+  const srcH = sourceEl.videoHeight || sourceEl.naturalHeight || 0;
+  if (!srcW || !srcH) return '';
+  const scale = srcW > maxWidth ? maxWidth / srcW : 1;
+  const targetW = Math.max(1, Math.round(srcW * scale));
+  const targetH = Math.max(1, Math.round(srcH * scale));
+  const canvas = document.createElement('canvas');
+  canvas.width = targetW;
+  canvas.height = targetH;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return '';
+  ctx.drawImage(sourceEl, 0, 0, targetW, targetH);
+  return canvas.toDataURL('image/jpeg', quality);
+}
+
+function updateDutyCameraUI(mode, statusText = '') {
+  if (attEls.camStatus && statusText) attEls.camStatus.textContent = statusText;
+  if (attEls.camVideo) attEls.camVideo.classList.toggle('hidden', mode !== 'live');
+  if (attEls.camPreview) attEls.camPreview.classList.toggle('hidden', mode !== 'captured');
+  if (attEls.camPlaceholder) attEls.camPlaceholder.classList.toggle('hidden', mode !== 'idle');
+  if (attEls.camCaptureBtn) attEls.camCaptureBtn.classList.toggle('hidden', mode !== 'live');
+  if (attEls.camSwitchBtn) attEls.camSwitchBtn.classList.toggle('hidden', mode !== 'live');
+  if (attEls.camRetakeBtn) attEls.camRetakeBtn.classList.toggle('hidden', mode !== 'captured');
+}
+
+async function startDutyCamera() {
+  stopDutyCamera();
+  if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+    if (attEls.camPlaceholderText) {
+      attEls.camPlaceholderText.textContent = 'Live camera unavailable here. Tap "Use Camera" below.';
+    }
+    updateDutyCameraUI('idle', 'Use camera button');
+    return;
+  }
+
+  updateDutyCameraUI('idle', 'Requesting camera...');
+  if (attEls.camPlaceholderText) {
+    attEls.camPlaceholderText.textContent = 'Please allow camera permission when prompted...';
+  }
+
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: {
+        facingMode: { ideal: dutyCamFacingMode },
+        width: { ideal: 720 },
+        height: { ideal: 960 }
+      },
+      audio: false
+    });
+    if (!attState.pendingConfirmation) {
+      stream.getTracks().forEach((tr) => tr.stop());
+      return;
+    }
+    dutyCamStream = stream;
+    if (attEls.camVideo) {
+      attEls.camVideo.srcObject = stream;
+      await attEls.camVideo.play().catch(() => {});
+    }
+    updateDutyCameraUI('live', 'Camera ready');
+  } catch (err) {
+    const denied = err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError');
+    if (attEls.camPlaceholderText) {
+      attEls.camPlaceholderText.textContent = denied
+        ? 'Camera permission denied. Allow it in browser settings or tap "Use Camera".'
+        : 'Could not open live camera. Tap "Use Camera" below to take a photo.';
+    }
+    updateDutyCameraUI('idle', denied ? 'Permission needed' : 'Camera unavailable');
+  }
+}
+
+function captureDutyCameraFrame() {
+  if (!attEls.camVideo || !dutyCamStream) return '';
+  const dataUrl = compressVideoOrImageToJpegBase64(attEls.camVideo, 640, 0.68);
+  if (!dataUrl) return '';
+  dutyCapturedPhotoBase64 = dataUrl;
+  stopDutyCamera();
+  if (attEls.camPreview) attEls.camPreview.src = dataUrl;
+  updateDutyCameraUI('captured', 'Photo captured');
+  return dataUrl;
+}
+
+function handleDutyPhotoFileChange(event) {
+  const file = event?.target?.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const dataUrl = compressVideoOrImageToJpegBase64(img, 640, 0.68);
+      if (dataUrl) {
+        dutyCapturedPhotoBase64 = dataUrl;
+        stopDutyCamera();
+        if (attEls.camPreview) attEls.camPreview.src = dataUrl;
+        updateDutyCameraUI('captured', 'Photo ready');
+      }
+    };
+    img.src = String(reader.result || '');
+  };
+  reader.readAsDataURL(file);
+  event.target.value = '';
+}
+
 function openDutyConfirmModal(pending) {
   if (!attEls.confirmModal) {
     executeDutySubmission(pending);
     return;
   }
+  dutyCapturedPhotoBase64 = '';
+  if (attEls.camPreview) attEls.camPreview.removeAttribute('src');
   attState.pendingConfirmation = pending;
   renderDutyConfirmModalContent();
   attEls.confirmModal.classList.remove('hidden');
+  startDutyCamera();
   if (attEls.confirmSubmitBtn) {
     requestAnimationFrame(() => attEls.confirmSubmitBtn.focus());
   }
@@ -1492,6 +1666,9 @@ function openDutyConfirmModal(pending) {
 
 function closeDutyConfirmModal({ restoreFocus = false } = {}) {
   attState.pendingConfirmation = null;
+  stopDutyCamera();
+  dutyCapturedPhotoBase64 = '';
+  if (attEls.camPreview) attEls.camPreview.removeAttribute('src');
   if (attEls.confirmModal) {
     attEls.confirmModal.classList.add('hidden');
   }
@@ -1577,18 +1754,21 @@ async function executeDutySubmission(pending) {
       const hasCoords = loc.lat !== null && loc.lng !== null;
 
       let finalOutTime = outTime;
+      let finalOutPhotoUrl = '';
       if (url && attState.portalRef?.callAppsScript) {
         const resp = await attState.portalRef.callAppsScript(url, {
           action: 'checkOut',
           attendanceId: openShift.id,
           note,
           lat: loc.lat,
-          lng: loc.lng
+          lng: loc.lng,
+          ...(pending.photoBase64 ? { photoBase64: pending.photoBase64 } : {})
         });
         if (!resp || resp.ok !== true) {
           throw new Error((resp && resp.message) || 'Stop Duty failed.');
         }
         finalOutTime = resp.checkOutTime || finalOutTime;
+        finalOutPhotoUrl = resp.checkOutPhotoUrl || '';
       }
 
       const updatedRec = {
@@ -1598,6 +1778,7 @@ async function executeDutySubmission(pending) {
         checkOutMs: now.getTime(),
         checkOutLat: loc.lat,
         checkOutLng: loc.lng,
+        checkOutPhotoUrl: finalOutPhotoUrl || openShift.checkOutPhotoUrl || '',
         checkOutNote: note || openShift.checkOutNote,
         updatedAt: nowIso
       };
@@ -1687,7 +1868,8 @@ async function executeDutySubmission(pending) {
         note,
         dateKey: dKey,
         lat: loc.lat,
-        lng: loc.lng
+        lng: loc.lng,
+        ...(pending.photoBase64 ? { photoBase64: pending.photoBase64 } : {})
       });
       if (!resp || resp.ok !== true || !resp.record) {
         throw new Error((resp && resp.message) || 'Start Duty failed.');
@@ -1697,7 +1879,8 @@ async function executeDutySubmission(pending) {
         ...resp.record,
         checkInMs: now.getTime(),
         checkInLat: resp.record.checkInLat ?? loc.lat,
-        checkInLng: resp.record.checkInLng ?? loc.lng
+        checkInLng: resp.record.checkInLng ?? loc.lng,
+        checkInPhotoUrl: resp.record.checkInPhotoUrl || ''
       };
     }
 
@@ -2118,6 +2301,47 @@ export function initAttendanceModule(portalRef) {
   attEls.confirmSubmitBtn = document.getElementById('att-confirm-submit-btn');
   attEls.confirmSubmitLabel = document.getElementById('att-confirm-submit-label');
 
+  attEls.camStatus = document.getElementById('att-cam-status');
+  attEls.camVideo = document.getElementById('att-cam-video');
+  attEls.camPreview = document.getElementById('att-cam-preview');
+  attEls.camPlaceholder = document.getElementById('att-cam-placeholder');
+  attEls.camPlaceholderText = document.getElementById('att-cam-placeholder-text');
+  attEls.camCaptureBtn = document.getElementById('att-cam-capture-btn');
+  attEls.camRetakeBtn = document.getElementById('att-cam-retake-btn');
+  attEls.camSwitchBtn = document.getElementById('att-cam-switch-btn');
+  attEls.camFileInput = document.getElementById('att-cam-file-input');
+
+  if (attEls.camCaptureBtn) {
+    attEls.camCaptureBtn.addEventListener('click', captureDutyCameraFrame);
+  }
+  if (attEls.camRetakeBtn) {
+    attEls.camRetakeBtn.addEventListener('click', () => {
+      dutyCapturedPhotoBase64 = '';
+      if (attEls.camPreview) attEls.camPreview.removeAttribute('src');
+      startDutyCamera();
+    });
+  }
+  if (attEls.camSwitchBtn) {
+    attEls.camSwitchBtn.addEventListener('click', () => {
+      dutyCamFacingMode = dutyCamFacingMode === 'user' ? 'environment' : 'user';
+      startDutyCamera();
+    });
+  }
+  if (attEls.camFileInput) {
+    attEls.camFileInput.addEventListener('change', handleDutyPhotoFileChange);
+  }
+
+  const pvModal = document.getElementById('att-photo-viewer-modal');
+  const pvCloseX = document.getElementById('att-photo-viewer-close-x');
+  const pvCloseBtn = document.getElementById('att-photo-viewer-close-btn');
+  if (pvCloseX) pvCloseX.addEventListener('click', closeAttendancePhotoViewer);
+  if (pvCloseBtn) pvCloseBtn.addEventListener('click', closeAttendancePhotoViewer);
+  if (pvModal) {
+    pvModal.addEventListener('click', (e) => {
+      if (e.target === pvModal) closeAttendancePhotoViewer();
+    });
+  }
+
   if (attEls.pdfLogo) {
     attEls.pdfLogo.addEventListener('error', () => {
       if (!attEls.pdfLogo.dataset.fallbackTried) {
@@ -2338,9 +2562,11 @@ export function initAttendanceModule(portalRef) {
   if (attEls.confirmSubmitBtn) {
     attEls.confirmSubmitBtn.addEventListener('click', () => {
       const pending = attState.pendingConfirmation;
+      const photoBase64 =
+        dutyCapturedPhotoBase64 || (dutyCamStream ? captureDutyCameraFrame() : '');
       closeDutyConfirmModal();
       if (pending) {
-        executeDutySubmission(pending);
+        executeDutySubmission(photoBase64 ? { ...pending, photoBase64 } : pending);
       }
     });
   }
