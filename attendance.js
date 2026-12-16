@@ -1114,16 +1114,15 @@ function renderReportAndPdfSheet() {
       tdIn.textContent = row.inTimeText;
       const inPhotoUrl = row.raw && row.raw.checkInPhotoUrl;
       if (inPhotoUrl) {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'ata-photo-link';
-        btn.textContent = 'Photo';
-        btn.title = 'View check-in photo (view-only)';
-        btn.addEventListener('click', () => {
-          openAttendancePhotoViewer(inPhotoUrl, 'Check-In Photo', `${row.dateText || ''} ${row.inTimeText || ''}`.trim());
-        });
-        tdIn.appendChild(document.createTextNode(' '));
-        tdIn.appendChild(btn);
+        const thumbBtn = buildOfficerPhotoThumbBtn(
+          inPhotoUrl,
+          'Check-In Photo',
+          `${row.dateText || ''} ${row.inTimeText || ''}`.trim()
+        );
+        if (thumbBtn) {
+          tdIn.appendChild(document.createTextNode(' '));
+          tdIn.appendChild(thumbBtn);
+        }
       }
 
       const tdOut = document.createElement('td');
@@ -1131,16 +1130,15 @@ function renderReportAndPdfSheet() {
       tdOut.textContent = row.outTimeText;
       const outPhotoUrl = row.raw && row.raw.checkOutPhotoUrl;
       if (outPhotoUrl) {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'ata-photo-link';
-        btn.textContent = 'Photo';
-        btn.title = 'View check-out photo (view-only)';
-        btn.addEventListener('click', () => {
-          openAttendancePhotoViewer(outPhotoUrl, 'Check-Out Photo', `${row.dateText || ''} ${row.outTimeText || ''}`.trim());
-        });
-        tdOut.appendChild(document.createTextNode(' '));
-        tdOut.appendChild(btn);
+        const thumbBtn = buildOfficerPhotoThumbBtn(
+          outPhotoUrl,
+          'Check-Out Photo',
+          `${row.dateText || ''} ${row.outTimeText || ''}`.trim()
+        );
+        if (thumbBtn) {
+          tdOut.appendChild(document.createTextNode(' '));
+          tdOut.appendChild(thumbBtn);
+        }
       }
 
       const tdDur = document.createElement('td');
@@ -1505,6 +1503,45 @@ function renderDutyConfirmModalContent() {
 
 let dutyCamStream = null;
 let dutyCapturedPhotoBase64 = '';
+let dutyAutoCaptureTimer = null;
+
+function getDriveImageUrl(rawUrl, size = 160) {
+  const url = String(rawUrl || '').trim();
+  if (!url) return '';
+  if (url.startsWith('data:image/')) return url;
+  const match =
+    url.match(/\/file\/d\/([a-zA-Z0-9_-]+)/) ||
+    url.match(/[?&]id=([a-zA-Z0-9_-]+)/) ||
+    url.match(/\/d\/([a-zA-Z0-9_-]+)/);
+  if (match && match[1]) {
+    return `https://drive.google.com/thumbnail?id=${match[1]}&sz=w${size}`;
+  }
+  return url;
+}
+
+function buildOfficerPhotoThumbBtn(rawUrl, title, subtitle) {
+  const cleanUrl = String(rawUrl || '').trim();
+  if (!cleanUrl) return null;
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'ata-photo-thumb-btn';
+  btn.title = `${title} (click to enlarge)`;
+  const img = document.createElement('img');
+  img.className = 'att-photo-thumb';
+  img.src = getDriveImageUrl(cleanUrl, 160);
+  img.alt = title;
+  img.loading = 'lazy';
+  img.onerror = () => {
+    btn.classList.add('ata-photo-link');
+    btn.textContent = 'Photo';
+  };
+  btn.appendChild(img);
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    openAttendancePhotoViewer(cleanUrl, title, subtitle);
+  });
+  return btn;
+}
 
 function syncConfirmSubmitEnabled() {
   if (!attEls.confirmSubmitBtn) return;
@@ -1520,7 +1557,7 @@ export function openAttendancePhotoViewer(url, title = 'Attendance Photo', subti
   if (!modal || !img || !url) return;
   if (titleEl) titleEl.textContent = title;
   if (subEl) subEl.textContent = subtitle;
-  img.src = url;
+  img.src = getDriveImageUrl(url, 1200);
   if (driveLink) driveLink.href = url;
   modal.classList.remove('hidden');
 }
@@ -1533,6 +1570,10 @@ function closeAttendancePhotoViewer() {
 }
 
 function stopDutyCamera() {
+  if (dutyAutoCaptureTimer) {
+    clearTimeout(dutyAutoCaptureTimer);
+    dutyAutoCaptureTimer = null;
+  }
   if (dutyCamStream) {
     dutyCamStream.getTracks().forEach((track) => {
       try {
@@ -1545,7 +1586,6 @@ function stopDutyCamera() {
   }
   if (attEls.camVideo) {
     attEls.camVideo.srcObject = null;
-    attEls.camVideo.classList.add('hidden');
   }
 }
 
@@ -1567,10 +1607,8 @@ function compressVideoOrImageToJpegBase64(sourceEl, maxWidth = 640, quality = 0.
 
 function updateDutyCameraUI(mode, statusText = '') {
   if (attEls.camStatus && statusText) attEls.camStatus.textContent = statusText;
-  if (attEls.camVideo) attEls.camVideo.classList.toggle('hidden', mode !== 'live');
   if (attEls.camPreview) attEls.camPreview.classList.toggle('hidden', mode !== 'captured');
-  if (attEls.camPlaceholder) attEls.camPlaceholder.classList.toggle('hidden', mode !== 'idle' && mode !== 'error');
-  if (attEls.camCaptureBtn) attEls.camCaptureBtn.classList.toggle('hidden', mode !== 'live');
+  if (attEls.camPlaceholder) attEls.camPlaceholder.classList.toggle('hidden', mode === 'captured');
   if (attEls.camRetakeBtn) attEls.camRetakeBtn.classList.toggle('hidden', mode !== 'captured');
   if (attEls.camRetryBtn) attEls.camRetryBtn.classList.toggle('hidden', mode !== 'error');
   syncConfirmSubmitEnabled();
@@ -1611,9 +1649,9 @@ async function startDutyCamera() {
     return;
   }
 
-  updateDutyCameraUI('idle', 'Requesting selfie camera...');
+  updateDutyCameraUI('idle', 'Taking selfie...');
   if (attEls.camPlaceholderText) {
-    attEls.camPlaceholderText.textContent = 'Please allow selfie camera permission when prompted.';
+    attEls.camPlaceholderText.textContent = 'Please allow camera permission. Taking selfie automatically...';
   }
 
   try {
@@ -1627,7 +1665,28 @@ async function startDutyCamera() {
       attEls.camVideo.srcObject = stream;
       await attEls.camVideo.play().catch(() => {});
     }
-    updateDutyCameraUI('live', 'Take selfie to continue');
+
+    // Automatically capture immediately once camera exposure settles
+    let attempts = 0;
+    const trySnap = () => {
+      if (!attState.pendingConfirmation || !dutyCamStream) return;
+      const vid = attEls.camVideo;
+      if (vid && vid.videoWidth > 0 && vid.videoHeight > 0) {
+        const dataUrl = captureDutyCameraFrame();
+        if (dataUrl) return;
+      }
+      attempts += 1;
+      if (attempts < 15) {
+        dutyAutoCaptureTimer = setTimeout(trySnap, 180);
+      } else {
+        stopDutyCamera();
+        if (attEls.camPlaceholderText) {
+          attEls.camPlaceholderText.textContent = 'Could not capture selfie. Please tap Retry.';
+        }
+        updateDutyCameraUI('error', 'Capture failed');
+      }
+    };
+    dutyAutoCaptureTimer = setTimeout(trySnap, 450);
   } catch (err) {
     const denied = err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError');
     if (attEls.camPlaceholderText) {

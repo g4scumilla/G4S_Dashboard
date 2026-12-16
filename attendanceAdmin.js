@@ -1946,6 +1946,20 @@ function buildLocationNode(lat, lng, titlePrefix = 'Location', namedHint = '') {
   return link;
 }
 
+function getDriveImageUrl(rawUrl, size = 160) {
+  const url = String(rawUrl || '').trim();
+  if (!url) return '';
+  if (url.startsWith('data:image/')) return url;
+  const match =
+    url.match(/\/file\/d\/([a-zA-Z0-9_-]+)/) ||
+    url.match(/[?&]id=([a-zA-Z0-9_-]+)/) ||
+    url.match(/\/d\/([a-zA-Z0-9_-]+)/);
+  if (match && match[1]) {
+    return `https://drive.google.com/thumbnail?id=${match[1]}&sz=w${size}`;
+  }
+  return url;
+}
+
 function openAdminPhotoViewer(url, title = 'Attendance Photo', subtitle = 'View-only') {
   const modal = document.getElementById('att-photo-viewer-modal');
   const img = document.getElementById('att-photo-viewer-img');
@@ -1955,7 +1969,7 @@ function openAdminPhotoViewer(url, title = 'Attendance Photo', subtitle = 'View-
   if (!modal || !img || !url) return;
   if (titleEl) titleEl.textContent = title;
   if (subEl) subEl.textContent = subtitle;
-  img.src = url;
+  img.src = getDriveImageUrl(url, 1200);
   if (driveLink) driveLink.href = url;
   modal.classList.remove('hidden');
 }
@@ -1965,9 +1979,18 @@ function buildPhotoLinkNode(url, label = 'Photo', title = 'Attendance Photo', su
   if (!cleanUrl) return null;
   const btn = document.createElement('button');
   btn.type = 'button';
-  btn.className = 'ata-photo-link';
-  btn.textContent = label;
-  btn.title = `${title} (view-only)`;
+  btn.className = 'ata-photo-thumb-btn';
+  btn.title = `${title} (click to enlarge)`;
+  const img = document.createElement('img');
+  img.className = 'att-photo-thumb';
+  img.src = getDriveImageUrl(cleanUrl, 160);
+  img.alt = label;
+  img.loading = 'lazy';
+  img.onerror = () => {
+    btn.classList.add('ata-photo-link');
+    btn.textContent = label;
+  };
+  btn.appendChild(img);
   btn.addEventListener('click', (e) => {
     e.stopPropagation();
     openAdminPhotoViewer(cleanUrl, title, subtitle);
@@ -2505,10 +2528,34 @@ function populatePdfSheet({ everyone = false, overrideData = null } = {}) {
         const tdIn = document.createElement('td');
         tdIn.className = 'att-pdf-mono';
         tdIn.textContent = rec.checkInTime || '--';
+        if (rec.checkInPhotoUrl) {
+          const thumbBtn = buildPhotoLinkNode(
+            rec.checkInPhotoUrl,
+            'Photo',
+            `${rec.personnelName || 'Officer'} — Check-In`,
+            `${formatDisplayDate(rec.dateKey)} ${rec.checkInTime || ''}`.trim()
+          );
+          if (thumbBtn) {
+            tdIn.appendChild(document.createTextNode(' '));
+            tdIn.appendChild(thumbBtn);
+          }
+        }
 
         const tdOut = document.createElement('td');
         tdOut.className = 'att-pdf-mono';
         tdOut.textContent = rec.checkOutTime || '--';
+        if (rec.checkOutPhotoUrl) {
+          const thumbBtn = buildPhotoLinkNode(
+            rec.checkOutPhotoUrl,
+            'Photo',
+            `${rec.personnelName || 'Officer'} — Check-Out`,
+            `${formatDisplayDate(rec.dateKey)} ${rec.checkOutTime || ''}`.trim()
+          );
+          if (thumbBtn) {
+            tdOut.appendChild(document.createTextNode(' '));
+            tdOut.appendChild(thumbBtn);
+          }
+        }
 
         const tdDur = document.createElement('td');
         tdDur.className = 'att-pdf-mono';

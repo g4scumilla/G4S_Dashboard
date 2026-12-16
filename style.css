@@ -11518,6 +11518,42 @@ html.dark .ata-loc-link {
   color: #7dd3fc;
 }
 
+.att-cam-video-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ata-photo-thumb-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  margin-left: 6px;
+  padding: 0;
+  border: 1px solid rgba(148, 163, 184, 0.5);
+  border-radius: 5px;
+  background: transparent;
+  overflow: hidden;
+  cursor: pointer;
+  line-height: 0;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.ata-photo-thumb-btn:hover {
+  transform: scale(1.08);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.25);
+}
+
+.att-photo-thumb {
+  width: 28px;
+  height: 28px;
+  object-fit: cover;
+  display: block;
+}
+
 
 
 
