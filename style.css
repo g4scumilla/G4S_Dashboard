@@ -11598,6 +11598,70 @@ html.dark .ata-loc-link {
   margin-left: 0;
 }
 
+/* Attendance Admin Dashboard: 200% larger framed photo previews */
+#tools-attendance-admin-view .ata-photo-thumb-btn {
+  position: relative;
+  border-radius: 9px;
+  border: 1.5px solid rgba(148, 163, 184, 0.55);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.14);
+  background: #0f172a;
+}
+
+#tools-attendance-admin-view .att-photo-thumb {
+  width: 56px;
+  height: 56px;
+  object-fit: cover;
+  display: block;
+}
+
+#tools-attendance-admin-view .ata-photo-tag {
+  position: absolute;
+  left: 3px;
+  bottom: 3px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: #fff;
+  background: rgba(15, 23, 42, 0.78);
+  pointer-events: none;
+}
+
+#tools-attendance-admin-view .ata-photo-tag.is-in {
+  background: rgba(22, 163, 74, 0.88);
+}
+
+#tools-attendance-admin-view .ata-photo-tag.is-out {
+  background: rgba(220, 38, 38, 0.88);
+}
+
+.ata-onduty-person.has-photo {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+}
+
+.ata-onduty-person.has-photo .ata-photo-thumb-btn {
+  margin-left: 0;
+  flex-shrink: 0;
+}
+
+.ata-onduty-person-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+[data-theme="dark"] #tools-attendance-admin-view .ata-photo-thumb-btn {
+  border-color: rgba(148, 163, 184, 0.35);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+}
+
 
 
 

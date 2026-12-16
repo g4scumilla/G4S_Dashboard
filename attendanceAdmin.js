@@ -1983,14 +1983,21 @@ function buildPhotoLinkNode(url, label = 'Photo', title = 'Attendance Photo', su
   btn.title = `${title} (click to enlarge)`;
   const img = document.createElement('img');
   img.className = 'att-photo-thumb';
-  img.src = getDriveImageUrl(cleanUrl, 160);
+  img.src = getDriveImageUrl(cleanUrl, 240);
   img.alt = label;
   img.loading = 'lazy';
   img.onerror = () => {
+    btn.replaceChildren();
     btn.classList.add('ata-photo-link');
     btn.textContent = label;
   };
   btn.appendChild(img);
+  if (label === 'In' || label === 'Out') {
+    const tag = document.createElement('span');
+    tag.className = `ata-photo-tag ${label === 'In' ? 'is-in' : 'is-out'}`;
+    tag.textContent = label;
+    btn.appendChild(tag);
+  }
   btn.addEventListener('click', (e) => {
     e.stopPropagation();
     openAdminPhotoViewer(cleanUrl, title, subtitle);
@@ -2055,7 +2062,21 @@ function renderOnDutyList() {
     if (rec.dateKey) parts.push(formatDisplayDate(rec.dateKey));
     metaEl.textContent = parts.join(' · ');
 
-    left.append(nameRow, metaEl);
+    const inPhotoBtn = buildPhotoLinkNode(
+      rec.checkInPhotoUrl,
+      'In',
+      `${rec.personnelName || 'Officer'} — Check-In`,
+      `${formatDisplayDate(rec.dateKey)} ${rec.checkInTime || ''}`.trim()
+    );
+    if (inPhotoBtn) {
+      left.classList.add('has-photo');
+      const personText = document.createElement('div');
+      personText.className = 'ata-onduty-person-text';
+      personText.append(nameRow, metaEl);
+      left.replaceChildren(inPhotoBtn, personText);
+    } else {
+      left.append(nameRow, metaEl);
+    }
 
     const zoneCol = document.createElement('div');
     zoneCol.className = 'ata-onduty-zone-col';
@@ -2082,16 +2103,6 @@ function renderOnDutyList() {
         rec.checkInLocationName || rec.checkInAddress || rec.dutyPost
       )
     );
-
-    const inPhotoBtn = buildPhotoLinkNode(
-      rec.checkInPhotoUrl,
-      'Photo',
-      `${rec.personnelName || 'Officer'} — Check-In`,
-      `${formatDisplayDate(rec.dateKey)} ${rec.checkInTime || ''}`.trim()
-    );
-    if (inPhotoBtn) {
-      inLocRow.appendChild(inPhotoBtn);
-    }
 
     zoneCol.append(zoneVal, inLocRow);
 
