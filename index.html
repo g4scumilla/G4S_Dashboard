@@ -351,6 +351,34 @@
                 <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="m9 18 6-6-6-6"/></svg>
               </span>
             </a>
+
+            <!-- Tool 5: Masterlogs (Admin-Only Complete Audit Records) -->
+            <a href="#tools-masterlogs" id="tools-masterlogs-link" class="tools-feature-card tools-card-emerald">
+              <div class="tools-op-row">
+                <div class="tools-card-icon-wrap tools-icon-masterlogs" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"></path>
+                    <rect x="9" y="3" width="6" height="4" rx="1"></rect>
+                    <path d="M9 12h6"></path>
+                    <path d="M9 16h4"></path>
+                  </svg>
+                  <span class="tools-avatar-badge tools-avatar-badge-masterlogs" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="6" y="11" width="12" height="9" rx="2"/><path d="M9 11V8a3 3 0 0 1 6 0v3"/></svg>
+                  </span>
+                </div>
+                <div class="tools-card-heading-group">
+                  <div class="tools-card-title-row">
+                    <h3 class="tools-card-title" data-i18n="tools.masterlogs.title">Masterlogs</h3>
+                    <span class="menu-flag menu-flag-form" data-i18n="tools.masterlogs.flag">Admin Only</span>
+                  </div>
+                  <p class="tools-card-sub" data-i18n="tools.masterlogs.sub">Complete audit log of every lookup, submission, duty punch, training &amp; admin event.</p>
+                </div>
+              </div>
+              <span class="btn btn-mint-outline btn-compact tools-get-started-btn">
+                <span data-i18n="tools.masterlogs.btn">Open Masterlogs</span>
+                <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="m9 18 6-6-6-6"/></svg>
+              </span>
+            </a>
           </div>
 
           <div class="tools-section-kicker tools-section-kicker-spaced">
@@ -2473,6 +2501,265 @@ Best regards,</textarea>
                 </div>
               </div>
             </section>
+          </div>
+        </div>
+
+        <!-- Masterlogs Admin Audit View -->
+        <div id="tools-masterlogs-view" class="tools-subview hidden" aria-label="Masterlogs">
+          <div class="mlog-shell">
+            <header class="mlog-header mlog-nonprint">
+              <div class="mlog-header-left">
+                <a href="#tools" id="tools-masterlogs-back-btn" class="trn-back-btn" aria-label="Back to Tools">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m15 18-6-6 6-6"/></svg>
+                </a>
+                <div class="ata-header-logo" aria-hidden="true">
+                  <img src="./assets/aistudio/images__1__44af763e.png" alt="G4S Logo" referrerpolicy="no-referrer" />
+                </div>
+                <div class="ata-header-copy">
+                  <h2 class="ata-header-title" data-i18n="mlog.title">Masterlogs</h2>
+                  <p class="ata-header-sub" data-i18n="mlog.sub">Cumilla Branch · Complete Activity &amp; Audit Records</p>
+                </div>
+              </div>
+              <div id="mlog-header-actions" class="mlog-header-actions hidden">
+                <span id="mlog-header-auth-badge" class="mlog-user-pill hidden">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+                  <span id="mlog-header-user-name">admin</span>
+                </span>
+                <button type="button" id="mlog-signout-btn" class="btn btn-secondary btn-compact mlog-signout-btn">
+                  <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                  <span data-i18n="mlog.signOut">Sign Out</span>
+                </button>
+              </div>
+            </header>
+
+            <div id="mlog-banner" class="ata-banner hidden mlog-nonprint" role="status" aria-live="polite">
+              <span id="mlog-banner-text"></span>
+            </div>
+
+            <!-- Mandatory Admin Login Gate (Same Admin Credentials as Attendance Admin) -->
+            <section id="mlog-admin-gate" class="ata-card ata-admin-gate-card ata-gate-card-v2 mlog-nonprint" aria-label="Masterlogs Admin Login Required">
+              <div class="ata-gate-inner">
+                <div class="ata-gate-logo-frame" aria-hidden="true">
+                  <img src="./assets/aistudio/images__1__44af763e.png" alt="G4S Logo" class="ata-gate-logo-img" referrerpolicy="no-referrer" />
+                </div>
+                <div class="ata-gate-badge" aria-hidden="true">
+                  <svg class="ata-gate-badge-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                    <path d="m9 12 2 2 4-4"/>
+                  </svg>
+                  <span data-i18n="mlog.gate.badge">G4S CUMILLA · ADMIN ACCESS ONLY</span>
+                </div>
+                <div class="ata-gate-copy">
+                  <h3 class="ata-card-title" data-i18n="mlog.gate.title">Masterlogs Admin Login</h3>
+                  <p class="ata-card-meta" data-i18n="mlog.gate.sub">Sign in with your Attendance Admin credentials to view every activity and system record across the portal.</p>
+                </div>
+
+                <form id="mlog-gate-login-form" class="ata-gate-form" novalidate>
+                  <div class="ata-field">
+                    <label for="mlog-gate-username" class="ata-field-lbl">
+                      <span data-i18n="mlog.gate.userLbl">Admin Username</span>
+                    </label>
+                    <div class="ata-input-wrap">
+                      <svg class="ata-input-leading-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                      <input id="mlog-gate-username" type="text" class="ata-input ata-input-with-icon" autocomplete="username" placeholder="Enter Admin Username" required />
+                    </div>
+                  </div>
+                  <div class="ata-field">
+                    <label for="mlog-gate-pin" class="ata-field-lbl">
+                      <span data-i18n="mlog.gate.pinLbl">Admin Password</span>
+                    </label>
+                    <div class="ata-input-wrap">
+                      <svg class="ata-input-leading-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                      <input id="mlog-gate-pin" type="password" class="ata-input ata-input-with-icon ata-input-with-eye" autocomplete="current-password" placeholder="Enter Admin Password" required />
+                      <button type="button" id="mlog-gate-pin-toggle" class="ata-input-eye-btn" aria-label="Show password" aria-pressed="false">
+                        <svg class="ata-eye-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                        <svg class="ata-eye-closed hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/></svg>
+                      </button>
+                    </div>
+                  </div>
+                  <div class="ata-gate-form-actions">
+                    <button type="submit" id="mlog-gate-submit-btn" class="btn btn-primary btn-compact ata-touch-btn ata-gate-primary-btn">
+                      <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                      <span data-i18n="mlog.gate.submit">Log In to Masterlogs</span>
+                    </button>
+                  </div>
+                  <div class="ata-gate-divider" aria-hidden="true">
+                    <span>PORTAL NAVIGATION</span>
+                  </div>
+                  <div class="att-gate-mode-switch">
+                    <a href="#tools" class="btn btn-secondary btn-compact ata-touch-btn ata-gate-outline-btn">
+                      <svg class="btn-icon-sm ata-outline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+                      <span data-i18n="tools.att.backBtn">Back to Tools</span>
+                    </a>
+                  </div>
+                </form>
+
+                <footer class="ata-gate-footer">
+                  <span class="ata-gate-footer-item">
+                    <svg class="ata-footer-cloud-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
+                    <span>Firebase</span>
+                  </span>
+                  <span class="ata-gate-footer-item">
+                    <svg class="ata-footer-pin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+                    <span>Cumilla Branch</span>
+                  </span>
+                </footer>
+              </div>
+            </section>
+
+            <!-- Authenticated Masterlogs Content -->
+            <div id="mlog-authenticated-content" class="mlog-auth-content hidden">
+              <!-- KPI Summary -->
+              <section class="ata-kpi-strip mlog-nonprint" aria-label="Masterlogs Summary">
+                <div class="ata-kpi-cell">
+                  <span class="ata-kpi-lbl" data-i18n="mlog.kpi.total">Total Records</span>
+                  <strong id="mlog-kpi-total" class="ata-kpi-val">0</strong>
+                </div>
+                <div class="ata-kpi-cell">
+                  <span class="ata-kpi-lbl" data-i18n="mlog.kpi.today">Today's Events</span>
+                  <strong id="mlog-kpi-today" class="ata-kpi-val ata-status-active">0</strong>
+                </div>
+                <div class="ata-kpi-cell">
+                  <span class="ata-kpi-lbl" data-i18n="mlog.kpi.modules">Active Modules</span>
+                  <strong id="mlog-kpi-modules" class="ata-kpi-val">0</strong>
+                </div>
+                <div class="ata-kpi-cell">
+                  <span class="ata-kpi-lbl" data-i18n="mlog.kpi.alerts">Warnings / Errors</span>
+                  <strong id="mlog-kpi-alerts" class="ata-kpi-val ata-status-warn">0</strong>
+                </div>
+              </section>
+
+              <!-- Filter & Toolbar Card -->
+              <section class="ata-card mlog-nonprint" aria-label="Masterlogs Filters and Actions">
+                <div class="mlog-toolbar-top">
+                  <div>
+                    <h3 class="ata-card-title" data-i18n="mlog.recordsTitle">Audit Trail &amp; Event Records</h3>
+                    <p id="mlog-sync-status" class="ata-card-meta">Syncing records...</p>
+                  </div>
+                  <div class="mlog-action-group">
+                    <button type="button" id="mlog-sync-btn" class="btn btn-mint-outline btn-compact">
+                      <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+                      <span data-i18n="mlog.btn.refresh">Refresh</span>
+                    </button>
+                    <button type="button" id="mlog-print-btn" class="btn btn-primary btn-compact">
+                      <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+                      <span data-i18n="mlog.btn.print">Print / PDF</span>
+                    </button>
+                    <button type="button" id="mlog-csv-btn" class="btn btn-secondary btn-compact">
+                      <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                      <span data-i18n="mlog.btn.csv">CSV</span>
+                    </button>
+                    <button type="button" id="mlog-clear-local-btn" class="btn btn-secondary btn-compact mlog-danger-outline">
+                      <span data-i18n="mlog.btn.clearCache">Clear Cache</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="mlog-filter-grid">
+                  <label class="ata-field mlog-filter-wide">
+                    <span class="ata-field-lbl" data-i18n="mlog.filter.searchLbl">Search</span>
+                    <input id="mlog-filter-search" type="search" class="ata-input" placeholder="Actor, Clock#, action, target, or details..." data-i18n-placeholder="mlog.filter.searchPh" />
+                  </label>
+                  <label class="ata-field">
+                    <span class="ata-field-lbl" data-i18n="mlog.filter.categoryLbl">Category</span>
+                    <select id="mlog-filter-category" class="ata-input">
+                      <option value="all">All Modules</option>
+                      <option value="pf_portal">PF Portal</option>
+                      <option value="id_card">ID Card &amp; NID</option>
+                      <option value="attendance">Officer Attendance</option>
+                      <option value="attendance_admin">Attendance Admin</option>
+                      <option value="training">Branch Training</option>
+                      <option value="auth_users">Auth &amp; Users</option>
+                      <option value="mail_reports">Mail &amp; Reports</option>
+                      <option value="masterlogs">Masterlogs</option>
+                      <option value="system">System</option>
+                    </select>
+                  </label>
+                  <label class="ata-field">
+                    <span class="ata-field-lbl" data-i18n="mlog.filter.statusLbl">Status</span>
+                    <select id="mlog-filter-status" class="ata-input">
+                      <option value="all">All Statuses</option>
+                      <option value="success">Success</option>
+                      <option value="info">Info</option>
+                      <option value="warning">Warning</option>
+                      <option value="error">Error</option>
+                    </select>
+                  </label>
+                  <label class="ata-field">
+                    <span class="ata-field-lbl" data-i18n="mlog.filter.fromLbl">From Date</span>
+                    <input id="mlog-filter-from" type="date" class="ata-input" />
+                  </label>
+                  <label class="ata-field">
+                    <span class="ata-field-lbl" data-i18n="mlog.filter.toLbl">To Date</span>
+                    <input id="mlog-filter-to" type="date" class="ata-input" />
+                  </label>
+                  <div class="mlog-filter-reset-wrap">
+                    <button type="button" id="mlog-filter-reset" class="btn btn-secondary btn-compact" data-i18n="ata.filter.reset">Reset</button>
+                  </div>
+                </div>
+
+                <div class="mlog-table-meta">
+                  <span id="mlog-count-label" class="ata-card-meta">Showing 0 of 0 matching records</span>
+                </div>
+
+                <div class="ata-table-scroll">
+                  <table class="ata-table mlog-table">
+                    <thead>
+                      <tr>
+                        <th data-i18n="mlog.col.time">Time &amp; Date</th>
+                        <th data-i18n="mlog.col.module">Module</th>
+                        <th data-i18n="mlog.col.action">Action</th>
+                        <th data-i18n="mlog.col.actor">Actor</th>
+                        <th data-i18n="mlog.col.target">Target</th>
+                        <th data-i18n="mlog.col.details">Details</th>
+                      </tr>
+                    </thead>
+                    <tbody id="mlog-tbody"></tbody>
+                  </table>
+                </div>
+
+                <div id="mlog-empty" class="trn-empty hidden">
+                  <p data-i18n="mlog.empty">No Masterlog records match your current filters yet.</p>
+                </div>
+
+                <div class="mlog-load-more-wrap">
+                  <button type="button" id="mlog-load-more-btn" class="btn btn-mint-outline btn-compact hidden">Show More</button>
+                </div>
+              </section>
+            </div>
+
+            <!-- Printable Sheet (Print Only) -->
+            <div id="mlog-print-sheet" class="mlog-print-only" aria-hidden="true"></div>
+
+            <!-- Record Detail Inspector Modal -->
+            <div id="mlog-detail-modal" class="trn-modal-backdrop hidden mlog-nonprint" role="dialog" aria-modal="true" aria-labelledby="mlog-detail-title">
+              <div class="trn-modal-card mlog-detail-card">
+                <div class="trn-modal-head">
+                  <h3 id="mlog-detail-title" data-i18n="mlog.detail.title">Masterlog Record Details</h3>
+                  <button type="button" id="mlog-detail-close-x" class="trn-modal-close" aria-label="Close">×</button>
+                </div>
+                <div id="mlog-detail-body" class="trn-modal-body"></div>
+                <div class="trn-modal-foot">
+                  <button type="button" id="mlog-detail-close-btn" class="btn btn-primary btn-compact" data-i18n="info.closeBtn">Close</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Clear Local Cache Confirmation Modal -->
+            <div id="mlog-clear-modal" class="trn-modal-backdrop hidden mlog-nonprint" role="dialog" aria-modal="true" aria-labelledby="mlog-clear-title">
+              <div class="trn-modal-card">
+                <div class="trn-modal-head">
+                  <h3 id="mlog-clear-title" data-i18n="mlog.clear.title">Clear Device Audit Cache?</h3>
+                </div>
+                <div class="trn-modal-body">
+                  <p data-i18n="mlog.clear.desc">This clears the local Masterlogs buffer stored on this browser/device. Records already synced to Firebase Firestore will not be deleted and can be reloaded anytime via Refresh.</p>
+                </div>
+                <div class="trn-modal-foot">
+                  <button type="button" id="mlog-clear-cancel-btn" class="btn btn-secondary btn-compact">Cancel</button>
+                  <button type="button" id="mlog-clear-confirm-btn" class="btn btn-primary btn-compact mlog-danger-fill">Clear Cache</button>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
 

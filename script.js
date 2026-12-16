@@ -31,6 +31,12 @@ import {
   initTrainingModule,
   refreshTrainingLanguage
 } from './training.js';
+import {
+  initMasterlogsModule,
+  refreshMasterlogsData,
+  refreshMasterlogsLanguage,
+  recordMasterlog
+} from './masterlogs.js';
 
 const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzwTmC2wL_QmHgayuxnpSU0aJnw40hDDgOskJB2mhTTVRAcqO9EPx6bAeKNEXiuHcQb/exec';
 
@@ -83,6 +89,9 @@ const els = {
   toolsTrainingLink: document.getElementById('tools-training-link'),
   toolsTrainingView: document.getElementById('tools-training-view'),
   toolsTrainingBackBtn: document.getElementById('tools-training-back-btn'),
+  toolsMasterlogsLink: document.getElementById('tools-masterlogs-link'),
+  toolsMasterlogsView: document.getElementById('tools-masterlogs-view'),
+  toolsMasterlogsBackBtn: document.getElementById('tools-masterlogs-back-btn'),
   toolsFaqLink: document.getElementById('tools-faq-link'),
   toolsFaqView: document.getElementById('tools-faq-view'),
   toolsFaqBackBtn: document.getElementById('tools-faq-back-btn'),
@@ -274,6 +283,26 @@ function init() {
       return appEnvState.isApp || detectAndroidAppContext().isApp;
     }
   });
+  initMasterlogsModule({
+    state,
+    navigate: navigateToHash,
+    get isAndroidApp() {
+      return appEnvState.isApp || detectAndroidAppContext().isApp;
+    }
+  });
+  const pfFormDownloadLink = document.getElementById('pf-form-download-link');
+  if (pfFormDownloadLink) {
+    pfFormDownloadLink.addEventListener('click', () => {
+      recordMasterlog({
+        category: 'pf_portal',
+        module: 'Official PF Form',
+        action: 'Download Official PF Form',
+        status: 'info',
+        target: 'PF_Inclusion_Form',
+        details: 'Opened/downloaded Official Provident Fund Inclusion Form from Tools.'
+      });
+    });
+  }
   state.sheetSyncPromise = loadSheetReferenceData();
   testConnection();
   seedAdminUserInFirestore();
@@ -687,6 +716,22 @@ function initToolsMenu() {
 
   if (els.toolsTrainingBackBtn) {
     els.toolsTrainingBackBtn.addEventListener('click', (event) => {
+      event.preventDefault();
+      navigateToHash('#tools');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  if (els.toolsMasterlogsLink) {
+    els.toolsMasterlogsLink.addEventListener('click', (event) => {
+      event.preventDefault();
+      navigateToHash('#tools-masterlogs');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  if (els.toolsMasterlogsBackBtn) {
+    els.toolsMasterlogsBackBtn.addEventListener('click', (event) => {
       event.preventDefault();
       navigateToHash('#tools');
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1449,7 +1494,23 @@ async function handleShareIdCardPdf(p1Fields, p2Fields) {
       'info',
       t('idcard.pdfShareFallback', { file: fileName })
     );
+    recordMasterlog({
+      category: 'id_card',
+      module: 'ID Card Form',
+      action: 'Export / Share ID Card PDF',
+      status: 'success',
+      target: fileName,
+      details: `Generated ID Card PDF (${fileName}) for clocks ${[p1Fields.clock?.input?.value?.trim(), p2Fields.clock?.input?.value?.trim()].filter(Boolean).join(', ') || 'manual'}.`,
+      meta: { method: 'pdf' }
+    });
   } catch (err) {
+    recordMasterlog({
+      category: 'id_card',
+      module: 'ID Card Form',
+      action: 'ID Card PDF Export Failed',
+      status: 'error',
+      details: (err && err.message) || 'Failed to export ID Card PDF.'
+    });
     showIdCardShareStatus(
       'error',
       (err && err.message) || t('idcard.pdfShareErr')
@@ -1475,6 +1536,15 @@ async function handlePrintIdCard(p1Fields, p2Fields) {
   );
   const suffix = [c1, c2].filter(Boolean).join('_');
   const jobName = suffix ? 'G4S_ID_Card_' + suffix : 'G4S_ID_Card_Form';
+  recordMasterlog({
+    category: 'id_card',
+    module: 'ID Card Form',
+    action: 'Print ID Card Sheet',
+    status: 'info',
+    target: suffix || 'Manual ID Form',
+    details: `Printed 2-per-page ID Card sheet (${jobName}).`,
+    meta: { clockNumber: [c1, c2].filter(Boolean).join(', '), method: 'print' }
+  });
 
   if (window.AndroidAppBridge && typeof window.AndroidAppBridge.printPage === 'function') {
     try {
@@ -1934,7 +2004,24 @@ async function handleNidScanFiles(slot, fileList, fields) {
       t('idcard.scanSuccessPartial', { fields: formatLocalizedList(filledLabels) }),
       skipNotes.join('; ')
     );
+    recordMasterlog({
+      category: 'id_card',
+      module: 'NID OCR Scan',
+      action: 'NID Smart Scan Completed',
+      status: 'success',
+      target: fields.clock?.input?.value?.trim() || slot.toUpperCase(),
+      details: `Scanned ${files.length} NID image(s) for slot ${slot.toUpperCase()}; filled: ${filledLabels.join(', ')}.`,
+      meta: { clockNumber: fields.clock?.input?.value?.trim() || '', count: String(files.length), method: 'ocr' }
+    });
   } catch (err) {
+    recordMasterlog({
+      category: 'id_card',
+      module: 'NID OCR Scan',
+      action: 'NID Smart Scan Failed',
+      status: 'error',
+      target: fields.clock?.input?.value?.trim() || slot.toUpperCase(),
+      details: (err && err.message) || 'NID scan error.'
+    });
     setIdCardNidStatus(
       slot,
       'error',
@@ -2583,6 +2670,16 @@ function initIdCardTool() {
       hideElement(els.idcardReviewPanel);
       showElement(els.idcardResult);
       syncIdCardStepIndicator(3);
+      const clocks = [p1Fields.clock?.input?.value?.trim(), p2Fields.clock?.input?.value?.trim()].filter(Boolean).join(', ');
+      recordMasterlog({
+        category: 'id_card',
+        module: 'ID Card Form',
+        action: 'Generate ID Card Preview',
+        status: 'info',
+        target: clocks || 'Manual Entry',
+        details: `Generated printable 2-per-page ID Card preview (${clocks || 'Manual'}).`,
+        meta: { clockNumber: clocks }
+      });
       if (els.idcardResult) {
         els.idcardResult.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       }
@@ -2715,6 +2812,7 @@ function applyLanguage(lang) {
   refreshAttendanceLanguage();
   refreshAttendanceAdminLanguage();
   refreshTrainingLanguage();
+  refreshMasterlogsLanguage();
 
   if (state.portalStage === 'preview' && state.currentRecord) {
     const lookupPayload = state.lastLookupData || {
@@ -2867,6 +2965,7 @@ function canGoBackInPortal() {
     hash === '#tools-attendance-admin' ||
     hash === '#tools-attendance-admin-settings' ||
     hash === '#tools-training' ||
+    hash === '#tools-masterlogs' ||
     hash === '#tools-faq' ||
     hash === '#tools-privacy'
   ) {
@@ -2915,6 +3014,7 @@ function handleNavBack() {
     hash === '#tools-attendance' ||
     hash === '#tools-attendance-admin' ||
     hash === '#tools-training' ||
+    hash === '#tools-masterlogs' ||
     hash === '#tools-faq' ||
     hash === '#tools-privacy'
   ) {
@@ -2980,6 +3080,7 @@ function syncMobileBottomNav(hash) {
     normalized === '#tools-attendance-admin' ||
     normalized === '#tools-attendance-admin-settings' ||
     normalized === '#tools-training' ||
+    normalized === '#tools-masterlogs' ||
     normalized === '#tools-faq' ||
     normalized === '#tools-privacy';
 
@@ -3088,6 +3189,7 @@ function syncToolsRoute() {
     hash === '#tools-attendance-admin' ||
     hash === '#tools-attendance-admin-settings' ||
     hash === '#tools-training' ||
+    hash === '#tools-masterlogs' ||
     hash === '#tools-faq' ||
     hash === '#tools-privacy' ||
     hash === '#tools-terms' ||
@@ -3110,7 +3212,8 @@ function syncToolsRoute() {
         hash === '#tools-attendance' ||
         hash === '#tools-attendance-admin' ||
         hash === '#tools-attendance-admin-settings' ||
-        hash === '#tools-training'
+        hash === '#tools-training' ||
+        hash === '#tools-masterlogs'
       ) {
         hideElement(toolsPageHeader);
       } else {
@@ -3124,6 +3227,7 @@ function syncToolsRoute() {
     hideElement(els.toolsAttendanceAdminView);
     hideElement(els.toolsAttendanceAdminSettingsView);
     hideElement(els.toolsTrainingView);
+    hideElement(els.toolsMasterlogsView);
     hideElement(els.toolsIdCardView);
     hideElement(els.toolsFaqView);
     hideElement(els.toolsPrivacyView);
@@ -3147,6 +3251,9 @@ function syncToolsRoute() {
       refreshAttendanceAdminData();
     } else if (hash === '#tools-training') {
       showElement(els.toolsTrainingView);
+    } else if (hash === '#tools-masterlogs') {
+      showElement(els.toolsMasterlogsView);
+      refreshMasterlogsData({ forceCloud: true });
     } else if (hash === '#tools-id-card') {
       showElement(els.toolsIdCardView);
     } else if (hash === '#tools-faq') {
@@ -3254,7 +3361,22 @@ async function handleSaveEndpoint(event) {
 
     els.setupFeedback.textContent = t('setup.connected');
     syncEndpointVisibility();
+    recordMasterlog({
+      category: 'system',
+      module: 'Portal Endpoint',
+      action: 'Update Apps Script Endpoint',
+      status: 'success',
+      target: 'PF Backend URL',
+      details: 'Verified and saved PF Apps Script Web App URL.'
+    });
   } catch (err) {
+    recordMasterlog({
+      category: 'system',
+      module: 'Portal Endpoint',
+      action: 'Apps Script Endpoint Update Failed',
+      status: 'error',
+      details: err && err.message ? err.message : 'Endpoint validation error.'
+    });
     els.setupFeedback.textContent = t('setup.errConnect', { msg: err.message });
   }
 }
@@ -3307,6 +3429,15 @@ async function performLookup(clock) {
 
     if (!data || data.ok !== true || !data.record) {
       const msg = (data && data.message) || t('lookup.errNotFound');
+      recordMasterlog({
+        category: 'pf_portal',
+        module: 'PF Lookup',
+        action: 'PF Clock Lookup Not Found',
+        status: 'warning',
+        target: clock,
+        details: msg,
+        meta: { clockNumber: clock }
+      });
       showLookupError(msg);
       return;
     }
@@ -3319,8 +3450,27 @@ async function performLookup(clock) {
       state.serviceEndDate = data.serviceEndDate;
     }
 
+    recordMasterlog({
+      category: 'pf_portal',
+      module: 'PF Lookup',
+      action: 'PF Clock Lookup',
+      status: 'info',
+      target: `${data.record.clock || clock} · ${data.record.name || ''}`.trim(),
+      details: `Looked up Clock# ${data.record.clock || clock} (${data.record.name || '--'}, ${data.record.rank || '--'}, Status: ${data.eligibilityStatus || (data.alreadySubmitted ? 'DUPLICATE' : 'ELIGIBLE')}).`,
+      meta: { clockNumber: data.record.clock || clock, note: data.eligibilityStatus || '' }
+    });
+
     renderPreview(data);
   } catch (err) {
+    recordMasterlog({
+      category: 'pf_portal',
+      module: 'PF Lookup',
+      action: 'PF Lookup Network Error',
+      status: 'error',
+      target: clock,
+      details: (err && err.message) || 'Network error during lookup.',
+      meta: { clockNumber: clock }
+    });
     showLookupError(t('lookup.errNetwork'));
     console.error('Lookup error:', err);
   } finally {
@@ -3509,6 +3659,15 @@ async function handleConfirmSave() {
 
     if (!data || data.ok !== true) {
       const message = (data && data.message) || t('submit.errFailed');
+      recordMasterlog({
+        category: 'pf_portal',
+        module: 'PF Inclusion',
+        action: 'PF Inclusion Submission Rejected',
+        status: 'warning',
+        target: state.currentClock,
+        details: `${message} (Code: ${(data && data.code) || 'ERROR'})`,
+        meta: { clockNumber: state.currentClock, note: (data && data.code) || '' }
+      });
       const blockingCodes = [
         'DUPLICATE',
         'ALREADY_PF_MEMBER',
@@ -3537,8 +3696,27 @@ async function handleConfirmSave() {
       return;
     }
 
+    recordMasterlog({
+      category: 'pf_portal',
+      module: 'PF Inclusion',
+      action: 'PF Inclusion Application Submitted',
+      status: 'success',
+      target: `${state.currentClock} · ${(data.record && data.record.name) || (state.currentRecord && state.currentRecord.name) || ''}`.trim(),
+      details: `Submitted PF Inclusion application for Clock# ${state.currentClock} (SL: ${data.sl || '--'}, Ref: ${data.submissionId || '--'}).`,
+      meta: { clockNumber: state.currentClock, note: data.submissionId || '' }
+    });
+
     renderSuccess(data);
   } catch (err) {
+    recordMasterlog({
+      category: 'pf_portal',
+      module: 'PF Inclusion',
+      action: 'PF Inclusion Submit Failed',
+      status: 'error',
+      target: state.currentClock,
+      details: (err && err.message) || 'Network error submitting PF application.',
+      meta: { clockNumber: state.currentClock }
+    });
     showSubmitError(t('submit.errNetwork'));
     console.error('Submit error:', err);
   } finally {

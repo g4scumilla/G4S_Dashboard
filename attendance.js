@@ -409,6 +409,19 @@ function renderUserAuthGate() {
 }
 
 function signOutOfficer() {
+  const prevOfficer = attState.profile?.fullName
+    ? `${attState.profile.fullName} (#${attState.profile.personnelCode || ''})`
+    : attState.profile?.personnelCode || 'Officer';
+  window.g4sRecordMasterlog?.({
+    category: 'auth_users',
+    module: 'Officer Auth',
+    action: 'Officer Sign-Out',
+    status: 'info',
+    actor: prevOfficer,
+    actorRole: 'officer',
+    target: attState.profile?.personnelCode || 'Officer Attendance',
+    details: `Officer ${prevOfficer} signed out of Officer Attendance.`
+  });
   saveActiveOfficerSession(null);
   attState.profileMenuOpen = false;
   attState.editProfileOpen = false;
@@ -1969,6 +1982,21 @@ async function executeDutySubmission(pending) {
       saveLocalStore();
 
       const mins = computeDutyMinutes(updatedRec);
+      window.g4sRecordMasterlog?.({
+        category: 'attendance',
+        module: 'Officer Attendance',
+        action: 'Stop Duty (Check-Out)',
+        status: 'success',
+        actor: `${p.fullName} (#${p.personnelCode})`,
+        actorRole: 'officer',
+        target: `${p.personnelCode} · ${openShift.dutyPost || p.dutyPost || ''}`.trim(),
+        details: `Stopped duty at ${finalOutTime} (Duration: ${mins !== null ? formatDurationMinutes(mins) : '--'}${hasCoords ? `, GPS ${loc.lat.toFixed(4)},${loc.lng.toFixed(4)}` : ''}).`,
+        meta: {
+          clockNumber: p.personnelCode,
+          zone: openShift.dutyPost || p.dutyPost || '',
+          note: note || ''
+        }
+      });
       if (attEls.dutyNoteInput) attEls.dutyNoteInput.value = '';
       showAttBanner(
         t(hasCoords ? 'att.msg.stopped' : 'att.msg.stoppedNoGps', {
@@ -1979,6 +2007,17 @@ async function executeDutySubmission(pending) {
       renderAllViews();
     } catch (err) {
       const msg = String((err && err.message) || 'Could not stop duty.');
+      window.g4sRecordMasterlog?.({
+        category: 'attendance',
+        module: 'Officer Attendance',
+        action: 'Stop Duty Failed',
+        status: 'error',
+        actor: `${p.fullName} (#${p.personnelCode})`,
+        actorRole: 'officer',
+        target: p.personnelCode,
+        details: msg,
+        meta: { clockNumber: p.personnelCode }
+      });
       const synced = await syncAttendanceFromSheet({ silent: true });
       if (synced && !getOpenActiveShift()) {
         if (attEls.dutyNoteInput) attEls.dutyNoteInput.value = '';
@@ -2086,12 +2125,39 @@ async function executeDutySubmission(pending) {
     attState.attendance.push(record);
     saveLocalStore();
 
+    window.g4sRecordMasterlog?.({
+      category: 'attendance',
+      module: 'Officer Attendance',
+      action: 'Start Duty (Check-In)',
+      status: 'success',
+      actor: `${p.fullName} (#${p.personnelCode})`,
+      actorRole: 'officer',
+      target: `${p.personnelCode} · ${post}`,
+      details: `Started duty at ${record.checkInTime} on ${dKey} at ${post}${loc.lat !== null ? ` (GPS ${loc.lat.toFixed(4)},${loc.lng.toFixed(4)})` : ''}.`,
+      meta: {
+        clockNumber: p.personnelCode,
+        zone: post,
+        note: note || ''
+      }
+    });
+
     if (attEls.dutyNoteInput) attEls.dutyNoteInput.value = '';
     // Keep Active Duty notice in one single place (#att-duty-shift-summary) instead of duplicating in #att-banner
     hideAttBanner();
     renderAllViews();
   } catch (err) {
     const msg = String((err && err.message) || 'Could not start duty.');
+    window.g4sRecordMasterlog?.({
+      category: 'attendance',
+      module: 'Officer Attendance',
+      action: 'Start Duty Failed',
+      status: 'error',
+      actor: `${p.fullName} (#${p.personnelCode})`,
+      actorRole: 'officer',
+      target: `${p.personnelCode} · ${post}`,
+      details: msg,
+      meta: { clockNumber: p.personnelCode, zone: post }
+    });
     const synced = await syncAttendanceFromSheet({ silent: true });
     if (synced && getOpenActiveShift()) {
       showAttBanner('An active duty was found and loaded. You can stop it now.', true);
@@ -2187,6 +2253,17 @@ async function handleProfileSave(event) {
   });
 
   if (attEls.profPin) attEls.profPin.value = '';
+  window.g4sRecordMasterlog?.({
+    category: 'attendance',
+    module: 'Officer Profile',
+    action: 'Update Officer Profile',
+    status: savedCloud ? 'success' : 'warning',
+    actor: `${fullName} (#${code})`,
+    actorRole: attState.activeUser?.role || 'officer',
+    target: `${code} · ${dutyPost}`,
+    details: `Updated officer profile (${fullName}, ${designation}, Zone: ${dutyPost}${newPin ? ', PIN updated' : ''})${savedCloud ? '' : ' [local pending sync]'}.`,
+    meta: { clockNumber: code, zone: dutyPost }
+  });
   if (!savedCloud) {
     showAttBanner('Profile updated locally; cloud sync will retry when online.', true);
   } else {
@@ -2449,6 +2526,17 @@ async function handleShareOrSavePdf() {
 
     downloadBlobInBrowser(pdfBlob, fileName);
     showAttBanner(t('att.rep.pdfSavedFallback', { file: fileName }));
+    window.g4sRecordMasterlog?.({
+      category: 'mail_reports',
+      module: 'Officer Attendance Report',
+      action: 'Export / Share Officer Attendance PDF',
+      status: 'success',
+      actor: `${attState.profile.fullName} (#${attState.profile.personnelCode})`,
+      actorRole: 'officer',
+      target: fileName,
+      details: `Generated monthly Officer Attendance PDF (${fileName}).`,
+      meta: { clockNumber: attState.profile.personnelCode, method: 'pdf' }
+    });
   } catch (err) {
     showAttBanner((err && err.message) || t('att.err.pdfFailed'), true);
   } finally {
@@ -2470,6 +2558,17 @@ async function handlePrintPdf() {
   const codeSlug = sanitizeKey(attState.profile.personnelCode || 'Officer');
   const monthSlug = monthKeyFromDate(todayKey());
   const jobName = `G4S_Attendance_${codeSlug}_${monthSlug}`;
+  window.g4sRecordMasterlog?.({
+    category: 'mail_reports',
+    module: 'Officer Attendance Report',
+    action: 'Print Officer Attendance Report',
+    status: 'info',
+    actor: `${attState.profile.fullName} (#${attState.profile.personnelCode})`,
+    actorRole: 'officer',
+    target: jobName,
+    details: `Printed monthly Officer Attendance report for ${attState.profile.fullName} (#${attState.profile.personnelCode}).`,
+    meta: { clockNumber: attState.profile.personnelCode, method: 'print' }
+  });
 
   if (window.AndroidAppBridge && typeof window.AndroidAppBridge.printPage === 'function') {
     document.body.classList.add('print-attendance-report');
@@ -2761,10 +2860,32 @@ export function initAttendanceModule(portalRef) {
       try {
         const res = await authenticateOfficerUser(clockVal, pinVal);
         if (!res.ok) {
+          window.g4sRecordMasterlog?.({
+            category: 'auth_users',
+            module: 'Officer Auth',
+            action: 'Failed Officer Login',
+            status: 'error',
+            actor: clockVal || 'Unknown Officer',
+            actorRole: 'officer',
+            target: clockVal,
+            details: res.message || 'Invalid Clock Number or PIN.',
+            meta: { clockNumber: clockVal }
+          });
           showAttBanner(res.message, true);
           return;
         }
         applyAuthenticatedUserToState(res.user);
+        window.g4sRecordMasterlog?.({
+          category: 'auth_users',
+          module: 'Officer Auth',
+          action: 'Officer Login',
+          status: 'success',
+          actor: `${attState.profile.fullName} (#${attState.profile.personnelCode})`,
+          actorRole: 'officer',
+          target: attState.profile.personnelCode,
+          details: `Officer ${attState.profile.fullName} (#${attState.profile.personnelCode}) signed into Officer Attendance.`,
+          meta: { clockNumber: attState.profile.personnelCode, zone: attState.profile.dutyPost || '' }
+        });
         if (attEls.gatePin) attEls.gatePin.value = '';
         syncEyeToggleState(attEls.gatePinToggle, attEls.gatePin, 'Show PIN', 'Hide PIN', false);
         attState.profileMenuOpen = false;
@@ -2792,10 +2913,30 @@ export function initAttendanceModule(portalRef) {
       try {
         const res = await authenticateAdminUser(userVal, pinVal);
         if (!res.ok) {
+          window.g4sRecordMasterlog?.({
+            category: 'auth_users',
+            module: 'Attendance Admin Auth',
+            action: 'Failed Admin Login (Gate)',
+            status: 'error',
+            actor: userVal || 'Unknown Admin',
+            actorRole: 'admin',
+            target: 'Attendance Admin',
+            details: res.message || 'Invalid Admin credentials.'
+          });
           showAttBanner(res.message, true);
           return;
         }
         await setAttendanceAdminSession(res.user);
+        window.g4sRecordMasterlog?.({
+          category: 'auth_users',
+          module: 'Attendance Admin Auth',
+          action: 'Admin Login (Gate)',
+          status: 'success',
+          actor: `${res.user.displayName || res.user.username} (${res.user.username})`,
+          actorRole: 'admin',
+          target: 'Attendance Admin',
+          details: 'Admin authenticated via Officer Attendance Admin switch.'
+        });
         window.location.hash = '#tools-attendance-admin';
         window.scrollTo({ top: 0, behavior: 'smooth' });
         showAttBanner(`Signed in as Admin (${res.user.displayName || res.user.username}).`, false, null, {
@@ -2894,8 +3035,20 @@ export function initAttendanceModule(portalRef) {
 
   if (attEls.clearLocalBtn) {
     attEls.clearLocalBtn.addEventListener('click', () => {
+      const prevLen = attState.attendance.length;
       attState.attendance = [];
       saveLocalStore();
+      window.g4sRecordMasterlog?.({
+        category: 'attendance',
+        module: 'Officer Attendance',
+        action: 'Clear Local Attendance Logs',
+        status: 'warning',
+        actor: attState.profile?.fullName ? `${attState.profile.fullName} (#${attState.profile.personnelCode})` : 'Officer',
+        actorRole: 'officer',
+        target: attState.profile?.personnelCode || 'Local Cache',
+        details: `Cleared ${prevLen} local device attendance cache records.`,
+        meta: { count: String(prevLen), clockNumber: attState.profile?.personnelCode || '' }
+      });
       showAttBanner(t('att.msg.localCleared'));
       renderAllViews();
     });

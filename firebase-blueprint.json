@@ -42,6 +42,52 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "userId"]
+    },
+    "Masterlog": {
+      "title": "Masterlog",
+      "description": "Immutable portal-wide audit trail recording every operation across PF Portal, ID Card, Attendance, Training, Users, and Mail",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "timestamp": { "type": "string", "format": "date-time", "maxLength": 40 },
+        "createdAtMs": { "type": "integer" },
+        "dateKey": { "type": "string", "maxLength": 16 },
+        "category": {
+          "type": "string",
+          "enum": [
+            "pf_portal",
+            "id_card",
+            "attendance",
+            "attendance_admin",
+            "training",
+            "auth_users",
+            "mail_reports",
+            "masterlogs",
+            "system"
+          ]
+        },
+        "module": { "type": "string", "maxLength": 80 },
+        "action": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["success", "info", "warning", "error"] },
+        "actor": { "type": "string", "maxLength": 140 },
+        "actorRole": { "type": "string", "enum": ["admin", "officer", "user", "system"] },
+        "target": { "type": "string", "maxLength": 160 },
+        "details": { "type": "string", "maxLength": 600 },
+        "source": { "type": "string", "maxLength": 80 },
+        "meta": {
+          "type": "object",
+          "properties": {
+            "clockNumber": { "type": "string", "maxLength": 60 },
+            "zone": { "type": "string", "maxLength": 120 },
+            "client": { "type": "string", "maxLength": 140 },
+            "count": { "type": "string", "maxLength": 40 },
+            "method": { "type": "string", "maxLength": 80 },
+            "note": { "type": "string", "maxLength": 240 },
+            "device": { "type": "string", "maxLength": 80 }
+          }
+        }
+      },
+      "required": ["id", "timestamp", "createdAtMs", "dateKey", "category", "module", "action", "status", "actor", "actorRole"]
     }
   },
   "firestore": {
@@ -52,6 +98,10 @@
     "/users/{userId}/settings/{settingId}": {
       "schema": "UserSettings",
       "description": "Specific user configuration subcollection such as email settings"
+    },
+    "/masterlogs/{logId}": {
+      "schema": "Masterlog",
+      "description": "Portal-wide chronological audit log records across all modules"
     }
   }
 }

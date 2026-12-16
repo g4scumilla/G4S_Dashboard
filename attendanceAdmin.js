@@ -484,6 +484,10 @@ export function isAttendanceAdminLoggedIn() {
   return Boolean(ataState.activeUser && ataState.activeUser.usernameKey);
 }
 
+export function getActiveAdminUser() {
+  return ataState.activeUser ? { ...ataState.activeUser } : null;
+}
+
 export async function authenticateAdminUser(rawUser, pin) {
   const usernameKey = normalizeUsernameKey(rawUser);
   const cleanPin = String(pin || '').trim();
@@ -617,6 +621,19 @@ export function renderAdminAuthGate() {
 }
 
 export function signOutAttendanceAdmin() {
+  const prevAdmin = ataState.activeUser
+    ? `${ataState.activeUser.displayName || ataState.activeUser.username} (${ataState.activeUser.username || ataState.activeUser.usernameKey})`
+    : 'Admin';
+  window.g4sRecordMasterlog?.({
+    category: 'auth_users',
+    module: 'Attendance Admin Auth',
+    action: 'Admin Sign-Out',
+    status: 'info',
+    actor: prevAdmin,
+    actorRole: 'admin',
+    target: 'Admin Session',
+    details: `${prevAdmin} signed out of Admin session.`
+  });
   saveActiveUserSession(null);
   syncEmailDraftFromActiveUser();
   renderAdminAuthGate();
@@ -721,12 +738,23 @@ async function saveEmailsForUser(usernameKey, prefs) {
 
   // Persist directly to Firebase Firestore for this user
   try {
-    return await saveUserEmailSettingsToFirestore(usernameKey, {
+    const cloudOk = await saveUserEmailSettingsToFirestore(usernameKey, {
       to: cleanTo,
       cc: cleanCc,
       bcc: cleanBcc,
       updatedAt
     });
+    window.g4sRecordMasterlog?.({
+      category: 'mail_reports',
+      module: 'Email Settings',
+      action: 'Save Report Email Recipients',
+      status: cloudOk ? 'success' : 'warning',
+      actorRole: 'admin',
+      target: usernameKey,
+      details: `Saved recipients for ${usernameKey}: To(${cleanTo.length}), CC(${cleanCc.length}), BCC(${cleanBcc.length}).`,
+      meta: { count: String(cleanTo.length + cleanCc.length + cleanBcc.length) }
+    });
+    return cloudOk;
   } catch (err) {
     console.warn('Firebase email save notice:', err);
     return false;
@@ -1548,6 +1576,16 @@ async function handleUserManageSubmit(event) {
 
     resetUserManageForm();
     await loadAndRenderUsersDirectory();
+    window.g4sRecordMasterlog?.({
+      category: 'auth_users',
+      module: 'User Management',
+      action: editId ? 'Update User Account' : 'Create User Account',
+      status: saved ? 'success' : 'warning',
+      actorRole: 'admin',
+      target: `${code} · ${fullName}`,
+      details: `${editId ? 'Updated' : 'Created'} ${finalRole.toUpperCase()} account for ${fullName} (CL# ${code}, Zone: ${dutyPost}).`,
+      meta: { clockNumber: code, zone: dutyPost }
+    });
     if (saved) {
       showAtaBanner(editId ? `Updated user ${fullName} (CL# ${code}).` : `Added user ${fullName} (CL# ${code}).`);
     } else {
@@ -1579,6 +1617,16 @@ async function handleDeleteUser(user) {
     resetUserManageForm();
   }
   await loadAndRenderUsersDirectory();
+  window.g4sRecordMasterlog?.({
+    category: 'auth_users',
+    module: 'User Management',
+    action: 'Delete User Account',
+    status: deletedCloud ? 'warning' : 'error',
+    actorRole: 'admin',
+    target: `${user.personnelCode} · ${user.fullName}`,
+    details: `Removed user account ${user.fullName} (CL# ${user.personnelCode}, Role: ${user.role || 'officer'}).`,
+    meta: { clockNumber: user.personnelCode || user.id }
+  });
   if (deletedCloud) {
     showAtaBanner(`Removed user ${user.fullName} (CL# ${user.personnelCode}).`);
   } else {
@@ -1699,6 +1747,16 @@ async function handleAdminProfileSubmit(event) {
     renderAdminAuthGate();
     renderSetEmailSection();
     if (ataEls.apPin) ataEls.apPin.value = '';
+    window.g4sRecordMasterlog?.({
+      category: 'auth_users',
+      module: 'Admin Profile',
+      action: 'Update Admin Profile',
+      status: saved ? 'success' : 'warning',
+      actor: `${fullName} (${code})`,
+      actorRole: 'admin',
+      target: code,
+      details: `Updated admin profile (${fullName}, ${designation}${newPin ? ', password updated' : ''}).`
+    });
     if (saved) {
       showAtaBanner('Admin profile saved to Firebase.');
     } else {
@@ -3006,6 +3064,16 @@ async function handleSaveOrSharePdf({ everyone = false } = {}) {
         }
       }
       showAtaBanner(`Downloaded ${files.length} individual PDF reports (1 per user).`);
+      window.g4sRecordMasterlog?.({
+        category: 'mail_reports',
+        module: 'Attendance Admin Report',
+        action: 'Export Individual Attendance PDFs',
+        status: 'success',
+        actorRole: 'admin',
+        target: `${files.length} PDF files`,
+        details: `Exported ${files.length} individual Attendance PDF reports (${previewData.periodLabel}).`,
+        meta: { count: String(files.length), method: 'pdf' }
+      });
       return;
     }
 
@@ -3020,6 +3088,16 @@ async function handleSaveOrSharePdf({ everyone = false } = {}) {
             files: [pdfFile],
             title: data.titleText,
             text: `${data.scopeName} · ${data.periodLabel}`
+          });
+          window.g4sRecordMasterlog?.({
+            category: 'mail_reports',
+            module: 'Attendance Admin Report',
+            action: 'Share Attendance Admin PDF',
+            status: 'success',
+            actorRole: 'admin',
+            target: fileName,
+            details: `Shared ${data.titleText} (${data.scopeName} · ${data.periodLabel}).`,
+            meta: { count: String(data.records.length), method: 'pdf' }
           });
           return;
         } catch (shareErr) {
@@ -3036,6 +3114,16 @@ async function handleSaveOrSharePdf({ everyone = false } = {}) {
 
     downloadBlobInBrowser(pdfBlob, fileName);
     showAtaBanner(t('att.rep.pdfSavedFallback', { file: fileName }));
+    window.g4sRecordMasterlog?.({
+      category: 'mail_reports',
+      module: 'Attendance Admin Report',
+      action: 'Export Attendance Admin PDF',
+      status: 'success',
+      actorRole: 'admin',
+      target: fileName,
+      details: `Exported ${data.titleText} (${data.scopeName} · ${data.periodLabel}, ${data.records.length} shifts).`,
+      meta: { count: String(data.records.length), method: 'pdf' }
+    });
   } catch (err) {
     showAtaBanner((err && err.message) || t('att.err.pdfFailed'), true);
   } finally {
@@ -3180,6 +3268,16 @@ async function handleExportDoc({ everyone = false } = {}) {
 
     downloadBlobInBrowser(blob, fileName);
     showAtaBanner(t('ata.msg.docExported', { file: fileName }));
+    window.g4sRecordMasterlog?.({
+      category: 'mail_reports',
+      module: 'Attendance Admin Report',
+      action: 'Export Attendance Admin Word (.doc)',
+      status: 'success',
+      actorRole: 'admin',
+      target: fileName,
+      details: `Exported Word report (${fileName}, ${data.records.length} shifts).`,
+      meta: { count: String(data.records.length), method: 'doc' }
+    });
   } finally {
     ataState.isBusyDoc = false;
     if (triggerBtn) triggerBtn.disabled = false;
@@ -3199,6 +3297,16 @@ async function handlePrintAdminReport({ everyone = false } = {}) {
   const scopeSlug = data.isSingleOfficer ? sanitizeKey(data.scopeCode) : 'All_Users';
   const monthSlug = ataState.filters.month || 'All_Months';
   const jobName = `G4S_Admin_Attendance_${scopeSlug}_${monthSlug}`;
+  window.g4sRecordMasterlog?.({
+    category: 'mail_reports',
+    module: 'Attendance Admin Report',
+    action: 'Print Attendance Admin Report',
+    status: 'info',
+    actorRole: 'admin',
+    target: jobName,
+    details: `Printed ${data.titleText} (${data.scopeName} · ${data.periodLabel}, ${data.records.length} shifts).`,
+    meta: { count: String(data.records.length), method: 'print' }
+  });
 
   if (window.AndroidAppBridge && typeof window.AndroidAppBridge.printPage === 'function') {
     document.body.classList.add('print-attendance-admin-report');
@@ -3281,6 +3389,16 @@ function handleExportCsv({ everyone = false } = {}) {
 
   downloadBlobInBrowser(csvBlob, fileName);
   showAtaBanner(t('ata.msg.csvExported', { file: fileName }));
+  window.g4sRecordMasterlog?.({
+    category: 'mail_reports',
+    module: 'Attendance Admin Report',
+    action: 'Export Attendance Admin CSV',
+    status: 'success',
+    actorRole: 'admin',
+    target: fileName,
+    details: `Exported Attendance CSV (${fileName}, ${data.records.length} shifts).`,
+    meta: { count: String(data.records.length), method: 'csv' }
+  });
 }
 
 function buildEmailTextBody(data) {
@@ -3568,8 +3686,18 @@ async function executePendingMailReport(overridePayload = null) {
       }
       closeMailConfirmModal();
       const totalCount = saved.to.length + saved.cc.length + saved.bcc.length;
+      const attachedCount = isMultiIndividual ? (Number(resp.attachmentCount) || data.officerGroups.length) : 1;
+      window.g4sRecordMasterlog?.({
+        category: 'mail_reports',
+        module: 'Attendance Email',
+        action: 'Send Attendance Report Email',
+        status: 'success',
+        actorRole: 'admin',
+        target: `${toJoined || 'Recipients'} (${selectedFormat.toUpperCase()})`,
+        details: `Sent 1 email (${selectedFormat.toUpperCase()}, ${attachedCount} attachment(s), mode: ${data.reportMode || 'combined'}) to ${totalCount} recipient(s): ${subject}`,
+        meta: { count: String(attachedCount), method: selectedFormat }
+      });
       if (isMultiIndividual) {
-        const attachedCount = Number(resp.attachmentCount) || data.officerGroups.length;
         showAtaBanner(
           `Sent 1 email with ${attachedCount} individual ${selectedFormat.toUpperCase()} attachments (1 per user) to ${totalCount} recipient(s).`
         );
@@ -3582,6 +3710,15 @@ async function executePendingMailReport(overridePayload = null) {
       return;
     } catch (err) {
       closeMailConfirmModal();
+      window.g4sRecordMasterlog?.({
+        category: 'mail_reports',
+        module: 'Attendance Email',
+        action: 'Send Attendance Email Failed',
+        status: 'error',
+        actorRole: 'admin',
+        target: toJoined || 'Recipients',
+        details: (err && err.message) || 'Email sending failed.'
+      });
       showAtaBanner((err && err.message) || t('ata.err.mailFailed'), true);
       return;
     } finally {
@@ -4038,6 +4175,16 @@ export function initAttendanceAdminModule(portalRef) {
 
       const res = await authenticateAdminUser(rawUser, pin);
       if (!res.ok) {
+        window.g4sRecordMasterlog?.({
+          category: 'auth_users',
+          module: 'Attendance Admin Auth',
+          action: 'Failed Admin Login',
+          status: 'error',
+          actor: rawUser || 'Unknown Admin',
+          actorRole: 'admin',
+          target: 'Attendance Admin',
+          details: res.message || 'Invalid username or password.'
+        });
         showAtaBanner(res.message, true);
         return;
       }
@@ -4047,6 +4194,16 @@ export function initAttendanceAdminModule(portalRef) {
       await syncEmailDraftFromActiveUser();
       renderAdminAuthGate();
       renderAllViews();
+      window.g4sRecordMasterlog?.({
+        category: 'auth_users',
+        module: 'Attendance Admin Auth',
+        action: 'Admin Login (Attendance)',
+        status: 'success',
+        actor: `${res.user.displayName || res.user.username} (${res.user.username})`,
+        actorRole: 'admin',
+        target: 'Attendance Admin',
+        details: 'Admin logged in to Attendance Admin Dashboard.'
+      });
       showAtaBanner(t('ata.auth.msgSignedIn', { user: res.user.displayName || res.user.username }), false, {
         toast: true,
         autoDismissMs: 2800
@@ -4071,6 +4228,16 @@ export function initAttendanceAdminModule(portalRef) {
 
       const res = await authenticateAdminUser(rawUser, pin);
       if (!res.ok) {
+        window.g4sRecordMasterlog?.({
+          category: 'auth_users',
+          module: 'Attendance Admin Auth',
+          action: 'Failed Admin Login (Modal)',
+          status: 'error',
+          actor: rawUser || 'Unknown Admin',
+          actorRole: 'admin',
+          target: 'Attendance Admin',
+          details: res.message || 'Invalid username or password.'
+        });
         showAuthBanner(res.message, true);
         return;
       }
@@ -4082,6 +4249,16 @@ export function initAttendanceAdminModule(portalRef) {
       renderAllViews();
       if (ataEls.signInPin) ataEls.signInPin.value = '';
       closeAuthModal();
+      window.g4sRecordMasterlog?.({
+        category: 'auth_users',
+        module: 'Attendance Admin Auth',
+        action: 'Admin Login (Modal)',
+        status: 'success',
+        actor: `${res.user.displayName || res.user.username} (${res.user.username})`,
+        actorRole: 'admin',
+        target: 'Attendance Admin',
+        details: 'Admin logged in via Admin account modal.'
+      });
       showAtaBanner(t('ata.auth.msgSignedIn', { user: res.user.displayName || res.user.username }), false, {
         toast: true,
         autoDismissMs: 2800

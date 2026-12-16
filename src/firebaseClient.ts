@@ -15,6 +15,7 @@ import {
   deleteDoc,
   query,
   where,
+  orderBy,
   limit
 } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
@@ -348,3 +349,190 @@ export async function seedAdminUserInFirestore() {
     console.log('Firestore admin seed note:', err);
   }
 }
+
+export type MasterlogCategory =
+  | 'pf_portal'
+  | 'id_card'
+  | 'attendance'
+  | 'attendance_admin'
+  | 'training'
+  | 'auth_users'
+  | 'mail_reports'
+  | 'masterlogs'
+  | 'system';
+
+export type MasterlogStatus = 'success' | 'info' | 'warning' | 'error';
+export type MasterlogActorRole = 'admin' | 'officer' | 'user' | 'system';
+
+export interface MasterlogMeta {
+  clockNumber?: string;
+  zone?: string;
+  client?: string;
+  count?: string;
+  method?: string;
+  note?: string;
+  device?: string;
+}
+
+export interface MasterlogEntry {
+  id: string;
+  timestamp: string;
+  createdAtMs: number;
+  dateKey: string;
+  category: MasterlogCategory;
+  module: string;
+  action: string;
+  status: MasterlogStatus;
+  actor: string;
+  actorRole: MasterlogActorRole;
+  target?: string;
+  details?: string;
+  source?: string;
+  meta?: MasterlogMeta;
+}
+
+const VALID_MASTERLOG_CATEGORIES = new Set<string>([
+  'pf_portal',
+  'id_card',
+  'attendance',
+  'attendance_admin',
+  'training',
+  'auth_users',
+  'mail_reports',
+  'masterlogs',
+  'system'
+]);
+
+const VALID_MASTERLOG_STATUSES = new Set<string>(['success', 'info', 'warning', 'error']);
+const VALID_MASTERLOG_ROLES = new Set<string>(['admin', 'officer', 'user', 'system']);
+
+function clipMasterlogStr(val: unknown, maxLen: number): string {
+  return String(val ?? '').replace(/\s+/g, ' ').trim().slice(0, maxLen);
+}
+
+function sanitizeMasterlogPayload(input: Partial<MasterlogEntry>): MasterlogEntry {
+  const now = new Date();
+  const rawMs = Number(input.createdAtMs);
+  const createdAtMs =
+    Number.isFinite(rawMs) && rawMs >= 1700000000000 && rawMs <= 4102444800000
+      ? Math.floor(rawMs)
+      : now.getTime();
+  const tsDate = new Date(createdAtMs);
+  const isoTs = clipMasterlogStr(input.timestamp || tsDate.toISOString(), 40) || now.toISOString();
+  const rawDateKey = clipMasterlogStr(input.dateKey || isoTs.slice(0, 10), 16);
+  const dateKey = /^\d{4}-\d{2}-\d{2}$/.test(rawDateKey)
+    ? rawDateKey
+    : tsDate.toISOString().slice(0, 10);
+
+  const rawId = String(input.id || `mlog_${createdAtMs}_${Math.random().toString(36).slice(2, 8)}`)
+    .replace(/[^a-zA-Z0-9_-]/g, '_')
+    .slice(0, 128);
+  const id = rawId.length >= 3 ? rawId : `ml_${rawId}_${createdAtMs}`.slice(0, 128);
+
+  const category = (VALID_MASTERLOG_CATEGORIES.has(String(input.category || ''))
+    ? input.category
+    : 'system') as MasterlogCategory;
+  const status = (VALID_MASTERLOG_STATUSES.has(String(input.status || ''))
+    ? input.status
+    : 'info') as MasterlogStatus;
+  const actorRole = (VALID_MASTERLOG_ROLES.has(String(input.actorRole || ''))
+    ? input.actorRole
+    : 'user') as MasterlogActorRole;
+
+  const payload: MasterlogEntry = {
+    id,
+    timestamp: isoTs.length >= 10 ? isoTs : now.toISOString(),
+    createdAtMs,
+    dateKey,
+    category,
+    module: clipMasterlogStr(input.module, 80) || 'Portal',
+    action: clipMasterlogStr(input.action, 120) || 'Event',
+    status,
+    actor: clipMasterlogStr(input.actor, 140) || 'Guest / Portal User',
+    actorRole
+  };
+
+  const target = clipMasterlogStr(input.target, 160);
+  if (target) payload.target = target;
+
+  const details = clipMasterlogStr(input.details, 600);
+  if (details) payload.details = details;
+
+  const source = clipMasterlogStr(input.source, 80);
+  if (source) payload.source = source;
+
+  if (input.meta && typeof input.meta === 'object') {
+    const meta: MasterlogMeta = {};
+    const clockNumber = clipMasterlogStr(input.meta.clockNumber, 60);
+    const zone = clipMasterlogStr(input.meta.zone, 120);
+    const client = clipMasterlogStr(input.meta.client, 140);
+    const count = clipMasterlogStr(input.meta.count, 40);
+    const method = clipMasterlogStr(input.meta.method, 80);
+    const note = clipMasterlogStr(input.meta.note, 240);
+    const device = clipMasterlogStr(input.meta.device, 80);
+    if (clockNumber) meta.clockNumber = clockNumber;
+    if (zone) meta.zone = zone;
+    if (client) meta.client = client;
+    if (count) meta.count = count;
+    if (method) meta.method = method;
+    if (note) meta.note = note;
+    if (device) meta.device = device;
+    if (Object.keys(meta).length > 0) {
+      payload.meta = meta;
+    }
+  }
+
+  return payload;
+}
+
+export async function recordMasterlogToFirestore(entry: Partial<MasterlogEntry>): Promise<MasterlogEntry | null> {
+  try {
+    const payload = sanitizeMasterlogPayload(entry);
+    await setDoc(doc(db, 'masterlogs', payload.id), payload);
+    return payload;
+  } catch (err) {
+    console.warn('Failed to write masterlog to Firestore:', err);
+    return null;
+  }
+}
+
+export async function listMasterlogsFromFirestore(options: { maxResults?: number; minCreatedAtMs?: number } = {}): Promise<MasterlogEntry[]> {
+  try {
+    const maxResults = Math.min(Math.max(Number(options.maxResults) || 250, 1), 500);
+    const minMs =
+      Number.isFinite(Number(options.minCreatedAtMs)) && Number(options.minCreatedAtMs) >= 1700000000000
+        ? Math.floor(Number(options.minCreatedAtMs))
+        : 1700000000000;
+    const q = query(
+      collection(db, 'masterlogs'),
+      where('createdAtMs', '>=', minMs),
+      orderBy('createdAtMs', 'desc'),
+      limit(maxResults)
+    );
+    const snap = await getDocs(q);
+    const items: MasterlogEntry[] = [];
+    snap.forEach((docSnap) => {
+      const data = docSnap.data() as MasterlogEntry;
+      if (data && data.id) {
+        items.push(data);
+      }
+    });
+    return items;
+  } catch (err) {
+    console.warn('Failed to list masterlogs from Firestore:', err);
+    return [];
+  }
+}
+
+export async function deleteMasterlogFromFirestore(logId: string): Promise<boolean> {
+  try {
+    const cleanId = String(logId || '').trim().replace(/[^a-zA-Z0-9_-]/g, '_');
+    if (!cleanId) return false;
+    await deleteDoc(doc(db, 'masterlogs', cleanId));
+    return true;
+  } catch (err) {
+    console.warn('Failed to delete masterlog from Firestore:', err);
+    return false;
+  }
+}
+

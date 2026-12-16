@@ -877,6 +877,12 @@ body[data-stage="tools"] .portal-grid {
   color: #6d28d9;
 }
 
+.tools-icon-masterlogs {
+  background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%);
+  border-color: #fca5a5;
+  color: #b91c1c;
+}
+
 .tools-icon-theme {
   background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
   border-color: #fcd34d;
@@ -2640,6 +2646,13 @@ html.dark .btn-scan-cam.has-queued-photo {
   body:not(.print-training-report) #tools-training-view,
   body.print-training-report #tools-id-card-view,
   body.print-training-report #tools-attendance-view,
+  body:not(.print-masterlogs-report) #tools-masterlogs-view,
+  body.print-masterlogs-report #tools-id-card-view,
+  body.print-masterlogs-report #tools-attendance-view,
+  body.print-masterlogs-report #tools-attendance-admin-view,
+  body.print-masterlogs-report #tools-attendance-admin-settings-view,
+  body.print-masterlogs-report #tools-training-view,
+  .mlog-nonprint,
   #tools-faq-view,
   #tools-privacy-view,
   #tools-terms-view,
@@ -4779,6 +4792,12 @@ html.dark .tools-icon-training {
   background: rgba(139, 92, 246, 0.18);
   border-color: rgba(196, 181, 253, 0.42);
   color: #c4b5fd;
+}
+
+html.dark .tools-icon-masterlogs {
+  background: rgba(239, 68, 68, 0.18);
+  border-color: rgba(252, 165, 165, 0.42);
+  color: #fca5a5;
 }
 
 html.dark .tools-icon-theme {
@@ -12494,6 +12513,405 @@ html.dark .att-photo-subrow td {
 .att-subrow-tag.is-out {
   background: rgba(220, 38, 38, 0.48);
 }
+
+/* ============================================================================
+   Masterlogs Audit View (.mlog-*)
+   ============================================================================ */
+
+.tools-avatar-badge-masterlogs {
+  background: #dc2626;
+  color: #ffffff;
+}
+
+.tools-page:has(#tools-masterlogs-view:not(.hidden)) {
+  padding: 14px;
+}
+
+.mlog-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.mlog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1.5px solid rgba(16, 185, 129, 0.22);
+}
+
+.mlog-header-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.mlog-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.mlog-user-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(16, 185, 129, 0.3);
+  color: var(--accent-emerald, #047857);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.mlog-user-pill svg {
+  width: 15px;
+  height: 15px;
+}
+
+.mlog-auth-content {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.mlog-toolbar-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.mlog-action-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.mlog-danger-outline {
+  color: #dc2626 !important;
+  border-color: rgba(220, 38, 38, 0.35) !important;
+}
+
+.mlog-danger-fill {
+  background: #dc2626 !important;
+  border-color: #dc2626 !important;
+  color: #ffffff !important;
+}
+
+.mlog-filter-grid {
+  display: grid;
+  grid-template-columns: minmax(210px, 1.5fr) repeat(4, minmax(130px, 1fr)) auto;
+  gap: 10px;
+  align-items: end;
+  margin-bottom: 10px;
+}
+
+.mlog-filter-reset-wrap {
+  display: flex;
+  align-items: flex-end;
+}
+
+.mlog-table-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.mlog-table tbody tr.mlog-row {
+  cursor: pointer;
+  transition: background-color 0.14s ease;
+}
+
+.mlog-table tbody tr.mlog-row:hover {
+  background: rgba(16, 185, 129, 0.06);
+}
+
+.mlog-mono {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+}
+
+.mlog-time-cell,
+.mlog-action-cell,
+.mlog-actor-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mlog-time-cell span,
+.mlog-sub-meta {
+  font-size: 0.73rem;
+  color: var(--text-muted, #64748b);
+}
+
+.mlog-cat-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: rgba(100, 116, 139, 0.12);
+  color: #334155;
+  width: fit-content;
+}
+
+.mlog-cat-badge.is-emerald { background: rgba(16, 185, 129, 0.14); color: #047857; }
+.mlog-cat-badge.is-indigo { background: rgba(99, 102, 241, 0.14); color: #4338ca; }
+.mlog-cat-badge.is-blue { background: rgba(59, 130, 246, 0.14); color: #1d4ed8; }
+.mlog-cat-badge.is-teal { background: rgba(20, 184, 166, 0.14); color: #0f766e; }
+.mlog-cat-badge.is-violet { background: rgba(139, 92, 246, 0.14); color: #6d28d9; }
+.mlog-cat-badge.is-amber { background: rgba(245, 158, 11, 0.16); color: #b45309; }
+.mlog-cat-badge.is-sky { background: rgba(14, 165, 233, 0.15); color: #0369a1; }
+
+.mlog-status-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  width: fit-content;
+}
+
+.mlog-status-badge.is-success { background: rgba(16, 185, 129, 0.16); color: #047857; }
+.mlog-status-badge.is-info { background: rgba(59, 130, 246, 0.15); color: #1d4ed8; }
+.mlog-status-badge.is-warning { background: rgba(245, 158, 11, 0.18); color: #b45309; }
+.mlog-status-badge.is-error { background: rgba(239, 68, 68, 0.16); color: #b91c1c; }
+
+.mlog-role-tag {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--text-muted, #64748b);
+  letter-spacing: 0.03em;
+}
+
+.mlog-target-pill {
+  display: inline-block;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  word-break: break-word;
+}
+
+.mlog-details-preview {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  color: var(--text-secondary, #475569);
+  max-width: 340px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.mlog-load-more-wrap {
+  display: flex;
+  justify-content: center;
+  margin-top: 12px;
+}
+
+.mlog-detail-card {
+  max-width: 640px;
+}
+
+.mlog-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.mlog-detail-grid > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(148, 163, 184, 0.08);
+}
+
+.mlog-detail-grid span,
+.mlog-detail-desc span,
+.mlog-detail-meta span {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--text-muted, #64748b);
+}
+
+.mlog-detail-desc {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(16, 185, 129, 0.06);
+  border: 1px solid rgba(16, 185, 129, 0.18);
+  margin-bottom: 12px;
+}
+
+.mlog-detail-desc p {
+  margin: 4px 0 0;
+  font-size: 0.88rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.mlog-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.mlog-meta-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border-hairline, #e2e8f0);
+}
+
+.mlog-status-text.is-success { color: #059669; }
+.mlog-status-text.is-info { color: #2563eb; }
+.mlog-status-text.is-warning { color: #d97706; }
+.mlog-status-text.is-error { color: #dc2626; }
+
+.mlog-print-only {
+  display: none;
+}
+
+html.dark .mlog-user-pill {
+  background: rgba(16, 185, 129, 0.18);
+  color: #6ee7b7;
+}
+
+html.dark .mlog-cat-badge { color: #e2e8f0; background: rgba(148, 163, 184, 0.2); }
+html.dark .mlog-cat-badge.is-emerald { color: #6ee7b7; background: rgba(16, 185, 129, 0.22); }
+html.dark .mlog-cat-badge.is-indigo { color: #a5b4fc; background: rgba(99, 102, 241, 0.22); }
+html.dark .mlog-cat-badge.is-blue { color: #93c5fd; background: rgba(59, 130, 246, 0.22); }
+html.dark .mlog-cat-badge.is-teal { color: #5eead4; background: rgba(20, 184, 166, 0.22); }
+html.dark .mlog-cat-badge.is-violet { color: #c4b5fd; background: rgba(139, 92, 246, 0.22); }
+html.dark .mlog-cat-badge.is-amber { color: #fde68a; background: rgba(245, 158, 11, 0.22); }
+html.dark .mlog-cat-badge.is-sky { color: #7dd3fc; background: rgba(14, 165, 233, 0.22); }
+
+html.dark .mlog-status-badge.is-success { color: #6ee7b7; background: rgba(16, 185, 129, 0.22); }
+html.dark .mlog-status-badge.is-info { color: #93c5fd; background: rgba(59, 130, 246, 0.22); }
+html.dark .mlog-status-badge.is-warning { color: #fde68a; background: rgba(245, 158, 11, 0.22); }
+html.dark .mlog-status-badge.is-error { color: #fca5a5; background: rgba(239, 68, 68, 0.24); }
+
+@media (max-width: 900px) {
+  .mlog-filter-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .mlog-filter-wide {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 640px) {
+  .tools-page:has(#tools-masterlogs-view:not(.hidden)) {
+    padding: 10px;
+  }
+
+  .mlog-detail-grid,
+  .mlog-meta-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .mlog-details-preview {
+    max-width: 100%;
+  }
+}
+
+@media print {
+  body.print-masterlogs-report .mlog-print-only {
+    display: block !important;
+  }
+
+  body.print-masterlogs-report .mlog-print-doc {
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    color: #0f172a;
+    font-size: 10pt;
+  }
+
+  body.print-masterlogs-report .mlog-print-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    border-bottom: 2px solid #047857;
+    padding-bottom: 8px;
+    margin-bottom: 10px;
+  }
+
+  body.print-masterlogs-report .mlog-print-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  body.print-masterlogs-report .mlog-print-logo {
+    width: 42px;
+    height: 42px;
+    object-fit: contain;
+  }
+
+  body.print-masterlogs-report .mlog-print-brand h2 {
+    margin: 0;
+    font-size: 13pt;
+  }
+
+  body.print-masterlogs-report .mlog-print-brand p {
+    margin: 2px 0 0;
+    font-size: 8.5pt;
+    color: #475569;
+  }
+
+  body.print-masterlogs-report .mlog-print-meta {
+    text-align: right;
+    font-size: 8pt;
+    line-height: 1.4;
+  }
+
+  body.print-masterlogs-report .mlog-print-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 7.8pt;
+  }
+
+  body.print-masterlogs-report .mlog-print-table th,
+  body.print-masterlogs-report .mlog-print-table td {
+    border: 1px solid #cbd5e1;
+    padding: 4px 5px;
+    text-align: left;
+    vertical-align: top;
+    word-break: break-word;
+  }
+
+  body.print-masterlogs-report .mlog-print-table thead th {
+    background: #ecfdf5;
+    color: #064e3b;
+    font-weight: 700;
+  }
+}
+
 
 
 

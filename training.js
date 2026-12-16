@@ -878,6 +878,15 @@ function handleSaveG4SReportAttendeesToRecords() {
       trnState.workspace.records.rows.push(...newRows);
       saveWorkspace();
       renderRecordsView();
+      window.g4sRecordMasterlog?.({
+        category: 'training',
+        module: 'Branch Training',
+        action: 'Save Training Session Attendees',
+        status: 'success',
+        target: `${g.client || 'Branch'} · ${combinedTopics}`,
+        details: `Logged ${newRows.length} guard training record(s) from G4S Training Report (${g.date || '--'}, Trainer: ${primaryTrainer || '--'}).`,
+        meta: { client: g.client || '', count: String(newRows.length) }
+      });
       showTrnBanner(`Saved ${newRows.length} attendee record(s) to Training Records.`);
     }
   });
@@ -1167,6 +1176,15 @@ async function exportG4SWordDoc() {
     return;
   }
   downloadBlob(blob, filename);
+  window.g4sRecordMasterlog?.({
+    category: 'training',
+    module: 'Branch Training Report',
+    action: 'Export Training Word (.doc)',
+    status: 'success',
+    target: filename,
+    details: `Exported G4S Training Report Word doc (${g.client || 'Branch'}, ${g.attendees.length} attendees).`,
+    meta: { client: g.client || '', count: String(g.attendees.length), method: 'doc' }
+  });
 }
 
 async function handlePrintG4SReport() {
@@ -1177,6 +1195,15 @@ async function handlePrintG4SReport() {
   } finally {
     if (trnEls.g4sPrintBtn) trnEls.g4sPrintBtn.disabled = false;
   }
+  window.g4sRecordMasterlog?.({
+    category: 'training',
+    module: 'Branch Training Report',
+    action: 'Print G4S Training Report',
+    status: 'info',
+    target: trnState.g4s.client || trnState.g4s.date || 'Training Report',
+    details: `Printed G4S Training Report (${trnState.g4s.attendees.length} attendees).`,
+    meta: { client: trnState.g4s.client || '', count: String(trnState.g4s.attendees.length), method: 'print' }
+  });
   document.body.classList.add('print-training-report');
   const cleanup = () => document.body.classList.remove('print-training-report');
   window.addEventListener('afterprint', cleanup, { once: true });
@@ -1280,6 +1307,14 @@ function renderDirectoryView() {
             saveWorkspace();
             syncDatalists();
             renderDirectoryView();
+            window.g4sRecordMasterlog?.({
+              category: 'training',
+              module: 'Training Directory',
+              action: `Delete ${tabKey} Entry`,
+              status: 'warning',
+              target: row.filter(Boolean).slice(0, 2).join(' · ') || tabKey,
+              details: `Deleted entry from Branch Training ${tabKey} directory.`
+            });
             showTrnBanner('Directory entry removed.');
           }
         });
@@ -1352,6 +1387,14 @@ function saveDirInlineForm(event) {
     trnState.workspace[tabKey].rows.unshift(rowValues);
     showTrnBanner('Directory entry added.');
   }
+  window.g4sRecordMasterlog?.({
+    category: 'training',
+    module: 'Training Directory',
+    action: trnState.editingDirRowIdx !== null ? `Update ${tabKey} Entry` : `Add ${tabKey} Entry`,
+    status: 'success',
+    target: rowValues.filter(Boolean).slice(0, 2).join(' · ') || tabKey,
+    details: `${trnState.editingDirRowIdx !== null ? 'Updated' : 'Added'} entry in ${tabKey}: ${rowValues.filter(Boolean).join(', ')}.`
+  });
   saveWorkspace();
   syncDatalists();
   closeDirInlineForm();
@@ -1596,6 +1639,15 @@ function handleLogFormSubmit(event) {
     saveWorkspace();
     closeLogTrainingModal();
     renderRecordsView();
+    window.g4sRecordMasterlog?.({
+      category: 'training',
+      module: 'Branch Training',
+      action: 'Update Training Record',
+      status: 'success',
+      target: `${clock || '--'} · ${guardName}`,
+      details: `Updated training record (${topic}, Date: ${date}, Client: ${client || '--'}, Hours: ${hours}).`,
+      meta: { clockNumber: clock || '', client: client || '' }
+    });
     showTrnBanner('Training record updated.');
     return;
   }
@@ -1642,6 +1694,15 @@ function handleLogFormSubmit(event) {
   saveWorkspace();
   closeLogTrainingModal();
   renderRecordsView();
+  window.g4sRecordMasterlog?.({
+    category: 'training',
+    module: 'Branch Training',
+    action: 'Log New Training Record',
+    status: 'success',
+    target: `${targets.map((t) => t.clock || t.name).slice(0, 3).join(', ')} (${topic})`,
+    details: `Logged ${newRows.length} training record(s) for topic "${topic}" on ${date} (Trainer: ${trainer || '--'}).`,
+    meta: { client: client || '', count: String(newRows.length) }
+  });
   showTrnBanner(`Logged ${newRows.length} training record(s) locally.`);
 }
 
@@ -1684,6 +1745,15 @@ function runImport(replace) {
     closeImportModal();
     if (key === 'records') renderRecordsView();
     else renderDirectoryView();
+    window.g4sRecordMasterlog?.({
+      category: 'training',
+      module: 'Branch Training',
+      action: replace ? 'Replace Training Rows' : 'Import Training Rows',
+      status: 'success',
+      target: key === 'records' ? 'Training Records' : key,
+      details: `${replace ? 'Replaced' : 'Imported'} ${addedRows.length} row(s) into "${key}".`,
+      meta: { count: String(addedRows.length), mode: replace ? 'replace' : 'append' }
+    });
     showTrnBanner(`Imported ${rows.length} row(s) into ${key}.`);
   };
 
@@ -1783,6 +1853,15 @@ async function handleExportRecordsPdf() {
   `;
   try {
     await exportElementToPdf(wrapper, `g4s-training-records-${new Date().toISOString().slice(0, 10)}.pdf`);
+    window.g4sRecordMasterlog?.({
+      category: 'training',
+      module: 'Branch Training Report',
+      action: 'Export Training Records PDF',
+      status: 'success',
+      target: `${records.length} records`,
+      details: `Exported ${records.length} filtered Training Record(s) to PDF.`,
+      meta: { count: String(records.length), method: 'pdf' }
+    });
     showTrnBanner('Training Records PDF exported.');
   } catch (err) {
     showTrnBanner(err.message || 'Could not export PDF.', true);
@@ -1830,6 +1909,15 @@ async function handleExportRecordsWord() {
     return;
   }
   downloadBlob(blob, filename);
+  window.g4sRecordMasterlog?.({
+    category: 'training',
+    module: 'Branch Training Report',
+    action: 'Export Training Records Word (.doc)',
+    status: 'success',
+    target: filename,
+    details: `Exported ${records.length} filtered Training Record(s) to Word.`,
+    meta: { count: String(records.length), method: 'doc' }
+  });
 }
 
 function handleExportRecordsCsv() {
@@ -1847,6 +1935,15 @@ function handleExportRecordsCsv() {
     new Blob(['\ufeff', lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }),
     `g4s-training-records-${new Date().toISOString().slice(0, 10)}.csv`
   );
+  window.g4sRecordMasterlog?.({
+    category: 'training',
+    module: 'Branch Training Report',
+    action: 'Export Training Records CSV',
+    status: 'success',
+    target: `${records.length} records`,
+    details: `Exported ${records.length} filtered Training Record(s) to CSV.`,
+    meta: { count: String(records.length), method: 'csv' }
+  });
 }
 
 function openPreviewModal(arrayIdx) {
@@ -2211,6 +2308,16 @@ export function initTrainingModule(portalRef) {
             trnState.workspace.records.rows.splice(idx, 1);
             saveWorkspace();
             renderRecordsView();
+            window.g4sRecordMasterlog?.({
+              category: 'training',
+              module: 'Branch Training',
+              action: 'Delete Training Record',
+              status: 'warning',
+              target: rec ? (rec.guard || rec.clock || rec.topic) : `Row #${idx + 1}`,
+              details: rec
+                ? `Deleted training record: ${rec.guard || rec.clock} · ${rec.topic} (${rec.date}).`
+                : `Deleted training record at row #${idx + 1}.`
+            });
             showTrnBanner('Training record deleted.');
           }
         });
@@ -2331,6 +2438,15 @@ export function initTrainingModule(portalRef) {
       }
       try {
         await exportElementToPdf(trnEls.g4sPrintSheet, `g4s-training-${trnState.g4s.date || 'report'}.pdf`);
+        window.g4sRecordMasterlog?.({
+          category: 'training',
+          module: 'Branch Training Report',
+          action: 'Export G4S Training PDF',
+          status: 'success',
+          target: trnState.g4s.client || trnState.g4s.date || 'G4S Training PDF',
+          details: `Exported G4S Training Report PDF (${trnState.g4s.attendees.length} attendees).`,
+          meta: { client: trnState.g4s.client || '', count: String(trnState.g4s.attendees.length), method: 'pdf' }
+        });
         showTrnBanner('Downloaded G4S Security Personnel Training PDF.');
       } catch (err) {
         showTrnBanner(err.message || 'Could not generate PDF.', true);
@@ -2370,6 +2486,15 @@ export function initTrainingModule(portalRef) {
         cc: (trnEls.g4sEmailCc?.value || '').trim(),
         subject: (trnEls.g4sEmailSubject?.value || trnState.g4s.headerTitle).trim(),
         body: `${(trnEls.g4sEmailBody?.value || '').trim()}\n\n(Attach ${slug}.pdf before sending.)`
+      });
+      window.g4sRecordMasterlog?.({
+        category: 'mail_reports',
+        module: 'Branch Training Email',
+        action: 'Open Training Report Email Draft',
+        status: 'info',
+        target: to,
+        details: `Prepared training report email draft to ${to}.`,
+        meta: { client: trnState.g4s.client || '', method: 'mailto' }
       });
       showTrnBanner('Opened your email draft with the report ready to attach.');
     });
@@ -2418,6 +2543,14 @@ export function initTrainingModule(portalRef) {
           saveWorkspace();
           syncDatalists();
           renderDirectoryView();
+          window.g4sRecordMasterlog?.({
+            category: 'training',
+            module: 'Training Directory',
+            action: `Restore Default ${key} Roster`,
+            status: 'warning',
+            target: key,
+            details: `Restored default ${key} roster in Branch Training.`
+          });
           showTrnBanner(`Restored default ${key} roster.`);
         }
       });
@@ -2436,6 +2569,14 @@ export function initTrainingModule(portalRef) {
         trnState.workspace.photos.unshift(photo);
         saveWorkspace();
         renderPicturesView();
+        window.g4sRecordMasterlog?.({
+          category: 'training',
+          module: 'Training Pictures',
+          action: 'Upload Training Photo',
+          status: 'success',
+          target: photo.name,
+          details: `Uploaded training photo "${photo.name}" to local gallery.`
+        });
         showTrnBanner(`Saved "${photo.name}" to local Training Pictures.`);
       } catch (err) {
         showTrnBanner(err.message || 'Could not upload photo.', true);
@@ -2467,6 +2608,14 @@ export function initTrainingModule(portalRef) {
             trnState.workspace.photos = trnState.workspace.photos.filter((p) => p.id !== pid);
             saveWorkspace();
             renderPicturesView();
+            window.g4sRecordMasterlog?.({
+              category: 'training',
+              module: 'Training Pictures',
+              action: 'Delete Training Photo',
+              status: 'warning',
+              target: pid || 'Training Photo',
+              details: 'Deleted a training picture from local gallery.'
+            });
             showTrnBanner('Picture removed.');
           }
         });
@@ -2484,6 +2633,14 @@ export function initTrainingModule(portalRef) {
       };
       saveScriptCfg();
       renderAppsScriptView();
+      window.g4sRecordMasterlog?.({
+        category: 'settings',
+        module: 'Branch Training',
+        action: 'Save Training Apps Script Settings',
+        status: 'info',
+        target: trnState.scriptCfg.spreadsheetId || 'Apps Script Config',
+        details: `Updated Training Apps Script configuration (Sheet: ${trnState.scriptCfg.spreadsheetId || '--'}).`
+      });
       showTrnBanner('Saved Apps Script settings locally. Script code updated.');
     });
   }
@@ -2619,6 +2776,7 @@ export function initTrainingModule(portalRef) {
       const idx = trnState.previewRecordRowIdx;
       closePreviewModal();
       if (idx === null) return;
+      const rec = getNormalizedRecords()[idx];
       openConfirmModal({
         title: 'Delete Training Record?',
         description: 'Remove this record from local Training logs.',
@@ -2628,6 +2786,16 @@ export function initTrainingModule(portalRef) {
           trnState.workspace.records.rows.splice(idx, 1);
           saveWorkspace();
           renderRecordsView();
+          window.g4sRecordMasterlog?.({
+            category: 'training',
+            module: 'Branch Training',
+            action: 'Delete Training Record',
+            status: 'warning',
+            target: rec ? (rec.guard || rec.clock || rec.topic) : `Row #${idx + 1}`,
+            details: rec
+              ? `Deleted training record from preview: ${rec.guard || rec.clock} · ${rec.topic} (${rec.date}).`
+              : `Deleted training record at row #${idx + 1}.`
+          });
           showTrnBanner('Training record deleted.');
         }
       });

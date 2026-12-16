@@ -66,6 +66,37 @@ service cloud.firestore {
              isOptString(data, 'updatedAt', 50);
     }
 
+    function isValidMasterlogMeta(meta) {
+      return meta is map &&
+             meta.keys().hasOnly(['clockNumber', 'zone', 'client', 'count', 'method', 'note', 'device']) &&
+             isOptString(meta, 'clockNumber', 60) &&
+             isOptString(meta, 'zone', 120) &&
+             isOptString(meta, 'client', 140) &&
+             isOptString(meta, 'count', 40) &&
+             isOptString(meta, 'method', 80) &&
+             isOptString(meta, 'note', 240) &&
+             isOptString(meta, 'device', 80);
+    }
+
+    function isValidMasterlog(data) {
+      return data.keys().hasAll(['id', 'timestamp', 'createdAtMs', 'dateKey', 'category', 'module', 'action', 'status', 'actor', 'actorRole']) &&
+             data.keys().hasOnly(['id', 'timestamp', 'createdAtMs', 'dateKey', 'category', 'module', 'action', 'status', 'actor', 'actorRole', 'target', 'details', 'source', 'meta']) &&
+             data.id is string && data.id.size() >= 3 && data.id.size() <= 128 && data.id.matches('^[a-zA-Z0-9_\\-]+$') &&
+             data.timestamp is string && data.timestamp.size() >= 10 && data.timestamp.size() <= 40 &&
+             data.createdAtMs is int && data.createdAtMs >= 1700000000000 && data.createdAtMs <= 4102444800000 &&
+             data.dateKey is string && data.dateKey.size() == 10 &&
+             data.category is string && data.category in ['pf_portal', 'id_card', 'attendance', 'attendance_admin', 'training', 'auth_users', 'mail_reports', 'masterlogs', 'system'] &&
+             data.module is string && data.module.size() >= 1 && data.module.size() <= 80 &&
+             data.action is string && data.action.size() >= 1 && data.action.size() <= 120 &&
+             data.status is string && data.status in ['success', 'info', 'warning', 'error'] &&
+             data.actor is string && data.actor.size() >= 1 && data.actor.size() <= 140 &&
+             data.actorRole is string && data.actorRole in ['admin', 'officer', 'user', 'system'] &&
+             isOptString(data, 'target', 160) &&
+             isOptString(data, 'details', 600) &&
+             isOptString(data, 'source', 80) &&
+             (!data.keys().hasAny(['meta']) || isValidMasterlogMeta(data.meta));
+    }
+
     match /users/{userId} {
       allow get: if isValidId(userId);
       allow list: if resource.data.role in ['admin', 'officer'];
@@ -79,6 +110,14 @@ service cloud.firestore {
         allow create, update: if isValidId(userId) && isValidId(settingId) && isValidUserSettings(incoming()) && incoming().userId == userId;
         allow delete: if isValidId(userId) && isValidId(settingId);
       }
+    }
+
+    match /masterlogs/{logId} {
+      allow get: if isValidId(logId);
+      allow list: if resource.data.createdAtMs is int && resource.data.createdAtMs >= 1700000000000;
+      allow create: if isValidId(logId) && isValidMasterlog(incoming()) && incoming().id == logId;
+      allow update: if false;
+      allow delete: if isValidId(logId);
     }
   }
 }
