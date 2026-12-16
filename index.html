@@ -4254,51 +4254,46 @@ Best regards,</textarea>
           </div>
         </div>
 
-        <!-- Attendance Camera Capture -->
+        <!-- Mandatory Selfie Camera Capture -->
         <div class="att-cam-box">
           <div class="att-cam-head">
             <span class="att-cam-lbl">
               <svg class="att-cam-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-              <span>Attendance Photo</span>
+              <span>Selfie Photo (Required)</span>
             </span>
             <span id="att-cam-status" class="att-cam-status">Starting camera...</span>
           </div>
           <div class="att-cam-stage">
             <video id="att-cam-video" class="att-cam-media hidden" autoplay playsinline muted></video>
-            <img id="att-cam-preview" class="att-cam-media hidden" alt="Captured attendance photo" />
+            <img id="att-cam-preview" class="att-cam-media hidden" alt="Captured selfie preview" />
             <div id="att-cam-placeholder" class="att-cam-placeholder">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-              <span id="att-cam-placeholder-text">Allow camera permission or tap Use Camera below.</span>
+              <span id="att-cam-placeholder-text">Please allow selfie camera permission to continue.</span>
             </div>
           </div>
           <div class="att-cam-controls">
             <button type="button" id="att-cam-capture-btn" class="btn btn-primary btn-compact ata-touch-btn hidden">
               <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>
-              <span>Capture Photo</span>
+              <span>Take Selfie</span>
             </button>
             <button type="button" id="att-cam-retake-btn" class="btn btn-secondary btn-compact ata-touch-btn hidden">
               <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
               <span>Retake</span>
             </button>
-            <button type="button" id="att-cam-switch-btn" class="btn btn-secondary btn-compact ata-touch-btn hidden" title="Switch camera">
-              <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/></svg>
-              <span>Flip</span>
+            <button type="button" id="att-cam-retry-btn" class="btn btn-primary btn-compact ata-touch-btn hidden">
+              <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+              <span>Allow &amp; Retry Camera</span>
             </button>
-            <label class="btn btn-secondary btn-compact ata-touch-btn att-cam-file-lbl" for="att-cam-file-input">
-              <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-              <span>Use Camera</span>
-            </label>
-            <input id="att-cam-file-input" type="file" accept="image/*" capture="user" class="hidden" />
           </div>
         </div>
 
-        <p class="att-confirm-note" data-i18n="att.confirm.gpsNote">
-          Current phone time, GPS location, and photo will be captured automatically.
+        <p class="att-confirm-note">
+          Selfie photo, current phone time, and GPS location are required to submit.
         </p>
 
         <div class="att-confirm-actions">
           <button type="button" id="att-confirm-cancel-btn" class="btn btn-secondary att-confirm-btn" data-i18n="att.confirm.cancelBtn">Cancel</button>
-          <button type="button" id="att-confirm-submit-btn" class="btn att-confirm-btn att-confirm-submit-btn is-start">
+          <button type="button" id="att-confirm-submit-btn" class="btn att-confirm-btn att-confirm-submit-btn is-start" disabled>
             <span id="att-confirm-submit-label" data-i18n="att.confirm.startBtn">Confirm Start</span>
           </button>
         </div>

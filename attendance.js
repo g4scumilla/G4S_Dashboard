@@ -1496,7 +1496,7 @@ function renderDutyConfirmModalContent() {
   if (attEls.confirmSubmitBtn) {
     attEls.confirmSubmitBtn.classList.toggle('is-stop', isStop);
     attEls.confirmSubmitBtn.classList.toggle('is-start', !isStop);
-    attEls.confirmSubmitBtn.disabled = attState.isBusy;
+    syncConfirmSubmitEnabled();
   }
   if (attEls.confirmSubmitLabel) {
     attEls.confirmSubmitLabel.textContent = t(isStop ? 'att.confirm.stopBtn' : 'att.confirm.startBtn');
@@ -1504,8 +1504,12 @@ function renderDutyConfirmModalContent() {
 }
 
 let dutyCamStream = null;
-let dutyCamFacingMode = 'user';
 let dutyCapturedPhotoBase64 = '';
+
+function syncConfirmSubmitEnabled() {
+  if (!attEls.confirmSubmitBtn) return;
+  attEls.confirmSubmitBtn.disabled = attState.isBusy || !dutyCapturedPhotoBase64;
+}
 
 export function openAttendancePhotoViewer(url, title = 'Attendance Photo', subtitle = 'View-only') {
   const modal = document.getElementById('att-photo-viewer-modal');
@@ -1565,36 +1569,55 @@ function updateDutyCameraUI(mode, statusText = '') {
   if (attEls.camStatus && statusText) attEls.camStatus.textContent = statusText;
   if (attEls.camVideo) attEls.camVideo.classList.toggle('hidden', mode !== 'live');
   if (attEls.camPreview) attEls.camPreview.classList.toggle('hidden', mode !== 'captured');
-  if (attEls.camPlaceholder) attEls.camPlaceholder.classList.toggle('hidden', mode !== 'idle');
+  if (attEls.camPlaceholder) attEls.camPlaceholder.classList.toggle('hidden', mode !== 'idle' && mode !== 'error');
   if (attEls.camCaptureBtn) attEls.camCaptureBtn.classList.toggle('hidden', mode !== 'live');
-  if (attEls.camSwitchBtn) attEls.camSwitchBtn.classList.toggle('hidden', mode !== 'live');
   if (attEls.camRetakeBtn) attEls.camRetakeBtn.classList.toggle('hidden', mode !== 'captured');
+  if (attEls.camRetryBtn) attEls.camRetryBtn.classList.toggle('hidden', mode !== 'error');
+  syncConfirmSubmitEnabled();
+}
+
+async function requestSelfieStream() {
+  try {
+    return await navigator.mediaDevices.getUserMedia({
+      video: {
+        facingMode: { exact: 'user' },
+        width: { ideal: 720 },
+        height: { ideal: 960 }
+      },
+      audio: false
+    });
+  } catch (err) {
+    if (err && (err.name === 'OverconstrainedError' || err.name === 'ConstraintNotSatisfiedError')) {
+      return await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: { ideal: 'user' },
+          width: { ideal: 720 },
+          height: { ideal: 960 }
+        },
+        audio: false
+      });
+    }
+    throw err;
+  }
 }
 
 async function startDutyCamera() {
   stopDutyCamera();
   if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
     if (attEls.camPlaceholderText) {
-      attEls.camPlaceholderText.textContent = 'Live camera unavailable here. Tap "Use Camera" below.';
+      attEls.camPlaceholderText.textContent = 'Selfie camera is unavailable in this browser. Please open in Chrome/Safari with HTTPS.';
     }
-    updateDutyCameraUI('idle', 'Use camera button');
+    updateDutyCameraUI('error', 'Camera required');
     return;
   }
 
-  updateDutyCameraUI('idle', 'Requesting camera...');
+  updateDutyCameraUI('idle', 'Requesting selfie camera...');
   if (attEls.camPlaceholderText) {
-    attEls.camPlaceholderText.textContent = 'Please allow camera permission when prompted...';
+    attEls.camPlaceholderText.textContent = 'Please allow selfie camera permission when prompted.';
   }
 
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({
-      video: {
-        facingMode: { ideal: dutyCamFacingMode },
-        width: { ideal: 720 },
-        height: { ideal: 960 }
-      },
-      audio: false
-    });
+    const stream = await requestSelfieStream();
     if (!attState.pendingConfirmation) {
       stream.getTracks().forEach((tr) => tr.stop());
       return;
@@ -1604,15 +1627,15 @@ async function startDutyCamera() {
       attEls.camVideo.srcObject = stream;
       await attEls.camVideo.play().catch(() => {});
     }
-    updateDutyCameraUI('live', 'Camera ready');
+    updateDutyCameraUI('live', 'Take selfie to continue');
   } catch (err) {
     const denied = err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError');
     if (attEls.camPlaceholderText) {
       attEls.camPlaceholderText.textContent = denied
-        ? 'Camera permission denied. Allow it in browser settings or tap "Use Camera".'
-        : 'Could not open live camera. Tap "Use Camera" below to take a photo.';
+        ? 'Selfie camera permission is required. Allow camera access and tap Retry.'
+        : 'Could not open selfie camera. Make sure no other app is using it and tap Retry.';
     }
-    updateDutyCameraUI('idle', denied ? 'Permission needed' : 'Camera unavailable');
+    updateDutyCameraUI('error', denied ? 'Permission required' : 'Camera unavailable');
   }
 }
 
@@ -1623,29 +1646,8 @@ function captureDutyCameraFrame() {
   dutyCapturedPhotoBase64 = dataUrl;
   stopDutyCamera();
   if (attEls.camPreview) attEls.camPreview.src = dataUrl;
-  updateDutyCameraUI('captured', 'Photo captured');
+  updateDutyCameraUI('captured', 'Selfie ready');
   return dataUrl;
-}
-
-function handleDutyPhotoFileChange(event) {
-  const file = event?.target?.files?.[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = () => {
-    const img = new Image();
-    img.onload = () => {
-      const dataUrl = compressVideoOrImageToJpegBase64(img, 640, 0.68);
-      if (dataUrl) {
-        dutyCapturedPhotoBase64 = dataUrl;
-        stopDutyCamera();
-        if (attEls.camPreview) attEls.camPreview.src = dataUrl;
-        updateDutyCameraUI('captured', 'Photo ready');
-      }
-    };
-    img.src = String(reader.result || '');
-  };
-  reader.readAsDataURL(file);
-  event.target.value = '';
 }
 
 function openDutyConfirmModal(pending) {
@@ -1659,9 +1661,6 @@ function openDutyConfirmModal(pending) {
   renderDutyConfirmModalContent();
   attEls.confirmModal.classList.remove('hidden');
   startDutyCamera();
-  if (attEls.confirmSubmitBtn) {
-    requestAnimationFrame(() => attEls.confirmSubmitBtn.focus());
-  }
 }
 
 function closeDutyConfirmModal({ restoreFocus = false } = {}) {
@@ -2308,8 +2307,7 @@ export function initAttendanceModule(portalRef) {
   attEls.camPlaceholderText = document.getElementById('att-cam-placeholder-text');
   attEls.camCaptureBtn = document.getElementById('att-cam-capture-btn');
   attEls.camRetakeBtn = document.getElementById('att-cam-retake-btn');
-  attEls.camSwitchBtn = document.getElementById('att-cam-switch-btn');
-  attEls.camFileInput = document.getElementById('att-cam-file-input');
+  attEls.camRetryBtn = document.getElementById('att-cam-retry-btn');
 
   if (attEls.camCaptureBtn) {
     attEls.camCaptureBtn.addEventListener('click', captureDutyCameraFrame);
@@ -2318,17 +2316,14 @@ export function initAttendanceModule(portalRef) {
     attEls.camRetakeBtn.addEventListener('click', () => {
       dutyCapturedPhotoBase64 = '';
       if (attEls.camPreview) attEls.camPreview.removeAttribute('src');
+      syncConfirmSubmitEnabled();
       startDutyCamera();
     });
   }
-  if (attEls.camSwitchBtn) {
-    attEls.camSwitchBtn.addEventListener('click', () => {
-      dutyCamFacingMode = dutyCamFacingMode === 'user' ? 'environment' : 'user';
+  if (attEls.camRetryBtn) {
+    attEls.camRetryBtn.addEventListener('click', () => {
       startDutyCamera();
     });
-  }
-  if (attEls.camFileInput) {
-    attEls.camFileInput.addEventListener('change', handleDutyPhotoFileChange);
   }
 
   const pvModal = document.getElementById('att-photo-viewer-modal');
@@ -2562,11 +2557,14 @@ export function initAttendanceModule(portalRef) {
   if (attEls.confirmSubmitBtn) {
     attEls.confirmSubmitBtn.addEventListener('click', () => {
       const pending = attState.pendingConfirmation;
-      const photoBase64 =
-        dutyCapturedPhotoBase64 || (dutyCamStream ? captureDutyCameraFrame() : '');
+      if (!dutyCapturedPhotoBase64) {
+        updateDutyCameraUI(dutyCamStream ? 'live' : 'error', 'Selfie required');
+        return;
+      }
+      const photoBase64 = dutyCapturedPhotoBase64;
       closeDutyConfirmModal();
       if (pending) {
-        executeDutySubmission(photoBase64 ? { ...pending, photoBase64 } : pending);
+        executeDutySubmission({ ...pending, photoBase64 });
       }
     });
   }
