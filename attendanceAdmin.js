@@ -2274,13 +2274,6 @@ function appendAttendanceTableRow(tbody, item, idx) {
       rec.checkInLocationName || rec.checkInAddress || rec.dutyPost
     )
   );
-  const inPhotoBtn = buildPhotoLinkNode(
-    rec.checkInPhotoUrl,
-    'Photo',
-    `${rec.personnelName || 'Officer'} — Check-In`,
-    `${formatDisplayDate(rec.dateKey)} ${rec.checkInTime || ''}`.trim()
-  );
-  if (inPhotoBtn) inLocWrap.appendChild(inPhotoBtn);
   inCell.append(inWrap, inLocWrap);
   tdIn.appendChild(inCell);
 
@@ -2307,13 +2300,6 @@ function appendAttendanceTableRow(tbody, item, idx) {
       rec.checkOutLocationName || rec.checkOutAddress || rec.dutyPost
     )
   );
-  const outPhotoBtn = buildPhotoLinkNode(
-    rec.checkOutPhotoUrl,
-    'Photo',
-    `${rec.personnelName || 'Officer'} — Check-Out`,
-    `${formatDisplayDate(rec.dateKey)} ${rec.checkOutTime || ''}`.trim()
-  );
-  if (outPhotoBtn) outLocWrap.appendChild(outPhotoBtn);
   outCell.append(outWrap, outLocWrap);
   tdOut.appendChild(outCell);
 
@@ -2352,7 +2338,33 @@ function appendAttendanceTableRow(tbody, item, idx) {
   remBadge.appendChild(remText);
   tdRem.appendChild(remBadge);
 
-  tr.append(tdSl, tdDate, tdOfficer, tdZone, tdIn, tdOut, tdDur, tdRem);
+  const tdPic = document.createElement('td');
+  tdPic.className = 'att-pic-col';
+  tdPic.dataset.col = 'pic';
+  tdPic.dataset.label = 'Picture';
+  const picPair = document.createElement('div');
+  picPair.className = 'att-pic-pair';
+  const inPhotoBtn = buildPhotoLinkNode(
+    rec.checkInPhotoUrl,
+    'In',
+    `${rec.personnelName || 'Officer'} — Check-In`,
+    `${formatDisplayDate(rec.dateKey)} ${rec.checkInTime || ''}`.trim()
+  );
+  const outPhotoBtn = buildPhotoLinkNode(
+    rec.checkOutPhotoUrl,
+    'Out',
+    `${rec.personnelName || 'Officer'} — Check-Out`,
+    `${formatDisplayDate(rec.dateKey)} ${rec.checkOutTime || ''}`.trim()
+  );
+  if (inPhotoBtn) picPair.appendChild(inPhotoBtn);
+  if (outPhotoBtn) picPair.appendChild(outPhotoBtn);
+  if (picPair.childNodes.length > 0) {
+    tdPic.appendChild(picPair);
+  } else {
+    tdPic.textContent = '--';
+  }
+
+  tr.append(tdSl, tdDate, tdOfficer, tdZone, tdIn, tdOut, tdDur, tdPic, tdRem);
   tbody.appendChild(tr);
 }
 
@@ -2377,7 +2389,7 @@ function renderRecentLogs() {
   if (recent.length === 0) {
     const tr = document.createElement('tr');
     const td = document.createElement('td');
-    td.colSpan = 8;
+    td.colSpan = 9;
     td.className = 'ata-table-empty-cell';
     td.textContent = t('ata.recent.empty');
     tr.appendChild(td);
@@ -2503,7 +2515,7 @@ function populatePdfSheet({ everyone = false, overrideData = null } = {}) {
       const tr = document.createElement('tr');
       tr.className = 'att-row-empty';
       const td = document.createElement('td');
-      td.colSpan = 8;
+      td.colSpan = 9;
       td.textContent = t('ata.report.empty');
       tr.appendChild(td);
       ataEls.pdfTableBody.appendChild(tr);
@@ -2528,44 +2540,44 @@ function populatePdfSheet({ everyone = false, overrideData = null } = {}) {
         const tdIn = document.createElement('td');
         tdIn.className = 'att-pdf-mono';
         tdIn.textContent = rec.checkInTime || '--';
-        if (rec.checkInPhotoUrl) {
-          const thumbBtn = buildPhotoLinkNode(
-            rec.checkInPhotoUrl,
-            'Photo',
-            `${rec.personnelName || 'Officer'} — Check-In`,
-            `${formatDisplayDate(rec.dateKey)} ${rec.checkInTime || ''}`.trim()
-          );
-          if (thumbBtn) {
-            tdIn.appendChild(document.createTextNode(' '));
-            tdIn.appendChild(thumbBtn);
-          }
-        }
 
         const tdOut = document.createElement('td');
         tdOut.className = 'att-pdf-mono';
         tdOut.textContent = rec.checkOutTime || '--';
-        if (rec.checkOutPhotoUrl) {
-          const thumbBtn = buildPhotoLinkNode(
-            rec.checkOutPhotoUrl,
-            'Photo',
-            `${rec.personnelName || 'Officer'} — Check-Out`,
-            `${formatDisplayDate(rec.dateKey)} ${rec.checkOutTime || ''}`.trim()
-          );
-          if (thumbBtn) {
-            tdOut.appendChild(document.createTextNode(' '));
-            tdOut.appendChild(thumbBtn);
-          }
-        }
 
         const tdDur = document.createElement('td');
         tdDur.className = 'att-pdf-mono';
         tdDur.textContent = item.dutyMinutes > 0 ? formatDurationMinutes(item.dutyMinutes) : '--';
 
+        const tdPic = document.createElement('td');
+        tdPic.className = 'att-pic-col';
+        const picPair = document.createElement('div');
+        picPair.className = 'att-pic-pair';
+        const inBtn = buildPhotoLinkNode(
+          rec.checkInPhotoUrl,
+          'In',
+          `${rec.personnelName || 'Officer'} — Check-In`,
+          `${formatDisplayDate(rec.dateKey)} ${rec.checkInTime || ''}`.trim()
+        );
+        const outBtn = buildPhotoLinkNode(
+          rec.checkOutPhotoUrl,
+          'Out',
+          `${rec.personnelName || 'Officer'} — Check-Out`,
+          `${formatDisplayDate(rec.dateKey)} ${rec.checkOutTime || ''}`.trim()
+        );
+        if (inBtn) picPair.appendChild(inBtn);
+        if (outBtn) picPair.appendChild(outBtn);
+        if (picPair.childNodes.length > 0) {
+          tdPic.appendChild(picPair);
+        } else {
+          tdPic.textContent = '--';
+        }
+
         const tdRem = document.createElement('td');
         tdRem.className = `att-pdf-${item.remarkKind}`;
         tdRem.textContent = item.remarkText;
 
-        tr.append(tdSl, tdDate, tdOff, tdZone, tdIn, tdOut, tdDur, tdRem);
+        tr.append(tdSl, tdDate, tdOff, tdZone, tdIn, tdOut, tdDur, tdPic, tdRem);
         ataEls.pdfTableBody.appendChild(tr);
       });
     }

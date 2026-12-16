@@ -1175,34 +1175,10 @@ function renderReportAndPdfSheet() {
       const tdIn = document.createElement('td');
       tdIn.className = 'att-col-mono';
       tdIn.textContent = row.inTimeText;
-      const inPhotoUrl = row.raw && row.raw.checkInPhotoUrl;
-      if (inPhotoUrl) {
-        const thumbBtn = buildOfficerPhotoThumbBtn(
-          inPhotoUrl,
-          'Check-In Photo',
-          `${row.dateText || ''} ${row.inTimeText || ''}`.trim()
-        );
-        if (thumbBtn) {
-          tdIn.appendChild(document.createTextNode(' '));
-          tdIn.appendChild(thumbBtn);
-        }
-      }
 
       const tdOut = document.createElement('td');
       tdOut.className = 'att-col-mono';
       tdOut.textContent = row.outTimeText;
-      const outPhotoUrl = row.raw && row.raw.checkOutPhotoUrl;
-      if (outPhotoUrl) {
-        const thumbBtn = buildOfficerPhotoThumbBtn(
-          outPhotoUrl,
-          'Check-Out Photo',
-          `${row.dateText || ''} ${row.outTimeText || ''}`.trim()
-        );
-        if (thumbBtn) {
-          tdOut.appendChild(document.createTextNode(' '));
-          tdOut.appendChild(thumbBtn);
-        }
-      }
 
       const tdDur = document.createElement('td');
       tdDur.className = 'att-col-mono';
@@ -1223,13 +1199,37 @@ function renderReportAndPdfSheet() {
         row.isEmpty
       );
 
+      const tdPic = document.createElement('td');
+      tdPic.className = 'att-pic-col';
+      if (!row.isEmpty) {
+        const pair = document.createElement('div');
+        pair.className = 'att-pic-pair';
+        const inBtn = buildOfficerPhotoThumbBtn(
+          row.raw && row.raw.checkInPhotoUrl,
+          'Check-In Photo',
+          `${row.dateText || ''} ${row.inTimeText || ''}`.trim()
+        );
+        const outBtn = buildOfficerPhotoThumbBtn(
+          row.raw && row.raw.checkOutPhotoUrl,
+          'Check-Out Photo',
+          `${row.dateText || ''} ${row.outTimeText || ''}`.trim()
+        );
+        if (inBtn) pair.appendChild(inBtn);
+        if (outBtn) pair.appendChild(outBtn);
+        if (pair.childNodes.length > 0) {
+          tdPic.appendChild(pair);
+        } else {
+          tdPic.textContent = '--';
+        }
+      }
+
       const tdRem = document.createElement('td');
       if (!row.isEmpty) {
         tdRem.className = `att-remark-${row.remarkKind}`;
       }
       tdRem.textContent = row.remarkText;
 
-      tr.append(tdSl, tdDate, tdIn, tdOut, tdDur, tdInLoc, tdOutLoc, tdRem);
+      tr.append(tdSl, tdDate, tdIn, tdOut, tdDur, tdInLoc, tdOutLoc, tdPic, tdRem);
       attEls.screenTableBody.appendChild(tr);
     });
   }
@@ -1304,13 +1304,37 @@ function renderReportAndPdfSheet() {
       const tdInLoc = buildPdfLocCell(row.hasInLocation, row.inLat, row.inLng, row.inMapUrl, row.isEmpty);
       const tdOutLoc = buildPdfLocCell(row.hasOutLocation, row.outLat, row.outLng, row.outMapUrl, row.isEmpty);
 
+      const tdPic = document.createElement('td');
+      tdPic.className = 'att-pic-col';
+      if (!row.isEmpty) {
+        const pair = document.createElement('div');
+        pair.className = 'att-pic-pair';
+        const inBtn = buildOfficerPhotoThumbBtn(
+          row.raw && row.raw.checkInPhotoUrl,
+          'Check-In Photo',
+          `${row.dateText || ''} ${row.inTimeText || ''}`.trim()
+        );
+        const outBtn = buildOfficerPhotoThumbBtn(
+          row.raw && row.raw.checkOutPhotoUrl,
+          'Check-Out Photo',
+          `${row.dateText || ''} ${row.outTimeText || ''}`.trim()
+        );
+        if (inBtn) pair.appendChild(inBtn);
+        if (outBtn) pair.appendChild(outBtn);
+        if (pair.childNodes.length > 0) {
+          tdPic.appendChild(pair);
+        } else {
+          tdPic.textContent = '--';
+        }
+      }
+
       const tdRem = document.createElement('td');
       if (!row.isEmpty) {
         tdRem.className = `att-pdf-${row.remarkKind}`;
       }
       tdRem.textContent = row.remarkText;
 
-      tr.append(tdSl, tdDate, tdIn, tdOut, tdDur, tdInLoc, tdOutLoc, tdRem);
+      tr.append(tdSl, tdDate, tdIn, tdOut, tdDur, tdInLoc, tdOutLoc, tdPic, tdRem);
       attEls.pdfTableBody.appendChild(tr);
     });
   }

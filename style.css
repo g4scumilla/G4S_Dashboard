@@ -11554,6 +11554,23 @@ html.dark .ata-loc-link {
   display: block;
 }
 
+.att-pic-col,
+.col-pic {
+  text-align: center;
+  white-space: nowrap;
+}
+
+.att-pic-pair {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+.att-pic-pair .ata-photo-thumb-btn {
+  margin-left: 0;
+}
+
 
 
 
