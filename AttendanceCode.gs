@@ -22,6 +22,7 @@
 
 const ATT_CONFIG = {
   TIMEZONE: 'Asia/Dhaka',
+  PHOTO_FOLDER_ID: '1LyP990yFRv4xwMRomUtl0WebfUMxD95T',
   SHEETS: {
     PERSONNEL: 'Personnel',
     ATTENDANCE: 'Attendance',
@@ -141,8 +142,10 @@ function getOrCreateSheets_() {
     'ID', 'Personnel ID', 'Personnel Code', 'Officer Name', 'Duty Post',
     'Date Key', 'Month Key', 'Status', 'Check-In Time', 'Check-Out Time',
     'Check-In Note', 'Check-Out Note', 'Created At', 'Updated At',
-    'Check-In Lat', 'Check-In Lng', 'Check-Out Lat', 'Check-Out Lng'
+    'Check-In Lat', 'Check-In Lng', 'Check-Out Lat', 'Check-Out Lng',
+    'In Photo URL', 'Out Photo URL'
   ]);
+  ensureAttendancePhotoHeaders_(attendance);
 
   const patrols = ensureTab_(ss, ATT_CONFIG.SHEETS.PATROLS, [
     'ID', 'Personnel ID', 'Personnel Code', 'Officer Name', 'Duty Post',
@@ -175,6 +178,67 @@ function ensureTab_(ss, name, headers) {
     sheet.setFrozenRows(1);
   }
   return sheet;
+}
+
+function ensureAttendancePhotoHeaders_(sheet) {
+  if (!sheet) return;
+  try {
+    const h19 = String(sheet.getRange(1, 19).getValue() || '').trim();
+    const h20 = String(sheet.getRange(1, 20).getValue() || '').trim();
+    if (!h19) sheet.getRange(1, 19).setValue('In Photo URL').setFontWeight('bold');
+    if (!h20) sheet.getRange(1, 20).setValue('Out Photo URL').setFontWeight('bold');
+  } catch (_) {
+    // Ignore header check errors
+  }
+}
+
+function getOrCreateSubfolder_(parentFolder, name) {
+  const it = parentFolder.getFoldersByName(name);
+  if (it.hasNext()) return it.next();
+  return parentFolder.createFolder(name);
+}
+
+function getAttendanceMonthFolder_(dateKey) {
+  const root = DriveApp.getFolderById(ATT_CONFIG.PHOTO_FOLDER_ID);
+  const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  let year = '';
+  let monthIdx = -1;
+
+  const clean = String(dateKey || '').trim();
+  const m = clean.match(/^(\d{4})-(\d{2})/);
+  if (m) {
+    year = m[1];
+    monthIdx = parseInt(m[2], 10) - 1;
+  } else {
+    const now = new Date();
+    year = Utilities.formatDate(now, ATT_CONFIG.TIMEZONE, 'yyyy');
+    monthIdx = parseInt(Utilities.formatDate(now, ATT_CONFIG.TIMEZONE, 'MM'), 10) - 1;
+  }
+
+  const monLabel = (monthIdx >= 0 && monthIdx < 12 ? monthNames[monthIdx] : 'Jan') + '_' + year;
+  const yearFolder = getOrCreateSubfolder_(root, year);
+  return getOrCreateSubfolder_(yearFolder, monLabel);
+}
+
+function saveAttendancePhoto_(base64Data, fileName, dateKey) {
+  if (!base64Data || !ATT_CONFIG.PHOTO_FOLDER_ID) return '';
+  try {
+    const clean = String(base64Data).replace(/^data:image\/[a-zA-Z0-9.+-]+;base64,/, '').trim();
+    if (!clean) return '';
+    const blob = Utilities.newBlob(
+      Utilities.base64Decode(clean),
+      'image/jpeg',
+      fileName || ('ATT_' + Date.now() + '.jpg')
+    );
+    const folder = getAttendanceMonthFolder_(dateKey);
+    const file = folder.createFile(blob);
+    // Individual file is VIEW-ONLY via link while parent folders stay Restricted
+    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    return 'https://drive.google.com/uc?export=view&id=' + file.getId();
+  } catch (err) {
+    Logger.log('Photo save warning: ' + (err && err.message ? err.message : err));
+    return '';
+  }
 }
 
 function handleSync_() {
@@ -218,7 +282,9 @@ function handleSync_() {
       checkInLat: inLat !== null && !isNaN(inLat) ? inLat : null,
       checkInLng: inLng !== null && !isNaN(inLng) ? inLng : null,
       checkOutLat: outLat !== null && !isNaN(outLat) ? outLat : null,
-      checkOutLng: outLng !== null && !isNaN(outLng) ? outLng : null
+      checkOutLng: outLng !== null && !isNaN(outLng) ? outLng : null,
+      checkInPhotoUrl: r[18] || '',
+      checkOutPhotoUrl: r[19] || ''
     };
   }).reverse();
 
@@ -294,10 +360,13 @@ function handleCheckIn_(payload) {
     const inLat = typeof payload.lat === 'number' && !isNaN(payload.lat) ? payload.lat : '';
     const inLng = typeof payload.lng === 'number' && !isNaN(payload.lng) ? payload.lng : '';
     const id = cleanStr_(payload.attendanceId, 80) || ('ATT_' + sanitizeKey_(code) + '_' + dateKey.replace(/-/g, '') + '_' + now.getTime());
+    const inPhotoUrl = payload.photoBase64
+      ? saveAttendancePhoto_(payload.photoBase64, sanitizeKey_(code) + '_' + dateKey + '_IN.jpg', dateKey)
+      : '';
     tabs.attendance.appendRow([
       id, personnelId, code, name, post, dateKey, monthKey,
       'CHECKED_IN', timeLabel, '', note, '', nowIso, nowIso,
-      inLat, inLng, '', ''
+      inLat, inLng, '', '', inPhotoUrl, ''
     ]);
     const newRow = tabs.attendance.getLastRow();
     tabs.attendance.getRange(newRow, 3).setNumberFormat('@').setValue(code);
@@ -322,6 +391,8 @@ function handleCheckIn_(payload) {
         checkInLng: inLng === '' ? null : inLng,
         checkOutLat: null,
         checkOutLng: null,
+        checkInPhotoUrl: inPhotoUrl,
+        checkOutPhotoUrl: '',
         createdAt: nowIso,
         updatedAt: nowIso
       }
@@ -366,6 +437,11 @@ function handleCheckOut_(payload) {
     const outLat = typeof payload.lat === 'number' && !isNaN(payload.lat) ? payload.lat : '';
     const outLng = typeof payload.lng === 'number' && !isNaN(payload.lng) ? payload.lng : '';
 
+    const rowDateKey = String(tabs.attendance.getRange(targetRow, 6).getDisplayValue() || '').trim();
+    const outPhotoUrl = payload.photoBase64
+      ? saveAttendancePhoto_(payload.photoBase64, sanitizeKey_(attendanceId) + '_OUT.jpg', rowDateKey)
+      : '';
+
     tabs.attendance.getRange(targetRow, 8).setValue('CHECKED_OUT');
     tabs.attendance.getRange(targetRow, 10).setValue(timeLabel);
     if (note) {
@@ -376,6 +452,9 @@ function handleCheckOut_(payload) {
       tabs.attendance.getRange(targetRow, 17).setValue(outLat);
       tabs.attendance.getRange(targetRow, 18).setValue(outLng);
     }
+    if (outPhotoUrl) {
+      tabs.attendance.getRange(targetRow, 20).setValue(outPhotoUrl);
+    }
     SpreadsheetApp.flush();
 
     return {
@@ -384,6 +463,7 @@ function handleCheckOut_(payload) {
       checkOutTime: timeLabel,
       checkOutLat: outLat === '' ? null : outLat,
       checkOutLng: outLng === '' ? null : outLng,
+      checkOutPhotoUrl: outPhotoUrl,
       updatedAt: nowIso
     };
   } finally {
