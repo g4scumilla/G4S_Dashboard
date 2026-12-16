@@ -948,7 +948,7 @@ body[data-stage="tools"] .portal-grid {
 }
 
 .tools-avatar-badge-upcoming {
-  background: linear-gradient(135deg, #6366f1 0%, #4338ca 100%);
+  background: linear-gradient(135deg, #64748b 0%, #475569 100%);
 }
 
 .tools-avatar-badge-theme {
@@ -1038,9 +1038,9 @@ body[data-stage="tools"] .portal-grid {
 }
 
 .menu-flag-upcoming {
-  background-color: #eef2ff;
-  border: 1px solid #a5b4fc;
-  color: #3730a3;
+  background-color: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  color: #475569;
 }
 
 .menu-flag-info {
@@ -4795,9 +4795,9 @@ html.dark .tools-choice-btn.is-active .tools-choice-code {
 }
 
 html.dark .menu-flag-upcoming {
-  background-color: rgba(99, 102, 241, 0.18);
-  border-color: rgba(165, 180, 252, 0.4);
-  color: #c7d2fe;
+  background-color: rgba(148, 163, 184, 0.16);
+  border-color: rgba(148, 163, 184, 0.36);
+  color: #cbd5e1;
 }
 
 html.dark .menu-flag-info {
