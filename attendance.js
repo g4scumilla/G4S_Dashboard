@@ -17,7 +17,7 @@ const STORAGE_ATT_ACTIVE_USER_KEY = 'g4s_att_active_user_v1';
 const STORAGE_ATA_USERS_KEY = 'g4s_ata_admin_users_v1';
 
 // Optional: paste your deployed AttendanceCode.gs Web App /exec URL later
-const ATTENDANCE_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxTVIJkiN5mm_yPgGT3eyjuMPEDyxJIgQdxP49dY5IrIZNvz5C014vW1qeIJzwhdTgj9A/exec';
+const ATTENDANCE_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbx2ar1xqWRxEk0e5HtP_6UjKUA0zhCNtrGwdQ-XPkRmQ0RONVrm9-Qi7bi4JCNGpqt8eA/exec';
 
 const DEFAULT_USER_PROFILE = {
   id: '',
@@ -415,6 +415,7 @@ function signOutOfficer() {
   attState.profileMenuOpen = false;
   attState.editProfileOpen = false;
   attState.profile = { ...DEFAULT_USER_PROFILE };
+  if (attEls.gateClock) attEls.gateClock.value = '';
   if (attEls.gatePin) attEls.gatePin.value = '';
   if (attEls.profPin) attEls.profPin.value = '';
   renderAllViews();
@@ -1675,6 +1676,7 @@ function renderDutyConfirmModalContent() {
 let dutyCamStream = null;
 let dutyCapturedPhotoBase64 = '';
 let dutyAutoCaptureTimer = null;
+let preservedRetryPhoto = null;
 
 function getDriveImageUrl(rawUrl, size = 160) {
   const url = String(rawUrl || '').trim();
@@ -1896,6 +1898,24 @@ function openDutyConfirmModal(pending) {
     executeDutySubmission(pending);
     return;
   }
+  const canRestorePhoto =
+    preservedRetryPhoto &&
+    preservedRetryPhoto.photoBase64 &&
+    preservedRetryPhoto.mode === pending.mode &&
+    preservedRetryPhoto.openShiftId === (pending.openShiftId || null) &&
+    Date.now() - preservedRetryPhoto.capturedAt < 5 * 60 * 1000;
+
+  if (canRestorePhoto) {
+    dutyCapturedPhotoBase64 = preservedRetryPhoto.photoBase64;
+    if (attEls.camPreview) attEls.camPreview.src = dutyCapturedPhotoBase64;
+    attState.pendingConfirmation = pending;
+    renderDutyConfirmModalContent();
+    attEls.confirmModal.classList.remove('hidden');
+    updateDutyCameraUI('captured', 'Selfie ready');
+    return;
+  }
+
+  preservedRetryPhoto = null;
   dutyCapturedPhotoBase64 = '';
   if (attEls.camPreview) attEls.camPreview.removeAttribute('src');
   attState.pendingConfirmation = pending;
@@ -1904,10 +1924,13 @@ function openDutyConfirmModal(pending) {
   startDutyCamera();
 }
 
-function closeDutyConfirmModal({ restoreFocus = false } = {}) {
+function closeDutyConfirmModal({ restoreFocus = false, clearPreservedPhoto = false } = {}) {
   attState.pendingConfirmation = null;
   stopDutyCamera();
   dutyCapturedPhotoBase64 = '';
+  if (clearPreservedPhoto) {
+    preservedRetryPhoto = null;
+  }
   if (attEls.camPreview) attEls.camPreview.removeAttribute('src');
   if (attEls.confirmModal) {
     attEls.confirmModal.classList.add('hidden');
@@ -1985,8 +2008,17 @@ async function executeDutySubmission(pending) {
     try {
       const loc = await capturePhoneLocation();
       if (handleLocationCaptureFailure(loc)) {
+        if (pending.photoBase64) {
+          preservedRetryPhoto = {
+            mode: pending.mode,
+            openShiftId: pending.openShiftId || null,
+            photoBase64: pending.photoBase64,
+            capturedAt: Date.now()
+          };
+        }
         return;
       }
+      preservedRetryPhoto = null;
 
       const now = new Date();
       const outTime = formatTimeFromDate(now);
@@ -2072,8 +2104,17 @@ async function executeDutySubmission(pending) {
   try {
     const loc = await capturePhoneLocation();
     if (handleLocationCaptureFailure(loc)) {
+      if (pending.photoBase64) {
+        preservedRetryPhoto = {
+          mode: pending.mode,
+          openShiftId: pending.openShiftId || null,
+          photoBase64: pending.photoBase64,
+          capturedAt: Date.now()
+        };
+      }
       return;
     }
+    preservedRetryPhoto = null;
 
     // Duty date is always anchored to the Start Date (dKey), even if stopped the next day
     const now = new Date();
@@ -2572,6 +2613,7 @@ export function initAttendanceModule(portalRef) {
   }
   if (attEls.camRetakeBtn) {
     attEls.camRetakeBtn.addEventListener('click', () => {
+      preservedRetryPhoto = null;
       dutyCapturedPhotoBase64 = '';
       if (attEls.camPreview) attEls.camPreview.removeAttribute('src');
       syncConfirmSubmitEnabled();
@@ -2883,21 +2925,25 @@ export function initAttendanceModule(portalRef) {
     });
   }
   if (attEls.confirmCancelBtn) {
-    attEls.confirmCancelBtn.addEventListener('click', () => closeDutyConfirmModal({ restoreFocus: true }));
+    attEls.confirmCancelBtn.addEventListener('click', () =>
+      closeDutyConfirmModal({ restoreFocus: true, clearPreservedPhoto: true })
+    );
   }
   if (attEls.confirmCloseX) {
-    attEls.confirmCloseX.addEventListener('click', () => closeDutyConfirmModal({ restoreFocus: true }));
+    attEls.confirmCloseX.addEventListener('click', () =>
+      closeDutyConfirmModal({ restoreFocus: true, clearPreservedPhoto: true })
+    );
   }
   if (attEls.confirmModal) {
     attEls.confirmModal.addEventListener('click', (e) => {
       if (e.target === attEls.confirmModal) {
-        closeDutyConfirmModal({ restoreFocus: true });
+        closeDutyConfirmModal({ restoreFocus: true, clearPreservedPhoto: true });
       }
     });
   }
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && attState.pendingConfirmation) {
-      closeDutyConfirmModal({ restoreFocus: true });
+      closeDutyConfirmModal({ restoreFocus: true, clearPreservedPhoto: true });
     }
   });
 

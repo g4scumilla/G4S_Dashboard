@@ -11916,23 +11916,27 @@ html.dark .ata-loc-link {
   gap: 10px;
 }
 
+html.dark .att-cam-box,
 [data-theme="dark"] .att-cam-box {
   background: rgba(255, 255, 255, 0.04);
   border-color: rgba(148, 163, 184, 0.24);
 }
 
+html.dark .att-cam-btn,
 [data-theme="dark"] .att-cam-btn {
   background: rgba(30, 41, 59, 0.9);
   color: #f8fafc;
   border-color: rgba(148, 163, 184, 0.35);
 }
 
+html.dark .att-cam-btn-primary,
 [data-theme="dark"] .att-cam-btn-primary {
   background: #dc2626;
   border-color: #dc2626;
   color: #fff;
 }
 
+html.dark .ata-photo-link,
 [data-theme="dark"] .ata-photo-link {
   background: rgba(56, 189, 248, 0.14);
   border-color: rgba(56, 189, 248, 0.38);

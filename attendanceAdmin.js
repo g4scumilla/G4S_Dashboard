@@ -18,7 +18,7 @@ const STORAGE_ATT_DATA_KEY = 'g4s_cumilla_patrol_user_v2';
 const STORAGE_ATT_URL_KEY = 'g4s_att_apps_script_url';
 
 // Optional: paste your deployed AttendanceCode.gs Web App /exec URL here
-const ATTENDANCE_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxTVIJkiN5mm_yPgGT3eyjuMPEDyxJIgQdxP49dY5IrIZNvz5C014vW1qeIJzwhdTgj9A/exec';
+const ATTENDANCE_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbx2ar1xqWRxEk0e5HtP_6UjKUA0zhCNtrGwdQ-XPkRmQ0RONVrm9-Qi7bi4JCNGpqt8eA/exec';
 
 const STORAGE_ATA_USERS_KEY = 'g4s_ata_admin_users_v1';
 const STORAGE_ATA_ACTIVE_USER_KEY = 'g4s_ata_active_user_v1';
@@ -821,10 +821,11 @@ function startEditingEmailToken(fieldKey, idx) {
   if (!email) return;
 
   if (ataState.editingEmail?.fieldKey && ataState.editingEmail.fieldKey !== fieldKey) {
-    const prev = getEmailFieldElements(ataState.editingEmail.fieldKey);
+    const prevKey = ataState.editingEmail.fieldKey;
+    const prev = getEmailFieldElements(prevKey);
     setEmailAddBtnLabel(prev.addBtn, false);
     ataState.editingEmail = { fieldKey: null, index: -1 };
-    renderEmailTokenList(ataState.editingEmail.fieldKey, prev.listEl);
+    renderEmailTokenList(prevKey, prev.listEl);
   }
 
   ataState.editingEmail = { fieldKey, index: idx };
@@ -1919,7 +1920,7 @@ async function processGeoQueue() {
       geoInFlight.delete(key);
     }
     if (geoQueue.length > 0) {
-      await new Promise((r) => setTimeout(r, 350));
+      await new Promise((r) => setTimeout(r, 1050));
     }
   }
   geoQueueRunning = false;
@@ -2203,6 +2204,30 @@ function populateFilterOptions() {
     const zClean = String(rec.dutyPost || '').trim();
     if (zClean && zClean !== '--' && !zoneMap.has(zClean.toLowerCase())) {
       zoneMap.set(zClean.toLowerCase(), zClean);
+    }
+  });
+
+  (ataState.usersDirectory || []).forEach((usr) => {
+    if (!usr || String(usr.role || '').toLowerCase() === 'admin') return;
+    const code = String(usr.username || usr.usernameKey || '').trim();
+    const name = String(usr.displayName || '').trim();
+    if (!code && !name) return;
+    const uRec = {
+      personnelCode: code,
+      personnelName: name,
+      dutyPost: String(usr.dutyPost || '').trim()
+    };
+    const oKey = getOfficerIdentityKey(uRec);
+    if (!officerMap.has(oKey)) {
+      officerMap.set(oKey, {
+        key: oKey,
+        name: name || `CL# ${code}`,
+        code,
+        zone: uRec.dutyPost
+      });
+    }
+    if (uRec.dutyPost && uRec.dutyPost !== '--' && !zoneMap.has(uRec.dutyPost.toLowerCase())) {
+      zoneMap.set(uRec.dutyPost.toLowerCase(), uRec.dutyPost);
     }
   });
 
