@@ -80,73 +80,6 @@
         </nav>
 
         <div class="topbar-actions">
-          <!-- Compact Bordered EN / BN Language Menu -->
-          <div id="lang-menu-wrap" class="lang-menu-wrap">
-            <button
-              type="button"
-              id="lang-menu-btn"
-              class="btn-topbar-lang"
-              aria-haspopup="menu"
-              aria-expanded="false"
-              aria-controls="lang-menu-dropdown"
-              aria-label="Language EN / বাংলা"
-              title="English / বাংলা"
-            >
-              <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                <circle cx="12" cy="12" r="10"></circle>
-                <path d="M2 12h20"></path>
-                <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
-              </svg>
-              <span id="lang-current-code">EN</span>
-              <svg class="lang-caret-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
-                <path d="m6 9 6 6 6-6"></path>
-              </svg>
-            </button>
-
-            <div id="lang-menu-dropdown" class="lang-menu-dropdown hidden" role="menu" aria-label="Select language">
-              <div class="lang-menu-kicker" data-i18n="nav.langLabel">Language</div>
-              <button type="button" class="lang-menu-option is-active" data-lang-choice="en" role="menuitemradio" aria-checked="true">
-                <span class="lang-opt-left">
-                  <span class="lang-opt-code">EN</span>
-                  <span class="lang-opt-name">English</span>
-                </span>
-                <svg class="lang-opt-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
-              </button>
-              <button type="button" class="lang-menu-option" data-lang-choice="bn" role="menuitemradio" aria-checked="false">
-                <span class="lang-opt-left">
-                  <span class="lang-opt-code">BN</span>
-                  <span class="lang-opt-name">বাংলা</span>
-                </span>
-                <svg class="lang-opt-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
-              </button>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            id="theme-toggle-btn"
-            class="btn-topbar-icon"
-            data-i18n-aria-label="nav.themeAria"
-            data-i18n-title="nav.themeTitle"
-            aria-label="Toggle dark mode"
-            title="Switch Light / Dark Mode"
-          >
-            <svg id="theme-icon-moon" class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true">
-              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
-            </svg>
-            <svg id="theme-icon-sun" class="btn-icon-sm hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true">
-              <circle cx="12" cy="12" r="4"></circle>
-              <path d="M12 2v2"></path>
-              <path d="M12 20v2"></path>
-              <path d="m4.93 4.93 1.41 1.41"></path>
-              <path d="m17.66 17.66 1.41 1.41"></path>
-              <path d="M2 12h2"></path>
-              <path d="M20 12h2"></path>
-              <path d="m6.34 17.66-1.41 1.41"></path>
-              <path d="m19.07 4.93-1.41 1.41"></path>
-            </svg>
-          </button>
-
           <button
             type="button"
             id="topbar-signout-btn"
@@ -259,46 +192,44 @@
 
         <!-- Menu List View -->
         <div id="tools-menu-view" class="tools-hub-view hidden" aria-label="Branch Tools &amp; Documentation">
-          <div class="tools-section-kicker">
-            <svg class="tools-section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true">
-              <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
-              <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
-              <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
-              <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
-            </svg>
-            <span data-i18n="tools.kicker">Branch Operations</span>
-          </div>
+          <!-- 1. Branch Operations (2x2 Balanced Grid) -->
+          <section class="tools-section-group" aria-labelledby="tools-kicker-ops">
+            <div class="tools-section-header">
+              <div class="tools-section-kicker" id="tools-kicker-ops">
+                <svg class="tools-section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true">
+                  <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+                  <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+                  <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
+                  <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
+                </svg>
+                <span data-i18n="tools.kicker">Branch Operations</span>
+              </div>
+              <span class="tools-section-rule" aria-hidden="true"></span>
+            </div>
 
-          <div class="tools-feature-grid">
-            <!-- Tool 0: Provident Fund Portal -->
-            <a href="#tools-pf" id="tools-pf-link" class="tools-feature-card tools-card-emerald">
-              <div class="tools-op-row">
+            <div class="tools-menu-grid">
+              <!-- Tool 1: Provident Fund Portal -->
+              <a href="#tools-pf" id="tools-pf-link" class="tools-menu-card tools-menu-card-featured">
                 <div class="tools-card-icon-wrap tools-icon-pf" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"></path>
                     <path d="m9 12 2 2 4-4"></path>
                   </svg>
-                  <span class="tools-avatar-badge tools-avatar-badge-form" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 6 9 17l-5-5"/></svg>
-                  </span>
                 </div>
                 <div class="tools-card-heading-group">
                   <div class="tools-card-title-row">
                     <h3 class="tools-card-title" data-i18n="tools.pf.title">Provident Fund</h3>
-                    <span class="menu-flag menu-flag-form" data-i18n="tools.pf.flag">PF Portal</span>
+                    <span class="tools-kicker-tag" data-i18n="tools.pf.flag">PF Portal</span>
                   </div>
-                  <p class="tools-card-sub" data-i18n="tools.pf.sub">Clock Number lookup, eligibility check &amp; PF inclusion.</p>
+                  <p class="tools-card-sub" data-i18n="tools.pf.sub">Clock lookup, eligibility check &amp; PF inclusion.</p>
                 </div>
-              </div>
-              <span class="btn btn-primary btn-compact tools-get-started-btn">
-                <span data-i18n="tools.pf.btn">Open PF</span>
-                <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="m9 18 6-6-6-6"/></svg>
-              </span>
-            </a>
+                <span class="tools-chevron-tile" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg>
+                </span>
+              </a>
 
-            <!-- Tool 1: ID Card Generator -->
-            <a href="#tools-id-card" id="tools-id-card-link" class="tools-feature-card tools-card-emerald">
-              <div class="tools-op-row">
+              <!-- Tool 2: ID Card Application Form -->
+              <a href="#tools-id-card" id="tools-id-card-link" class="tools-menu-card tools-menu-card-featured">
                 <div class="tools-card-icon-wrap tools-icon-idcard" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <rect x="2" y="4" width="20" height="16" rx="2"></rect>
@@ -307,27 +238,21 @@
                     <line x1="14" y1="10" x2="19" y2="10"></line>
                     <line x1="14" y1="14" x2="18" y2="14"></line>
                   </svg>
-                  <span class="tools-avatar-badge tools-avatar-badge-form" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 6 9 17l-5-5"/></svg>
-                  </span>
                 </div>
                 <div class="tools-card-heading-group">
                   <div class="tools-card-title-row">
                     <h3 class="tools-card-title" data-i18n="tools.idcard.title">ID Card Application Form</h3>
-                    <span class="menu-flag menu-flag-form" data-i18n="tools.idcard.flag">ID Form</span>
+                    <span class="tools-kicker-tag" data-i18n="tools.idcard.flag">ID Form</span>
                   </div>
                   <p class="tools-card-sub" data-i18n="tools.idcard.sub">Fill ID card forms by Clock No &amp; NID scan.</p>
                 </div>
-              </div>
-              <span class="btn btn-primary btn-compact tools-get-started-btn">
-                <span data-i18n="tools.idcard.btn">Open Form</span>
-                <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="m9 18 6-6-6-6"/></svg>
-              </span>
-            </a>
+                <span class="tools-chevron-tile" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg>
+                </span>
+              </a>
 
-            <!-- Tool 2: Download Forms -->
-            <a href="#tools-download" id="tools-download-link" class="tools-feature-card tools-card-emerald">
-              <div class="tools-op-row">
+              <!-- Tool 3: Download Official Form -->
+              <a href="#tools-download" id="tools-download-link" class="tools-menu-card">
                 <div class="tools-card-icon-wrap tools-icon-pdf" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"></path>
@@ -335,55 +260,77 @@
                     <path d="M12 18v-6"></path>
                     <path d="m9 15 3 3 3-3"></path>
                   </svg>
-                  <span class="tools-avatar-badge tools-avatar-badge-form" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 6 9 17l-5-5"/></svg>
-                  </span>
                 </div>
                 <div class="tools-card-heading-group">
                   <div class="tools-card-title-row">
                     <h3 class="tools-card-title" data-i18n="tools.form.title">Download Official Form</h3>
-                    <span class="menu-flag menu-flag-form" data-i18n="tools.form.flag">Form</span>
+                    <span class="tools-kicker-tag" data-i18n="tools.form.flag">Form</span>
                   </div>
                   <p class="tools-card-sub" data-i18n="tools.form.sub">Printable Provident Fund inclusion form.</p>
                 </div>
-              </div>
-              <span class="btn btn-mint-outline btn-compact tools-get-started-btn">
-                <span data-i18n="tools.form.btn">View Form</span>
-                <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="m9 18 6-6-6-6"/></svg>
-              </span>
-            </a>
+                <span class="tools-chevron-tile" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg>
+                </span>
+              </a>
 
-
-
-            <!-- Tool 4: Branch Training -->
-            <a href="#tools-training" id="tools-training-link" class="tools-feature-card tools-card-emerald">
-              <div class="tools-op-row">
+              <!-- Tool 4: Branch Training -->
+              <a href="#tools-training" id="tools-training-link" class="tools-menu-card">
                 <div class="tools-card-icon-wrap tools-icon-training" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <path d="M22 10v6M2 10l10-5 10 5-10 5z"></path>
                     <path d="M6 12v5c0 2 2.7 3 6 3s6-1 6-3v-5"></path>
                   </svg>
-                  <span class="tools-avatar-badge tools-avatar-badge-upcoming" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
-                  </span>
                 </div>
                 <div class="tools-card-heading-group">
                   <div class="tools-card-title-row">
                     <h3 class="tools-card-title" data-i18n="tools.train.title">Branch Training</h3>
-                    <span class="menu-flag menu-flag-upcoming" data-i18n="tools.train.flag">Upcoming</span>
+                    <span class="tools-kicker-tag tools-kicker-tag-live" data-i18n="tools.train.soonFlag">Live</span>
                   </div>
-                  <p class="tools-card-sub" data-i18n="tools.train.sub">Training logs, G4S reports, guard roster &amp; Apps Script templates.</p>
+                  <p class="tools-card-sub" data-i18n="tools.train.sub">Training logs, guard roster &amp; G4S reports.</p>
                 </div>
-              </div>
-              <span class="btn btn-mint-outline btn-compact tools-get-started-btn">
-                <span data-i18n="tools.train.btn">Open Dashboard</span>
-                <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="m9 18 6-6-6-6"/></svg>
-              </span>
-            </a>
+                <span class="tools-chevron-tile" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg>
+                </span>
+              </a>
+            </div>
+          </section>
 
-            <!-- Tool 5: Masterlogs (Admin-Only Complete Audit Records) -->
-            <a href="#tools-masterlogs" id="tools-masterlogs-link" class="tools-feature-card tools-card-emerald">
-              <div class="tools-op-row">
+          <!-- 2. Admin Controls (Balanced 2-Card Section, hidden cleanly for Officer-Only logins) -->
+          <section id="tools-admin-section" class="tools-section-group" aria-labelledby="tools-kicker-admin">
+            <div class="tools-section-header">
+              <div class="tools-section-kicker" id="tools-kicker-admin">
+                <svg class="tools-section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"></path>
+                  <rect x="9" y="10" width="6" height="5" rx="1"></rect>
+                </svg>
+                <span data-i18n="tools.adminKicker">Admin Controls</span>
+              </div>
+              <span class="tools-section-rule" aria-hidden="true"></span>
+            </div>
+
+            <div class="tools-menu-grid">
+              <!-- Admin Menu 1: Attendance Settings -->
+              <a href="#tools-attendance-admin-settings" id="tools-attendance-settings-link" class="tools-menu-card">
+                <div class="tools-card-icon-wrap tools-icon-att-settings" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="3"></circle>
+                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                  </svg>
+                </div>
+                <div class="tools-card-heading-group">
+                  <div class="tools-card-title-row">
+                    <h3 class="tools-card-title" data-i18n="tools.attSettings.title">Attendance Settings</h3>
+                    <span class="tools-kicker-tag tools-kicker-tag-admin" data-i18n="tools.attSettings.flag">Admin Only</span>
+                  </div>
+                  <p class="tools-card-sub" data-i18n="tools.attSettings.sub">Reports, users, email lists &amp; alerts.</p>
+                </div>
+                <span class="tools-chevron-tile" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg>
+                </span>
+              </a>
+
+              <!-- Admin Menu 2: Masterlogs -->
+              <a href="#tools-masterlogs" id="tools-masterlogs-link" class="tools-menu-card">
                 <div class="tools-card-icon-wrap tools-icon-masterlogs" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"></path>
@@ -391,376 +338,275 @@
                     <path d="M9 12h6"></path>
                     <path d="M9 16h4"></path>
                   </svg>
-                  <span class="tools-avatar-badge tools-avatar-badge-masterlogs" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="6" y="11" width="12" height="9" rx="2"/><path d="M9 11V8a3 3 0 0 1 6 0v3"/></svg>
-                  </span>
                 </div>
                 <div class="tools-card-heading-group">
                   <div class="tools-card-title-row">
                     <h3 class="tools-card-title" data-i18n="tools.masterlogs.title">Masterlogs</h3>
-                    <span class="menu-flag menu-flag-form" data-i18n="tools.masterlogs.flag">Admin Only</span>
+                    <span class="tools-kicker-tag tools-kicker-tag-admin" data-i18n="tools.masterlogs.flag">Admin Only</span>
                   </div>
-                  <p class="tools-card-sub" data-i18n="tools.masterlogs.sub">Complete audit log of every lookup, submission, duty punch, training &amp; admin event.</p>
+                  <p class="tools-card-sub" data-i18n="tools.masterlogs.sub">Complete audit log of lookups, duties &amp; admin events.</p>
                 </div>
+                <span class="tools-chevron-tile" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg>
+                </span>
+              </a>
+            </div>
+          </section>
+
+          <!-- 3. Account & Preferences (My Profile banner + balanced 2-col Theme & Language toggles) -->
+          <section class="tools-section-group" aria-labelledby="tools-kicker-prefs">
+            <div class="tools-section-header">
+              <div class="tools-section-kicker" id="tools-kicker-prefs">
+                <svg class="tools-section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true">
+                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                  <circle cx="12" cy="7" r="4"></circle>
+                </svg>
+                <span data-i18n="tools.accountPrefsKicker">Account &amp; Preferences</span>
               </div>
-              <span class="btn btn-mint-outline btn-compact tools-get-started-btn">
-                <span data-i18n="tools.masterlogs.btn">Open Masterlogs</span>
-                <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="m9 18 6-6-6-6"/></svg>
-              </span>
-            </a>
-          </div>
+              <span class="tools-section-rule" aria-hidden="true"></span>
+            </div>
 
-          <div class="tools-section-kicker tools-section-kicker-spaced">
-            <svg class="tools-section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true">
-              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
-              <circle cx="12" cy="7" r="4"></circle>
-            </svg>
-            <span data-i18n="tools.accountKicker">Account &amp; Attendance</span>
-          </div>
-
-          <div class="tools-feature-grid">
-            <!-- Account Menu 1: My Profile (Extracted from Attendance Gear) -->
-            <a href="#tools-profile" id="tools-profile-link" class="tools-feature-card tools-card-emerald">
-              <div class="tools-op-row">
+            <div class="tools-prefs-stack">
+              <!-- My Profile Quick Access Card -->
+              <a href="#tools-profile" id="tools-profile-link" class="tools-menu-card tools-profile-banner-card">
                 <div class="tools-card-icon-wrap tools-icon-profile" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
                     <circle cx="12" cy="7" r="4"></circle>
                   </svg>
-                  <span class="tools-avatar-badge tools-avatar-badge-profile" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 6 9 17l-5-5"/></svg>
-                  </span>
                 </div>
                 <div class="tools-card-heading-group">
                   <div class="tools-card-title-row">
                     <h3 class="tools-card-title" data-i18n="tools.profile.title">My Profile</h3>
-                    <span class="menu-flag menu-flag-form" data-i18n="tools.profile.flag">Account</span>
+                    <span class="tools-kicker-tag" data-i18n="tools.profile.flag">Account</span>
                   </div>
-                  <p class="tools-card-sub" data-i18n="tools.profile.sub">View &amp; update your name, zone, branch, contact &amp; PIN.</p>
+                  <p class="tools-card-sub" data-i18n="tools.profile.sub">Update profile details, contact &amp; PIN.</p>
                 </div>
-              </div>
-              <span class="btn btn-mint-outline btn-compact tools-get-started-btn">
-                <span data-i18n="tools.profile.btn">Open Profile</span>
-                <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="m9 18 6-6-6-6"/></svg>
-              </span>
-            </a>
+                <span class="tools-chevron-tile" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg>
+                </span>
+              </a>
 
-            <!-- Account Menu 2: Attendance Settings (Moved from Attendance Admin Gear) -->
-            <a href="#tools-attendance-admin-settings" id="tools-attendance-settings-link" class="tools-feature-card tools-card-emerald">
-              <div class="tools-op-row">
-                <div class="tools-card-icon-wrap tools-icon-att-settings" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <circle cx="12" cy="12" r="3"></circle>
-                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-                  </svg>
-                  <span class="tools-avatar-badge tools-avatar-badge-att-settings" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="6" y="11" width="12" height="9" rx="2"/><path d="M9 11V8a3 3 0 0 1 6 0v3"/></svg>
-                  </span>
-                </div>
-                <div class="tools-card-heading-group">
-                  <div class="tools-card-title-row">
-                    <h3 class="tools-card-title" data-i18n="tools.attSettings.title">Attendance Settings</h3>
-                    <span class="menu-flag menu-flag-form" data-i18n="tools.attSettings.flag">Admin Only</span>
+              <div class="tools-menu-grid">
+                <!-- Preference 1: Theme -->
+                <div id="tools-theme-card" class="tools-feature-card tools-card-static tools-pref-card">
+                  <div class="tools-op-row">
+                    <div id="tools-theme-avatar" class="tools-card-icon-wrap tools-icon-theme" aria-hidden="true">
+                      <svg id="tools-theme-avatar-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="4"></circle>
+                        <path d="M12 2v2"></path>
+                        <path d="M12 20v2"></path>
+                        <path d="m4.93 4.93 1.41 1.41"></path>
+                        <path d="m17.66 17.66 1.41 1.41"></path>
+                        <path d="M2 12h2"></path>
+                        <path d="M20 12h2"></path>
+                        <path d="m6.34 17.66-1.41 1.41"></path>
+                        <path d="m19.07 4.93-1.41 1.41"></path>
+                      </svg>
+                      <svg id="tools-theme-avatar-moon" class="hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+                      </svg>
+                    </div>
+                    <div class="tools-card-heading-group">
+                      <div class="tools-card-title-row">
+                        <h3 class="tools-card-title" data-i18n="tools.theme.title">Theme</h3>
+                        <span id="tools-theme-flag" class="tools-kicker-tag" data-i18n="tools.theme.light">Light</span>
+                      </div>
+                      <p class="tools-card-sub" data-i18n="tools.theme.sub">Switch Light or Dark appearance.</p>
+                    </div>
                   </div>
-                  <p class="tools-card-sub" data-i18n="tools.attSettings.sub">Reports, users directory, email recipients &amp; push notifications.</p>
-                </div>
-              </div>
-              <span class="btn btn-mint-outline btn-compact tools-get-started-btn">
-                <span data-i18n="tools.attSettings.btn">Open Settings</span>
-                <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="m9 18 6-6-6-6"/></svg>
-              </span>
-            </a>
-          </div>
-
-          <div class="tools-section-kicker tools-section-kicker-spaced">
-            <svg class="tools-section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true">
-              <line x1="4" y1="21" x2="4" y2="14"></line>
-              <line x1="4" y1="10" x2="4" y2="3"></line>
-              <line x1="12" y1="21" x2="12" y2="12"></line>
-              <line x1="12" y1="8" x2="12" y2="3"></line>
-              <line x1="20" y1="21" x2="20" y2="16"></line>
-              <line x1="20" y1="12" x2="20" y2="3"></line>
-              <line x1="1" y1="14" x2="7" y2="14"></line>
-              <line x1="9" y1="8" x2="15" y2="8"></line>
-              <line x1="17" y1="16" x2="23" y2="16"></line>
-            </svg>
-            <span data-i18n="tools.prefsKicker">Display &amp; Language</span>
-          </div>
-
-          <div class="tools-feature-grid">
-            <!-- Preference Menu 1: Theme -->
-            <div id="tools-theme-card" class="tools-feature-card tools-card-static">
-              <div class="tools-op-row">
-                <div id="tools-theme-avatar" class="tools-card-icon-wrap tools-icon-theme" aria-hidden="true">
-                  <svg id="tools-theme-avatar-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <circle cx="12" cy="12" r="4"></circle>
-                    <path d="M12 2v2"></path>
-                    <path d="M12 20v2"></path>
-                    <path d="m4.93 4.93 1.41 1.41"></path>
-                    <path d="m17.66 17.66 1.41 1.41"></path>
-                    <path d="M2 12h2"></path>
-                    <path d="M20 12h2"></path>
-                    <path d="m6.34 17.66-1.41 1.41"></path>
-                    <path d="m19.07 4.93-1.41 1.41"></path>
-                  </svg>
-                  <svg id="tools-theme-avatar-moon" class="hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
-                  </svg>
-                  <span class="tools-avatar-badge tools-avatar-badge-theme" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="4"/><path d="M12 3v2m0 14v2M3 12h2m14 0h2"/></svg>
-                  </span>
-                </div>
-                <div class="tools-card-heading-group">
-                  <div class="tools-card-title-row">
-                    <h3 class="tools-card-title" data-i18n="tools.theme.title">Theme</h3>
-                    <span id="tools-theme-flag" class="menu-flag menu-flag-form" data-i18n="tools.theme.light">Light</span>
+                  <div class="tools-choice-row" role="group" data-i18n-aria-label="tools.theme.title" aria-label="Theme">
+                    <button type="button" id="tools-theme-light-btn" class="tools-choice-btn is-active" data-theme-choice="light" aria-pressed="true">
+                      <svg class="tools-choice-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                        <circle cx="12" cy="12" r="4"></circle>
+                        <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+                      </svg>
+                      <span data-i18n="tools.theme.light">Light</span>
+                    </button>
+                    <button type="button" id="tools-theme-dark-btn" class="tools-choice-btn" data-theme-choice="dark" aria-pressed="false">
+                      <svg class="tools-choice-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+                      </svg>
+                      <span data-i18n="tools.theme.dark">Dark</span>
+                    </button>
                   </div>
-                  <p class="tools-card-sub" data-i18n="tools.theme.sub">Switch between Light and Dark appearance.</p>
                 </div>
-              </div>
-              <div class="tools-choice-row" role="group" data-i18n-aria-label="tools.theme.title" aria-label="Theme">
-                <button type="button" id="tools-theme-light-btn" class="tools-choice-btn is-active" data-theme-choice="light" aria-pressed="true">
-                  <svg class="tools-choice-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-                    <circle cx="12" cy="12" r="4"></circle>
-                    <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
-                  </svg>
-                  <span data-i18n="tools.theme.light">Light</span>
-                </button>
-                <button type="button" id="tools-theme-dark-btn" class="tools-choice-btn" data-theme-choice="dark" aria-pressed="false">
-                  <svg class="tools-choice-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-                    <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
-                  </svg>
-                  <span data-i18n="tools.theme.dark">Dark</span>
-                </button>
+
+                <!-- Preference 2: Language -->
+                <div id="tools-language-card" class="tools-feature-card tools-card-static tools-pref-card">
+                  <div class="tools-op-row">
+                    <div class="tools-card-icon-wrap tools-icon-lang" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="9"></circle>
+                        <path d="M3.6 9h16.8"></path>
+                        <path d="M3.6 15h16.8"></path>
+                        <path d="M12 3a14 14 0 0 1 0 18"></path>
+                        <path d="M12 3a14 14 0 0 0 0 18"></path>
+                      </svg>
+                    </div>
+                    <div class="tools-card-heading-group">
+                      <div class="tools-card-title-row">
+                        <h3 class="tools-card-title" data-i18n="tools.lang.title">Language</h3>
+                        <span id="tools-lang-flag" class="tools-kicker-tag" data-i18n="tools.lang.en">English</span>
+                      </div>
+                      <p class="tools-card-sub" data-i18n="tools.lang.sub">Choose preferred app language.</p>
+                    </div>
+                  </div>
+                  <div class="tools-choice-row" role="group" data-i18n-aria-label="tools.lang.title" aria-label="Language">
+                    <button type="button" id="tools-lang-en-btn" class="tools-choice-btn is-active" data-tools-lang="en" aria-pressed="true">
+                      <span class="tools-choice-code" aria-hidden="true">EN</span>
+                      <span data-i18n="tools.lang.en">English</span>
+                    </button>
+                    <button type="button" id="tools-lang-bn-btn" class="tools-choice-btn" data-tools-lang="bn" aria-pressed="false">
+                      <span class="tools-choice-code" aria-hidden="true">বাং</span>
+                      <span data-i18n="tools.lang.bn">বাংলা</span>
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
+          </section>
 
-            <!-- Preference Menu 2: Language -->
-            <div id="tools-language-card" class="tools-feature-card tools-card-static">
-              <div class="tools-op-row">
-                <div class="tools-card-icon-wrap tools-icon-lang" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <circle cx="12" cy="12" r="9"></circle>
-                    <path d="M3.6 9h16.8"></path>
-                    <path d="M3.6 15h16.8"></path>
-                    <path d="M12 3a14 14 0 0 1 0 18"></path>
-                    <path d="M12 3a14 14 0 0 0 0 18"></path>
-                  </svg>
-                  <span class="tools-avatar-badge tools-avatar-badge-lang" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 8l6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/></svg>
-                  </span>
-                </div>
-                <div class="tools-card-heading-group">
-                  <div class="tools-card-title-row">
-                    <h3 class="tools-card-title" data-i18n="tools.lang.title">Language</h3>
-                    <span id="tools-lang-flag" class="menu-flag menu-flag-app" data-i18n="tools.lang.en">English</span>
-                  </div>
-                  <p class="tools-card-sub" data-i18n="tools.lang.sub">Choose your preferred app language.</p>
-                </div>
+          <!-- 4. Help & Policy (Compact Scannable Directory Panel) -->
+          <section class="tools-section-group" aria-labelledby="tools-kicker-help">
+            <div class="tools-section-header">
+              <div class="tools-section-kicker" id="tools-kicker-help">
+                <svg class="tools-section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true">
+                  <circle cx="12" cy="12" r="9"></circle>
+                  <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+                  <path d="M12 17h.01"></path>
+                </svg>
+                <span data-i18n="tools.helpKicker">Help &amp; Policy</span>
               </div>
-              <div class="tools-choice-row" role="group" data-i18n-aria-label="tools.lang.title" aria-label="Language">
-                <button type="button" id="tools-lang-en-btn" class="tools-choice-btn is-active" data-tools-lang="en" aria-pressed="true">
-                  <span class="tools-choice-code" aria-hidden="true">EN</span>
-                  <span data-i18n="tools.lang.en">English</span>
-                </button>
-                <button type="button" id="tools-lang-bn-btn" class="tools-choice-btn" data-tools-lang="bn" aria-pressed="false">
-                  <span class="tools-choice-code" aria-hidden="true">বাং</span>
-                  <span data-i18n="tools.lang.bn">বাংলা</span>
-                </button>
-              </div>
+              <span class="tools-section-rule" aria-hidden="true"></span>
             </div>
-          </div>
 
-          <div class="tools-section-kicker tools-section-kicker-spaced">
-            <svg class="tools-section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true">
-              <circle cx="12" cy="12" r="9"></circle>
-              <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
-              <path d="M12 17h.01"></path>
-            </svg>
-            <span data-i18n="tools.helpKicker">Help &amp; Policy</span>
-          </div>
-
-          <div class="tools-feature-grid">
-            <!-- Help Menu 1: FAQ -->
-            <a href="#tools-faq" id="tools-faq-link" class="tools-feature-card tools-card-emerald">
-              <div class="tools-op-row">
-                <div class="tools-card-icon-wrap tools-icon-faq" aria-hidden="true">
+            <div class="tools-directory-list">
+              <!-- Help 1: FAQ -->
+              <a href="#tools-faq" id="tools-faq-link" class="tools-directory-row">
+                <span class="tools-card-icon-wrap tools-icon-faq tools-dir-icon" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <circle cx="12" cy="12" r="9"></circle>
                     <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
                     <path d="M12 17h.01"></path>
                   </svg>
-                  <span class="tools-avatar-badge tools-avatar-badge-faq" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
-                  </span>
-                </div>
-                <div class="tools-card-heading-group">
-                  <div class="tools-card-title-row">
-                    <h3 class="tools-card-title" data-i18n="tools.faq.title">FAQ</h3>
-                    <span class="menu-flag menu-flag-info" data-i18n="tools.faq.flag">Guide</span>
-                  </div>
-                  <p class="tools-card-sub" data-i18n="tools.faq.sub">Answers for PF Lookup, Attendance, ID Card &amp; App.</p>
-                </div>
-              </div>
-              <span class="btn btn-mint-outline btn-compact tools-get-started-btn">
-                <span data-i18n="tools.faq.btn">View FAQ</span>
-                <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="m9 18 6-6-6-6"/></svg>
-              </span>
-            </a>
+                </span>
+                <span class="tools-dir-meta">
+                  <span class="tools-dir-title" data-i18n="tools.faq.title">FAQ</span>
+                  <span class="tools-dir-sub" data-i18n="tools.faq.sub">PF lookup, attendance, ID card &amp; app help.</span>
+                </span>
+                <svg class="tools-dir-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+              </a>
 
-            <!-- Help Menu 2: Privacy Policy -->
-            <a href="#tools-privacy" id="tools-privacy-link" class="tools-feature-card tools-card-emerald">
-              <div class="tools-op-row">
-                <div class="tools-card-icon-wrap tools-icon-privacy" aria-hidden="true">
+              <!-- Help 2: Contact Us -->
+              <a href="#tools-contact" id="tools-contact-link" class="tools-directory-row">
+                <span class="tools-card-icon-wrap tools-icon-contact tools-dir-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path>
+                  </svg>
+                </span>
+                <span class="tools-dir-meta">
+                  <span class="tools-dir-title" data-i18n="tools.contact.title">Contact Us</span>
+                  <span class="tools-dir-sub" data-i18n="tools.contact.sub">Office address &amp; helpline (8801313209156).</span>
+                </span>
+                <svg class="tools-dir-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+              </a>
+
+              <!-- Help 3: About Us -->
+              <a href="#tools-about" id="tools-about-link" class="tools-directory-row">
+                <span class="tools-card-icon-wrap tools-icon-about tools-dir-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="9"></circle>
+                    <path d="M12 8h.01"></path>
+                    <path d="M11 12h1v4h1"></path>
+                  </svg>
+                </span>
+                <span class="tools-dir-meta">
+                  <span class="tools-dir-title" data-i18n="tools.about.title">About Us</span>
+                  <span class="tools-dir-sub" data-i18n="tools.about.sub">G4S Secure Solutions · Cumilla Branch.</span>
+                </span>
+                <svg class="tools-dir-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+              </a>
+
+              <!-- Help 4: Privacy Policy -->
+              <a href="#tools-privacy" id="tools-privacy-link" class="tools-directory-row">
+                <span class="tools-card-icon-wrap tools-icon-privacy tools-dir-icon" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"></path>
                     <path d="m9 12 2 2 4-4"></path>
                   </svg>
-                  <span class="tools-avatar-badge tools-avatar-badge-privacy" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="6" y="11" width="12" height="9" rx="2"/><path d="M9 11V8a3 3 0 0 1 6 0v3"/></svg>
-                  </span>
-                </div>
-                <div class="tools-card-heading-group">
-                  <div class="tools-card-title-row">
-                    <h3 class="tools-card-title" data-i18n="tools.privacy.title">Privacy Policy</h3>
-                    <span class="menu-flag menu-flag-form" data-i18n="tools.privacy.flag">Policy</span>
-                  </div>
-                  <p class="tools-card-sub" data-i18n="tools.privacy.sub">How login, attendance, NID scan &amp; app data work.</p>
-                </div>
-              </div>
-              <span class="btn btn-mint-outline btn-compact tools-get-started-btn">
-                <span data-i18n="tools.privacy.btn">Read Policy</span>
-                <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="m9 18 6-6-6-6"/></svg>
-              </span>
-            </a>
+                </span>
+                <span class="tools-dir-meta">
+                  <span class="tools-dir-title" data-i18n="tools.privacy.title">Privacy Policy</span>
+                  <span class="tools-dir-sub" data-i18n="tools.privacy.sub">How login, attendance &amp; scan data work.</span>
+                </span>
+                <svg class="tools-dir-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+              </a>
 
-            <!-- Help Menu 3: Terms & Conditions -->
-            <a href="#tools-terms" id="tools-terms-link" class="tools-feature-card tools-card-emerald">
-              <div class="tools-op-row">
-                <div class="tools-card-icon-wrap tools-icon-terms" aria-hidden="true">
+              <!-- Help 5: Terms & Conditions -->
+              <a href="#tools-terms" id="tools-terms-link" class="tools-directory-row">
+                <span class="tools-card-icon-wrap tools-icon-terms tools-dir-icon" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"></path>
                     <path d="M14 2v6h6"></path>
                     <path d="M16 13H8"></path>
                     <path d="M16 17H8"></path>
                   </svg>
-                  <span class="tools-avatar-badge tools-avatar-badge-form" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 6 9 17l-5-5"/></svg>
-                  </span>
-                </div>
-                <div class="tools-card-heading-group">
-                  <div class="tools-card-title-row">
-                    <h3 class="tools-card-title" data-i18n="tools.terms.title">Terms &amp; Conditions</h3>
-                    <span class="menu-flag menu-flag-form" data-i18n="tools.terms.flag">Terms</span>
-                  </div>
-                  <p class="tools-card-sub" data-i18n="tools.terms.sub">Branch portal usage terms &amp; service guidelines.</p>
-                </div>
-              </div>
-              <span class="btn btn-mint-outline btn-compact tools-get-started-btn">
-                <span data-i18n="tools.terms.btn">Read Terms</span>
-                <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="m9 18 6-6-6-6"/></svg>
-              </span>
-            </a>
-
-            <!-- Help Menu 4: About Us -->
-            <a href="#tools-about" id="tools-about-link" class="tools-feature-card tools-card-emerald">
-              <div class="tools-op-row">
-                <div class="tools-card-icon-wrap tools-icon-about" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <circle cx="12" cy="12" r="9"></circle>
-                    <path d="M12 8h.01"></path>
-                    <path d="M11 12h1v4h1"></path>
-                  </svg>
-                  <span class="tools-avatar-badge tools-avatar-badge-faq" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
-                  </span>
-                </div>
-                <div class="tools-card-heading-group">
-                  <div class="tools-card-title-row">
-                    <h3 class="tools-card-title" data-i18n="tools.about.title">About Us</h3>
-                    <span class="menu-flag menu-flag-info" data-i18n="tools.about.flag">About</span>
-                  </div>
-                  <p class="tools-card-sub" data-i18n="tools.about.sub">G4S Secure Solutions · Cumilla Branch profile.</p>
-                </div>
-              </div>
-              <span class="btn btn-mint-outline btn-compact tools-get-started-btn">
-                <span data-i18n="tools.about.btn">View About</span>
-                <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="m9 18 6-6-6-6"/></svg>
-              </span>
-            </a>
-
-            <!-- Help Menu 5: Contact Us -->
-            <a href="#tools-contact" id="tools-contact-link" class="tools-feature-card tools-card-emerald">
-              <div class="tools-op-row">
-                <div class="tools-card-icon-wrap tools-icon-contact" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path>
-                  </svg>
-                  <span class="tools-avatar-badge tools-avatar-badge-app" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M22 16.92v3a2 2 0 0 1-2.18 2...z"/></svg>
-                  </span>
-                </div>
-                <div class="tools-card-heading-group">
-                  <div class="tools-card-title-row">
-                    <h3 class="tools-card-title" data-i18n="tools.contact.title">Contact Us</h3>
-                    <span class="menu-flag menu-flag-app" data-i18n="tools.contact.flag">Contact</span>
-                  </div>
-                  <p class="tools-card-sub" data-i18n="tools.contact.sub">Branch office &amp; support helpline (8801313209156).</p>
-                </div>
-              </div>
-              <span class="btn btn-mint-outline btn-compact tools-get-started-btn">
-                <span data-i18n="tools.contact.btn">Contact Info</span>
-                <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="m9 18 6-6-6-6"/></svg>
-              </span>
-            </a>
-          </div>
-
-          <div id="tools-app-download-section">
-            <div class="tools-section-kicker tools-section-kicker-spaced">
-              <svg class="tools-section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true">
-                <rect x="6" y="2" width="12" height="20" rx="2.5"></rect>
-                <path d="M12 18h.01"></path>
-              </svg>
-              <span data-i18n="tools.appKicker">Mobile App &amp; Updates</span>
-            </div>
-
-            <div class="tools-feature-grid tools-feature-grid-single">
-              <!-- Bottom Menu: Download Android App / In-App Update -->
-              <a
-                href="https://github.com/g4scumilla/PF/releases/latest/download/app-release.apk"
-                target="_blank"
-                rel="noopener noreferrer"
-                download="G4S-Cumilla-Portal.apk"
-                id="tools-download-app-link"
-                class="tools-feature-card tools-card-emerald"
-              >
-                <div class="tools-op-row">
-                  <div id="tools-app-card-avatar" class="tools-card-icon-wrap tools-icon-app" aria-hidden="true">
-                    <svg id="tools-app-avatar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <rect x="6" y="2" width="12" height="20" rx="2.5"></rect>
-                      <path d="M12 18h.01"></path>
-                      <path d="M12 7v5"></path>
-                      <path d="m9.5 10 2.5 2.5 2.5-2.5"></path>
-                    </svg>
-                    <span id="tools-app-avatar-badge" class="tools-avatar-badge tools-avatar-badge-app" aria-hidden="true">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>
-                    </span>
-                  </div>
-                  <div class="tools-card-heading-group">
-                    <div class="tools-card-title-row">
-                      <h3 id="tools-app-card-title" class="tools-card-title" data-i18n="tools.app.title">Download App</h3>
-                      <span id="tools-app-card-flag" class="menu-flag menu-flag-app" data-i18n="tools.app.flag">Mobile App</span>
-                    </div>
-                    <p id="tools-app-card-sub" class="tools-card-sub" data-i18n="tools.app.sub">Install G4S Cumilla app on your Android phone.</p>
-                  </div>
-                </div>
-                <span id="tools-app-card-btn" class="btn btn-mint-outline btn-compact tools-get-started-btn">
-                  <span id="tools-app-card-btn-label" data-i18n="tools.app.btn">Download App</span>
-                  <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                 </span>
+                <span class="tools-dir-meta">
+                  <span class="tools-dir-title" data-i18n="tools.terms.title">Terms &amp; Conditions</span>
+                  <span class="tools-dir-sub" data-i18n="tools.terms.sub">Portal usage terms &amp; service guidelines.</span>
+                </span>
+                <svg class="tools-dir-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
               </a>
             </div>
-          </div>
+          </section>
+
+          <!-- 5. Mobile App & Updates -->
+          <section id="tools-app-download-section" class="tools-section-group" aria-labelledby="tools-kicker-app">
+            <div class="tools-section-header">
+              <div class="tools-section-kicker" id="tools-kicker-app">
+                <svg class="tools-section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true">
+                  <rect x="6" y="2" width="12" height="20" rx="2.5"></rect>
+                  <path d="M12 18h.01"></path>
+                </svg>
+                <span data-i18n="tools.appKicker">Mobile App &amp; Updates</span>
+              </div>
+              <span class="tools-section-rule" aria-hidden="true"></span>
+            </div>
+
+            <a
+              href="https://github.com/g4scumilla/PF/releases/latest/download/app-release.apk"
+              target="_blank"
+              rel="noopener noreferrer"
+              download="G4S-Cumilla-Portal.apk"
+              id="tools-download-app-link"
+              class="tools-menu-card tools-app-banner-card"
+            >
+              <div id="tools-app-card-avatar" class="tools-card-icon-wrap tools-icon-app" aria-hidden="true">
+                <svg id="tools-app-avatar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="6" y="2" width="12" height="20" rx="2.5"></rect>
+                  <path d="M12 18h.01"></path>
+                  <path d="M12 7v5"></path>
+                  <path d="m9.5 10 2.5 2.5 2.5-2.5"></path>
+                </svg>
+                <span id="tools-app-avatar-badge" class="tools-avatar-badge tools-avatar-badge-app" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>
+                </span>
+              </div>
+              <div class="tools-card-heading-group">
+                <div class="tools-card-title-row">
+                  <h3 id="tools-app-card-title" class="tools-card-title" data-i18n="tools.app.title">Download App</h3>
+                  <span id="tools-app-card-flag" class="menu-flag menu-flag-app" data-i18n="tools.app.flag">Mobile App</span>
+                </div>
+                <p id="tools-app-card-sub" class="tools-card-sub" data-i18n="tools.app.sub">Install G4S Cumilla on Android.</p>
+              </div>
+              <span id="tools-app-card-btn" class="btn btn-mint-outline btn-compact tools-app-action-btn">
+                <span id="tools-app-card-btn-label" data-i18n="tools.app.btn">Download App</span>
+                <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              </span>
+            </a>
+          </section>
         </div>
 
         <!-- Download Contents View (shown only when Download menu is clicked) -->

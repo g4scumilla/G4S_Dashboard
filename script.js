@@ -202,9 +202,6 @@ const els = {
   resClock: document.getElementById('res-clock'),
   resName: document.getElementById('res-name'),
   anotherBtn: document.getElementById('another-btn'),
-  themeToggleBtn: document.getElementById('theme-toggle-btn'),
-  themeIconMoon: document.getElementById('theme-icon-moon'),
-  themeIconSun: document.getElementById('theme-icon-sun'),
   mobileBottomNav: document.getElementById('mobile-bottom-nav'),
   signoutConfirmModal: document.getElementById('signout-confirm-modal'),
   signoutConfirmAccount: document.getElementById('signout-confirm-account'),
@@ -231,11 +228,7 @@ const els = {
   toolsAppCardSub: document.getElementById('tools-app-card-sub'),
   toolsAppCardBtn: document.getElementById('tools-app-card-btn'),
   toolsAppCardBtnLabel: document.getElementById('tools-app-card-btn-label'),
-  bottomNavToolsDot: document.getElementById('bottom-nav-tools-dot'),
-  langMenuWrap: document.getElementById('lang-menu-wrap'),
-  langMenuBtn: document.getElementById('lang-menu-btn'),
-  langCurrentCode: document.getElementById('lang-current-code'),
-  langMenuDropdown: document.getElementById('lang-menu-dropdown')
+  bottomNavToolsDot: document.getElementById('bottom-nav-tools-dot')
 };
 
 const STORAGE_THEME_KEY = 'pf_portal_theme';
@@ -2819,15 +2812,6 @@ function applyLanguage(lang) {
   const normalized = setCurrentLangState(lang);
   applyDomTranslations();
 
-  if (els.langCurrentCode) {
-    els.langCurrentCode.textContent = normalized === 'bn' ? 'বাং' : 'EN';
-  }
-  document.querySelectorAll('.lang-menu-option[data-lang-choice]').forEach((opt) => {
-    const active = opt.dataset.langChoice === normalized;
-    opt.classList.toggle('is-active', active);
-    opt.setAttribute('aria-checked', active ? 'true' : 'false');
-  });
-
   if (els.toolsLangFlag) {
     els.toolsLangFlag.textContent = normalized === 'bn' ? t('tools.lang.bn') : t('tools.lang.en');
   }
@@ -2900,51 +2884,6 @@ function initLanguageMenu() {
       applyLanguage(chosen);
     });
   });
-
-  if (!els.langMenuWrap || !els.langMenuBtn || !els.langMenuDropdown) {
-    return;
-  }
-
-  const closeLangMenu = () => {
-    hideElement(els.langMenuDropdown);
-    els.langMenuBtn.setAttribute('aria-expanded', 'false');
-  };
-
-  const toggleLangMenu = () => {
-    const isHidden = els.langMenuDropdown.classList.contains('hidden');
-    if (isHidden) {
-      showElement(els.langMenuDropdown);
-      els.langMenuBtn.setAttribute('aria-expanded', 'true');
-    } else {
-      closeLangMenu();
-    }
-  };
-
-  els.langMenuBtn.addEventListener('click', (event) => {
-    event.stopPropagation();
-    toggleLangMenu();
-  });
-
-  els.langMenuDropdown.querySelectorAll('[data-lang-choice]').forEach((opt) => {
-    opt.addEventListener('click', (event) => {
-      event.stopPropagation();
-      const chosen = opt.dataset.langChoice || 'en';
-      applyLanguage(chosen);
-      closeLangMenu();
-    });
-  });
-
-  document.addEventListener('click', (event) => {
-    if (!els.langMenuWrap.contains(event.target)) {
-      closeLangMenu();
-    }
-  });
-
-  document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && !els.langMenuDropdown.classList.contains('hidden')) {
-      closeLangMenu();
-    }
-  });
 }
 
 function syncToolsThemeUI() {
@@ -2974,11 +2913,6 @@ function syncToolsThemeUI() {
 function initThemeToggle() {
   const applyTheme = (isDark, persist = false) => {
     document.documentElement.classList.toggle('dark', isDark);
-    if (els.themeIconMoon) els.themeIconMoon.classList.toggle('hidden', isDark);
-    if (els.themeIconSun) els.themeIconSun.classList.toggle('hidden', !isDark);
-    if (els.themeToggleBtn) {
-      els.themeToggleBtn.setAttribute('aria-pressed', isDark ? 'true' : 'false');
-    }
     syncToolsThemeUI();
     if (persist) {
       try {
@@ -2996,13 +2930,6 @@ function initThemeToggle() {
     // Ignore storage access restrictions
   }
   applyTheme(savedTheme === 'dark', false);
-
-  if (els.themeToggleBtn) {
-    els.themeToggleBtn.addEventListener('click', () => {
-      const nextDark = !document.documentElement.classList.contains('dark');
-      applyTheme(nextDark, true);
-    });
-  }
 
   document.querySelectorAll('[data-theme-choice]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -3285,6 +3212,10 @@ function syncAppAuthChrome(anyLoggedIn) {
   }
   if (els.mobileBottomNav) {
     els.mobileBottomNav.classList.toggle('hidden', !anyLoggedIn);
+  }
+  const toolsAdminSection = document.getElementById('tools-admin-section');
+  if (toolsAdminSection) {
+    toolsAdminSection.classList.toggle('hidden', officerOnly);
   }
   if (els.toolsMasterlogsLink) {
     els.toolsMasterlogsLink.classList.toggle('hidden', officerOnly);
