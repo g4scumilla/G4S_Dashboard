@@ -116,10 +116,6 @@ object AppNotificationHelper {
             return false
         }
 
-        if (createdAtMs > 0L) {
-            markSeen(context, createdAtMs, id)
-        }
-
         ensureNotificationChannel(context)
         if (!canPostNotifications(context)) {
             return false
@@ -167,10 +163,14 @@ object AppNotificationHelper {
         }
 
         val notifyId = if (reqCode != 0) reqCode else (System.currentTimeMillis() % 100000L).toInt()
-        return runCatching {
+        val posted = runCatching {
             NotificationManagerCompat.from(context).notify(notifyId, builder.build())
             true
         }.getOrDefault(false)
+        if (posted && createdAtMs > 0L) {
+            markSeen(context, createdAtMs, id)
+        }
+        return posted
     }
 
     fun extractPayloadFromIntent(intent: Intent?): JSONObject? {

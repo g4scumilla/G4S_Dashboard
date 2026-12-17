@@ -373,6 +373,7 @@ function init() {
   }
 
   initToolsMenu();
+  initToolsMenuSearch();
   initMobileBottomNav();
   initSignOutConfirmModal();
   initAndroidAppEnvironment();
@@ -841,6 +842,26 @@ function selectSuggestion(clock) {
 
 function initToolsMenu() {
   window.addEventListener('hashchange', syncToolsRoute);
+
+  const toolsBackLinkConfigs = [
+    { id: 'tools-page-back-btn', hash: '#tools' },
+    { id: 'ata-dashboard-back-btn', hash: '#tools' },
+    { id: 'idcard-back-btn', hash: '#tools' },
+    { id: 'pf-back-to-tools-btn', hash: '#tools' },
+    { id: 'att-header-menu-btn', hash: '#tools' },
+    { id: 'ata-header-settings-btn', hash: '#tools-attendance-admin-settings' },
+    { id: 'ata-header-masterlogs-btn', hash: '#tools-masterlogs' }
+  ];
+  toolsBackLinkConfigs.forEach(({ id, hash }) => {
+    const linkEl = document.getElementById(id);
+    if (linkEl) {
+      linkEl.addEventListener('click', (event) => {
+        event.preventDefault();
+        navigateToHash(hash);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+    }
+  });
 
   if (els.toolsPfLink) {
     els.toolsPfLink.addEventListener('click', (event) => {
@@ -3041,6 +3062,8 @@ function applyLanguage(lang) {
   });
 
   renderAndroidAppUpdateUI();
+  refreshToolsMenuHeader();
+  applyToolsMenuFilter();
   refreshAttendanceLanguage();
   refreshAttendanceAdminLanguage();
   refreshTrainingLanguage();
@@ -3414,9 +3437,18 @@ function syncAppAuthChrome(anyLoggedIn) {
   if (els.toolsAttendanceAdminLink) {
     els.toolsAttendanceAdminLink.classList.toggle('hidden', officerOnly);
   }
+  const toolsFilterAdminTab = document.getElementById('tools-filter-admin-tab');
+  if (toolsFilterAdminTab) {
+    toolsFilterAdminTab.classList.toggle('hidden', officerOnly);
+    if (officerOnly && activeToolsMenuFilter === 'admin') {
+      setActiveToolsMenuFilter('all');
+    }
+  }
   if (!anyLoggedIn) {
     closeSignOutConfirmModal();
   }
+  refreshToolsMenuHeader();
+  applyToolsMenuFilter();
 }
 
 async function refreshToolsProfileView() {
@@ -3567,17 +3599,20 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
   document.body.dataset.stage = 'tools';
   showElement(els.toolsPage);
 
+  const isMenuRootRoute = hash === '#tools';
   const isHomeRoute = !isToolsRoute;
   const toolsPageHeader = document.querySelector('#tools-page > .tools-page-header');
   if (toolsPageHeader) {
     if (
       isHomeRoute ||
+      isMenuRootRoute ||
       hash === '#tools-profile' ||
       hash === '#tools-attendance' ||
       hash === '#tools-attendance-admin' ||
       isSettingsRoute ||
       hash === '#tools-training' ||
-      hash === '#tools-masterlogs'
+      hash === '#tools-masterlogs' ||
+      hash === '#tools-id-card'
     ) {
       hideElement(toolsPageHeader);
     } else {
@@ -3602,6 +3637,10 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
 
   let menuTitleKey = 'tools.title';
   let menuSubKey = 'tools.desc';
+  let menuEyebrowKey = 'menuHeader.eyebrow.docs';
+  let menuIconClass = 'tools-icon-pdf';
+  let menuIconSvg =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"></path><path d="M14 2v6h6"></path><path d="M12 18v-6"></path><path d="m9 15 3 3 3-3"></path></svg>';
 
   let activeViewEl = els.toolsMenuView;
   let activeRouteKey = `tools-menu:${anyLoggedIn ? 'in' : 'guest'}`;
@@ -3650,40 +3689,72 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
     showElement(els.toolsFaqView);
     menuTitleKey = 'tools.faq.title';
     menuSubKey = 'tools.faq.viewSub';
+    menuEyebrowKey = 'menuHeader.eyebrow.help';
+    menuIconClass = 'tools-icon-faq';
+    menuIconSvg =
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><path d="M12 17h.01"></path></svg>';
     activeViewEl = els.toolsFaqView;
     activeRouteKey = 'faq';
   } else if (hash === '#tools-privacy') {
     showElement(els.toolsPrivacyView);
     menuTitleKey = 'tools.privacy.title';
     menuSubKey = 'tools.privacy.viewSub';
+    menuEyebrowKey = 'menuHeader.eyebrow.help';
+    menuIconClass = 'tools-icon-privacy';
+    menuIconSvg =
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"></path><path d="m9 12 2 2 4-4"></path></svg>';
     activeViewEl = els.toolsPrivacyView;
     activeRouteKey = 'privacy';
   } else if (hash === '#tools-terms') {
     showElement(els.toolsTermsView);
     menuTitleKey = 'tools.terms.title';
     menuSubKey = 'tools.terms.viewSub';
+    menuEyebrowKey = 'menuHeader.eyebrow.help';
+    menuIconClass = 'tools-icon-terms';
+    menuIconSvg =
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"></path><path d="M14 2v6h6"></path><path d="M16 13H8"></path><path d="M16 17H8"></path></svg>';
     activeViewEl = els.toolsTermsView;
     activeRouteKey = 'terms';
   } else if (hash === '#tools-about') {
     showElement(els.toolsAboutView);
     menuTitleKey = 'tools.about.title';
     menuSubKey = 'tools.about.viewSub';
+    menuEyebrowKey = 'menuHeader.eyebrow.help';
+    menuIconClass = 'tools-icon-about';
+    menuIconSvg =
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"></circle><path d="M12 8h.01"></path><path d="M11 12h1v4h1"></path></svg>';
     activeViewEl = els.toolsAboutView;
     activeRouteKey = 'about';
   } else if (hash === '#tools-contact') {
     showElement(els.toolsContactView);
     menuTitleKey = 'tools.contact.title';
     menuSubKey = 'tools.contact.viewSub';
+    menuEyebrowKey = 'menuHeader.eyebrow.help';
+    menuIconClass = 'tools-icon-contact';
+    menuIconSvg =
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>';
     activeViewEl = els.toolsContactView;
     activeRouteKey = 'contact';
   } else {
     showElement(els.toolsMenuView);
+    refreshToolsMenuHeader();
+    applyToolsMenuFilter();
     activeViewEl = els.toolsMenuView;
     activeRouteKey = `tools-menu:${anyLoggedIn ? 'in' : 'guest'}`;
   }
 
   triggerViewEnterAnimation(activeViewEl, activeRouteKey);
 
+  const toolsPageEyebrow = document.getElementById('tools-page-eyebrow');
+  if (toolsPageEyebrow) {
+    toolsPageEyebrow.dataset.i18n = menuEyebrowKey;
+    toolsPageEyebrow.textContent = t(menuEyebrowKey);
+  }
+  const toolsPageIcon = document.getElementById('tools-page-header-icon');
+  if (toolsPageIcon) {
+    toolsPageIcon.className = `menu-mod-icon ${menuIconClass}`;
+    toolsPageIcon.innerHTML = menuIconSvg;
+  }
   if (els.toolsPageTitle) {
     els.toolsPageTitle.dataset.i18n = menuTitleKey;
     els.toolsPageTitle.textContent = t(menuTitleKey);
@@ -4631,6 +4702,7 @@ function initAndroidAppEnvironment() {
   if (els.toolsAppDownloadSection) {
     els.toolsAppDownloadSection.classList.toggle('hidden', !isAndroid);
   }
+  applyToolsMenuFilter();
   if (els.infoDownloadAppBtn) {
     els.infoDownloadAppBtn.classList.toggle('hidden', !isAndroid);
   }
@@ -4949,37 +5021,237 @@ function initPushNotificationsModule() {
   };
 }
 
+let activeToolsMenuFilter = 'all';
+
+function getToolsInitials(name, fallback = 'G4') {
+  const clean = String(name || '').trim();
+  if (!clean) return fallback;
+  const parts = clean.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  }
+  return clean.slice(0, 2).toUpperCase();
+}
+
+function setActiveToolsMenuFilter(filterKey) {
+  activeToolsMenuFilter = filterKey || 'all';
+  document.querySelectorAll('.tools-filter-tab[data-tools-filter]').forEach((btn) => {
+    const isSelected = (btn.dataset.toolsFilter || 'all') === activeToolsMenuFilter;
+    btn.classList.toggle('is-active', isSelected);
+    btn.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+  });
+}
+
+function refreshToolsMenuHeader() {
+  const accountLink = document.getElementById('tools-menu-account-link');
+  const avatarEl = document.getElementById('tools-menu-account-avatar');
+  const nameEl = document.getElementById('tools-menu-account-name');
+  const roleEl = document.getElementById('tools-menu-account-role');
+
+  if (!accountLink || !nameEl || !roleEl) return;
+
+  const officerOn = isOfficerLoggedIn();
+  const adminOn = isAttendanceAdminLoggedIn();
+  const officerUser = officerOn ? getActiveOfficerUser() : null;
+  const adminUser = adminOn ? getActiveAdminUser() : null;
+
+  if (officerUser) {
+    const fullName = String(officerUser.fullName || '').trim() || t('tools.menuHeader.roleOfficer');
+    const clCode = String(officerUser.personnelCode || '').trim();
+    const roleText = clCode
+      ? `${t('tools.menuHeader.roleOfficer')} · CL# ${clCode}`
+      : t('tools.menuHeader.roleOfficer');
+    nameEl.textContent = fullName;
+    roleEl.textContent = roleText;
+    accountLink.setAttribute('href', '#tools-profile');
+    if (avatarEl) {
+      avatarEl.textContent = getToolsInitials(fullName, 'OF');
+    }
+  } else if (adminUser) {
+    const fullName = String(adminUser.fullName || adminUser.username || '').trim() || t('tools.menuHeader.roleAdmin');
+    const username = String(adminUser.username || '').trim();
+    const roleText = username
+      ? `${t('tools.menuHeader.roleAdmin')} · @${username}`
+      : t('tools.menuHeader.roleAdmin');
+    nameEl.textContent = fullName;
+    roleEl.textContent = roleText;
+    accountLink.setAttribute('href', '#tools-profile');
+    if (avatarEl) {
+      avatarEl.textContent = getToolsInitials(fullName, 'AD');
+    }
+  } else {
+    nameEl.textContent = t('tools.menuHeader.accountFallback');
+    roleEl.textContent = t('tools.menuHeader.accountGuestRole');
+    accountLink.setAttribute('href', '#tools-attendance');
+    if (avatarEl) {
+      avatarEl.innerHTML =
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>';
+    }
+  }
+}
+
+function applyToolsMenuFilter() {
+  const menuView = document.getElementById('tools-menu-view');
+  if (!menuView) return;
+
+  const searchInput = document.getElementById('tools-menu-search-input');
+  const searchClear = document.getElementById('tools-menu-search-clear');
+  const matchCountEl = document.getElementById('tools-menu-search-count');
+  const toolCountEl = document.getElementById('tools-menu-tool-count');
+  const emptyBox = document.getElementById('tools-menu-search-empty');
+  const emptyTitle = document.getElementById('tools-search-empty-title');
+
+  const rawQuery = searchInput ? searchInput.value.trim() : '';
+  const query = rawQuery.toLowerCase();
+  const hasQuery = query.length > 0;
+  const activeFilter = hasQuery ? 'all' : activeToolsMenuFilter;
+
+  if (searchClear) {
+    searchClear.classList.toggle('hidden', !hasQuery);
+  }
+
+  let totalAvailableItems = 0;
+  let visibleMatches = 0;
+
+  const sections = menuView.querySelectorAll('.tools-section-group');
+  sections.forEach((section) => {
+    const isPermHidden = section.classList.contains('hidden');
+    if (isPermHidden) return;
+
+    const sectionKey = section.dataset.toolsSection || 'ops';
+    const filterAllowsSection =
+      activeFilter === 'all' ||
+      activeFilter === sectionKey ||
+      (activeFilter === 'help' && sectionKey === 'app');
+
+    const items = section.querySelectorAll('.tools-menu-card, .tools-directory-row, .tools-pref-card');
+    let visibleInSection = 0;
+
+    items.forEach((item) => {
+      if (item.classList.contains('hidden')) {
+        return;
+      }
+      totalAvailableItems += 1;
+
+      if (!filterAllowsSection) {
+        item.classList.add('is-search-hidden');
+        return;
+      }
+
+      if (!hasQuery) {
+        item.classList.remove('is-search-hidden');
+        visibleInSection += 1;
+        visibleMatches += 1;
+        return;
+      }
+
+      const keywords = String(item.dataset.searchKeywords || '').toLowerCase();
+      const text = `${item.textContent || ''} ${keywords}`.toLowerCase();
+      const isMatch = text.includes(query);
+      item.classList.toggle('is-search-hidden', !isMatch);
+      if (isMatch) {
+        visibleInSection += 1;
+        visibleMatches += 1;
+      }
+    });
+
+    const nestedGrids = section.querySelectorAll('.tools-menu-grid');
+    nestedGrids.forEach((grid) => {
+      const hasVisibleChild = Array.from(
+        grid.querySelectorAll('.tools-menu-card, .tools-pref-card')
+      ).some((el) => !el.classList.contains('hidden') && !el.classList.contains('is-search-hidden'));
+      grid.classList.toggle('is-search-hidden', !hasVisibleChild);
+    });
+
+    section.classList.toggle('is-search-hidden', visibleInSection === 0);
+  });
+
+  if (toolCountEl) {
+    toolCountEl.textContent = t('tools.menuHeader.toolsCount', { count: totalAvailableItems });
+  }
+
+  if (matchCountEl && searchInput) {
+    if (hasQuery) {
+      matchCountEl.textContent = t('tools.search.matchesCount', { count: visibleMatches });
+      matchCountEl.classList.remove('hidden');
+      searchInput.classList.add('has-match-count');
+    } else {
+      matchCountEl.classList.add('hidden');
+      searchInput.classList.remove('has-match-count');
+    }
+  }
+
+  if (emptyBox) {
+    const showEmpty = (hasQuery || activeToolsMenuFilter !== 'all') && visibleMatches === 0;
+    emptyBox.classList.toggle('hidden', !showEmpty);
+    if (showEmpty && emptyTitle) {
+      emptyTitle.textContent = hasQuery
+        ? t('tools.search.emptyTitleQuery', { query: rawQuery })
+        : t('tools.search.emptyTitle');
+    }
+  }
+}
+
 function initToolsMenuSearch() {
   const searchInput = document.getElementById('tools-menu-search-input');
   const searchClear = document.getElementById('tools-menu-search-clear');
-  if (!searchInput) return;
+  const emptyResetBtn = document.getElementById('tools-search-empty-reset');
+  const filterTabs = document.querySelectorAll('.tools-filter-tab[data-tools-filter]');
 
-  searchInput.addEventListener('input', (e) => {
-    const q = (e.target.value || '').trim().toLowerCase();
-    if (searchClear) {
-      if (q) showElement(searchClear);
-      else hideElement(searchClear);
-    }
-    const cards = document.querySelectorAll(
-      '#tools-menu-view .tools-menu-card, #tools-menu-view .tools-directory-row, #tools-menu-view .tools-pref-card'
-    );
-    cards.forEach((card) => {
-      const text = card.textContent.toLowerCase();
-      if (!q || text.includes(q)) {
-        card.style.display = '';
-      } else {
-        card.style.display = 'none';
+  filterTabs.forEach((tab) => {
+    tab.addEventListener('click', () => {
+      const chosen = tab.dataset.toolsFilter || 'all';
+      setActiveToolsMenuFilter(chosen);
+      if (searchInput && searchInput.value.trim()) {
+        searchInput.value = '';
       }
+      applyToolsMenuFilter();
     });
   });
 
-  if (searchClear) {
-    searchClear.addEventListener('click', () => {
-      searchInput.value = '';
-      searchInput.dispatchEvent(new Event('input'));
-      searchInput.focus();
+  if (searchInput) {
+    searchInput.addEventListener('input', () => {
+      applyToolsMenuFilter();
+    });
+
+    searchInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && searchInput.value) {
+        e.preventDefault();
+        searchInput.value = '';
+        applyToolsMenuFilter();
+      }
     });
   }
+
+  const resetAllFilters = ({ focusInput = false } = {}) => {
+    if (searchInput) {
+      searchInput.value = '';
+      if (focusInput) {
+        searchInput.focus();
+      }
+    }
+    setActiveToolsMenuFilter('all');
+    applyToolsMenuFilter();
+  };
+
+  if (searchClear) {
+    searchClear.addEventListener('click', () => {
+      if (searchInput) {
+        searchInput.value = '';
+        searchInput.focus();
+      }
+      applyToolsMenuFilter();
+    });
+  }
+
+  if (emptyResetBtn) {
+    emptyResetBtn.addEventListener('click', () => {
+      resetAllFilters({ focusInput: true });
+    });
+  }
+
+  refreshToolsMenuHeader();
+  applyToolsMenuFilter();
 }
 
 document.addEventListener('DOMContentLoaded', init);

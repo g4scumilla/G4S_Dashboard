@@ -96,7 +96,13 @@ class MainActivity : AppCompatActivity() {
     private val portalBaseUri: Uri by lazy { Uri.parse(BuildConfig.PORTAL_URL) }
 
     private val notificationPermissionLauncher =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) { _ -> }
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) {
+                Thread {
+                    runCatching { NotificationPollJobService.pollLatestNotification(applicationContext) }
+                }.start()
+            }
+        }
 
     private val unknownSourcesPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
