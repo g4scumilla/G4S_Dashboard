@@ -137,8 +137,7 @@ service cloud.firestore {
     match /app_notifications/{notifId} {
       allow get: if isValidId(notifId);
       allow list: if resource.data.createdAtMs is int && resource.data.createdAtMs >= 1700000000000;
-      allow create: if isValidId(notifId) && isValidAppNotification(incoming()) && incoming().id == notifId;
-      allow update: if false;
+      allow create, update: if isValidId(notifId) && isValidAppNotification(incoming()) && incoming().id == notifId;
       allow delete: if isValidId(notifId);
     }
   }
