@@ -828,6 +828,13 @@ body[data-stage="tools"] .portal-grid {
   height: 19px;
 }
 
+.tools-icon-pf {
+  background: linear-gradient(135deg, #065f46 0%, #059669 100%);
+  border-color: #047857;
+  color: #ffffff;
+  box-shadow: 0 4px 10px -3px rgba(5, 150, 105, 0.42);
+}
+
 .tools-icon-idcard {
   background: linear-gradient(135deg, #065f46 0%, #059669 100%);
   border-color: #047857;
@@ -4750,6 +4757,13 @@ html.dark .btn-scan-up:hover {
 
 html.dark .idcard-a4-scroll {
   background-color: #1e293b;
+}
+
+html.dark .tools-icon-pf {
+  background: rgba(16, 185, 129, 0.22);
+  border-color: rgba(52, 211, 153, 0.48);
+  color: #6ee7b7;
+  box-shadow: 0 4px 10px -3px rgba(5, 150, 105, 0.28);
 }
 
 html.dark .tools-icon-pdf {

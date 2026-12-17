@@ -21,7 +21,7 @@ const EN = {
 
   'notice.badge': 'Notice',
   'notice.text':
-    'New Attendance Portal (Patrol Officers & Admin) is now live in the Tools menu. \u00a0\u2022\u00a0 Download the PF Inclusion form and ID Card Application from Tools. \u00a0\u2022\u00a0 Branch Training module is upcoming.',
+    'Attendance Portal is now live on the Home screen. \u00a0\u2022\u00a0 Open Provident Fund, ID Card Application & Official Forms in the Tools menu. \u00a0\u2022\u00a0 Branch Training module is live.',
 
   'update.flag': 'Update',
   'update.title': 'App Update Available',
@@ -34,6 +34,11 @@ const EN = {
   'tools.title': 'Tools',
   'tools.desc': 'Choose an option below to get started.',
   'tools.kicker': 'Branch Operations',
+
+  'tools.pf.title': 'Provident Fund',
+  'tools.pf.flag': 'PF Portal',
+  'tools.pf.sub': 'Clock Number lookup, eligibility check & PF inclusion.',
+  'tools.pf.btn': 'Open PF',
 
   'tools.idcard.title': 'ID Card Application Form',
   'tools.idcard.flag': 'ID Form',
@@ -810,7 +815,7 @@ const BN = {
 
   'notice.badge': 'নোটিশ',
   'notice.text':
-    'টুলস মেনুতে নতুন হাজিরা পোর্টাল (টহল ও অ্যাডমিন) চালু হয়েছে। \u00a0\u2022\u00a0 টুলস থেকে পিএফ অন্তর্ভুক্তি ফর্ম ও আইডি কার্ড আবেদন ফর্ম পাওয়া যাবে। \u00a0\u2022\u00a0 ব্রাঞ্চ প্রশিক্ষণ মডিউল শীঘ্রই আসছে।',
+    'হোম স্ক্রিনে হাজিরা পোর্টাল চালু হয়েছে। \u00a0\u2022\u00a0 টুলস মেনু থেকে প্রভিডেন্ট ফান্ড, আইডি কার্ড আবেদন ও অফিশিয়াল ফর্ম পাওয়া যাবে। \u00a0\u2022\u00a0 ব্রাঞ্চ প্রশিক্ষণ মডিউল চালু রয়েছে।',
 
   'update.flag': 'আপডেট',
   'update.title': 'অ্যাপ আপডেট উপলব্ধ',
@@ -823,6 +828,11 @@ const BN = {
   'tools.title': 'টুলস',
   'tools.desc': 'শুরু করতে নিচের যেকোনো একটি অপশন নির্বাচন করুন।',
   'tools.kicker': 'ব্রাঞ্চ কার্যক্রম',
+
+  'tools.pf.title': 'প্রভিডেন্ট ফান্ড',
+  'tools.pf.flag': 'পিএফ পোর্টাল',
+  'tools.pf.sub': 'ক্লক নম্বর যাচাই, যোগ্যতা পরীক্ষা ও পিএফ আবেদন।',
+  'tools.pf.btn': 'পিএফ খুলুন',
 
   'tools.idcard.title': 'আইডি কার্ড আবেদন ফর্ম',
   'tools.idcard.flag': 'আইডি ফর্ম',
