@@ -22,6 +22,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: build-release-apk
+  cancel-in-progress: false
+
 jobs:
   build-apk:
     runs-on: ubuntu-latest
@@ -72,16 +76,86 @@ jobs:
           gradle-version: '8.7'
           validate-wrappers: false
 
-      - name: Extract app version metadata
+      - name: Determine and auto-increment app version
         id: appver
         shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          VCODE="$(grep -E '^\s*versionCode\s+' android-webview/app/build.gradle | head -n 1 | awk '{print $2}' | tr -d '\r')"
-          VNAME="$(grep -E '^\s*versionName\s+' android-webview/app/build.gradle | head -n 1 | sed -E 's/.*versionName[[:space:]]+["'\'']([^"'\'']+)["'\''].*/\1/' | tr -d '\r')"
-          VCODE="${VCODE:-1}"
-          VNAME="${VNAME:-1.0.0}"
-          echo "version_code=$VCODE" >> "$GITHUB_OUTPUT"
-          echo "version_name=$VNAME" >> "$GITHUB_OUTPUT"
+          PREV_META="$RUNNER_TEMP/prev-app-version.json"
+          rm -f "$PREV_META"
+          gh release download "${{ steps.meta.outputs.tag }}" \
+            --repo "${{ github.repository }}" \
+            --pattern "app-version.json" \
+            --output "$PREV_META" 2>/dev/null || \
+          gh release download \
+            --repo "${{ github.repository }}" \
+            --pattern "app-version.json" \
+            --output "$PREV_META" 2>/dev/null || true
+
+          python3 - "$PREV_META" "$GITHUB_OUTPUT" <<'PY'
+          import json
+          import os
+          import re
+          import sys
+
+          prev_meta_path, github_output = sys.argv[1], sys.argv[2]
+
+          with open("android-webview/app/build.gradle", "r", encoding="utf-8") as f:
+              gradle_text = f.read()
+
+          code_match = (
+              re.search(r"^\s*def\s+baseVersionCode\s*=\s*(\d+)", gradle_text, re.M)
+              or re.search(r"^\s*versionCode\s+(\d+)", gradle_text, re.M)
+          )
+          name_match = (
+              re.search(r'^\s*def\s+baseVersionName\s*=\s*["\']([^"\']+)["\']', gradle_text, re.M)
+              or re.search(r'^\s*versionName\s+["\']([^"\']+)["\']', gradle_text, re.M)
+          )
+
+          base_code = int(code_match.group(1)) if code_match else 1
+          base_name = name_match.group(1).strip() if name_match else "1.0.0"
+
+          prev_code = None
+          prev_name = None
+          if os.path.exists(prev_meta_path):
+              try:
+                  with open(prev_meta_path, "r", encoding="utf-8") as f:
+                      data = json.load(f)
+                  if isinstance(data, dict):
+                      raw_code = data.get("versionCode")
+                      raw_name = str(data.get("versionName") or "").strip()
+                      if raw_code is not None:
+                          prev_code = int(raw_code)
+                      if raw_name:
+                          prev_name = raw_name
+              except Exception as exc:
+                  print(f"Could not parse previous app-version.json: {exc}")
+
+          def bump_semver(ver: str, fallback_code: int) -> str:
+              m = re.match(r"^(\d+)\.(\d+)\.(\d+)$", ver)
+              if m:
+                  major, minor, patch = int(m.group(1)), int(m.group(2)), int(m.group(3))
+                  return f"{major}.{minor}.{patch + 1}"
+              m2 = re.match(r"^(\d+)\.(\d+)$", ver)
+              if m2:
+                  major, minor = int(m2.group(1)), int(m2.group(2))
+                  return f"{major}.{minor}.1"
+              return f"1.0.{fallback_code}"
+
+          if prev_code is not None and prev_code >= base_code:
+              next_code = prev_code + 1
+              next_name = bump_semver(prev_name or base_name, next_code)
+              print(f"Auto-incrementing from previous release v{prev_name} (Build {prev_code}) -> v{next_name} (Build {next_code})")
+          else:
+              next_code = base_code
+              next_name = base_name
+              print(f"Using build.gradle version v{next_name} (Build {next_code}) (previous build: {prev_code})")
+
+          with open(github_output, "a", encoding="utf-8") as out:
+              out.write(f"version_code={next_code}\n")
+              out.write(f"version_name={next_name}\n")
+          PY
 
       - name: Configure optional release signing keystore
         shell: bash
@@ -122,7 +196,7 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: gradle assembleRelease --no-daemon -PPORTAL_URL="${{ steps.meta.outputs.portal_url }}"
+        run: gradle assembleRelease --no-daemon -PPORTAL_URL="${{ steps.meta.outputs.portal_url }}" -PAPP_VERSION_CODE="${{ steps.appver.outputs.version_code }}" -PAPP_VERSION_NAME="${{ steps.appver.outputs.version_name }}"
 
       - name: Prepare APK and version metadata assets
         shell: bash

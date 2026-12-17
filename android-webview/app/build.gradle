@@ -5,6 +5,12 @@ plugins {
 
 def portalUrlProp = project.findProperty('PORTAL_URL') ?: 'https://pf.nothingistruehereinourselves.workers.dev'
 def safePortalUrl = portalUrlProp.toString().replace('"', '')
+def baseVersionCode = 7
+def baseVersionName = "1.0.6"
+def appVersionCodeProp = project.findProperty('APP_VERSION_CODE')
+def resolvedVersionCode = appVersionCodeProp ? appVersionCodeProp.toString().toInteger() : baseVersionCode
+def appVersionNameProp = project.findProperty('APP_VERSION_NAME')
+def resolvedVersionName = appVersionNameProp ? appVersionNameProp.toString().replace('"', '') : baseVersionName
 
 android {
     namespace 'com.g4scumilla.pfportal'
@@ -14,8 +20,8 @@ android {
         applicationId "com.g4scumilla.pfportal"
         minSdk 24
         targetSdk 34
-        versionCode 7
-        versionName "1.0.6"
+        versionCode resolvedVersionCode
+        versionName resolvedVersionName
 
         buildConfigField "String", "PORTAL_URL", "\"${safePortalUrl}\""
     }
