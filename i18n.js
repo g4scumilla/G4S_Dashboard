@@ -5,7 +5,7 @@
 export const STORAGE_LANG_KEY = 'g4s_pf_portal_lang';
 
 const EN = {
-  'doc.title': 'Provident Fund Inclusion Portal — G4S Cumilla Branch',
+  'doc.title': 'G4S Cumilla Branch — Operations & Tools Portal',
   'brand.title': 'G4S Cumilla Branch',
   'brand.sub': '44/A, Judge Court Road, Cumilla -3500',
 
@@ -794,7 +794,7 @@ const EN = {
   'info.qTraining': 'Branch Training',
   'info.qDev': 'Abdullahil Kuafi',
   'info.closeBtn': 'Close',
-  'info.foot': 'G4S Cumilla Branch · Provident Fund Inclusion Portal',
+  'info.foot': 'G4S Cumilla Branch · Operations & Tools Portal',
 
   'tools.masterlogs.title': 'Masterlogs',
   'tools.masterlogs.flag': 'Admin Only',
@@ -844,7 +844,7 @@ const EN = {
 };
 
 const BN = {
-  'doc.title': 'প্রভিডেন্ট ফান্ড অন্তর্ভুক্তি পোর্টাল — জি৪এস কুমিল্লা ব্রাঞ্চ',
+  'doc.title': 'জি৪এস কুমিল্লা ব্রাঞ্চ — অপারেশনস ও টুলস পোর্টাল',
   'brand.title': 'জি৪এস কুমিল্লা ব্রাঞ্চ',
   'brand.sub': '৪৪/এ, জজ কোর্ট রোড, কুমিল্লা -৩৫০০',
 
@@ -1633,7 +1633,7 @@ const BN = {
   'info.qTraining': 'ব্রাঞ্চ প্রশিক্ষণ',
   'info.qDev': 'আবদুল্লাহিল কুয়াফি',
   'info.closeBtn': 'বন্ধ করুন',
-  'info.foot': 'জি৪এস কুমিল্লা ব্রাঞ্চ · প্রভিডেন্ট ফান্ড অন্তর্ভুক্তি পোর্টাল',
+  'info.foot': 'জি৪এস কুমিল্লা ব্রাঞ্চ · অপারেশনস ও টুলস পোর্টাল',
 
   'tools.masterlogs.title': 'মাস্টারলগস',
   'tools.masterlogs.flag': 'শুধু অ্যাডমিন',
