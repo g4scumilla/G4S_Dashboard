@@ -4776,5 +4776,38 @@ function initPushNotificationsModule() {
   };
 }
 
+function initToolsMenuSearch() {
+  const searchInput = document.getElementById('tools-menu-search-input');
+  const searchClear = document.getElementById('tools-menu-search-clear');
+  if (!searchInput) return;
+
+  searchInput.addEventListener('input', (e) => {
+    const q = (e.target.value || '').trim().toLowerCase();
+    if (searchClear) {
+      if (q) showElement(searchClear);
+      else hideElement(searchClear);
+    }
+    const cards = document.querySelectorAll(
+      '#tools-menu-view .tools-menu-card, #tools-menu-view .tools-directory-row, #tools-menu-view .tools-pref-card'
+    );
+    cards.forEach((card) => {
+      const text = card.textContent.toLowerCase();
+      if (!q || text.includes(q)) {
+        card.style.display = '';
+      } else {
+        card.style.display = 'none';
+      }
+    });
+  });
+
+  if (searchClear) {
+    searchClear.addEventListener('click', () => {
+      searchInput.value = '';
+      searchInput.dispatchEvent(new Event('input'));
+      searchInput.focus();
+    });
+  }
+}
+
 document.addEventListener('DOMContentLoaded', init);
 

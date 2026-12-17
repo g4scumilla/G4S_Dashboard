@@ -14405,3 +14405,41 @@ html {
     line-height: 1.2;
   }
 }
+
+.tools-search-bar-wrap {
+  margin-bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.tools-search-tip {
+  margin: 2px 0 0;
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  line-height: 1.35;
+  padding-left: 2px;
+}
+
+.tools-search-clear-btn {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: none;
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+  font-size: 1.1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.tools-search-clear-btn:hover {
+  background: var(--accent-emerald-soft);
+  color: var(--accent-emerald);
+}
