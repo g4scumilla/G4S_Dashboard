@@ -7,10 +7,13 @@ import android.app.DownloadManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.graphics.Color
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -75,6 +78,10 @@ class MainActivity : AppCompatActivity() {
     private var pendingInstallApkUrl: String? = null
     private var pendingNotificationTapPayload: JSONObject? = null
     private var pageReadyForNotificationDispatch: Boolean = false
+    private var mainFrameLoadFailed: Boolean = false
+    private var lastPortalAttemptUrl: String? = null
+    private lateinit var offlineSubtitleView: TextView
+    private lateinit var offlineRetryButton: Button
 
     private val portalBaseUri: Uri by lazy { Uri.parse(BuildConfig.PORTAL_URL) }
 
@@ -271,6 +278,11 @@ class MainActivity : AppCompatActivity() {
 
         if (savedInstanceState != null) {
             webView.restoreState(savedInstanceState)
+            if (!isNetworkAvailable() && (webView.url.isNullOrBlank() || webView.url == "about:blank" || webView.url?.startsWith("chrome-error://") == true)) {
+                showOfflineState()
+            }
+        } else if (!isNetworkAvailable()) {
+            showOfflineState(BuildConfig.PORTAL_URL)
         } else {
             webView.loadUrl(BuildConfig.PORTAL_URL)
         }
@@ -360,9 +372,26 @@ class MainActivity : AppCompatActivity() {
                 return false
             }
 
+            override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                super.onPageStarted(view, url, favicon)
+                val cleanUrl = url.orEmpty()
+                if (cleanUrl.isNotBlank() && cleanUrl != "about:blank" && !cleanUrl.startsWith("chrome-error://")) {
+                    mainFrameLoadFailed = false
+                    lastPortalAttemptUrl = cleanUrl
+                }
+            }
+
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
-                offlineOverlay.visibility = View.GONE
+                val cleanUrl = url.orEmpty()
+                val isNonPortalPage = cleanUrl.isBlank() ||
+                    cleanUrl == "about:blank" ||
+                    cleanUrl.startsWith("chrome-error://") ||
+                    cleanUrl.startsWith("data:")
+                if (mainFrameLoadFailed || isNonPortalPage) {
+                    return
+                }
+                hideOfflineState()
                 val printHookJs = """
                     (function() {
                       if (window.AndroidAppBridge && typeof window.AndroidAppBridge.printPage === 'function' && !window.__g4sPrintHooked) {
@@ -385,7 +414,8 @@ class MainActivity : AppCompatActivity() {
             ) {
                 super.onReceivedError(view, request, error)
                 if (request?.isForMainFrame == true) {
-                    offlineOverlay.visibility = View.VISIBLE
+                    val failedUrl = request.url?.toString()
+                    showOfflineState(failedUrl)
                 }
             }
         }
@@ -1354,11 +1384,64 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun isNetworkAvailable(): Boolean {
+        return try {
+            val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return true
+            val network = cm.activeNetwork ?: return false
+            val caps = cm.getNetworkCapabilities(network) ?: return false
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+                    caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) ||
+                    caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) ||
+                    caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN))
+        } catch (_: Exception) {
+            true
+        }
+    }
+
+    private fun showOfflineState(failedUrl: String? = null) {
+        mainFrameLoadFailed = true
+        if (!failedUrl.isNullOrBlank() &&
+            failedUrl != "about:blank" &&
+            !failedUrl.startsWith("chrome-error://")
+        ) {
+            lastPortalAttemptUrl = failedUrl
+        }
+        runOnUiThread {
+            webView.visibility = View.INVISIBLE
+            runCatching { webView.stopLoading() }
+            if (webView.url != "about:blank") {
+                runCatching { webView.loadUrl("about:blank") }
+            }
+            if (::offlineSubtitleView.isInitialized) {
+                offlineSubtitleView.text =
+                    "No internet connection. Please check your Wi-Fi or mobile data and tap Retry."
+            }
+            if (::offlineRetryButton.isInitialized) {
+                offlineRetryButton.isEnabled = true
+                offlineRetryButton.text = "Retry"
+            }
+            offlineOverlay.visibility = View.VISIBLE
+        }
+    }
+
+    private fun hideOfflineState() {
+        mainFrameLoadFailed = false
+        runOnUiThread {
+            if (::offlineRetryButton.isInitialized) {
+                offlineRetryButton.isEnabled = true
+                offlineRetryButton.text = "Retry"
+            }
+            offlineOverlay.visibility = View.GONE
+            webView.visibility = View.VISIBLE
+        }
+    }
+
     private fun createOfflineOverlay(): LinearLayout {
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(48, 48, 48, 48)
+            setPadding(64, 64, 64, 64)
             setBackgroundColor(Color.parseColor("#ECFDF5"))
             layoutParams = FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
@@ -1366,35 +1449,66 @@ class MainActivity : AppCompatActivity() {
             )
         }
 
-        val title = TextView(this).apply {
-            text = "Connection Unavailable"
-            textSize = 20f
-            setTextColor(Color.parseColor("#064E3B"))
+        val badge = TextView(this).apply {
+            text = "OFFLINE"
+            textSize = 12f
+            setTextColor(Color.parseColor("#991B1B"))
+            setBackgroundColor(Color.parseColor("#FEE2E2"))
+            setPadding(28, 10, 28, 10)
             gravity = Gravity.CENTER
         }
 
-        val subtitle = TextView(this).apply {
-            text = "Please check your internet connection and tap Retry."
+        val title = TextView(this).apply {
+            text = "You're Offline"
+            textSize = 22f
+            setTextColor(Color.parseColor("#064E3B"))
+            gravity = Gravity.CENTER
+            setPadding(0, 28, 0, 0)
+        }
+
+        offlineSubtitleView = TextView(this).apply {
+            text = "No internet connection. Please check your Wi-Fi or mobile data and tap Retry."
             textSize = 14f
             setTextColor(Color.parseColor("#475569"))
             gravity = Gravity.CENTER
-            setPadding(0, 16, 0, 32)
+            setPadding(0, 16, 0, 36)
         }
 
-        val retryBtn = Button(this).apply {
+        offlineRetryButton = Button(this).apply {
             text = "Retry"
             setTextColor(Color.WHITE)
             setBackgroundColor(Color.parseColor("#059669"))
-            setPadding(48, 20, 48, 20)
+            setPadding(64, 24, 64, 24)
             setOnClickListener {
-                offlineOverlay.visibility = View.GONE
-                webView.reload()
+                if (!isNetworkAvailable()) {
+                    Toast.makeText(
+                        this@MainActivity,
+                        "Still offline. Please check your internet connection.",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    return@setOnClickListener
+                }
+                isEnabled = false
+                text = "Connecting..."
+                offlineSubtitleView.text = "Reconnecting to G4S Cumilla Branch Portal..."
+                mainFrameLoadFailed = false
+                val currentUrl = webView.url.orEmpty()
+                if (currentUrl.isBlank() ||
+                    currentUrl == "about:blank" ||
+                    currentUrl.startsWith("chrome-error://") ||
+                    currentUrl.startsWith("data:")
+                ) {
+                    webView.loadUrl(lastPortalAttemptUrl ?: BuildConfig.PORTAL_URL)
+                } else {
+                    webView.reload()
+                }
             }
         }
 
+        layout.addView(badge)
         layout.addView(title)
-        layout.addView(subtitle)
-        layout.addView(retryBtn)
+        layout.addView(offlineSubtitleView)
+        layout.addView(offlineRetryButton)
         return layout
     }
 }
