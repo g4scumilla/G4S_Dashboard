@@ -16,7 +16,8 @@ import {
 import {
   initAttendanceModule,
   refreshAttendanceLanguage,
-  isOfficerLoggedIn
+  isOfficerLoggedIn,
+  showAttendanceLoginNotice
 } from './attendance.js';
 import {
   initAttendanceAdminModule,
@@ -295,22 +296,19 @@ function init() {
       return appEnvState.isApp || detectAndroidAppContext().isApp;
     }
   });
-  if (!window.location.hash && !isOfficerLoggedIn() && isAttendanceAdminLoggedIn()) {
-    navigateToHash('#tools-attendance-admin');
-  } else {
+  const handleAuthLifecycleUpdate = () => {
     syncToolsRoute();
-  }
-  window.addEventListener(
-    'g4s:admin-session-restored',
-    () => {
-      if (!window.location.hash && !isOfficerLoggedIn() && isAttendanceAdminLoggedIn()) {
-        navigateToHash('#tools-attendance-admin');
-      } else {
-        syncToolsRoute();
-      }
-    },
-    { once: true }
-  );
+  };
+  syncToolsRoute();
+  window.addEventListener('g4s:admin-auth-changed', handleAuthLifecycleUpdate);
+  window.addEventListener('g4s:admin-session-restored', handleAuthLifecycleUpdate);
+  window.addEventListener('g4s:officer-auth-changed', handleAuthLifecycleUpdate);
+  window.addEventListener('g4s:officer-session-restored', handleAuthLifecycleUpdate);
+  window.addEventListener('storage', (e) => {
+    if (e.key === 'g4s_att_active_user_v1' || e.key === 'g4s_ata_active_user_v1') {
+      syncToolsRoute();
+    }
+  });
   const pfFormDownloadLink = document.getElementById('pf-form-download-link');
   if (pfFormDownloadLink) {
     pfFormDownloadLink.addEventListener('click', () => {
@@ -662,7 +660,6 @@ function selectSuggestion(clock) {
 }
 
 function initToolsMenu() {
-  syncToolsRoute();
   window.addEventListener('hashchange', syncToolsRoute);
 
   if (els.toolsMenuBtn) {
@@ -3076,7 +3073,7 @@ function handleNavBack() {
 }
 
 function initMobileBottomNav() {
-  document.querySelectorAll('[data-go-home]').forEach((el) => {
+  document.querySelectorAll('[data-go-home], a.brand-lockup').forEach((el) => {
     el.addEventListener('click', (event) => {
       event.preventDefault();
       if (els.portalInfoModal && !els.portalInfoModal.classList.contains('hidden')) {
@@ -3226,8 +3223,64 @@ function navigateToHash(hash) {
   }
 }
 
+const GUEST_ALLOWED_HASHES = new Set([
+  '',
+  '#portal',
+  '#tools-attendance',
+  '#tools-attendance-admin',
+  '#tools-masterlogs'
+]);
+
+function isAnyUserLoggedIn() {
+  return isOfficerLoggedIn() || isAttendanceAdminLoggedIn();
+}
+
+function syncAppAuthChrome(anyLoggedIn) {
+  document.body.dataset.auth = anyLoggedIn ? 'authenticated' : 'guest';
+  const topbarNav = document.querySelector('.topbar-nav');
+  if (topbarNav) {
+    topbarNav.classList.toggle('hidden', !anyLoggedIn);
+  }
+  if (els.toolsMenuBtn) {
+    els.toolsMenuBtn.classList.toggle('hidden', !anyLoggedIn);
+  }
+  if (els.mobileBottomNav) {
+    els.mobileBottomNav.classList.toggle('hidden', !anyLoggedIn);
+  }
+  if (!anyLoggedIn && els.portalInfoModal && !els.portalInfoModal.classList.contains('hidden')) {
+    hideElement(els.portalInfoModal);
+  }
+}
+
 function syncToolsRoute() {
-  const hash = (window.location.hash || '').toLowerCase();
+  const anyLoggedIn = isAnyUserLoggedIn();
+  syncAppAuthChrome(anyLoggedIn);
+
+  let hash = (window.location.hash || '').toLowerCase();
+
+  if (!anyLoggedIn && !GUEST_ALLOWED_HASHES.has(hash)) {
+    try {
+      history.replaceState(null, '', '#tools-attendance');
+      hash = '#tools-attendance';
+    } catch (_) {
+      window.location.hash = '#tools-attendance';
+      return;
+    }
+    showAttendanceLoginNotice('Please log in first to access the portal.');
+  } else if (
+    (hash === '' || hash === '#portal') &&
+    !isOfficerLoggedIn() &&
+    isAttendanceAdminLoggedIn()
+  ) {
+    try {
+      history.replaceState(null, '', '#tools-attendance-admin');
+      hash = '#tools-attendance-admin';
+    } catch (_) {
+      window.location.hash = '#tools-attendance-admin';
+      return;
+    }
+  }
+
   const isPfRoute = hash === '#tools-pf' || hash === '#pf';
   const isToolsRoute =
     hash === '#tools' ||

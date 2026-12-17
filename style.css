@@ -9463,6 +9463,12 @@ html.dark .att-admin-session-label {
   color: #a7f3d0;
 }
 
+body[data-auth="guest"] .topbar-nav,
+body[data-auth="guest"] #tools-menu-btn,
+body[data-auth="guest"] #mobile-bottom-nav {
+  display: none !important;
+}
+
 .ata-gate-icon {
   width: 58px;
   height: 58px;

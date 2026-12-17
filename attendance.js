@@ -12,7 +12,8 @@ import {
 import {
   savePersistentSession,
   loadPersistentSessionSync,
-  restorePersistentSessionAsync
+  restorePersistentSessionAsync,
+  registerPersistentSessionKeepAlive
 } from './src/persistentSession.ts';
 import {
   authenticateAdminUser,
@@ -252,6 +253,11 @@ function saveActiveOfficerSession(user) {
       }
     : null;
   savePersistentSession(STORAGE_ATT_ACTIVE_USER_KEY, attState.activeUser);
+  try {
+    window.dispatchEvent(new CustomEvent('g4s:officer-auth-changed'));
+  } catch (_) {
+    // Ignore event dispatch errors
+  }
 }
 
 function loadActiveOfficerSession() {
@@ -2920,32 +2926,48 @@ export function initAttendanceModule(portalRef) {
       .catch(() => {});
   };
 
+  const applyRestoredOfficerSession = (restored) => {
+    if (!restored || !restored.personnelCode || isOfficerLoggedIn()) return;
+    attState.activeUser = {
+      userId: String(restored.userId || sanitizeKey(restored.personnelCode)),
+      personnelCode: String(restored.personnelCode).trim(),
+      fullName: String(restored.fullName || restored.personnelCode).trim(),
+      designation: String(restored.designation || '').trim(),
+      dutyPost: String(restored.dutyPost || '').trim(),
+      branchUnit: String(restored.branchUnit || '').trim(),
+      phone: String(restored.phone || '').trim(),
+      role: restored.role === 'admin' ? 'admin' : 'officer',
+      loggedInAt: restored.loggedInAt || new Date().toISOString()
+    };
+    hydrateProfileFromOfficerSession(attState.activeUser);
+    saveLocalStore();
+    renderAllViews();
+    hydrateLoggedInOfficerFromCloud();
+    try {
+      window.dispatchEvent(new CustomEvent('g4s:officer-session-restored'));
+    } catch (_) {
+      // Ignore event dispatch errors
+    }
+  };
+
   if (isOfficerLoggedIn()) {
     hydrateLoggedInOfficerFromCloud();
   } else {
     attState.profile = { ...DEFAULT_USER_PROFILE };
     restorePersistentSessionAsync(STORAGE_ATT_ACTIVE_USER_KEY)
       .then((restored) => {
-        if (restored && restored.personnelCode && !isOfficerLoggedIn()) {
-          attState.activeUser = {
-            userId: String(restored.userId || sanitizeKey(restored.personnelCode)),
-            personnelCode: String(restored.personnelCode).trim(),
-            fullName: String(restored.fullName || restored.personnelCode).trim(),
-            designation: String(restored.designation || '').trim(),
-            dutyPost: String(restored.dutyPost || '').trim(),
-            branchUnit: String(restored.branchUnit || '').trim(),
-            phone: String(restored.phone || '').trim(),
-            role: restored.role === 'admin' ? 'admin' : 'officer',
-            loggedInAt: restored.loggedInAt || new Date().toISOString()
-          };
-          hydrateProfileFromOfficerSession(attState.activeUser);
-          saveLocalStore();
-          renderAllViews();
-          hydrateLoggedInOfficerFromCloud();
-        }
+        applyRestoredOfficerSession(restored);
       })
       .catch(() => {});
   }
+
+  registerPersistentSessionKeepAlive(
+    STORAGE_ATT_ACTIVE_USER_KEY,
+    () => attState.activeUser,
+    (restored) => {
+      applyRestoredOfficerSession(restored);
+    }
+  );
 
   if (attEls.gateLoginForm) {
     attEls.gateLoginForm.addEventListener('submit', async (e) => {
@@ -3233,6 +3255,11 @@ export function initAttendanceModule(portalRef) {
 
   attState.initialized = true;
   renderAllViews();
+}
+
+export function showAttendanceLoginNotice(message = 'Please log in to continue.') {
+  if (!attState.initialized) return;
+  showAttBanner(message, true, null, { toast: true, autoDismissMs: 3600 });
 }
 
 export function refreshAttendanceLanguage() {

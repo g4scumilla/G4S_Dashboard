@@ -16,7 +16,8 @@ import {
 import {
   savePersistentSession,
   loadPersistentSessionSync,
-  restorePersistentSessionAsync
+  restorePersistentSessionAsync,
+  registerPersistentSessionKeepAlive
 } from './src/persistentSession.ts';
 
 const STORAGE_ATT_DATA_KEY = 'g4s_cumilla_patrol_user_v2';
@@ -622,6 +623,16 @@ export function renderAdminAuthGate() {
   }
   if (ataEls.settingsAuthContent) {
     ataEls.settingsAuthContent.classList.toggle('hidden', !isLoggedIn);
+  }
+
+  const gateBackLink = $('ata-gate-back-link');
+  if (gateBackLink) {
+    const hasOfficerSession = Boolean(loadPersistentSessionSync('g4s_att_active_user_v1')?.personnelCode);
+    gateBackLink.setAttribute('href', hasOfficerSession ? '#tools' : '#tools-attendance');
+    const lbl = gateBackLink.querySelector('span');
+    if (lbl) {
+      lbl.textContent = hasOfficerSession ? (t('tools.att.backBtn') || 'Back to Tools') : 'Back to Officer Login';
+    }
   }
 }
 
@@ -4467,6 +4478,21 @@ export function initAttendanceAdminModule(portalRef) {
       })
       .catch(() => {});
   }
+
+  registerPersistentSessionKeepAlive(
+    STORAGE_ATA_ACTIVE_USER_KEY,
+    () => ataState.activeUser,
+    async (restored) => {
+      if (restored && restored.usernameKey && !isAttendanceAdminLoggedIn()) {
+        await setAttendanceAdminSession(restored);
+        window.dispatchEvent(new CustomEvent('g4s:admin-session-restored'));
+      }
+    }
+  );
+
+  window.addEventListener('g4s:officer-auth-changed', () => {
+    renderAdminAuthGate();
+  });
 
   pullSheetAttendanceData().then(() => {
     renderAllViews();

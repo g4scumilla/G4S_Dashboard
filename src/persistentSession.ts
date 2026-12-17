@@ -10,7 +10,7 @@
 
 const IDB_NAME = 'g4s_cumilla_auth_persist_v1';
 const IDB_STORE = 'sessions';
-const COOKIE_MAX_AGE_SECONDS = 315360000; // 10 years (rolling-refreshed on every read)
+const COOKIE_MAX_AGE_SECONDS = 34560000; // 400 days (maximum standard cookie TTL, rolling-refreshed on every activity)
 
 interface AndroidBridgeAuth {
   saveAuthSession?: (key: string, json: string) => void;
@@ -36,9 +36,10 @@ function writeRollingCookie(key: string, rawJson: string): void {
     if (typeof document === 'undefined') return;
     const cName = getCookieKey(key);
     const encoded = encodeURIComponent(rawJson);
+    const expires = new Date(Date.now() + COOKIE_MAX_AGE_SECONDS * 1000).toUTCString();
     const secureFlag =
       typeof window !== 'undefined' && window.location?.protocol === 'https:' ? '; Secure' : '';
-    document.cookie = `${cName}=${encoded}; Max-Age=${COOKIE_MAX_AGE_SECONDS}; Path=/; SameSite=Lax${secureFlag}`;
+    document.cookie = `${cName}=${encoded}; Max-Age=${COOKIE_MAX_AGE_SECONDS}; Expires=${expires}; Path=/; SameSite=Lax${secureFlag}`;
   } catch {
     // Ignore cookie errors in restricted contexts
   }
@@ -305,4 +306,64 @@ export async function restorePersistentSessionAsync<T extends Record<string, unk
 
   savePersistentSession(key, idbParsed);
   return idbParsed;
+}
+
+const registeredKeepAliveKeys = new Set<string>();
+
+/**
+ * Keeps an active session flushed to native Android SharedPreferences, cookies, localStorage,
+ * and IndexedDB across backgrounding/foregrounding/pagehide, and self-heals if memory dropped.
+ */
+export function registerPersistentSessionKeepAlive<T extends Record<string, unknown>>(
+  key: string,
+  getActiveValue: () => T | null | undefined,
+  onRestored?: (restored: T) => void | Promise<void>
+): void {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  if (registeredKeepAliveKeys.has(key)) return;
+  registeredKeepAliveKeys.add(key);
+
+  const flushIfActive = () => {
+    try {
+      const current = getActiveValue();
+      if (current && Object.keys(current).length > 0) {
+        savePersistentSession(key, current);
+      }
+    } catch {
+      // Ignore keep-alive flush errors
+    }
+  };
+
+  const refreshOrRestore = () => {
+    try {
+      const current = getActiveValue();
+      if (current && Object.keys(current).length > 0) {
+        savePersistentSession(key, current);
+        return;
+      }
+      const syncHit = loadPersistentSessionSync<T>(key);
+      if (syncHit) {
+        void onRestored?.(syncHit);
+        return;
+      }
+      void restorePersistentSessionAsync<T>(key).then((idbHit) => {
+        if (idbHit && !getActiveValue()) {
+          void onRestored?.(idbHit);
+        }
+      });
+    } catch {
+      // Ignore keep-alive restore errors
+    }
+  };
+
+  window.addEventListener('pagehide', flushIfActive);
+  window.addEventListener('pageshow', refreshOrRestore);
+  window.addEventListener('focus', refreshOrRestore);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      flushIfActive();
+    } else if (document.visibilityState === 'visible') {
+      refreshOrRestore();
+    }
+  });
 }

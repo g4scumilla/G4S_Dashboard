@@ -336,6 +336,15 @@ export function renderMasterlogsAuthGate() {
         activeUser.displayName || activeUser.username || 'admin';
     }
   }
+  const gateBackLink = document.getElementById('mlog-gate-back-link');
+  if (gateBackLink) {
+    const hasOfficerSession = Boolean(loadPersistentSessionSync(STORAGE_OFFICER_SESSION_KEY)?.personnelCode);
+    gateBackLink.setAttribute('href', hasOfficerSession ? '#tools' : '#tools-attendance');
+    const lbl = gateBackLink.querySelector('span');
+    if (lbl) {
+      lbl.textContent = hasOfficerSession ? (t('tools.att.backBtn') || 'Back to Tools') : 'Back to Officer Login';
+    }
+  }
 }
 
 export async function refreshMasterlogsData({ forceCloud = true } = {}) {
@@ -973,9 +982,13 @@ export function initMasterlogsModule(portalRef) {
 
   window.addEventListener('g4s:admin-auth-changed', syncMasterlogsAuthState);
   window.addEventListener('g4s:admin-session-restored', syncMasterlogsAuthState);
+  window.addEventListener('g4s:officer-auth-changed', renderMasterlogsAuthGate);
+  window.addEventListener('g4s:officer-session-restored', renderMasterlogsAuthGate);
   window.addEventListener('storage', (e) => {
     if (e.key === 'g4s_ata_active_user_v1') {
       syncMasterlogsAuthState();
+    } else if (e.key === STORAGE_OFFICER_SESSION_KEY) {
+      renderMasterlogsAuthGate();
     }
   });
 
