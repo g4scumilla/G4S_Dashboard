@@ -1865,7 +1865,7 @@ async function handleNidScanFiles(slot, fileList, fields) {
     // Single camera/gallery photos often contain BOTH front & back NID pages on one sheet;
     // keep higher resolution so tiny Bangla address text stays legible.
     const compOpts = files.length === 1 ? { maxDim: 2200, quality: 0.9 } : { maxDim: 1600, quality: 0.86 };
-    const imagePayloads = [];
+    let imagePayloads = [];
     for (const file of files) {
       const comp = await compressImageForNidScan(file, compOpts);
       imagePayloads.push({
@@ -1874,19 +1874,38 @@ async function handleNidScanFiles(slot, fileList, fields) {
       });
     }
 
+    let requestBody = JSON.stringify({
+      images: imagePayloads,
+      singleImageMode: files.length === 1
+    });
+
+    // Vercel Serverless Functions enforce a 4.5 MB request body cap; re-compress if needed.
+    if (requestBody.length > 3600000) {
+      const compactOpts = files.length === 1 ? { maxDim: 1600, quality: 0.78 } : { maxDim: 1280, quality: 0.76 };
+      imagePayloads = [];
+      for (const file of files) {
+        const comp = await compressImageForNidScan(file, compactOpts);
+        imagePayloads.push({
+          mimeType: comp.mimeType,
+          data: comp.data
+        });
+      }
+      requestBody = JSON.stringify({
+        images: imagePayloads,
+        singleImageMode: files.length === 1
+      });
+    }
+
     let resultData = null;
     let scanDiagnostics = null;
 
     try {
-      const resp = await fetch('./api/nid-scan', {
+      const resp = await fetch('/api/nid-scan', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json'
         },
-        body: JSON.stringify({
-          images: imagePayloads,
-          singleImageMode: files.length === 1
-        })
+        body: requestBody
       });
 
       const json = await resp.json().catch(() => null);
@@ -1894,6 +1913,9 @@ async function handleNidScanFiles(slot, fileList, fields) {
       if (!resp.ok || !json || !json.ok) {
         if ((isPureStaticHost || isWorkersDomain) && (resp.status === 404 || resp.status === 405) && (!json || !json.error)) {
           throw new Error(t('idcard.scanStaticErr'));
+        }
+        if (resp.status === 413 && (!json || !json.error)) {
+          throw new Error('Image is too large. Please try a smaller or cropped photo.');
         }
         const codeStr = getCurrentLang() === 'bn' ? toBanglaDigits(resp.status) : String(resp.status);
         throw new Error(
