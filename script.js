@@ -17,13 +17,17 @@ import {
   initAttendanceModule,
   refreshAttendanceLanguage,
   isOfficerLoggedIn,
-  showAttendanceLoginNotice
+  showAttendanceLoginNotice,
+  refreshOfficerProfileView,
+  signOutOfficer
 } from './attendance.js';
 import {
   initAttendanceAdminModule,
   refreshAttendanceAdminData,
   refreshAttendanceAdminLanguage,
-  isAttendanceAdminLoggedIn
+  isAttendanceAdminLoggedIn,
+  refreshAdminToolsProfileView,
+  signOutAttendanceAdmin
 } from './attendanceAdmin.js';
 import {
   seedAdminUserInFirestore,
@@ -85,7 +89,11 @@ const els = {
   toolsDownloadView: document.getElementById('tools-download-view'),
   toolsIdCardLink: document.getElementById('tools-id-card-link'),
   toolsIdCardView: document.getElementById('tools-id-card-view'),
-  toolsAttendanceLink: document.getElementById('tools-attendance-link'),
+  toolsProfileLink: document.getElementById('tools-profile-link'),
+  toolsProfileView: document.getElementById('tools-profile-view'),
+  toolsProfileBackBtn: document.getElementById('tools-profile-back-btn'),
+  toolsProfileSignoutBtn: document.getElementById('tools-profile-signout-btn'),
+  toolsAttendanceSettingsLink: document.getElementById('tools-attendance-settings-link'),
   toolsAttendanceView: document.getElementById('tools-attendance-view'),
   toolsAttendanceBackBtn: document.getElementById('tools-attendance-back-btn'),
   toolsAttendanceAdminLink: document.getElementById('tools-attendance-admin-link'),
@@ -307,6 +315,9 @@ function init() {
   const handleAuthLifecycleUpdate = () => {
     syncToolsRoute();
     syncAppNotificationSubscription();
+    if (els.toolsProfileView && !els.toolsProfileView.classList.contains('hidden')) {
+      refreshToolsProfileView();
+    }
   };
   syncToolsRoute();
   initPushNotificationsModule();
@@ -703,10 +714,39 @@ function initToolsMenu() {
     });
   }
 
-  if (els.toolsAttendanceLink) {
-    els.toolsAttendanceLink.addEventListener('click', (event) => {
+  if (els.toolsProfileLink) {
+    els.toolsProfileLink.addEventListener('click', (event) => {
       event.preventDefault();
-      navigateToHash('#tools-attendance');
+      navigateToHash('#tools-profile');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  if (els.toolsProfileBackBtn) {
+    els.toolsProfileBackBtn.addEventListener('click', (event) => {
+      event.preventDefault();
+      navigateToHash('#tools');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  if (els.toolsProfileSignoutBtn) {
+    els.toolsProfileSignoutBtn.addEventListener('click', () => {
+      if (isOfficerLoggedIn()) {
+        signOutOfficer();
+      }
+      if (isAttendanceAdminLoggedIn()) {
+        signOutAttendanceAdmin();
+      }
+      syncToolsRoute();
+    });
+  }
+
+  if (els.toolsAttendanceSettingsLink) {
+    els.toolsAttendanceSettingsLink.addEventListener('click', (event) => {
+      event.preventDefault();
+      navigateToHash('#tools-attendance-admin-settings');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     });
   }
 
@@ -726,20 +766,11 @@ function initToolsMenu() {
     });
   }
 
-  const ataSettingsLink = document.getElementById('ata-report-menu-btn');
-  if (ataSettingsLink) {
-    ataSettingsLink.addEventListener('click', (event) => {
-      event.preventDefault();
-      navigateToHash('#tools-attendance-admin-settings');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    });
-  }
-
   const ataSettingsBackBtn = document.getElementById('ata-settings-back-btn');
   if (ataSettingsBackBtn) {
     ataSettingsBackBtn.addEventListener('click', (event) => {
       event.preventDefault();
-      navigateToHash('#tools-attendance-admin');
+      navigateToHash('#tools');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     });
   }
@@ -2999,10 +3030,12 @@ function canGoBackInPortal() {
     hash === '#tools' ||
     hash === '#tools-pf' ||
     hash === '#pf' ||
+    hash === '#tools-profile' ||
     hash === '#tools-download' ||
     hash === '#tools-id-card' ||
     hash === '#tools-attendance' ||
     hash === '#tools-attendance-admin' ||
+    hash === '#tools-attendance-settings' ||
     hash === '#tools-attendance-admin-settings' ||
     hash === '#tools-training' ||
     hash === '#tools-masterlogs' ||
@@ -3034,11 +3067,6 @@ function handleNavBack() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
     return;
   }
-  if (hash === '#tools-attendance-admin-settings') {
-    navigateToHash('#tools-attendance-admin');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-    return;
-  }
   if (hash === '#tools-id-card') {
     if (els.idcardResult && !els.idcardResult.classList.contains('hidden')) {
       hideElement(els.idcardResult);
@@ -3063,9 +3091,12 @@ function handleNavBack() {
     return;
   }
   if (
+    hash === '#tools-profile' ||
     hash === '#tools-download' ||
     hash === '#tools-attendance' ||
     hash === '#tools-attendance-admin' ||
+    hash === '#tools-attendance-settings' ||
+    hash === '#tools-attendance-admin-settings' ||
     hash === '#tools-training' ||
     hash === '#tools-masterlogs' ||
     hash === '#tools-faq' ||
@@ -3127,10 +3158,12 @@ function syncMobileBottomNav(hash) {
     normalized === '#tools' ||
     normalized === '#tools-pf' ||
     normalized === '#pf' ||
+    normalized === '#tools-profile' ||
     normalized === '#tools-id-card' ||
     normalized === '#tools-download' ||
     normalized === '#tools-attendance' ||
     normalized === '#tools-attendance-admin' ||
+    normalized === '#tools-attendance-settings' ||
     normalized === '#tools-attendance-admin-settings' ||
     normalized === '#tools-training' ||
     normalized === '#tools-masterlogs' ||
@@ -3264,6 +3297,70 @@ function syncAppAuthChrome(anyLoggedIn) {
   }
 }
 
+async function refreshToolsProfileView() {
+  const officerOn = isOfficerLoggedIn();
+  const adminOn = isAttendanceAdminLoggedIn();
+  const anyOn = officerOn || adminOn;
+
+  const summaryCard = document.getElementById('tools-profile-summary-card');
+  const summaryName = document.getElementById('tools-profile-summary-name');
+  const summaryRole = document.getElementById('tools-profile-summary-role');
+  const summaryCode = document.getElementById('tools-profile-summary-code');
+  const summaryBranch = document.getElementById('tools-profile-summary-branch');
+  const summaryRank = document.getElementById('tools-profile-summary-rank');
+  const summaryZone = document.getElementById('tools-profile-summary-zone');
+  const summaryPhone = document.getElementById('tools-profile-summary-phone');
+
+  const officerWrap = document.getElementById('tools-officer-profile-wrap');
+  const adminWrap = document.getElementById('tools-admin-profile-wrap');
+  const guestWrap = document.getElementById('tools-profile-guest-wrap');
+
+  if (els.toolsProfileSignoutBtn) {
+    els.toolsProfileSignoutBtn.classList.toggle('hidden', !anyOn);
+  }
+  if (officerWrap) officerWrap.classList.toggle('hidden', !officerOn);
+  if (adminWrap) adminWrap.classList.toggle('hidden', !adminOn);
+  if (guestWrap) guestWrap.classList.toggle('hidden', anyOn);
+  if (summaryCard) summaryCard.classList.toggle('hidden', !anyOn);
+
+  let officerInfo = null;
+  let adminInfo = null;
+
+  if (officerOn) {
+    officerInfo = refreshOfficerProfileView();
+  }
+  if (adminOn) {
+    adminInfo = await refreshAdminToolsProfileView();
+  }
+
+  const primary = officerInfo || adminInfo;
+  if (primary && summaryCard) {
+    const isOffPrimary = Boolean(officerInfo);
+    if (summaryName) {
+      summaryName.textContent = primary.fullName || (isOffPrimary ? 'Officer' : 'Admin');
+    }
+    if (summaryRole) {
+      summaryRole.textContent = isOffPrimary ? 'Patrol Officer' : 'Attendance Admin';
+      summaryRole.className = isOffPrimary ? 'menu-flag menu-flag-form' : 'menu-flag menu-flag-app';
+    }
+    if (summaryCode) {
+      summaryCode.textContent = (isOffPrimary ? officerInfo.personnelCode : adminInfo?.username) || '--';
+    }
+    if (summaryBranch) {
+      summaryBranch.textContent = primary.branchUnit || 'Cumilla Branch';
+    }
+    if (summaryRank) {
+      summaryRank.textContent = primary.designation || (isOffPrimary ? 'Patrol Officer' : 'Attendance Admin');
+    }
+    if (summaryZone) {
+      summaryZone.textContent = primary.dutyPost || '--';
+    }
+    if (summaryPhone) {
+      summaryPhone.textContent = primary.phone || '--';
+    }
+  }
+}
+
 function syncToolsRoute() {
   const anyLoggedIn = isAnyUserLoggedIn();
   syncAppAuthChrome(anyLoggedIn);
@@ -3294,13 +3391,16 @@ function syncToolsRoute() {
   }
 
   const isPfRoute = hash === '#tools-pf' || hash === '#pf';
+  const isSettingsRoute =
+    hash === '#tools-attendance-admin-settings' || hash === '#tools-attendance-settings';
   const isToolsRoute =
     hash === '#tools' ||
+    hash === '#tools-profile' ||
     hash === '#tools-download' ||
     hash === '#tools-id-card' ||
     hash === '#tools-attendance' ||
     hash === '#tools-attendance-admin' ||
-    hash === '#tools-attendance-admin-settings' ||
+    isSettingsRoute ||
     hash === '#tools-training' ||
     hash === '#tools-masterlogs' ||
     hash === '#tools-faq' ||
@@ -3335,9 +3435,10 @@ function syncToolsRoute() {
   if (toolsPageHeader) {
     if (
       isHomeRoute ||
+      hash === '#tools-profile' ||
       hash === '#tools-attendance' ||
       hash === '#tools-attendance-admin' ||
-      hash === '#tools-attendance-admin-settings' ||
+      isSettingsRoute ||
       hash === '#tools-training' ||
       hash === '#tools-masterlogs'
     ) {
@@ -3348,6 +3449,7 @@ function syncToolsRoute() {
   }
 
   hideElement(els.toolsMenuView);
+  hideElement(els.toolsProfileView);
   hideElement(els.toolsDownloadView);
   hideElement(els.toolsAttendanceView);
   hideElement(els.toolsAttendanceAdminView);
@@ -3363,16 +3465,15 @@ function syncToolsRoute() {
 
   if (isHomeRoute || hash === '#tools-attendance') {
     showElement(els.toolsAttendanceView);
+  } else if (hash === '#tools-profile') {
+    showElement(els.toolsProfileView);
+    refreshToolsProfileView();
   } else if (hash === '#tools-download') {
     showElement(els.toolsDownloadView);
   } else if (hash === '#tools-attendance-admin') {
     showElement(els.toolsAttendanceAdminView);
     refreshAttendanceAdminData();
-  } else if (hash === '#tools-attendance-admin-settings') {
-    if (!isAttendanceAdminLoggedIn()) {
-      navigateToHash('#tools-attendance-admin');
-      return;
-    }
+  } else if (isSettingsRoute) {
     showElement(els.toolsAttendanceAdminSettingsView);
     refreshAttendanceAdminData();
   } else if (hash === '#tools-training') {

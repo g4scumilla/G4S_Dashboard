@@ -890,6 +890,18 @@ body[data-stage="tools"] .portal-grid {
   color: #b91c1c;
 }
 
+.tools-icon-profile {
+  background: linear-gradient(135deg, #ecfeff 0%, #cffafe 100%);
+  border-color: #67e8f9;
+  color: #0e7490;
+}
+
+.tools-icon-att-settings {
+  background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%);
+  border-color: #a5b4fc;
+  color: #4338ca;
+}
+
 .tools-icon-theme {
   background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
   border-color: #fcd34d;
@@ -982,6 +994,14 @@ body[data-stage="tools"] .portal-grid {
 
 .tools-avatar-badge-privacy {
   background: linear-gradient(135deg, #059669 0%, #047857 100%);
+}
+
+.tools-avatar-badge-profile {
+  background: linear-gradient(135deg, #0891b2 0%, #0e7490 100%);
+}
+
+.tools-avatar-badge-att-settings {
+  background: linear-gradient(135deg, #4f46e5 0%, #4338ca 100%);
 }
 
 .tools-card-heading-group {
@@ -2660,6 +2680,7 @@ html.dark .btn-scan-cam.has-queued-photo {
   body.print-masterlogs-report #tools-attendance-admin-settings-view,
   body.print-masterlogs-report #tools-training-view,
   .mlog-nonprint,
+  #tools-profile-view,
   #tools-faq-view,
   #tools-privacy-view,
   #tools-terms-view,
@@ -4812,6 +4833,18 @@ html.dark .tools-icon-masterlogs {
   background: rgba(239, 68, 68, 0.18);
   border-color: rgba(252, 165, 165, 0.42);
   color: #fca5a5;
+}
+
+html.dark .tools-icon-profile {
+  background: rgba(6, 182, 212, 0.18);
+  border-color: rgba(103, 232, 249, 0.42);
+  color: #67e8f9;
+}
+
+html.dark .tools-icon-att-settings {
+  background: rgba(99, 102, 241, 0.18);
+  border-color: rgba(165, 180, 252, 0.42);
+  color: #a5b4fc;
 }
 
 html.dark .tools-icon-theme {
@@ -8065,13 +8098,15 @@ html.dark .trn-as-trigger {
 
 .container:has(#tools-attendance-view:not(.hidden)),
 .container:has(#tools-attendance-admin-view:not(.hidden)),
-.container:has(#tools-attendance-admin-settings-view:not(.hidden)) {
+.container:has(#tools-attendance-admin-settings-view:not(.hidden)),
+.container:has(#tools-profile-view:not(.hidden)) {
   max-width: 100%;
 }
 
 .tools-page:has(#tools-attendance-view:not(.hidden)),
 .tools-page:has(#tools-attendance-admin-view:not(.hidden)),
-.tools-page:has(#tools-attendance-admin-settings-view:not(.hidden)) {
+.tools-page:has(#tools-attendance-admin-settings-view:not(.hidden)),
+.tools-page:has(#tools-profile-view:not(.hidden)) {
   width: 100%;
   max-width: 100%;
   min-height: calc(100dvh - 110px);
@@ -9036,7 +9071,8 @@ html.dark .ata-email-token-remove:hover {
 @media (max-width: 640px) {
   .tools-page:has(#tools-attendance-view:not(.hidden)),
   .tools-page:has(#tools-attendance-admin-view:not(.hidden)),
-  .tools-page:has(#tools-attendance-admin-settings-view:not(.hidden)) {
+  .tools-page:has(#tools-attendance-admin-settings-view:not(.hidden)),
+  .tools-page:has(#tools-profile-view:not(.hidden)) {
     padding: 10px;
     min-height: calc(100dvh - 90px);
   }
@@ -11191,24 +11227,28 @@ html.dark #tools-attendance-admin-settings-view .ata-menu-back-bar {
   border-color: var(--border-strong, #2b4b3e);
 }
 
-#tools-attendance-admin-settings-view .ata-settings-card {
+#tools-attendance-admin-settings-view .ata-settings-card,
+#tools-profile-view .ata-settings-card {
   border: 1.5px solid var(--border-strong, #b7d2c6);
   border-radius: 12px;
   padding: 12px;
   box-shadow: none;
 }
 
-html.dark #tools-attendance-admin-settings-view .ata-settings-card {
+html.dark #tools-attendance-admin-settings-view .ata-settings-card,
+html.dark #tools-profile-view .ata-settings-card {
   border-color: var(--border-strong, #2b4b3e);
 }
 
-#tools-attendance-admin-settings-view .ata-settings-card-head {
+#tools-attendance-admin-settings-view .ata-settings-card-head,
+#tools-profile-view .ata-settings-card-head {
   padding-bottom: 10px;
   margin-bottom: 10px;
   border-bottom: 1px solid var(--border-hairline);
 }
 
-#tools-attendance-admin-settings-view .ata-field-lbl {
+#tools-attendance-admin-settings-view .ata-field-lbl,
+#tools-profile-view .ata-field-lbl {
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -11216,19 +11256,22 @@ html.dark #tools-attendance-admin-settings-view .ata-settings-card {
   font-weight: 700;
 }
 
-#tools-attendance-admin-settings-view .ata-field-icon {
+#tools-attendance-admin-settings-view .ata-field-icon,
+#tools-profile-view .ata-field-icon {
   width: 13px;
   height: 13px;
   flex-shrink: 0;
   color: var(--accent-emerald, #059669);
 }
 
-html.dark #tools-attendance-admin-settings-view .ata-field-icon {
+html.dark #tools-attendance-admin-settings-view .ata-field-icon,
+html.dark #tools-profile-view .ata-field-icon {
   color: #6ee7b7;
 }
 
 #tools-attendance-admin-settings-view .ata-input,
-#tools-attendance-admin-settings-view .ata-select {
+#tools-attendance-admin-settings-view .ata-select,
+#tools-profile-view .ata-input {
   border: 1.5px solid var(--border-strong, #b7d2c6);
   border-radius: 10px;
   min-height: 40px;
@@ -11236,12 +11279,14 @@ html.dark #tools-attendance-admin-settings-view .ata-field-icon {
 }
 
 html.dark #tools-attendance-admin-settings-view .ata-input,
-html.dark #tools-attendance-admin-settings-view .ata-select {
+html.dark #tools-attendance-admin-settings-view .ata-select,
+html.dark #tools-profile-view .ata-input {
   border-color: var(--border-strong, #2b4b3e);
 }
 
 #tools-attendance-admin-settings-view .ata-input:focus,
-#tools-attendance-admin-settings-view .ata-select:focus {
+#tools-attendance-admin-settings-view .ata-select:focus,
+#tools-profile-view .ata-input:focus {
   border-color: var(--accent-emerald, #059669);
   box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.16);
   outline: none;
@@ -11272,13 +11317,79 @@ html.dark #tools-attendance-admin-settings-view .ata-um-row {
   border-color: var(--border-strong, #2b4b3e);
 }
 
+/* My Profile Subview Summary Card */
+.tools-profile-summary-card {
+  border: 1.5px solid var(--border-strong, #b7d2c6);
+  border-radius: 12px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+html.dark .tools-profile-summary-card {
+  border-color: var(--border-strong, #2b4b3e);
+}
+
+.tools-profile-hero-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.tools-profile-hero-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.tools-profile-meta-chips {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+}
+
+.tools-profile-meta-chip {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--border-subtle, #dbe7e1);
+  background: var(--bg-page);
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.tools-profile-meta-chip strong {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  word-break: break-word;
+}
+
+html.dark .tools-profile-meta-chip {
+  border-color: var(--border-strong, #2b4b3e);
+  background: rgba(15, 23, 42, 0.35);
+}
+
+#tools-admin-profile-form.ata-um-form {
+  border-bottom: none;
+  padding-bottom: 0;
+  margin-top: 4px;
+}
+
 @media (max-width: 640px) {
-  #tools-attendance-admin-settings-view .ata-settings-card {
+  #tools-attendance-admin-settings-view .ata-settings-card,
+  #tools-profile-view .ata-settings-card {
     padding: 10px;
   }
 
   #tools-attendance-admin-settings-view .ata-input,
-  #tools-attendance-admin-settings-view .ata-select {
+  #tools-attendance-admin-settings-view .ata-select,
+  #tools-profile-view .ata-input {
     font-size: 16px;
     min-height: 42px;
   }
@@ -13332,10 +13443,11 @@ html {
     max-width: 1060px;
   }
 
-  /* Balanced workspace width for Attendance, Admin, Settings, Training, Master Logs & ID Card */
+  /* Balanced workspace width for Attendance, Admin, Settings, Profile, Training, Master Logs & ID Card */
   .container:has(#tools-attendance-view:not(.hidden)),
   .container:has(#tools-attendance-admin-view:not(.hidden)),
   .container:has(#tools-attendance-admin-settings-view:not(.hidden)),
+  .container:has(#tools-profile-view:not(.hidden)),
   .container:has(#tools-training-view:not(.hidden)),
   .container:has(#tools-masterlogs-view:not(.hidden)),
   .container:has(#tools-id-card-view:not(.hidden)) {
@@ -13345,6 +13457,7 @@ html {
   .tools-page:has(#tools-attendance-view:not(.hidden)),
   .tools-page:has(#tools-attendance-admin-view:not(.hidden)),
   .tools-page:has(#tools-attendance-admin-settings-view:not(.hidden)),
+  .tools-page:has(#tools-profile-view:not(.hidden)),
   .tools-page:has(#tools-training-view:not(.hidden)),
   .tools-page:has(#tools-masterlogs-view:not(.hidden)),
   .tools-page:has(#tools-id-card-view:not(.hidden)) {
@@ -13391,7 +13504,8 @@ html {
 
   .tools-page:has(#tools-attendance-view:not(.hidden)),
   .tools-page:has(#tools-attendance-admin-view:not(.hidden)),
-  .tools-page:has(#tools-attendance-admin-settings-view:not(.hidden)) {
+  .tools-page:has(#tools-attendance-admin-settings-view:not(.hidden)),
+  .tools-page:has(#tools-profile-view:not(.hidden)) {
     min-height: calc(100dvh - 82px);
     padding: 10px 14px;
   }

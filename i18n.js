@@ -72,6 +72,26 @@ const EN = {
   'tools.app.subErrCheck': 'Current version: {cur} · Could not check right now. Tap to try again.',
   'tools.app.subErrNet': 'Current version: {cur} · No connection. Tap to try again.',
 
+  'tools.accountKicker': 'Account & Attendance',
+
+  'tools.profile.title': 'My Profile',
+  'tools.profile.flag': 'Account',
+  'tools.profile.sub': 'View & update your profile, Clock#/ID, contact & password.',
+  'tools.profile.btn': 'Open Profile',
+  'tools.profile.pageTitle': 'My Profile',
+  'tools.profile.pageSub': 'Cumilla Branch · Account Identity & Profile Details',
+  'tools.profile.idLabel': 'ID / CL#:',
+  'tools.profile.officerHeading': 'Officer Profile',
+  'tools.profile.officerSub': 'Profile details are saved securely for your Clock Number.',
+  'tools.profile.adminHeading': 'Admin Profile',
+  'tools.profile.adminSub': 'View & update your Admin profile details and password.',
+  'tools.profile.resetBtn': 'Reset',
+
+  'tools.attSettings.title': 'Attendance Settings',
+  'tools.attSettings.flag': 'Settings',
+  'tools.attSettings.sub': 'Reports, users management, Set Email lists & notifications.',
+  'tools.attSettings.btn': 'Open Settings',
+
   'tools.attPortal.title': 'Attendance Portal',
   'tools.attPortal.flag': 'New',
   'tools.attPortal.sub': 'Patrol officers check-in, live duties, reports & admin supervision.',
@@ -172,9 +192,9 @@ const EN = {
   'ata.msg.csvExported': 'CSV exported as {file}.',
   'ata.msg.docExported': 'Word document exported as {file}.',
 
-  'ata.settings.pageTitle': 'Settings & Reports',
-  'ata.settings.pageSub': 'Cumilla Branch · Reports, Users, Set Email & Profile',
-  'ata.settings.backBtn': 'Back to Dashboard',
+  'ata.settings.pageTitle': 'Attendance Settings',
+  'ata.settings.pageSub': 'Cumilla Branch · Reports, Users, Set Email & Notifications',
+  'ata.settings.backBtn': 'Back to Tools',
   'ata.settings.tabReports': 'Reports',
   'ata.settings.tabEmail': 'Set Email',
 
@@ -239,6 +259,7 @@ const EN = {
 
   'att.welcome.title': 'Welcome to G4S Cumilla Branch!',
   'att.welcome.sub': 'Patrol Attendance & Duty Operations',
+  'att.signOut': 'Sign Out',
   'att.menu.reportMenu': 'Report Menu',
   'att.user.headerTitle': 'Patrol Attendance',
   'att.user.headerSub': 'User Dashboard · Cumilla Branch',
@@ -866,6 +887,26 @@ const BN = {
   'tools.app.subErrCheck': 'বর্তমান সংস্করণ: {cur} · এখনই যাচাই করা যায়নি। আবার চেষ্টা করতে ট্যাপ করুন।',
   'tools.app.subErrNet': 'বর্তমান সংস্করণ: {cur} · ইন্টারনেট সংযোগ নেই। আবার চেষ্টা করতে ট্যাপ করুন।',
 
+  'tools.accountKicker': 'অ্যাকাউন্ট ও হাজিরা',
+
+  'tools.profile.title': 'আমার প্রোফাইল',
+  'tools.profile.flag': 'অ্যাকাউন্ট',
+  'tools.profile.sub': 'আপনার প্রোফাইল, ক্লক#/আইডি, যোগাযোগ ও পাসওয়ার্ড দেখুন এবং হালনাগাদ করুন।',
+  'tools.profile.btn': 'প্রোফাইল খুলুন',
+  'tools.profile.pageTitle': 'আমার প্রোফাইল',
+  'tools.profile.pageSub': 'কুমিল্লা ব্রাঞ্চ · অ্যাকাউন্ট পরিচয় ও প্রোফাইল তথ্য',
+  'tools.profile.idLabel': 'আইডি / CL#:',
+  'tools.profile.officerHeading': 'কর্মকর্তার প্রোফাইল',
+  'tools.profile.officerSub': 'আপনার ক্লক নম্বরের জন্য প্রোফাইল তথ্য নিরাপদে সংরক্ষিত থাকে।',
+  'tools.profile.adminHeading': 'অ্যাডমিন প্রোফাইল',
+  'tools.profile.adminSub': 'আপনার অ্যাডমিন প্রোফাইল তথ্য ও পাসওয়ার্ড দেখুন ও হালনাগাদ করুন।',
+  'tools.profile.resetBtn': 'রিসেট',
+
+  'tools.attSettings.title': 'হাজিরা সেটিংস',
+  'tools.attSettings.flag': 'সেটিংস',
+  'tools.attSettings.sub': 'রিপোর্ট, ইউজার পরিচালনা, ইমেইল সেট ও নোটিফিকেশন।',
+  'tools.attSettings.btn': 'সেটিংস খুলুন',
+
   'tools.attPortal.title': 'হাজিরা পোর্টাল',
   'tools.attPortal.flag': 'নতুন',
   'tools.attPortal.sub': 'টহল কর্মকর্তাদের হাজিরা, লাইভ ডিউটি, রিপোর্ট ও অ্যাডমিন তদারকি।',
@@ -966,9 +1007,9 @@ const BN = {
   'ata.msg.csvExported': '{file} হিসেবে সিএসভি সংরক্ষণ করা হয়েছে।',
   'ata.msg.docExported': '{file} হিসেবে Word ডকুমেন্ট সংরক্ষণ করা হয়েছে।',
 
-  'ata.settings.pageTitle': 'সেটিংস ও রিপোর্ট',
-  'ata.settings.pageSub': 'কুমিল্লা ব্রাঞ্চ · রিপোর্ট, ইউজার, ইমেইল সেট ও প্রোফাইল',
-  'ata.settings.backBtn': 'ড্যাশবোর্ডে ফিরুন',
+  'ata.settings.pageTitle': 'হাজিরা সেটিংস',
+  'ata.settings.pageSub': 'কুমিল্লা ব্রাঞ্চ · রিপোর্ট, ইউজার, ইমেইল সেট ও নোটিফিকেশন',
+  'ata.settings.backBtn': 'টুলসে ফিরুন',
   'ata.settings.tabReports': 'রিপোর্ট',
   'ata.settings.tabEmail': 'ইমেইল সেট করুন',
 
@@ -1033,6 +1074,7 @@ const BN = {
 
   'att.welcome.title': 'জি৪এস কুমিল্লা ব্রাঞ্চে আপনাকে স্বাগতম!',
   'att.welcome.sub': 'টহল হাজিরা ও ডিউটি কার্যক্রম',
+  'att.signOut': 'সাইন আউট',
   'att.menu.reportMenu': 'রিপোর্ট মেনু',
   'att.user.headerTitle': 'টহল হাজিরা',
   'att.user.headerSub': 'ইউজার ড্যাশবোর্ড · কুমিল্লা ব্রাঞ্চ',
