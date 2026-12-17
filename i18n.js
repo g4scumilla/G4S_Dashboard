@@ -46,12 +46,12 @@ const EN = {
   'tools.pf.sub': 'Clock lookup, eligibility check & PF inclusion.',
   'tools.pf.btn': 'Open PF',
 
-  'tools.idcard.title': 'ID Card Application Form',
+  'tools.idcard.title': 'G4S ID Card',
   'tools.idcard.flag': 'ID Form',
   'tools.idcard.sub': 'Fill ID card forms by Clock No & NID scan.',
   'tools.idcard.btn': 'Open Form',
 
-  'tools.form.title': 'Download Official Form',
+  'tools.form.title': 'Download Centre',
   'tools.form.flag': 'Form',
   'tools.form.sub': 'Printable Provident Fund inclusion form.',
   'tools.form.btn': 'View Form',
@@ -95,7 +95,7 @@ const EN = {
   'tools.profile.adminSub': 'View & update your Admin profile details and password.',
   'tools.profile.resetBtn': 'Reset',
 
-  'tools.attSettings.title': 'Attendance Settings',
+  'tools.attSettings.title': 'Attendance',
   'tools.attSettings.flag': 'Settings',
   'tools.attSettings.sub': 'Reports, users, email lists & alerts.',
   'tools.attSettings.btn': 'Open Settings',
@@ -519,7 +519,7 @@ const EN = {
   'tools.contact.hoursVal': 'Saturday to Thursday: 09:00 AM – 05:00 PM (Friday Closed)',
   'tools.contact.backBtn': 'Back to Tools',
 
-  'idcard.title': 'ID Card Form',
+  'idcard.title': 'G4S ID Card',
   'idcard.flag': '2 / Page',
   'idcard.sub': 'Auto-fill by Clock No, scan NID & print.',
   'idcard.guideBtn': 'Guide',
@@ -869,12 +869,12 @@ const BN = {
   'tools.pf.sub': 'ক্লক নম্বর যাচাই, যোগ্যতা ও পিএফ আবেদন।',
   'tools.pf.btn': 'পিএফ খুলুন',
 
-  'tools.idcard.title': 'আইডি কার্ড আবেদন ফর্ম',
+  'tools.idcard.title': 'জি৪এস আইডি কার্ড',
   'tools.idcard.flag': 'আইডি ফর্ম',
   'tools.idcard.sub': 'ক্লক নং ও এনআইডি স্ক্যানে ফর্ম পূরণ।',
   'tools.idcard.btn': 'ফর্ম খুলুন',
 
-  'tools.form.title': 'অফিসিয়াল ফর্ম ডাউনলোড',
+  'tools.form.title': 'ডাউনলোড সেন্টার',
   'tools.form.flag': 'ফর্ম',
   'tools.form.sub': 'প্রিন্টযোগ্য পিএফ অন্তর্ভুক্তি ফর্ম।',
   'tools.form.btn': 'ফর্ম দেখুন',
@@ -918,7 +918,7 @@ const BN = {
   'tools.profile.adminSub': 'আপনার অ্যাডমিন প্রোফাইল তথ্য ও পাসওয়ার্ড দেখুন ও হালনাগাদ করুন।',
   'tools.profile.resetBtn': 'রিসেট',
 
-  'tools.attSettings.title': 'হাজিরা সেটিংস',
+  'tools.attSettings.title': 'হাজিরা',
   'tools.attSettings.flag': 'সেটিংস',
   'tools.attSettings.sub': 'রিপোর্ট, ইউজার, ইমেইল তালিকা ও নোটিফিকেশন।',
   'tools.attSettings.btn': 'সেটিংস খুলুন',
@@ -1342,7 +1342,7 @@ const BN = {
   'tools.contact.hoursVal': 'শনিবার থেকে বৃহস্পতিবার: সকাল ০৯:০০ টা – বিকেল ০৫:০০ টা (শুক্রবার বন্ধ)',
   'tools.contact.backBtn': 'টুলসে ফিরে যান',
 
-  'idcard.title': 'আইডি কার্ড ফর্ম',
+  'idcard.title': 'জি৪এস আইডি কার্ড',
   'idcard.flag': '২টি / পাতা',
   'idcard.sub': 'ক্লক নং দিয়ে তথ্য আনুন, এনআইডি স্ক্যান ও প্রিন্ট করুন।',
   'idcard.guideBtn': 'নির্দেশিকা',

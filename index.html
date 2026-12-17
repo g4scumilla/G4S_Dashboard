@@ -219,7 +219,6 @@
                 <div class="tools-card-heading-group">
                   <div class="tools-card-title-row">
                     <h3 class="tools-card-title" data-i18n="tools.pf.title">Provident Fund</h3>
-                    <span class="tools-kicker-tag" data-i18n="tools.pf.flag">PF Portal</span>
                   </div>
                   <p class="tools-card-sub" data-i18n="tools.pf.sub">Clock lookup, eligibility check &amp; PF inclusion.</p>
                 </div>
@@ -242,7 +241,6 @@
                 <div class="tools-card-heading-group">
                   <div class="tools-card-title-row">
                     <h3 class="tools-card-title" data-i18n="tools.idcard.title">ID Card Application Form</h3>
-                    <span class="tools-kicker-tag" data-i18n="tools.idcard.flag">ID Form</span>
                   </div>
                   <p class="tools-card-sub" data-i18n="tools.idcard.sub">Fill ID card forms by Clock No &amp; NID scan.</p>
                 </div>
@@ -264,7 +262,6 @@
                 <div class="tools-card-heading-group">
                   <div class="tools-card-title-row">
                     <h3 class="tools-card-title" data-i18n="tools.form.title">Download Official Form</h3>
-                    <span class="tools-kicker-tag" data-i18n="tools.form.flag">Form</span>
                   </div>
                   <p class="tools-card-sub" data-i18n="tools.form.sub">Printable Provident Fund inclusion form.</p>
                 </div>
@@ -284,7 +281,6 @@
                 <div class="tools-card-heading-group">
                   <div class="tools-card-title-row">
                     <h3 class="tools-card-title" data-i18n="tools.train.title">Branch Training</h3>
-                    <span class="tools-kicker-tag tools-kicker-tag-live" data-i18n="tools.train.soonFlag">Live</span>
                   </div>
                   <p class="tools-card-sub" data-i18n="tools.train.sub">Training logs, guard roster &amp; G4S reports.</p>
                 </div>
@@ -319,8 +315,7 @@
                 </div>
                 <div class="tools-card-heading-group">
                   <div class="tools-card-title-row">
-                    <h3 class="tools-card-title" data-i18n="tools.attSettings.title">Attendance Settings</h3>
-                    <span class="tools-kicker-tag tools-kicker-tag-admin" data-i18n="tools.attSettings.flag">Admin Only</span>
+                    <h3 class="tools-card-title" data-i18n="tools.attSettings.title">Attendance</h3>
                   </div>
                   <p class="tools-card-sub" data-i18n="tools.attSettings.sub">Reports, users, email lists &amp; alerts.</p>
                 </div>
@@ -342,7 +337,6 @@
                 <div class="tools-card-heading-group">
                   <div class="tools-card-title-row">
                     <h3 class="tools-card-title" data-i18n="tools.masterlogs.title">Masterlogs</h3>
-                    <span class="tools-kicker-tag tools-kicker-tag-admin" data-i18n="tools.masterlogs.flag">Admin Only</span>
                   </div>
                   <p class="tools-card-sub" data-i18n="tools.masterlogs.sub">Complete audit log of lookups, duties &amp; admin events.</p>
                 </div>
@@ -378,7 +372,6 @@
                 <div class="tools-card-heading-group">
                   <div class="tools-card-title-row">
                     <h3 class="tools-card-title" data-i18n="tools.profile.title">My Profile</h3>
-                    <span class="tools-kicker-tag" data-i18n="tools.profile.flag">Account</span>
                   </div>
                   <p class="tools-card-sub" data-i18n="tools.profile.sub">Update profile details, contact &amp; PIN.</p>
                 </div>
@@ -410,7 +403,6 @@
                     <div class="tools-card-heading-group">
                       <div class="tools-card-title-row">
                         <h3 class="tools-card-title" data-i18n="tools.theme.title">Theme</h3>
-                        <span id="tools-theme-flag" class="tools-kicker-tag" data-i18n="tools.theme.light">Light</span>
                       </div>
                       <p class="tools-card-sub" data-i18n="tools.theme.sub">Switch Light or Dark appearance.</p>
                     </div>
@@ -447,7 +439,6 @@
                     <div class="tools-card-heading-group">
                       <div class="tools-card-title-row">
                         <h3 class="tools-card-title" data-i18n="tools.lang.title">Language</h3>
-                        <span id="tools-lang-flag" class="tools-kicker-tag" data-i18n="tools.lang.en">English</span>
                       </div>
                       <p class="tools-card-sub" data-i18n="tools.lang.sub">Choose preferred app language.</p>
                     </div>
@@ -597,7 +588,7 @@
               <div class="tools-card-heading-group">
                 <div class="tools-card-title-row">
                   <h3 id="tools-app-card-title" class="tools-card-title" data-i18n="tools.app.title">Download App</h3>
-                  <span id="tools-app-card-flag" class="menu-flag menu-flag-app" data-i18n="tools.app.flag">Mobile App</span>
+                  <span id="tools-app-card-flag" class="menu-flag menu-flag-app hidden" data-i18n="tools.app.flag">Mobile App</span>
                 </div>
                 <p id="tools-app-card-sub" class="tools-card-sub" data-i18n="tools.app.sub">Install G4S Cumilla on Android.</p>
               </div>
@@ -3213,30 +3204,14 @@ Best regards,</textarea>
               </div>
               <div class="idcard-guide-copy">
                 <div class="idcard-guide-title-row">
-                  <h2 class="idcard-guide-main-title" data-i18n="idcard.title">ID Card Form</h2>
+                  <h2 class="idcard-guide-main-title" data-i18n="idcard.title">G4S ID Card</h2>
                   <span class="menu-flag menu-flag-form" data-i18n="idcard.flag">2 / Page</span>
                 </div>
                 <p class="idcard-guide-sub" data-i18n="idcard.sub">Auto-fill by Clock No, scan NID &amp; print.</p>
               </div>
-              <button
-                type="button"
-                id="idcard-guide-toggle-btn"
-                class="idcard-guide-toggle-btn"
-                aria-expanded="false"
-                aria-controls="idcard-quick-guide"
-                data-i18n-title="idcard.guideBtnTitle"
-                title="How to use"
-              >
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true">
-                  <circle cx="12" cy="12" r="10"></circle>
-                  <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
-                  <path d="M12 17h.01"></path>
-                </svg>
-                <span data-i18n="idcard.guideBtn">Guide</span>
-              </button>
             </div>
 
-            <div id="idcard-quick-guide" class="idcard-quick-guide hidden" aria-label="Quick Guide">
+            <div id="idcard-quick-guide" class="idcard-quick-guide" aria-label="Quick Guide">
               <div class="idcard-quick-guide-item">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M4 9h16"/><path d="M4 15h16"/><path d="M10 3 8 21"/><path d="M16 3l-2 18"/></svg>
                 <span data-i18n="idcard.guide1">Enter 1 or 2 Clock Numbers to load Name, Rank &amp; Joining Date automatically.</span>
@@ -3252,7 +3227,7 @@ Best regards,</textarea>
             </div>
 
             <div class="idcard-workflow-steps" aria-label="Workflow Steps">
-              <div class="idcard-step-item step-blue is-active" data-idcard-step="1">
+              <div class="idcard-step-item step-blue" data-idcard-step="1">
                 <span class="idcard-step-badge" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M4 9h16"/><path d="M4 15h16"/><path d="M10 3 8 21"/><path d="M16 3l-2 18"/></svg>
                 </span>

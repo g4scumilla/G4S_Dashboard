@@ -2377,12 +2377,21 @@ async function handlePickPhoneFromContacts(slot, fields) {
   }
 }
 
+let idcardSubmitted = false;
+
 function syncIdCardStepIndicator(activeStep) {
   const stepNum = Number(activeStep) || 1;
+  if (stepNum > 1) {
+    idcardSubmitted = true;
+  }
   document.querySelectorAll('.idcard-step-item[data-idcard-step]').forEach((item) => {
     const itemStep = Number(item.dataset.idcardStep) || 1;
-    item.classList.toggle('is-active', itemStep === stepNum);
-    item.classList.toggle('is-done', itemStep < stepNum);
+    if (!idcardSubmitted) {
+      item.classList.remove('is-active', 'is-done');
+    } else {
+      item.classList.toggle('is-active', itemStep === stepNum);
+      item.classList.toggle('is-done', itemStep < stepNum);
+    }
   });
 }
 
@@ -2425,6 +2434,7 @@ function initIdCardTool() {
         input.value = cleaned;
       }
       hideElement(els.idcardError);
+      syncIdCardStepIndicator(1);
     });
   });
 
@@ -2741,6 +2751,7 @@ function initIdCardTool() {
 
   if (els.idcardChangeClocksBtn) {
     els.idcardChangeClocksBtn.addEventListener('click', () => {
+      idcardSubmitted = false;
       hideElement(els.idcardReviewPanel);
       hideElement(els.idcardResult);
       hideElement(els.idcardShareStatus);
@@ -2775,6 +2786,7 @@ function initIdCardTool() {
 
   if (els.idcardResetBtn) {
     els.idcardResetBtn.addEventListener('click', () => {
+      idcardSubmitted = false;
       els.idcardClock1Input.value = '';
       els.idcardClock2Input.value = '';
       slotClocksLoaded.p1 = null;
@@ -4148,17 +4160,18 @@ function setToolsAppAvatarState(mode) {
   }
 }
 
-function setToolsAppFlag(text, variant) {
+function setToolsAppFlag(text, variant, show = true) {
   if (!els.toolsAppCardFlag) return;
   els.toolsAppCardFlag.textContent = text;
-  els.toolsAppCardFlag.className = 'menu-flag menu-flag-' + variant;
+  els.toolsAppCardFlag.className =
+    'menu-flag menu-flag-' + variant + (show ? '' : ' hidden');
 }
 
 function renderAndroidAppUpdateUI() {
   if (!appEnvState.isApp) {
     hideElement(els.appUpdateBanner);
     setToolsAppAvatarState('app');
-    setToolsAppFlag(t('tools.app.flag'), 'app');
+    setToolsAppFlag(t('tools.app.flag'), 'app', false);
     return;
   }
 
