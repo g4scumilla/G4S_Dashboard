@@ -51,6 +51,9 @@ import androidx.core.content.FileProvider
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.FileOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.function.Consumer
 
@@ -68,8 +71,37 @@ class MainActivity : AppCompatActivity() {
     private var pendingNativeLocationRequest: Boolean = false
     private val mainHandler = Handler(Looper.getMainLooper())
     private var activeLocationCleanup: (() -> Unit)? = null
+    private val isDownloadingApkUpdate = AtomicBoolean(false)
+    private var pendingInstallApkUrl: String? = null
+    private var pendingNotificationTapPayload: JSONObject? = null
+    private var pageReadyForNotificationDispatch: Boolean = false
 
     private val portalBaseUri: Uri by lazy { Uri.parse(BuildConfig.PORTAL_URL) }
+
+    private val notificationPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { _ -> }
+
+    private val unknownSourcesPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+            val url = pendingInstallApkUrl
+            pendingInstallApkUrl = null
+            if (url.isNullOrBlank()) return@registerForActivityResult
+            val allowed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                packageManager.canRequestPackageInstalls()
+            } else {
+                true
+            }
+            if (allowed) {
+                startInAppApkUpdate(url)
+            } else {
+                dispatchUpdateStatusToJs("error", "Install permission not granted.")
+                Toast.makeText(
+                    this,
+                    "Please allow installing updates for this app, or download via browser.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
 
     private val locationPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
@@ -197,6 +229,10 @@ class MainActivity : AppCompatActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        cleanupUpdateArtifactsIfInstalled()
+        AppNotificationHelper.ensureNotificationChannel(this)
+        NotificationPollJobService.schedule(this)
+        captureNotificationTapIntent(intent)
 
         val root = FrameLayout(this).apply {
             layoutParams = ViewGroup.LayoutParams(
@@ -238,6 +274,21 @@ class MainActivity : AppCompatActivity() {
         } else {
             webView.loadUrl(BuildConfig.PORTAL_URL)
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        captureNotificationTapIntent(intent)
+        if (pageReadyForNotificationDispatch) {
+            flushPendingNotificationTapToJs()
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        cleanupUpdateArtifactsIfInstalled()
+        NotificationPollJobService.schedule(this)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -323,6 +374,8 @@ class MainActivity : AppCompatActivity() {
                     })();
                 """.trimIndent()
                 view?.evaluateJavascript(printHookJs, null)
+                pageReadyForNotificationDispatch = true
+                flushPendingNotificationTapToJs()
             }
 
             override fun onReceivedError(
@@ -455,6 +508,12 @@ class MainActivity : AppCompatActivity() {
                 return@DownloadListener
             }
             if (url.startsWith("http://") || url.startsWith("https://")) {
+                val lowerUrl = url.lowercase()
+                val lowerMime = (mimeType ?: "").lowercase()
+                if (lowerUrl.endsWith(".apk") || lowerMime.contains("android.package-archive")) {
+                    startInAppApkUpdate(url)
+                    return@DownloadListener
+                }
                 try {
                     val fileName = URLUtil.guessFileName(url, contentDisposition, mimeType)
                     val request = DownloadManager.Request(Uri.parse(url)).apply {
@@ -521,6 +580,15 @@ class MainActivity : AppCompatActivity() {
             if (!trimmed.startsWith("https://") && !trimmed.startsWith("http://")) return
             runOnUiThread {
                 openExternalUri(Uri.parse(trimmed))
+            }
+        }
+
+        @android.webkit.JavascriptInterface
+        fun installApkUpdate(url: String?) {
+            val trimmed = url?.trim().orEmpty()
+            if (!trimmed.startsWith("https://") && !trimmed.startsWith("http://")) return
+            runOnUiThread {
+                startInAppApkUpdate(trimmed)
             }
         }
 
@@ -640,6 +708,7 @@ class MainActivity : AppCompatActivity() {
                     .commit()
                 CookieManager.getInstance().flush()
             }
+            NotificationPollJobService.schedule(applicationContext)
         }
 
         @android.webkit.JavascriptInterface
@@ -664,6 +733,78 @@ class MainActivity : AppCompatActivity() {
                 CookieManager.getInstance().flush()
             }
         }
+
+        @android.webkit.JavascriptInterface
+        fun requestNotificationPermission() {
+            runOnUiThread {
+                requestPostNotificationsIfNeeded()
+            }
+        }
+
+        @android.webkit.JavascriptInterface
+        fun markNotificationSeen(createdAtMs: Double) {
+            val ms = createdAtMs.toLong()
+            if (ms > 0L) {
+                AppNotificationHelper.markSeen(applicationContext, ms)
+            }
+        }
+
+        @android.webkit.JavascriptInterface
+        fun showAppNotification(
+            id: String?,
+            title: String?,
+            message: String?,
+            category: String?,
+            actionType: String?,
+            actionTarget: String?,
+            createdAtMs: Double
+        ) {
+            val cleanId = id?.trim().orEmpty()
+            val cleanTitle = title?.trim().orEmpty()
+            val cleanMsg = message?.trim().orEmpty()
+            val cleanCat = category?.trim().orEmpty().ifEmpty { "general" }
+            val cleanAction = actionType?.trim().orEmpty().ifEmpty { "none" }
+            val cleanTarget = actionTarget?.trim().orEmpty()
+            val ms = createdAtMs.toLong()
+            AppNotificationHelper.showNotification(
+                context = applicationContext,
+                id = cleanId,
+                title = cleanTitle,
+                message = cleanMsg,
+                category = cleanCat,
+                actionType = cleanAction,
+                actionTarget = cleanTarget,
+                createdAtMs = ms,
+                forceShow = true
+            )
+        }
+    }
+
+    private fun requestPostNotificationsIfNeeded() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val granted = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.POST_NOTIFICATIONS
+        ) == PackageManager.PERMISSION_GRANTED
+        if (!granted) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    private fun captureNotificationTapIntent(targetIntent: Intent?) {
+        val payload = AppNotificationHelper.extractPayloadFromIntent(targetIntent) ?: return
+        pendingNotificationTapPayload = payload
+        AppNotificationHelper.clearIntentNotificationExtras(targetIntent)
+    }
+
+    private fun flushPendingNotificationTapToJs() {
+        val payload = pendingNotificationTapPayload ?: return
+        pendingNotificationTapPayload = null
+        val json = payload.toString()
+        val js = "if (typeof window.__onAndroidNotificationTapped === 'function') { window.__onAndroidNotificationTapped($json); }"
+        webView.postDelayed({
+            webView.evaluateJavascript(js, null)
+        }, 450L)
     }
 
     @SuppressLint("MissingPermission")
@@ -1046,6 +1187,163 @@ class MainActivity : AppCompatActivity() {
             pendingCaptureUri = null
             null
         }
+    }
+
+    private fun cleanupUpdateArtifactsIfInstalled() {
+        val prefs = getSharedPreferences(ApkUpdateCleaner.PREFS_NAME, Context.MODE_PRIVATE)
+        val downloadedForVer = prefs.getInt(ApkUpdateCleaner.KEY_DOWNLOADED_FOR_VERSION_CODE, -1)
+        val downloadedAtMs = prefs.getLong(ApkUpdateCleaner.KEY_DOWNLOADED_AT_MS, 0L)
+        val isUpgradeComplete = downloadedForVer > 0 && BuildConfig.VERSION_CODE > downloadedForVer
+        val isExpired = downloadedAtMs > 0L && (System.currentTimeMillis() - downloadedAtMs) > 24L * 60L * 60L * 1000L
+        if (isUpgradeComplete || isExpired) {
+            ApkUpdateCleaner.cleanupDownloadedApks(applicationContext)
+        }
+    }
+
+    private fun dispatchUpdateStatusToJs(status: String, message: String) {
+        val payload = JSONObject().apply {
+            put("status", status)
+            put("message", message)
+        }.toString()
+        val js = "if (typeof window.__onAndroidUpdateStatus === 'function') { window.__onAndroidUpdateStatus($payload); }"
+        webView.post {
+            webView.evaluateJavascript(js, null)
+        }
+    }
+
+    private fun startInAppApkUpdate(url: String) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
+            pendingInstallApkUrl = url
+            Toast.makeText(
+                this,
+                "Please allow \"Install unknown apps\" for G4S Cumilla to update.",
+                Toast.LENGTH_LONG
+            ).show()
+            try {
+                val permIntent = Intent(
+                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:$packageName")
+                )
+                unknownSourcesPermissionLauncher.launch(permIntent)
+            } catch (_: Exception) {
+                pendingInstallApkUrl = null
+                openExternalUri(Uri.parse(url))
+            }
+            return
+        }
+
+        if (!isDownloadingApkUpdate.compareAndSet(false, true)) {
+            Toast.makeText(this, "App update download is already in progress...", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        dispatchUpdateStatusToJs("downloading", "Downloading update package...")
+        Toast.makeText(this, "Downloading app update...", Toast.LENGTH_SHORT).show()
+
+        Thread {
+            var partFile: File? = null
+            var apkFile: File? = null
+            try {
+                val updatesDir = ApkUpdateCleaner.getUpdatesDir(applicationContext)
+                updatesDir.listFiles()?.forEach { old -> runCatching { old.deleteRecursively() } }
+
+                partFile = File(updatesDir, "g4s-update.apk.part")
+                apkFile = File(updatesDir, "g4s-update.apk")
+
+                var currentUrl = url
+                var conn: HttpURLConnection? = null
+                var hops = 0
+                while (hops < 6) {
+                    conn?.disconnect()
+                    val nextConn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
+                        instanceFollowRedirects = false
+                        connectTimeout = 15_000
+                        readTimeout = 60_000
+                        setRequestProperty("User-Agent", "G4SCumillaApp/${BuildConfig.VERSION_NAME}")
+                    }
+                    val code = nextConn.responseCode
+                    if (code in 300..399) {
+                        val location = nextConn.getHeaderField("Location")
+                        nextConn.disconnect()
+                        if (location.isNullOrBlank()) {
+                            throw IllegalStateException("Empty redirect during APK download")
+                        }
+                        currentUrl = URL(URL(currentUrl), location).toString()
+                        hops += 1
+                        continue
+                    }
+                    conn = nextConn
+                    break
+                }
+
+                val activeConn = conn ?: throw IllegalStateException("Too many redirects")
+                try {
+                    if (activeConn.responseCode !in 200..299) {
+                        throw IllegalStateException("HTTP ${activeConn.responseCode}")
+                    }
+                    activeConn.inputStream.use { input ->
+                        FileOutputStream(partFile).use { output ->
+                            val buffer = ByteArray(16 * 1024)
+                            while (true) {
+                                val read = input.read(buffer)
+                                if (read <= 0) break
+                                output.write(buffer, 0, read)
+                            }
+                            output.flush()
+                        }
+                    }
+                } finally {
+                    activeConn.disconnect()
+                }
+
+                if (!partFile.exists() || partFile.length() < 100_000L) {
+                    throw IllegalStateException("Downloaded APK file invalid")
+                }
+                if (apkFile.exists()) apkFile.delete()
+                if (!partFile.renameTo(apkFile)) {
+                    partFile.copyTo(apkFile, overwrite = true)
+                    partFile.delete()
+                }
+
+                getSharedPreferences(ApkUpdateCleaner.PREFS_NAME, Context.MODE_PRIVATE)
+                    .edit()
+                    .putString(ApkUpdateCleaner.KEY_PENDING_APK_PATH, apkFile.absolutePath)
+                    .putInt(ApkUpdateCleaner.KEY_DOWNLOADED_FOR_VERSION_CODE, BuildConfig.VERSION_CODE)
+                    .putLong(ApkUpdateCleaner.KEY_DOWNLOADED_AT_MS, System.currentTimeMillis())
+                    .commit()
+
+                val finalApk = apkFile
+                runOnUiThread {
+                    isDownloadingApkUpdate.set(false)
+                    dispatchUpdateStatusToJs("installing", "Opening installer...")
+                    try {
+                        val apkUri = FileProvider.getUriForFile(
+                            this,
+                            "${packageName}.fileprovider",
+                            finalApk
+                        )
+                        val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                            setDataAndType(apkUri, "application/vnd.android.package-archive")
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        startActivity(installIntent)
+                    } catch (_: Exception) {
+                        ApkUpdateCleaner.cleanupDownloadedApks(applicationContext)
+                        dispatchUpdateStatusToJs("error", "Could not start installer. Opening browser...")
+                        openExternalUri(Uri.parse(url))
+                    }
+                }
+            } catch (_: Exception) {
+                runCatching { partFile?.delete() }
+                runCatching { apkFile?.delete() }
+                runOnUiThread {
+                    isDownloadingApkUpdate.set(false)
+                    dispatchUpdateStatusToJs("error", "Download failed. Opening browser...")
+                    Toast.makeText(this, "Opening download in browser...", Toast.LENGTH_SHORT).show()
+                    openExternalUri(Uri.parse(url))
+                }
+            }
+        }.start()
     }
 
     private fun openExternalUri(uri: Uri) {

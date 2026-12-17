@@ -1,3 +1,5 @@
+import groovy.json.JsonSlurper
+
 plugins {
     id 'com.android.application'
     id 'org.jetbrains.kotlin.android'
@@ -5,6 +7,11 @@ plugins {
 
 def portalUrlProp = project.findProperty('PORTAL_URL') ?: 'https://pf.nothingistruehereinourselves.workers.dev'
 def safePortalUrl = portalUrlProp.toString().replace('"', '')
+def fbConfigFile = file('../../firebase-applet-config.json')
+def fbConfig = fbConfigFile.exists() ? new JsonSlurper().parse(fbConfigFile) : [:]
+def safeFbProjectId = (fbConfig.projectId ?: 'second-karma-rc43l').toString().replace('"', '')
+def safeFbDbId = (fbConfig.firestoreDatabaseId ?: 'ai-studio-g4sprovidentfund-c78fda62-b32a-414a-9a7f-f4e839f3ee2f').toString().replace('"', '')
+def safeFbApiKey = (fbConfig.apiKey ?: '').toString().replace('"', '')
 def baseVersionCode = 7
 def baseVersionName = "1.0.6"
 def appVersionCodeProp = project.findProperty('APP_VERSION_CODE')
@@ -24,6 +31,9 @@ android {
         versionName resolvedVersionName
 
         buildConfigField "String", "PORTAL_URL", "\"${safePortalUrl}\""
+        buildConfigField "String", "FIREBASE_PROJECT_ID", "\"${safeFbProjectId}\""
+        buildConfigField "String", "FIREBASE_DB_ID", "\"${safeFbDbId}\""
+        buildConfigField "String", "FIREBASE_API_KEY", "\"${safeFbApiKey}\""
     }
 
     signingConfigs {

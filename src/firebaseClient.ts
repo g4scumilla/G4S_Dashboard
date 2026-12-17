@@ -16,7 +16,8 @@ import {
   query,
   where,
   orderBy,
-  limit
+  limit,
+  onSnapshot
 } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
 
@@ -535,4 +536,143 @@ export async function deleteMasterlogFromFirestore(logId: string): Promise<boole
     return false;
   }
 }
+
+export type AppNotificationCategory = 'apk_update' | 'important' | 'general';
+export type AppNotificationActionType = 'none' | 'apk_update' | 'route';
+
+export interface AppNotificationData {
+  id: string;
+  title: string;
+  message: string;
+  category: AppNotificationCategory;
+  actionType: AppNotificationActionType;
+  actionTarget?: string;
+  createdBy: string;
+  createdAt: string;
+  createdAtMs: number;
+}
+
+const VALID_NOTIF_CATEGORIES = new Set<string>(['apk_update', 'important', 'general']);
+const VALID_NOTIF_ACTION_TYPES = new Set<string>(['none', 'apk_update', 'route']);
+
+function clipNotifStr(val: unknown, maxLen: number): string {
+  return String(val ?? '').replace(/\s+/g, ' ').trim().slice(0, maxLen);
+}
+
+function sanitizeAppNotificationPayload(input: Partial<AppNotificationData>): AppNotificationData {
+  const now = new Date();
+  const rawMs = Number(input.createdAtMs);
+  const createdAtMs =
+    Number.isFinite(rawMs) && rawMs >= 1700000000000 && rawMs <= 4102444800000
+      ? Math.floor(rawMs)
+      : now.getTime();
+  const tsDate = new Date(createdAtMs);
+  const createdAt = clipNotifStr(input.createdAt || tsDate.toISOString(), 40) || now.toISOString();
+
+  const rawId = String(input.id || `notif_${createdAtMs}_${Math.random().toString(36).slice(2, 8)}`)
+    .replace(/[^a-zA-Z0-9_-]/g, '_')
+    .slice(0, 128);
+  const id = rawId.length >= 3 ? rawId : `nt_${rawId}_${createdAtMs}`.slice(0, 128);
+
+  const category = (VALID_NOTIF_CATEGORIES.has(String(input.category || ''))
+    ? input.category
+    : 'general') as AppNotificationCategory;
+  const actionType = (VALID_NOTIF_ACTION_TYPES.has(String(input.actionType || ''))
+    ? input.actionType
+    : 'none') as AppNotificationActionType;
+
+  const payload: AppNotificationData = {
+    id,
+    title: clipNotifStr(input.title, 120) || 'G4S Cumilla Update',
+    message: clipNotifStr(input.message, 600) || 'New update notification.',
+    category,
+    actionType,
+    createdBy: clipNotifStr(input.createdBy, 140) || 'System Administrator',
+    createdAt: createdAt.length >= 10 ? createdAt : now.toISOString(),
+    createdAtMs
+  };
+
+  if (actionType === 'route') {
+    const target = clipNotifStr(input.actionTarget, 200);
+    if (target) payload.actionTarget = target;
+  } else if (actionType === 'apk_update') {
+    const target = clipNotifStr(input.actionTarget, 200);
+    if (target) payload.actionTarget = target;
+  }
+
+  return payload;
+}
+
+export async function publishAppNotificationToFirestore(
+  input: Partial<AppNotificationData>
+): Promise<AppNotificationData> {
+  const payload = sanitizeAppNotificationPayload(input);
+  try {
+    await setDoc(doc(db, 'app_notifications', payload.id), payload);
+    return payload;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, `app_notifications/${payload.id}`);
+  }
+}
+
+export async function listAppNotificationsFromFirestore(maxResults = 20): Promise<AppNotificationData[]> {
+  try {
+    const safeLimit = Math.min(Math.max(Number(maxResults) || 20, 1), 50);
+    const q = query(
+      collection(db, 'app_notifications'),
+      where('createdAtMs', '>=', 1700000000000),
+      orderBy('createdAtMs', 'desc'),
+      limit(safeLimit)
+    );
+    const snap = await getDocs(q);
+    const items: AppNotificationData[] = [];
+    snap.forEach((docSnap) => {
+      const data = docSnap.data() as AppNotificationData;
+      if (data && data.id) items.push(data);
+    });
+    return items;
+  } catch (err) {
+    console.warn('Failed to list app notifications from Firestore:', err);
+    return [];
+  }
+}
+
+export async function deleteAppNotificationFromFirestore(notifId: string): Promise<boolean> {
+  const cleanId = String(notifId || '').trim().replace(/[^a-zA-Z0-9_-]/g, '_');
+  if (!cleanId) return false;
+  try {
+    await deleteDoc(doc(db, 'app_notifications', cleanId));
+    return true;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, `app_notifications/${cleanId}`);
+  }
+}
+
+export function subscribeToLatestAppNotifications(
+  onItems: (items: AppNotificationData[]) => void,
+  onError?: (err: unknown) => void
+): () => void {
+  const q = query(
+    collection(db, 'app_notifications'),
+    where('createdAtMs', '>=', 1700000000000),
+    orderBy('createdAtMs', 'desc'),
+    limit(5)
+  );
+  return onSnapshot(
+    q,
+    (snap) => {
+      const items: AppNotificationData[] = [];
+      snap.forEach((docSnap) => {
+        const data = docSnap.data() as AppNotificationData;
+        if (data && data.id) items.push(data);
+      });
+      onItems(items);
+    },
+    (err) => {
+      console.warn('App notification listener error:', err);
+      if (onError) onError(err);
+    }
+  );
+}
+
 

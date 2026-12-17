@@ -11,7 +11,10 @@ import {
   listUsersFromFirestore,
   deleteUserFromFirestore,
   saveUserEmailSettingsToFirestore,
-  getUserEmailSettingsFromFirestore
+  getUserEmailSettingsFromFirestore,
+  publishAppNotificationToFirestore,
+  listAppNotificationsFromFirestore,
+  deleteAppNotificationFromFirestore
 } from './src/firebaseClient.ts';
 import {
   savePersistentSession,
@@ -44,7 +47,7 @@ const ataState = {
   lastPullSource: 'local', // 'sheet' | 'local'
   lastPullAt: null,
   liveTickerId: null,
-  settingsTab: null, // null (menu list) | 'reports' | 'users' | 'email' | 'profile'
+  settingsTab: null, // null (menu list) | 'reports' | 'users' | 'email' | 'notifications' | 'profile'
   reportFormat: 'pdf', // 'pdf' | 'doc' | 'csv'
   authMode: 'signin', // 'signin' | 'register'
   activeUser: null, // { usernameKey, username, displayName }
@@ -53,6 +56,9 @@ const ataState = {
   userSearch: '',
   editingUserId: '',
   confirmDeleteUserId: '',
+  notificationsHistory: [],
+  notificationsLoading: false,
+  confirmDeleteNotifId: '',
   pendingMailPayload: null,
   emailDraft: {
     to: [],
@@ -1145,6 +1151,7 @@ function switchSettingsTab(tabName) {
     tabName === 'reports' ||
     tabName === 'users' ||
     tabName === 'email' ||
+    tabName === 'notifications' ||
     tabName === 'profile'
       ? tabName
       : null;
@@ -1154,6 +1161,7 @@ function switchSettingsTab(tabName) {
     reports: t('ata.settings.tabReports') || 'Reports',
     users: 'Users',
     email: t('ata.settings.tabEmail') || 'Set Email',
+    notifications: 'Push Notification',
     profile: 'Profile'
   };
 
@@ -1182,6 +1190,7 @@ function switchSettingsTab(tabName) {
     ['reports', ataEls.tabReports, ataEls.panelReports],
     ['users', ataEls.tabUsers, ataEls.panelUsers],
     ['email', ataEls.tabEmail, ataEls.panelEmail],
+    ['notifications', ataEls.tabNotifications, ataEls.panelNotifications],
     ['profile', ataEls.tabProfile, ataEls.panelProfile]
   ];
 
@@ -1204,12 +1213,19 @@ function switchSettingsTab(tabName) {
     ataState.confirmDeleteUserId = '';
     resetUserManageForm();
   }
+  if (validTab !== 'notifications') {
+    ataState.confirmDeleteNotifId = '';
+  }
 
   hideAtaBanner();
   if (validTab === 'email') {
     renderSetEmailSection();
   } else if (validTab === 'users') {
     loadAndRenderUsersDirectory();
+  } else if (validTab === 'notifications') {
+    syncNotifTargetVisibility();
+    updateNotifCharCount();
+    loadAndRenderNotificationsHistory();
   } else if (validTab === 'profile') {
     populateAdminProfileForm();
   }
@@ -1776,6 +1792,264 @@ async function handleAdminProfileSubmit(event) {
     }
   } finally {
     if (ataEls.apSaveBtn) ataEls.apSaveBtn.disabled = false;
+  }
+}
+
+/* ---------- Admin Push Notifications ---------- */
+
+function syncNotifTargetVisibility() {
+  if (!ataEls.notifActionType || !ataEls.notifTargetWrap) return;
+  const isRoute = ataEls.notifActionType.value === 'route';
+  ataEls.notifTargetWrap.classList.toggle('hidden', !isRoute);
+}
+
+function updateNotifCharCount() {
+  if (!ataEls.notifCharCount || !ataEls.notifMessage) return;
+  const len = String(ataEls.notifMessage.value || '').length;
+  ataEls.notifCharCount.textContent = `(${len} / 600)`;
+}
+
+function applyNotificationTemplate(kind) {
+  hideAtaBanner();
+  if (kind === 'apk_update') {
+    if (ataEls.notifTitle) ataEls.notifTitle.value = 'New App Update Available';
+    if (ataEls.notifCategory) ataEls.notifCategory.value = 'apk_update';
+    if (ataEls.notifActionType) ataEls.notifActionType.value = 'apk_update';
+    if (ataEls.notifMessage) {
+      ataEls.notifMessage.value =
+        'A new update of G4S Cumilla Portal app is available. Tap to download and install the latest version.';
+    }
+  } else {
+    if (ataEls.notifTitle) ataEls.notifTitle.value = 'G4S Cumilla Branch Notice';
+    if (ataEls.notifCategory) ataEls.notifCategory.value = 'important';
+    if (ataEls.notifActionType) ataEls.notifActionType.value = 'none';
+    if (ataEls.notifMessage) ataEls.notifMessage.value = '';
+  }
+  syncNotifTargetVisibility();
+  updateNotifCharCount();
+  if (kind === 'apk_update' && ataEls.notifTitle) {
+    ataEls.notifTitle.focus();
+  } else if (ataEls.notifMessage) {
+    ataEls.notifMessage.focus();
+  }
+}
+
+function formatNotifTimestamp(item) {
+  const ms = Number(item?.createdAtMs) || Date.parse(item?.createdAt || '') || 0;
+  if (!ms) return '';
+  return new Date(ms).toLocaleString('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true
+  });
+}
+
+function formatNotifActionLabel(item) {
+  if (item?.actionType === 'apk_update') return 'Tap Action: Download & Install APK';
+  if (item?.actionType === 'route') return `Tap Action: Open ${item.actionTarget || 'Portal'}`;
+  return 'Tap Action: Open App';
+}
+
+async function loadAndRenderNotificationsHistory() {
+  ataState.notificationsLoading = true;
+  renderNotificationsHistoryList();
+  try {
+    const items = await listAppNotificationsFromFirestore(20);
+    ataState.notificationsHistory = Array.isArray(items) ? items : [];
+  } catch (_) {
+    // Keep existing list on error
+  } finally {
+    ataState.notificationsLoading = false;
+    renderNotificationsHistoryList();
+  }
+}
+
+function renderNotificationsHistoryList() {
+  if (!ataEls.notifList) return;
+  ataEls.notifList.replaceChildren();
+
+  if (ataEls.notifCountBadge) {
+    ataEls.notifCountBadge.textContent = String((ataState.notificationsHistory || []).length);
+  }
+
+  if (ataState.notificationsLoading && ataState.notificationsHistory.length === 0) {
+    const loading = document.createElement('div');
+    loading.className = 'ata-um-empty';
+    loading.textContent = 'Loading recent notifications...';
+    ataEls.notifList.appendChild(loading);
+    return;
+  }
+
+  if (ataState.notificationsHistory.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'ata-um-empty';
+    empty.textContent = 'No notifications pushed yet. Fill out the form above to send an update notification.';
+    ataEls.notifList.appendChild(empty);
+    return;
+  }
+
+  const catLabels = {
+    apk_update: 'APK Update',
+    important: 'Important',
+    general: 'Notice'
+  };
+
+  ataState.notificationsHistory.forEach((item) => {
+    const row = document.createElement('div');
+    row.className = 'ata-um-item';
+
+    const main = document.createElement('div');
+    main.className = 'ata-um-item-main';
+
+    const top = document.createElement('div');
+    top.className = 'ata-um-item-top';
+
+    const titleEl = document.createElement('strong');
+    titleEl.className = 'ata-um-item-name';
+    titleEl.textContent = item.title || 'Notification';
+
+    const badge = document.createElement('span');
+    badge.className = `ata-notif-cat-badge is-${item.category || 'general'}`;
+    badge.textContent = catLabels[item.category] || 'Notice';
+
+    top.append(titleEl, badge);
+
+    const msgEl = document.createElement('p');
+    msgEl.className = 'ata-notif-item-msg';
+    msgEl.textContent = item.message || '';
+
+    const meta = document.createElement('div');
+    meta.className = 'ata-um-item-meta';
+    meta.textContent = [
+      formatNotifTimestamp(item),
+      formatNotifActionLabel(item),
+      item.createdBy ? `By ${item.createdBy}` : ''
+    ]
+      .filter(Boolean)
+      .join(' · ');
+
+    main.append(top, msgEl, meta);
+
+    const actions = document.createElement('div');
+    actions.className = 'ata-um-item-actions';
+
+    if (ataState.confirmDeleteNotifId === item.id) {
+      const confirmBtn = document.createElement('button');
+      confirmBtn.type = 'button';
+      confirmBtn.className = 'btn btn-danger btn-compact ata-touch-btn';
+      confirmBtn.textContent = 'Confirm Remove';
+      confirmBtn.addEventListener('click', () => handleDeleteNotification(item));
+
+      const cancelBtn = document.createElement('button');
+      cancelBtn.type = 'button';
+      cancelBtn.className = 'btn btn-secondary btn-compact ata-touch-btn';
+      cancelBtn.textContent = 'Cancel';
+      cancelBtn.addEventListener('click', () => {
+        ataState.confirmDeleteNotifId = '';
+        renderNotificationsHistoryList();
+      });
+      actions.append(confirmBtn, cancelBtn);
+    } else {
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'btn btn-secondary btn-compact ata-touch-btn';
+      delBtn.textContent = 'Remove';
+      delBtn.addEventListener('click', () => {
+        ataState.confirmDeleteNotifId = item.id;
+        renderNotificationsHistoryList();
+      });
+      actions.appendChild(delBtn);
+    }
+
+    row.append(main, actions);
+    ataEls.notifList.appendChild(row);
+  });
+}
+
+async function handlePushNotificationSubmit(event) {
+  event.preventDefault();
+  hideAtaBanner();
+  if (!isAttendanceAdminLoggedIn()) return;
+
+  const title = String(ataEls.notifTitle?.value || '').trim();
+  const message = String(ataEls.notifMessage?.value || '').trim();
+  const category = String(ataEls.notifCategory?.value || 'apk_update').trim();
+  const actionType = String(ataEls.notifActionType?.value || 'none').trim();
+  const actionTarget = actionType === 'route' ? String(ataEls.notifActionTarget?.value || '#tools-attendance').trim() : '';
+
+  if (title.length < 2) {
+    showAtaBanner('Please enter a notification title (at least 2 characters).', true);
+    if (ataEls.notifTitle) ataEls.notifTitle.focus();
+    return;
+  }
+  if (message.length < 3) {
+    showAtaBanner('Please enter a notification message (at least 3 characters).', true);
+    if (ataEls.notifMessage) ataEls.notifMessage.focus();
+    return;
+  }
+
+  const actorName = `${ataState.activeUser?.displayName || ataState.activeUser?.username || 'System Administrator'}`;
+
+  if (ataEls.notifSendBtn) ataEls.notifSendBtn.disabled = true;
+  if (ataEls.notifSendLbl) ataEls.notifSendLbl.textContent = 'Sending...';
+  try {
+    const published = await publishAppNotificationToFirestore({
+      title,
+      message,
+      category,
+      actionType,
+      ...(actionTarget ? { actionTarget } : {}),
+      createdBy: actorName
+    });
+
+    if (ataEls.notifTitle) ataEls.notifTitle.value = '';
+    if (ataEls.notifMessage) ataEls.notifMessage.value = '';
+    updateNotifCharCount();
+
+    window.g4sRecordMasterlog?.({
+      category: 'attendance_admin',
+      module: 'Push Notifications',
+      action: 'Push App Notification',
+      status: 'success',
+      actor: `${ataState.activeUser?.displayName || ''} (${ataState.activeUser?.username || 'admin'})`,
+      actorRole: 'admin',
+      target: published.title,
+      details: `${published.title} — ${published.message} (Type: ${published.category}, Action: ${published.actionType})`
+    });
+
+    await loadAndRenderNotificationsHistory();
+    showAtaBanner('Notification pushed! Logged-in Android app and web users will receive it.', false, {
+      toast: true,
+      autoDismissMs: 4000
+    });
+  } catch (err) {
+    const rawMsg = err && err.message ? err.message : 'Failed to push notification.';
+    const friendly = /permission/i.test(rawMsg)
+      ? 'Firebase blocked writing to app_notifications. Please update Firestore Rules in Firebase Console.'
+      : 'Could not push notification. Please check your connection and try again.';
+    showAtaBanner(friendly, true);
+  } finally {
+    if (ataEls.notifSendBtn) ataEls.notifSendBtn.disabled = false;
+    if (ataEls.notifSendLbl) ataEls.notifSendLbl.textContent = 'Push Notification Now';
+  }
+}
+
+async function handleDeleteNotification(item) {
+  hideAtaBanner();
+  if (!item || !item.id) return;
+  try {
+    await deleteAppNotificationFromFirestore(item.id);
+    ataState.confirmDeleteNotifId = '';
+    await loadAndRenderNotificationsHistory();
+    showAtaBanner('Removed notification from history.', false, {
+      toast: true,
+      autoDismissMs: 2800
+    });
+  } catch (_) {
+    showAtaBanner('Could not delete notification right now.', true);
   }
 }
 
@@ -3880,11 +4154,31 @@ export function initAttendanceAdminModule(portalRef) {
   ataEls.tabReports = $('ata-tab-reports');
   ataEls.tabUsers = $('ata-tab-users');
   ataEls.tabEmail = $('ata-tab-email');
+  ataEls.tabNotifications = $('ata-tab-notifications');
   ataEls.tabProfile = $('ata-tab-profile');
   ataEls.panelReports = $('ata-panel-reports');
   ataEls.panelUsers = $('ata-panel-users');
   ataEls.panelEmail = $('ata-panel-email');
+  ataEls.panelNotifications = $('ata-panel-notifications');
   ataEls.panelProfile = $('ata-panel-profile');
+
+  // Admin Push Notification elements
+  ataEls.notifCountBadge = $('ata-notif-count-badge');
+  ataEls.notifTplUpdateBtn = $('ata-notif-tpl-update-btn');
+  ataEls.notifTplGeneralBtn = $('ata-notif-tpl-general-btn');
+  ataEls.notifForm = $('ata-notif-form');
+  ataEls.notifTitle = $('ata-notif-title');
+  ataEls.notifCategory = $('ata-notif-category');
+  ataEls.notifActionType = $('ata-notif-action-type');
+  ataEls.notifTargetWrap = $('ata-notif-target-wrap');
+  ataEls.notifActionTarget = $('ata-notif-action-target');
+  ataEls.notifMessage = $('ata-notif-message');
+  ataEls.notifCharCount = $('ata-notif-char-count');
+  ataEls.notifSendBtn = $('ata-notif-send-btn');
+  ataEls.notifSendLbl = $('ata-notif-send-lbl');
+  ataEls.notifResetBtn = $('ata-notif-reset-btn');
+  ataEls.notifRefreshBtn = $('ata-notif-refresh-btn');
+  ataEls.notifList = $('ata-notif-list');
 
   // Admin User Management elements
   ataEls.umCountBadge = $('ata-um-count-badge');
@@ -4021,6 +4315,9 @@ export function initAttendanceAdminModule(portalRef) {
   if (ataEls.tabEmail) {
     ataEls.tabEmail.addEventListener('click', () => switchSettingsTab('email'));
   }
+  if (ataEls.tabNotifications) {
+    ataEls.tabNotifications.addEventListener('click', () => switchSettingsTab('notifications'));
+  }
   if (ataEls.tabProfile) {
     ataEls.tabProfile.addEventListener('click', () => switchSettingsTab('profile'));
   }
@@ -4133,6 +4430,37 @@ export function initAttendanceAdminModule(portalRef) {
   }
   if (ataEls.apForm) {
     ataEls.apForm.addEventListener('submit', handleAdminProfileSubmit);
+  }
+
+  // Admin Push Notification panel events
+  if (ataEls.notifTplUpdateBtn) {
+    ataEls.notifTplUpdateBtn.addEventListener('click', () => applyNotificationTemplate('apk_update'));
+  }
+  if (ataEls.notifTplGeneralBtn) {
+    ataEls.notifTplGeneralBtn.addEventListener('click', () => applyNotificationTemplate('general'));
+  }
+  if (ataEls.notifActionType) {
+    ataEls.notifActionType.addEventListener('change', syncNotifTargetVisibility);
+  }
+  if (ataEls.notifMessage) {
+    ataEls.notifMessage.addEventListener('input', updateNotifCharCount);
+  }
+  if (ataEls.notifForm) {
+    ataEls.notifForm.addEventListener('submit', handlePushNotificationSubmit);
+  }
+  if (ataEls.notifResetBtn) {
+    ataEls.notifResetBtn.addEventListener('click', () => {
+      hideAtaBanner();
+      if (ataEls.notifTitle) ataEls.notifTitle.value = '';
+      if (ataEls.notifMessage) ataEls.notifMessage.value = '';
+      if (ataEls.notifCategory) ataEls.notifCategory.value = 'apk_update';
+      if (ataEls.notifActionType) ataEls.notifActionType.value = 'apk_update';
+      syncNotifTargetVisibility();
+      updateNotifCharCount();
+    });
+  }
+  if (ataEls.notifRefreshBtn) {
+    ataEls.notifRefreshBtn.addEventListener('click', () => loadAndRenderNotificationsHistory());
   }
 
   // Account & Auth Modal events

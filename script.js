@@ -27,7 +27,8 @@ import {
 } from './attendanceAdmin.js';
 import {
   seedAdminUserInFirestore,
-  testConnection
+  testConnection,
+  subscribeToLatestAppNotifications
 } from './src/firebaseClient.ts';
 import {
   initTrainingModule,
@@ -203,6 +204,13 @@ const els = {
   appUpdateBannerSub: document.getElementById('app-update-banner-sub'),
   appUpdateBannerBtn: document.getElementById('app-update-banner-btn'),
   appUpdateDismissBtn: document.getElementById('app-update-dismiss-btn'),
+  portalPushBanner: document.getElementById('portal-push-banner'),
+  portalPushBadge: document.getElementById('portal-push-badge'),
+  portalPushTitle: document.getElementById('portal-push-title'),
+  portalPushMessage: document.getElementById('portal-push-message'),
+  portalPushActionBtn: document.getElementById('portal-push-action-btn'),
+  portalPushDismissBtn: document.getElementById('portal-push-dismiss-btn'),
+  toolsAppDownloadSection: document.getElementById('tools-app-download-section'),
   toolsDownloadAppLink: document.getElementById('tools-download-app-link'),
   toolsAppCardAvatar: document.getElementById('tools-app-card-avatar'),
   toolsAppAvatarBadge: document.getElementById('tools-app-avatar-badge'),
@@ -298,8 +306,11 @@ function init() {
   });
   const handleAuthLifecycleUpdate = () => {
     syncToolsRoute();
+    syncAppNotificationSubscription();
   };
   syncToolsRoute();
+  initPushNotificationsModule();
+  syncAppNotificationSubscription();
   window.addEventListener('g4s:admin-auth-changed', handleAuthLifecycleUpdate);
   window.addEventListener('g4s:admin-session-restored', handleAuthLifecycleUpdate);
   window.addEventListener('g4s:officer-auth-changed', handleAuthLifecycleUpdate);
@@ -307,6 +318,7 @@ function init() {
   window.addEventListener('storage', (e) => {
     if (e.key === 'g4s_att_active_user_v1' || e.key === 'g4s_ata_active_user_v1') {
       syncToolsRoute();
+      syncAppNotificationSubscription();
     }
   });
   const pfFormDownloadLink = document.getElementById('pf-form-download-link');
@@ -4033,6 +4045,14 @@ function detectAndroidAppContext() {
   };
 }
 
+function detectAndroidDevice() {
+  if (appEnvState.isApp || detectAndroidAppContext().isApp) {
+    return true;
+  }
+  const ua = String(navigator.userAgent || '');
+  return /android/i.test(ua) && !/windows|macintosh|cros|iphone|ipad|ipod/i.test(ua);
+}
+
 function openExternalAppUrl(url) {
   const targetUrl = String(url || DEFAULT_APK_DOWNLOAD_URL).trim();
   try {
@@ -4290,23 +4310,66 @@ async function checkForAppUpdate(options) {
   }
 }
 
+function triggerApkUpdateDownload(url) {
+  const targetUrl = String(url || DEFAULT_APK_DOWNLOAD_URL).trim();
+  try {
+    if (
+      window.AndroidAppBridge &&
+      typeof window.AndroidAppBridge.installApkUpdate === 'function'
+    ) {
+      window.AndroidAppBridge.installApkUpdate(targetUrl);
+      return;
+    }
+  } catch (_) {
+    // Fall back to external browser download for older APK versions
+  }
+  openExternalAppUrl(targetUrl);
+}
+
 function initAndroidAppEnvironment() {
   const ctx = detectAndroidAppContext();
   appEnvState.isApp = ctx.isApp;
   appEnvState.versionName = ctx.versionName;
   appEnvState.versionCode = ctx.versionCode;
+  const isAndroid = ctx.isApp || detectAndroidDevice();
   document.body.dataset.runtime = ctx.isApp ? 'android-app' : 'web';
+  document.body.dataset.platform = isAndroid ? 'android' : 'other';
+
+  if (els.toolsAppDownloadSection) {
+    els.toolsAppDownloadSection.classList.toggle('hidden', !isAndroid);
+  }
+  if (els.infoDownloadAppBtn) {
+    els.infoDownloadAppBtn.classList.toggle('hidden', !isAndroid);
+  }
 
   if (!ctx.isApp) {
     hideElement(els.appUpdateBanner);
     return;
   }
 
+  window.__onAndroidUpdateStatus = (payload) => {
+    const status = String(payload?.status || '');
+    const msg = String(payload?.message || '');
+    if (els.appUpdateBannerBtn) {
+      const span = els.appUpdateBannerBtn.querySelector('span');
+      if (status === 'downloading') {
+        els.appUpdateBannerBtn.classList.add('is-disabled');
+        if (span) span.textContent = 'Downloading...';
+      } else {
+        els.appUpdateBannerBtn.classList.remove('is-disabled');
+        if (span) span.textContent = t('update.btn');
+      }
+    }
+    if (status === 'error' && msg && els.appUpdateBannerSub) {
+      els.appUpdateBannerSub.textContent = msg;
+    }
+  };
+
   const handleUpdateActionClick = (event) => {
     if (!appEnvState.isApp) return;
     if (appEnvState.updateAvailable) {
       event.preventDefault();
-      openExternalAppUrl(appEnvState.apkUrl || DEFAULT_APK_DOWNLOAD_URL);
+      triggerApkUpdateDownload(appEnvState.apkUrl || DEFAULT_APK_DOWNLOAD_URL);
       return;
     }
     event.preventDefault();
@@ -4323,7 +4386,7 @@ function initAndroidAppEnvironment() {
     els.appUpdateBannerBtn.addEventListener('click', (event) => {
       if (!appEnvState.isApp) return;
       event.preventDefault();
-      openExternalAppUrl(appEnvState.apkUrl || DEFAULT_APK_DOWNLOAD_URL);
+      triggerApkUpdateDownload(appEnvState.apkUrl || DEFAULT_APK_DOWNLOAD_URL);
     });
   }
   if (els.appUpdateDismissBtn) {
@@ -4346,4 +4409,252 @@ function initAndroidAppEnvironment() {
   checkForAppUpdate({ manual: false });
 }
 
+const STORAGE_NOTIF_LAST_SEEN_KEY = 'g4s_notif_last_seen_ms_v1';
+const STORAGE_NOTIF_DISMISSED_ID_KEY = 'g4s_notif_dismissed_id_v1';
+let notifUnsubscribe = null;
+let currentPushNotif = null;
+let pendingNotificationTapPayload = null;
+let androidNotifPermAsked = false;
+
+function readNotifLastSeenMs() {
+  try {
+    return Number(localStorage.getItem(STORAGE_NOTIF_LAST_SEEN_KEY) || '0') || 0;
+  } catch (_) {
+    return 0;
+  }
+}
+
+function saveNotifLastSeenMs(ms) {
+  const safeMs = Number(ms) || 0;
+  if (safeMs <= 0) return;
+  try {
+    const prev = readNotifLastSeenMs();
+    if (safeMs > prev) {
+      localStorage.setItem(STORAGE_NOTIF_LAST_SEEN_KEY, String(safeMs));
+    }
+  } catch (_) {
+    // Ignore storage errors
+  }
+  try {
+    if (
+      window.AndroidAppBridge &&
+      typeof window.AndroidAppBridge.markNotificationSeen === 'function'
+    ) {
+      window.AndroidAppBridge.markNotificationSeen(safeMs);
+    }
+  } catch (_) {
+    // Ignore bridge errors
+  }
+}
+
+function dismissCurrentPushBanner(notifId) {
+  if (notifId) {
+    try {
+      localStorage.setItem(STORAGE_NOTIF_DISMISSED_ID_KEY, String(notifId));
+    } catch (_) {
+      // Ignore storage errors
+    }
+  }
+  currentPushNotif = null;
+  hideElement(els.portalPushBanner);
+}
+
+function executeNotificationAction(notif) {
+  if (!notif || typeof notif !== 'object') return;
+  const id = String(notif.id || '').trim();
+  const createdMs = Number(notif.createdAtMs) || 0;
+  if (createdMs > 0) saveNotifLastSeenMs(createdMs);
+  if (id) dismissCurrentPushBanner(id);
+
+  const actionType = String(notif.actionType || 'none').trim();
+  const actionTarget = String(notif.actionTarget || '').trim();
+  if (actionType === 'apk_update') {
+    if (!detectAndroidDevice()) return;
+    triggerApkUpdateDownload(appEnvState.apkUrl || DEFAULT_APK_DOWNLOAD_URL);
+  } else if (actionType === 'route' && actionTarget.startsWith('#')) {
+    if (isAnyUserLoggedIn()) {
+      navigateToHash(actionTarget);
+    }
+  }
+}
+
+function renderPushNotificationBanner(notif) {
+  if (!els.portalPushBanner || !notif) return;
+  const isApkUpdateNotif = notif.category === 'apk_update' || notif.actionType === 'apk_update';
+  if (isApkUpdateNotif && !detectAndroidDevice()) {
+    hideElement(els.portalPushBanner);
+    return;
+  }
+  currentPushNotif = notif;
+
+  els.portalPushBanner.classList.remove('is-apk-update', 'is-important');
+  if (notif.category === 'apk_update') {
+    els.portalPushBanner.classList.add('is-apk-update');
+  } else if (notif.category === 'important') {
+    els.portalPushBanner.classList.add('is-important');
+  }
+
+  if (els.portalPushBadge) {
+    els.portalPushBadge.textContent =
+      notif.category === 'apk_update'
+        ? 'App Update'
+        : notif.category === 'important'
+          ? 'Important'
+          : 'Notice';
+  }
+  if (els.portalPushTitle) {
+    els.portalPushTitle.textContent = notif.title || 'Update Notification';
+  }
+  if (els.portalPushMessage) {
+    els.portalPushMessage.textContent = notif.message || '';
+  }
+  if (els.portalPushActionBtn) {
+    if (notif.actionType === 'apk_update' && detectAndroidDevice()) {
+      els.portalPushActionBtn.textContent = 'Update App';
+      showElement(els.portalPushActionBtn);
+    } else if (notif.actionType === 'route' && notif.actionTarget) {
+      els.portalPushActionBtn.textContent = 'Open';
+      showElement(els.portalPushActionBtn);
+    } else {
+      hideElement(els.portalPushActionBtn);
+    }
+  }
+  showElement(els.portalPushBanner);
+}
+
+function handleIncomingAppNotifications(items) {
+  if (!Array.isArray(items) || items.length === 0) return;
+  if (!isAnyUserLoggedIn()) return;
+
+  const isAndroid = detectAndroidDevice();
+  const visibleItems = isAndroid
+    ? items
+    : items.filter((item) => item && item.category !== 'apk_update' && item.actionType !== 'apk_update');
+
+  if (visibleItems.length === 0) {
+    hideElement(els.portalPushBanner);
+    return;
+  }
+
+  const newest = visibleItems[0];
+  if (!newest || !newest.id) return;
+  const createdMs = Number(newest.createdAtMs) || 0;
+  if (createdMs <= 0) return;
+
+  const lastSeenMs = readNotifLastSeenMs();
+  let dismissedId = '';
+  try {
+    dismissedId = String(localStorage.getItem(STORAGE_NOTIF_DISMISSED_ID_KEY) || '');
+  } catch (_) {
+    dismissedId = '';
+  }
+
+  const ageMs = Date.now() - createdMs;
+  const isUnseen = createdMs > lastSeenMs;
+  const isRecentBaseline = lastSeenMs === 0 ? ageMs <= 7 * 24 * 60 * 60 * 1000 : true;
+
+  if (isUnseen && isRecentBaseline) {
+    saveNotifLastSeenMs(createdMs);
+    if (newest.id !== dismissedId) {
+      renderPushNotificationBanner(newest);
+    }
+    try {
+      if (
+        appEnvState.isApp &&
+        window.AndroidAppBridge &&
+        typeof window.AndroidAppBridge.showAppNotification === 'function'
+      ) {
+        window.AndroidAppBridge.showAppNotification(
+          String(newest.id),
+          String(newest.title || 'G4S Cumilla Update'),
+          String(newest.message || ''),
+          String(newest.category || 'general'),
+          String(newest.actionType || 'none'),
+          String(newest.actionTarget || ''),
+          createdMs
+        );
+      }
+    } catch (_) {
+      // Ignore bridge error
+    }
+  } else {
+    if (lastSeenMs === 0) {
+      saveNotifLastSeenMs(createdMs);
+    }
+    if (newest.id !== dismissedId && ageMs <= 24 * 60 * 60 * 1000) {
+      renderPushNotificationBanner(newest);
+    }
+  }
+}
+
+function syncAppNotificationSubscription() {
+  const loggedIn = isAnyUserLoggedIn();
+  if (!loggedIn) {
+    if (typeof notifUnsubscribe === 'function') {
+      try {
+        notifUnsubscribe();
+      } catch (_) {
+        // Ignore unsubscribe error
+      }
+      notifUnsubscribe = null;
+    }
+    hideElement(els.portalPushBanner);
+    return;
+  }
+
+  if (
+    !androidNotifPermAsked &&
+    appEnvState.isApp &&
+    window.AndroidAppBridge &&
+    typeof window.AndroidAppBridge.requestNotificationPermission === 'function'
+  ) {
+    androidNotifPermAsked = true;
+    try {
+      window.AndroidAppBridge.requestNotificationPermission();
+    } catch (_) {
+      // Ignore permission request error
+    }
+  }
+
+  if (!notifUnsubscribe) {
+    notifUnsubscribe = subscribeToLatestAppNotifications(
+      (items) => handleIncomingAppNotifications(items),
+      () => {
+        // Keep silent if offline; retry automatically via Firestore SDK
+      }
+    );
+  }
+
+  if (pendingNotificationTapPayload) {
+    const queued = pendingNotificationTapPayload;
+    pendingNotificationTapPayload = null;
+    executeNotificationAction(queued);
+  }
+}
+
+function initPushNotificationsModule() {
+  if (els.portalPushActionBtn) {
+    els.portalPushActionBtn.addEventListener('click', () => {
+      if (currentPushNotif) {
+        executeNotificationAction(currentPushNotif);
+      }
+    });
+  }
+  if (els.portalPushDismissBtn) {
+    els.portalPushDismissBtn.addEventListener('click', () => {
+      dismissCurrentPushBanner(currentPushNotif?.id || '');
+    });
+  }
+
+  window.__onAndroidNotificationTapped = (payload) => {
+    if (!payload || typeof payload !== 'object') return;
+    if (!isAnyUserLoggedIn()) {
+      pendingNotificationTapPayload = payload;
+      return;
+    }
+    executeNotificationAction(payload);
+  };
+}
+
 document.addEventListener('DOMContentLoaded', init);
+

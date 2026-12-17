@@ -88,6 +88,23 @@
         }
       },
       "required": ["id", "timestamp", "createdAtMs", "dateKey", "category", "module", "action", "status", "actor", "actorRole"]
+    },
+    "AppNotification": {
+      "title": "App Notification",
+      "description": "Admin-published update notifications and branch alerts delivered to Android APK and portal users",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 120 },
+        "message": { "type": "string", "maxLength": 600 },
+        "category": { "type": "string", "enum": ["apk_update", "important", "general"] },
+        "actionType": { "type": "string", "enum": ["none", "apk_update", "route"] },
+        "actionTarget": { "type": "string", "maxLength": 200 },
+        "createdBy": { "type": "string", "maxLength": 140 },
+        "createdAt": { "type": "string", "format": "date-time", "maxLength": 40 },
+        "createdAtMs": { "type": "integer" }
+      },
+      "required": ["id", "title", "message", "category", "actionType", "createdBy", "createdAt", "createdAtMs"]
     }
   },
   "firestore": {
@@ -102,6 +119,10 @@
     "/masterlogs/{logId}": {
       "schema": "Masterlog",
       "description": "Portal-wide chronological audit log records across all modules"
+    },
+    "/app_notifications/{notifId}": {
+      "schema": "AppNotification",
+      "description": "Admin-pushed Android app and portal update notifications"
     }
   }
 }

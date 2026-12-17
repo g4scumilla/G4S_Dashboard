@@ -97,6 +97,20 @@ service cloud.firestore {
              (!data.keys().hasAny(['meta']) || isValidMasterlogMeta(data.meta));
     }
 
+    function isValidAppNotification(data) {
+      return data.keys().hasAll(['id', 'title', 'message', 'category', 'actionType', 'createdBy', 'createdAt', 'createdAtMs']) &&
+             data.keys().hasOnly(['id', 'title', 'message', 'category', 'actionType', 'actionTarget', 'createdBy', 'createdAt', 'createdAtMs']) &&
+             data.id is string && data.id.size() >= 3 && data.id.size() <= 128 && isValidId(data.id) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.message is string && data.message.size() >= 1 && data.message.size() <= 600 &&
+             data.category is string && data.category in ['apk_update', 'important', 'general'] &&
+             data.actionType is string && data.actionType in ['none', 'apk_update', 'route'] &&
+             isOptString(data, 'actionTarget', 200) &&
+             data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 140 &&
+             data.createdAt is string && data.createdAt.size() >= 10 && data.createdAt.size() <= 40 &&
+             data.createdAtMs is int && data.createdAtMs >= 1700000000000 && data.createdAtMs <= 4102444800000;
+    }
+
     match /users/{userId} {
       allow get: if isValidId(userId);
       allow list: if resource.data.role in ['admin', 'officer'];
@@ -118,6 +132,14 @@ service cloud.firestore {
       allow create: if isValidId(logId) && isValidMasterlog(incoming()) && incoming().id == logId;
       allow update: if false;
       allow delete: if isValidId(logId);
+    }
+
+    match /app_notifications/{notifId} {
+      allow get: if isValidId(notifId);
+      allow list: if resource.data.createdAtMs is int && resource.data.createdAtMs >= 1700000000000;
+      allow create: if isValidId(notifId) && isValidAppNotification(incoming()) && incoming().id == notifId;
+      allow update: if false;
+      allow delete: if isValidId(notifId);
     }
   }
 }
