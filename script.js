@@ -86,6 +86,8 @@ const els = {
 
   topbarSignoutBtn: document.getElementById('topbar-signout-btn'),
   toolsPage: document.getElementById('tools-page'),
+  toolsPageTitle: document.getElementById('tools-page-title'),
+  toolsPageSub: document.getElementById('tools-page-sub'),
   pfPortalShell: document.getElementById('pf-portal-shell'),
   toolsMenuView: document.getElementById('tools-menu-view'),
   toolsPfLink: document.getElementById('tools-pf-link'),
@@ -158,6 +160,7 @@ const els = {
   searchForm: document.getElementById('search-form'),
   clockAutocompleteWrap: document.getElementById('clock-autocomplete-wrap'),
   clockInput: document.getElementById('clock-input'),
+  clockClearBtn: document.getElementById('clock-clear-btn'),
   clockSuggestions: document.getElementById('clock-suggestions'),
   searchBtn: document.getElementById('search-btn'),
   searchBtnLabel: document.getElementById('search-btn-label'),
@@ -202,6 +205,7 @@ const els = {
   resClock: document.getElementById('res-clock'),
   resName: document.getElementById('res-name'),
   anotherBtn: document.getElementById('another-btn'),
+  successToolsBtn: document.getElementById('success-tools-btn'),
   mobileBottomNav: document.getElementById('mobile-bottom-nav'),
   signoutConfirmModal: document.getElementById('signout-confirm-modal'),
   signoutConfirmAccount: document.getElementById('signout-confirm-account'),
@@ -265,6 +269,9 @@ function init() {
   els.confirmSaveBtn.addEventListener('click', handleConfirmSave);
   els.cancelBtn.addEventListener('click', resetToSearch);
   els.anotherBtn.addEventListener('click', resetToSearch);
+  if (els.successToolsBtn) {
+    els.successToolsBtn.addEventListener('click', () => navigateToHash('#tools'));
+  }
   if (els.previewBackHomeBtn) {
     els.previewBackHomeBtn.addEventListener('click', resetToSearch);
   }
@@ -353,12 +360,31 @@ function init() {
   seedAdminUserInFirestore();
 }
 
+function syncClockClearButton() {
+  if (!els.clockClearBtn || !els.clockInput) return;
+  const hasVal = Boolean(els.clockInput.value && els.clockInput.value.trim().length > 0);
+  els.clockClearBtn.classList.toggle('hidden', !hasVal);
+}
+
 function initClockAutocomplete() {
   if (!els.clockInput || !els.clockSuggestions || !els.clockAutocompleteWrap) {
     return;
   }
 
+  syncClockClearButton();
+
+  if (els.clockClearBtn) {
+    els.clockClearBtn.addEventListener('click', () => {
+      els.clockInput.value = '';
+      syncClockClearButton();
+      hideElement(els.lookupError);
+      hideClockSuggestions();
+      els.clockInput.focus();
+    });
+  }
+
   els.clockInput.addEventListener('input', () => {
+    syncClockClearButton();
     hideElement(els.lookupError);
     updateClockSuggestions();
   });
@@ -636,7 +662,10 @@ function updateClockSuggestions() {
     if (state.pfActivatedSet.has(item.clock)) {
       const pfTag = document.createElement('span');
       pfTag.className = 'suggestion-pf-tag';
-      pfTag.textContent = t('lookup.pfTag');
+      pfTag.innerHTML =
+        '<svg class="inline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="m20 6-11 11-5-5"/></svg><span>' +
+        escapeHtmlAttr(t('lookup.pfTag')) +
+        '</span>';
       btn.appendChild(pfTag);
     }
 
@@ -650,6 +679,13 @@ function updateClockSuggestions() {
   showElement(els.clockSuggestions);
   els.clockInput.setAttribute('aria-expanded', 'true');
   positionClockSuggestions();
+}
+
+function escapeHtmlAttr(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
 }
 
 function setActiveSuggestion(index) {
@@ -681,6 +717,7 @@ function hideClockSuggestions() {
 
 function selectSuggestion(clock) {
   els.clockInput.value = clock;
+  syncClockClearButton();
   hideClockSuggestions();
   performLookup(clock);
 }
@@ -3423,6 +3460,9 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
   hideElement(els.toolsAboutView);
   hideElement(els.toolsContactView);
 
+  let menuTitleKey = 'tools.title';
+  let menuSubKey = 'tools.desc';
+
   if (isHomeRoute || hash === '#tools-attendance') {
     showElement(els.toolsAttendanceView);
   } else if (hash === '#tools-profile') {
@@ -3430,6 +3470,8 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
     refreshToolsProfileView();
   } else if (hash === '#tools-download') {
     showElement(els.toolsDownloadView);
+    menuTitleKey = 'tools.form.title';
+    menuSubKey = 'tools.form.sub';
   } else if (hash === '#tools-attendance-admin') {
     showElement(els.toolsAttendanceAdminView);
     refreshAttendanceAdminData();
@@ -3443,18 +3485,39 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
     refreshMasterlogsData({ forceCloud: true });
   } else if (hash === '#tools-id-card') {
     showElement(els.toolsIdCardView);
+    menuTitleKey = 'idcard.title';
+    menuSubKey = 'idcard.sub';
   } else if (hash === '#tools-faq') {
     showElement(els.toolsFaqView);
+    menuTitleKey = 'tools.faq.title';
+    menuSubKey = 'tools.faq.viewSub';
   } else if (hash === '#tools-privacy') {
     showElement(els.toolsPrivacyView);
+    menuTitleKey = 'tools.privacy.title';
+    menuSubKey = 'tools.privacy.viewSub';
   } else if (hash === '#tools-terms') {
     showElement(els.toolsTermsView);
+    menuTitleKey = 'tools.terms.title';
+    menuSubKey = 'tools.terms.viewSub';
   } else if (hash === '#tools-about') {
     showElement(els.toolsAboutView);
+    menuTitleKey = 'tools.about.title';
+    menuSubKey = 'tools.about.viewSub';
   } else if (hash === '#tools-contact') {
     showElement(els.toolsContactView);
+    menuTitleKey = 'tools.contact.title';
+    menuSubKey = 'tools.contact.viewSub';
   } else {
     showElement(els.toolsMenuView);
+  }
+
+  if (els.toolsPageTitle) {
+    els.toolsPageTitle.dataset.i18n = menuTitleKey;
+    els.toolsPageTitle.textContent = t(menuTitleKey);
+  }
+  if (els.toolsPageSub) {
+    els.toolsPageSub.dataset.i18n = menuSubKey;
+    els.toolsPageSub.textContent = t(menuSubKey);
   }
 }
 
@@ -3928,6 +3991,7 @@ function resetToSearch(options = {}) {
   state.alreadySubmitted = false;
 
   els.clockInput.value = '';
+  syncClockClearButton();
   hideClockSuggestions();
   hideElement(els.lookupError);
   hideElement(els.submitError);

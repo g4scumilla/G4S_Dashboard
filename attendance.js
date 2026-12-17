@@ -2909,12 +2909,12 @@ export function initAttendanceModule(portalRef) {
         : 'G4S CUMILLA BRANCH';
     }
     if (attEls.gateTitle) {
-      attEls.gateTitle.textContent = isAdmin ? 'Branch Tools Admin Login' : 'Branch Tools Login';
+      attEls.gateTitle.textContent = isAdmin ? 'Branch Admin Login' : 'Branch Login';
     }
     if (attEls.gateSub) {
       attEls.gateSub.textContent = isAdmin
-        ? 'Sign in with your Admin credentials to manage G4S Cumilla Branch Tools'
-        : 'Sign in with your Clock Number and PIN to continue to G4S Cumilla Branch Tools';
+        ? 'Sign in with your Admin credentials to manage G4S Cumilla Branch'
+        : 'Sign in with your Clock Number and PIN to continue to G4S Cumilla Branch';
     }
     syncEyeToggleState(attEls.gatePinToggle, attEls.gatePin, 'Show PIN', 'Hide PIN', false);
     syncEyeToggleState(

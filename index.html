@@ -176,16 +176,14 @@
 
       <!-- Independent Tools Page View (also hosts Attendance as Homepage) -->
       <section id="tools-page" class="card card-accent-top tools-page" aria-labelledby="tools-page-title">
-        <div class="tools-page-header hidden">
-          <div class="tools-page-title-wrap">
-            <div class="section-icon section-icon-blue" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
-                <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path>
-              </svg>
+        <div class="tools-page-header ata-header hidden">
+          <div class="tools-page-title-wrap ata-header-left">
+            <div class="ata-header-logo" aria-hidden="true">
+              <img src="./assets/aistudio/images__1__44af763e.png" alt="G4S Logo" referrerpolicy="no-referrer" />
             </div>
-            <div>
-              <h1 id="tools-page-title" class="card-title" data-i18n="tools.title">Tools</h1>
-              <p class="card-desc" data-i18n="tools.desc">Choose an option below to get started.</p>
+            <div class="ata-header-copy">
+              <h1 id="tools-page-title" class="ata-header-title" data-i18n="tools.title">Menu</h1>
+              <p id="tools-page-sub" class="ata-header-sub" data-i18n="tools.desc">Choose an option below to get started.</p>
             </div>
           </div>
         </div>
@@ -700,8 +698,8 @@
                   <span id="att-gate-badge-text">G4S CUMILLA BRANCH</span>
                 </div>
                 <div class="ata-gate-copy">
-                  <h3 id="att-gate-title" class="ata-card-title">Branch Tools Login</h3>
-                  <p id="att-gate-sub" class="ata-card-meta">Sign in with your Clock Number and PIN to continue to G4S Cumilla Branch Tools</p>
+                  <h3 id="att-gate-title" class="ata-card-title">Branch Login</h3>
+                  <p id="att-gate-sub" class="ata-card-meta">Sign in with your Clock Number and PIN to continue to G4S Cumilla Branch</p>
                 </div>
 
                 <!-- Active Admin Session Quick Access (shown when Admin is signed in) -->
@@ -1065,7 +1063,7 @@
         </div>
 
         <!-- Attendance Admin Supervision Dashboard View -->
-        <div id="tools-attendance-admin-view" class="tools-subview hidden" aria-label="Attendance Admin Dashboard">
+        <div id="tools-attendance-admin-view" class="tools-subview hidden" aria-label="Admin Dashboard">
           <div class="ata-shell">
             <!-- Header Bar (ata-nonprint) -->
             <header class="ata-header ata-nonprint">
@@ -1074,8 +1072,8 @@
                   <img src="./assets/aistudio/images__1__44af763e.png" alt="G4S Logo" referrerpolicy="no-referrer" />
                 </div>
                 <div class="ata-header-copy">
-                  <h2 class="ata-header-title" data-i18n="ata.dashboardTitle">Attendance Admin Dashboard</h2>
-                  <p class="ata-header-sub" data-i18n="ata.headerSub">Cumilla Branch · Live Duty &amp; Monthly Reports</p>
+                  <h2 class="ata-header-title" data-i18n="ata.dashboardTitle">Admin Dashboard</h2>
+                  <p class="ata-header-sub" data-i18n="ata.headerSub">Admin Summary &amp; Recent Logs</p>
                 </div>
               </div>
               <div class="ata-header-actions"></div>
@@ -1159,72 +1157,167 @@
 
             <!-- Authenticated Admin Content (Hidden Until Logged In) -->
             <div id="ata-admin-authenticated-content" class="ata-auth-content-wrap hidden">
-              <!-- 4-Column Total Summary Overview -->
-              <section class="ata-kpi-strip ata-nonprint" aria-label="Attendance summary">
-                <div class="ata-kpi-cell">
-                  <span class="ata-kpi-lbl" data-i18n="ata.kpi.active">On Duty Now</span>
-                  <strong id="ata-kpi-active" class="ata-kpi-val ata-status-active">0</strong>
-                </div>
-                <div class="ata-kpi-cell">
-                  <span class="ata-kpi-lbl" data-i18n="ata.kpi.total">Shifts Logged</span>
-                  <strong id="ata-kpi-total" class="ata-kpi-val">0</strong>
-                </div>
-                <div class="ata-kpi-cell">
-                  <span class="ata-kpi-lbl" data-i18n="ata.kpi.hours">Total Duty Hours</span>
-                  <strong id="ata-kpi-hours" class="ata-kpi-val">0h 00m</strong>
-                </div>
-                <div class="ata-kpi-cell">
-                  <span class="ata-kpi-lbl" data-i18n="ata.kpi.exceptions">Exceptions</span>
-                  <strong id="ata-kpi-exceptions" class="ata-kpi-val ata-status-warn">0</strong>
-                </div>
-              </section>
-
-              <!-- On-Duty Personnel & Zones Overview -->
+              <!-- 1. Active Duties: How many are Active & Who -->
               <section id="ata-onduty-section" class="ata-card ata-compact-card ata-nonprint" aria-labelledby="ata-onduty-title">
-                <div class="ata-card-head ata-compact-head">
+                <div class="ata-card-head ata-compact-head ata-head-split">
                   <div class="ata-section-title-row ata-compact-title-row">
                     <span class="ata-title-icon ata-title-icon-sm ata-title-icon-live" aria-hidden="true">
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
                     </span>
                     <div class="ata-card-head-copy">
-                      <h3 id="ata-onduty-title" class="ata-card-title" data-i18n="ata.onduty.title">Active Duties</h3>
-                      <p id="ata-onduty-meta" class="ata-card-meta">0 active · Synced automatically</p>
+                      <div class="ata-title-badge-row">
+                        <h3 id="ata-onduty-title" class="ata-card-title" data-i18n="ata.onduty.title">Active Duties</h3>
+                        <span id="ata-onduty-count-pill" class="ata-count-pill">0 Active</span>
+                      </div>
                     </div>
                   </div>
                 </div>
                 <div id="ata-onduty-list" class="ata-onduty-list"></div>
               </section>
 
-              <!-- Recent Attendance Logs Overview -->
+              <!-- 2. Attendance Logs (Expandable, 8 recent + Show More) -->
               <section id="ata-recent-logs-section" class="ata-card ata-compact-card ata-nonprint" aria-labelledby="ata-recent-title">
-                <div class="ata-card-head ata-compact-head">
+                <button
+                  type="button"
+                  id="ata-recent-toggle-btn"
+                  class="ata-card-head ata-compact-head ata-collapsible-head"
+                  aria-expanded="false"
+                  aria-controls="ata-recent-logs-body"
+                >
                   <div class="ata-section-title-row ata-compact-title-row">
-                    <span class="ata-title-icon ata-title-icon-sm" aria-hidden="true">
+                    <span class="ata-title-icon ata-title-icon-sm ata-title-icon-logs" aria-hidden="true">
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/></svg>
                     </span>
                     <div class="ata-card-head-copy">
-                      <h3 id="ata-recent-title" class="ata-card-title" data-i18n="ata.recent.title">Recent Logs</h3>
+                      <div class="ata-title-badge-row">
+                        <h3 id="ata-recent-title" class="ata-card-title" data-i18n="ata.recent.title">Attendance Logs</h3>
+                        <span id="ata-recent-count-pill" class="ata-count-pill ata-count-pill-neutral">0</span>
+                      </div>
                       <p id="ata-recent-meta" class="ata-card-meta"></p>
                     </div>
                   </div>
+                  <span class="ata-collapse-indicator">
+                    <svg class="ata-collapse-lead-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>
+                    </svg>
+                    <span id="ata-recent-toggle-label" class="ata-collapse-label" data-i18n="ata.recent.expand">Expand</span>
+                    <span class="ata-collapse-chevron-box" aria-hidden="true">
+                      <svg class="ata-collapse-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="m6 9 6 6 6-6"></path>
+                      </svg>
+                    </span>
+                  </span>
+                </button>
+                <div id="ata-recent-logs-body" class="ata-collapsible-body hidden">
+                  <div class="ata-table-scroll ata-table-scroll-fit">
+                    <table class="ata-table ata-table-mobile-fit">
+                      <thead>
+                        <tr>
+                          <th data-i18n="att.col.sl">SL</th>
+                          <th data-i18n="att.col.date">Date</th>
+                          <th data-i18n="ata.col.officer">Officer</th>
+                          <th data-i18n="ata.col.zone">Zone</th>
+                          <th data-i18n="att.col.inTime">In Time</th>
+                          <th data-i18n="att.col.outTime">Out Time</th>
+                          <th data-i18n="att.col.totalDuty">Total Duty</th>
+                          <th>Picture</th>
+                          <th data-i18n="att.col.remarks">Remarks</th>
+                        </tr>
+                      </thead>
+                      <tbody id="ata-recent-tbody"></tbody>
+                    </table>
+                  </div>
+                  <div class="ata-recent-footer">
+                    <button type="button" id="ata-recent-load-more-btn" class="btn btn-mint-outline btn-compact ata-load-more-btn hidden">
+                      <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                      <span id="ata-recent-load-more-label" data-i18n="ata.recent.showMore">Show More</span>
+                    </button>
+                  </div>
                 </div>
-                <div class="ata-table-scroll ata-table-scroll-fit">
-                  <table class="ata-table ata-table-mobile-fit">
-                    <thead>
-                      <tr>
-                        <th data-i18n="att.col.sl">SL</th>
-                        <th data-i18n="att.col.date">Date</th>
-                        <th data-i18n="ata.col.officer">Officer</th>
-                        <th data-i18n="ata.col.zone">Zone</th>
-                        <th data-i18n="att.col.inTime">In Time</th>
-                        <th data-i18n="att.col.outTime">Out Time</th>
-                        <th data-i18n="att.col.totalDuty">Total Duty</th>
-                        <th>Picture</th>
-                        <th data-i18n="att.col.remarks">Remarks</th>
-                      </tr>
-                    </thead>
-                    <tbody id="ata-recent-tbody"></tbody>
-                  </table>
+              </section>
+
+              <!-- 3. Audit Logs (Expandable, Complete Web + App Activity Log) -->
+              <section id="ata-audit-logs-section" class="ata-card ata-compact-card ata-nonprint" aria-labelledby="ata-audit-title">
+                <button
+                  type="button"
+                  id="ata-audit-toggle-btn"
+                  class="ata-card-head ata-compact-head ata-collapsible-head"
+                  aria-expanded="false"
+                  aria-controls="ata-audit-logs-body"
+                >
+                  <div class="ata-section-title-row ata-compact-title-row">
+                    <span class="ata-title-icon ata-title-icon-sm ata-title-icon-audit" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6"/><path d="M9 16h4"/></svg>
+                    </span>
+                    <div class="ata-card-head-copy">
+                      <div class="ata-title-badge-row">
+                        <h3 id="ata-audit-title" class="ata-card-title" data-i18n="ata.audit.title">Audit Logs</h3>
+                        <span id="ata-audit-count-pill" class="ata-count-pill ata-count-pill-neutral">0</span>
+                      </div>
+                      <p id="ata-audit-meta" class="ata-card-meta" data-i18n="ata.audit.sub">Web &amp; app activity</p>
+                    </div>
+                  </div>
+                  <span class="ata-collapse-indicator">
+                    <svg class="ata-collapse-lead-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>
+                    </svg>
+                    <span id="ata-audit-toggle-label" class="ata-collapse-label" data-i18n="ata.audit.expand">Expand</span>
+                    <span class="ata-collapse-chevron-box" aria-hidden="true">
+                      <svg class="ata-collapse-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="m6 9 6 6 6-6"></path>
+                      </svg>
+                    </span>
+                  </span>
+                </button>
+
+                <div id="ata-audit-logs-body" class="ata-collapsible-body hidden">
+                  <div class="ata-audit-controls">
+                    <div class="ata-audit-search-wrap">
+                      <svg class="ata-audit-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+                      <input
+                        id="ata-audit-search"
+                        type="search"
+                        class="ata-input ata-audit-search-input"
+                        placeholder="Search logs..."
+                        data-i18n-placeholder="ata.audit.searchPh"
+                        aria-label="Search audit logs"
+                      />
+                    </div>
+                    <select id="ata-audit-source" class="ata-input ata-audit-select" aria-label="Filter by platform source">
+                      <option value="all" data-i18n="ata.audit.sourceAll">All (Web + App)</option>
+                      <option value="web" data-i18n="ata.audit.sourceWeb">Web</option>
+                      <option value="android-app" data-i18n="ata.audit.sourceApp">Android App</option>
+                    </select>
+                    <select id="ata-audit-category" class="ata-input ata-audit-select" aria-label="Filter by module">
+                      <option value="all">All Modules</option>
+                      <option value="pf_portal">PF Portal</option>
+                      <option value="id_card">ID Card &amp; NID</option>
+                      <option value="attendance">Officer Attendance</option>
+                      <option value="attendance_admin">Attendance Admin</option>
+                      <option value="training">Branch Training</option>
+                      <option value="auth_users">Auth &amp; Users</option>
+                      <option value="mail_reports">Mail &amp; Reports</option>
+                      <option value="masterlogs">Masterlogs</option>
+                      <option value="system">System</option>
+                    </select>
+                    <button type="button" id="ata-audit-refresh-btn" class="btn btn-mint-outline btn-compact ata-audit-refresh-btn">
+                      <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+                      <span data-i18n="ata.audit.refresh">Refresh</span>
+                    </button>
+                  </div>
+
+                  <div id="ata-audit-list" class="ata-audit-list"></div>
+
+                  <div id="ata-audit-empty" class="ata-empty hidden">
+                    <p data-i18n="ata.audit.empty">No activity logs found.</p>
+                  </div>
+
+                  <div class="ata-audit-footer">
+                    <button type="button" id="ata-audit-load-more-btn" class="btn btn-mint-outline btn-compact ata-load-more-btn hidden">
+                      <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                      <span id="ata-audit-load-more-label" data-i18n="ata.audit.showMore">Show More</span>
+                    </button>
+                  </div>
                 </div>
               </section>
             </div>
@@ -2847,20 +2940,6 @@ Best regards,</textarea>
             <!-- Printable Sheet (Print Only) -->
             <div id="mlog-print-sheet" class="mlog-print-only" aria-hidden="true"></div>
 
-            <!-- Record Detail Inspector Modal -->
-            <div id="mlog-detail-modal" class="trn-modal-backdrop hidden mlog-nonprint" role="dialog" aria-modal="true" aria-labelledby="mlog-detail-title">
-              <div class="trn-modal-card mlog-detail-card">
-                <div class="trn-modal-head">
-                  <h3 id="mlog-detail-title" data-i18n="mlog.detail.title">Masterlog Record Details</h3>
-                  <button type="button" id="mlog-detail-close-x" class="trn-modal-close" aria-label="Close">×</button>
-                </div>
-                <div id="mlog-detail-body" class="trn-modal-body"></div>
-                <div class="trn-modal-foot">
-                  <button type="button" id="mlog-detail-close-btn" class="btn btn-primary btn-compact" data-i18n="info.closeBtn">Close</button>
-                </div>
-              </div>
-            </div>
-
             <!-- Clear Local Cache Confirmation Modal -->
             <div id="mlog-clear-modal" class="trn-modal-backdrop hidden mlog-nonprint" role="dialog" aria-modal="true" aria-labelledby="mlog-clear-title">
               <div class="trn-modal-card">
@@ -3967,17 +4046,14 @@ Best regards,</textarea>
       </section>
 
       <div id="pf-portal-shell" class="card card-accent-top pf-portal-shell hidden">
-        <section class="hero-banner tools-page-header" aria-label="Provident Fund Inclusion Header">
-          <div class="tools-page-title-wrap">
-            <div class="section-icon section-icon-blue" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
-                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"></path>
-                <path d="m9 12 2 2 4-4"></path>
-              </svg>
+        <section class="hero-banner tools-page-header ata-header" aria-label="Provident Fund Inclusion Header">
+          <div class="tools-page-title-wrap ata-header-left">
+            <div class="ata-header-logo" aria-hidden="true">
+              <img src="./assets/aistudio/images__1__44af763e.png" alt="G4S Logo" referrerpolicy="no-referrer" />
             </div>
-            <div class="hero-content">
-              <h1 class="card-title" data-i18n="portal.title">Provident Fund Inclusion Application</h1>
-              <p class="card-desc" data-i18n="portal.subtitle">G4S Cumilla Branch · Employee Provident Fund</p>
+            <div class="hero-content ata-header-copy">
+              <h1 class="ata-header-title" data-i18n="portal.title">Provident Fund Inclusion Application</h1>
+              <p class="ata-header-sub" data-i18n="portal.subtitle">G4S Cumilla Branch · Provident Fund</p>
             </div>
           </div>
         </section>
@@ -4029,25 +4105,27 @@ Best regards,</textarea>
       <div class="portal-grid">
         <!-- Primary Workflow Column -->
         <div class="portal-primary">
-          <!-- Step A: Clock Number Search (unified inside PF portal shell) -->
+          <!-- Step A: Clock Number Search -->
           <section id="lookup-section" class="card lookup-inner-card" aria-labelledby="lookup-title">
-            <div class="lookup-hero-emblem-row">
-              <div class="lookup-verified-tag">
-                <svg class="inline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"></path>
-                  <path d="m9 12 2 2 4-4"></path>
+            <div class="card-header-row lookup-header-row">
+              <div class="section-icon section-icon-blue" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
+                  <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+                  <circle cx="9" cy="7" r="4"></circle>
+                  <path d="m16 11 2 2 4-4"></path>
                 </svg>
-                <span data-i18n="lookup.verifiedTag">Verified Branch Directory</span>
               </div>
-              <h2 id="lookup-title" class="lookup-center-title" data-i18n="lookup.title">Employee Verification</h2>
-              <p class="lookup-center-desc" data-i18n="lookup.desc">Enter your Clock Number to verify your service record and apply.</p>
+              <div class="pf-header-copy">
+                <h2 id="lookup-title" class="card-title" data-i18n="lookup.title">Employee Verification</h2>
+                <p class="card-desc" data-i18n="lookup.desc">Enter Clock Number to check status or apply.</p>
+              </div>
             </div>
 
             <form id="search-form" class="search-form" novalidate>
-              <label for="clock-input" class="field-label" data-i18n="lookup.label">Enter Clock Number</label>
+              <label for="clock-input" class="field-label" data-i18n="lookup.label">Clock Number</label>
               <div class="clock-autocomplete-wrap" id="clock-autocomplete-wrap">
                 <div class="input-action-row">
-                  <div class="input-icon-wrap">
+                  <div class="input-icon-wrap input-icon-wrap-clearable">
                     <svg class="input-prefix-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                       <path d="M4 9h16"></path>
                       <path d="M4 15h16"></path>
@@ -4068,11 +4146,22 @@ Best regards,</textarea>
                       aria-autocomplete="list"
                       aria-expanded="false"
                       aria-controls="clock-suggestions"
-                      class="text-input text-input-with-icon mono-input"
+                      class="text-input text-input-with-icon text-input-clearable mono-input"
                       data-i18n-placeholder="lookup.placeholder"
                       placeholder="e.g. 7147"
                       aria-describedby="clock-hint"
                     />
+                    <button
+                      type="button"
+                      id="clock-clear-btn"
+                      class="input-clear-btn hidden"
+                      aria-label="Clear Clock Number"
+                    >
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+                        <path d="M18 6 6 18"></path>
+                        <path d="m6 6 12 12"></path>
+                      </svg>
+                    </button>
                   </div>
                   <button type="submit" id="search-btn" class="btn btn-primary">
                     <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
@@ -4095,7 +4184,7 @@ Best regards,</textarea>
                   <rect x="3" y="11" width="18" height="11" rx="2"></rect>
                   <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
                 </svg>
-                <span data-i18n="lookup.hint">Leading zeros preserved · Nothing saved until confirmed.</span>
+                <span data-i18n="lookup.hint">Leading zeros kept · Read-only check until saved.</span>
               </p>
             </form>
 
@@ -4114,22 +4203,6 @@ Best regards,</textarea>
               </svg>
               <span id="lookup-error-text"></span>
             </div>
-
-            <div class="lookup-card-footer-meta">
-              <span class="lookup-meta-item">
-                <svg class="inline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                  <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"></path>
-                </svg>
-                <span data-i18n="lookup.metaSync">Live Sheet Sync</span>
-              </span>
-              <span class="lookup-meta-item">
-                <svg class="inline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                  <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"></path>
-                  <circle cx="12" cy="10" r="3"></circle>
-                </svg>
-                <span data-i18n="lookup.metaBranch">G4S Cumilla Branch</span>
-              </span>
-            </div>
           </section>
 
           <!-- Step B & C: Read-Only Preview & Confirmation -->
@@ -4143,9 +4216,9 @@ Best regards,</textarea>
                   <path d="M9 17h4"></path>
                 </svg>
               </div>
-              <div>
-                <h2 id="preview-title" class="card-title" data-i18n="preview.title">Confirm Provident Fund Details</h2>
-                <p id="preview-desc" class="card-desc" data-i18n="preview.desc">Read-only record. Check details and tap Confirm &amp; Save.</p>
+              <div class="pf-header-copy">
+                <h2 id="preview-title" class="card-title" data-i18n="preview.title">Confirm PF Application</h2>
+                <p id="preview-desc" class="card-desc" data-i18n="preview.desc">Verify details below and tap Confirm &amp; Save.</p>
               </div>
             </div>
 
@@ -4158,11 +4231,7 @@ Best regards,</textarea>
               </div>
               <div class="pf-member-copy">
                 <div class="pf-member-title">
-                  <svg class="inline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
-                    <circle cx="12" cy="12" r="9"></circle>
-                    <path d="m9 12 2 2 4-4"></path>
-                  </svg>
-                  <span data-i18n="preview.pfMemberTitle">Already a Provident Fund Member</span>
+                  <span data-i18n="preview.pfMemberTitle">Active PF Member</span>
                 </div>
                 <p id="pf-member-banner-text" class="pf-member-text"></p>
               </div>
@@ -4188,7 +4257,7 @@ Best regards,</textarea>
                   </svg>
                 </span>
                 <div class="record-body">
-                  <dt class="record-label" data-i18n="preview.lblClock">Clock Number</dt>
+                  <dt class="record-label" data-i18n="preview.lblClock">Clock #</dt>
                   <dd id="val-clock" class="record-value mono-value"></dd>
                 </div>
               </div>
@@ -4292,14 +4361,17 @@ Best regards,</textarea>
             <div id="preview-alt-actions" class="action-bar action-bar-split hidden">
               <button type="button" id="preview-back-home-btn" class="btn btn-primary">
                 <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true">
-                  <path d="M3 10.5 12 3l9 7.5"></path>
-                  <path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"></path>
+                  <circle cx="11" cy="11" r="8"></circle>
+                  <path d="m21 21-4.3-4.3"></path>
                 </svg>
-                <span data-i18n="preview.backHomeBtn">Back to Home</span>
+                <span data-i18n="preview.backHomeBtn">Search Another</span>
               </button>
               <button type="button" id="preview-tools-btn" class="btn btn-secondary">
                 <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                  <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76Z"></path>
+                  <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+                  <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+                  <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
+                  <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
                 </svg>
                 <span data-i18n="preview.toolsBtn">Tools</span>
               </button>
@@ -4314,10 +4386,10 @@ Best regards,</textarea>
                   <path d="M20 6 9 17l-5-5"></path>
                 </svg>
               </div>
-              <div>
-                <h2 id="success-title" class="card-title" data-i18n="success.title">Provident Fund Application Saved</h2>
+              <div class="pf-header-copy">
+                <h2 id="success-title" class="card-title" data-i18n="success.title">Application Saved</h2>
                 <p class="card-desc" data-i18n="success.desc">
-                  Your entry has been recorded in the Cumilla Branch applicant list.
+                  Recorded in Cumilla Branch PF list.
                 </p>
               </div>
             </div>
@@ -4344,7 +4416,7 @@ Best regards,</textarea>
                   </svg>
                 </span>
                 <div class="record-body">
-                  <dt class="record-label" data-i18n="success.lblTimestamp">Server Timestamp</dt>
+                  <dt class="record-label" data-i18n="success.lblTimestamp">Saved Time</dt>
                   <dd id="res-timestamp" class="record-value mono-value"></dd>
                 </div>
               </div>
@@ -4373,7 +4445,7 @@ Best regards,</textarea>
                   </svg>
                 </span>
                 <div class="record-body">
-                  <dt class="record-label" data-i18n="success.lblClock">Clock Number</dt>
+                  <dt class="record-label" data-i18n="success.lblClock">Clock #</dt>
                   <dd id="res-clock" class="record-value mono-value"></dd>
                 </div>
               </div>
@@ -4392,13 +4464,22 @@ Best regards,</textarea>
               </div>
             </dl>
 
-            <div class="action-bar">
+            <div class="action-bar action-bar-split">
               <button type="button" id="another-btn" class="btn btn-primary">
                 <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                   <circle cx="11" cy="11" r="8"></circle>
                   <path d="m21 21-4.3-4.3"></path>
                 </svg>
-                <span data-i18n="success.anotherBtn">Submit Another Employee</span>
+                <span data-i18n="success.anotherBtn">Search Another</span>
+              </button>
+              <button type="button" id="success-tools-btn" class="btn btn-secondary">
+                <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+                  <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+                  <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
+                  <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
+                </svg>
+                <span data-i18n="preview.toolsBtn">Tools</span>
               </button>
             </div>
           </section>
@@ -4415,9 +4496,9 @@ Best regards,</textarea>
                   <path d="M12 8h.01"></path>
                 </svg>
               </div>
-              <div>
-                <h2 class="aside-title" data-i18n="aside.title">Application Steps</h2>
-                <p class="aside-subtitle" data-i18n="aside.sub">Quick 3-step guide</p>
+              <div class="aside-header-copy">
+                <h2 class="aside-title" data-i18n="aside.title">Quick Guide</h2>
+                <span class="aside-subtitle" data-i18n="aside.sub">3 steps</span>
               </div>
             </div>
 
@@ -4426,7 +4507,7 @@ Best regards,</textarea>
                 <span class="step-num">01</span>
                 <div class="step-body">
                   <p class="step-heading" data-i18n="aside.s1Title">Search</p>
-                  <p class="step-copy" data-i18n="aside.s1Copy">Enter Clock Number.</p>
+                  <p class="step-copy" data-i18n="aside.s1Copy">Enter Clock #</p>
                 </div>
                 <svg class="step-trailing-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                   <circle cx="11" cy="11" r="8"></circle>
@@ -4437,7 +4518,7 @@ Best regards,</textarea>
                 <span class="step-num">02</span>
                 <div class="step-body">
                   <p class="step-heading" data-i18n="aside.s2Title">Verify</p>
-                  <p class="step-copy" data-i18n="aside.s2Copy">Check service details.</p>
+                  <p class="step-copy" data-i18n="aside.s2Copy">Check service record</p>
                 </div>
                 <svg class="step-trailing-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                   <path d="M9 11l3 3L22 4"></path>
@@ -4448,7 +4529,7 @@ Best regards,</textarea>
                 <span class="step-num">03</span>
                 <div class="step-body">
                   <p class="step-heading" data-i18n="aside.s3Title">Confirm</p>
-                  <p class="step-copy" data-i18n="aside.s3Copy">Provide the app hardcopy to branch.</p>
+                  <p class="step-copy" data-i18n="aside.s3Copy">Save &amp; submit hardcopy</p>
                 </div>
                 <svg class="step-trailing-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                   <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"></path>
@@ -4464,11 +4545,9 @@ Best regards,</textarea>
                   <path d="M12 7v5l3 2"></path>
                 </svg>
               </div>
-              <div>
-                <p class="aside-note-title" data-i18n="aside.ruleTitle">Service Length Rule</p>
-                <p class="aside-note-copy" data-i18n="aside.ruleCopy">
-                  Calculated up to the last day of the current month.
-                </p>
+              <div class="aside-note-copy-wrap">
+                <span class="aside-note-title" data-i18n="aside.ruleTitle">Service Rule:</span>
+                <span class="aside-note-copy" data-i18n="aside.ruleCopy">Counted to end of current month.</span>
               </div>
             </div>
 
@@ -4842,6 +4921,20 @@ Best regards,</textarea>
         <div class="att-confirm-actions">
           <button type="button" id="signout-confirm-cancel-btn" class="btn btn-secondary att-confirm-btn" data-i18n="att.confirm.cancelBtn">Cancel</button>
           <button type="button" id="signout-confirm-ok-btn" class="btn att-confirm-btn att-confirm-submit-btn is-stop" data-i18n="nav.signOut">Sign Out</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Record Detail Inspector Modal (shared between Masterlogs and Admin Dashboard Audit Logs) -->
+    <div id="mlog-detail-modal" class="trn-modal-backdrop hidden mlog-nonprint" role="dialog" aria-modal="true" aria-labelledby="mlog-detail-title">
+      <div class="trn-modal-card mlog-detail-card">
+        <div class="trn-modal-head">
+          <h3 id="mlog-detail-title" data-i18n="mlog.detail.title">Masterlog Record Details</h3>
+          <button type="button" id="mlog-detail-close-x" class="trn-modal-close" aria-label="Close">×</button>
+        </div>
+        <div id="mlog-detail-body" class="trn-modal-body"></div>
+        <div class="trn-modal-foot">
+          <button type="button" id="mlog-detail-close-btn" class="btn btn-primary btn-compact" data-i18n="info.closeBtn">Close</button>
         </div>
       </div>
     </div>

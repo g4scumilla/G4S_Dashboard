@@ -256,6 +256,7 @@ export function recordMasterlog(input = {}) {
     saveLocalLogs(mlogState.logs);
 
     recordMasterlogToFirestore(entry).catch(() => {});
+    window.dispatchEvent(new CustomEvent('g4s:masterlogs-updated'));
 
     if (isMasterlogsViewVisible() && isAttendanceAdminLoggedIn()) {
       applyFiltersAndRender();
@@ -380,6 +381,7 @@ export async function refreshMasterlogsData({ forceCloud = true } = {}) {
   }
 
   applyFiltersAndRender();
+  window.dispatchEvent(new CustomEvent('g4s:masterlogs-updated'));
 }
 
 function getFilteredLogs() {
@@ -996,6 +998,28 @@ export function initMasterlogsModule(portalRef) {
     }
   });
 
+  if (typeof window !== 'undefined') {
+    window.g4sMasterlogsApi = {
+      getLogs: () => {
+        if (!mlogState.logs.length) mlogState.logs = loadLocalLogs();
+        return mlogState.logs.slice();
+      },
+      syncLogs: async (opts = { forceCloud: true }) => {
+        await refreshMasterlogsData(opts);
+        return mlogState.logs.slice();
+      },
+      openDetail: (logId) => openDetailModal(logId),
+      isSyncing: () => mlogState.loadingCloud,
+      getCloudStatus: () => mlogState.cloudStatus,
+      getLastSyncAt: () => mlogState.lastSyncAt,
+      getCategoryMeta: (cat) => CATEGORY_META[cat] || CATEGORY_META.system,
+      getCategoryLabel: (cat) => getCategoryLabel(cat),
+      getStatusLabel: (status) => getStatusLabel(status),
+      formatDisplayDateTime: (ms, iso) => formatDisplayDateTime(ms, iso)
+    };
+  }
+
   renderMasterlogsAuthGate();
   applyFiltersAndRender();
+  window.dispatchEvent(new CustomEvent('g4s:masterlogs-updated'));
 }

@@ -74,6 +74,15 @@ const ataState = {
     attendance: []
   },
   sheetRecords: [],
+  recentExpanded: false,
+  recentVisibleLimit: 8,
+  auditExpanded: false,
+  auditVisibleLimit: 25,
+  auditFilters: {
+    search: '',
+    source: 'all',
+    category: 'all'
+  },
   filters: {
     officer: '',
     zone: '',
@@ -2460,14 +2469,9 @@ function renderOnDutyList() {
     .filter((item) => item.stateKind === 'active')
     .sort((a, b) => (b.startMs || 0) - (a.startMs || 0));
 
-  if (ataEls.onDutyMeta) {
-    const sourceLabel = ataState.lastPullSource === 'sheet'
-      ? t('ata.onduty.sourceSheet')
-      : t('ata.onduty.sourceLocal');
-    ataEls.onDutyMeta.textContent = t('ata.onduty.metaLine', {
-      count: activeItems.length,
-      source: sourceLabel
-    });
+  if (ataEls.onDutyCountPill) {
+    ataEls.onDutyCountPill.textContent = t('ata.onduty.countBadge', { count: activeItems.length });
+    ataEls.onDutyCountPill.classList.toggle('is-live', activeItems.length > 0);
   }
 
   ataEls.onDutyList.replaceChildren();
@@ -2556,15 +2560,14 @@ function renderOnDutyList() {
 
     const inTimeWrap = document.createElement('div');
     inTimeWrap.className = 'ata-onduty-in-meta ata-mono';
-    const inLbl = document.createElement('span');
-    inLbl.className = 'ata-loc-lbl';
-    inLbl.textContent = 'IN:';
+    inTimeWrap.innerHTML =
+      '<svg class="ata-mini-icon ata-icon-in" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>';
     const inVal = document.createElement('span');
     const inParts = [];
     if (rec.checkInTime) inParts.push(rec.checkInTime);
     if (rec.dateKey) inParts.push(formatDisplayDate(rec.dateKey));
-    inVal.textContent = inParts.join(', ') || '--';
-    inTimeWrap.append(inLbl, inVal);
+    inVal.textContent = inParts.join(' · ') || '--';
+    inTimeWrap.append(inVal);
 
     const inLocWrap = document.createElement('div');
     inLocWrap.className = 'ata-onduty-loc';
@@ -2868,9 +2871,30 @@ function appendAttendanceTableRow(tbody, item, idx) {
   tbody.appendChild(tr);
 }
 
+function syncRecentLogsExpandUi() {
+  const expanded = Boolean(ataState.recentExpanded);
+  if (ataEls.recentToggleBtn) {
+    ataEls.recentToggleBtn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+    ataEls.recentToggleBtn.classList.toggle('is-expanded', expanded);
+  }
+  if (ataEls.recentLogsBody) {
+    ataEls.recentLogsBody.classList.toggle('hidden', !expanded);
+  }
+  if (ataEls.recentToggleLabel) {
+    ataEls.recentToggleLabel.textContent = expanded
+      ? (t('ata.recent.collapse') || 'Collapse')
+      : (t('ata.recent.expand') || 'Expand');
+  }
+}
+
 function renderRecentLogs() {
   const all = getAllRecords().map(classifyAttendanceRecord);
-  const recent = all.slice(0, 25);
+  const limit = Math.max(8, Number(ataState.recentVisibleLimit) || 8);
+  const recent = all.slice(0, limit);
+
+  if (ataEls.recentCountPill) {
+    ataEls.recentCountPill.textContent = String(all.length);
+  }
 
   if (ataEls.recentMeta) {
     const sourceLabel = ataState.lastPullSource === 'sheet'
@@ -2881,6 +2905,18 @@ function renderRecentLogs() {
       total: all.length,
       source: sourceLabel
     });
+  }
+
+  syncRecentLogsExpandUi();
+
+  if (ataEls.recentLoadMoreBtn) {
+    const remaining = all.length - recent.length;
+    ataEls.recentLoadMoreBtn.classList.toggle('hidden', remaining <= 0);
+    if (remaining > 0) {
+      const baseLabel = t('ata.recent.showMore') || 'Show More';
+      const lblEl = ataEls.recentLoadMoreLabel || ataEls.recentLoadMoreBtn;
+      lblEl.textContent = `${baseLabel} (${remaining})`;
+    }
   }
 
   if (!ataEls.recentTbody) return;
@@ -2900,6 +2936,201 @@ function renderRecentLogs() {
   recent.forEach((item, idx) => {
     appendAttendanceTableRow(ataEls.recentTbody, item, idx);
   });
+}
+
+function getAuditLogsFromSource() {
+  const api = typeof window !== 'undefined' ? window.g4sMasterlogsApi : null;
+  if (api && typeof api.getLogs === 'function') {
+    return api.getLogs();
+  }
+  try {
+    const raw = localStorage.getItem('g4s_cumilla_masterlogs_v1');
+    const parsed = raw ? JSON.parse(raw) : [];
+    if (Array.isArray(parsed)) {
+      return parsed
+        .filter((item) => item && typeof item === 'object' && item.id)
+        .sort((a, b) => (Number(b.createdAtMs) || 0) - (Number(a.createdAtMs) || 0));
+    }
+  } catch (_) {
+    // Ignore storage read errors
+  }
+  return [];
+}
+
+function formatAuditDateTime(ms, isoStr) {
+  const api = typeof window !== 'undefined' ? window.g4sMasterlogsApi : null;
+  if (api && typeof api.formatDisplayDateTime === 'function') {
+    return api.formatDisplayDateTime(ms, isoStr);
+  }
+  const d = new Date(ms || isoStr || Date.now());
+  if (Number.isNaN(d.getTime())) {
+    return { datePart: '--', timePart: '--' };
+  }
+  return {
+    datePart: d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
+    timePart: d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true })
+  };
+}
+
+function syncAuditLogsExpandUi() {
+  const expanded = Boolean(ataState.auditExpanded);
+  if (ataEls.auditToggleBtn) {
+    ataEls.auditToggleBtn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+    ataEls.auditToggleBtn.classList.toggle('is-expanded', expanded);
+  }
+  if (ataEls.auditLogsBody) {
+    ataEls.auditLogsBody.classList.toggle('hidden', !expanded);
+  }
+  if (ataEls.auditToggleLabel) {
+    ataEls.auditToggleLabel.textContent = expanded
+      ? (t('ata.audit.collapse') || 'Collapse')
+      : (t('ata.audit.expand') || 'Expand');
+  }
+}
+
+function renderAuditLogs() {
+  syncAuditLogsExpandUi();
+  if (!ataEls.auditList) return;
+
+  const allLogs = getAuditLogsFromSource();
+  const q = String(ataState.auditFilters.search || '').trim().toLowerCase();
+  const sourceFilter = ataState.auditFilters.source || 'all';
+  const categoryFilter = ataState.auditFilters.category || 'all';
+
+  const filtered = allLogs.filter((item) => {
+    const itemSource = String(item.source || 'web').toLowerCase() === 'android-app' ? 'android-app' : 'web';
+    if (sourceFilter !== 'all' && itemSource !== sourceFilter) return false;
+    if (categoryFilter !== 'all' && item.category !== categoryFilter) return false;
+    if (q) {
+      const metaText = item.meta ? Object.values(item.meta).join(' ') : '';
+      const haystack = `${item.module || ''} ${item.action || ''} ${item.actor || ''} ${item.actorRole || ''} ${item.target || ''} ${item.details || ''} ${item.dateKey || ''} ${itemSource} ${metaText}`.toLowerCase();
+      if (!haystack.includes(q)) return false;
+    }
+    return true;
+  });
+
+  if (ataEls.auditCountPill) {
+    ataEls.auditCountPill.textContent = String(filtered.length);
+  }
+
+  const api = typeof window !== 'undefined' ? window.g4sMasterlogsApi : null;
+  if (ataEls.auditMeta) {
+    const cloudStatus = api?.getCloudStatus?.() || 'idle';
+    const syncSuffix =
+      cloudStatus === 'synced'
+        ? (getCurrentLang() === 'bn' ? 'সিঙ্কড' : 'Synced')
+        : (getCurrentLang() === 'bn' ? 'ওয়েব + অ্যাপ' : 'Web + App');
+    ataEls.auditMeta.textContent = `${syncSuffix} · ${filtered.length}/${allLogs.length}`;
+  }
+
+  if (ataEls.auditRefreshBtn) {
+    ataEls.auditRefreshBtn.disabled = Boolean(api?.isSyncing?.());
+  }
+
+  const slice = filtered.slice(0, ataState.auditVisibleLimit);
+  ataEls.auditList.replaceChildren();
+
+  if (slice.length === 0) {
+    if (ataEls.auditEmpty) ataEls.auditEmpty.classList.remove('hidden');
+    if (ataEls.auditLoadMoreBtn) ataEls.auditLoadMoreBtn.classList.add('hidden');
+    return;
+  }
+
+  if (ataEls.auditEmpty) ataEls.auditEmpty.classList.add('hidden');
+
+  slice.forEach((item) => {
+    const dt = formatAuditDateTime(item.createdAtMs, item.timestamp);
+    const itemSource = String(item.source || 'web').toLowerCase() === 'android-app' ? 'android-app' : 'web';
+    const catMeta = api?.getCategoryMeta?.(item.category) || { tone: 'slate' };
+    const catLabel = api?.getCategoryLabel?.(item.category) || item.module || item.category || 'System';
+    const statusLabel = api?.getStatusLabel?.(item.status) || item.status || 'Info';
+    const roleLabel = String(item.actorRole || 'user').toUpperCase();
+
+    const row = document.createElement('div');
+    row.className = 'ata-audit-row';
+    row.dataset.logId = item.id;
+    row.tabIndex = 0;
+    row.setAttribute('role', 'button');
+    row.setAttribute('aria-label', `Inspect ${item.action || 'Audit Log'}`);
+
+    const top = document.createElement('div');
+    top.className = 'ata-audit-row-top';
+
+    const titleGroup = document.createElement('div');
+    titleGroup.className = 'ata-audit-title-group';
+
+    const actionEl = document.createElement('strong');
+    actionEl.className = 'ata-audit-action';
+    actionEl.textContent = item.action || 'Event';
+
+    const statusBadge = document.createElement('span');
+    statusBadge.className = `mlog-status-badge is-${item.status || 'info'}`;
+    statusBadge.textContent = statusLabel;
+
+    const sourceBadge = document.createElement('span');
+    sourceBadge.className = `ata-audit-source-badge ${itemSource === 'android-app' ? 'is-app' : 'is-web'}`;
+    sourceBadge.innerHTML =
+      itemSource === 'android-app'
+        ? '<svg class="ata-audit-mini-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg><span>App</span>'
+        : '<svg class="ata-audit-mini-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><line x1="3" y1="12" x2="21" y2="12"/><path d="M12 3a14 14 0 0 1 0 18"/><path d="M12 3a14 14 0 0 0 0 18"/></svg><span>Web</span>';
+
+    titleGroup.append(actionEl, statusBadge, sourceBadge);
+
+    const timeEl = document.createElement('span');
+    timeEl.className = 'ata-audit-time ata-mono';
+    timeEl.innerHTML =
+      '<svg class="ata-audit-mini-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>';
+    const timeText = document.createElement('span');
+    timeText.textContent = `${dt.timePart} · ${dt.datePart}`;
+    timeEl.appendChild(timeText);
+
+    top.append(titleGroup, timeEl);
+
+    const sub = document.createElement('div');
+    sub.className = 'ata-audit-row-meta';
+
+    const catBadge = document.createElement('span');
+    catBadge.className = `mlog-cat-badge is-${catMeta.tone || 'slate'}`;
+    catBadge.textContent = catLabel;
+
+    const actorSpan = document.createElement('span');
+    actorSpan.className = 'ata-audit-actor';
+    actorSpan.innerHTML =
+      '<svg class="ata-audit-mini-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>';
+    const actorText = document.createElement('span');
+    actorText.textContent = `${item.actor || 'User'} (${roleLabel})`;
+    actorSpan.appendChild(actorText);
+
+    sub.append(catBadge, actorSpan);
+
+    if (item.target) {
+      const targetSpan = document.createElement('span');
+      targetSpan.className = 'ata-audit-target';
+      targetSpan.textContent = `→ ${item.target}`;
+      sub.appendChild(targetSpan);
+    }
+
+    row.append(top, sub);
+
+    if (item.details) {
+      const detailsEl = document.createElement('p');
+      detailsEl.className = 'ata-audit-details';
+      detailsEl.textContent = item.details;
+      row.appendChild(detailsEl);
+    }
+
+    ataEls.auditList.appendChild(row);
+  });
+
+  if (ataEls.auditLoadMoreBtn) {
+    const remaining = filtered.length - slice.length;
+    ataEls.auditLoadMoreBtn.classList.toggle('hidden', remaining <= 0);
+    if (remaining > 0) {
+      const baseLabel = t('ata.audit.showMore') || 'Show More';
+      const lblEl = ataEls.auditLoadMoreLabel || ataEls.auditLoadMoreBtn;
+      lblEl.textContent = `${baseLabel} (${remaining})`;
+    }
+  }
 }
 
 function renderReportScopeMeta() {
@@ -4141,6 +4372,7 @@ function renderAllViews() {
   renderKpiStrip();
   renderOnDutyList();
   renderRecentLogs();
+  renderAuditLogs();
   renderReportViews();
   renderSetEmailSection();
 }
@@ -4149,6 +4381,9 @@ export async function refreshAttendanceAdminData() {
   if (!ataState.initialized) return;
   loadSharedAttendanceStore();
   renderAllViews();
+  if (isDashboardViewVisible() && isAttendanceAdminLoggedIn()) {
+    window.g4sMasterlogsApi?.syncLogs?.({ forceCloud: true }).catch(() => {});
+  }
   loadAndRenderUsersDirectory()
     .then(() => renderOnDutyList())
     .catch(() => {});
@@ -4176,10 +4411,29 @@ export function initAttendanceAdminModule(portalRef) {
   ataEls.kpiTotal = $('ata-kpi-total');
   ataEls.kpiHours = $('ata-kpi-hours');
   ataEls.kpiExceptions = $('ata-kpi-exceptions');
-  ataEls.onDutyMeta = $('ata-onduty-meta');
+  ataEls.onDutyCountPill = $('ata-onduty-count-pill');
   ataEls.onDutyList = $('ata-onduty-list');
+  ataEls.recentToggleBtn = $('ata-recent-toggle-btn');
+  ataEls.recentToggleLabel = $('ata-recent-toggle-label');
+  ataEls.recentCountPill = $('ata-recent-count-pill');
+  ataEls.recentLogsBody = $('ata-recent-logs-body');
   ataEls.recentMeta = $('ata-recent-meta');
   ataEls.recentTbody = $('ata-recent-tbody');
+  ataEls.recentLoadMoreBtn = $('ata-recent-load-more-btn');
+  ataEls.recentLoadMoreLabel = $('ata-recent-load-more-label');
+  ataEls.auditToggleBtn = $('ata-audit-toggle-btn');
+  ataEls.auditToggleLabel = $('ata-audit-toggle-label');
+  ataEls.auditLogsBody = $('ata-audit-logs-body');
+  ataEls.auditCountPill = $('ata-audit-count-pill');
+  ataEls.auditMeta = $('ata-audit-meta');
+  ataEls.auditRefreshBtn = $('ata-audit-refresh-btn');
+  ataEls.auditSearch = $('ata-audit-search');
+  ataEls.auditSource = $('ata-audit-source');
+  ataEls.auditCategory = $('ata-audit-category');
+  ataEls.auditList = $('ata-audit-list');
+  ataEls.auditEmpty = $('ata-audit-empty');
+  ataEls.auditLoadMoreBtn = $('ata-audit-load-more-btn');
+  ataEls.auditLoadMoreLabel = $('ata-audit-load-more-label');
 
   // Mandatory Admin Gate & Header Auth Elements
   ataEls.adminGate = $('ata-admin-gate');
@@ -4553,6 +4807,7 @@ export function initAttendanceAdminModule(portalRef) {
       await syncEmailDraftFromActiveUser();
       renderAdminAuthGate();
       renderAllViews();
+      window.g4sMasterlogsApi?.syncLogs?.({ forceCloud: true }).catch(() => {});
       window.g4sRecordMasterlog?.({
         category: 'auth_users',
         module: 'Attendance Admin Auth',
@@ -4561,7 +4816,7 @@ export function initAttendanceAdminModule(portalRef) {
         actor: `${res.user.displayName || res.user.username} (${res.user.username})`,
         actorRole: 'admin',
         target: 'Attendance Admin',
-        details: 'Admin logged in to Attendance Admin Dashboard.'
+        details: 'Admin logged in to Admin Dashboard.'
       });
       showAtaBanner(t('ata.auth.msgSignedIn', { user: res.user.displayName || res.user.username }), false, {
         toast: true,
@@ -4920,6 +5175,85 @@ export function initAttendanceAdminModule(portalRef) {
       }
     }
   );
+
+  if (ataEls.recentToggleBtn) {
+    ataEls.recentToggleBtn.addEventListener('click', () => {
+      ataState.recentExpanded = !ataState.recentExpanded;
+      if (ataState.recentExpanded) {
+        ataState.recentVisibleLimit = 8;
+        renderRecentLogs();
+      } else {
+        syncRecentLogsExpandUi();
+      }
+    });
+  }
+
+  if (ataEls.recentLoadMoreBtn) {
+    ataEls.recentLoadMoreBtn.addEventListener('click', () => {
+      ataState.recentVisibleLimit = (Number(ataState.recentVisibleLimit) || 8) + 8;
+      renderRecentLogs();
+    });
+  }
+
+  if (ataEls.auditToggleBtn) {
+    ataEls.auditToggleBtn.addEventListener('click', () => {
+      ataState.auditExpanded = !ataState.auditExpanded;
+      syncAuditLogsExpandUi();
+      if (ataState.auditExpanded) {
+        renderAuditLogs();
+        window.g4sMasterlogsApi?.syncLogs?.({ forceCloud: false }).catch(() => {});
+      }
+    });
+  }
+
+  const onAuditFilterChange = () => {
+    ataState.auditVisibleLimit = 25;
+    ataState.auditFilters.search = String(ataEls.auditSearch?.value || '');
+    ataState.auditFilters.source = String(ataEls.auditSource?.value || 'all');
+    ataState.auditFilters.category = String(ataEls.auditCategory?.value || 'all');
+    renderAuditLogs();
+  };
+
+  if (ataEls.auditSearch) ataEls.auditSearch.addEventListener('input', onAuditFilterChange);
+  if (ataEls.auditSource) ataEls.auditSource.addEventListener('change', onAuditFilterChange);
+  if (ataEls.auditCategory) ataEls.auditCategory.addEventListener('change', onAuditFilterChange);
+
+  if (ataEls.auditRefreshBtn) {
+    ataEls.auditRefreshBtn.addEventListener('click', () => {
+      window.g4sMasterlogsApi?.syncLogs?.({ forceCloud: true }).catch(() => {});
+    });
+  }
+
+  if (ataEls.auditLoadMoreBtn) {
+    ataEls.auditLoadMoreBtn.addEventListener('click', () => {
+      ataState.auditVisibleLimit += 25;
+      renderAuditLogs();
+    });
+  }
+
+  if (ataEls.auditList) {
+    ataEls.auditList.addEventListener('click', (e) => {
+      const row = e.target.closest('.ata-audit-row[data-log-id]');
+      if (row && row.dataset.logId) {
+        window.g4sMasterlogsApi?.openDetail?.(row.dataset.logId);
+      }
+    });
+    ataEls.auditList.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        const row = e.target.closest('.ata-audit-row[data-log-id]');
+        if (row && row.dataset.logId) {
+          e.preventDefault();
+          window.g4sMasterlogsApi?.openDetail?.(row.dataset.logId);
+        }
+      }
+    });
+  }
+
+  window.addEventListener('g4s:masterlogs-updated', () => {
+    if (ataState.initialized) {
+      renderAuditLogs();
+    }
+  });
 
   window.addEventListener('g4s:officer-auth-changed', () => {
     renderAdminAuthGate();
