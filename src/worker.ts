@@ -9,8 +9,6 @@ interface AssetsBinding {
 export interface WorkerEnv {
   AI?: WorkersAiBinding;
   ASSETS: AssetsBinding;
-  NID_GEMINI_API_KEY?: string;
-  GEMINI_API_KEY?: string;
 }
 
 interface ImageInput {
@@ -558,63 +556,6 @@ async function runWorkersAiVision(ai: WorkersAiBinding, images: ImageInput[]): P
   };
 }
 
-async function runGeminiRestFallback(apiKey: string, images: ImageInput[]): Promise<ExtractionOutcome> {
-  const models = ['gemini-4-hydrogen', 'gemini-3.5-flash-lite'];
-  let lastError: unknown = null;
-
-  for (const model of models) {
-    try {
-      const resp = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [
-              {
-                parts: [
-                  ...images.map((img) => ({
-                    inlineData: { mimeType: img.mimeType, data: img.data }
-                  })),
-                  { text: NID_EXTRACTION_PROMPT }
-                ]
-              }
-            ],
-            generationConfig: {
-              responseMimeType: 'application/json'
-            }
-          })
-        }
-      );
-
-      if (!resp.ok) {
-        lastError = new Error(`Gemini API HTTP ${resp.status}`);
-        continue;
-      }
-
-      const body = (await resp.json()) as {
-        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-      };
-      const text = body.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
-      return finalizeOutcome(parseJsonFromAiResponse(text));
-    } catch (err) {
-      lastError = err;
-    }
-  }
-
-  if (lastError) throw lastError;
-  return {
-    fields: { name: '', nid: '', address: '', bloodGroup: '' },
-    diagnostics: {
-      frontPresent: false,
-      backPresent: false,
-      addressStatus: 'unreadable',
-      frontStatus: 'unreadable',
-      reason: ''
-    }
-  };
-}
-
 const APP_APK_FALLBACK_URL =
   'https://github.com/g4scumilla/PF/releases/latest/download/app-release.apk';
 const APP_RELEASE_PAGE_URL = 'https://github.com/g4scumilla/PF/releases/latest';
@@ -719,8 +660,7 @@ export default {
       return Response.json({
         ok: true,
         runtime: 'cloudflare-workers',
-        hasWorkersAi: Boolean(env.AI),
-        hasGeminiKey: Boolean((env.NID_GEMINI_API_KEY || env.GEMINI_API_KEY || '').trim())
+        hasWorkersAi: Boolean(env.AI)
       });
     }
 
@@ -806,8 +746,6 @@ export default {
           images.push({ mimeType, data });
         }
 
-        const geminiKey = (env.NID_GEMINI_API_KEY || env.GEMINI_API_KEY || '').trim();
-
         if (env.AI) {
           try {
             const outcome = await runWorkersAiVision(env.AI, images);
@@ -818,31 +756,12 @@ export default {
               diagnostics: outcome.diagnostics
             });
           } catch (workersAiErr) {
-            if (geminiKey) {
-              const outcome = await runGeminiRestFallback(geminiKey, images);
-              return Response.json({
-                ok: true,
-                provider: 'gemini',
-                data: outcome.fields,
-                diagnostics: outcome.diagnostics
-              });
-            }
             const errMsg = String((workersAiErr as { message?: string })?.message || 'Workers AI scan failed.');
             return Response.json(
               { ok: false, error: 'Cloudflare Workers AI error: ' + errMsg },
               { status: 500 }
             );
           }
-        }
-
-        if (geminiKey) {
-          const outcome = await runGeminiRestFallback(geminiKey, images);
-          return Response.json({
-            ok: true,
-            provider: 'gemini',
-            data: outcome.fields,
-            diagnostics: outcome.diagnostics
-          });
         }
 
         return Response.json(
