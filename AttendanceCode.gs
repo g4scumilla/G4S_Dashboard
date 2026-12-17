@@ -1042,7 +1042,7 @@ function handleSendAttendanceReportEmail_(payload) {
     }
 
     const attachmentNames = attachments.map(function (b) { return b.getName(); });
-    const htmlBody = buildReportHtmlDocument_({
+    const htmlBody = buildEmailReportHtml_({
       reportTitle,
       scopeName,
       scopeCode,
@@ -1050,11 +1050,7 @@ function handleSendAttendanceReportEmail_(payload) {
       periodLabel,
       logoDataUrl,
       summary,
-      records,
-      forWord: false,
-      isEmailBody: true,
-      thumbCache,
-      photoState: { embeddedCount: 0, maxPhotos: 30 },
+      recordsCount: records.length,
       attachmentNames: attachmentNames
     });
 
@@ -1353,6 +1349,64 @@ function buildReportAttachmentBlob_(opts) {
   return Utilities.newBlob(pdfHtml, 'text/html', opts.baseName + '.html')
     .getAs('application/pdf')
     .setName(opts.baseName + '.pdf');
+}
+
+function buildEmailReportHtml_(opts) {
+  const s = opts.summary || {};
+  const officerCount = s.officerCount !== undefined ? s.officerCount : 0;
+  const shiftCount = s.shiftCount !== undefined ? s.shiftCount : (opts.recordsCount || 0);
+  const completedCount = s.completedCount !== undefined ? s.completedCount : 0;
+  const totalHours = s.totalHoursFormatted || '0h 00m';
+  const exceptions = s.exceptionCount !== undefined ? s.exceptionCount : 0;
+  const nowStr = Utilities.formatDate(new Date(), ATT_CONFIG.TIMEZONE, 'dd-MMM-yyyy, hh:mm a');
+
+  const logoHtml = opts.logoDataUrl
+    ? '<img src="' + opts.logoDataUrl + '" width="80" height="60" alt="G4S Logo" style="width:80px;height:60px;object-fit:contain;display:block;margin-left:auto;" />'
+    : '<span style="display:inline-block;padding:5px 10px;background:#ce1126;color:#ffffff;font-weight:bold;font-size:14px;border-radius:4px;">G4S</span>';
+
+  const attachmentList = Array.isArray(opts.attachmentNames) ? opts.attachmentNames : [];
+  const attachmentNamesStr = attachmentList.length > 0 ? attachmentList.join(', ') : 'Attendance Report Document';
+
+  return '<!DOCTYPE html><html>' +
+    '<head><meta charset="utf-8"><title>' + escapeHtml_(opts.reportTitle) + '</title></head>' +
+    '<body style="font-family:Arial,Helvetica,sans-serif;color:#0f172a;margin:20px;font-size:12px;">' +
+      '<table style="width:100%;border-collapse:collapse;border-bottom:2px solid #065f46;margin-bottom:14px;">' +
+        '<tr>' +
+          '<td style="vertical-align:top;padding-bottom:10px;">' +
+            '<div style="font-size:11px;font-weight:bold;color:#065f46;letter-spacing:0.4px;">G4S Secure Solutions · Cumilla Branch</div>' +
+            '<div style="font-size:16px;font-weight:bold;color:#0f172a;margin-top:3px;">' + escapeHtml_(opts.reportTitle) + '</div>' +
+            '<div style="font-size:11px;color:#475569;margin-top:3px;">Period: ' + escapeHtml_(opts.periodLabel) + '</div>' +
+          '</td>' +
+          '<td style="text-align:right;vertical-align:top;padding-bottom:10px;width:100px;">' +
+            logoHtml +
+          '</td>' +
+        '</tr>' +
+      '</table>' +
+      '<div style="border:1px solid #cbd5e1;background:#f8fafc;padding:12px;border-radius:6px;margin-bottom:14px;">' +
+        '<div style="font-weight:bold;font-size:13px;color:#065f46;margin-bottom:6px;">Report Overview</div>' +
+        '<table style="width:100%;border-collapse:collapse;font-size:11px;">' +
+          '<tr>' +
+            '<td style="padding:4px 0;"><strong>Scope:</strong> ' + escapeHtml_(opts.scopeName) + ' (' + escapeHtml_(opts.scopeCode) + ')</td>' +
+            '<td style="padding:4px 0;"><strong>Zone:</strong> ' + escapeHtml_(opts.scopeZone) + '</td>' +
+          '</tr>' +
+          '<tr>' +
+            '<td style="padding:4px 0;"><strong>Personnel:</strong> ' + escapeHtml_(officerCount) + '</td>' +
+            '<td style="padding:4px 0;"><strong>Shifts:</strong> ' + escapeHtml_(shiftCount) + ' (Completed: ' + escapeHtml_(completedCount) + ')</td>' +
+          '</tr>' +
+          '<tr>' +
+            '<td style="padding:4px 0;"><strong>Total Duty:</strong> ' + escapeHtml_(totalHours) + '</td>' +
+            '<td style="padding:4px 0;"><strong>Exceptions:</strong> ' + escapeHtml_(exceptions) + '</td>' +
+          '</tr>' +
+        '</table>' +
+      '</div>' +
+      '<div style="border:1px solid #a7f3d0;background:#ecfdf5;color:#065f46;padding:10px 12px;border-radius:6px;margin-bottom:14px;font-size:11px;">' +
+        '<strong>Attachment Notice:</strong> The complete attendance records and shift breakdown are attached to this email as <strong>' + escapeHtml_(attachmentNamesStr) + '</strong>.' +
+      '</div>' +
+      '<div style="border:1px solid #fde68a;background:#fffbeb;color:#92400e;padding:8px 10px;border-radius:4px;margin-bottom:12px;font-size:10.5px;">' +
+        '<strong>Do Not Reply:</strong> This is an automated attendance report from G4S Cumilla Branch. Please do not reply to this email.' +
+      '</div>' +
+      '<p style="margin-top:10px;font-size:10px;color:#64748b;">Generated via G4S Cumilla Attendance Admin · ' + escapeHtml_(nowStr) + '</p>' +
+    '</body></html>';
 }
 
 function buildReportHtmlDocument_(opts) {
