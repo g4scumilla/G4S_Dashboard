@@ -1360,9 +1360,7 @@ function buildEmailReportHtml_(opts) {
   const exceptions = s.exceptionCount !== undefined ? s.exceptionCount : 0;
   const nowStr = Utilities.formatDate(new Date(), ATT_CONFIG.TIMEZONE, 'dd-MMM-yyyy, hh:mm a');
 
-  const logoHtml = opts.logoDataUrl
-    ? '<img src="' + opts.logoDataUrl + '" width="88" height="66" alt="G4S Logo" style="width:88px;height:66px;object-fit:contain;display:block;margin-left:auto;" />'
-    : '<div style="display:inline-block;padding:6px 12px;background:#ce1126;color:#ffffff;font-weight:bold;font-size:15px;letter-spacing:1px;border-radius:4px;text-align:center;">G4S</div>';
+  const logoHtml = '<div style="display:inline-block;padding:8px 16px;background:#ce1126;color:#ffffff;font-weight:bold;font-size:16px;letter-spacing:1.5px;border-radius:4px;text-align:center;font-family:Arial,sans-serif;">G4S</div>';
 
   const attachmentList = Array.isArray(opts.attachmentNames) ? opts.attachmentNames : [];
   let attachmentDisplayHtml = '';
