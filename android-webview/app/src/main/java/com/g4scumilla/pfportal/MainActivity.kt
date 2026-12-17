@@ -245,11 +245,22 @@ class MainActivity : AppCompatActivity() {
         webView.saveState(outState)
     }
 
+    override fun onPause() {
+        super.onPause()
+        runCatching { CookieManager.getInstance().flush() }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        runCatching { CookieManager.getInstance().flush() }
+    }
+
     override fun onDestroy() {
         pendingWebPermissionRequest?.deny()
         pendingWebPermissionRequest = null
         activeLocationCleanup?.invoke()
         activeLocationCleanup = null
+        runCatching { CookieManager.getInstance().flush() }
         super.onDestroy()
     }
 
@@ -614,6 +625,43 @@ class MainActivity : AppCompatActivity() {
                 } catch (_: Exception) {
                     openAppSettings()
                 }
+            }
+        }
+
+        @android.webkit.JavascriptInterface
+        fun saveAuthSession(key: String?, valueJson: String?) {
+            val cleanKey = key?.trim().orEmpty()
+            val cleanVal = valueJson.orEmpty()
+            if (cleanKey.isEmpty() || cleanVal.isEmpty()) return
+            runCatching {
+                getSharedPreferences("g4s_persistent_auth", Context.MODE_PRIVATE)
+                    .edit()
+                    .putString(cleanKey, cleanVal)
+                    .apply()
+                CookieManager.getInstance().flush()
+            }
+        }
+
+        @android.webkit.JavascriptInterface
+        fun loadAuthSession(key: String?): String {
+            val cleanKey = key?.trim().orEmpty()
+            if (cleanKey.isEmpty()) return ""
+            return runCatching {
+                getSharedPreferences("g4s_persistent_auth", Context.MODE_PRIVATE)
+                    .getString(cleanKey, "") ?: ""
+            }.getOrDefault("")
+        }
+
+        @android.webkit.JavascriptInterface
+        fun clearAuthSession(key: String?) {
+            val cleanKey = key?.trim().orEmpty()
+            if (cleanKey.isEmpty()) return
+            runCatching {
+                getSharedPreferences("g4s_persistent_auth", Context.MODE_PRIVATE)
+                    .edit()
+                    .remove(cleanKey)
+                    .apply()
+                CookieManager.getInstance().flush()
             }
         }
     }

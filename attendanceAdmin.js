@@ -13,6 +13,11 @@ import {
   saveUserEmailSettingsToFirestore,
   getUserEmailSettingsFromFirestore
 } from './src/firebaseClient.ts';
+import {
+  savePersistentSession,
+  loadPersistentSessionSync,
+  restorePersistentSessionAsync
+} from './src/persistentSession.ts';
 
 const STORAGE_ATT_DATA_KEY = 'g4s_cumilla_patrol_user_v2';
 const STORAGE_ATT_URL_KEY = 'g4s_att_apps_script_url';
@@ -645,22 +650,19 @@ export function signOutAttendanceAdmin() {
 }
 
 function loadActiveUserSession() {
-  try {
-    const raw = localStorage.getItem(STORAGE_ATA_ACTIVE_USER_KEY);
-    const parsed = raw ? JSON.parse(raw) : null;
-    if (parsed && parsed.usernameKey) {
-      const users = loadUsersDirectory();
-      const match = users.find((u) => u.usernameKey === parsed.usernameKey);
-      const source = match || parsed;
-      ataState.activeUser = {
-        usernameKey: source.usernameKey,
-        username: source.username || source.usernameKey,
-        displayName: source.displayName || source.username || source.usernameKey
-      };
-      return;
-    }
-  } catch (_) {
-    // Ignore
+  const parsed = loadPersistentSessionSync(STORAGE_ATA_ACTIVE_USER_KEY);
+  if (parsed && parsed.usernameKey) {
+    const users = loadUsersDirectory();
+    const match = users.find((u) => u.usernameKey === parsed.usernameKey);
+    const source = match || parsed;
+    ataState.activeUser = {
+      usernameKey: source.usernameKey,
+      username: source.username || source.usernameKey,
+      displayName: source.displayName || source.username || source.usernameKey,
+      role: source.role === 'officer' ? 'officer' : 'admin',
+      loggedInAt: parsed.loggedInAt || new Date().toISOString()
+    };
+    return;
   }
   ataState.activeUser = null;
 }
@@ -678,18 +680,12 @@ function saveActiveUserSession(user) {
     ? {
         usernameKey: user.usernameKey,
         username: user.username,
-        displayName: user.displayName || user.username
+        displayName: user.displayName || user.username,
+        role: user.role === 'officer' ? 'officer' : 'admin',
+        loggedInAt: user.loggedInAt || ataState.activeUser?.loggedInAt || new Date().toISOString()
       }
     : null;
-  try {
-    if (ataState.activeUser) {
-      localStorage.setItem(STORAGE_ATA_ACTIVE_USER_KEY, JSON.stringify(ataState.activeUser));
-    } else {
-      localStorage.removeItem(STORAGE_ATA_ACTIVE_USER_KEY);
-    }
-  } catch (_) {
-    // Ignore
-  }
+  savePersistentSession(STORAGE_ATA_ACTIVE_USER_KEY, ataState.activeUser);
 }
 
 function loadAllEmailPrefsMap() {
@@ -4455,6 +4451,17 @@ export function initAttendanceAdminModule(portalRef) {
   syncEmailDraftFromActiveUser().then(() => {
     renderSetEmailSection();
   });
+
+  if (!isAttendanceAdminLoggedIn()) {
+    restorePersistentSessionAsync(STORAGE_ATA_ACTIVE_USER_KEY)
+      .then(async (restored) => {
+        if (restored && restored.usernameKey && !isAttendanceAdminLoggedIn()) {
+          await setAttendanceAdminSession(restored);
+          window.dispatchEvent(new CustomEvent('g4s:admin-session-restored'));
+        }
+      })
+      .catch(() => {});
+  }
 
   pullSheetAttendanceData().then(() => {
     renderAllViews();

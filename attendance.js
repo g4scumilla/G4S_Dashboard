@@ -9,6 +9,11 @@ import {
   saveUserProfileToFirestore,
   getUserProfileFromFirestore
 } from './src/firebaseClient.ts';
+import {
+  savePersistentSession,
+  loadPersistentSessionSync,
+  restorePersistentSessionAsync
+} from './src/persistentSession.ts';
 import { authenticateAdminUser, setAttendanceAdminSession } from './attendanceAdmin.js';
 
 const STORAGE_ATT_DATA_KEY = 'g4s_cumilla_patrol_user_v2';
@@ -179,41 +184,86 @@ function isOfficerLoggedIn() {
   return Boolean(attState.activeUser && attState.activeUser.personnelCode);
 }
 
+function hydrateProfileFromOfficerSession(sessionUser) {
+  if (!sessionUser || !sessionUser.personnelCode) return;
+  const code = String(sessionUser.personnelCode).trim();
+  const prev = attState.profile || {};
+  const isSameUser = prev.personnelCode && normalizeUserKey(prev.personnelCode) === normalizeUserKey(code);
+  const localDirMatch = loadLocalUsersDirectory().find(
+    (u) => u && normalizeUserKey(u.usernameKey || u.username) === normalizeUserKey(code)
+  );
+
+  attState.profile = {
+    id: String(sessionUser.userId || (isSameUser ? prev.id : '') || sanitizeKey(code)),
+    personnelCode: code,
+    fullName: String(
+      (isSameUser ? prev.fullName : '') ||
+        sessionUser.fullName ||
+        localDirMatch?.displayName ||
+        code
+    )
+      .trim()
+      .toUpperCase(),
+    designation: String(
+      (isSameUser && prev.designation) ||
+        sessionUser.designation ||
+        localDirMatch?.designation ||
+        'Patrol Officer'
+    ).trim(),
+    dutyPost: String(
+      (isSameUser && prev.dutyPost) ||
+        sessionUser.dutyPost ||
+        localDirMatch?.dutyPost ||
+        'Alpha - 1'
+    ).trim(),
+    branchUnit: String(
+      (isSameUser && prev.branchUnit) ||
+        sessionUser.branchUnit ||
+        localDirMatch?.branchUnit ||
+        'Cumilla Branch'
+    ).trim(),
+    phone: String(
+      (isSameUser ? prev.phone : '') ||
+        sessionUser.phone ||
+        localDirMatch?.phone ||
+        ''
+    ).trim()
+  };
+}
+
 function saveActiveOfficerSession(user) {
   attState.activeUser = user
     ? {
         userId: String(user.userId || user.id || sanitizeKey(user.personnelCode)),
         personnelCode: String(user.personnelCode || '').trim(),
         fullName: String(user.fullName || user.displayName || user.personnelCode || '').trim(),
-        role: user.role === 'admin' ? 'admin' : 'officer'
+        designation: String(user.designation || '').trim(),
+        dutyPost: String(user.dutyPost || '').trim(),
+        branchUnit: String(user.branchUnit || '').trim(),
+        phone: String(user.phone || '').trim(),
+        role: user.role === 'admin' ? 'admin' : 'officer',
+        loggedInAt: user.loggedInAt || attState.activeUser?.loggedInAt || new Date().toISOString()
       }
     : null;
-  try {
-    if (attState.activeUser) {
-      localStorage.setItem(STORAGE_ATT_ACTIVE_USER_KEY, JSON.stringify(attState.activeUser));
-    } else {
-      localStorage.removeItem(STORAGE_ATT_ACTIVE_USER_KEY);
-    }
-  } catch (_) {
-    // Ignore storage errors
-  }
+  savePersistentSession(STORAGE_ATT_ACTIVE_USER_KEY, attState.activeUser);
 }
 
 function loadActiveOfficerSession() {
-  try {
-    const raw = localStorage.getItem(STORAGE_ATT_ACTIVE_USER_KEY);
-    const parsed = raw ? JSON.parse(raw) : null;
-    if (parsed && parsed.personnelCode) {
-      attState.activeUser = {
-        userId: String(parsed.userId || sanitizeKey(parsed.personnelCode)),
-        personnelCode: String(parsed.personnelCode).trim(),
-        fullName: String(parsed.fullName || parsed.personnelCode).trim(),
-        role: parsed.role === 'admin' ? 'admin' : 'officer'
-      };
-      return;
-    }
-  } catch (_) {
-    // Ignore parse errors
+  const parsed = loadPersistentSessionSync(STORAGE_ATT_ACTIVE_USER_KEY);
+  if (parsed && parsed.personnelCode) {
+    attState.activeUser = {
+      userId: String(parsed.userId || sanitizeKey(parsed.personnelCode)),
+      personnelCode: String(parsed.personnelCode).trim(),
+      fullName: String(parsed.fullName || parsed.personnelCode).trim(),
+      designation: String(parsed.designation || '').trim(),
+      dutyPost: String(parsed.dutyPost || '').trim(),
+      branchUnit: String(parsed.branchUnit || '').trim(),
+      phone: String(parsed.phone || '').trim(),
+      role: parsed.role === 'admin' ? 'admin' : 'officer',
+      loggedInAt: parsed.loggedInAt || new Date().toISOString()
+    };
+    hydrateProfileFromOfficerSession(attState.activeUser);
+    return;
   }
   attState.activeUser = null;
 }
@@ -366,6 +416,10 @@ function applyAuthenticatedUserToState(userObj) {
     userId: attState.profile.id,
     personnelCode: attState.profile.personnelCode,
     fullName: attState.profile.fullName,
+    designation: attState.profile.designation,
+    dutyPost: attState.profile.dutyPost,
+    branchUnit: attState.profile.branchUnit,
+    phone: attState.profile.phone,
     role: userObj.role === 'admin' ? 'admin' : 'officer'
   });
   saveLocalStore();
@@ -2835,7 +2889,8 @@ export function initAttendanceModule(portalRef) {
   loadLocalStore();
   loadActiveOfficerSession();
 
-  if (isOfficerLoggedIn()) {
+  const hydrateLoggedInOfficerFromCloud = () => {
+    if (!isOfficerLoggedIn()) return;
     syncAttendanceFromSheet({ silent: true });
     getUserProfileFromFirestore(attState.activeUser.personnelCode)
       .then((cloudProf) => {
@@ -2846,8 +2901,33 @@ export function initAttendanceModule(portalRef) {
         }
       })
       .catch(() => {});
+  };
+
+  if (isOfficerLoggedIn()) {
+    hydrateLoggedInOfficerFromCloud();
   } else {
     attState.profile = { ...DEFAULT_USER_PROFILE };
+    restorePersistentSessionAsync(STORAGE_ATT_ACTIVE_USER_KEY)
+      .then((restored) => {
+        if (restored && restored.personnelCode && !isOfficerLoggedIn()) {
+          attState.activeUser = {
+            userId: String(restored.userId || sanitizeKey(restored.personnelCode)),
+            personnelCode: String(restored.personnelCode).trim(),
+            fullName: String(restored.fullName || restored.personnelCode).trim(),
+            designation: String(restored.designation || '').trim(),
+            dutyPost: String(restored.dutyPost || '').trim(),
+            branchUnit: String(restored.branchUnit || '').trim(),
+            phone: String(restored.phone || '').trim(),
+            role: restored.role === 'admin' ? 'admin' : 'officer',
+            loggedInAt: restored.loggedInAt || new Date().toISOString()
+          };
+          hydrateProfileFromOfficerSession(attState.activeUser);
+          saveLocalStore();
+          renderAllViews();
+          hydrateLoggedInOfficerFromCloud();
+        }
+      })
+      .catch(() => {});
   }
 
   if (attEls.gateLoginForm) {
@@ -3101,6 +3181,16 @@ export function initAttendanceModule(portalRef) {
   if (attEls.repPdfBtn) {
     attEls.repPdfBtn.addEventListener('click', handleShareOrSavePdf);
   }
+
+  window.addEventListener('storage', (e) => {
+    if (e.key === STORAGE_ATT_ACTIVE_USER_KEY) {
+      loadActiveOfficerSession();
+      if (!isOfficerLoggedIn()) {
+        attState.profile = { ...DEFAULT_USER_PROFILE };
+      }
+      renderAllViews();
+    }
+  });
 
   if (attState.clockTimerId) {
     clearInterval(attState.clockTimerId);

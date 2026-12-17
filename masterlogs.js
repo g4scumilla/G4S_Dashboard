@@ -16,9 +16,10 @@ import {
   signOutAttendanceAdmin,
   getActiveAdminUser
 } from './attendanceAdmin.js';
+import { loadPersistentSessionSync } from './src/persistentSession.ts';
 
 const STORAGE_MASTERLOGS_KEY = 'g4s_cumilla_masterlogs_v1';
-const STORAGE_OFFICER_SESSION_KEY = 'g4s_att_active_officer_v1';
+const STORAGE_OFFICER_SESSION_KEY = 'g4s_att_active_user_v1';
 const MAX_LOCAL_MASTERLOGS = 800;
 const PAGE_SIZE = 60;
 const G4S_LOGO_SRC = './assets/aistudio/images__1__44af763e.png';
@@ -105,8 +106,7 @@ function detectActorContext() {
     };
   }
   try {
-    const rawOfficer = localStorage.getItem(STORAGE_OFFICER_SESSION_KEY);
-    const officer = rawOfficer ? JSON.parse(rawOfficer) : null;
+    const officer = loadPersistentSessionSync(STORAGE_OFFICER_SESSION_KEY);
     if (officer && (officer.personnelCode || officer.fullName)) {
       const label =
         officer.fullName && officer.personnelCode
@@ -964,10 +964,18 @@ export function initMasterlogsModule(portalRef) {
     });
   }
 
-  window.addEventListener('g4s:admin-auth-changed', () => {
+  const syncMasterlogsAuthState = () => {
     renderMasterlogsAuthGate();
     if (isMasterlogsViewVisible() && isAttendanceAdminLoggedIn()) {
       refreshMasterlogsData({ forceCloud: true });
+    }
+  };
+
+  window.addEventListener('g4s:admin-auth-changed', syncMasterlogsAuthState);
+  window.addEventListener('g4s:admin-session-restored', syncMasterlogsAuthState);
+  window.addEventListener('storage', (e) => {
+    if (e.key === 'g4s_ata_active_user_v1') {
+      syncMasterlogsAuthState();
     }
   });
 
