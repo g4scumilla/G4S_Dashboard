@@ -2885,12 +2885,12 @@ export function initAttendanceModule(portalRef) {
         : 'G4S CUMILLA BRANCH';
     }
     if (attEls.gateTitle) {
-      attEls.gateTitle.textContent = isAdmin ? 'Attendance Admin Login' : 'Attendance Login';
+      attEls.gateTitle.textContent = isAdmin ? 'Branch Tools Admin Login' : 'Branch Tools Login';
     }
     if (attEls.gateSub) {
       attEls.gateSub.textContent = isAdmin
-        ? 'Sign in with your Admin credentials to manage Attendance'
-        : 'Sign in with your Clock Number and PIN to continue to Patrol Attendance';
+        ? 'Sign in with your Admin credentials to manage G4S Cumilla Branch Tools'
+        : 'Sign in with your Clock Number and PIN to continue to G4S Cumilla Branch Tools';
     }
     syncEyeToggleState(attEls.gatePinToggle, attEls.gatePin, 'Show PIN', 'Hide PIN', false);
     syncEyeToggleState(
