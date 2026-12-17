@@ -237,10 +237,103 @@ const els = {
 
 const STORAGE_THEME_KEY = 'pf_portal_theme';
 let initialSessionsResolved = false;
+let splashShownAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
+let splashHideTimer = null;
+let splashDoneTimer = null;
+let shellRevealTimer = null;
+let lastRenderedRouteKey = '';
+let lastAuthLoggedInState = false;
+
+function getSplashSubtitleText(mode = 'startup') {
+  const isBn = getCurrentLang() === 'bn';
+  if (mode === 'post-login') {
+    return isBn ? 'আপনার ড্যাশবোর্ড লোড হচ্ছে...' : 'Loading your dashboard...';
+  }
+  return isBn ? 'জি৪এস কুমিল্লা পোর্টাল চালু হচ্ছে...' : 'Starting G4S Cumilla Portal...';
+}
+
+function dismissAppSplashOverlay({ immediate = false } = {}) {
+  const splash = document.getElementById('app-startup-splash');
+  if (!splash) return;
+  if (splashHideTimer) {
+    clearTimeout(splashHideTimer);
+    splashHideTimer = null;
+  }
+  if (splashDoneTimer) {
+    clearTimeout(splashDoneTimer);
+    splashDoneTimer = null;
+  }
+  if (immediate) {
+    splash.classList.remove('is-exiting');
+    splash.classList.add('is-hidden');
+    return;
+  }
+  if (splash.classList.contains('is-hidden') || splash.classList.contains('is-exiting')) {
+    return;
+  }
+  if (shellRevealTimer) {
+    clearTimeout(shellRevealTimer);
+    shellRevealTimer = null;
+  }
+  document.body.classList.remove('app-shell-revealing');
+  void document.body.offsetWidth;
+  document.body.classList.add('app-shell-revealing');
+  splash.classList.add('is-exiting');
+  splashDoneTimer = setTimeout(() => {
+    splash.classList.add('is-hidden');
+    splash.classList.remove('is-exiting');
+    splashDoneTimer = null;
+  }, 400);
+  shellRevealTimer = setTimeout(() => {
+    document.body.classList.remove('app-shell-revealing');
+    shellRevealTimer = null;
+  }, 420);
+}
+
+function showAppSplashOverlay(mode = 'post-login', autoDismissMs = 440) {
+  const splash = document.getElementById('app-startup-splash');
+  const sub = document.getElementById('app-splash-sub');
+  if (!splash) return;
+  if (splashHideTimer) {
+    clearTimeout(splashHideTimer);
+    splashHideTimer = null;
+  }
+  if (splashDoneTimer) {
+    clearTimeout(splashDoneTimer);
+    splashDoneTimer = null;
+  }
+  if (sub) {
+    sub.textContent = getSplashSubtitleText(mode);
+  }
+  splash.classList.remove('is-hidden', 'is-exiting');
+  void splash.offsetWidth;
+  splashShownAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  if (autoDismissMs > 0) {
+    splashHideTimer = setTimeout(() => {
+      dismissAppSplashOverlay();
+    }, autoDismissMs);
+  }
+}
+
+function triggerViewEnterAnimation(targetEl, routeKey) {
+  if (!targetEl) return;
+  const normalizedKey = String(routeKey || '').trim();
+  if (normalizedKey && normalizedKey === lastRenderedRouteKey) {
+    return;
+  }
+  lastRenderedRouteKey = normalizedKey;
+  targetEl.classList.remove('view-enter-anim');
+  void targetEl.offsetWidth;
+  targetEl.classList.add('view-enter-anim');
+}
 
 function init() {
   initThemeToggle();
   initLanguageMenu();
+  const splashSubEl = document.getElementById('app-splash-sub');
+  if (splashSubEl) {
+    splashSubEl.textContent = getSplashSubtitleText('startup');
+  }
   const brandLogoImg = document.getElementById('brand-logo-img');
   const brandLogoFallback = document.getElementById('brand-logo-fallback');
   if (brandLogoImg && brandLogoFallback) {
@@ -314,7 +407,14 @@ function init() {
       return appEnvState.isApp || detectAndroidAppContext().isApp;
     }
   });
+  lastAuthLoggedInState = isAnyUserLoggedIn();
   const handleAuthLifecycleUpdate = () => {
+    const nowLoggedIn = isAnyUserLoggedIn();
+    const justLoggedIn = !lastAuthLoggedInState && nowLoggedIn && initialSessionsResolved;
+    lastAuthLoggedInState = nowLoggedIn;
+    if (justLoggedIn) {
+      showAppSplashOverlay('post-login', 440);
+    }
     syncToolsRoute();
     syncAppNotificationSubscription();
     if (els.toolsProfileView && !els.toolsProfileView.classList.contains('hidden')) {
@@ -324,12 +424,29 @@ function init() {
   syncToolsRoute({ suppressGuestNotice: true });
   initPushNotificationsModule();
   syncAppNotificationSubscription();
+  const splashFailsafeTimer = setTimeout(() => {
+    dismissAppSplashOverlay();
+  }, 3600);
   Promise.all([waitForOfficerSessionRestore(), waitForAdminSessionRestore()]).finally(() => {
+    clearTimeout(splashFailsafeTimer);
     initialSessionsResolved = true;
+    lastAuthLoggedInState = isAnyUserLoggedIn();
     syncToolsRoute({ suppressGuestNotice: false });
     syncAppNotificationSubscription();
     if (els.toolsProfileView && !els.toolsProfileView.classList.contains('hidden')) {
       refreshToolsProfileView();
+    }
+    const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const elapsedMs = Math.max(0, nowMs - splashShownAt);
+    const isRunningInApp = appEnvState.isApp || detectAndroidAppContext().isApp;
+    const minSplashMs = isRunningInApp ? 150 : 480;
+    const waitMs = Math.max(0, minSplashMs - elapsedMs);
+    if (waitMs > 0) {
+      splashHideTimer = setTimeout(() => {
+        dismissAppSplashOverlay();
+      }, waitMs);
+    } else {
+      dismissAppSplashOverlay();
     }
   });
   window.addEventListener('g4s:admin-auth-changed', handleAuthLifecycleUpdate);
@@ -3441,6 +3558,7 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
     showElement(els.pfPortalShell);
     document.body.dataset.stage = state.portalStage || 'search';
     syncEndpointVisibility();
+    triggerViewEnterAnimation(els.pfPortalShell, `pf:${anyLoggedIn ? 'in' : 'guest'}`);
     return;
   }
 
@@ -3485,53 +3603,86 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
   let menuTitleKey = 'tools.title';
   let menuSubKey = 'tools.desc';
 
+  let activeViewEl = els.toolsMenuView;
+  let activeRouteKey = `tools-menu:${anyLoggedIn ? 'in' : 'guest'}`;
+
   if (isHomeRoute || hash === '#tools-attendance') {
     showElement(els.toolsAttendanceView);
+    activeViewEl = els.toolsAttendanceView;
+    activeRouteKey = `att:${officerOn ? 'off' : adminOn ? 'adm' : 'guest'}`;
   } else if (hash === '#tools-profile') {
     showElement(els.toolsProfileView);
     refreshToolsProfileView();
+    activeViewEl = els.toolsProfileView;
+    activeRouteKey = `profile:${anyLoggedIn ? 'in' : 'guest'}`;
   } else if (hash === '#tools-download') {
     showElement(els.toolsDownloadView);
     menuTitleKey = 'tools.form.title';
     menuSubKey = 'tools.form.sub';
+    activeViewEl = els.toolsDownloadView;
+    activeRouteKey = 'download';
   } else if (hash === '#tools-attendance-admin') {
     showElement(els.toolsAttendanceAdminView);
     refreshAttendanceAdminData();
+    activeViewEl = els.toolsAttendanceAdminView;
+    activeRouteKey = `att-admin:${adminOn ? 'in' : 'guest'}`;
   } else if (isSettingsRoute) {
     showElement(els.toolsAttendanceAdminSettingsView);
     refreshAttendanceAdminData();
+    activeViewEl = els.toolsAttendanceAdminSettingsView;
+    activeRouteKey = `att-settings:${adminOn ? 'in' : 'guest'}`;
   } else if (hash === '#tools-training') {
     showElement(els.toolsTrainingView);
+    activeViewEl = els.toolsTrainingView;
+    activeRouteKey = 'training';
   } else if (hash === '#tools-masterlogs') {
     showElement(els.toolsMasterlogsView);
     refreshMasterlogsData({ forceCloud: true });
+    activeViewEl = els.toolsMasterlogsView;
+    activeRouteKey = `masterlogs:${adminOn ? 'in' : 'guest'}`;
   } else if (hash === '#tools-id-card') {
     showElement(els.toolsIdCardView);
     menuTitleKey = 'idcard.title';
     menuSubKey = 'idcard.sub';
+    activeViewEl = els.toolsIdCardView;
+    activeRouteKey = 'id-card';
   } else if (hash === '#tools-faq') {
     showElement(els.toolsFaqView);
     menuTitleKey = 'tools.faq.title';
     menuSubKey = 'tools.faq.viewSub';
+    activeViewEl = els.toolsFaqView;
+    activeRouteKey = 'faq';
   } else if (hash === '#tools-privacy') {
     showElement(els.toolsPrivacyView);
     menuTitleKey = 'tools.privacy.title';
     menuSubKey = 'tools.privacy.viewSub';
+    activeViewEl = els.toolsPrivacyView;
+    activeRouteKey = 'privacy';
   } else if (hash === '#tools-terms') {
     showElement(els.toolsTermsView);
     menuTitleKey = 'tools.terms.title';
     menuSubKey = 'tools.terms.viewSub';
+    activeViewEl = els.toolsTermsView;
+    activeRouteKey = 'terms';
   } else if (hash === '#tools-about') {
     showElement(els.toolsAboutView);
     menuTitleKey = 'tools.about.title';
     menuSubKey = 'tools.about.viewSub';
+    activeViewEl = els.toolsAboutView;
+    activeRouteKey = 'about';
   } else if (hash === '#tools-contact') {
     showElement(els.toolsContactView);
     menuTitleKey = 'tools.contact.title';
     menuSubKey = 'tools.contact.viewSub';
+    activeViewEl = els.toolsContactView;
+    activeRouteKey = 'contact';
   } else {
     showElement(els.toolsMenuView);
+    activeViewEl = els.toolsMenuView;
+    activeRouteKey = `tools-menu:${anyLoggedIn ? 'in' : 'guest'}`;
   }
+
+  triggerViewEnterAnimation(activeViewEl, activeRouteKey);
 
   if (els.toolsPageTitle) {
     els.toolsPageTitle.dataset.i18n = menuTitleKey;

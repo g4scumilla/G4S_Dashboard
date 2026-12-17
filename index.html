@@ -22,10 +22,231 @@
       rel="stylesheet"
     />
     <link rel="stylesheet" href="./style.css" />
+    <style id="g4s-critical-splash-css">
+      @keyframes g4sPreSpin {
+        0% { transform: rotate(0deg); }
+        100% { transform: rotate(360deg); }
+      }
+      @keyframes g4sShimmerSlide {
+        0% { transform: translateX(-100%); }
+        100% { transform: translateX(300%); }
+      }
+      @keyframes g4sGlowPulse {
+        0%, 100% { transform: scale(1); opacity: 0.22; }
+        50% { transform: scale(1.12); opacity: 0.42; }
+      }
+      @keyframes g4sLogoIn {
+        0% { transform: scale(0.92); opacity: 0; }
+        100% { transform: scale(1); opacity: 1; }
+      }
+      @keyframes g4sMetaIn {
+        0% { transform: translate3d(0, 6px, 0); opacity: 0; }
+        100% { transform: translate3d(0, 0, 0); opacity: 1; }
+      }
+      #app-startup-splash {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        background: linear-gradient(180deg, #e9f7f3 0%, #f4faf8 55%, #ffffff 100%);
+        font-family: 'Plus Jakarta Sans', 'Noto Sans Bengali', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        user-select: none;
+        -webkit-user-select: none;
+        opacity: 1;
+        transform: scale(1);
+        transition: opacity 380ms cubic-bezier(0.22, 1, 0.36, 1), transform 380ms cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      html.dark #app-startup-splash {
+        background: linear-gradient(180deg, #07120e 0%, #0b1411 55%, #0a110f 100%);
+      }
+      #app-startup-splash.is-exiting {
+        opacity: 0;
+        transform: scale(1.02);
+        pointer-events: none;
+      }
+      #app-startup-splash.is-hidden {
+        display: none !important;
+      }
+      .g4s-splash-ring-wrap {
+        position: relative;
+        width: 126px;
+        height: 126px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .g4s-splash-glow {
+        position: absolute;
+        width: 144px;
+        height: 144px;
+        border-radius: 9999px;
+        background: rgba(5, 150, 105, 0.25);
+        filter: blur(26px);
+        pointer-events: none;
+        animation: g4sGlowPulse 2.2s ease-in-out infinite;
+      }
+      html.dark .g4s-splash-glow {
+        background: rgba(16, 185, 129, 0.2);
+      }
+      .g4s-splash-ring {
+        width: 126px;
+        height: 126px;
+        will-change: transform;
+        animation: g4sPreSpin 1.15s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+      }
+      .g4s-splash-ring-track {
+        stroke: rgba(167, 243, 208, 0.72);
+      }
+      html.dark .g4s-splash-ring-track {
+        stroke: #022c22;
+      }
+      .g4s-splash-logo-frame {
+        position: absolute;
+        padding: 6px;
+        border-radius: 24px;
+        background: linear-gradient(135deg, #e6f8f0 0%, #ffffff 55%, #d1fae5 100%);
+        border: 1px solid #a7f3d0;
+        box-shadow: 0 12px 28px rgba(5, 150, 105, 0.18);
+        animation: g4sLogoIn 400ms cubic-bezier(0.22, 1, 0.36, 1) both;
+      }
+      html.dark .g4s-splash-logo-frame {
+        background: linear-gradient(135deg, #1e293b 0%, #0f172a 55%, #022c22 100%);
+        border-color: rgba(4, 120, 87, 0.6);
+        box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+      }
+      .g4s-splash-logo-box {
+        width: 78px;
+        height: 78px;
+        border-radius: 18px;
+        background: #ffffff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 10px;
+        overflow: hidden;
+        box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.06);
+      }
+      .g4s-splash-logo-box img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        display: block;
+      }
+      .g4s-splash-meta {
+        margin-top: 24px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        animation: g4sMetaIn 350ms 80ms cubic-bezier(0.22, 1, 0.36, 1) both;
+      }
+      .g4s-splash-title {
+        margin: 0;
+        font-size: 20px;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+        color: #064e3b;
+        line-height: 1.25;
+      }
+      .g4s-splash-title-sep {
+        font-weight: 600;
+        color: #059669;
+      }
+      html.dark .g4s-splash-title {
+        color: #a7f3d0;
+      }
+      html.dark .g4s-splash-title-sep {
+        color: #34d399;
+      }
+      .g4s-splash-bar-track {
+        margin-top: 14px;
+        width: 144px;
+        height: 4px;
+        border-radius: 9999px;
+        background: #d1fae5;
+        overflow: hidden;
+      }
+      html.dark .g4s-splash-bar-track {
+        background: #1e293b;
+      }
+      .g4s-splash-bar-shimmer {
+        height: 100%;
+        width: 50%;
+        border-radius: 9999px;
+        background: linear-gradient(90deg, transparent 0%, #059669 50%, transparent 100%);
+        will-change: transform;
+        animation: g4sShimmerSlide 1.35s ease-in-out infinite;
+      }
+      html.dark .g4s-splash-bar-shimmer {
+        background: linear-gradient(90deg, transparent 0%, #10b981 50%, transparent 100%);
+      }
+      .g4s-splash-sub {
+        margin: 12px 0 0;
+        font-size: 12px;
+        font-weight: 600;
+        letter-spacing: 0.015em;
+        color: #64748b;
+      }
+      html.dark .g4s-splash-sub {
+        color: #94a3b8;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .g4s-splash-glow,
+        .g4s-splash-ring,
+        .g4s-splash-logo-frame,
+        .g4s-splash-meta,
+        .g4s-splash-bar-shimmer {
+          animation: none !important;
+        }
+      }
+    </style>
+    <script>
+      (function () {
+        try {
+          if (localStorage.getItem('pf_portal_theme') === 'dark') {
+            document.documentElement.classList.add('dark');
+          }
+        } catch (_) {}
+      })();
+    </script>
     <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js" defer></script>
   </head>
   <body data-stage="tools" data-auth="guest">
+    <div id="app-startup-splash" role="status" aria-live="polite" aria-label="Starting G4S Cumilla Portal">
+      <div class="g4s-splash-ring-wrap">
+        <div class="g4s-splash-glow" aria-hidden="true"></div>
+        <svg class="g4s-splash-ring" viewBox="0 0 126 126" fill="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="g4sSplashRingGrad" x1="6" y1="6" x2="120" y2="120" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#064E3B" />
+              <stop offset="50%" stop-color="#059669" />
+              <stop offset="100%" stop-color="#34D399" stop-opacity="0.15" />
+            </linearGradient>
+          </defs>
+          <circle class="g4s-splash-ring-track" cx="63" cy="63" r="57" stroke-width="3.5" />
+          <circle cx="63" cy="63" r="57" stroke="url(#g4sSplashRingGrad)" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="118 240" />
+        </svg>
+        <div class="g4s-splash-logo-frame">
+          <div class="g4s-splash-logo-box">
+            <img src="./assets/aistudio/images__1__44af763e.png" alt="G4S Cumilla Branch" referrerpolicy="no-referrer" />
+          </div>
+        </div>
+      </div>
+      <div class="g4s-splash-meta">
+        <h2 id="app-splash-title" class="g4s-splash-title">
+          জি৪এস কুমিল্লা <span class="g4s-splash-title-sep">|</span> G4S Cumilla
+        </h2>
+        <div class="g4s-splash-bar-track" aria-hidden="true">
+          <div class="g4s-splash-bar-shimmer"></div>
+        </div>
+        <p id="app-splash-sub" class="g4s-splash-sub">Starting G4S Cumilla Portal...</p>
+      </div>
+    </div>
     <script>
       (function () {
         try {
@@ -38,6 +259,11 @@
             isApp || (/android/i.test(ua) && !/windows|macintosh|cros|iphone|ipad|ipod/i.test(ua));
           document.body.dataset.platform = isAndroid ? 'android' : 'other';
           document.body.dataset.runtime = isApp ? 'android-app' : 'web';
+          var lang = localStorage.getItem('g4s_pf_portal_lang');
+          var sub = document.getElementById('app-splash-sub');
+          if (sub && lang === 'bn') {
+            sub.textContent = 'জি৪এস কুমিল্লা পোর্টাল চালু হচ্ছে...';
+          }
         } catch (_) {}
       })();
     </script>

@@ -7,8 +7,11 @@ import android.app.DownloadManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
@@ -21,6 +24,7 @@ import android.os.CancellationSignal
 import android.os.Environment
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.print.PrintAttributes
 import android.print.PrintManager
 import android.provider.ContactsContract
@@ -29,6 +33,7 @@ import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.PathInterpolator
 import android.webkit.CookieManager
 import android.webkit.DownloadListener
 import android.webkit.GeolocationPermissions
@@ -43,7 +48,9 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
@@ -63,6 +70,7 @@ import java.util.function.Consumer
 class MainActivity : AppCompatActivity() {
 
     private lateinit var webView: WebView
+    private lateinit var startupOverlay: LinearLayout
     private lateinit var offlineOverlay: LinearLayout
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
     private var pendingCaptureUri: Uri? = null
@@ -80,6 +88,8 @@ class MainActivity : AppCompatActivity() {
     private var pageReadyForNotificationDispatch: Boolean = false
     private var mainFrameLoadFailed: Boolean = false
     private var lastPortalAttemptUrl: String? = null
+    private var startupDismissed: Boolean = false
+    private var startupLaunchTimeMs: Long = 0L
     private lateinit var offlineSubtitleView: TextView
     private lateinit var offlineRetryButton: Button
 
@@ -241,12 +251,14 @@ class MainActivity : AppCompatActivity() {
         NotificationPollJobService.schedule(this)
         captureNotificationTapIntent(intent)
 
+        startupLaunchTimeMs = SystemClock.elapsedRealtime()
+
         val root = FrameLayout(this).apply {
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
-            setBackgroundColor(Color.parseColor("#ECFDF5"))
+            setBackgroundColor(Color.parseColor("#E9F7F3"))
         }
 
         webView = WebView(this).apply {
@@ -256,10 +268,12 @@ class MainActivity : AppCompatActivity() {
             )
         }
 
+        startupOverlay = createStartupOverlay()
         offlineOverlay = createOfflineOverlay()
         offlineOverlay.visibility = View.GONE
 
         root.addView(webView)
+        root.addView(startupOverlay)
         root.addView(offlineOverlay)
         setContentView(root)
 
@@ -277,14 +291,20 @@ class MainActivity : AppCompatActivity() {
         })
 
         if (savedInstanceState != null) {
+            startupDismissed = true
+            startupOverlay.visibility = View.GONE
             webView.restoreState(savedInstanceState)
             if (!isNetworkAvailable() && (webView.url.isNullOrBlank() || webView.url == "about:blank" || webView.url?.startsWith("chrome-error://") == true)) {
                 showOfflineState()
             }
         } else if (!isNetworkAvailable()) {
+            startupDismissed = true
+            startupOverlay.visibility = View.GONE
             showOfflineState(BuildConfig.PORTAL_URL)
         } else {
+            webView.alpha = 0f
             webView.loadUrl(BuildConfig.PORTAL_URL)
+            mainHandler.postDelayed({ dismissStartupOverlaySmoothly() }, 6000L)
         }
     }
 
@@ -392,6 +412,7 @@ class MainActivity : AppCompatActivity() {
                     return
                 }
                 hideOfflineState()
+                dismissStartupOverlaySmoothly()
                 val printHookJs = """
                     (function() {
                       if (window.AndroidAppBridge && typeof window.AndroidAppBridge.printPage === 'function' && !window.__g4sPrintHooked) {
@@ -1408,6 +1429,13 @@ class MainActivity : AppCompatActivity() {
             lastPortalAttemptUrl = failedUrl
         }
         runOnUiThread {
+            startupDismissed = true
+            if (::startupOverlay.isInitialized) {
+                startupOverlay.animate().cancel()
+                startupOverlay.visibility = View.GONE
+            }
+            webView.animate().cancel()
+            webView.alpha = 1f
             webView.visibility = View.INVISIBLE
             runCatching { webView.stopLoading() }
             if (webView.url != "about:blank") {
@@ -1434,6 +1462,127 @@ class MainActivity : AppCompatActivity() {
             }
             offlineOverlay.visibility = View.GONE
             webView.visibility = View.VISIBLE
+        }
+    }
+
+    private fun dpToPx(dp: Int): Int = (dp * resources.displayMetrics.density).toInt()
+
+    private fun createStartupOverlay(): LinearLayout {
+        val bgGradient = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(
+                Color.parseColor("#E9F7F3"),
+                Color.parseColor("#F4FAF8"),
+                Color.WHITE
+            )
+        )
+
+        val layout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            background = bgGradient
+            setPadding(dpToPx(24), dpToPx(24), dpToPx(24), dpToPx(24))
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        }
+
+        val cardBg = GradientDrawable().apply {
+            setColor(Color.WHITE)
+            cornerRadius = dpToPx(24).toFloat()
+            setStroke(dpToPx(1), Color.parseColor("#A7F3D0"))
+        }
+
+        val logoCard = FrameLayout(this).apply {
+            background = cardBg
+            elevation = dpToPx(8).toFloat()
+            setPadding(dpToPx(12), dpToPx(12), dpToPx(12), dpToPx(12))
+            val lp = LinearLayout.LayoutParams(dpToPx(92), dpToPx(92))
+            layoutParams = lp
+            alpha = 0f
+            scaleX = 0.92f
+            scaleY = 0.92f
+        }
+
+        val iconView = ImageView(this).apply {
+            setImageResource(R.drawable.app_icon)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        }
+        logoCard.addView(iconView)
+
+        val titleView = TextView(this).apply {
+            text = "G4S Cumilla Branch"
+            textSize = 20f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.parseColor("#064E3B"))
+            gravity = Gravity.CENTER
+            setPadding(0, dpToPx(22), 0, dpToPx(10))
+        }
+
+        val spinner = ProgressBar(this).apply {
+            isIndeterminate = true
+            indeterminateTintList = ColorStateList.valueOf(Color.parseColor("#059669"))
+            val lp = LinearLayout.LayoutParams(dpToPx(28), dpToPx(28))
+            lp.topMargin = dpToPx(4)
+            lp.bottomMargin = dpToPx(8)
+            layoutParams = lp
+        }
+
+        val subtitleView = TextView(this).apply {
+            text = "Starting Portal..."
+            textSize = 12.5f
+            setTextColor(Color.parseColor("#64748B"))
+            gravity = Gravity.CENTER
+        }
+
+        layout.addView(logoCard)
+        layout.addView(titleView)
+        layout.addView(spinner)
+        layout.addView(subtitleView)
+
+        logoCard.animate()
+            .alpha(1f)
+            .scaleX(1f)
+            .scaleY(1f)
+            .setDuration(360L)
+            .setInterpolator(PathInterpolator(0.22f, 1f, 0.36f, 1f))
+            .start()
+
+        return layout
+    }
+
+    private fun dismissStartupOverlaySmoothly() {
+        runOnUiThread {
+            if (startupDismissed) return@runOnUiThread
+            val elapsed = SystemClock.elapsedRealtime() - startupLaunchTimeMs
+            val waitMs = (240L - elapsed).coerceAtLeast(0L)
+            mainHandler.postDelayed({
+                if (startupDismissed) return@postDelayed
+                startupDismissed = true
+                val smoothCurve = PathInterpolator(0.22f, 1f, 0.36f, 1f)
+                webView.animate()
+                    .alpha(1f)
+                    .setDuration(320L)
+                    .setInterpolator(smoothCurve)
+                    .start()
+                if (::startupOverlay.isInitialized && startupOverlay.visibility == View.VISIBLE) {
+                    startupOverlay.animate()
+                        .alpha(0f)
+                        .scaleX(1.02f)
+                        .scaleY(1.02f)
+                        .setDuration(360L)
+                        .setInterpolator(smoothCurve)
+                        .withEndAction {
+                            startupOverlay.visibility = View.GONE
+                        }
+                        .start()
+                }
+            }, waitMs)
         }
     }
 
