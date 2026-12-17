@@ -13,7 +13,7 @@ on:
       portal_url:
         description: 'Live Portal URL to load inside the Android WebView app'
         required: false
-        default: 'https://pf.nothingistruehereinourselves.workers.dev'
+        default: 'https://g4scumilla.vercel.app'
       release_tag:
         description: 'GitHub Release tag (e.g. app-latest)'
         required: false
@@ -45,7 +45,7 @@ jobs:
           else
             TAG="app-latest"
           fi
-          URL="${{ github.event.inputs.portal_url || vars.PORTAL_URL || 'https://pf.nothingistruehereinourselves.workers.dev' }}"
+          URL="${{ github.event.inputs.portal_url || vars.PORTAL_URL || 'https://g4scumilla.vercel.app' }}"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "portal_url=$URL" >> "$GITHUB_OUTPUT"
 

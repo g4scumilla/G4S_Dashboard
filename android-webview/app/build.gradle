@@ -5,7 +5,7 @@ plugins {
     id 'org.jetbrains.kotlin.android'
 }
 
-def portalUrlProp = project.findProperty('PORTAL_URL') ?: 'https://pf.nothingistruehereinourselves.workers.dev'
+def portalUrlProp = project.findProperty('PORTAL_URL') ?: 'https://g4scumilla.vercel.app'
 def safePortalUrl = portalUrlProp.toString().replace('"', '')
 def fbConfigFile = file('../../firebase-applet-config.json')
 def fbConfig = fbConfigFile.exists() ? new JsonSlurper().parse(fbConfigFile) : [:]
