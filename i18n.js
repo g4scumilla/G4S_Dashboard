@@ -18,6 +18,12 @@ const EN = {
   'nav.themeTitle': 'Switch Light / Dark Mode',
   'nav.toolsAria': 'Open Tools page',
   'nav.backAria': 'Go back',
+  'nav.signOut': 'Sign Out',
+  'nav.signOutAria': 'Sign Out',
+  'signout.confirmTitle': 'Confirm Sign Out',
+  'signout.confirmSub': 'Are you sure you want to sign out of your session?',
+  'signout.lblAccount': 'Signed-in Account',
+  'signout.confirmNote': 'You will stay signed out on this device until you log in again.',
 
   'notice.badge': 'Notice',
   'notice.text':
@@ -833,6 +839,12 @@ const BN = {
   'nav.themeTitle': 'লাইট / ডার্ক মোড পরিবর্তন',
   'nav.toolsAria': 'টুলস পেজ খুলুন',
   'nav.backAria': 'পিছনে যান',
+  'nav.signOut': 'সাইন আউট',
+  'nav.signOutAria': 'সাইন আউট',
+  'signout.confirmTitle': 'সাইন আউট নিশ্চিত করুন',
+  'signout.confirmSub': 'আপনি কি নিশ্চিতভাবে আপনার বর্তমান সেশন থেকে সাইন আউট করতে চান?',
+  'signout.lblAccount': 'সাইন-ইন করা অ্যাকাউন্ট',
+  'signout.confirmNote': 'পুনরায় লগইন না করা পর্যন্ত এই ডিভাইস থেকে সাইন আউট থাকবেন।',
 
   'notice.badge': 'নোটিশ',
   'notice.text':

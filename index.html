@@ -77,14 +77,6 @@
             </svg>
             <span data-i18n="nav.back">Back</span>
           </button>
-          <button type="button" class="nav-link nav-link-btn" data-open-portal-info>
-            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <circle cx="12" cy="12" r="10"></circle>
-              <path d="M12 16v-4"></path>
-              <path d="M12 8h.01"></path>
-            </svg>
-            <span data-i18n="nav.info">Info</span>
-          </button>
         </nav>
 
         <div class="topbar-actions">
@@ -155,19 +147,21 @@
             </svg>
           </button>
 
-          <a
-            href="#tools"
-            id="tools-menu-btn"
-            class="btn-topbar"
-            data-i18n-aria-label="nav.toolsAria"
-            aria-label="Open Tools page"
+          <button
+            type="button"
+            id="topbar-signout-btn"
+            class="btn-topbar-icon btn-topbar-signout hidden"
+            data-i18n-aria-label="nav.signOutAria"
+            data-i18n-title="nav.signOut"
+            aria-label="Sign Out"
+            title="Sign Out"
           >
-            <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-              <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path>
+            <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+              <polyline points="16 17 21 12 16 7"></polyline>
+              <line x1="21" y1="12" x2="9" y2="12"></line>
             </svg>
-            <span data-i18n="nav.tools">Tools</span>
-            <span id="tools-nav-update-dot" class="nav-update-dot hidden" aria-hidden="true"></span>
-          </a>
+          </button>
         </div>
       </div>
 
@@ -846,12 +840,7 @@
                   <p class="att-welcome-sub" data-i18n="att.welcome.sub">Patrol Attendance &amp; Duty Operations</p>
                 </div>
               </div>
-              <div id="att-header-actions" class="att-header-actions hidden">
-                <button type="button" id="att-user-signout-btn" class="btn btn-secondary btn-compact mlog-signout-btn att-header-signout-btn" title="Sign Out">
-                  <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-                  <span class="att-signout-lbl" data-i18n="att.signOut">Sign Out</span>
-                </button>
-              </div>
+              <div id="att-header-actions" class="att-header-actions hidden"></div>
             </header>
 
             <!-- Feedback Banner -->
@@ -1252,12 +1241,7 @@
                   <p class="ata-header-sub" data-i18n="ata.headerSub">Cumilla Branch · Live Duty &amp; Monthly Reports</p>
                 </div>
               </div>
-              <div class="ata-header-actions">
-                <button type="button" id="ata-header-signout-btn" class="btn btn-secondary btn-compact mlog-signout-btn ata-header-signout-btn hidden" title="Sign Out">
-                  <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-                  <span class="ata-signout-lbl" data-i18n="mlog.signOut">Sign Out</span>
-                </button>
-              </div>
+              <div class="ata-header-actions"></div>
             </header>
 
             <!-- Status Banner -->
@@ -1431,10 +1415,6 @@
                   <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
                   <span id="ata-user-account-label" data-i18n="ata.auth.loginBtn">User Login</span>
                 </button>
-                <button type="button" id="ata-settings-signout-btn" class="btn btn-secondary btn-compact mlog-signout-btn ata-header-signout-btn hidden" title="Sign Out">
-                  <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-                  <span class="ata-signout-lbl" data-i18n="mlog.signOut">Sign Out</span>
-                </button>
               </div>
             </header>
 
@@ -1564,19 +1544,6 @@
                     <span class="ata-menu-copy">
                       <span class="ata-menu-title">Push Notification</span>
                       <span class="ata-menu-sub">Send Android app &amp; portal update notifications to users</span>
-                    </span>
-                  </span>
-                  <svg class="ata-menu-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
-                </button>
-
-                <button type="button" id="ata-tab-profile" class="ata-menu-row" aria-controls="ata-panel-profile">
-                  <span class="ata-menu-row-left">
-                    <span class="ata-menu-icon-badge" aria-hidden="true">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-                    </span>
-                    <span class="ata-menu-copy">
-                      <span class="ata-menu-title">Profile</span>
-                      <span class="ata-menu-sub">View &amp; update your Admin profile details and password</span>
                     </span>
                   </span>
                   <svg class="ata-menu-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
@@ -1929,91 +1896,7 @@
               </div>
             </section>
 
-            <!-- Tab 4: Admin Profile Menu -->
-            <section id="ata-panel-profile" class="ata-settings-panel hidden" role="tabpanel" aria-labelledby="ata-tab-profile">
-              <div class="ata-card ata-settings-card">
-                <div class="ata-card-head ata-settings-card-head">
-                  <div class="ata-section-title-row">
-                    <span class="ata-title-icon" aria-hidden="true">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-                    </span>
-                    <div class="ata-card-head-copy">
-                      <h3 class="ata-card-title">Admin Profile</h3>
-                      <p class="ata-card-meta">Manage your personal Admin profile details.</p>
-                    </div>
-                  </div>
-                </div>
-
-                <form id="ata-admin-profile-form" class="ata-um-form" novalidate>
-                  <div class="ata-um-grid">
-                    <label class="ata-field">
-                      <span class="ata-field-lbl">
-                        <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M6 16c0-1.5 1.5-2.5 3-2.5s3 1 3 2.5"/><line x1="15" y1="9" x2="18" y2="9"/><line x1="15" y1="13" x2="18" y2="13"/></svg>
-                        <span>Username / Clock Number</span>
-                      </span>
-                      <input id="ata-ap-code" type="text" class="ata-input" readonly />
-                    </label>
-                    <label class="ata-field">
-                      <span class="ata-field-lbl">
-                        <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-                        <span>Role</span>
-                      </span>
-                      <input id="ata-ap-role" type="text" class="ata-input" value="Attendance Admin" readonly />
-                    </label>
-                    <label class="ata-field">
-                      <span class="ata-field-lbl">
-                        <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-                        <span>Full Name</span>
-                      </span>
-                      <input id="ata-ap-name" type="text" class="ata-input" placeholder="Full Name" required />
-                    </label>
-                    <label class="ata-field">
-                      <span class="ata-field-lbl">
-                        <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2l2.4 7.4H22l-6 4.4 2.3 7.2-6.3-4.6L5.7 21 8 13.8 2 9.4h7.6z"/></svg>
-                        <span>Designation / Rank</span>
-                      </span>
-                      <input id="ata-ap-rank" type="text" class="ata-input" placeholder="e.g. Attendance Admin" />
-                    </label>
-                    <label class="ata-field">
-                      <span class="ata-field-lbl">
-                        <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
-                        <span>Zone / Duty Post</span>
-                      </span>
-                      <input id="ata-ap-post" type="text" class="ata-input" placeholder="e.g. Cumilla Branch HQ" />
-                    </label>
-                    <label class="ata-field">
-                      <span class="ata-field-lbl">
-                        <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-4h6v4"/></svg>
-                        <span>Branch / Unit</span>
-                      </span>
-                      <input id="ata-ap-unit" type="text" class="ata-input" placeholder="Cumilla Branch" />
-                    </label>
-                    <label class="ata-field">
-                      <span class="ata-field-lbl">
-                        <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
-                        <span>Phone Number</span>
-                      </span>
-                      <input id="ata-ap-phone" type="tel" class="ata-input" placeholder="01XXXXXXXXX" />
-                    </label>
-                    <label class="ata-field">
-                      <span class="ata-field-lbl">
-                        <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-                        <span>New Password / PIN (Optional)</span>
-                      </span>
-                      <input id="ata-ap-pin" type="password" class="ata-input" placeholder="Leave blank to keep current" />
-                    </label>
-                  </div>
-                  <div class="ata-um-form-actions">
-                    <button type="submit" id="ata-ap-save-btn" class="btn btn-primary btn-compact ata-touch-btn">
-                      <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
-                      <span>Save Admin Profile</span>
-                    </button>
-                  </div>
-                </form>
-              </div>
-            </section>
-
-            <!-- Tab 5: Push Notification to Android App & Portal Users -->
+            <!-- Tab 4: Push Notification to Android App & Portal Users -->
             <section id="ata-panel-notifications" class="ata-settings-panel hidden" role="tabpanel" aria-labelledby="ata-tab-notifications">
               <div class="ata-card ata-settings-card">
                 <div class="ata-card-head ata-settings-card-head">
@@ -2138,12 +2021,7 @@
                   <p class="ata-header-sub" data-i18n="tools.profile.pageSub">Cumilla Branch · Account Identity &amp; Profile Details</p>
                 </div>
               </div>
-              <div class="ata-header-actions">
-                <button type="button" id="tools-profile-signout-btn" class="btn btn-secondary btn-compact mlog-signout-btn ata-header-signout-btn hidden" title="Sign Out">
-                  <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-                  <span class="ata-signout-lbl" data-i18n="mlog.signOut">Sign Out</span>
-                </button>
-              </div>
+              <div class="ata-header-actions"></div>
             </header>
 
             <!-- Profile Status Banner -->
@@ -2930,10 +2808,6 @@ Best regards,</textarea>
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
                   <span id="mlog-header-user-name">admin</span>
                 </span>
-                <button type="button" id="mlog-signout-btn" class="btn btn-secondary btn-compact mlog-signout-btn">
-                  <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-                  <span data-i18n="mlog.signOut">Sign Out</span>
-                </button>
               </div>
             </header>
 
@@ -4792,15 +4666,8 @@ Best regards,</textarea>
       </div>
     </main>
 
-    <!-- Mobile Thumb-Zone Bottom Navigation Bar (4 menus: Home, Back, Tools, Info) -->
-    <nav id="mobile-bottom-nav" class="mobile-bottom-nav" aria-label="Mobile quick navigation">
-      <a href="#portal" id="bottom-nav-home" data-route="portal" data-go-home class="bottom-nav-item is-active">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-          <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
-          <polyline points="9 22 9 12 15 12 15 22"></polyline>
-        </svg>
-        <span data-i18n="nav.home">Home</span>
-      </a>
+    <!-- Sticky Bottom Navigation Bar (3 menus: Left = Back, Middle = Home, Right = Tools) -->
+    <nav id="mobile-bottom-nav" class="mobile-bottom-nav" aria-label="Portal bottom navigation">
       <button type="button" id="bottom-nav-back" data-nav-back class="bottom-nav-item is-disabled" data-i18n-aria-label="nav.backAria" aria-label="Go back">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true">
           <path d="M19 12H5"></path>
@@ -4808,6 +4675,13 @@ Best regards,</textarea>
         </svg>
         <span data-i18n="nav.back">Back</span>
       </button>
+      <a href="#portal" id="bottom-nav-home" data-route="portal" data-go-home class="bottom-nav-item is-active">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+          <polyline points="9 22 9 12 15 12 15 22"></polyline>
+        </svg>
+        <span data-i18n="nav.home">Home</span>
+      </a>
       <a href="#tools" id="bottom-nav-tools" data-route="tools" class="bottom-nav-item">
         <span class="bottom-nav-icon-wrap">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -4817,150 +4691,7 @@ Best regards,</textarea>
         </span>
         <span data-i18n="nav.tools">Tools</span>
       </a>
-      <button type="button" id="open-portal-info-btn" data-open-portal-info data-route="info" class="bottom-nav-item">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-          <circle cx="12" cy="12" r="10"></circle>
-          <path d="M12 16v-4"></path>
-          <path d="M12 8h.01"></path>
-        </svg>
-        <span data-i18n="nav.info">Info</span>
-      </button>
     </nav>
-
-    <!-- Portal & Developer Profile Modal (Image 1 visual frame & decoration) -->
-    <div id="portal-info-modal" class="info-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="info-modal-title">
-      <div class="info-modal-card">
-        <div class="info-modal-banner">
-          <div class="info-modal-banner-top">
-            <span class="info-modal-banner-label">
-              <svg class="inline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-                <polyline points="16 18 22 12 16 6"></polyline>
-                <polyline points="8 6 2 12 8 18"></polyline>
-              </svg>
-              <span data-i18n="info.bannerLabel">Branch Portal Info</span>
-            </span>
-            <button type="button" id="close-portal-info-top" class="info-modal-close-x" data-i18n-aria-label="info.closeAria" aria-label="Close portal info">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true">
-                <path d="M18 6 6 18"></path>
-                <path d="m6 6 12 12"></path>
-              </svg>
-            </button>
-          </div>
-          <div class="info-modal-avatar-wrap">
-            <div class="info-modal-avatar">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
-                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"></path>
-                <path d="m9 12 2 2 4-4"></path>
-              </svg>
-            </div>
-            <span class="info-modal-avatar-badge" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
-                <path d="M20 6 9 17l-5-5"></path>
-              </svg>
-            </span>
-          </div>
-        </div>
-
-        <div class="info-modal-body">
-          <div class="info-segmented" role="tablist" aria-label="Portal info sections">
-            <button type="button" class="info-seg-btn is-active" data-info-tab="portal" role="tab" aria-selected="true" data-i18n="info.tabPortal">Portal</button>
-            <button type="button" class="info-seg-btn" data-info-tab="tools" role="tab" aria-selected="false" data-i18n="info.tabTools">Tools</button>
-          </div>
-
-          <h2 id="info-modal-title" class="info-modal-heading" data-i18n="info.heading">G4S Cumilla PF Portal</h2>
-          <p class="info-modal-role" data-i18n="info.role">Provident Fund Inclusion &amp; ID Card System</p>
-          <p class="info-modal-location">
-            <svg class="inline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"></path>
-              <circle cx="12" cy="10" r="3"></circle>
-            </svg>
-            <span data-i18n="info.location">G4S Secure Solutions · Cumilla Branch</span>
-          </p>
-
-          <div id="info-panel-portal" class="info-tab-panel">
-            <div class="info-mint-box" data-i18n="info.portalBox">
-              Built for G4S Cumilla Branch personnel to verify Clock Numbers, check service length up to month-end, and submit Provident Fund inclusion records accurately.
-            </div>
-            <div class="info-stats-row">
-              <div class="info-stat-card">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-                <strong data-i18n="info.statClockTitle">Clock</strong>
-                <span data-i18n="info.statClockSub">Instant Lookup</span>
-              </div>
-              <div class="info-stat-card">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg>
-                <strong data-i18n="info.statMonthTitle">Month End</strong>
-                <span data-i18n="info.statMonthSub">Service Cutoff</span>
-              </div>
-              <div class="info-stat-card">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
-                <strong data-i18n="info.statSheetTitle">Live Sheet</strong>
-                <span data-i18n="info.statSheetSub">Cloud Record</span>
-              </div>
-            </div>
-          </div>
-
-          <div id="info-panel-tools" class="info-tab-panel hidden">
-            <div class="info-mint-box" data-i18n="info.toolsBox">
-              Includes the new Attendance Portal (Patrol Officers &amp; Admin), smart Bangla NID ID Card forms, and upcoming Branch Training tools.
-            </div>
-            <div class="info-stats-row">
-              <div class="info-stat-card">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="8" cy="11" r="2.2"/></svg>
-                <strong data-i18n="info.statIdTitle">2 per Page</strong>
-                <span data-i18n="info.statIdSub">ID Card Form</span>
-              </div>
-              <div class="info-stat-card">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><circle cx="12" cy="12" r="3"/></svg>
-                <strong data-i18n="info.statScanTitle">Smart Scan</strong>
-                <span data-i18n="info.statScanSub">NID Auto-Fill</span>
-              </div>
-              <div class="info-stat-card">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/></svg>
-                <strong data-i18n="info.statFormTitle">Official Form</strong>
-                <span data-i18n="info.statFormSub">Ready to Print</span>
-              </div>
-            </div>
-          </div>
-
-          <p class="info-stack-line" data-i18n="info.stackLine">PF Lookup · Attendance Portal · Smart NID Scan · Easy Print</p>
-
-          <div class="info-quick-grid">
-            <a href="#tools-pf" class="info-quick-btn" data-info-nav="#tools-pf">
-              <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-              <span data-i18n="info.qLookup">PF Lookup</span>
-            </a>
-            <a href="#tools-id-card" class="info-quick-btn" data-info-nav="#tools-id-card">
-              <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/></svg>
-              <span data-i18n="info.qIdCard">ID Card Form</span>
-            </a>
-            <a href="#tools-download" class="info-quick-btn" data-info-nav="#tools-download">
-              <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-              <span data-i18n="info.qPdfForm">PF PDF Form</span>
-            </a>
-            <a href="#portal" class="info-quick-btn" data-info-nav="#portal">
-              <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
-              <span data-i18n="info.qAttendance">Attendance</span>
-            </a>
-            <a href="#tools-training" class="info-quick-btn" data-info-nav="#tools-training">
-              <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c0 2 2.7 3 6 3s6-1 6-3v-5"/></svg>
-              <span data-i18n="info.qTraining">Branch Training</span>
-            </a>
-            <a href="https://kaficumilla.shop" target="_blank" rel="noopener noreferrer" class="info-quick-btn">
-              <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
-              <span data-i18n="info.qDev">Abdullahil Kuafi</span>
-            </a>
-            <a id="info-download-app-btn" href="https://github.com/g4scumilla/PF/releases/latest/download/app-release.apk" target="_blank" rel="noopener noreferrer" class="info-quick-btn info-quick-btn-full">
-              <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-              <span id="info-download-app-label" data-i18n="info.qDownloadApp">Download App</span>
-            </a>
-          </div>
-
-          <button type="button" id="close-portal-info-btn" class="btn btn-primary info-modal-close-full" data-i18n="info.closeBtn">Close</button>
-          <p class="info-modal-foot" data-i18n="info.foot">G4S Cumilla Branch · Provident Fund Inclusion Portal</p>
-        </div>
-      </div>
-    </div>
 
     <!-- Start / Stop Duty Confirmation Modal -->
     <div id="att-confirm-modal" class="att-confirm-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="att-confirm-title">
@@ -5251,6 +4982,45 @@ Best regards,</textarea>
             <button type="button" id="trn-confirm-cancel-btn" class="btn btn-secondary btn-compact trn-touch-btn">Cancel</button>
             <button type="button" id="trn-confirm-ok-btn" class="btn btn-primary btn-compact trn-touch-btn">Confirm</button>
           </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sign Out Confirmation Modal -->
+    <div id="signout-confirm-modal" class="att-confirm-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="signout-confirm-title">
+      <div class="att-confirm-card signout-confirm-card">
+        <div class="att-confirm-head">
+          <div class="att-confirm-icon-wrap signout-confirm-icon-wrap" aria-hidden="true">
+            <svg class="att-confirm-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+              <polyline points="16 17 21 12 16 7"></polyline>
+              <line x1="21" y1="12" x2="9" y2="12"></line>
+            </svg>
+          </div>
+          <div class="att-confirm-title-group">
+            <h3 id="signout-confirm-title" class="att-confirm-title" data-i18n="signout.confirmTitle">Confirm Sign Out</h3>
+            <p id="signout-confirm-sub" class="att-confirm-sub" data-i18n="signout.confirmSub">Are you sure you want to sign out of your session?</p>
+          </div>
+          <button type="button" id="signout-confirm-close-x" class="att-confirm-close-x" data-i18n-aria-label="info.closeAria" aria-label="Close">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true">
+              <path d="M18 6 6 18"></path>
+              <path d="m6 6 12 12"></path>
+            </svg>
+          </button>
+        </div>
+
+        <div class="att-confirm-summary">
+          <div class="att-confirm-row">
+            <span class="att-confirm-lbl" data-i18n="signout.lblAccount">Signed-in Account</span>
+            <strong id="signout-confirm-account" class="att-confirm-val">--</strong>
+          </div>
+        </div>
+
+        <p class="att-confirm-note" data-i18n="signout.confirmNote">You will stay signed out on this device until you log in again.</p>
+
+        <div class="att-confirm-actions">
+          <button type="button" id="signout-confirm-cancel-btn" class="btn btn-secondary att-confirm-btn" data-i18n="att.confirm.cancelBtn">Cancel</button>
+          <button type="button" id="signout-confirm-ok-btn" class="btn att-confirm-btn att-confirm-submit-btn is-stop" data-i18n="nav.signOut">Sign Out</button>
         </div>
       </div>
     </div>

@@ -47,7 +47,7 @@ const ataState = {
   lastPullSource: 'local', // 'sheet' | 'local'
   lastPullAt: null,
   liveTickerId: null,
-  settingsTab: null, // null (menu list) | 'reports' | 'users' | 'email' | 'notifications' | 'profile'
+  settingsTab: null, // null (menu list) | 'reports' | 'users' | 'email' | 'notifications'
   reportFormat: 'pdf', // 'pdf' | 'doc' | 'csv'
   authMode: 'signin', // 'signin' | 'register'
   activeUser: null, // { usernameKey, username, displayName }
@@ -506,8 +506,14 @@ function saveUsersDirectory(users) {
   }
 }
 
+let adminSessionRestorePromise = Promise.resolve();
+
 export function isAttendanceAdminLoggedIn() {
   return Boolean(ataState.activeUser && ataState.activeUser.usernameKey);
+}
+
+export function waitForAdminSessionRestore() {
+  return adminSessionRestorePromise;
 }
 
 export function getActiveAdminUser() {
@@ -1152,8 +1158,7 @@ function switchSettingsTab(tabName) {
     tabName === 'reports' ||
     tabName === 'users' ||
     tabName === 'email' ||
-    tabName === 'notifications' ||
-    tabName === 'profile'
+    tabName === 'notifications'
       ? tabName
       : null;
   ataState.settingsTab = validTab;
@@ -1162,8 +1167,7 @@ function switchSettingsTab(tabName) {
     reports: t('ata.settings.tabReports') || 'Reports',
     users: 'Users',
     email: t('ata.settings.tabEmail') || 'Set Email',
-    notifications: 'Push Notification',
-    profile: 'Profile'
+    notifications: 'Push Notification'
   };
 
   if (ataEls.settingsMenuList) {
@@ -1191,8 +1195,7 @@ function switchSettingsTab(tabName) {
     ['reports', ataEls.tabReports, ataEls.panelReports],
     ['users', ataEls.tabUsers, ataEls.panelUsers],
     ['email', ataEls.tabEmail, ataEls.panelEmail],
-    ['notifications', ataEls.tabNotifications, ataEls.panelNotifications],
-    ['profile', ataEls.tabProfile, ataEls.panelProfile]
+    ['notifications', ataEls.tabNotifications, ataEls.panelNotifications]
   ];
 
   tabMap.forEach(([key, tabEl, panelEl]) => {
@@ -1227,8 +1230,6 @@ function switchSettingsTab(tabName) {
     syncNotifTargetVisibility();
     updateNotifCharCount();
     loadAndRenderNotificationsHistory();
-  } else if (validTab === 'profile') {
-    populateAdminProfileForm();
   }
 }
 
@@ -1675,20 +1676,6 @@ function applyAdminFieldsToTarget(fields, data) {
   if (fields.pin) fields.pin.value = '';
 }
 
-function getAtaAdminProfileFields() {
-  return {
-    code: ataEls.apCode,
-    role: ataEls.apRole,
-    name: ataEls.apName,
-    rank: ataEls.apRank,
-    post: ataEls.apPost,
-    unit: ataEls.apUnit,
-    phone: ataEls.apPhone,
-    pin: ataEls.apPin,
-    saveBtn: ataEls.apSaveBtn
-  };
-}
-
 function getToolsAdminProfileFields() {
   return {
     code: ataEls.toolsApCode,
@@ -1717,7 +1704,6 @@ async function populateAdminProfileForm() {
     unit: localMatch?.branchUnit || 'Cumilla Branch',
     phone: localMatch?.phone || ''
   };
-  applyAdminFieldsToTarget(getAtaAdminProfileFields(), initialData);
   applyAdminFieldsToTarget(getToolsAdminProfileFields(), initialData);
 
   try {
@@ -1731,7 +1717,6 @@ async function populateAdminProfileForm() {
         unit: cloud.branchUnit || 'Cumilla Branch',
         phone: cloud.phone || ''
       };
-      applyAdminFieldsToTarget(getAtaAdminProfileFields(), cloudData);
       applyAdminFieldsToTarget(getToolsAdminProfileFields(), cloudData);
       syncDirectoryItemToLocal({
         id: cloud.id || sanitizeKey(cloud.personnelCode),
@@ -1766,12 +1751,12 @@ export async function refreshAdminToolsProfileView() {
   };
 }
 
-async function handleAdminProfileSubmit(event, source = 'ata') {
+async function handleAdminProfileSubmit(event) {
   event.preventDefault();
   hideAtaBanner();
   if (!ataState.activeUser) return;
 
-  const fields = source === 'tools' ? getToolsAdminProfileFields() : getAtaAdminProfileFields();
+  const fields = getToolsAdminProfileFields();
   const code = String(fields.code?.value || ataState.activeUser.username || '').trim();
   const fullName = String(fields.name?.value || '').trim().toUpperCase();
   const designation = String(fields.rank?.value || '').trim() || 'Attendance Admin';
@@ -1845,7 +1830,6 @@ async function handleAdminProfileSubmit(event, source = 'ata') {
       unit: branchUnit,
       phone
     };
-    applyAdminFieldsToTarget(getAtaAdminProfileFields(), syncedData);
     applyAdminFieldsToTarget(getToolsAdminProfileFields(), syncedData);
     window.g4sRecordMasterlog?.({
       category: 'auth_users',
@@ -4227,12 +4211,10 @@ export function initAttendanceAdminModule(portalRef) {
   ataEls.tabUsers = $('ata-tab-users');
   ataEls.tabEmail = $('ata-tab-email');
   ataEls.tabNotifications = $('ata-tab-notifications');
-  ataEls.tabProfile = $('ata-tab-profile');
   ataEls.panelReports = $('ata-panel-reports');
   ataEls.panelUsers = $('ata-panel-users');
   ataEls.panelEmail = $('ata-panel-email');
   ataEls.panelNotifications = $('ata-panel-notifications');
-  ataEls.panelProfile = $('ata-panel-profile');
 
   // Admin Push Notification elements
   ataEls.notifCountBadge = $('ata-notif-count-badge');
@@ -4292,18 +4274,6 @@ export function initAttendanceAdminModule(portalRef) {
   ataEls.mailConfirmCancelBtn = $('ata-mail-confirm-cancel-btn');
   ataEls.mailConfirmSendBtn = $('ata-mail-confirm-send-btn');
   ataEls.mailConfirmSendLbl = $('ata-mail-confirm-send-lbl');
-
-  // Admin Profile elements
-  ataEls.apForm = $('ata-admin-profile-form');
-  ataEls.apCode = $('ata-ap-code');
-  ataEls.apRole = $('ata-ap-role');
-  ataEls.apName = $('ata-ap-name');
-  ataEls.apRank = $('ata-ap-rank');
-  ataEls.apPost = $('ata-ap-post');
-  ataEls.apUnit = $('ata-ap-unit');
-  ataEls.apPhone = $('ata-ap-phone');
-  ataEls.apPin = $('ata-ap-pin');
-  ataEls.apSaveBtn = $('ata-ap-save-btn');
 
   // My Profile (Tools) Admin Profile elements
   ataEls.toolsApForm = $('tools-admin-profile-form');
@@ -4402,9 +4372,6 @@ export function initAttendanceAdminModule(portalRef) {
   if (ataEls.tabNotifications) {
     ataEls.tabNotifications.addEventListener('click', () => switchSettingsTab('notifications'));
   }
-  if (ataEls.tabProfile) {
-    ataEls.tabProfile.addEventListener('click', () => switchSettingsTab('profile'));
-  }
   if (ataEls.menuBackBtn) {
     ataEls.menuBackBtn.addEventListener('click', () => {
       switchSettingsTab(null);
@@ -4473,16 +4440,6 @@ export function initAttendanceAdminModule(portalRef) {
       if (pos !== null) ataEls.umName.setSelectionRange(pos, pos);
     });
   }
-  if (ataEls.apName) {
-    ataEls.apName.addEventListener('input', () => {
-      const pos = ataEls.apName.selectionStart;
-      ataEls.apName.value = ataEls.apName.value.toUpperCase();
-      if (pos !== null) ataEls.apName.setSelectionRange(pos, pos);
-    });
-  }
-  if (ataEls.apForm) {
-    ataEls.apForm.addEventListener('submit', (e) => handleAdminProfileSubmit(e, 'ata'));
-  }
   if (ataEls.toolsApName) {
     ataEls.toolsApName.addEventListener('input', () => {
       const pos = ataEls.toolsApName.selectionStart;
@@ -4491,7 +4448,7 @@ export function initAttendanceAdminModule(portalRef) {
     });
   }
   if (ataEls.toolsApForm) {
-    ataEls.toolsApForm.addEventListener('submit', (e) => handleAdminProfileSubmit(e, 'tools'));
+    ataEls.toolsApForm.addEventListener('submit', handleAdminProfileSubmit);
   }
 
   // Admin Push Notification panel events
@@ -4678,15 +4635,23 @@ export function initAttendanceAdminModule(portalRef) {
     });
   }
 
-  // Header Sign Out buttons
+  // Header Sign Out buttons (if present)
   if (ataEls.headerSignoutBtn) {
     ataEls.headerSignoutBtn.addEventListener('click', () => {
-      signOutAttendanceAdmin();
+      if (typeof window.g4sRequestSignOut === 'function') {
+        window.g4sRequestSignOut();
+      } else {
+        signOutAttendanceAdmin();
+      }
     });
   }
   if (ataEls.settingsSignoutBtn) {
     ataEls.settingsSignoutBtn.addEventListener('click', () => {
-      signOutAttendanceAdmin();
+      if (typeof window.g4sRequestSignOut === 'function') {
+        window.g4sRequestSignOut();
+      } else {
+        signOutAttendanceAdmin();
+      }
     });
   }
 
@@ -4739,8 +4704,12 @@ export function initAttendanceAdminModule(portalRef) {
 
   if (ataEls.authSignOutBtn) {
     ataEls.authSignOutBtn.addEventListener('click', () => {
-      signOutAttendanceAdmin();
       closeAuthModal();
+      if (typeof window.g4sRequestSignOut === 'function') {
+        window.g4sRequestSignOut();
+      } else {
+        signOutAttendanceAdmin();
+      }
     });
   }
 
@@ -4927,15 +4896,18 @@ export function initAttendanceAdminModule(portalRef) {
     renderSetEmailSection();
   });
 
-  if (!isAttendanceAdminLoggedIn()) {
-    restorePersistentSessionAsync(STORAGE_ATA_ACTIVE_USER_KEY)
+  if (isAttendanceAdminLoggedIn()) {
+    adminSessionRestorePromise = Promise.resolve(ataState.activeUser);
+  } else {
+    adminSessionRestorePromise = restorePersistentSessionAsync(STORAGE_ATA_ACTIVE_USER_KEY)
       .then(async (restored) => {
         if (restored && restored.usernameKey && !isAttendanceAdminLoggedIn()) {
           await setAttendanceAdminSession(restored);
           window.dispatchEvent(new CustomEvent('g4s:admin-session-restored'));
         }
+        return restored || null;
       })
-      .catch(() => {});
+      .catch(() => null);
   }
 
   registerPersistentSessionKeepAlive(

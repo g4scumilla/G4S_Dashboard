@@ -17,6 +17,8 @@ import {
   initAttendanceModule,
   refreshAttendanceLanguage,
   isOfficerLoggedIn,
+  getActiveOfficerUser,
+  waitForOfficerSessionRestore,
   showAttendanceLoginNotice,
   refreshOfficerProfileView,
   signOutOfficer
@@ -26,6 +28,8 @@ import {
   refreshAttendanceAdminData,
   refreshAttendanceAdminLanguage,
   isAttendanceAdminLoggedIn,
+  getActiveAdminUser,
+  waitForAdminSessionRestore,
   refreshAdminToolsProfileView,
   signOutAttendanceAdmin
 } from './attendanceAdmin.js';
@@ -80,7 +84,7 @@ const els = {
   endpointManageWrap: document.getElementById('endpoint-manage-wrap'),
   changeEndpointBtn: document.getElementById('change-endpoint-btn'),
 
-  toolsMenuBtn: document.getElementById('tools-menu-btn'),
+  topbarSignoutBtn: document.getElementById('topbar-signout-btn'),
   toolsPage: document.getElementById('tools-page'),
   pfPortalShell: document.getElementById('pf-portal-shell'),
   toolsMenuView: document.getElementById('tools-menu-view'),
@@ -92,7 +96,6 @@ const els = {
   toolsProfileLink: document.getElementById('tools-profile-link'),
   toolsProfileView: document.getElementById('tools-profile-view'),
   toolsProfileBackBtn: document.getElementById('tools-profile-back-btn'),
-  toolsProfileSignoutBtn: document.getElementById('tools-profile-signout-btn'),
   toolsAttendanceSettingsLink: document.getElementById('tools-attendance-settings-link'),
   toolsAttendanceView: document.getElementById('tools-attendance-view'),
   toolsAttendanceBackBtn: document.getElementById('tools-attendance-back-btn'),
@@ -203,10 +206,11 @@ const els = {
   themeIconMoon: document.getElementById('theme-icon-moon'),
   themeIconSun: document.getElementById('theme-icon-sun'),
   mobileBottomNav: document.getElementById('mobile-bottom-nav'),
-  openPortalInfoBtn: document.getElementById('open-portal-info-btn'),
-  portalInfoModal: document.getElementById('portal-info-modal'),
-  closePortalInfoTop: document.getElementById('close-portal-info-top'),
-  closePortalInfoBtn: document.getElementById('close-portal-info-btn'),
+  signoutConfirmModal: document.getElementById('signout-confirm-modal'),
+  signoutConfirmAccount: document.getElementById('signout-confirm-account'),
+  signoutConfirmCancelBtn: document.getElementById('signout-confirm-cancel-btn'),
+  signoutConfirmOkBtn: document.getElementById('signout-confirm-ok-btn'),
+  signoutConfirmCloseX: document.getElementById('signout-confirm-close-x'),
   appUpdateBanner: document.getElementById('app-update-banner'),
   appUpdateBannerTitle: document.getElementById('app-update-banner-title'),
   appUpdateBannerSub: document.getElementById('app-update-banner-sub'),
@@ -227,10 +231,7 @@ const els = {
   toolsAppCardSub: document.getElementById('tools-app-card-sub'),
   toolsAppCardBtn: document.getElementById('tools-app-card-btn'),
   toolsAppCardBtnLabel: document.getElementById('tools-app-card-btn-label'),
-  toolsNavUpdateDot: document.getElementById('tools-nav-update-dot'),
   bottomNavToolsDot: document.getElementById('bottom-nav-tools-dot'),
-  infoDownloadAppBtn: document.getElementById('info-download-app-btn'),
-  infoDownloadAppLabel: document.getElementById('info-download-app-label'),
   langMenuWrap: document.getElementById('lang-menu-wrap'),
   langMenuBtn: document.getElementById('lang-menu-btn'),
   langCurrentCode: document.getElementById('lang-current-code'),
@@ -238,6 +239,7 @@ const els = {
 };
 
 const STORAGE_THEME_KEY = 'pf_portal_theme';
+let initialSessionsResolved = false;
 
 function init() {
   initThemeToggle();
@@ -279,7 +281,7 @@ function init() {
 
   initToolsMenu();
   initMobileBottomNav();
-  initPortalInfoModal();
+  initSignOutConfirmModal();
   initAndroidAppEnvironment();
   initClockAutocomplete();
   initIdCardTool();
@@ -319,9 +321,17 @@ function init() {
       refreshToolsProfileView();
     }
   };
-  syncToolsRoute();
+  syncToolsRoute({ suppressGuestNotice: true });
   initPushNotificationsModule();
   syncAppNotificationSubscription();
+  Promise.all([waitForOfficerSessionRestore(), waitForAdminSessionRestore()]).finally(() => {
+    initialSessionsResolved = true;
+    syncToolsRoute({ suppressGuestNotice: false });
+    syncAppNotificationSubscription();
+    if (els.toolsProfileView && !els.toolsProfileView.classList.contains('hidden')) {
+      refreshToolsProfileView();
+    }
+  });
   window.addEventListener('g4s:admin-auth-changed', handleAuthLifecycleUpdate);
   window.addEventListener('g4s:admin-session-restored', handleAuthLifecycleUpdate);
   window.addEventListener('g4s:officer-auth-changed', handleAuthLifecycleUpdate);
@@ -685,13 +695,6 @@ function selectSuggestion(clock) {
 function initToolsMenu() {
   window.addEventListener('hashchange', syncToolsRoute);
 
-  if (els.toolsMenuBtn) {
-    els.toolsMenuBtn.addEventListener('click', (event) => {
-      event.preventDefault();
-      navigateToHash('#tools');
-    });
-  }
-
   if (els.toolsPfLink) {
     els.toolsPfLink.addEventListener('click', (event) => {
       event.preventDefault();
@@ -727,18 +730,6 @@ function initToolsMenu() {
       event.preventDefault();
       navigateToHash('#tools');
       window.scrollTo({ top: 0, behavior: 'smooth' });
-    });
-  }
-
-  if (els.toolsProfileSignoutBtn) {
-    els.toolsProfileSignoutBtn.addEventListener('click', () => {
-      if (isOfficerLoggedIn()) {
-        signOutOfficer();
-      }
-      if (isAttendanceAdminLoggedIn()) {
-        signOutAttendanceAdmin();
-      }
-      syncToolsRoute();
     });
   }
 
@@ -3022,9 +3013,6 @@ function initThemeToggle() {
 }
 
 function canGoBackInPortal() {
-  if (els.portalInfoModal && !els.portalInfoModal.classList.contains('hidden')) {
-    return true;
-  }
   const hash = String(window.location.hash || '').toLowerCase();
   if (
     hash === '#tools' ||
@@ -3051,11 +3039,6 @@ function canGoBackInPortal() {
 }
 
 function handleNavBack() {
-  if (els.portalInfoModal && !els.portalInfoModal.classList.contains('hidden')) {
-    hideElement(els.portalInfoModal);
-    syncMobileBottomNav(window.location.hash || '');
-    return;
-  }
   const hash = String(window.location.hash || '').toLowerCase();
   if (hash === '#tools-pf' || hash === '#pf') {
     if (state.portalStage === 'preview' || state.portalStage === 'success') {
@@ -3119,9 +3102,6 @@ function initMobileBottomNav() {
   document.querySelectorAll('[data-go-home], a.brand-lockup').forEach((el) => {
     el.addEventListener('click', (event) => {
       event.preventDefault();
-      if (els.portalInfoModal && !els.portalInfoModal.classList.contains('hidden')) {
-        hideElement(els.portalInfoModal);
-      }
       resetToSearch({ focusInput: false, updateStage: false });
       navigateToHash('#portal');
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -3137,9 +3117,6 @@ function initMobileBottomNav() {
     if (toolsLink) {
       toolsLink.addEventListener('click', (event) => {
         event.preventDefault();
-        if (els.portalInfoModal && !els.portalInfoModal.classList.contains('hidden')) {
-          hideElement(els.portalInfoModal);
-        }
         navigateToHash('#tools');
         window.scrollTo({ top: 0, behavior: 'smooth' });
       });
@@ -3151,9 +3128,6 @@ function initMobileBottomNav() {
 
 function syncMobileBottomNav(hash) {
   const normalized = String(hash || '').toLowerCase();
-  const isModalOpen = Boolean(
-    els.portalInfoModal && !els.portalInfoModal.classList.contains('hidden')
-  );
   const isTools =
     normalized === '#tools' ||
     normalized === '#tools-pf' ||
@@ -3173,7 +3147,7 @@ function syncMobileBottomNav(hash) {
     normalized === '#tools-about' ||
     normalized === '#tools-contact';
 
-  const activeRoute = isModalOpen ? 'info' : isTools ? 'tools' : 'portal';
+  const activeRoute = isTools ? 'tools' : 'portal';
 
   if (els.mobileBottomNav) {
     els.mobileBottomNav.querySelectorAll('.bottom-nav-item[data-route]').forEach((item) => {
@@ -3188,75 +3162,91 @@ function syncMobileBottomNav(hash) {
   });
 }
 
-function initPortalInfoModal() {
-  const modal = els.portalInfoModal;
+function getSignedInAccountSummary() {
+  const officer = isOfficerLoggedIn() ? getActiveOfficerUser() : null;
+  const admin = isAttendanceAdminLoggedIn() ? getActiveAdminUser() : null;
+  const parts = [];
+  if (officer && officer.personnelCode) {
+    const offName = String(officer.fullName || officer.personnelCode).trim();
+    parts.push(`${offName} (CL# ${officer.personnelCode})`);
+  }
+  if (admin && admin.username) {
+    const admName = String(admin.displayName || admin.username).trim();
+    parts.push(`${admName} (Admin)`);
+  }
+  return parts.join(' & ') || '--';
+}
+
+function closeSignOutConfirmModal() {
+  if (!els.signoutConfirmModal) return;
+  hideElement(els.signoutConfirmModal);
+}
+
+function openSignOutConfirmModal() {
+  if (!isAnyUserLoggedIn()) return;
+  const modal = els.signoutConfirmModal;
+  if (!modal) {
+    if (isOfficerLoggedIn()) signOutOfficer();
+    if (isAttendanceAdminLoggedIn()) signOutAttendanceAdmin();
+    syncToolsRoute();
+    return;
+  }
+  if (els.signoutConfirmAccount) {
+    els.signoutConfirmAccount.textContent = getSignedInAccountSummary();
+  }
+  showElement(modal);
+  if (els.signoutConfirmCancelBtn) {
+    els.signoutConfirmCancelBtn.focus();
+  }
+}
+
+function executeConfirmedSignOut() {
+  closeSignOutConfirmModal();
+  if (isOfficerLoggedIn()) {
+    signOutOfficer();
+  }
+  if (isAttendanceAdminLoggedIn()) {
+    signOutAttendanceAdmin();
+  }
+  try {
+    history.replaceState(null, '', '#tools-attendance');
+  } catch (_) {
+    window.location.hash = '#tools-attendance';
+  }
+  syncToolsRoute({ suppressGuestNotice: true });
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function initSignOutConfirmModal() {
+  window.g4sRequestSignOut = openSignOutConfirmModal;
+
+  if (els.topbarSignoutBtn) {
+    els.topbarSignoutBtn.addEventListener('click', () => {
+      openSignOutConfirmModal();
+    });
+  }
+
+  const modal = els.signoutConfirmModal;
   if (!modal) return;
 
-  const openModal = () => {
-    showElement(modal);
-    syncMobileBottomNav(window.location.hash || '');
-    if (els.closePortalInfoBtn) els.closePortalInfoBtn.focus();
-  };
-
-  const closeModal = () => {
-    hideElement(modal);
-    syncMobileBottomNav(window.location.hash || '');
-  };
-
-  document.querySelectorAll('[data-open-portal-info]').forEach((btn) => {
-    btn.addEventListener('click', openModal);
-  });
-  if (els.closePortalInfoTop) {
-    els.closePortalInfoTop.addEventListener('click', closeModal);
+  if (els.signoutConfirmCancelBtn) {
+    els.signoutConfirmCancelBtn.addEventListener('click', closeSignOutConfirmModal);
   }
-  if (els.closePortalInfoBtn) {
-    els.closePortalInfoBtn.addEventListener('click', closeModal);
+  if (els.signoutConfirmCloseX) {
+    els.signoutConfirmCloseX.addEventListener('click', closeSignOutConfirmModal);
   }
-
+  if (els.signoutConfirmOkBtn) {
+    els.signoutConfirmOkBtn.addEventListener('click', executeConfirmedSignOut);
+  }
   modal.addEventListener('click', (event) => {
     if (event.target === modal) {
-      closeModal();
+      closeSignOutConfirmModal();
     }
   });
-
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && !modal.classList.contains('hidden')) {
-      closeModal();
+      closeSignOutConfirmModal();
     }
-  });
-
-  const tabBtns = modal.querySelectorAll('[data-info-tab]');
-  const panelPortal = document.getElementById('info-panel-portal');
-  const panelTools = document.getElementById('info-panel-tools');
-
-  tabBtns.forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const target = btn.dataset.infoTab;
-      tabBtns.forEach((item) => {
-        const active = item.dataset.infoTab === target;
-        item.classList.toggle('is-active', active);
-        item.setAttribute('aria-selected', active ? 'true' : 'false');
-      });
-      if (target === 'tools') {
-        hideElement(panelPortal);
-        showElement(panelTools);
-      } else {
-        showElement(panelPortal);
-        hideElement(panelTools);
-      }
-    });
-  });
-
-  modal.querySelectorAll('[data-info-nav]').forEach((navLink) => {
-    navLink.addEventListener('click', (event) => {
-      const targetHash = navLink.dataset.infoNav;
-      if (targetHash && targetHash.startsWith('#')) {
-        event.preventDefault();
-        closeModal();
-        navigateToHash(targetHash);
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      }
-    });
   });
 }
 
@@ -3281,19 +3271,32 @@ function isAnyUserLoggedIn() {
 }
 
 function syncAppAuthChrome(anyLoggedIn) {
+  const officerOn = isOfficerLoggedIn();
+  const adminOn = isAttendanceAdminLoggedIn();
+  const officerOnly = officerOn && !adminOn;
+
   document.body.dataset.auth = anyLoggedIn ? 'authenticated' : 'guest';
   const topbarNav = document.querySelector('.topbar-nav');
   if (topbarNav) {
     topbarNav.classList.toggle('hidden', !anyLoggedIn);
   }
-  if (els.toolsMenuBtn) {
-    els.toolsMenuBtn.classList.toggle('hidden', !anyLoggedIn);
+  if (els.topbarSignoutBtn) {
+    els.topbarSignoutBtn.classList.toggle('hidden', !anyLoggedIn);
   }
   if (els.mobileBottomNav) {
     els.mobileBottomNav.classList.toggle('hidden', !anyLoggedIn);
   }
-  if (!anyLoggedIn && els.portalInfoModal && !els.portalInfoModal.classList.contains('hidden')) {
-    hideElement(els.portalInfoModal);
+  if (els.toolsMasterlogsLink) {
+    els.toolsMasterlogsLink.classList.toggle('hidden', officerOnly);
+  }
+  if (els.toolsAttendanceSettingsLink) {
+    els.toolsAttendanceSettingsLink.classList.toggle('hidden', officerOnly);
+  }
+  if (els.toolsAttendanceAdminLink) {
+    els.toolsAttendanceAdminLink.classList.toggle('hidden', officerOnly);
+  }
+  if (!anyLoggedIn) {
+    closeSignOutConfirmModal();
   }
 }
 
@@ -3315,9 +3318,6 @@ async function refreshToolsProfileView() {
   const adminWrap = document.getElementById('tools-admin-profile-wrap');
   const guestWrap = document.getElementById('tools-profile-guest-wrap');
 
-  if (els.toolsProfileSignoutBtn) {
-    els.toolsProfileSignoutBtn.classList.toggle('hidden', !anyOn);
-  }
   if (officerWrap) officerWrap.classList.toggle('hidden', !officerOn);
   if (adminWrap) adminWrap.classList.toggle('hidden', !adminOn);
   if (guestWrap) guestWrap.classList.toggle('hidden', anyOn);
@@ -3361,31 +3361,54 @@ async function refreshToolsProfileView() {
   }
 }
 
-function syncToolsRoute() {
-  const anyLoggedIn = isAnyUserLoggedIn();
+function syncToolsRoute({ suppressGuestNotice = false } = {}) {
+  const officerOn = isOfficerLoggedIn();
+  const adminOn = isAttendanceAdminLoggedIn();
+  const anyLoggedIn = officerOn || adminOn;
   syncAppAuthChrome(anyLoggedIn);
 
   let hash = (window.location.hash || '').toLowerCase();
 
   if (!anyLoggedIn && !GUEST_ALLOWED_HASHES.has(hash)) {
-    try {
-      history.replaceState(null, '', '#tools-attendance');
+    if (!initialSessionsResolved) {
       hash = '#tools-attendance';
-    } catch (_) {
-      window.location.hash = '#tools-attendance';
-      return;
+    } else {
+      try {
+        history.replaceState(null, '', '#tools-attendance');
+        hash = '#tools-attendance';
+      } catch (_) {
+        window.location.hash = '#tools-attendance';
+        return;
+      }
+      if (!suppressGuestNotice) {
+        showAttendanceLoginNotice('Please log in first to access the portal.');
+      }
     }
-    showAttendanceLoginNotice('Please log in first to access the portal.');
   } else if (
-    (hash === '' || hash === '#portal') &&
-    !isOfficerLoggedIn() &&
-    isAttendanceAdminLoggedIn()
+    (hash === '' || hash === '#portal' || hash === '#tools-attendance') &&
+    !officerOn &&
+    adminOn
   ) {
     try {
       history.replaceState(null, '', '#tools-attendance-admin');
       hash = '#tools-attendance-admin';
     } catch (_) {
       window.location.hash = '#tools-attendance-admin';
+      return;
+    }
+  } else if (
+    officerOn &&
+    !adminOn &&
+    (hash === '#tools-attendance-admin' ||
+      hash === '#tools-attendance-admin-settings' ||
+      hash === '#tools-attendance-settings' ||
+      hash === '#tools-masterlogs')
+  ) {
+    try {
+      history.replaceState(null, '', '#tools');
+      hash = '#tools';
+    } catch (_) {
+      window.location.hash = '#tools';
       return;
     }
   }
@@ -3414,9 +3437,6 @@ function syncToolsRoute() {
   if (isPfRoute) {
     hideElement(els.toolsPage);
     showElement(els.pfPortalShell);
-    if (els.toolsMenuBtn) {
-      els.toolsMenuBtn.classList.add('is-active');
-    }
     document.body.dataset.stage = state.portalStage || 'search';
     syncEndpointVisibility();
     return;
@@ -3426,9 +3446,6 @@ function syncToolsRoute() {
   hideElement(els.pfPortalShell);
   document.body.dataset.stage = 'tools';
   showElement(els.toolsPage);
-  if (els.toolsMenuBtn) {
-    els.toolsMenuBtn.classList.toggle('is-active', isToolsRoute);
-  }
 
   const isHomeRoute = !isToolsRoute;
   const toolsPageHeader = document.querySelector('#tools-page > .tools-page-header');
@@ -4195,14 +4212,8 @@ function setToolsAppAvatarState(mode) {
   }
 
   const showUpdateDots = mode === 'update';
-  if (els.toolsNavUpdateDot) {
-    els.toolsNavUpdateDot.classList.toggle('hidden', !showUpdateDots);
-  }
   if (els.bottomNavToolsDot) {
     els.bottomNavToolsDot.classList.toggle('hidden', !showUpdateDots);
-  }
-  if (els.infoDownloadAppBtn) {
-    els.infoDownloadAppBtn.classList.toggle('is-update', showUpdateDots);
   }
 }
 

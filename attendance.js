@@ -57,6 +57,7 @@ const attState = {
 };
 
 const attEls = {};
+let officerSessionRestorePromise = Promise.resolve();
 
 function pad2(n) {
   return String(n).padStart(2, '0');
@@ -189,6 +190,14 @@ async function hashPasscode(usernameKey, passcode) {
 
 export function isOfficerLoggedIn() {
   return Boolean(attState.activeUser && attState.activeUser.personnelCode);
+}
+
+export function getActiveOfficerUser() {
+  return isOfficerLoggedIn() ? attState.activeUser : null;
+}
+
+export function waitForOfficerSessionRestore() {
+  return officerSessionRestorePromise;
 }
 
 function hydrateProfileFromOfficerSession(sessionUser) {
@@ -2967,13 +2976,15 @@ export function initAttendanceModule(portalRef) {
 
   if (isOfficerLoggedIn()) {
     hydrateLoggedInOfficerFromCloud();
+    officerSessionRestorePromise = Promise.resolve(attState.activeUser);
   } else {
     attState.profile = { ...DEFAULT_USER_PROFILE };
-    restorePersistentSessionAsync(STORAGE_ATT_ACTIVE_USER_KEY)
+    officerSessionRestorePromise = restorePersistentSessionAsync(STORAGE_ATT_ACTIVE_USER_KEY)
       .then((restored) => {
         applyRestoredOfficerSession(restored);
+        return restored || null;
       })
-      .catch(() => {});
+      .catch(() => null);
   }
 
   registerPersistentSessionKeepAlive(
@@ -3085,7 +3096,11 @@ export function initAttendanceModule(portalRef) {
 
   if (attEls.userSignoutBtn) {
     attEls.userSignoutBtn.addEventListener('click', () => {
-      signOutOfficer();
+      if (typeof window.g4sRequestSignOut === 'function') {
+        window.g4sRequestSignOut();
+      } else {
+        signOutOfficer();
+      }
     });
   }
 
@@ -3189,8 +3204,12 @@ export function initAttendanceModule(portalRef) {
   const adminGateSignoutBtn = document.getElementById('att-admin-gate-signout-btn');
   if (adminGateSignoutBtn) {
     adminGateSignoutBtn.addEventListener('click', () => {
-      signOutAttendanceAdmin();
-      renderUserAuthGate();
+      if (typeof window.g4sRequestSignOut === 'function') {
+        window.g4sRequestSignOut();
+      } else {
+        signOutAttendanceAdmin();
+        renderUserAuthGate();
+      }
     });
   }
 

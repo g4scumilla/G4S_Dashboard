@@ -287,6 +287,16 @@ html.dark body {
   transform: scale(0.96);
 }
 
+.btn-topbar-signout {
+  border-color: rgba(255, 255, 255, 0.34);
+  background-color: rgba(255, 255, 255, 0.16);
+}
+
+.btn-topbar-signout:hover {
+  background-color: rgba(220, 38, 38, 0.85);
+  border-color: rgba(254, 202, 202, 0.78);
+}
+
 /* Compact Bordered EN / BN Language Menu */
 .lang-menu-wrap {
   position: relative;
@@ -4060,7 +4070,7 @@ html.dark .pf-member-text strong {
   border-color: var(--accent-emerald);
 }
 
-/* Sticky Bottom Navigation Bar (4 menus: Home, Back, Tools, Info — static on all pages & viewports) */
+/* Sticky Bottom Navigation Bar (3 menus: Left = Back, Middle = Home, Right = Tools — static on all viewports) */
 .mobile-bottom-nav {
   position: fixed;
   left: 0;
@@ -4068,8 +4078,8 @@ html.dark .pf-member-text strong {
   bottom: 0;
   z-index: 40;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 5px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
   padding: 5px 8px calc(5px + env(safe-area-inset-bottom, 0px));
   background-color: rgba(255, 255, 255, 0.96);
   backdrop-filter: blur(12px);
@@ -6818,7 +6828,8 @@ html.dark .att-reports-toggle-left {
   background: linear-gradient(135deg, #059669 0%, #047857 100%);
 }
 
-.att-confirm-card.is-stop .att-confirm-icon-wrap {
+.att-confirm-card.is-stop .att-confirm-icon-wrap,
+.signout-confirm-icon-wrap {
   background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%);
 }
 
@@ -9499,8 +9510,12 @@ html.dark .att-admin-session-label {
   color: #a7f3d0;
 }
 
+body[data-auth="guest"] {
+  padding-bottom: 12px;
+}
+
 body[data-auth="guest"] .topbar-nav,
-body[data-auth="guest"] #tools-menu-btn,
+body[data-auth="guest"] #topbar-signout-btn,
 body[data-auth="guest"] #mobile-bottom-nav {
   display: none !important;
 }
@@ -11942,7 +11957,8 @@ html.dark .ata-loc-link {
 
 /* Always display user names in UPPERCASE */
 #ata-um-name,
-#ata-ap-name,
+#tools-ap-name,
+#tools-profile-summary-name,
 #att-prof-name,
 .ata-onduty-name,
 .ata-um-item-name,
@@ -13426,15 +13442,6 @@ html {
 
 /* Laptop, ChromeOS, Windows, macOS & iPad Landscape (>= 900px) */
 @media (min-width: 900px) {
-  /* Reclaim ~64px bottom space on non-Android large screens (topbar nav handles navigation) */
-  body:not([data-runtime="android-app"]):not([data-platform="android"]) {
-    padding-bottom: 12px;
-  }
-
-  body:not([data-runtime="android-app"]):not([data-platform="android"]) #mobile-bottom-nav {
-    display: none;
-  }
-
   .container {
     max-width: 1120px;
   }

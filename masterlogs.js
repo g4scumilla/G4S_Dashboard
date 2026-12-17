@@ -881,6 +881,10 @@ export function initMasterlogsModule(portalRef) {
 
   if (mlogEls.signoutBtn) {
     mlogEls.signoutBtn.addEventListener('click', () => {
+      if (typeof window.g4sRequestSignOut === 'function') {
+        window.g4sRequestSignOut();
+        return;
+      }
       recordMasterlog({
         category: 'auth_users',
         module: 'Masterlogs Auth',
