@@ -637,7 +637,7 @@ class MainActivity : AppCompatActivity() {
                 getSharedPreferences("g4s_persistent_auth", Context.MODE_PRIVATE)
                     .edit()
                     .putString(cleanKey, cleanVal)
-                    .apply()
+                    .commit()
                 CookieManager.getInstance().flush()
             }
         }
@@ -660,7 +660,7 @@ class MainActivity : AppCompatActivity() {
                 getSharedPreferences("g4s_persistent_auth", Context.MODE_PRIVATE)
                     .edit()
                     .remove(cleanKey)
-                    .apply()
+                    .commit()
                 CookieManager.getInstance().flush()
             }
         }

@@ -9414,6 +9414,55 @@ html.dark .ata-gate-badge {
   color: #6ee7b7;
 }
 
+.att-admin-session-card {
+  width: 100%;
+  margin: 0 0 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1.5px solid #a7f3d0;
+  background: linear-gradient(135deg, #ecfdf5 0%, #f0fdfa 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: left;
+}
+
+.att-admin-session-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.att-admin-session-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: #10b981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.22);
+  flex-shrink: 0;
+}
+
+.att-admin-session-label {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: #065f46;
+}
+
+.att-admin-session-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+html.dark .att-admin-session-card {
+  background: rgba(16, 185, 129, 0.12);
+  border-color: rgba(52, 211, 153, 0.35);
+}
+
+html.dark .att-admin-session-label {
+  color: #a7f3d0;
+}
+
 .ata-gate-icon {
   width: 58px;
   height: 58px;

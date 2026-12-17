@@ -15,7 +15,8 @@ import {
 } from './i18n.js';
 import {
   initAttendanceModule,
-  refreshAttendanceLanguage
+  refreshAttendanceLanguage,
+  isOfficerLoggedIn
 } from './attendance.js';
 import {
   initAttendanceAdminModule,
@@ -294,6 +295,22 @@ function init() {
       return appEnvState.isApp || detectAndroidAppContext().isApp;
     }
   });
+  if (!window.location.hash && !isOfficerLoggedIn() && isAttendanceAdminLoggedIn()) {
+    navigateToHash('#tools-attendance-admin');
+  } else {
+    syncToolsRoute();
+  }
+  window.addEventListener(
+    'g4s:admin-session-restored',
+    () => {
+      if (!window.location.hash && !isOfficerLoggedIn() && isAttendanceAdminLoggedIn()) {
+        navigateToHash('#tools-attendance-admin');
+      } else {
+        syncToolsRoute();
+      }
+    },
+    { once: true }
+  );
   const pfFormDownloadLink = document.getElementById('pf-form-download-link');
   if (pfFormDownloadLink) {
     pfFormDownloadLink.addEventListener('click', () => {

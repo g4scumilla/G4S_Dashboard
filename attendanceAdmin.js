@@ -686,6 +686,11 @@ function saveActiveUserSession(user) {
       }
     : null;
   savePersistentSession(STORAGE_ATA_ACTIVE_USER_KEY, ataState.activeUser);
+  try {
+    window.dispatchEvent(new CustomEvent('g4s:admin-auth-changed'));
+  } catch (_) {
+    // Ignore event dispatch errors
+  }
 }
 
 function loadAllEmailPrefsMap() {

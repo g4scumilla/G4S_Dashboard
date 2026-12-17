@@ -182,7 +182,9 @@ function parseJsonSafe<T>(raw: string | null | undefined): T | null {
   if (!raw || typeof raw !== 'string') return null;
   try {
     const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' ? (parsed as T) : null;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+    if (Object.keys(parsed as Record<string, unknown>).length === 0) return null;
+    return parsed as T;
   } catch {
     return null;
   }

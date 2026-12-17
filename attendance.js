@@ -14,7 +14,13 @@ import {
   loadPersistentSessionSync,
   restorePersistentSessionAsync
 } from './src/persistentSession.ts';
-import { authenticateAdminUser, setAttendanceAdminSession } from './attendanceAdmin.js';
+import {
+  authenticateAdminUser,
+  setAttendanceAdminSession,
+  isAttendanceAdminLoggedIn,
+  getActiveAdminUser,
+  signOutAttendanceAdmin
+} from './attendanceAdmin.js';
 
 const STORAGE_ATT_DATA_KEY = 'g4s_cumilla_patrol_user_v2';
 const STORAGE_ATT_URL_KEY = 'g4s_att_apps_script_url';
@@ -180,7 +186,7 @@ async function hashPasscode(usernameKey, passcode) {
   return `fnv_${(h >>> 0).toString(16)}`;
 }
 
-function isOfficerLoggedIn() {
+export function isOfficerLoggedIn() {
   return Boolean(attState.activeUser && attState.activeUser.personnelCode);
 }
 
@@ -438,6 +444,17 @@ function renderUserAuthGate() {
   }
   if (attEls.headerActions) {
     attEls.headerActions.classList.toggle('hidden', !loggedIn);
+  }
+  const adminCard = document.getElementById('att-admin-session-card');
+  const adminLabel = document.getElementById('att-admin-session-label');
+  if (adminCard) {
+    const adminLoggedIn = !loggedIn && isAttendanceAdminLoggedIn();
+    adminCard.classList.toggle('hidden', !adminLoggedIn);
+    if (adminLoggedIn && adminLabel) {
+      const adminUser = getActiveAdminUser();
+      const name = adminUser?.displayName || adminUser?.username || 'Admin';
+      adminLabel.textContent = `Signed in as Admin: ${name}`;
+    }
   }
   if (attEls.gearMenuUser && attEls.gearMenuUserName) {
     attEls.gearMenuUser.classList.toggle('hidden', !loggedIn);
@@ -3181,6 +3198,21 @@ export function initAttendanceModule(portalRef) {
   if (attEls.repPdfBtn) {
     attEls.repPdfBtn.addEventListener('click', handleShareOrSavePdf);
   }
+
+  const adminGateSignoutBtn = document.getElementById('att-admin-gate-signout-btn');
+  if (adminGateSignoutBtn) {
+    adminGateSignoutBtn.addEventListener('click', () => {
+      signOutAttendanceAdmin();
+      renderUserAuthGate();
+    });
+  }
+
+  window.addEventListener('g4s:admin-auth-changed', () => {
+    renderUserAuthGate();
+  });
+  window.addEventListener('g4s:admin-session-restored', () => {
+    renderUserAuthGate();
+  });
 
   window.addEventListener('storage', (e) => {
     if (e.key === STORAGE_ATT_ACTIVE_USER_KEY) {

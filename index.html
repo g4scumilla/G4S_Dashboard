@@ -828,6 +828,19 @@
                   <p id="att-gate-sub" class="ata-card-meta">Sign in with your Clock Number and PIN to continue to Patrol Attendance</p>
                 </div>
 
+                <!-- Active Admin Session Quick Access (shown when Admin is signed in) -->
+                <div id="att-admin-session-card" class="att-admin-session-card hidden" role="region" aria-label="Active Admin Session">
+                  <div class="att-admin-session-head">
+                    <span class="att-admin-session-dot" aria-hidden="true"></span>
+                    <span id="att-admin-session-label" class="att-admin-session-label">Signed in as Admin</span>
+                  </div>
+                  <div class="att-admin-session-actions">
+                    <a href="#tools-attendance-admin" id="att-admin-open-btn" class="btn btn-primary btn-compact">Open Attendance Admin</a>
+                    <a href="#tools-masterlogs" id="att-admin-mlogs-btn" class="btn btn-mint-outline btn-compact">Masterlogs</a>
+                    <button type="button" id="att-admin-gate-signout-btn" class="btn btn-secondary btn-compact">Sign Out</button>
+                  </div>
+                </div>
+
                 <!-- Officer Login Form -->
                 <form id="att-gate-login-form" class="ata-gate-form" novalidate>
                   <div class="ata-field">
