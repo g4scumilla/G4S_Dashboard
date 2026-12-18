@@ -457,18 +457,34 @@
                 </div>
               </div>
 
-              <a href="#tools-profile" id="tools-menu-account-link" class="tools-menu-account-link" aria-label="My Profile" title="My Profile">
-                <span id="tools-menu-account-avatar" class="tools-menu-account-avatar" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-                    <circle cx="12" cy="8" r="4"></circle>
-                    <path d="M5 20a7 7 0 0 1 14 0"></path>
+              <div class="tools-menu-header-actions">
+                <button
+                  type="button"
+                  id="tools-menu-search-toggle"
+                  class="tools-menu-account-link tools-menu-search-toggle"
+                  aria-label="Search tools"
+                  aria-expanded="false"
+                  aria-controls="tools-menu-search-panel"
+                  title="Search tools"
+                >
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
                   </svg>
-                </span>
-              </a>
+                </button>
+                <a href="#tools-profile" id="tools-menu-account-link" class="tools-menu-account-link" aria-label="My Profile" title="My Profile">
+                  <span id="tools-menu-account-avatar" class="tools-menu-account-avatar" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                      <circle cx="12" cy="8" r="4"></circle>
+                      <path d="M5 20a7 7 0 0 1 14 0"></path>
+                    </svg>
+                  </span>
+                </a>
+              </div>
             </div>
 
             <div class="tools-menu-header-controls">
-              <div class="tools-search-input-wrap">
+              <div id="tools-menu-search-panel" class="tools-search-input-wrap tools-menu-search-panel hidden">
                 <svg class="tools-search-leading-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                   <circle cx="11" cy="11" r="8"></circle>
                   <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
@@ -2061,7 +2077,7 @@
                     <label class="ata-field">
                       <span class="ata-field-lbl">
                         <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M6 16c0-1.5 1.5-2.5 3-2.5s3 1 3 2.5"/><line x1="15" y1="9" x2="18" y2="9"/><line x1="15" y1="13" x2="18" y2="13"/></svg>
-                        <span>Clock Number / User ID</span>
+                        <span id="ata-um-code-label">Clock Number (CL#)</span>
                       </span>
                       <input id="ata-um-code" type="text" inputmode="numeric" class="ata-input" placeholder="e.g. 98450" required />
                     </label>
@@ -2070,7 +2086,7 @@
                         <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
                         <span>Full Name</span>
                       </span>
-                      <input id="ata-um-name" type="text" class="ata-input" placeholder="e.g. Md. Karim" required />
+                      <input id="ata-um-name" type="text" class="ata-input" placeholder="e.g. MD. KARIM" required />
                     </label>
                     <label class="ata-field">
                       <span class="ata-field-lbl">
@@ -2092,16 +2108,28 @@
                     <label class="ata-field">
                       <span class="ata-field-lbl">
                         <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2l2.4 7.4H22l-6 4.4 2.3 7.2-6.3-4.6L5.7 21 8 13.8 2 9.4h7.6z"/></svg>
-                        <span>Rank / Designation</span>
+                        <span>Designation / Rank</span>
                       </span>
                       <input id="ata-um-rank" type="text" class="ata-input" placeholder="e.g. Patrol Officer" value="Patrol Officer" />
                     </label>
-                    <label class="ata-field">
+                    <label id="ata-um-zone-field" class="ata-field">
                       <span class="ata-field-lbl">
                         <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
-                        <span>Zone / Duty Post</span>
+                        <span>Zone</span>
                       </span>
-                      <input id="ata-um-post" type="text" class="ata-input" placeholder="e.g. Alpha - 1" value="Alpha - 1" />
+                      <select id="ata-um-post" class="ata-select">
+                        <option value="Lima -3">Lima -3</option>
+                        <option value="Lima -4">Lima -4</option>
+                        <option value="Lima -5">Lima -5</option>
+                        <option value="Lima -6">Lima -6</option>
+                      </select>
+                    </label>
+                    <label id="ata-um-email-field" class="ata-field hidden">
+                      <span class="ata-field-lbl">
+                        <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+                        <span>Email</span>
+                      </span>
+                      <input id="ata-um-email" type="email" inputmode="email" class="ata-input" maxlength="150" placeholder="admin@example.com" />
                     </label>
                     <label class="ata-field">
                       <span class="ata-field-lbl">
@@ -2113,9 +2141,9 @@
                     <label class="ata-field">
                       <span class="ata-field-lbl">
                         <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
-                        <span>Phone</span>
+                        <span>Phone Number</span>
                       </span>
-                      <input id="ata-um-phone" type="tel" class="ata-input" placeholder="01XXXXXXXXX" />
+                      <input id="ata-um-phone" type="tel" inputmode="tel" class="ata-input" maxlength="50" placeholder="01XXXXXXXXX" />
                     </label>
                   </div>
                   <div class="ata-um-form-actions">
@@ -2295,7 +2323,7 @@
                 <div class="tools-profile-hero-copy">
                   <div class="tools-card-title-row">
                     <h3 id="tools-profile-summary-name" class="ata-card-title">--</h3>
-                    <span id="tools-profile-summary-role" class="menu-flag menu-flag-form">Patrol Officer</span>
+                    <span id="tools-profile-summary-role" class="menu-flag menu-flag-form hidden"></span>
                   </div>
                   <p id="tools-profile-summary-id-line" class="ata-card-meta tools-profile-id-line">
                     <svg class="tools-profile-inline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -2393,7 +2421,7 @@
                     <path d="M12 20h9"></path>
                     <path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4 12.5-12.5Z"></path>
                   </svg>
-                  <span id="tools-profile-edit-toggle-label" data-i18n="tools.profile.editBtn">Edit</span>
+                  <span id="tools-profile-edit-toggle-label" data-i18n="tools.profile.editBtn">Edit Profile</span>
                 </button>
                 <button
                   type="button"
@@ -2407,7 +2435,7 @@
                     <rect x="3" y="11" width="18" height="10" rx="2"></rect>
                     <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
                   </svg>
-                  <span id="tools-profile-pin-toggle-label" data-i18n="tools.profile.pinBtn">PIN</span>
+                  <span id="tools-profile-pin-toggle-label" data-i18n="tools.profile.pinBtn">Change PIN</span>
                 </button>
               </div>
             </section>

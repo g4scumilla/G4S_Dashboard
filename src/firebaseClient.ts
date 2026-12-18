@@ -115,24 +115,66 @@ export interface UserEmailSettings {
   updatedAt?: string;
 }
 
+function sanitizeFirebaseUserDocId(raw: string): string {
+  return String(raw || '').trim().replace(/[^a-zA-Z0-9_-]/g, '_');
+}
+
+function normalizeUserMatchKey(raw: string): string {
+  return String(raw || '').trim().toLowerCase().replace(/[^a-z0-9._@-]/g, '');
+}
+
+function dedupeUserProfilesList(items: UserProfileData[]): UserProfileData[] {
+  const byKey = new Map<string, UserProfileData>();
+  for (const item of items) {
+    if (!item || (!item.id && !item.personnelCode)) continue;
+    const matchKey = normalizeUserMatchKey(item.personnelCode || item.id) || sanitizeFirebaseUserDocId(item.id);
+    if (!matchKey) continue;
+    const prev = byKey.get(matchKey);
+    if (!prev) {
+      byKey.set(matchKey, item);
+      continue;
+    }
+    const prevUpdated = Date.parse(prev.updatedAt || prev.createdAt || '') || 0;
+    const nextUpdated = Date.parse(item.updatedAt || item.createdAt || '') || 0;
+    const preferNext =
+      (item.id === 'admin' && prev.id !== 'admin') ||
+      (prev.id !== 'admin' && nextUpdated >= prevUpdated);
+    if (preferNext) {
+      byKey.set(matchKey, item);
+    }
+  }
+  return Array.from(byKey.values());
+}
+
 /**
  * Persists a user profile (officer or admin) directly to Firebase Firestore.
+ * Uses canonical ID resolution so the same user is never double-entered.
  */
 export async function saveUserProfileToFirestore(
   profile: Partial<UserProfileData> & { personnelCode: string; fullName: string },
   options: { allowRoleOverride?: boolean } = {}
 ) {
   try {
-    const cleanId = String(profile.id || profile.personnelCode || '').trim().replace(/[^a-zA-Z0-9_-]/g, '_');
+    let cleanId = sanitizeFirebaseUserDocId(profile.id || profile.personnelCode || '');
     if (!cleanId) return null;
 
     const nowIso = new Date().toISOString();
-    const userDocRef = doc(db, 'users', cleanId);
+    let userDocRef = doc(db, 'users', cleanId);
 
     let existingRole: 'admin' | 'officer' | null = null;
     let existingCreatedAt = '';
     try {
-      const existingSnap = await getDoc(userDocRef);
+      let existingSnap = await getDoc(userDocRef);
+      if (!existingSnap.exists() && cleanId.toLowerCase() !== cleanId) {
+        const lowerId = cleanId.toLowerCase();
+        const lowerRef = doc(db, 'users', lowerId);
+        const lowerSnap = await getDoc(lowerRef);
+        if (lowerSnap.exists()) {
+          cleanId = lowerId;
+          userDocRef = lowerRef;
+          existingSnap = lowerSnap;
+        }
+      }
       if (existingSnap.exists()) {
         const existingData = existingSnap.data();
         existingRole = existingData?.role === 'admin' ? 'admin' : 'officer';
@@ -180,17 +222,57 @@ export async function saveUserProfileToFirestore(
  */
 export async function getUserProfileFromFirestore(userId: string): Promise<UserProfileData | null> {
   try {
-    const cleanId = String(userId || '').trim().replace(/[^a-zA-Z0-9_-]/g, '_');
+    const cleanId = sanitizeFirebaseUserDocId(userId);
     if (!cleanId) return null;
 
     const snap = await getDoc(doc(db, 'users', cleanId));
     if (snap.exists()) {
       return snap.data() as UserProfileData;
     }
+    const lowerId = cleanId.toLowerCase();
+    if (lowerId !== cleanId) {
+      const lowerSnap = await getDoc(doc(db, 'users', lowerId));
+      if (lowerSnap.exists()) {
+        return lowerSnap.data() as UserProfileData;
+      }
+    }
     return null;
   } catch (err) {
     console.warn('Failed to fetch user profile from Firestore:', err);
     return null;
+  }
+}
+
+/**
+ * Subscribes in real time to a single canonical user profile document in Firestore.
+ * Returns an unsubscribe function.
+ */
+export function subscribeToUserProfileInFirestore(
+  userId: string,
+  onProfile: (profile: UserProfileData | null) => void,
+  onError?: (error: unknown) => void
+): () => void {
+  const cleanId = sanitizeFirebaseUserDocId(userId);
+  if (!cleanId) return () => {};
+  try {
+    const userDocRef = doc(db, 'users', cleanId);
+    return onSnapshot(
+      userDocRef,
+      (snap) => {
+        if (snap.exists()) {
+          onProfile(snap.data() as UserProfileData);
+        } else {
+          onProfile(null);
+        }
+      },
+      (err) => {
+        console.warn('User profile real-time listener error:', err);
+        onError?.(err);
+      }
+    );
+  } catch (err) {
+    console.warn('Failed to subscribe to user profile:', err);
+    return () => {};
   }
 }
 
@@ -208,14 +290,51 @@ export async function listUsersFromFirestore(): Promise<UserProfileData[]> {
     const results: UserProfileData[] = [];
     snap.forEach((docSnap) => {
       const data = docSnap.data() as UserProfileData;
-      if (data && data.id) {
-        results.push(data);
+      if (data && (data.id || data.personnelCode)) {
+        results.push({ ...data, id: data.id || docSnap.id });
       }
     });
-    return results;
+    return dedupeUserProfilesList(results);
   } catch (err) {
     console.warn('Failed to list users from Firestore:', err);
     return [];
+  }
+}
+
+/**
+ * Subscribes in real time to the Firestore users directory (officers & admins, bounded to 100).
+ * Returns an unsubscribe function.
+ */
+export function subscribeToUsersDirectoryInFirestore(
+  onUsers: (users: UserProfileData[]) => void,
+  onError?: (error: unknown) => void
+): () => void {
+  try {
+    const q = query(
+      collection(db, 'users'),
+      where('role', 'in', ['admin', 'officer']),
+      limit(100)
+    );
+    return onSnapshot(
+      q,
+      (snap) => {
+        const results: UserProfileData[] = [];
+        snap.forEach((docSnap) => {
+          const data = docSnap.data() as UserProfileData;
+          if (data && (data.id || data.personnelCode)) {
+            results.push({ ...data, id: data.id || docSnap.id });
+          }
+        });
+        onUsers(dedupeUserProfilesList(results));
+      },
+      (err) => {
+        console.warn('Users directory real-time listener error:', err);
+        onError?.(err);
+      }
+    );
+  } catch (err) {
+    console.warn('Failed to subscribe to users directory:', err);
+    return () => {};
   }
 }
 

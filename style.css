@@ -15279,6 +15279,13 @@ html.dark .tools-menu-header {
   display: none;
 }
 
+.tools-menu-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
 .tools-menu-account-link {
   display: inline-flex;
   align-items: center;
@@ -15293,8 +15300,24 @@ html.dark .tools-menu-header {
   background: transparent;
   color: var(--accent-emerald-deep);
   text-decoration: none;
+  cursor: pointer;
   flex-shrink: 0;
   transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+
+.tools-menu-search-toggle svg {
+  width: 17px;
+  height: 17px;
+}
+
+.tools-menu-search-toggle.is-open {
+  border-color: var(--accent-emerald-border);
+  background: var(--accent-emerald-soft);
+  color: var(--accent-emerald-deep);
+}
+
+.tools-menu-search-panel {
+  animation: toolsProfileEditReveal 150ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .tools-menu-account-link:hover,
@@ -15308,6 +15331,12 @@ html.dark .tools-menu-account-link {
   border-color: var(--border-hairline);
   background: transparent;
   color: #6ee7b7;
+}
+
+html.dark .tools-menu-search-toggle.is-open {
+  border-color: rgba(52, 211, 153, 0.5);
+  background: rgba(16, 185, 129, 0.18);
+  color: #a7f3d0;
 }
 
 html.dark .tools-menu-account-link:hover,

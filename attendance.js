@@ -7,7 +7,8 @@
 import { t, getCurrentLang } from './i18n.js';
 import {
   saveUserProfileToFirestore,
-  getUserProfileFromFirestore
+  getUserProfileFromFirestore,
+  subscribeToUserProfileInFirestore
 } from './src/firebaseClient.ts';
 import {
   savePersistentSession,
@@ -36,7 +37,7 @@ const DEFAULT_USER_PROFILE = {
   personnelCode: '',
   fullName: '',
   designation: 'Patrol Officer',
-  dutyPost: 'Alpha - 1',
+  dutyPost: 'Lima -3',
   branchUnit: 'Cumilla Branch',
   phone: ''
 };
@@ -230,7 +231,7 @@ function hydrateProfileFromOfficerSession(sessionUser) {
       (isSameUser && prev.dutyPost) ||
         sessionUser.dutyPost ||
         localDirMatch?.dutyPost ||
-        'Alpha - 1'
+        'Lima -3'
     ).trim(),
     branchUnit: String(
       (isSameUser && prev.branchUnit) ||
@@ -247,7 +248,7 @@ function hydrateProfileFromOfficerSession(sessionUser) {
   };
 }
 
-function saveActiveOfficerSession(user) {
+function saveActiveOfficerSession(user, { silent = false } = {}) {
   attState.activeUser = user
     ? {
         userId: String(user.userId || user.id || sanitizeKey(user.personnelCode)),
@@ -262,10 +263,12 @@ function saveActiveOfficerSession(user) {
       }
     : null;
   savePersistentSession(STORAGE_ATT_ACTIVE_USER_KEY, attState.activeUser);
-  try {
-    window.dispatchEvent(new CustomEvent('g4s:officer-auth-changed'));
-  } catch (_) {
-    // Ignore event dispatch errors
+  if (!silent) {
+    try {
+      window.dispatchEvent(new CustomEvent('g4s:officer-auth-changed'));
+    } catch (_) {
+      // Ignore event dispatch errors
+    }
   }
 }
 
@@ -304,26 +307,30 @@ function upsertLocalUserDirectoryEntry(profile, extra = {}) {
     const users = loadLocalUsersDirectory();
     const uKey = normalizeUserKey(profile.personnelCode);
     if (!uKey) return;
-    const idx = users.findIndex((u) => u && normalizeUserKey(u.usernameKey || u.username) === uKey);
-    const prev = idx >= 0 ? users[idx] : {};
+    const canonicalId = String(profile.id || sanitizeKey(profile.personnelCode)).trim();
+    const matchingIndexes = [];
+    users.forEach((u, i) => {
+      if (u && (normalizeUserKey(u.usernameKey || u.username) === uKey || (canonicalId && sanitizeKey(u.id || u.username) === canonicalId))) {
+        matchingIndexes.push(i);
+      }
+    });
+    const prev = matchingIndexes.length > 0 ? users[matchingIndexes[0]] : {};
     const next = {
       ...prev,
+      id: canonicalId,
       usernameKey: uKey,
       username: profile.personnelCode,
       displayName: profile.fullName || prev.displayName || profile.personnelCode,
       designation: profile.designation || prev.designation || 'Patrol Officer',
-      dutyPost: profile.dutyPost || prev.dutyPost || 'Alpha - 1',
+      dutyPost: profile.dutyPost || prev.dutyPost || 'Lima -3',
       branchUnit: profile.branchUnit || prev.branchUnit || 'Cumilla Branch',
       phone: profile.phone ?? prev.phone ?? '',
       role: profile.role || prev.role || 'officer',
       ...extra
     };
-    if (idx >= 0) {
-      users[idx] = next;
-    } else {
-      users.push(next);
-    }
-    localStorage.setItem(STORAGE_ATA_USERS_KEY, JSON.stringify(users));
+    const filtered = users.filter((_, i) => !matchingIndexes.includes(i));
+    filtered.push(next);
+    localStorage.setItem(STORAGE_ATA_USERS_KEY, JSON.stringify(filtered));
   } catch (_) {
     // Ignore storage errors
   }
@@ -403,7 +410,7 @@ async function authenticateOfficerUser(rawClock, rawPin) {
         personnelCode: localMatch.username || cleanClock,
         fullName: localMatch.displayName || localMatch.username || cleanClock,
         designation: localMatch.designation || 'Patrol Officer',
-        dutyPost: localMatch.dutyPost || 'Alpha - 1',
+        dutyPost: resolveOfficerZoneOption(localMatch.dutyPost || 'Lima -3'),
         branchUnit: localMatch.branchUnit || 'Cumilla Branch',
         phone: localMatch.phone || '',
         role: 'officer'
@@ -417,18 +424,21 @@ async function authenticateOfficerUser(rawClock, rawPin) {
   };
 }
 
-function applyAuthenticatedUserToState(userObj) {
+function applyAuthenticatedUserToState(userObj, { silent = false } = {}) {
   if (!userObj) return;
   const code = String(userObj.personnelCode || '').trim();
   const prev = attState.profile || {};
   const isSameUser = prev.personnelCode && normalizeUserKey(prev.personnelCode) === normalizeUserKey(code);
+  const rawZone = userObj.dutyPost !== undefined
+    ? userObj.dutyPost
+    : (isSameUser ? prev.dutyPost : '');
 
   attState.profile = {
-    id: String(userObj.id || sanitizeKey(code)),
+    id: String(userObj.id || (isSameUser ? prev.id : '') || sanitizeKey(code)),
     personnelCode: code,
     fullName: String(userObj.fullName || (isSameUser ? prev.fullName : '') || code).trim().toUpperCase(),
     designation: String(userObj.designation || (isSameUser ? prev.designation : '') || (userObj.role === 'admin' ? 'Attendance Admin' : 'Patrol Officer')).trim(),
-    dutyPost: String(userObj.dutyPost || (isSameUser ? prev.dutyPost : '') || 'Alpha - 1').trim(),
+    dutyPost: resolveOfficerZoneOption(rawZone || 'Lima -3'),
     branchUnit: String(userObj.branchUnit || (isSameUser ? prev.branchUnit : '') || 'Cumilla Branch').trim(),
     phone: String(userObj.phone ?? (isSameUser ? prev.phone : '') ?? '').trim()
   };
@@ -442,7 +452,7 @@ function applyAuthenticatedUserToState(userObj) {
     branchUnit: attState.profile.branchUnit,
     phone: attState.profile.phone,
     role: userObj.role === 'admin' ? 'admin' : 'officer'
-  });
+  }, { silent });
   saveLocalStore();
 }
 
@@ -478,6 +488,7 @@ function renderUserAuthGate() {
 }
 
 export function signOutOfficer() {
+  stopOfficerProfileRealtimeSync();
   const prevOfficer = attState.profile?.fullName
     ? `${attState.profile.fullName} (#${attState.profile.personnelCode || ''})`
     : attState.profile?.personnelCode || 'Officer';
@@ -1138,16 +1149,18 @@ export async function changeOfficerPin(newPinRaw, confirmPinRaw) {
     { ...p, personnelCode: code, role: attState.activeUser?.role || 'officer' },
     { loginCode: newPin, pinHash }
   );
+  const existingId = String(attState.activeUser?.userId || p.id || sanitizeKey(code)).trim();
+  const resolvedZone = resolveOfficerZoneOption(p.dutyPost);
   const savedCloud = await saveUserProfileToFirestore({
-    id: p.id || sanitizeKey(code),
+    id: existingId,
     personnelCode: code,
-    fullName: p.fullName || attState.activeUser?.fullName || code,
-    designation: p.designation || 'Patrol Officer',
-    dutyPost: p.dutyPost || 'Lima -3',
-    branchUnit: p.branchUnit || 'Cumilla Branch',
-    phone: p.phone || '',
-    loginCode: newPin,
-    pinHash,
+    fullName: String(p.fullName || attState.activeUser?.fullName || code).trim().slice(0, 150),
+    designation: String(p.designation || 'Patrol Officer').trim().slice(0, 100),
+    dutyPost: String(resolvedZone || 'Lima -3').trim().slice(0, 100),
+    branchUnit: String(p.branchUnit || 'Cumilla Branch').trim().slice(0, 100),
+    phone: String(p.phone || '').trim().slice(0, 50),
+    loginCode: newPin.slice(0, 50),
+    pinHash: String(pinHash || '').slice(0, 128),
     role: attState.activeUser?.role || 'officer'
   });
   window.g4sRecordMasterlog?.({
@@ -1162,16 +1175,123 @@ export async function changeOfficerPin(newPinRaw, confirmPinRaw) {
     meta: { clockNumber: code }
   });
   if (savedCloud) {
-    showAttBanner('PIN updated successfully.');
-    return { ok: true, message: 'PIN updated successfully.' };
+    try {
+      window.dispatchEvent(new CustomEvent('g4s:officer-profile-synced', { detail: { profile: { ...attState.profile } } }));
+    } catch (_) {
+      // Ignore dispatch error
+    }
+    showAttBanner('PIN updated and synced to Firebase.');
+    return { ok: true, message: 'PIN updated and synced to Firebase.' };
   }
-  showAttBanner('PIN updated locally; cloud sync will retry when online.', true);
-  return { ok: true, message: 'PIN updated locally; cloud sync will retry when online.' };
+  showAttBanner('Could not sync PIN to Firebase right now. Please check your connection and try again.', true);
+  return { ok: false, message: 'Could not sync PIN to Firebase right now. Please check your connection and try again.' };
 }
 
-export function refreshOfficerProfileView() {
+let officerProfileUnsubscribe = null;
+let officerProfileUnsubId = '';
+
+function stopOfficerProfileRealtimeSync() {
+  if (typeof officerProfileUnsubscribe === 'function') {
+    try {
+      officerProfileUnsubscribe();
+    } catch (_) {
+      // Ignore cleanup error
+    }
+  }
+  officerProfileUnsubscribe = null;
+  officerProfileUnsubId = '';
+}
+
+function applySyncedOfficerCloudProfile(cloudProf) {
+  if (!cloudProf || (!cloudProf.personnelCode && !cloudProf.id)) return null;
+  applyAuthenticatedUserToState(cloudProf, { silent: true });
+  upsertLocalUserDirectoryEntry(
+    { ...attState.profile, role: cloudProf.role === 'admin' ? 'admin' : 'officer' },
+    {
+      ...(cloudProf.loginCode ? { loginCode: cloudProf.loginCode } : {}),
+      ...(cloudProf.pinHash ? { pinHash: cloudProf.pinHash } : {})
+    }
+  );
+  saveLocalStore();
+  const modalEl = document.getElementById('tools-profile-modal');
+  const isEditingModal = Boolean(modalEl && !modalEl.classList.contains('hidden'));
+  if (!isEditingModal) {
+    populateProfileForm();
+  }
+  renderProfileHeader();
+  renderDutyActionPanel();
+  try {
+    window.dispatchEvent(new CustomEvent('g4s:officer-profile-synced', { detail: { profile: { ...attState.profile } } }));
+  } catch (_) {
+    // Ignore dispatch error
+  }
+  return {
+    id: attState.profile.id,
+    personnelCode: attState.profile.personnelCode,
+    fullName: attState.profile.fullName,
+    designation: attState.profile.designation,
+    dutyPost: attState.profile.dutyPost,
+    branchUnit: attState.profile.branchUnit,
+    phone: attState.profile.phone
+  };
+}
+
+function startOfficerProfileRealtimeSync() {
+  if (!isOfficerLoggedIn()) {
+    stopOfficerProfileRealtimeSync();
+    return;
+  }
+  const code = String(attState.activeUser?.personnelCode || attState.profile?.personnelCode || '').trim();
+  const targetDocId = String(attState.activeUser?.userId || attState.profile?.id || sanitizeKey(code)).trim();
+  if (!targetDocId) return;
+  if (officerProfileUnsubscribe && officerProfileUnsubId === targetDocId) return;
+
+  stopOfficerProfileRealtimeSync();
+  officerProfileUnsubId = targetDocId;
+  officerProfileUnsubscribe = subscribeToUserProfileInFirestore(targetDocId, (cloudProf) => {
+    if (!isOfficerLoggedIn()) {
+      stopOfficerProfileRealtimeSync();
+      return;
+    }
+    if (cloudProf && (cloudProf.personnelCode || cloudProf.id)) {
+      applySyncedOfficerCloudProfile(cloudProf);
+    }
+  });
+}
+
+export async function syncOfficerProfileFromFirestore() {
   if (!isOfficerLoggedIn()) return null;
-  populateProfileForm();
+  const code = String(attState.activeUser?.personnelCode || attState.profile?.personnelCode || '').trim();
+  const preferredId = String(attState.activeUser?.userId || attState.profile?.id || '').trim();
+  const normKey = normalizeUserKey(code);
+  const candidates = Array.from(new Set([preferredId, code, normKey].filter(Boolean)));
+  let cloudProf = null;
+  for (const key of candidates) {
+    try {
+      const found = await getUserProfileFromFirestore(key);
+      if (found && (found.personnelCode || found.id)) {
+        cloudProf = found;
+        break;
+      }
+    } catch (_) {
+      // Try next candidate
+    }
+  }
+  startOfficerProfileRealtimeSync();
+  if (cloudProf) {
+    const synced = applySyncedOfficerCloudProfile(cloudProf);
+    if (synced) return synced;
+  }
+  return refreshOfficerProfileView();
+}
+
+export function refreshOfficerProfileView({ skipPopulateIfModalOpen = true } = {}) {
+  if (!isOfficerLoggedIn()) return null;
+  const modalEl = document.getElementById('tools-profile-modal');
+  const isEditingModal = Boolean(modalEl && !modalEl.classList.contains('hidden'));
+  if (!skipPopulateIfModalOpen || !isEditingModal) {
+    populateProfileForm();
+  }
   renderProfileHeader();
   const p = attState.profile || {};
   return {
@@ -2386,14 +2506,16 @@ async function handleProfileSave(event) {
   }
 
   const prevCode = attState.profile.personnelCode;
+  const existingId = String(attState.activeUser?.userId || attState.profile?.id || sanitizeKey(code)).trim();
+  const cleanZone = resolveOfficerZoneOption(dutyPost);
   attState.profile = {
-    id: sanitizeKey(code),
-    personnelCode: code,
-    fullName,
-    designation,
-    dutyPost,
-    branchUnit,
-    phone
+    id: existingId,
+    personnelCode: code.slice(0, 50),
+    fullName: fullName.slice(0, 150),
+    designation: designation.slice(0, 100),
+    dutyPost: cleanZone.slice(0, 100),
+    branchUnit: branchUnit.slice(0, 100),
+    phone: phone.slice(0, 50)
   };
 
   // Re-tag local user's records if they updated their personal display details
@@ -2402,18 +2524,22 @@ async function handleProfileSave(event) {
       ? {
           ...rec,
           personnelId: attState.profile.id,
-          personnelCode: code,
-          personnelName: fullName
+          personnelCode: attState.profile.personnelCode,
+          personnelName: attState.profile.fullName
         }
       : rec
   );
 
   saveActiveOfficerSession({
     userId: attState.profile.id,
-    personnelCode: code,
-    fullName,
+    personnelCode: attState.profile.personnelCode,
+    fullName: attState.profile.fullName,
+    designation: attState.profile.designation,
+    dutyPost: attState.profile.dutyPost,
+    branchUnit: attState.profile.branchUnit,
+    phone: attState.profile.phone,
     role: attState.activeUser?.role || 'officer'
-  });
+  }, { silent: true });
 
   attState.profileMenuOpen = false;
   attState.editProfileOpen = false;
@@ -2428,13 +2554,13 @@ async function handleProfileSave(event) {
   // Save all user profile details directly to Firebase Firestore
   const savedCloud = await saveUserProfileToFirestore({
     id: attState.profile.id,
-    personnelCode: code,
-    fullName,
-    designation,
-    dutyPost,
-    branchUnit,
-    phone,
-    ...(newPin ? { loginCode: newPin, pinHash } : {}),
+    personnelCode: attState.profile.personnelCode,
+    fullName: attState.profile.fullName,
+    designation: attState.profile.designation,
+    dutyPost: attState.profile.dutyPost,
+    branchUnit: attState.profile.branchUnit,
+    phone: attState.profile.phone,
+    ...(newPin ? { loginCode: newPin.slice(0, 50), pinHash } : {}),
     role: attState.activeUser?.role || 'officer'
   });
 
@@ -2444,20 +2570,21 @@ async function handleProfileSave(event) {
     module: 'Officer Profile',
     action: 'Update Officer Profile',
     status: savedCloud ? 'success' : 'warning',
-    actor: `${fullName} (#${code})`,
+    actor: `${attState.profile.fullName} (#${attState.profile.personnelCode})`,
     actorRole: attState.activeUser?.role || 'officer',
-    target: `${code} · ${dutyPost}`,
-    details: `Updated officer profile (${fullName}, ${designation}, Zone: ${dutyPost}${newPin ? ', PIN updated' : ''})${savedCloud ? '' : ' [local pending sync]'}.`,
-    meta: { clockNumber: code, zone: dutyPost }
+    target: `${attState.profile.personnelCode} · ${attState.profile.dutyPost}`,
+    details: `Updated officer profile (${attState.profile.fullName}, ${attState.profile.designation}, Zone: ${attState.profile.dutyPost}${newPin ? ', PIN updated' : ''})${savedCloud ? '' : ' [cloud sync failed]'}.`,
+    meta: { clockNumber: attState.profile.personnelCode, zone: attState.profile.dutyPost }
   });
-  if (!savedCloud) {
-    showAttBanner('Profile updated locally; cloud sync will retry when online.', true);
-  } else {
-    showAttBanner(t('att.msg.profileSaved'));
-  }
   renderAllViews();
+  if (!savedCloud) {
+    showAttBanner('Could not sync profile to Firebase right now. Saved locally — please try again when online.', true);
+    return;
+  }
+  showAttBanner(t('att.msg.profileSaved'));
   try {
     window.dispatchEvent(new CustomEvent('g4s:officer-auth-changed'));
+    window.dispatchEvent(new CustomEvent('g4s:officer-profile-synced', { detail: { profile: { ...attState.profile } } }));
     window.dispatchEvent(new CustomEvent('g4s:profile-saved'));
   } catch (_) {
     // Ignore dispatch errors
@@ -3024,12 +3151,11 @@ export function initAttendanceModule(portalRef) {
   const hydrateLoggedInOfficerFromCloud = () => {
     if (!isOfficerLoggedIn()) return;
     syncAttendanceFromSheet({ silent: true });
-    getUserProfileFromFirestore(attState.activeUser.personnelCode)
+    startOfficerProfileRealtimeSync();
+    getUserProfileFromFirestore(attState.activeUser.userId || attState.activeUser.personnelCode)
       .then((cloudProf) => {
         if (cloudProf && cloudProf.personnelCode) {
-          applyAuthenticatedUserToState(cloudProf);
-          populateProfileForm();
-          renderAllViews();
+          applySyncedOfficerCloudProfile(cloudProf);
         }
       })
       .catch(() => {});
@@ -3105,6 +3231,7 @@ export function initAttendanceModule(portalRef) {
           return;
         }
         applyAuthenticatedUserToState(res.user);
+        startOfficerProfileRealtimeSync();
         window.g4sRecordMasterlog?.({
           category: 'auth_users',
           module: 'Officer Auth',
@@ -3304,14 +3431,55 @@ export function initAttendanceModule(portalRef) {
   window.addEventListener('g4s:admin-session-restored', () => {
     renderUserAuthGate();
   });
+  window.addEventListener('g4s:users-directory-updated', (e) => {
+    if (!isOfficerLoggedIn()) return;
+    const users = Array.isArray(e?.detail?.users) ? e.detail.users : [];
+    const curKey = normalizeUserKey(attState.activeUser?.personnelCode || attState.profile?.personnelCode);
+    const match = users.find((u) => u && normalizeUserKey(u.personnelCode || u.username || u.id) === curKey);
+    if (match) {
+      applySyncedOfficerCloudProfile({
+        id: match.id || sanitizeKey(match.personnelCode),
+        personnelCode: match.personnelCode || match.username,
+        fullName: match.fullName || match.displayName,
+        designation: match.designation,
+        dutyPost: match.dutyPost,
+        branchUnit: match.branchUnit,
+        phone: match.phone,
+        role: match.role || 'officer',
+        loginCode: match.loginCode,
+        pinHash: match.pinHash
+      });
+    }
+  });
 
   window.addEventListener('storage', (e) => {
     if (e.key === STORAGE_ATT_ACTIVE_USER_KEY) {
       loadActiveOfficerSession();
       if (!isOfficerLoggedIn()) {
+        stopOfficerProfileRealtimeSync();
         attState.profile = { ...DEFAULT_USER_PROFILE };
+      } else {
+        startOfficerProfileRealtimeSync();
       }
       renderAllViews();
+    }
+    if (e.key === STORAGE_ATA_USERS_KEY && isOfficerLoggedIn()) {
+      const curKey = normalizeUserKey(attState.activeUser?.personnelCode || attState.profile?.personnelCode);
+      const localMatch = loadLocalUsersDirectory().find(
+        (u) => u && normalizeUserKey(u.usernameKey || u.username) === curKey
+      );
+      if (localMatch) {
+        applySyncedOfficerCloudProfile({
+          id: localMatch.id || sanitizeKey(localMatch.username),
+          personnelCode: localMatch.username,
+          fullName: localMatch.displayName,
+          designation: localMatch.designation,
+          dutyPost: localMatch.dutyPost,
+          branchUnit: localMatch.branchUnit,
+          phone: localMatch.phone,
+          role: localMatch.role || 'officer'
+        });
+      }
     }
   });
 

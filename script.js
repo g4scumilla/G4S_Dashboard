@@ -21,6 +21,7 @@ import {
   waitForOfficerSessionRestore,
   showAttendanceLoginNotice,
   refreshOfficerProfileView,
+  syncOfficerProfileFromFirestore,
   changeOfficerPin,
   signOutOfficer
 } from './attendance.js';
@@ -458,7 +459,13 @@ function init() {
   window.addEventListener('g4s:officer-session-restored', handleAuthLifecycleUpdate);
   window.addEventListener('g4s:profile-saved', () => {
     setToolsProfilePanel('none');
-    refreshToolsProfileView();
+    refreshToolsProfileView({ skipCloudFetch: true });
+  });
+  window.addEventListener('g4s:officer-profile-synced', () => {
+    refreshToolsProfileView({ skipCloudFetch: true });
+  });
+  window.addEventListener('g4s:admin-profile-synced', () => {
+    refreshToolsProfileView({ skipCloudFetch: true });
   });
   window.addEventListener('g4s:open-profile-edit', () => {
     setToolsProfilePanel('edit', { focusInput: true, scroll: true });
@@ -3885,7 +3892,7 @@ function setToolsProfilePanel(mode, { focusInput = false, scroll = false } = {})
   }
 }
 
-async function refreshToolsProfileView() {
+async function refreshToolsProfileView({ skipCloudFetch = false } = {}) {
   const officerOn = isOfficerLoggedIn();
   const adminOn = isAttendanceAdminLoggedIn();
   const anyOn = officerOn || adminOn;
@@ -3924,9 +3931,15 @@ async function refreshToolsProfileView() {
 
   if (officerOn) {
     officerInfo = refreshOfficerProfileView();
+    if (!skipCloudFetch) {
+      const freshOfficer = await syncOfficerProfileFromFirestore();
+      if (freshOfficer) {
+        officerInfo = freshOfficer;
+      }
+    }
   }
   if (adminOn) {
-    adminInfo = await refreshAdminToolsProfileView();
+    adminInfo = await refreshAdminToolsProfileView({ skipCloudFetch });
   }
 
   const primary = officerInfo || adminInfo;
@@ -3936,8 +3949,13 @@ async function refreshToolsProfileView() {
       summaryName.textContent = primary.fullName || (isOffPrimary ? 'Officer' : t('tools.profile.roleAdminShort'));
     }
     if (summaryRole) {
-      summaryRole.textContent = isOffPrimary ? 'Patrol Officer' : t('tools.profile.roleAdminShort');
-      summaryRole.className = isOffPrimary ? 'menu-flag menu-flag-form' : 'menu-flag menu-flag-app';
+      if (isOffPrimary) {
+        summaryRole.textContent = '';
+        summaryRole.className = 'menu-flag menu-flag-form hidden';
+      } else {
+        summaryRole.textContent = t('tools.profile.roleAdminShort');
+        summaryRole.className = 'menu-flag menu-flag-app';
+      }
     }
     if (summaryRoleText) {
       summaryRoleText.textContent = t('tools.profile.roleAdminShort');
@@ -5668,10 +5686,35 @@ function applyToolsMenuFilter() {
 }
 
 function initToolsMenuSearch() {
+  const searchToggle = document.getElementById('tools-menu-search-toggle');
+  const searchPanel = document.getElementById('tools-menu-search-panel');
   const searchInput = document.getElementById('tools-menu-search-input');
   const searchClear = document.getElementById('tools-menu-search-clear');
   const emptyResetBtn = document.getElementById('tools-search-empty-reset');
   const filterTabs = document.querySelectorAll('.tools-filter-tab[data-tools-filter]');
+
+  const setSearchOpen = (open, { focus = false, clearIfClosed = false } = {}) => {
+    if (!searchPanel) return;
+    searchPanel.classList.toggle('hidden', !open);
+    if (searchToggle) {
+      searchToggle.classList.toggle('is-open', open);
+      searchToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+    if (!open && clearIfClosed && searchInput && searchInput.value) {
+      searchInput.value = '';
+      applyToolsMenuFilter();
+    }
+    if (open && focus && searchInput) {
+      setTimeout(() => searchInput.focus(), 40);
+    }
+  };
+
+  if (searchToggle) {
+    searchToggle.addEventListener('click', () => {
+      const isOpen = searchPanel && !searchPanel.classList.contains('hidden');
+      setSearchOpen(!isOpen, { focus: !isOpen, clearIfClosed: isOpen });
+    });
+  }
 
   filterTabs.forEach((tab) => {
     tab.addEventListener('click', () => {
@@ -5690,10 +5733,14 @@ function initToolsMenuSearch() {
     });
 
     searchInput.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && searchInput.value) {
+      if (e.key === 'Escape') {
         e.preventDefault();
-        searchInput.value = '';
-        applyToolsMenuFilter();
+        if (searchInput.value) {
+          searchInput.value = '';
+          applyToolsMenuFilter();
+        } else {
+          setSearchOpen(false);
+        }
       }
     });
   }
@@ -5702,7 +5749,7 @@ function initToolsMenuSearch() {
     if (searchInput) {
       searchInput.value = '';
       if (focusInput) {
-        searchInput.focus();
+        setSearchOpen(true, { focus: true });
       }
     }
     setActiveToolsMenuFilter('all');
