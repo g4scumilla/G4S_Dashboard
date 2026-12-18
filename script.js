@@ -21,6 +21,7 @@ import {
   waitForOfficerSessionRestore,
   showAttendanceLoginNotice,
   refreshOfficerProfileView,
+  changeOfficerPin,
   signOutOfficer
 } from './attendance.js';
 import {
@@ -31,6 +32,7 @@ import {
   getActiveAdminUser,
   waitForAdminSessionRestore,
   refreshAdminToolsProfileView,
+  changeAdminPin,
   signOutAttendanceAdmin
 } from './attendanceAdmin.js';
 import {
@@ -454,6 +456,164 @@ function init() {
   window.addEventListener('g4s:admin-session-restored', handleAuthLifecycleUpdate);
   window.addEventListener('g4s:officer-auth-changed', handleAuthLifecycleUpdate);
   window.addEventListener('g4s:officer-session-restored', handleAuthLifecycleUpdate);
+  window.addEventListener('g4s:profile-saved', () => {
+    setToolsProfilePanel('none');
+    refreshToolsProfileView();
+  });
+  window.addEventListener('g4s:open-profile-edit', () => {
+    setToolsProfilePanel('edit', { focusInput: true, scroll: true });
+  });
+  const profileEditToggleBtn = document.getElementById('tools-profile-edit-toggle-btn');
+  if (profileEditToggleBtn) {
+    profileEditToggleBtn.addEventListener('click', () => {
+      const next = toolsProfilePanelMode === 'edit' ? 'none' : 'edit';
+      setToolsProfilePanel(next, { focusInput: next === 'edit', scroll: next === 'edit' });
+    });
+  }
+  const profilePinToggleBtn = document.getElementById('tools-profile-pin-toggle-btn');
+  if (profilePinToggleBtn) {
+    profilePinToggleBtn.addEventListener('click', () => {
+      const next = toolsProfilePanelMode === 'pin' ? 'none' : 'pin';
+      setToolsProfilePanel(next, { focusInput: next === 'pin', scroll: next === 'pin' });
+    });
+  }
+  const officerCancelEditBtn = document.getElementById('tools-profile-officer-cancel-btn');
+  if (officerCancelEditBtn) {
+    officerCancelEditBtn.addEventListener('click', () => {
+      refreshOfficerProfileView();
+      setToolsProfilePanel('none');
+    });
+  }
+  const adminCancelEditBtn = document.getElementById('tools-profile-admin-cancel-btn');
+  if (adminCancelEditBtn) {
+    adminCancelEditBtn.addEventListener('click', () => {
+      refreshAdminToolsProfileView();
+      setToolsProfilePanel('none');
+    });
+  }
+  const closeToolsProfileModal = () => {
+    if (toolsProfilePanelMode === 'pin') {
+      resetToolsPinForm();
+    } else if (toolsProfilePanelMode === 'edit') {
+      if (isOfficerLoggedIn()) refreshOfficerProfileView();
+      if (isAttendanceAdminLoggedIn()) refreshAdminToolsProfileView();
+    }
+    setToolsProfilePanel('none');
+  };
+  document.querySelectorAll('[data-close-profile-modal]').forEach((btn) => {
+    btn.addEventListener('click', closeToolsProfileModal);
+  });
+  const profileModalBackdrop = document.getElementById('tools-profile-modal');
+  if (profileModalBackdrop) {
+    profileModalBackdrop.addEventListener('click', (event) => {
+      if (event.target === profileModalBackdrop) {
+        closeToolsProfileModal();
+      }
+    });
+  }
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && toolsProfilePanelMode !== 'none') {
+      const modalEl = document.getElementById('tools-profile-modal');
+      if (modalEl && !modalEl.classList.contains('hidden')) {
+        event.preventDefault();
+        closeToolsProfileModal();
+      }
+    }
+  });
+  const profileBannerEl = document.getElementById('tools-profile-banner');
+  if (profileBannerEl && typeof MutationObserver === 'function') {
+    const syncModalAlert = () => {
+      const alertEl = document.getElementById('tools-profile-modal-alert');
+      if (!alertEl) return;
+      const modalEl = document.getElementById('tools-profile-modal');
+      const isModalOpen = Boolean(modalEl && !modalEl.classList.contains('hidden'));
+      const isErr = profileBannerEl.classList.contains('is-error') && !profileBannerEl.classList.contains('hidden');
+      const text = (profileBannerEl.textContent || '').trim();
+      if (isModalOpen && isErr && text) {
+        alertEl.textContent = text;
+        alertEl.classList.remove('hidden');
+      } else {
+        alertEl.textContent = '';
+        alertEl.classList.add('hidden');
+      }
+    };
+    const bannerObserver = new MutationObserver(syncModalAlert);
+    bannerObserver.observe(profileBannerEl, { attributes: true, childList: true, characterData: true, subtree: true });
+  }
+  const pinCancelBtn = document.getElementById('tools-profile-pin-cancel-btn');
+  if (pinCancelBtn) {
+    pinCancelBtn.addEventListener('click', () => {
+      resetToolsPinForm();
+      setToolsProfilePanel('none');
+    });
+  }
+  ['tools-pin-new', 'tools-pin-confirm'].forEach((id) => {
+    const input = document.getElementById(id);
+    if (!input) return;
+    input.addEventListener('input', () => {
+      if (isOfficerLoggedIn() && !isAttendanceAdminLoggedIn()) {
+        const digitsOnly = input.value.replace(/\D+/g, '');
+        if (input.value !== digitsOnly) {
+          input.value = digitsOnly;
+        }
+      }
+      updateToolsPinFeedback('');
+    });
+  });
+  document.querySelectorAll('[data-toggle-pin-target]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const targetId = btn.getAttribute('data-toggle-pin-target');
+      const input = targetId ? document.getElementById(targetId) : null;
+      if (!input) return;
+      const isHidden = input.type === 'password';
+      input.type = isHidden ? 'text' : 'password';
+      btn.classList.toggle('is-revealed', isHidden);
+      btn.setAttribute('aria-label', isHidden ? 'Hide PIN' : 'Show PIN');
+      btn.setAttribute('title', isHidden ? 'Hide PIN' : 'Show PIN');
+    });
+  });
+  const profilePinForm = document.getElementById('tools-profile-pin-form');
+  if (profilePinForm) {
+    profilePinForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const newInput = document.getElementById('tools-pin-new');
+      const confirmInput = document.getElementById('tools-pin-confirm');
+      const saveBtn = document.getElementById('tools-pin-save-btn');
+      const isOfficerMode = isOfficerLoggedIn() && !isAttendanceAdminLoggedIn();
+      const newPin = (newInput?.value || '').trim();
+      const confirmPin = (confirmInput?.value || '').trim();
+      if (isOfficerMode) {
+        if (!/^\d+$/.test(newPin) || newPin.length < 4) {
+          updateToolsPinFeedback('Enter at least 4 numeric digits (0–9 only).', true);
+          if (newInput) newInput.focus();
+          return;
+        }
+      } else if (newPin.length < 4 || newPin.length > 50) {
+        updateToolsPinFeedback('Enter 4–50 characters (letters, digits, or symbols).', true);
+        if (newInput) newInput.focus();
+        return;
+      }
+      if (newPin !== confirmPin) {
+        updateToolsPinFeedback('Both entries must match.', true);
+        if (confirmInput) confirmInput.focus();
+        return;
+      }
+      if (saveBtn) saveBtn.disabled = true;
+      try {
+        const result = isOfficerMode
+          ? await changeOfficerPin(newPin, confirmPin)
+          : await changeAdminPin(newPin, confirmPin);
+        if (!result?.ok) {
+          updateToolsPinFeedback(result?.message || 'Could not update PIN.', true);
+          return;
+        }
+        resetToolsPinForm();
+        setToolsProfilePanel('none');
+      } finally {
+        if (saveBtn) saveBtn.disabled = false;
+      }
+    });
+  }
   window.addEventListener('storage', (e) => {
     if (e.key === 'g4s_att_active_user_v1' || e.key === 'g4s_ata_active_user_v1') {
       syncToolsRoute();
@@ -3451,6 +3611,158 @@ function syncAppAuthChrome(anyLoggedIn) {
   applyToolsMenuFilter();
 }
 
+let toolsProfilePanelMode = 'none'; // 'none' | 'edit' | 'pin'
+let lastToolsRouteHash = '';
+
+function updateToolsPinFeedback(msg, isError = false) {
+  const el = document.getElementById('tools-pin-feedback');
+  if (!el) return;
+  if (!msg) {
+    el.textContent = '';
+    el.classList.add('hidden');
+    el.classList.remove('is-error');
+    return;
+  }
+  el.textContent = msg;
+  el.classList.remove('hidden');
+  el.classList.toggle('is-error', isError);
+}
+
+function resetToolsPinForm() {
+  ['tools-pin-new', 'tools-pin-confirm'].forEach((id) => {
+    const input = document.getElementById(id);
+    if (input) {
+      input.value = '';
+      input.type = 'password';
+    }
+  });
+  document.querySelectorAll('[data-toggle-pin-target]').forEach((btn) => {
+    btn.classList.remove('is-revealed');
+    btn.setAttribute('aria-label', 'Show PIN');
+    btn.setAttribute('title', 'Show PIN');
+  });
+  updateToolsPinFeedback('');
+}
+
+function setToolsProfilePanel(mode, { focusInput = false, scroll = false } = {}) {
+  const officerOn = isOfficerLoggedIn();
+  const adminOn = isAttendanceAdminLoggedIn();
+  const anyOn = officerOn || adminOn;
+  toolsProfilePanelMode = anyOn && (mode === 'edit' || mode === 'pin') ? mode : 'none';
+  const showEdit = toolsProfilePanelMode === 'edit';
+  const showPin = toolsProfilePanelMode === 'pin';
+
+  const modalEl = document.getElementById('tools-profile-modal');
+  const modalAlertEl = document.getElementById('tools-profile-modal-alert');
+  const officerWrap = document.getElementById('tools-officer-profile-wrap');
+  const adminWrap = document.getElementById('tools-admin-profile-wrap');
+  const pinWrap = document.getElementById('tools-profile-pin-wrap');
+  const editBtn = document.getElementById('tools-profile-edit-toggle-btn');
+  const editLbl = document.getElementById('tools-profile-edit-toggle-label');
+  const pinBtn = document.getElementById('tools-profile-pin-toggle-btn');
+  const pinLbl = document.getElementById('tools-profile-pin-toggle-label');
+  const isModalOpen = toolsProfilePanelMode !== 'none';
+
+  if (modalEl) {
+    modalEl.classList.toggle('hidden', !isModalOpen);
+  }
+  document.body.classList.toggle('tools-profile-modal-open', isModalOpen);
+  if (modalAlertEl) {
+    modalAlertEl.textContent = '';
+    modalAlertEl.classList.add('hidden');
+  }
+
+  if (officerWrap) {
+    officerWrap.classList.toggle('hidden', !(officerOn && showEdit));
+    officerWrap.classList.toggle('tools-profile-edit-reveal', Boolean(officerOn && showEdit));
+  }
+  if (adminWrap) {
+    adminWrap.classList.toggle('hidden', !(adminOn && showEdit));
+    adminWrap.classList.toggle('tools-profile-edit-reveal', Boolean(adminOn && showEdit));
+  }
+  if (pinWrap) {
+    pinWrap.classList.toggle('hidden', !showPin);
+    pinWrap.classList.toggle('tools-profile-edit-reveal', Boolean(showPin));
+    const isAdminPinMode = adminOn && !officerOn;
+    const pinHeading = pinWrap.querySelector('[data-i18n="tools.profile.pinHeading"], [data-i18n="tools.profile.adminPinHeading"]');
+    const pinSub = pinWrap.querySelector('[data-i18n="tools.profile.pinSub"], [data-i18n="tools.profile.adminPinSub"]');
+    const pinNewLbl = pinWrap.querySelector('[data-i18n="tools.profile.pinNewLabel"], [data-i18n="tools.profile.adminPinNewLabel"]');
+    const pinConfLbl = pinWrap.querySelector('[data-i18n="tools.profile.pinConfirmLabel"], [data-i18n="tools.profile.adminPinConfirmLabel"]');
+    const pinSaveLbl = pinWrap.querySelector('[data-i18n="tools.profile.pinUpdateBtn"], [data-i18n="tools.profile.adminPinUpdateBtn"]');
+    const pinNewInput = document.getElementById('tools-pin-new');
+    const pinConfInput = document.getElementById('tools-pin-confirm');
+    const setKey = (el, key) => {
+      if (!el) return;
+      el.dataset.i18n = key;
+      el.textContent = t(key);
+    };
+    setKey(pinHeading, isAdminPinMode ? 'tools.profile.adminPinHeading' : 'tools.profile.pinHeading');
+    setKey(pinSub, isAdminPinMode ? 'tools.profile.adminPinSub' : 'tools.profile.pinSub');
+    setKey(pinNewLbl, isAdminPinMode ? 'tools.profile.adminPinNewLabel' : 'tools.profile.pinNewLabel');
+    setKey(pinConfLbl, isAdminPinMode ? 'tools.profile.adminPinConfirmLabel' : 'tools.profile.pinConfirmLabel');
+    setKey(pinSaveLbl, isAdminPinMode ? 'tools.profile.adminPinUpdateBtn' : 'tools.profile.pinUpdateBtn');
+    [pinNewInput, pinConfInput].forEach((inp, idx) => {
+      if (!inp) return;
+      if (isAdminPinMode) {
+        inp.setAttribute('inputmode', 'text');
+        inp.removeAttribute('pattern');
+        inp.setAttribute('maxlength', '50');
+        inp.placeholder = idx === 0 ? '4–50 chars (a-z, 0-9, symbols)' : 'Re-enter new PIN / password';
+      } else {
+        inp.setAttribute('inputmode', 'numeric');
+        inp.setAttribute('pattern', '[0-9]*');
+        inp.setAttribute('maxlength', '12');
+        inp.placeholder = idx === 0 ? 'Min 4 digits (0-9)' : 'Re-enter digits (0-9)';
+      }
+    });
+  }
+  if (!showPin) {
+    updateToolsPinFeedback('');
+  }
+
+  if (editBtn) {
+    editBtn.classList.toggle('hidden', !anyOn);
+    editBtn.classList.toggle('is-open', showEdit);
+    editBtn.setAttribute('aria-expanded', showEdit ? 'true' : 'false');
+    editBtn.setAttribute('aria-label', t(showEdit ? 'tools.profile.closeEditBtn' : 'tools.profile.editBtn'));
+    editBtn.setAttribute('title', t(showEdit ? 'tools.profile.closeEditBtn' : 'tools.profile.editBtn'));
+  }
+  if (editLbl) {
+    editLbl.textContent = t(showEdit ? 'tools.profile.closeEditBtn' : 'tools.profile.editBtn');
+  }
+
+  if (pinBtn) {
+    pinBtn.classList.toggle('hidden', !anyOn);
+    pinBtn.classList.toggle('is-open', showPin);
+    pinBtn.setAttribute('aria-expanded', showPin ? 'true' : 'false');
+    pinBtn.setAttribute('aria-label', t(showPin ? 'tools.profile.closeEditBtn' : 'tools.profile.pinBtn'));
+    pinBtn.setAttribute('title', t(showPin ? 'tools.profile.closeEditBtn' : 'tools.profile.pinBtn'));
+  }
+  if (pinLbl) {
+    pinLbl.textContent = t(showPin ? 'tools.profile.closeEditBtn' : 'tools.profile.pinBtn');
+  }
+
+  if (isModalOpen) {
+    const cardEl = modalEl ? modalEl.querySelector('.tools-profile-modal-card') : null;
+    if (cardEl && scroll) {
+      cardEl.scrollTop = 0;
+    }
+    if (focusInput) {
+      const targetId = showPin ? 'tools-pin-new' : officerOn ? 'att-prof-name' : 'tools-ap-name';
+      const targetInput = document.getElementById(targetId);
+      if (targetInput) {
+        setTimeout(() => {
+          try {
+            targetInput.focus({ preventScroll: true });
+          } catch (_) {
+            targetInput.focus();
+          }
+        }, 80);
+      }
+    }
+  }
+}
+
 async function refreshToolsProfileView() {
   const officerOn = isOfficerLoggedIn();
   const adminOn = isAttendanceAdminLoggedIn();
@@ -3460,19 +3772,30 @@ async function refreshToolsProfileView() {
   const summaryName = document.getElementById('tools-profile-summary-name');
   const summaryRole = document.getElementById('tools-profile-summary-role');
   const summaryCode = document.getElementById('tools-profile-summary-code');
+  const summaryIdLabel = document.getElementById('tools-profile-summary-id-label');
   const summaryBranch = document.getElementById('tools-profile-summary-branch');
   const summaryRank = document.getElementById('tools-profile-summary-rank');
   const summaryZone = document.getElementById('tools-profile-summary-zone');
+  const summaryIdLine = document.getElementById('tools-profile-summary-id-line');
+  const summaryZoneChip = document.getElementById('tools-profile-summary-zone-chip');
+  const summaryUsernameChip = document.getElementById('tools-profile-summary-username-chip');
+  const summaryUsername = document.getElementById('tools-profile-summary-username');
+  const summaryRoleChip = document.getElementById('tools-profile-summary-role-chip');
+  const summaryRoleText = document.getElementById('tools-profile-summary-role-text');
+  const summaryEmailChip = document.getElementById('tools-profile-summary-email-chip');
+  const summaryEmail = document.getElementById('tools-profile-summary-email');
   const summaryPhone = document.getElementById('tools-profile-summary-phone');
 
-  const officerWrap = document.getElementById('tools-officer-profile-wrap');
-  const adminWrap = document.getElementById('tools-admin-profile-wrap');
   const guestWrap = document.getElementById('tools-profile-guest-wrap');
 
-  if (officerWrap) officerWrap.classList.toggle('hidden', !officerOn);
-  if (adminWrap) adminWrap.classList.toggle('hidden', !adminOn);
   if (guestWrap) guestWrap.classList.toggle('hidden', anyOn);
   if (summaryCard) summaryCard.classList.toggle('hidden', !anyOn);
+  if (summaryIdLine) summaryIdLine.classList.toggle('hidden', !officerOn);
+  if (summaryZoneChip) summaryZoneChip.classList.toggle('hidden', !officerOn);
+  if (summaryUsernameChip) summaryUsernameChip.classList.toggle('hidden', !adminOn || officerOn);
+  if (summaryRoleChip) summaryRoleChip.classList.toggle('hidden', !adminOn || officerOn);
+  if (summaryEmailChip) summaryEmailChip.classList.toggle('hidden', !adminOn || officerOn);
+  setToolsProfilePanel(toolsProfilePanelMode);
 
   let officerInfo = null;
   let adminInfo = null;
@@ -3488,11 +3811,22 @@ async function refreshToolsProfileView() {
   if (primary && summaryCard) {
     const isOffPrimary = Boolean(officerInfo);
     if (summaryName) {
-      summaryName.textContent = primary.fullName || (isOffPrimary ? 'Officer' : 'Admin');
+      summaryName.textContent = primary.fullName || (isOffPrimary ? 'Officer' : t('tools.profile.roleAdminShort'));
     }
     if (summaryRole) {
-      summaryRole.textContent = isOffPrimary ? 'Patrol Officer' : 'Attendance Admin';
+      summaryRole.textContent = isOffPrimary ? 'Patrol Officer' : t('tools.profile.roleAdminShort');
       summaryRole.className = isOffPrimary ? 'menu-flag menu-flag-form' : 'menu-flag menu-flag-app';
+    }
+    if (summaryRoleText) {
+      summaryRoleText.textContent = t('tools.profile.roleAdminShort');
+    }
+    if (summaryUsername) {
+      summaryUsername.textContent = adminInfo?.username || '--';
+    }
+    if (summaryIdLabel) {
+      const idKey = isOffPrimary ? 'tools.profile.idLabel' : 'tools.profile.adminIdLabel';
+      summaryIdLabel.dataset.i18n = idKey;
+      summaryIdLabel.textContent = t(idKey);
     }
     if (summaryCode) {
       summaryCode.textContent = (isOffPrimary ? officerInfo.personnelCode : adminInfo?.username) || '--';
@@ -3501,10 +3835,13 @@ async function refreshToolsProfileView() {
       summaryBranch.textContent = primary.branchUnit || 'Cumilla Branch';
     }
     if (summaryRank) {
-      summaryRank.textContent = primary.designation || (isOffPrimary ? 'Patrol Officer' : 'Attendance Admin');
+      summaryRank.textContent = primary.designation || (isOffPrimary ? 'Patrol Officer' : t('tools.profile.roleAdminShort'));
     }
     if (summaryZone) {
       summaryZone.textContent = primary.dutyPost || '--';
+    }
+    if (summaryEmail) {
+      summaryEmail.textContent = adminInfo?.email || '--';
     }
     if (summaryPhone) {
       summaryPhone.textContent = primary.phone || '--';
@@ -3650,6 +3987,10 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
     activeViewEl = els.toolsAttendanceView;
     activeRouteKey = `att:${officerOn ? 'off' : adminOn ? 'adm' : 'guest'}`;
   } else if (hash === '#tools-profile') {
+    if (lastToolsRouteHash !== '#tools-profile') {
+      toolsProfilePanelMode = 'none';
+      resetToolsPinForm();
+    }
     showElement(els.toolsProfileView);
     refreshToolsProfileView();
     activeViewEl = els.toolsProfileView;
@@ -3742,6 +4083,12 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
     activeViewEl = els.toolsMenuView;
     activeRouteKey = `tools-menu:${anyLoggedIn ? 'in' : 'guest'}`;
   }
+
+  if (hash !== '#tools-profile') {
+    setToolsProfilePanel('none');
+    resetToolsPinForm();
+  }
+  lastToolsRouteHash = hash;
 
   triggerViewEnterAnimation(activeViewEl, activeRouteKey);
 
@@ -5048,7 +5395,10 @@ function refreshToolsMenuHeader() {
   const nameEl = document.getElementById('tools-menu-account-name');
   const roleEl = document.getElementById('tools-menu-account-role');
 
-  if (!accountLink || !nameEl || !roleEl) return;
+  if (!accountLink) return;
+
+  const profileIconSvg =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"></circle><path d="M5 20a7 7 0 0 1 14 0"></path></svg>';
 
   const officerOn = isOfficerLoggedIn();
   const adminOn = isAttendanceAdminLoggedIn();
@@ -5061,32 +5411,35 @@ function refreshToolsMenuHeader() {
     const roleText = clCode
       ? `${t('tools.menuHeader.roleOfficer')} · CL# ${clCode}`
       : t('tools.menuHeader.roleOfficer');
-    nameEl.textContent = fullName;
-    roleEl.textContent = roleText;
+    const labelText = `${fullName} (${roleText})`;
     accountLink.setAttribute('href', '#tools-profile');
-    if (avatarEl) {
-      avatarEl.textContent = getToolsInitials(fullName, 'OF');
-    }
+    accountLink.setAttribute('aria-label', labelText);
+    accountLink.setAttribute('title', labelText);
+    if (nameEl) nameEl.textContent = fullName;
+    if (roleEl) roleEl.textContent = roleText;
   } else if (adminUser) {
     const fullName = String(adminUser.fullName || adminUser.username || '').trim() || t('tools.menuHeader.roleAdmin');
     const username = String(adminUser.username || '').trim();
     const roleText = username
       ? `${t('tools.menuHeader.roleAdmin')} · @${username}`
       : t('tools.menuHeader.roleAdmin');
-    nameEl.textContent = fullName;
-    roleEl.textContent = roleText;
+    const labelText = `${fullName} (${roleText})`;
     accountLink.setAttribute('href', '#tools-profile');
-    if (avatarEl) {
-      avatarEl.textContent = getToolsInitials(fullName, 'AD');
-    }
+    accountLink.setAttribute('aria-label', labelText);
+    accountLink.setAttribute('title', labelText);
+    if (nameEl) nameEl.textContent = fullName;
+    if (roleEl) roleEl.textContent = roleText;
   } else {
-    nameEl.textContent = t('tools.menuHeader.accountFallback');
-    roleEl.textContent = t('tools.menuHeader.accountGuestRole');
+    const fallbackLabel = t('tools.menuHeader.accountFallback');
     accountLink.setAttribute('href', '#tools-attendance');
-    if (avatarEl) {
-      avatarEl.innerHTML =
-        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>';
-    }
+    accountLink.setAttribute('aria-label', fallbackLabel);
+    accountLink.setAttribute('title', fallbackLabel);
+    if (nameEl) nameEl.textContent = fallbackLabel;
+    if (roleEl) roleEl.textContent = t('tools.menuHeader.accountGuestRole');
+  }
+
+  if (avatarEl) {
+    avatarEl.innerHTML = profileIconSvg;
   }
 }
 

@@ -12,6 +12,7 @@
         "dutyPost": { "type": "string", "maxLength": 100 },
         "branchUnit": { "type": "string", "maxLength": 100 },
         "phone": { "type": "string", "maxLength": 50 },
+        "email": { "type": "string", "maxLength": 150 },
         "loginCode": { "type": "string", "maxLength": 50 },
         "pinHash": { "type": "string", "maxLength": 128 },
         "role": { "type": "string", "enum": ["admin", "officer"] },

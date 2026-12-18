@@ -1081,15 +1081,92 @@ function renderProfileHeader() {
   }
 }
 
+const ALLOWED_OFFICER_ZONES = ['Lima -3', 'Lima -4', 'Lima -5', 'Lima -6'];
+
+function resolveOfficerZoneOption(rawZone) {
+  const cleaned = String(rawZone || '').trim();
+  if (!cleaned) return 'Lima -3';
+  const norm = cleaned.toLowerCase().replace(/\s+/g, '');
+  const matched = ALLOWED_OFFICER_ZONES.find(
+    (z) => z.toLowerCase().replace(/\s+/g, '') === norm
+  );
+  return matched || 'Lima -3';
+}
+
 function populateProfileForm() {
   const p = attState.profile;
   if (attEls.profCode) attEls.profCode.value = p.personnelCode || '';
   if (attEls.profName) attEls.profName.value = p.fullName || '';
   if (attEls.profRank) attEls.profRank.value = p.designation || '';
-  if (attEls.profPost) attEls.profPost.value = p.dutyPost || '';
+  if (attEls.profPost) {
+    const targetZone = resolveOfficerZoneOption(p.dutyPost);
+    if (attEls.profPost.tagName === 'SELECT') {
+      const hasOption = Array.from(attEls.profPost.options).some(
+        (opt) => opt.value === targetZone
+      );
+      attEls.profPost.value = hasOption ? targetZone : 'Lima -3';
+    } else {
+      attEls.profPost.value = p.dutyPost || targetZone;
+    }
+  }
   if (attEls.profUnit) attEls.profUnit.value = p.branchUnit || '';
   if (attEls.profPhone) attEls.profPhone.value = p.phone || '';
   if (attEls.profPin) attEls.profPin.value = '';
+}
+
+export async function changeOfficerPin(newPinRaw, confirmPinRaw) {
+  hideAttBanner();
+  if (!isOfficerLoggedIn()) {
+    return { ok: false, message: 'Please log in first.' };
+  }
+  const newPin = String(newPinRaw || '').trim();
+  const confirmPin = String(confirmPinRaw || '').trim();
+  if (!/^\d+$/.test(newPin) || newPin.length < 4) {
+    return { ok: false, message: 'PIN must be at least 4 numeric digits (0–9 only).' };
+  }
+  if (newPin !== confirmPin) {
+    return { ok: false, message: 'PIN entries do not match. Please enter the same digits twice.' };
+  }
+  const p = attState.profile || {};
+  const code = String(p.personnelCode || attState.activeUser?.personnelCode || '').trim();
+  if (!code) {
+    return { ok: false, message: 'Clock Number not found for this session.' };
+  }
+  const userKey = normalizeUserKey(code);
+  const pinHash = await hashPasscode(userKey, newPin);
+  upsertLocalUserDirectoryEntry(
+    { ...p, personnelCode: code, role: attState.activeUser?.role || 'officer' },
+    { loginCode: newPin, pinHash }
+  );
+  const savedCloud = await saveUserProfileToFirestore({
+    id: p.id || sanitizeKey(code),
+    personnelCode: code,
+    fullName: p.fullName || attState.activeUser?.fullName || code,
+    designation: p.designation || 'Patrol Officer',
+    dutyPost: p.dutyPost || 'Lima -3',
+    branchUnit: p.branchUnit || 'Cumilla Branch',
+    phone: p.phone || '',
+    loginCode: newPin,
+    pinHash,
+    role: attState.activeUser?.role || 'officer'
+  });
+  window.g4sRecordMasterlog?.({
+    category: 'attendance',
+    module: 'Officer Profile',
+    action: 'Change Officer PIN',
+    status: savedCloud ? 'success' : 'warning',
+    actor: `${p.fullName || code} (#${code})`,
+    actorRole: attState.activeUser?.role || 'officer',
+    target: code,
+    details: `Officer numeric PIN updated${savedCloud ? '' : ' [local pending sync]'}.`,
+    meta: { clockNumber: code }
+  });
+  if (savedCloud) {
+    showAttBanner('PIN updated successfully.');
+    return { ok: true, message: 'PIN updated successfully.' };
+  }
+  showAttBanner('PIN updated locally; cloud sync will retry when online.', true);
+  return { ok: true, message: 'PIN updated locally; cloud sync will retry when online.' };
 }
 
 export function refreshOfficerProfileView() {
@@ -1987,6 +2064,13 @@ function handleDutyActionSubmit(event) {
     if (window.location.hash !== '#tools-profile') {
       window.location.hash = '#tools-profile';
     }
+    setTimeout(() => {
+      try {
+        window.dispatchEvent(new CustomEvent('g4s:open-profile-edit'));
+      } catch (_) {
+        // Ignore dispatch errors
+      }
+    }, 30);
     showAttBanner(t('att.err.profileFields'), true);
     if (attEls.profName) attEls.profName.focus();
     return;
@@ -2282,7 +2366,7 @@ async function handleProfileSave(event) {
     return;
   }
 
-  const code = (attEls.profCode?.value || attState.profile.personnelCode || '').trim();
+  const code = String(attState.profile.personnelCode || attState.activeUser?.personnelCode || '').trim();
   const fullName = (attEls.profName?.value || '').trim().toUpperCase();
   const designation = (attEls.profRank?.value || '').trim() || 'Patrol Officer';
   const dutyPost = (attEls.profPost?.value || '').trim();
@@ -2295,8 +2379,8 @@ async function handleProfileSave(event) {
     return;
   }
 
-  if (newPin && newPin.length < 4) {
-    showAttBanner('New PIN must be at least 4 characters/digits.', true);
+  if (newPin && (!/^\d+$/.test(newPin) || newPin.length < 4)) {
+    showAttBanner('New PIN must be at least 4 numeric digits (0–9 only).', true);
     if (attEls.profPin) attEls.profPin.focus();
     return;
   }
@@ -2374,6 +2458,7 @@ async function handleProfileSave(event) {
   renderAllViews();
   try {
     window.dispatchEvent(new CustomEvent('g4s:officer-auth-changed'));
+    window.dispatchEvent(new CustomEvent('g4s:profile-saved'));
   } catch (_) {
     // Ignore dispatch errors
   }

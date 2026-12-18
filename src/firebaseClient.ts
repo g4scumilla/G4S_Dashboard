@@ -94,6 +94,7 @@ export interface UserProfileData {
   dutyPost?: string;
   branchUnit?: string;
   phone?: string;
+  email?: string;
   loginCode?: string;
   pinHash?: string;
   role: 'admin' | 'officer';
@@ -153,15 +154,16 @@ export async function saveUserProfileToFirestore(
       updatedAt: nowIso
     };
 
-    if (profile.designation !== undefined) payload.designation = String(profile.designation || '').trim();
-    if (profile.dutyPost !== undefined) payload.dutyPost = String(profile.dutyPost || '').trim();
-    if (profile.branchUnit !== undefined) payload.branchUnit = String(profile.branchUnit || '').trim();
-    if (profile.phone !== undefined) payload.phone = String(profile.phone || '').trim();
+    if (profile.designation !== undefined) payload.designation = String(profile.designation || '').trim().slice(0, 100);
+    if (profile.dutyPost !== undefined) payload.dutyPost = String(profile.dutyPost || '').trim().slice(0, 100);
+    if (profile.branchUnit !== undefined) payload.branchUnit = String(profile.branchUnit || '').trim().slice(0, 100);
+    if (profile.phone !== undefined) payload.phone = String(profile.phone || '').trim().slice(0, 50);
+    if (profile.email !== undefined) payload.email = String(profile.email || '').trim().toLowerCase().slice(0, 150);
     if (profile.loginCode !== undefined && String(profile.loginCode).trim() !== '') {
-      payload.loginCode = String(profile.loginCode).trim();
+      payload.loginCode = String(profile.loginCode).trim().slice(0, 50);
     }
     if (profile.pinHash !== undefined && String(profile.pinHash).trim() !== '') {
-      payload.pinHash = String(profile.pinHash).trim();
+      payload.pinHash = String(profile.pinHash).trim().slice(0, 128);
     }
     if (profile.emailSettings) payload.emailSettings = profile.emailSettings;
 
