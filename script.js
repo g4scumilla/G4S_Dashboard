@@ -505,6 +505,10 @@ function init() {
   });
   const profileModalBackdrop = document.getElementById('tools-profile-modal');
   if (profileModalBackdrop) {
+    // Portal directly to body so parent view transforms/animations never trap position:fixed.
+    if (profileModalBackdrop.parentNode !== document.body) {
+      document.body.appendChild(profileModalBackdrop);
+    }
     profileModalBackdrop.addEventListener('click', (event) => {
       if (event.target === profileModalBackdrop) {
         closeToolsProfileModal();
@@ -557,7 +561,17 @@ function init() {
           input.value = digitsOnly;
         }
       }
-      updateToolsPinFeedback('');
+      const newVal = (document.getElementById('tools-pin-new')?.value || '').trim();
+      const confVal = (document.getElementById('tools-pin-confirm')?.value || '').trim();
+      if (confVal.length > 0 && newVal.length > 0) {
+        if (newVal === confVal) {
+          updateToolsPinFeedback('PIN entries match.', false);
+        } else {
+          updateToolsPinFeedback('Entries do not match yet.', true);
+        }
+      } else {
+        updateToolsPinFeedback('');
+      }
     });
   });
   document.querySelectorAll('[data-toggle-pin-target]').forEach((btn) => {
@@ -3665,6 +3679,10 @@ function setToolsProfilePanel(mode, { focusInput = false, scroll = false } = {})
 
   if (modalEl) {
     modalEl.classList.toggle('hidden', !isModalOpen);
+    const cardEl = modalEl.querySelector('.tools-profile-modal-card');
+    if (cardEl) {
+      cardEl.classList.toggle('is-pin-mode', showPin);
+    }
   }
   document.body.classList.toggle('tools-profile-modal-open', isModalOpen);
   if (modalAlertEl) {

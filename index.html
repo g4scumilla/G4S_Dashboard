@@ -2412,15 +2412,16 @@
               </div>
             </section>
 
-            <!-- Centered Profile Edit & PIN Modal -->
+            <!-- Centered Profile Edit & PIN Modal (portaled to document.body at runtime so fixed positioning is never trapped) -->
             <div id="tools-profile-modal" class="ata-modal-backdrop tools-profile-modal-backdrop hidden ata-nonprint" role="dialog" aria-modal="true" aria-label="Profile Settings">
               <div class="ata-modal-card tools-profile-modal-card">
+                <div class="tools-profile-modal-handle" aria-hidden="true"></div>
                 <div id="tools-profile-modal-alert" class="ata-banner is-error hidden" role="alert"></div>
 
             <!-- Officer Profile Edit Wrapper -->
             <div id="tools-officer-profile-wrap" class="hidden">
-              <section id="att-profile-menu-panel" class="ata-card ata-settings-card" aria-label="Officer Profile Settings">
-                <div class="ata-card-head ata-settings-card-head">
+              <section id="att-profile-menu-panel" class="ata-card ata-settings-card tools-modal-section" aria-label="Officer Profile Settings">
+                <div class="ata-card-head ata-settings-card-head tools-modal-head">
                   <div class="ata-section-title-row">
                     <span class="ata-title-icon" aria-hidden="true">
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -2433,90 +2434,92 @@
                       <p class="ata-card-meta" data-i18n="tools.profile.officerSub">Clock Number is locked; update your profile details below.</p>
                     </div>
                   </div>
-                  <div class="tools-profile-modal-head-actions">
-                    <button type="button" id="att-user-cancel-btn" class="btn btn-secondary btn-compact ata-touch-btn" data-i18n="tools.profile.resetBtn">Reset</button>
-                    <button type="button" class="tools-profile-modal-close-btn" data-close-profile-modal aria-label="Close" title="Close">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <line x1="18" y1="6" x2="6" y2="18"></line>
-                        <line x1="6" y1="6" x2="18" y2="18"></line>
-                      </svg>
-                    </button>
-                  </div>
+                  <button type="button" class="tools-profile-modal-close-btn" data-close-profile-modal aria-label="Close" title="Close">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <line x1="18" y1="6" x2="6" y2="18"></line>
+                      <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                  </button>
                 </div>
                 <form id="att-user-profile-form" class="ata-um-form tools-profile-edit-form" novalidate>
-                  <div class="ata-um-grid">
-                    <label class="ata-field">
-                      <span class="ata-field-lbl">
-                        <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                          <rect x="3" y="11" width="18" height="10" rx="2"></rect>
-                          <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-                        </svg>
-                        <span>Clock Number (CL#)</span>
-                      </span>
-                      <input id="att-prof-code" type="text" class="ata-input tools-input-locked" readonly disabled aria-readonly="true" />
-                    </label>
-                    <label class="ata-field">
-                      <span class="ata-field-lbl">
-                        <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                          <circle cx="12" cy="8" r="4"></circle>
-                          <path d="M5 20a7 7 0 0 1 14 0"></path>
-                        </svg>
-                        <span>Full Name</span>
-                      </span>
-                      <input id="att-prof-name" type="text" class="ata-input" placeholder="Officer full name" required />
-                    </label>
-                    <label class="ata-field">
-                      <span class="ata-field-lbl">
-                        <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                          <circle cx="12" cy="8" r="5"></circle>
-                          <path d="M8.5 13 7 21l5-3 5 3-1.5-8"></path>
-                        </svg>
-                        <span>Rank / Designation</span>
-                      </span>
-                      <input id="att-prof-rank" type="text" class="ata-input" placeholder="e.g. Patrol Officer" />
-                    </label>
-                    <label class="ata-field">
-                      <span class="ata-field-lbl">
-                        <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                          <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"></path>
-                          <circle cx="12" cy="10" r="3"></circle>
-                        </svg>
-                        <span>Zone / Duty Post</span>
-                      </span>
-                      <select id="att-prof-post" class="ata-input ata-select" required>
-                        <option value="Lima -3">Lima -3</option>
-                        <option value="Lima -4">Lima -4</option>
-                        <option value="Lima -5">Lima -5</option>
-                        <option value="Lima -6">Lima -6</option>
-                      </select>
-                    </label>
-                    <label class="ata-field">
-                      <span class="ata-field-lbl">
-                        <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                          <rect x="4" y="2" width="16" height="20" rx="2"></rect>
-                          <path d="M9 22v-4h6v4"></path>
-                          <path d="M8 6h.01M16 6h.01M12 6h.01M12 10h.01M12 14h.01M16 10h.01M16 14h.01M8 10h.01M8 14h.01"></path>
-                        </svg>
-                        <span>Branch / Unit</span>
-                      </span>
-                      <input id="att-prof-unit" type="text" class="ata-input" placeholder="Cumilla Branch" />
-                    </label>
-                    <label class="ata-field">
-                      <span class="ata-field-lbl">
-                        <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                          <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path>
-                        </svg>
-                        <span>Phone Number</span>
-                      </span>
-                      <input id="att-prof-phone" type="tel" class="ata-input" placeholder="01XXXXXXXXX" />
-                    </label>
+                  <div class="tools-modal-body">
+                    <div class="ata-um-grid tools-modal-grid">
+                      <label class="ata-field">
+                        <span class="ata-field-lbl">
+                          <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <rect x="3" y="11" width="18" height="10" rx="2"></rect>
+                            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                          </svg>
+                          <span>Clock Number (CL#)</span>
+                        </span>
+                        <input id="att-prof-code" type="text" class="ata-input tools-input-locked" readonly disabled aria-readonly="true" />
+                      </label>
+                      <label class="ata-field">
+                        <span class="ata-field-lbl">
+                          <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="12" cy="8" r="4"></circle>
+                            <path d="M5 20a7 7 0 0 1 14 0"></path>
+                          </svg>
+                          <span>Full Name</span>
+                        </span>
+                        <input id="att-prof-name" type="text" class="ata-input" placeholder="Officer full name" required />
+                      </label>
+                      <label class="ata-field">
+                        <span class="ata-field-lbl">
+                          <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="12" cy="8" r="5"></circle>
+                            <path d="M8.5 13 7 21l5-3 5 3-1.5-8"></path>
+                          </svg>
+                          <span>Rank / Designation</span>
+                        </span>
+                        <input id="att-prof-rank" type="text" class="ata-input" placeholder="e.g. Patrol Officer" />
+                      </label>
+                      <label class="ata-field">
+                        <span class="ata-field-lbl">
+                          <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"></path>
+                            <circle cx="12" cy="10" r="3"></circle>
+                          </svg>
+                          <span>Zone / Duty Post</span>
+                        </span>
+                        <select id="att-prof-post" class="ata-input ata-select" required>
+                          <option value="Lima -3">Lima -3</option>
+                          <option value="Lima -4">Lima -4</option>
+                          <option value="Lima -5">Lima -5</option>
+                          <option value="Lima -6">Lima -6</option>
+                        </select>
+                      </label>
+                      <label class="ata-field">
+                        <span class="ata-field-lbl">
+                          <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <rect x="4" y="2" width="16" height="20" rx="2"></rect>
+                            <path d="M9 22v-4h6v4"></path>
+                            <path d="M8 6h.01M16 6h.01M12 6h.01M12 10h.01M12 14h.01M16 10h.01M16 14h.01M8 10h.01M8 14h.01"></path>
+                          </svg>
+                          <span>Branch / Unit</span>
+                        </span>
+                        <input id="att-prof-unit" type="text" class="ata-input" placeholder="Cumilla Branch" />
+                      </label>
+                      <label class="ata-field">
+                        <span class="ata-field-lbl">
+                          <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path>
+                          </svg>
+                          <span>Phone Number</span>
+                        </span>
+                        <input id="att-prof-phone" type="tel" class="ata-input" placeholder="01XXXXXXXXX" />
+                      </label>
+                    </div>
                   </div>
-                  <div class="ata-um-form-actions tools-profile-form-actions">
-                    <button type="button" id="tools-profile-officer-cancel-btn" class="btn btn-secondary btn-compact att-touch-btn" data-i18n="tools.profile.cancelEditBtn">Cancel</button>
-                    <button type="submit" class="btn btn-primary btn-compact att-touch-btn">
-                      <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
-                      <span>Save Profile</span>
-                    </button>
+                  <div class="ata-um-form-actions tools-profile-form-actions tools-modal-footer">
+                    <button type="button" id="att-user-cancel-btn" class="btn btn-secondary btn-compact tools-modal-reset-btn" data-i18n="tools.profile.resetBtn">Reset</button>
+                    <div class="tools-modal-footer-right">
+                      <button type="button" id="tools-profile-officer-cancel-btn" class="btn btn-secondary btn-compact tools-modal-btn" data-i18n="tools.profile.cancelEditBtn">Cancel</button>
+                      <button type="submit" class="btn btn-primary btn-compact tools-modal-btn tools-modal-save-btn">
+                        <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                        <span>Save Profile</span>
+                      </button>
+                    </div>
                   </div>
                 </form>
               </section>
@@ -2524,8 +2527,8 @@
 
             <!-- Admin Profile Edit Wrapper (Unified UI, No Zone, Role fixed to Admin) -->
             <div id="tools-admin-profile-wrap" class="hidden">
-              <section class="ata-card ata-settings-card" aria-label="Admin Profile Settings">
-                <div class="ata-card-head ata-settings-card-head">
+              <section class="ata-card ata-settings-card tools-modal-section" aria-label="Admin Profile Settings">
+                <div class="ata-card-head ata-settings-card-head tools-modal-head">
                   <div class="ata-section-title-row">
                     <span class="ata-title-icon" aria-hidden="true">
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -2546,93 +2549,97 @@
                   </button>
                 </div>
                 <form id="tools-admin-profile-form" class="ata-um-form tools-profile-edit-form" novalidate>
-                  <div class="ata-um-grid">
-                    <label class="ata-field">
-                      <span class="ata-field-lbl">
-                        <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                          <rect x="3" y="11" width="18" height="10" rx="2"></rect>
-                          <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-                        </svg>
-                        <span>Username</span>
-                      </span>
-                      <input id="tools-ap-code" type="text" class="ata-input tools-input-locked" readonly disabled aria-readonly="true" />
-                    </label>
-                    <label class="ata-field">
-                      <span class="ata-field-lbl">
-                        <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-                          <path d="m9 12 2 2 4-4"></path>
-                        </svg>
-                        <span>Role</span>
-                      </span>
-                      <input id="tools-ap-role" type="text" class="ata-input tools-input-locked" value="Admin" readonly disabled aria-readonly="true" />
-                    </label>
-                    <label class="ata-field">
-                      <span class="ata-field-lbl">
-                        <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                          <circle cx="12" cy="8" r="4"></circle>
-                          <path d="M5 20a7 7 0 0 1 14 0"></path>
-                        </svg>
-                        <span>Full Name</span>
-                      </span>
-                      <input id="tools-ap-name" type="text" class="ata-input" placeholder="Full Name" required />
-                    </label>
-                    <label class="ata-field">
-                      <span class="ata-field-lbl">
-                        <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                          <circle cx="12" cy="8" r="5"></circle>
-                          <path d="M8.5 13 7 21l5-3 5 3-1.5-8"></path>
-                        </svg>
-                        <span>Designation / Rank</span>
-                      </span>
-                      <input id="tools-ap-rank" type="text" class="ata-input" placeholder="e.g. Admin" />
-                    </label>
-                    <label class="ata-field">
-                      <span class="ata-field-lbl">
-                        <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                          <rect x="4" y="2" width="16" height="20" rx="2"></rect>
-                          <path d="M9 22v-4h6v4"></path>
-                          <path d="M8 6h.01M16 6h.01M12 6h.01M12 10h.01M12 14h.01M16 10h.01M16 14h.01M8 10h.01M8 14h.01"></path>
-                        </svg>
-                        <span>Branch / Unit</span>
-                      </span>
-                      <input id="tools-ap-unit" type="text" class="ata-input" placeholder="Cumilla Branch" />
-                    </label>
-                    <label class="ata-field">
-                      <span class="ata-field-lbl">
-                        <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                          <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path>
-                        </svg>
-                        <span>Phone Number</span>
-                      </span>
-                      <input id="tools-ap-phone" type="tel" class="ata-input" maxlength="50" placeholder="01XXXXXXXXX" />
-                    </label>
-                    <label class="ata-field">
-                      <span class="ata-field-lbl">
-                        <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                          <rect x="2" y="4" width="20" height="16" rx="2"></rect>
-                          <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path>
-                        </svg>
-                        <span data-i18n="tools.profile.emailLabel">Email</span>
-                      </span>
-                      <input id="tools-ap-email" type="email" class="ata-input" maxlength="150" placeholder="admin@example.com" />
-                    </label>
+                  <div class="tools-modal-body">
+                    <div class="ata-um-grid tools-modal-grid">
+                      <label class="ata-field">
+                        <span class="ata-field-lbl">
+                          <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <rect x="3" y="11" width="18" height="10" rx="2"></rect>
+                            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                          </svg>
+                          <span>Username</span>
+                        </span>
+                        <input id="tools-ap-code" type="text" class="ata-input tools-input-locked" readonly disabled aria-readonly="true" />
+                      </label>
+                      <label class="ata-field">
+                        <span class="ata-field-lbl">
+                          <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                            <path d="m9 12 2 2 4-4"></path>
+                          </svg>
+                          <span>Role</span>
+                        </span>
+                        <input id="tools-ap-role" type="text" class="ata-input tools-input-locked" value="Admin" readonly disabled aria-readonly="true" />
+                      </label>
+                      <label class="ata-field">
+                        <span class="ata-field-lbl">
+                          <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="12" cy="8" r="4"></circle>
+                            <path d="M5 20a7 7 0 0 1 14 0"></path>
+                          </svg>
+                          <span>Full Name</span>
+                        </span>
+                        <input id="tools-ap-name" type="text" class="ata-input" placeholder="Full Name" required />
+                      </label>
+                      <label class="ata-field">
+                        <span class="ata-field-lbl">
+                          <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="12" cy="8" r="5"></circle>
+                            <path d="M8.5 13 7 21l5-3 5 3-1.5-8"></path>
+                          </svg>
+                          <span>Designation / Rank</span>
+                        </span>
+                        <input id="tools-ap-rank" type="text" class="ata-input" placeholder="e.g. Admin" />
+                      </label>
+                      <label class="ata-field">
+                        <span class="ata-field-lbl">
+                          <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <rect x="4" y="2" width="16" height="20" rx="2"></rect>
+                            <path d="M9 22v-4h6v4"></path>
+                            <path d="M8 6h.01M16 6h.01M12 6h.01M12 10h.01M12 14h.01M16 10h.01M16 14h.01M8 10h.01M8 14h.01"></path>
+                          </svg>
+                          <span>Branch / Unit</span>
+                        </span>
+                        <input id="tools-ap-unit" type="text" class="ata-input" placeholder="Cumilla Branch" />
+                      </label>
+                      <label class="ata-field">
+                        <span class="ata-field-lbl">
+                          <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path>
+                          </svg>
+                          <span>Phone Number</span>
+                        </span>
+                        <input id="tools-ap-phone" type="tel" class="ata-input" maxlength="50" placeholder="01XXXXXXXXX" />
+                      </label>
+                      <label class="ata-field tools-modal-field-full">
+                        <span class="ata-field-lbl">
+                          <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <rect x="2" y="4" width="20" height="16" rx="2"></rect>
+                            <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path>
+                          </svg>
+                          <span data-i18n="tools.profile.emailLabel">Email</span>
+                        </span>
+                        <input id="tools-ap-email" type="email" class="ata-input" maxlength="150" placeholder="admin@example.com" />
+                      </label>
+                    </div>
                   </div>
-                  <div class="ata-um-form-actions tools-profile-form-actions">
-                    <button type="button" id="tools-profile-admin-cancel-btn" class="btn btn-secondary btn-compact ata-touch-btn" data-i18n="tools.profile.cancelEditBtn">Cancel</button>
-                    <button type="submit" id="tools-ap-save-btn" class="btn btn-primary btn-compact ata-touch-btn">
-                      <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
-                      <span>Save Admin Profile</span>
-                    </button>
+                  <div class="ata-um-form-actions tools-profile-form-actions tools-modal-footer">
+                    <div class="tools-modal-footer-right tools-modal-footer-full">
+                      <button type="button" id="tools-profile-admin-cancel-btn" class="btn btn-secondary btn-compact tools-modal-btn" data-i18n="tools.profile.cancelEditBtn">Cancel</button>
+                      <button type="submit" id="tools-ap-save-btn" class="btn btn-primary btn-compact tools-modal-btn tools-modal-save-btn">
+                        <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                        <span>Save Profile</span>
+                      </button>
+                    </div>
                   </div>
                 </form>
               </section>
             </div>
 
-            <!-- Dedicated Change PIN Wrapper (Double Numeric Entry 0-9, shared by Officer & Admin) -->
+            <!-- Dedicated Change PIN Wrapper (Double Entry, Officer 0-9 / Admin full charset) -->
             <div id="tools-profile-pin-wrap" class="hidden">
-              <section class="ata-card ata-settings-card" aria-label="Change Numeric PIN">
-                <div class="ata-card-head ata-settings-card-head">
+              <section class="ata-card ata-settings-card tools-modal-section" aria-label="Change PIN">
+                <div class="ata-card-head ata-settings-card-head tools-modal-head">
                   <div class="ata-section-title-row">
                     <span class="ata-title-icon" aria-hidden="true">
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -2653,72 +2660,76 @@
                   </button>
                 </div>
                 <form id="tools-profile-pin-form" class="ata-um-form tools-profile-edit-form" novalidate>
-                  <div class="ata-um-grid">
-                    <label class="ata-field">
-                      <span class="ata-field-lbl">
-                        <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                          <circle cx="7.5" cy="15.5" r="5.5"></circle>
-                          <path d="m21 2-9.6 9.6"></path>
-                          <path d="m15.5 7.5 3 3L22 7l-3-3"></path>
-                        </svg>
-                        <span data-i18n="tools.profile.pinNewLabel">New PIN (0–9 only)</span>
-                      </span>
-                      <div class="tools-pin-input-wrap">
-                        <input
-                          id="tools-pin-new"
-                          type="password"
-                          inputmode="numeric"
-                          pattern="[0-9]*"
-                          maxlength="12"
-                          autocomplete="new-password"
-                          class="ata-input"
-                          placeholder="Min 4 digits (0-9)"
-                          required
-                        />
-                        <button type="button" class="tools-pin-eye-btn" data-toggle-pin-target="tools-pin-new" aria-label="Show PIN" title="Show PIN">
-                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"></path>
-                            <circle cx="12" cy="12" r="3"></circle>
+                  <div class="tools-modal-body">
+                    <div class="tools-modal-pin-stack">
+                      <label class="ata-field">
+                        <span class="ata-field-lbl">
+                          <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="7.5" cy="15.5" r="5.5"></circle>
+                            <path d="m21 2-9.6 9.6"></path>
+                            <path d="m15.5 7.5 3 3L22 7l-3-3"></path>
                           </svg>
-                        </button>
-                      </div>
-                    </label>
-                    <label class="ata-field">
-                      <span class="ata-field-lbl">
-                        <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-                          <path d="m9 12 2 2 4-4"></path>
-                        </svg>
-                        <span data-i18n="tools.profile.pinConfirmLabel">Confirm New PIN</span>
-                      </span>
-                      <div class="tools-pin-input-wrap">
-                        <input
-                          id="tools-pin-confirm"
-                          type="password"
-                          inputmode="numeric"
-                          pattern="[0-9]*"
-                          maxlength="12"
-                          autocomplete="new-password"
-                          class="ata-input"
-                          placeholder="Re-enter digits (0-9)"
-                          required
-                        />
-                        <button type="button" class="tools-pin-eye-btn" data-toggle-pin-target="tools-pin-confirm" aria-label="Show PIN" title="Show PIN">
-                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"></path>
-                            <circle cx="12" cy="12" r="3"></circle>
+                          <span data-i18n="tools.profile.pinNewLabel">New PIN (0–9 only)</span>
+                        </span>
+                        <div class="tools-pin-input-wrap">
+                          <input
+                            id="tools-pin-new"
+                            type="password"
+                            inputmode="numeric"
+                            pattern="[0-9]*"
+                            maxlength="12"
+                            autocomplete="new-password"
+                            class="ata-input"
+                            placeholder="Min 4 digits (0-9)"
+                            required
+                          />
+                          <button type="button" class="tools-pin-eye-btn" data-toggle-pin-target="tools-pin-new" aria-label="Show PIN" title="Show PIN">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                              <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"></path>
+                              <circle cx="12" cy="12" r="3"></circle>
+                            </svg>
+                          </button>
+                        </div>
+                      </label>
+                      <label class="ata-field">
+                        <span class="ata-field-lbl">
+                          <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                            <path d="m9 12 2 2 4-4"></path>
                           </svg>
-                        </button>
-                      </div>
-                    </label>
+                          <span data-i18n="tools.profile.pinConfirmLabel">Confirm New PIN</span>
+                        </span>
+                        <div class="tools-pin-input-wrap">
+                          <input
+                            id="tools-pin-confirm"
+                            type="password"
+                            inputmode="numeric"
+                            pattern="[0-9]*"
+                            maxlength="12"
+                            autocomplete="new-password"
+                            class="ata-input"
+                            placeholder="Re-enter digits (0-9)"
+                            required
+                          />
+                          <button type="button" class="tools-pin-eye-btn" data-toggle-pin-target="tools-pin-confirm" aria-label="Show PIN" title="Show PIN">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                              <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"></path>
+                              <circle cx="12" cy="12" r="3"></circle>
+                            </svg>
+                          </button>
+                        </div>
+                      </label>
+                    </div>
+                    <p id="tools-pin-feedback" class="tools-pin-feedback hidden" role="status"></p>
                   </div>
-                  <p id="tools-pin-feedback" class="tools-pin-feedback hidden" role="alert"></p>
-                  <div class="ata-um-form-actions tools-profile-form-actions">
-                    <button type="button" id="tools-profile-pin-cancel-btn" class="btn btn-secondary btn-compact ata-touch-btn" data-i18n="tools.profile.cancelEditBtn">Cancel</button>
-                    <button type="submit" id="tools-pin-save-btn" class="btn btn-primary btn-compact ata-touch-btn">
-                      <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
-                      <span data-i18n="tools.profile.pinUpdateBtn">Update PIN</span>
-                    </button>
+                  <div class="ata-um-form-actions tools-profile-form-actions tools-modal-footer">
+                    <div class="tools-modal-footer-right tools-modal-footer-full">
+                      <button type="button" id="tools-profile-pin-cancel-btn" class="btn btn-secondary btn-compact tools-modal-btn" data-i18n="tools.profile.cancelEditBtn">Cancel</button>
+                      <button type="submit" id="tools-pin-save-btn" class="btn btn-primary btn-compact tools-modal-btn tools-modal-save-btn">
+                        <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                        <span data-i18n="tools.profile.pinUpdateBtn">Update PIN</span>
+                      </button>
+                    </div>
                   </div>
                 </form>
               </section>
