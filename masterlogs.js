@@ -7,7 +7,8 @@
 import { t, getCurrentLang } from './i18n.js';
 import {
   recordMasterlogToFirestore,
-  listMasterlogsFromFirestore
+  listMasterlogsResultFromFirestore,
+  subscribeToMasterlogsInFirestore
 } from './src/firebaseClient.ts';
 import {
   isAttendanceAdminLoggedIn,
@@ -19,6 +20,8 @@ import {
 import { loadPersistentSessionSync } from './src/persistentSession.ts';
 
 const STORAGE_MASTERLOGS_KEY = 'g4s_cumilla_masterlogs_v1';
+const STORAGE_MASTERLOGS_PENDING_KEY = 'g4s_cumilla_masterlogs_pending_v1';
+const STORAGE_MASTERLOGS_MIGRATED_KEY = 'g4s_cumilla_masterlogs_backfill_v1';
 const STORAGE_OFFICER_SESSION_KEY = 'g4s_att_active_user_v1';
 const MAX_LOCAL_MASTERLOGS = 800;
 const PAGE_SIZE = 60;
@@ -185,20 +188,169 @@ function cleanText(val, maxLen) {
   return String(val ?? '').replace(/\s+/g, ' ').trim().slice(0, maxLen);
 }
 
+function loadPendingLogIds() {
+  try {
+    const raw = localStorage.getItem(STORAGE_MASTERLOGS_PENDING_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.filter((id) => typeof id === 'string' && id.length >= 3) : [];
+  } catch (_) {
+    return [];
+  }
+}
+
+function savePendingLogIds(ids) {
+  try {
+    const unique = Array.from(new Set((ids || []).filter((id) => typeof id === 'string' && id.length >= 3))).slice(
+      0,
+      MAX_LOCAL_MASTERLOGS
+    );
+    localStorage.setItem(STORAGE_MASTERLOGS_PENDING_KEY, JSON.stringify(unique));
+  } catch (_) {
+    // Ignore storage quota errors
+  }
+}
+
+function enqueuePendingLogId(id) {
+  if (!id || id.length < 3) return;
+  const list = loadPendingLogIds();
+  if (!list.includes(id)) {
+    list.push(id);
+    savePendingLogIds(list);
+  }
+}
+
+function dequeuePendingLogIds(idsToRemove) {
+  if (!idsToRemove || !idsToRemove.length) return;
+  const dropSet = new Set(idsToRemove);
+  const next = loadPendingLogIds().filter((id) => !dropSet.has(id));
+  savePendingLogIds(next);
+}
+
+function updateSyncStatusBadge() {
+  if (!mlogEls.syncStatus) return;
+  const pendingCount = loadPendingLogIds().length;
+  const syncTime = mlogState.lastSyncAt
+    ? mlogState.lastSyncAt.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
+    : '';
+  if (mlogState.loadingCloud) {
+    mlogEls.syncStatus.textContent = t('mlog.syncing') || 'Syncing cloud logs...';
+    return;
+  }
+  if (pendingCount > 0) {
+    mlogEls.syncStatus.textContent = `${pendingCount} log${pendingCount === 1 ? '' : 's'} queued for Firebase sync`;
+    return;
+  }
+  if (mlogState.cloudStatus === 'synced') {
+    mlogEls.syncStatus.textContent = syncTime
+      ? `Cloud + Device synced · ${syncTime}`
+      : 'Cloud + Device synced';
+  } else {
+    mlogEls.syncStatus.textContent = `Device audit buffer active (${mlogState.logs.length} saved)`;
+  }
+}
+
+let masterlogsFlushPromise = null;
+
+async function flushPendingMasterlogsToFirestore({ knownCloudIds = null } = {}) {
+  if (masterlogsFlushPromise) return masterlogsFlushPromise;
+  masterlogsFlushPromise = (async () => {
+    const allLocal = mlogState.logs.length ? mlogState.logs : loadLocalLogs();
+    const pendingSet = new Set(loadPendingLogIds());
+
+    // One-time migration for pre-existing local logs not yet verified in cloud
+    let alreadyMigrated = false;
+    try {
+      alreadyMigrated = localStorage.getItem(STORAGE_MASTERLOGS_MIGRATED_KEY) === '1';
+    } catch (_) {
+      alreadyMigrated = false;
+    }
+    if (!alreadyMigrated && knownCloudIds instanceof Set && allLocal.length > 0) {
+      allLocal.slice(0, 60).forEach((item) => {
+        if (item && item.id && !knownCloudIds.has(item.id)) {
+          pendingSet.add(item.id);
+        }
+      });
+      try {
+        localStorage.setItem(STORAGE_MASTERLOGS_MIGRATED_KEY, '1');
+      } catch (_) {
+        // Ignore storage errors
+      }
+    }
+
+    if (knownCloudIds instanceof Set && pendingSet.size > 0) {
+      const confirmedIds = [];
+      pendingSet.forEach((id) => {
+        if (knownCloudIds.has(id)) {
+          confirmedIds.push(id);
+          pendingSet.delete(id);
+        }
+      });
+      if (confirmedIds.length > 0) {
+        dequeuePendingLogIds(confirmedIds);
+      }
+    }
+
+    if (pendingSet.size === 0) {
+      return { uploaded: 0, remaining: 0 };
+    }
+
+    const byId = new Map(allLocal.map((item) => [item.id, item]));
+    const candidates = Array.from(pendingSet)
+      .map((id) => byId.get(id))
+      .filter(Boolean)
+      .slice(0, 30);
+
+    const succeeded = [];
+    for (const entry of candidates) {
+      const saved = await recordMasterlogToFirestore(entry);
+      if (saved && saved.id) {
+        succeeded.push(saved.id);
+      } else {
+        break;
+      }
+    }
+
+    if (succeeded.length > 0) {
+      dequeuePendingLogIds(succeeded);
+    }
+
+    const remaining = loadPendingLogIds().length;
+    if (remaining === 0 && (succeeded.length > 0 || knownCloudIds instanceof Set)) {
+      mlogState.cloudStatus = 'synced';
+      mlogState.lastSyncAt = new Date();
+    }
+    updateSyncStatusBadge();
+    return { uploaded: succeeded.length, remaining };
+  })();
+
+  try {
+    return await masterlogsFlushPromise;
+  } finally {
+    masterlogsFlushPromise = null;
+  }
+}
+
 /**
  * Records any event across the portal into local cache + Firebase Firestore /masterlogs.
  */
 export function recordMasterlog(input = {}) {
   try {
     const now = new Date();
-    const createdAtMs = Number.isFinite(Number(input.createdAtMs))
-      ? Math.floor(Number(input.createdAtMs))
-      : now.getTime();
-    const timestamp = cleanText(input.timestamp || now.toISOString(), 40) || now.toISOString();
-    const dateKey = cleanText(input.dateKey || getLocalDateKey(createdAtMs), 16) || getLocalDateKey(createdAtMs);
-    const id =
+    const rawMs = Number(input.createdAtMs);
+    const createdAtMs =
+      Number.isFinite(rawMs) && rawMs >= 1700000000000 && rawMs <= 4102444800000
+        ? Math.floor(rawMs)
+        : now.getTime();
+    const tsDate = new Date(createdAtMs);
+    const timestamp = cleanText(input.timestamp || tsDate.toISOString(), 40) || now.toISOString();
+    const rawDateKey = cleanText(input.dateKey || getLocalDateKey(createdAtMs), 16);
+    const dateKey = /^\d{4}-\d{2}-\d{2}$/.test(rawDateKey)
+      ? rawDateKey
+      : tsDate.toISOString().slice(0, 10);
+    const rawId =
       cleanText(input.id, 128).replace(/[^a-zA-Z0-9_-]/g, '_') ||
       `mlog_${createdAtMs}_${Math.random().toString(36).slice(2, 8)}`;
+    const id = rawId.length >= 3 ? rawId : `ml_${rawId}_${createdAtMs}`.slice(0, 128);
 
     const actorCtx = detectActorContext();
     const category = CATEGORY_META[input.category] ? input.category : 'system';
@@ -254,8 +406,30 @@ export function recordMasterlog(input = {}) {
     }
     mlogState.logs = mergeLogs([entry], mlogState.logs);
     saveLocalLogs(mlogState.logs);
+    enqueuePendingLogId(entry.id);
 
-    recordMasterlogToFirestore(entry).catch(() => {});
+    recordMasterlogToFirestore(entry)
+      .then((saved) => {
+        if (saved && saved.id) {
+          dequeuePendingLogIds([entry.id]);
+          if (loadPendingLogIds().length === 0) {
+            mlogState.cloudStatus = 'synced';
+            mlogState.lastSyncAt = new Date();
+          }
+          updateSyncStatusBadge();
+          if (typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent('g4s:masterlogs-updated'));
+          }
+        } else {
+          mlogState.cloudStatus = 'local_only';
+          updateSyncStatusBadge();
+        }
+      })
+      .catch(() => {
+        mlogState.cloudStatus = 'local_only';
+        updateSyncStatusBadge();
+      });
+
     window.dispatchEvent(new CustomEvent('g4s:masterlogs-updated'));
 
     if (isMasterlogsViewVisible() && isAttendanceAdminLoggedIn()) {
@@ -348,30 +522,89 @@ export function renderMasterlogsAuthGate() {
   }
 }
 
+let masterlogsRealtimeUnsubscribe = null;
+
+function stopMasterlogsRealtimeSync() {
+  if (typeof masterlogsRealtimeUnsubscribe === 'function') {
+    try {
+      masterlogsRealtimeUnsubscribe();
+    } catch (_) {
+      // Ignore cleanup error
+    }
+  }
+  masterlogsRealtimeUnsubscribe = null;
+}
+
+function startMasterlogsRealtimeSync() {
+  if (!isAttendanceAdminLoggedIn()) {
+    stopMasterlogsRealtimeSync();
+    return;
+  }
+  if (masterlogsRealtimeUnsubscribe) return;
+  masterlogsRealtimeUnsubscribe = subscribeToMasterlogsInFirestore(
+    { maxResults: 250 },
+    (cloudItems) => {
+      if (!isAttendanceAdminLoggedIn()) {
+        stopMasterlogsRealtimeSync();
+        return;
+      }
+      if (!mlogState.logs.length) {
+        mlogState.logs = loadLocalLogs();
+      }
+      const cloudIds = (cloudItems || []).map((item) => item.id).filter(Boolean);
+      if (cloudIds.length > 0) {
+        dequeuePendingLogIds(cloudIds);
+      }
+      mlogState.logs = mergeLogs(cloudItems, mlogState.logs);
+      saveLocalLogs(mlogState.logs);
+      mlogState.cloudStatus = loadPendingLogIds().length > 0 ? 'local_only' : 'synced';
+      mlogState.lastSyncAt = new Date();
+      if (isMasterlogsViewVisible()) {
+        applyFiltersAndRender();
+      } else {
+        updateSyncStatusBadge();
+      }
+      window.dispatchEvent(new CustomEvent('g4s:masterlogs-updated'));
+    },
+    () => {
+      mlogState.cloudStatus = 'local_only';
+      updateSyncStatusBadge();
+    }
+  );
+}
+
 export async function refreshMasterlogsData({ forceCloud = true } = {}) {
   if (!mlogState.logs.length) {
     mlogState.logs = loadLocalLogs();
   }
   renderMasterlogsAuthGate();
-  if (!isAttendanceAdminLoggedIn()) return;
+  if (!isAttendanceAdminLoggedIn()) {
+    stopMasterlogsRealtimeSync();
+    return;
+  }
+
+  startMasterlogsRealtimeSync();
 
   if (forceCloud && !mlogState.loadingCloud) {
     mlogState.loadingCloud = true;
     if (mlogEls.syncBtn) mlogEls.syncBtn.disabled = true;
-    if (mlogEls.syncStatus) {
-      mlogEls.syncStatus.textContent = t('mlog.syncing') || 'Syncing cloud logs...';
-    }
+    updateSyncStatusBadge();
 
     try {
-      const cloudItems = await listMasterlogsFromFirestore({ maxResults: 400 });
-      if (Array.isArray(cloudItems) && cloudItems.length > 0) {
-        mlogState.logs = mergeLogs(cloudItems, mlogState.logs);
+      const res = await listMasterlogsResultFromFirestore({ maxResults: 300 });
+      if (res.ok) {
+        const knownCloudIds = new Set(res.items.map((item) => item.id).filter(Boolean));
+        if (knownCloudIds.size > 0) {
+          dequeuePendingLogIds(Array.from(knownCloudIds));
+        }
+        await flushPendingMasterlogsToFirestore({ knownCloudIds });
+        mlogState.logs = mergeLogs(res.items, mlogState.logs);
         saveLocalLogs(mlogState.logs);
-        mlogState.cloudStatus = 'synced';
+        mlogState.cloudStatus = loadPendingLogIds().length > 0 ? 'local_only' : 'synced';
+        mlogState.lastSyncAt = new Date();
       } else {
         mlogState.cloudStatus = 'local_only';
       }
-      mlogState.lastSyncAt = new Date();
     } catch (_) {
       mlogState.cloudStatus = 'local_only';
     } finally {
@@ -424,18 +657,7 @@ function updateKpis(allLogs, filteredLogs) {
       `Showing ${showing} of ${total} matching records`;
   }
 
-  if (mlogEls.syncStatus) {
-    const syncTime = mlogState.lastSyncAt
-      ? mlogState.lastSyncAt.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
-      : '';
-    if (mlogState.cloudStatus === 'synced') {
-      mlogEls.syncStatus.textContent = syncTime
-        ? `Cloud + Device synced · ${syncTime}`
-        : 'Cloud + Device synced';
-    } else {
-      mlogEls.syncStatus.textContent = `Device audit buffer active (${allLogs.length} saved)`;
-    }
-  }
+  updateSyncStatusBadge();
 }
 
 function renderLogsTable() {
@@ -981,8 +1203,15 @@ export function initMasterlogsModule(portalRef) {
 
   const syncMasterlogsAuthState = () => {
     renderMasterlogsAuthGate();
-    if (isMasterlogsViewVisible() && isAttendanceAdminLoggedIn()) {
-      refreshMasterlogsData({ forceCloud: true });
+    if (isAttendanceAdminLoggedIn()) {
+      startMasterlogsRealtimeSync();
+      if (isMasterlogsViewVisible()) {
+        refreshMasterlogsData({ forceCloud: true });
+      } else {
+        flushPendingMasterlogsToFirestore().catch(() => {});
+      }
+    } else {
+      stopMasterlogsRealtimeSync();
     }
   };
 
@@ -990,6 +1219,15 @@ export function initMasterlogsModule(portalRef) {
   window.addEventListener('g4s:admin-session-restored', syncMasterlogsAuthState);
   window.addEventListener('g4s:officer-auth-changed', renderMasterlogsAuthGate);
   window.addEventListener('g4s:officer-session-restored', renderMasterlogsAuthGate);
+  window.addEventListener('online', () => {
+    flushPendingMasterlogsToFirestore()
+      .then(() => {
+        if (isAttendanceAdminLoggedIn()) {
+          startMasterlogsRealtimeSync();
+        }
+      })
+      .catch(() => {});
+  });
   window.addEventListener('storage', (e) => {
     if (e.key === 'g4s_ata_active_user_v1') {
       syncMasterlogsAuthState();
@@ -1008,6 +1246,8 @@ export function initMasterlogsModule(portalRef) {
         await refreshMasterlogsData(opts);
         return mlogState.logs.slice();
       },
+      flushPending: () => flushPendingMasterlogsToFirestore(),
+      getPendingCount: () => loadPendingLogIds().length,
       openDetail: (logId) => openDetailModal(logId),
       isSyncing: () => mlogState.loadingCloud,
       getCloudStatus: () => mlogState.cloudStatus,
@@ -1021,5 +1261,9 @@ export function initMasterlogsModule(portalRef) {
 
   renderMasterlogsAuthGate();
   applyFiltersAndRender();
+  if (isAttendanceAdminLoggedIn()) {
+    startMasterlogsRealtimeSync();
+  }
+  flushPendingMasterlogsToFirestore().catch(() => {});
   window.dispatchEvent(new CustomEvent('g4s:masterlogs-updated'));
 }

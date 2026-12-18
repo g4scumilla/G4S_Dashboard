@@ -618,7 +618,9 @@ export async function recordMasterlogToFirestore(entry: Partial<MasterlogEntry>)
   }
 }
 
-export async function listMasterlogsFromFirestore(options: { maxResults?: number; minCreatedAtMs?: number } = {}): Promise<MasterlogEntry[]> {
+export async function listMasterlogsResultFromFirestore(
+  options: { maxResults?: number; minCreatedAtMs?: number } = {}
+): Promise<{ items: MasterlogEntry[]; ok: boolean }> {
   try {
     const maxResults = Math.min(Math.max(Number(options.maxResults) || 250, 1), 500);
     const minMs =
@@ -635,14 +637,59 @@ export async function listMasterlogsFromFirestore(options: { maxResults?: number
     const items: MasterlogEntry[] = [];
     snap.forEach((docSnap) => {
       const data = docSnap.data() as MasterlogEntry;
-      if (data && data.id) {
-        items.push(data);
+      if (data && (data.id || docSnap.id)) {
+        items.push({ ...data, id: data.id || docSnap.id });
       }
     });
-    return items;
+    return { items, ok: true };
   } catch (err) {
     console.warn('Failed to list masterlogs from Firestore:', err);
-    return [];
+    return { items: [], ok: false };
+  }
+}
+
+export async function listMasterlogsFromFirestore(options: { maxResults?: number; minCreatedAtMs?: number } = {}): Promise<MasterlogEntry[]> {
+  const res = await listMasterlogsResultFromFirestore(options);
+  return res.items;
+}
+
+export function subscribeToMasterlogsInFirestore(
+  options: { maxResults?: number; minCreatedAtMs?: number } = {},
+  onLogs: (items: MasterlogEntry[]) => void,
+  onError?: (error: unknown) => void
+): () => void {
+  try {
+    const maxResults = Math.min(Math.max(Number(options.maxResults) || 250, 1), 400);
+    const minMs =
+      Number.isFinite(Number(options.minCreatedAtMs)) && Number(options.minCreatedAtMs) >= 1700000000000
+        ? Math.floor(Number(options.minCreatedAtMs))
+        : 1700000000000;
+    const q = query(
+      collection(db, 'masterlogs'),
+      where('createdAtMs', '>=', minMs),
+      orderBy('createdAtMs', 'desc'),
+      limit(maxResults)
+    );
+    return onSnapshot(
+      q,
+      (snap) => {
+        const items: MasterlogEntry[] = [];
+        snap.forEach((docSnap) => {
+          const data = docSnap.data() as MasterlogEntry;
+          if (data && (data.id || docSnap.id)) {
+            items.push({ ...data, id: data.id || docSnap.id });
+          }
+        });
+        onLogs(items);
+      },
+      (err) => {
+        console.warn('Masterlogs real-time listener error:', err);
+        onError?.(err);
+      }
+    );
+  } catch (err) {
+    console.warn('Failed to subscribe to masterlogs:', err);
+    return () => {};
   }
 }
 
