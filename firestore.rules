@@ -98,17 +98,37 @@ service cloud.firestore {
              (!data.keys().hasAny(['meta']) || isValidMasterlogMeta(data.meta));
     }
 
+    function isValidNotifRouteTarget(val) {
+      return val is string &&
+             val.size() >= 2 &&
+             val.size() <= 80 &&
+             val.matches('^#[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidNotifActionTarget(data) {
+      return (data.actionType == 'none' && !data.keys().hasAny(['actionTarget'])) ||
+             (data.actionType == 'route' && data.keys().hasAny(['actionTarget']) && isValidNotifRouteTarget(data.actionTarget)) ||
+             (data.actionType == 'apk_update' && (!data.keys().hasAny(['actionTarget']) || isValidNotifRouteTarget(data.actionTarget)));
+    }
+
+    function isRecentNotificationTime(ms) {
+      return ms is int &&
+             ms >= request.time.toMillis() - 3600000 &&
+             ms <= request.time.toMillis() + 600000;
+    }
+
     function isValidAppNotification(data) {
       return data.keys().hasAll(['id', 'title', 'message', 'category', 'actionType', 'createdBy', 'createdAt', 'createdAtMs']) &&
              data.keys().hasOnly(['id', 'title', 'message', 'category', 'actionType', 'actionTarget', 'createdBy', 'createdAt', 'createdAtMs']) &&
              data.id is string && data.id.size() >= 3 && data.id.size() <= 128 && isValidId(data.id) &&
-             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
-             data.message is string && data.message.size() >= 1 && data.message.size() <= 600 &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 120 &&
+             data.message is string && data.message.size() >= 3 && data.message.size() <= 600 &&
              data.category is string && data.category in ['apk_update', 'important', 'general'] &&
              data.actionType is string && data.actionType in ['none', 'apk_update', 'route'] &&
-             isOptString(data, 'actionTarget', 200) &&
+             isValidNotifActionTarget(data) &&
              data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 140 &&
-             data.createdAt is string && data.createdAt.size() >= 10 && data.createdAt.size() <= 40 &&
+             data.createdAt is string && data.createdAt.size() >= 20 && data.createdAt.size() <= 40 &&
+             data.createdAt.matches('^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,3})?Z$') &&
              data.createdAtMs is int && data.createdAtMs >= 1700000000000 && data.createdAtMs <= 4102444800000;
     }
 
@@ -136,10 +156,11 @@ service cloud.firestore {
     }
 
     match /app_notifications/{notifId} {
-      allow get: if isValidId(notifId);
+      allow get: if isValidId(notifId) && notifId.size() >= 3;
       allow list: if resource.data.createdAtMs >= 1700000000000;
-      allow create, update: if isValidId(notifId) && isValidAppNotification(incoming()) && incoming().id == notifId;
-      allow delete: if isValidId(notifId);
+      allow create: if isValidId(notifId) && notifId.size() >= 3 && isValidAppNotification(incoming()) && incoming().id == notifId && isRecentNotificationTime(incoming().createdAtMs);
+      allow update: if false;
+      allow delete: if isValidId(notifId) && notifId.size() >= 3;
     }
   }
 }

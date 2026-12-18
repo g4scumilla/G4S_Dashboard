@@ -377,8 +377,22 @@ function isDashboardViewVisible() {
   return Boolean(ataEls.root && !ataEls.root.classList.contains('hidden'));
 }
 
+function isUserManagementViewVisible() {
+  return Boolean(ataEls.umView && !ataEls.umView.classList.contains('hidden'));
+}
+
+function isPushNotifViewVisible() {
+  return Boolean(ataEls.notifView && !ataEls.notifView.classList.contains('hidden'));
+}
+
 function isAnyAtaViewVisible() {
-  return isDashboardViewVisible() || isSettingsViewVisible() || isToolsProfileViewVisible();
+  return (
+    isDashboardViewVisible() ||
+    isSettingsViewVisible() ||
+    isUserManagementViewVisible() ||
+    isPushNotifViewVisible() ||
+    isToolsProfileViewVisible()
+  );
 }
 
 function isAuthModalOpen() {
@@ -393,6 +407,12 @@ function showAtaBanner(message, isError = false, options = {}) {
   if (isToolsProfileViewVisible() && ataEls.profileBanner && ataEls.profileBannerText) {
     targetBanner = ataEls.profileBanner;
     targetText = ataEls.profileBannerText;
+  } else if (isPushNotifViewVisible() && ataEls.notifBanner && ataEls.notifBannerText) {
+    targetBanner = ataEls.notifBanner;
+    targetText = ataEls.notifBannerText;
+  } else if (isUserManagementViewVisible() && ataEls.umBanner && ataEls.umBannerText) {
+    targetBanner = ataEls.umBanner;
+    targetText = ataEls.umBannerText;
   } else if (isSettingsViewVisible() && ataEls.settingsBanner && ataEls.settingsBannerText) {
     targetBanner = ataEls.settingsBanner;
     targetText = ataEls.settingsBannerText;
@@ -440,6 +460,10 @@ function hideAtaBanner() {
   if (ataEls.banner) ataEls.banner.classList.remove('is-toast', 'is-leaving');
   if (ataEls.settingsBanner) ataEls.settingsBanner.classList.add('hidden');
   if (ataEls.settingsBanner) ataEls.settingsBanner.classList.remove('is-toast', 'is-leaving');
+  if (ataEls.umBanner) ataEls.umBanner.classList.add('hidden');
+  if (ataEls.umBanner) ataEls.umBanner.classList.remove('is-toast', 'is-leaving');
+  if (ataEls.notifBanner) ataEls.notifBanner.classList.add('hidden');
+  if (ataEls.notifBanner) ataEls.notifBanner.classList.remove('is-toast', 'is-leaving');
   if (ataEls.profileBanner) ataEls.profileBanner.classList.add('hidden');
   if (ataEls.profileBanner) ataEls.profileBanner.classList.remove('is-toast', 'is-leaving');
 }
@@ -647,6 +671,20 @@ export function renderAdminAuthGate() {
   }
   if (ataEls.settingsAuthContent) {
     ataEls.settingsAuthContent.classList.toggle('hidden', !isLoggedIn);
+  }
+  // Standalone User Management subview gate
+  if (ataEls.umGate) {
+    ataEls.umGate.classList.toggle('hidden', isLoggedIn);
+  }
+  if (ataEls.umAuthContent) {
+    ataEls.umAuthContent.classList.toggle('hidden', !isLoggedIn);
+  }
+  // Standalone Push Notification subview gate
+  if (ataEls.notifGate) {
+    ataEls.notifGate.classList.toggle('hidden', isLoggedIn);
+  }
+  if (ataEls.notifAuthContent) {
+    ataEls.notifAuthContent.classList.toggle('hidden', !isLoggedIn);
   }
 
   const gateBackLink = $('ata-gate-back-link');
@@ -1169,18 +1207,14 @@ function closeAuthModal({ restoreFocus = false } = {}) {
 function switchSettingsTab(tabName) {
   const validTab =
     tabName === 'reports' ||
-    tabName === 'users' ||
-    tabName === 'email' ||
-    tabName === 'notifications'
+    tabName === 'email'
       ? tabName
       : null;
   ataState.settingsTab = validTab;
 
   const titleByTab = {
     reports: t('ata.settings.tabReports') || 'Reports',
-    users: 'Users',
-    email: t('ata.settings.tabEmail') || 'Set Email',
-    notifications: 'Push Notification'
+    email: t('ata.settings.tabEmail') || 'Set Email'
   };
 
   if (ataEls.settingsMenuList) {
@@ -1206,9 +1240,7 @@ function switchSettingsTab(tabName) {
 
   const tabMap = [
     ['reports', ataEls.tabReports, ataEls.panelReports],
-    ['users', ataEls.tabUsers, ataEls.panelUsers],
-    ['email', ataEls.tabEmail, ataEls.panelEmail],
-    ['notifications', ataEls.tabNotifications, ataEls.panelNotifications]
+    ['email', ataEls.tabEmail, ataEls.panelEmail]
   ];
 
   tabMap.forEach(([key, tabEl, panelEl]) => {
@@ -1226,23 +1258,9 @@ function switchSettingsTab(tabName) {
     }
   });
 
-  if (validTab !== 'users') {
-    ataState.confirmDeleteUserId = '';
-    resetUserManageForm();
-  }
-  if (validTab !== 'notifications') {
-    ataState.confirmDeleteNotifId = '';
-  }
-
   hideAtaBanner();
   if (validTab === 'email') {
     renderSetEmailSection();
-  } else if (validTab === 'users') {
-    loadAndRenderUsersDirectory();
-  } else if (validTab === 'notifications') {
-    syncNotifTargetVisibility();
-    updateNotifCharCount();
-    loadAndRenderNotificationsHistory();
   }
 }
 
@@ -2298,6 +2316,37 @@ function updateNotifCharCount() {
   ataEls.notifCharCount.textContent = `(${len} / 600)`;
 }
 
+function updateNotifLivePreview() {
+  const catLabels = {
+    apk_update: 'APK Update',
+    important: 'Important',
+    general: 'Notice'
+  };
+  const titleVal = String(ataEls.notifTitle?.value || '').trim();
+  const msgVal = String(ataEls.notifMessage?.value || '').trim();
+  const catVal = String(ataEls.notifCategory?.value || 'apk_update').trim();
+  const actType = String(ataEls.notifActionType?.value || 'apk_update').trim();
+  const targetVal = String(ataEls.notifActionTarget?.value || '').trim();
+
+  if (ataEls.notifPreviewTitle) {
+    ataEls.notifPreviewTitle.textContent = titleVal || 'Notification Title';
+  }
+  if (ataEls.notifPreviewMsg) {
+    ataEls.notifPreviewMsg.textContent =
+      msgVal || 'Your message will appear here for logged-in Android and web users.';
+  }
+  if (ataEls.notifPreviewBadge) {
+    ataEls.notifPreviewBadge.className = `ata-notif-cat-badge is-${catVal}`;
+    ataEls.notifPreviewBadge.textContent = catLabels[catVal] || 'Notice';
+  }
+  if (ataEls.notifPreviewAction) {
+    ataEls.notifPreviewAction.textContent = formatNotifActionLabel({
+      actionType: actType,
+      actionTarget: targetVal
+    });
+  }
+}
+
 function applyNotificationTemplate(kind) {
   hideAtaBanner();
   if (kind === 'apk_update') {
@@ -2308,14 +2357,24 @@ function applyNotificationTemplate(kind) {
       ataEls.notifMessage.value =
         'A new update of G4S Cumilla Portal app is available. Tap to download and install the latest version.';
     }
+  } else if (kind === 'duty') {
+    if (ataEls.notifTitle) ataEls.notifTitle.value = 'Duty Check-In Reminder';
+    if (ataEls.notifCategory) ataEls.notifCategory.value = 'important';
+    if (ataEls.notifActionType) ataEls.notifActionType.value = 'route';
+    if (ataEls.notifActionTarget) ataEls.notifActionTarget.value = '#tools-attendance';
+    if (ataEls.notifMessage) {
+      ataEls.notifMessage.value =
+        'Please complete your duty check-in on time with a live selfie and GPS location.';
+    }
   } else {
     if (ataEls.notifTitle) ataEls.notifTitle.value = 'G4S Cumilla Branch Notice';
-    if (ataEls.notifCategory) ataEls.notifCategory.value = 'important';
+    if (ataEls.notifCategory) ataEls.notifCategory.value = 'general';
     if (ataEls.notifActionType) ataEls.notifActionType.value = 'none';
     if (ataEls.notifMessage) ataEls.notifMessage.value = '';
   }
   syncNotifTargetVisibility();
   updateNotifCharCount();
+  updateNotifLivePreview();
   if (kind === 'apk_update' && ataEls.notifTitle) {
     ataEls.notifTitle.focus();
   } else if (ataEls.notifMessage) {
@@ -2442,6 +2501,25 @@ function renderNotificationsHistoryList() {
       });
       actions.append(confirmBtn, cancelBtn);
     } else {
+      const reuseBtn = document.createElement('button');
+      reuseBtn.type = 'button';
+      reuseBtn.className = 'btn btn-secondary btn-compact ata-touch-btn';
+      reuseBtn.textContent = 'Reuse';
+      reuseBtn.addEventListener('click', () => {
+        if (ataEls.notifTitle) ataEls.notifTitle.value = item.title || '';
+        if (ataEls.notifMessage) ataEls.notifMessage.value = item.message || '';
+        if (ataEls.notifCategory) ataEls.notifCategory.value = item.category || 'general';
+        if (ataEls.notifActionType) ataEls.notifActionType.value = item.actionType || 'none';
+        if (item.actionTarget && ataEls.notifActionTarget) {
+          ataEls.notifActionTarget.value = item.actionTarget;
+        }
+        syncNotifTargetVisibility();
+        updateNotifCharCount();
+        updateNotifLivePreview();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        if (ataEls.notifTitle) ataEls.notifTitle.focus();
+      });
+
       const delBtn = document.createElement('button');
       delBtn.type = 'button';
       delBtn.className = 'btn btn-secondary btn-compact ata-touch-btn';
@@ -2450,7 +2528,7 @@ function renderNotificationsHistoryList() {
         ataState.confirmDeleteNotifId = item.id;
         renderNotificationsHistoryList();
       });
-      actions.appendChild(delBtn);
+      actions.append(reuseBtn, delBtn);
     }
 
     row.append(main, actions);
@@ -2467,7 +2545,16 @@ async function handlePushNotificationSubmit(event) {
   const message = String(ataEls.notifMessage?.value || '').trim();
   const category = String(ataEls.notifCategory?.value || 'apk_update').trim();
   const actionType = String(ataEls.notifActionType?.value || 'none').trim();
-  const actionTarget = actionType === 'route' ? String(ataEls.notifActionTarget?.value || '#tools-attendance').trim() : '';
+  const allowedTargets = new Set([
+    '#tools-attendance',
+    '#tools-pf',
+    '#tools-id-card',
+    '#tools-training',
+    '#tools-download',
+    '#tools-masterlogs'
+  ]);
+  const rawTarget = actionType === 'route' ? String(ataEls.notifActionTarget?.value || '#tools-attendance').trim() : '';
+  const actionTarget = actionType === 'route' && allowedTargets.has(rawTarget) ? rawTarget : (actionType === 'route' ? '#tools-attendance' : '');
 
   if (title.length < 2) {
     showAtaBanner('Please enter a notification title (at least 2 characters).', true);
@@ -2497,6 +2584,7 @@ async function handlePushNotificationSubmit(event) {
     if (ataEls.notifTitle) ataEls.notifTitle.value = '';
     if (ataEls.notifMessage) ataEls.notifMessage.value = '';
     updateNotifCharCount();
+    updateNotifLivePreview();
 
     window.g4sRecordMasterlog?.({
       category: 'attendance_admin',
@@ -2510,14 +2598,14 @@ async function handlePushNotificationSubmit(event) {
     });
 
     await loadAndRenderNotificationsHistory();
-    showAtaBanner('Notification pushed! Logged-in Android app and web users will receive it.', false, {
+    showAtaBanner('Notification saved to Firebase & pushed to logged-in users.', false, {
       toast: true,
       autoDismissMs: 4000
     });
   } catch (err) {
     const rawMsg = err && err.message ? err.message : 'Failed to push notification.';
     const friendly = /permission/i.test(rawMsg)
-      ? 'Firebase blocked writing to app_notifications. Please update Firestore Rules in Firebase Console.'
+      ? 'Firebase blocked saving to app_notifications. Please check Firestore Rules.'
       : 'Could not push notification. Please check your connection and try again.';
     showAtaBanner(friendly, true);
   } finally {
@@ -2528,17 +2616,35 @@ async function handlePushNotificationSubmit(event) {
 
 async function handleDeleteNotification(item) {
   hideAtaBanner();
+  if (!isAttendanceAdminLoggedIn()) {
+    showAtaBanner('Admin login required to remove notifications.', true);
+    return;
+  }
   if (!item || !item.id) return;
   try {
     await deleteAppNotificationFromFirestore(item.id);
     ataState.confirmDeleteNotifId = '';
+    window.g4sRecordMasterlog?.({
+      category: 'attendance_admin',
+      module: 'Push Notifications',
+      action: 'Remove App Notification',
+      status: 'warning',
+      actor: `${ataState.activeUser?.displayName || ''} (${ataState.activeUser?.username || 'admin'})`,
+      actorRole: 'admin',
+      target: item.title || item.id,
+      details: `Removed notification "${item.title || item.id}" from Firebase.`
+    });
     await loadAndRenderNotificationsHistory();
     showAtaBanner('Removed notification from history.', false, {
       toast: true,
       autoDismissMs: 2800
     });
-  } catch (_) {
-    showAtaBanner('Could not delete notification right now.', true);
+  } catch (err) {
+    const rawMsg = err && err.message ? err.message : '';
+    const friendly = /permission/i.test(rawMsg)
+      ? 'Firebase blocked deleting from app_notifications. Please check Firestore Rules.'
+      : 'Could not delete notification right now.';
+    showAtaBanner(friendly, true);
   }
 }
 
@@ -2606,7 +2712,7 @@ async function pullSheetAttendanceData() {
   }
 }
 
-function getFilteredClassifiedRecords({ ignoreOfficerAndSearch = false } = {}) {
+function getFilteredClassifiedRecords({ ignoreOfficerAndSearch = false, ignoreZone = false } = {}) {
   const all = getAllRecords().map(classifyAttendanceRecord);
   const { officer, zone, month, search } = ataState.filters;
   const q = String(search || '').trim().toLowerCase();
@@ -2619,7 +2725,7 @@ function getFilteredClassifiedRecords({ ignoreOfficerAndSearch = false } = {}) {
     if (!ignoreOfficerAndSearch && officer && getOfficerIdentityKey(rec) !== officer) {
       return false;
     }
-    if (!ignoreOfficerAndSearch && zone && normalizeAtaZoneKey(rec.dutyPost) !== normalizeAtaZoneKey(zone)) {
+    if (!ignoreZone && zone && normalizeAtaZoneKey(rec.dutyPost) !== normalizeAtaZoneKey(zone)) {
       return false;
     }
     if (!ignoreOfficerAndSearch && q) {
@@ -3660,7 +3766,10 @@ function groupRecordsByOfficer(records) {
 }
 
 function buildReportData({ everyone = false } = {}) {
-  const rawRecords = getFilteredClassifiedRecords({ ignoreOfficerAndSearch: everyone });
+  const rawRecords = getFilteredClassifiedRecords({
+    ignoreOfficerAndSearch: everyone,
+    ignoreZone: false
+  });
   const officerGroups = groupRecordsByOfficer(rawRecords);
   const reportMode = ataState.filters.reportMode === 'individual' ? 'individual' : 'combined';
   // Order records sequentially user-by-user in combined mode
@@ -3670,10 +3779,14 @@ function buildReportData({ everyone = false } = {}) {
   const sum = summarizeClassified(records);
   const periodLabel = formatMonthLabel(ataState.filters.month);
   const isSingleOfficer = !everyone && Boolean(ataState.filters.officer);
+  const hasZoneFilter = Boolean(ataState.filters.zone);
+  const selectedZoneLabel = getSelectedZoneLabel();
 
-  let scopeName = t('ata.pdf.allPersonnel');
-  let scopeCode = t('ata.pdf.branchWide');
-  let scopeZone = everyone ? t('ata.filter.allZones') : getSelectedZoneLabel();
+  let scopeName = hasZoneFilter
+    ? `${t('ata.pdf.allPersonnel')} (${selectedZoneLabel})`
+    : t('ata.pdf.allPersonnel');
+  let scopeCode = hasZoneFilter ? selectedZoneLabel : t('ata.pdf.branchWide');
+  let scopeZone = selectedZoneLabel;
   let titleText = t('ata.pdf.branchDocTitle');
 
   if (isSingleOfficer) {
@@ -3681,7 +3794,7 @@ function buildReportData({ everyone = false } = {}) {
     const selectedLabel = getSelectedOfficerLabel();
     scopeName = firstRec?.personnelName || selectedLabel;
     scopeCode = firstRec?.personnelCode ? `CL# ${firstRec.personnelCode}` : '--';
-    if (!ataState.filters.zone && firstRec?.dutyPost) {
+    if (!hasZoneFilter && firstRec?.dutyPost) {
       scopeZone = firstRec.dutyPost;
     }
     titleText = t('ata.pdf.userDocTitle');
@@ -4052,7 +4165,9 @@ async function generateAdminPdfFile({ everyone = false } = {}) {
     addCanvasToPdfPage(doc, canvas);
   }
 
-  const scopeSlug = data.isSingleOfficer ? sanitizeKey(data.scopeCode) : 'All_Users_Combined';
+  const scopeSlug = data.isSingleOfficer
+    ? sanitizeKey(data.scopeCode || data.scopeName)
+    : (ataState.filters.zone ? sanitizeKey(getSelectedZoneLabel()) : 'All_Users_Combined');
   const monthSlug = ataState.filters.month || 'All_Months';
   const fileName = `G4S_Admin_Attendance_${scopeSlug}_${monthSlug}.pdf`;
   const pdfBlob = doc.output('blob');
@@ -4194,49 +4309,20 @@ async function handleSaveOrSharePdf({ everyone = false } = {}) {
   }
 }
 
-async function handleExportDoc({ everyone = false } = {}) {
-  if (ataState.isBusyDoc) return;
-  hideAtaBanner();
-  const data = buildReportData({ everyone });
-  if (data.records.length === 0) {
-    showAtaBanner(t('ata.report.empty'), true);
-    return;
-  }
+function buildWordDocHtml(docData, logoDataUrl, resolvedPicMap) {
+  const buildWordPicTag = (rawUrl, dataUrl, label) => {
+    if (!rawUrl) return '';
+    if (dataUrl) {
+      return `<img src="${dataUrl}" width="36" height="36" alt="${escapeHtml(label)}" style="width:36px;height:36px;object-fit:cover;border:1px solid #cbd5e1;vertical-align:middle;" />`;
+    }
+    return `<a href="${escapeHtml(rawUrl)}" style="font-size:8pt;color:#0369a1;text-decoration:underline;">${escapeHtml(label)}</a>`;
+  };
 
-  ataState.isBusyDoc = true;
-  const triggerBtn = ataEls.actionDownloadBtn;
-  if (triggerBtn) triggerBtn.disabled = true;
-
-  try {
-    const logoDataUrl = await loadLogoDataUrl();
-    const resolvedPics = await Promise.all(
-      data.records.map(async (item) => {
-        const rec = item.record;
-        const [inDataUrl, outDataUrl] = await Promise.all([
-          rec.checkInPhotoUrl ? resolveAdminPhotoDataUrl(rec.checkInPhotoUrl, 160) : Promise.resolve(''),
-          rec.checkOutPhotoUrl ? resolveAdminPhotoDataUrl(rec.checkOutPhotoUrl, 160) : Promise.resolve('')
-        ]);
-        return {
-          inUrl: rec.checkInPhotoUrl || '',
-          outUrl: rec.checkOutPhotoUrl || '',
-          inDataUrl,
-          outDataUrl
-        };
-      })
-    );
-
-    const buildWordPicTag = (rawUrl, dataUrl, label) => {
-      if (!rawUrl) return '';
-      if (dataUrl) {
-        return `<img src="${dataUrl}" width="36" height="36" alt="${escapeHtml(label)}" style="width:36px;height:36px;object-fit:cover;border:1px solid #cbd5e1;vertical-align:middle;" />`;
-      }
-      return `<a href="${escapeHtml(rawUrl)}" style="font-size:8pt;color:#0369a1;text-decoration:underline;">${escapeHtml(label)}</a>`;
-    };
-
-    const rowsHtml = data.records
+  const buildRows = (records) =>
+    records
       .map((item, idx) => {
         const rec = item.record;
-        const pics = resolvedPics[idx] || {};
+        const pics = resolvedPicMap.get(rec) || {};
         const picHtml = [
           buildWordPicTag(pics.inUrl, pics.inDataUrl, 'In'),
           buildWordPicTag(pics.outUrl, pics.outDataUrl, 'Out')
@@ -4261,63 +4347,150 @@ async function handleExportDoc({ everyone = false } = {}) {
       })
       .join('');
 
-    const nowStr = new Date().toLocaleString('en-GB', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    });
+  const tableHeaderHtml = `
+    <thead>
+      <tr style="background:#f1f5f9;">
+        <th style="border:1px solid #cbd5e1;padding:6px 8px;">${escapeHtml(t('att.col.sl'))}</th>
+        <th style="border:1px solid #cbd5e1;padding:6px 8px;">${escapeHtml(t('att.col.date'))}</th>
+        <th style="border:1px solid #cbd5e1;padding:6px 8px;">${escapeHtml(t('ata.col.officer'))}</th>
+        <th style="border:1px solid #cbd5e1;padding:6px 8px;">${escapeHtml(t('ata.col.zone'))}</th>
+        <th style="border:1px solid #cbd5e1;padding:6px 8px;">${escapeHtml(t('att.col.inTime'))}</th>
+        <th style="border:1px solid #cbd5e1;padding:6px 8px;">${escapeHtml(t('att.col.outTime'))}</th>
+        <th style="border:1px solid #cbd5e1;padding:6px 8px;">${escapeHtml(t('att.col.totalDuty'))}</th>
+        <th style="border:1px solid #cbd5e1;padding:6px 8px;">Picture</th>
+        <th style="border:1px solid #cbd5e1;padding:6px 8px;">${escapeHtml(t('att.col.remarks'))}</th>
+      </tr>
+    </thead>`;
 
-    const html = `<!DOCTYPE html><html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>${escapeHtml(data.titleText)}</title></head><body style="font-family:Calibri,Arial,sans-serif;color:#0f172a;margin:28px;">
-      <table style="width:100%;border-collapse:collapse;border-bottom:2px solid #065f46;margin-bottom:14px;">
-        <tr>
-          <td style="vertical-align:top;padding-bottom:10px;">
-            <div style="font-size:10pt;font-weight:bold;color:#065f46;">G4S Secure Solutions · Cumilla Branch</div>
-            <div style="font-size:17pt;font-weight:bold;color:#0f172a;margin-top:2px;">${escapeHtml(data.titleText)}</div>
-            <div style="font-size:10pt;color:#475569;margin-top:3px;">${escapeHtml(t('ata.pdf.lblPeriod'))}: ${escapeHtml(data.periodLabel)}</div>
-          </td>
-          <td style="text-align:right;vertical-align:top;padding-bottom:10px;width:120px;">
-            ${logoDataUrl ? `<img src="${logoDataUrl}" width="96" height="72" alt="G4S Logo" />` : '<strong style="font-size:14pt;">G4S</strong>'}
-          </td>
-        </tr>
-      </table>
+  const bodySectionsHtml =
+    docData.reportMode === 'combined' && !docData.isSingleOfficer && Array.isArray(docData.officerGroups) && docData.officerGroups.length > 1
+      ? docData.officerGroups
+          .map((group) => `
+            <div style="margin-top:14px;padding:6px 8px;background:#ecfdf5;border:1px solid #a7f3d0;font-size:10pt;">
+              <strong>${escapeHtml(group.name)}</strong>${group.code ? ` (CL# ${escapeHtml(group.code)})` : ''}
+              &nbsp;·&nbsp; ${escapeHtml(t('ata.pdf.lblZone'))}: ${escapeHtml(group.zone || '--')}
+              &nbsp;·&nbsp; ${escapeHtml(t('ata.sum.shifts'))}: ${group.summary.shiftCount}
+              &nbsp;·&nbsp; ${escapeHtml(t('ata.sum.hours'))}: ${escapeHtml(group.summary.totalHoursFormatted)}
+            </div>
+            <table style="width:100%;border-collapse:collapse;font-size:9.5pt;margin-bottom:10px;">
+              ${tableHeaderHtml}
+              <tbody>${buildRows(group.records)}</tbody>
+            </table>
+          `)
+          .join('')
+      : `<table style="width:100%;border-collapse:collapse;font-size:9.5pt;">${tableHeaderHtml}<tbody>${buildRows(docData.records)}</tbody></table>`;
 
-      <table style="width:100%;border-collapse:collapse;font-size:10pt;margin-bottom:12px;">
-        <tr>
-          <td style="border:1px solid #cbd5e1;padding:6px 8px;background:#f8fafc;"><strong>${escapeHtml(t('ata.pdf.lblScope'))}:</strong> ${escapeHtml(data.scopeName)}</td>
-          <td style="border:1px solid #cbd5e1;padding:6px 8px;background:#f8fafc;"><strong>${escapeHtml(t('ata.pdf.lblCode'))}:</strong> ${escapeHtml(data.scopeCode)}</td>
-          <td style="border:1px solid #cbd5e1;padding:6px 8px;background:#f8fafc;"><strong>${escapeHtml(t('ata.pdf.lblZone'))}:</strong> ${escapeHtml(data.scopeZone)}</td>
-        </tr>
-        <tr>
-          <td style="border:1px solid #cbd5e1;padding:6px 8px;background:#f8fafc;"><strong>${escapeHtml(t('ata.sum.officers'))}:</strong> ${data.summary.officerCount}</td>
-          <td style="border:1px solid #cbd5e1;padding:6px 8px;background:#f8fafc;"><strong>${escapeHtml(t('ata.sum.shifts'))}:</strong> ${data.summary.shiftCount} (${escapeHtml(t('ata.sum.completed'))}: ${data.summary.completedCount})</td>
-          <td style="border:1px solid #cbd5e1;padding:6px 8px;background:#f8fafc;"><strong>${escapeHtml(t('ata.sum.hours'))}:</strong> ${escapeHtml(data.summary.totalHoursFormatted)} · <strong>${escapeHtml(t('ata.sum.exceptions'))}:</strong> ${data.summary.exceptionCount}</td>
-        </tr>
-      </table>
+  const nowStr = new Date().toLocaleString('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit'
+  });
 
-      <table style="width:100%;border-collapse:collapse;font-size:9.5pt;">
-        <thead>
-          <tr style="background:#f1f5f9;">
-            <th style="border:1px solid #cbd5e1;padding:6px 8px;">${escapeHtml(t('att.col.sl'))}</th>
-            <th style="border:1px solid #cbd5e1;padding:6px 8px;">${escapeHtml(t('att.col.date'))}</th>
-            <th style="border:1px solid #cbd5e1;padding:6px 8px;">${escapeHtml(t('ata.col.officer'))}</th>
-            <th style="border:1px solid #cbd5e1;padding:6px 8px;">${escapeHtml(t('ata.col.zone'))}</th>
-            <th style="border:1px solid #cbd5e1;padding:6px 8px;">${escapeHtml(t('att.col.inTime'))}</th>
-            <th style="border:1px solid #cbd5e1;padding:6px 8px;">${escapeHtml(t('att.col.outTime'))}</th>
-            <th style="border:1px solid #cbd5e1;padding:6px 8px;">${escapeHtml(t('att.col.totalDuty'))}</th>
-            <th style="border:1px solid #cbd5e1;padding:6px 8px;">Picture</th>
-            <th style="border:1px solid #cbd5e1;padding:6px 8px;">${escapeHtml(t('att.col.remarks'))}</th>
-          </tr>
-        </thead>
-        <tbody>${rowsHtml}</tbody>
-      </table>
+  return `<!DOCTYPE html><html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>${escapeHtml(docData.titleText)}</title></head><body style="font-family:Calibri,Arial,sans-serif;color:#0f172a;margin:28px;">
+    <table style="width:100%;border-collapse:collapse;border-bottom:2px solid #065f46;margin-bottom:14px;">
+      <tr>
+        <td style="vertical-align:top;padding-bottom:10px;">
+          <div style="font-size:10pt;font-weight:bold;color:#065f46;">G4S Secure Solutions · Cumilla Branch</div>
+          <div style="font-size:17pt;font-weight:bold;color:#0f172a;margin-top:2px;">${escapeHtml(docData.titleText)}</div>
+          <div style="font-size:10pt;color:#475569;margin-top:3px;">${escapeHtml(t('ata.pdf.lblPeriod'))}: ${escapeHtml(docData.periodLabel)}</div>
+        </td>
+        <td style="text-align:right;vertical-align:top;padding-bottom:10px;width:120px;">
+          ${logoDataUrl ? `<img src="${logoDataUrl}" width="96" height="72" alt="G4S Logo" />` : '<strong style="font-size:14pt;">G4S</strong>'}
+        </td>
+      </tr>
+    </table>
 
-      <p style="margin-top:18px;font-size:9pt;color:#64748b;">${escapeHtml(t('att.pdf.generatedPrefix', { date: nowStr }))}</p>
-    </body></html>`;
+    <table style="width:100%;border-collapse:collapse;font-size:10pt;margin-bottom:12px;">
+      <tr>
+        <td style="border:1px solid #cbd5e1;padding:6px 8px;background:#f8fafc;"><strong>${escapeHtml(t('ata.pdf.lblScope'))}:</strong> ${escapeHtml(docData.scopeName)}</td>
+        <td style="border:1px solid #cbd5e1;padding:6px 8px;background:#f8fafc;"><strong>${escapeHtml(t('ata.pdf.lblCode'))}:</strong> ${escapeHtml(docData.scopeCode)}</td>
+        <td style="border:1px solid #cbd5e1;padding:6px 8px;background:#f8fafc;"><strong>${escapeHtml(t('ata.pdf.lblZone'))}:</strong> ${escapeHtml(docData.scopeZone)}</td>
+      </tr>
+      <tr>
+        <td style="border:1px solid #cbd5e1;padding:6px 8px;background:#f8fafc;"><strong>${escapeHtml(t('ata.sum.officers'))}:</strong> ${docData.summary.officerCount}</td>
+        <td style="border:1px solid #cbd5e1;padding:6px 8px;background:#f8fafc;"><strong>${escapeHtml(t('ata.sum.shifts'))}:</strong> ${docData.summary.shiftCount} (${escapeHtml(t('ata.sum.completed'))}: ${docData.summary.completedCount})</td>
+        <td style="border:1px solid #cbd5e1;padding:6px 8px;background:#f8fafc;"><strong>${escapeHtml(t('ata.sum.hours'))}:</strong> ${escapeHtml(docData.summary.totalHoursFormatted)} · <strong>${escapeHtml(t('ata.sum.exceptions'))}:</strong> ${docData.summary.exceptionCount}</td>
+      </tr>
+    </table>
 
-    const scopeSlug = data.isSingleOfficer ? sanitizeKey(data.scopeCode) : 'All_Users';
+    ${bodySectionsHtml}
+
+    <p style="margin-top:18px;font-size:9pt;color:#64748b;">${escapeHtml(t('att.pdf.generatedPrefix', { date: nowStr }))}</p>
+  </body></html>`;
+}
+
+async function handleExportDoc({ everyone = false } = {}) {
+  if (ataState.isBusyDoc) return;
+  hideAtaBanner();
+  const data = buildReportData({ everyone });
+  if (data.records.length === 0) {
+    showAtaBanner(t('ata.report.empty'), true);
+    return;
+  }
+
+  ataState.isBusyDoc = true;
+  const triggerBtn = ataEls.actionDownloadBtn;
+  if (triggerBtn) triggerBtn.disabled = true;
+
+  try {
+    const logoDataUrl = await loadLogoDataUrl();
+    const resolvedPicMap = new Map();
+    await Promise.all(
+      data.records.map(async (item) => {
+        const rec = item.record;
+        const [inDataUrl, outDataUrl] = await Promise.all([
+          rec.checkInPhotoUrl ? resolveAdminPhotoDataUrl(rec.checkInPhotoUrl, 160) : Promise.resolve(''),
+          rec.checkOutPhotoUrl ? resolveAdminPhotoDataUrl(rec.checkOutPhotoUrl, 160) : Promise.resolve('')
+        ]);
+        resolvedPicMap.set(rec, {
+          inUrl: rec.checkInPhotoUrl || '',
+          outUrl: rec.checkOutPhotoUrl || '',
+          inDataUrl,
+          outDataUrl
+        });
+      })
+    );
+
     const monthSlug = ataState.filters.month || 'All_Months';
+
+    if (data.reportMode === 'individual' && !data.isSingleOfficer && data.officerGroups.length > 1) {
+      for (let i = 0; i < data.officerGroups.length; i += 1) {
+        const group = data.officerGroups[i];
+        const userData = buildOfficerReportData(group, data);
+        const html = buildWordDocHtml(userData, logoDataUrl, resolvedPicMap);
+        const userSlug = sanitizeKey(group.code || group.name || group.key);
+        const fileName = `G4S_Attendance_${userSlug}_${monthSlug}.doc`;
+        const blob = new Blob(['\ufeff', html], { type: 'application/msword' });
+        if (window.AndroidBlobBridge && typeof window.AndroidBlobBridge.saveBase64File === 'function') {
+          const dataUrl = await blobToDataUrl(blob);
+          window.AndroidBlobBridge.saveBase64File(dataUrl, fileName, 'application/msword');
+        } else {
+          downloadBlobInBrowser(blob, fileName);
+        }
+        if (i < data.officerGroups.length - 1) {
+          await new Promise((r) => setTimeout(r, 250));
+        }
+      }
+      showAtaBanner(`Downloaded ${data.officerGroups.length} individual DOC reports (1 per user).`);
+      window.g4sRecordMasterlog?.({
+        category: 'mail_reports',
+        module: 'Attendance Admin Report',
+        action: 'Export Individual Attendance Word (.doc)',
+        status: 'success',
+        actorRole: 'admin',
+        target: `${data.officerGroups.length} DOC files`,
+        details: `Exported ${data.officerGroups.length} individual DOC reports (${data.scopeName} · ${data.periodLabel}).`,
+        meta: { count: String(data.officerGroups.length), method: 'doc' }
+      });
+      return;
+    }
+
+    const html = buildWordDocHtml(data, logoDataUrl, resolvedPicMap);
+    const scopeSlug = data.isSingleOfficer
+      ? sanitizeKey(data.scopeCode || data.scopeName)
+      : (ataState.filters.zone ? sanitizeKey(getSelectedZoneLabel()) : 'All_Users');
     const fileName = `G4S_Admin_Attendance_${scopeSlug}_${monthSlug}.doc`;
     const blob = new Blob(['\ufeff', html], { type: 'application/msword' });
 
@@ -4347,7 +4520,12 @@ async function handleExportDoc({ everyone = false } = {}) {
 
 async function handlePrintAdminReport({ everyone = false } = {}) {
   hideAtaBanner();
-  const data = populatePdfSheet({ everyone });
+  const data = buildReportData({ everyone });
+  if (data.records.length === 0) {
+    showAtaBanner(t('ata.report.empty'), true);
+    return;
+  }
+  populatePdfSheet({ overrideData: data });
   if (ataEls.actionPrintBtn) ataEls.actionPrintBtn.disabled = true;
   try {
     await prepareAdminSheetImages(ataEls.pdfSheet);
@@ -4355,7 +4533,9 @@ async function handlePrintAdminReport({ everyone = false } = {}) {
     if (ataEls.actionPrintBtn) ataEls.actionPrintBtn.disabled = false;
   }
 
-  const scopeSlug = data.isSingleOfficer ? sanitizeKey(data.scopeCode) : 'All_Users';
+  const scopeSlug = data.isSingleOfficer
+    ? sanitizeKey(data.scopeCode || data.scopeName)
+    : (ataState.filters.zone ? sanitizeKey(getSelectedZoneLabel()) : 'All_Users');
   const monthSlug = ataState.filters.month || 'All_Months';
   const jobName = `G4S_Admin_Attendance_${scopeSlug}_${monthSlug}`;
   window.g4sRecordMasterlog?.({
@@ -4406,18 +4586,11 @@ function escapeCsvCell(val) {
   return s;
 }
 
-function handleExportCsv({ everyone = false } = {}) {
-  hideAtaBanner();
-  const data = buildReportData({ everyone });
-  if (data.records.length === 0) {
-    showAtaBanner(t('ata.report.empty'), true);
-    return;
-  }
-
+function buildCsvString(records) {
   const header = ['SL', 'Date', 'CL#', 'Officer Name', 'Zone', 'In Time', 'Out Time', 'Total Duty', 'Remarks'];
   const lines = [header.map(escapeCsvCell).join(',')];
 
-  data.records.forEach((item, idx) => {
+  (records || []).forEach((item, idx) => {
     const rec = item.record;
     lines.push(
       [
@@ -4436,9 +4609,57 @@ function handleExportCsv({ everyone = false } = {}) {
     );
   });
 
-  const csvBlob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
-  const scopeSlug = data.isSingleOfficer ? sanitizeKey(data.scopeCode) : 'All_Users';
+  return '\uFEFF' + lines.join('\r\n');
+}
+
+async function handleExportCsv({ everyone = false } = {}) {
+  hideAtaBanner();
+  const data = buildReportData({ everyone });
+  if (data.records.length === 0) {
+    showAtaBanner(t('ata.report.empty'), true);
+    return;
+  }
+
   const monthSlug = ataState.filters.month || 'All_Months';
+
+  if (data.reportMode === 'individual' && !data.isSingleOfficer && data.officerGroups.length > 1) {
+    for (let i = 0; i < data.officerGroups.length; i += 1) {
+      const group = data.officerGroups[i];
+      const csvBlob = new Blob([buildCsvString(group.records)], { type: 'text/csv;charset=utf-8;' });
+      const userSlug = sanitizeKey(group.code || group.name || group.key);
+      const fileName = `G4S_Attendance_${userSlug}_${monthSlug}.csv`;
+      if (window.AndroidBlobBridge && typeof window.AndroidBlobBridge.saveBase64File === 'function') {
+        try {
+          const dataUrl = await blobToDataUrl(csvBlob);
+          window.AndroidBlobBridge.saveBase64File(dataUrl, fileName, 'text/csv');
+        } catch (_) {
+          downloadBlobInBrowser(csvBlob, fileName);
+        }
+      } else {
+        downloadBlobInBrowser(csvBlob, fileName);
+      }
+      if (i < data.officerGroups.length - 1) {
+        await new Promise((r) => setTimeout(r, 250));
+      }
+    }
+    showAtaBanner(`Downloaded ${data.officerGroups.length} individual CSV reports (1 per user).`);
+    window.g4sRecordMasterlog?.({
+      category: 'mail_reports',
+      module: 'Attendance Admin Report',
+      action: 'Export Individual Attendance CSVs',
+      status: 'success',
+      actorRole: 'admin',
+      target: `${data.officerGroups.length} CSV files`,
+      details: `Exported ${data.officerGroups.length} individual Attendance CSVs (${data.scopeName} · ${data.periodLabel}).`,
+      meta: { count: String(data.officerGroups.length), method: 'csv' }
+    });
+    return;
+  }
+
+  const csvBlob = new Blob([buildCsvString(data.records)], { type: 'text/csv;charset=utf-8;' });
+  const scopeSlug = data.isSingleOfficer
+    ? sanitizeKey(data.scopeCode || data.scopeName)
+    : (ataState.filters.zone ? sanitizeKey(getSelectedZoneLabel()) : 'All_Users');
   const fileName = `G4S_Admin_Attendance_${scopeSlug}_${monthSlug}.csv`;
 
   if (window.AndroidBlobBridge && typeof window.AndroidBlobBridge.saveBase64File === 'function') {
@@ -4472,9 +4693,9 @@ function buildEmailTextBody(data) {
     `Report Type: ${
       data.reportMode === 'individual'
         ? (Array.isArray(data.officerGroups) && data.officerGroups.length > 1
-          ? `Individual (1 email · ${data.officerGroups.length} ${String(ataState.reportFormat || 'pdf').toUpperCase()} attachments)`
-          : 'Individual (1 file per user)')
-        : 'Combined (user by user)'
+          ? `Individual Files (1 email · ${data.officerGroups.length} ${String(ataState.reportFormat || 'pdf').toUpperCase()} attachments)`
+          : 'Individual Files')
+        : 'Combined File'
     }`,
     `Scope: ${data.scopeName} (${data.scopeCode})`,
     `Zone: ${data.scopeZone}`,
@@ -4524,13 +4745,12 @@ function buildEmailTextBody(data) {
 }
 
 async function handleDownloadSelectedFormat() {
-  const everyone = !ataState.filters.officer;
   if (ataState.reportFormat === 'doc') {
-    await handleExportDoc({ everyone });
+    await handleExportDoc({ everyone: false });
   } else if (ataState.reportFormat === 'csv') {
-    handleExportCsv({ everyone });
+    await handleExportCsv({ everyone: false });
   } else {
-    await handleSaveOrSharePdf({ everyone });
+    await handleSaveOrSharePdf({ everyone: false });
   }
 }
 
@@ -4565,15 +4785,16 @@ function openMailConfirmModal(payload) {
     const fmtUpper = String(format || 'pdf').toUpperCase();
     const modeDesc =
       data.reportMode === 'individual' && !data.isSingleOfficer && userCount > 1
-        ? `Individual (1 mail · ${userCount} ${fmtUpper} attachments)`
+        ? `Individual Files (1 mail · ${userCount} ${fmtUpper} attachments)`
         : data.reportMode === 'combined'
-        ? `Combined (1 mail · ${userCount} user${userCount === 1 ? '' : 's'})`
-        : `Individual (1 mail · 1 ${fmtUpper})`;
+        ? `Combined File (1 mail · ${userCount} user${userCount === 1 ? '' : 's'})`
+        : `Individual Files (1 mail · 1 ${fmtUpper})`;
     const rows = [
       ['Report', data.titleText || 'Attendance Report'],
+      ['Period', `${data.periodLabel || '--'} · ${fmtUpper}`],
+      ['Zone', data.scopeZone || t('ata.filter.allZones')],
       ['Scope', data.scopeName || 'All Users'],
-      ['Report Type', modeDesc],
-      ['Period', `${data.periodLabel || '--'} · ${String(format || 'pdf').toUpperCase()}`]
+      ['Report Type', modeDesc]
     ];
     rows.forEach(([label, val]) => {
       const row = document.createElement('div');
@@ -4944,6 +5165,11 @@ export function initAttendanceAdminModule(portalRef) {
   // Independent Settings Page elements
   ataEls.settingsBanner = $('ata-settings-banner');
   ataEls.settingsBannerText = $('ata-settings-banner-text');
+  ataEls.umView = $('tools-user-management-view');
+  ataEls.umBanner = $('ata-um-banner');
+  ataEls.umBannerText = $('ata-um-banner-text');
+  ataEls.umGate = $('ata-um-gate');
+  ataEls.umAuthContent = $('ata-um-authenticated-content');
   ataEls.userAccountBtn = $('ata-user-account-btn');
   ataEls.userAccountLabel = $('ata-user-account-label');
   ataEls.settingsMenuList = $('ata-settings-menu-list');
@@ -4951,18 +5177,24 @@ export function initAttendanceAdminModule(portalRef) {
   ataEls.menuBackBtn = $('ata-menu-back-btn');
   ataEls.menuActiveTitle = $('ata-menu-active-title');
   ataEls.tabReports = $('ata-tab-reports');
-  ataEls.tabUsers = $('ata-tab-users');
+  ataEls.tabUsers = null;
   ataEls.tabEmail = $('ata-tab-email');
-  ataEls.tabNotifications = $('ata-tab-notifications');
+  ataEls.tabNotifications = null;
   ataEls.panelReports = $('ata-panel-reports');
   ataEls.panelUsers = $('ata-panel-users');
   ataEls.panelEmail = $('ata-panel-email');
   ataEls.panelNotifications = $('ata-panel-notifications');
 
   // Admin Push Notification elements
+  ataEls.notifView = $('tools-push-notifications-view');
+  ataEls.notifBanner = $('ata-notif-banner');
+  ataEls.notifBannerText = $('ata-notif-banner-text');
+  ataEls.notifGate = $('ata-notif-gate');
+  ataEls.notifAuthContent = $('ata-notif-authenticated-content');
   ataEls.notifCountBadge = $('ata-notif-count-badge');
   ataEls.notifTplUpdateBtn = $('ata-notif-tpl-update-btn');
   ataEls.notifTplGeneralBtn = $('ata-notif-tpl-general-btn');
+  ataEls.notifTplDutyBtn = $('ata-notif-tpl-duty-btn');
   ataEls.notifForm = $('ata-notif-form');
   ataEls.notifTitle = $('ata-notif-title');
   ataEls.notifCategory = $('ata-notif-category');
@@ -4971,6 +5203,10 @@ export function initAttendanceAdminModule(portalRef) {
   ataEls.notifActionTarget = $('ata-notif-action-target');
   ataEls.notifMessage = $('ata-notif-message');
   ataEls.notifCharCount = $('ata-notif-char-count');
+  ataEls.notifPreviewTitle = $('ata-notif-preview-title');
+  ataEls.notifPreviewMsg = $('ata-notif-preview-msg');
+  ataEls.notifPreviewBadge = $('ata-notif-preview-badge');
+  ataEls.notifPreviewAction = $('ata-notif-preview-action');
   ataEls.notifSendBtn = $('ata-notif-send-btn');
   ataEls.notifSendLbl = $('ata-notif-send-lbl');
   ataEls.notifResetBtn = $('ata-notif-reset-btn');
@@ -5111,15 +5347,29 @@ export function initAttendanceAdminModule(portalRef) {
   if (ataEls.tabReports) {
     ataEls.tabReports.addEventListener('click', () => switchSettingsTab('reports'));
   }
-  if (ataEls.tabUsers) {
-    ataEls.tabUsers.addEventListener('click', () => switchSettingsTab('users'));
-  }
   if (ataEls.tabEmail) {
     ataEls.tabEmail.addEventListener('click', () => switchSettingsTab('email'));
   }
-  if (ataEls.tabNotifications) {
-    ataEls.tabNotifications.addEventListener('click', () => switchSettingsTab('notifications'));
-  }
+  window.addEventListener('g4s:open-user-management', () => {
+    ataState.confirmDeleteUserId = '';
+    resetUserManageForm();
+    hideAtaBanner();
+    renderAdminAuthGate();
+    if (isAttendanceAdminLoggedIn()) {
+      loadAndRenderUsersDirectory();
+    }
+  });
+  window.addEventListener('g4s:open-push-notifications', () => {
+    ataState.confirmDeleteNotifId = '';
+    hideAtaBanner();
+    renderAdminAuthGate();
+    syncNotifTargetVisibility();
+    updateNotifCharCount();
+    updateNotifLivePreview();
+    if (isAttendanceAdminLoggedIn()) {
+      loadAndRenderNotificationsHistory();
+    }
+  });
   if (ataEls.menuBackBtn) {
     ataEls.menuBackBtn.addEventListener('click', () => {
       switchSettingsTab(null);
@@ -5211,11 +5461,29 @@ export function initAttendanceAdminModule(portalRef) {
   if (ataEls.notifTplGeneralBtn) {
     ataEls.notifTplGeneralBtn.addEventListener('click', () => applyNotificationTemplate('general'));
   }
+  if (ataEls.notifTplDutyBtn) {
+    ataEls.notifTplDutyBtn.addEventListener('click', () => applyNotificationTemplate('duty'));
+  }
+  if (ataEls.notifTitle) {
+    ataEls.notifTitle.addEventListener('input', updateNotifLivePreview);
+  }
+  if (ataEls.notifCategory) {
+    ataEls.notifCategory.addEventListener('change', updateNotifLivePreview);
+  }
   if (ataEls.notifActionType) {
-    ataEls.notifActionType.addEventListener('change', syncNotifTargetVisibility);
+    ataEls.notifActionType.addEventListener('change', () => {
+      syncNotifTargetVisibility();
+      updateNotifLivePreview();
+    });
+  }
+  if (ataEls.notifActionTarget) {
+    ataEls.notifActionTarget.addEventListener('change', updateNotifLivePreview);
   }
   if (ataEls.notifMessage) {
-    ataEls.notifMessage.addEventListener('input', updateNotifCharCount);
+    ataEls.notifMessage.addEventListener('input', () => {
+      updateNotifCharCount();
+      updateNotifLivePreview();
+    });
   }
   if (ataEls.notifForm) {
     ataEls.notifForm.addEventListener('submit', handlePushNotificationSubmit);
@@ -5229,6 +5497,7 @@ export function initAttendanceAdminModule(portalRef) {
       if (ataEls.notifActionType) ataEls.notifActionType.value = 'apk_update';
       syncNotifTargetVisibility();
       updateNotifCharCount();
+      updateNotifLivePreview();
     });
   }
   if (ataEls.notifRefreshBtn) {
@@ -5604,12 +5873,12 @@ export function initAttendanceAdminModule(portalRef) {
   }
   if (ataEls.actionPrintBtn) {
     ataEls.actionPrintBtn.addEventListener('click', () => {
-      handlePrintAdminReport({ everyone: !ataState.filters.officer });
+      handlePrintAdminReport({ everyone: false });
     });
   }
   if (ataEls.actionMailBtn) {
     ataEls.actionMailBtn.addEventListener('click', () => {
-      handleMailReport({ everyone: !ataState.filters.officer });
+      handleMailReport({ everyone: false });
     });
   }
 

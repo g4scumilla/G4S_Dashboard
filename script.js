@@ -107,6 +107,12 @@ const els = {
   toolsAttendanceAdminLink: document.getElementById('tools-attendance-admin-link'),
   toolsAttendanceAdminView: document.getElementById('tools-attendance-admin-view'),
   toolsAttendanceAdminSettingsView: document.getElementById('tools-attendance-admin-settings-view'),
+  toolsUserManagementLink: document.getElementById('tools-user-management-link'),
+  toolsUserManagementView: document.getElementById('tools-user-management-view'),
+  toolsUserManagementBackBtn: document.getElementById('ata-um-back-btn'),
+  toolsPushNotificationsLink: document.getElementById('tools-push-notifications-link'),
+  toolsPushNotificationsView: document.getElementById('tools-push-notifications-view'),
+  toolsPushNotificationsBackBtn: document.getElementById('ata-notif-back-btn'),
   toolsTrainingLink: document.getElementById('tools-training-link'),
   toolsTrainingView: document.getElementById('tools-training-view'),
   toolsTrainingBackBtn: document.getElementById('tools-training-back-btn'),
@@ -1125,9 +1131,7 @@ function initToolsMenu() {
     { id: 'tools-page-back-btn', hash: '#tools' },
     { id: 'idcard-back-btn', hash: '#tools' },
     { id: 'pf-back-to-tools-btn', hash: '#tools' },
-    { id: 'att-header-menu-btn', hash: '#tools' },
-    { id: 'ata-header-settings-btn', hash: '#tools-attendance-admin-settings' },
-    { id: 'ata-header-masterlogs-btn', hash: '#tools-masterlogs' }
+    { id: 'att-header-menu-btn', hash: '#tools' }
   ];
   toolsBackLinkConfigs.forEach(({ id, hash }) => {
     const linkEl = document.getElementById(id);
@@ -1205,6 +1209,38 @@ function initToolsMenu() {
   const ataSettingsBackBtn = document.getElementById('ata-settings-back-btn');
   if (ataSettingsBackBtn) {
     ataSettingsBackBtn.addEventListener('click', (event) => {
+      event.preventDefault();
+      navigateToHash('#tools');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  if (els.toolsUserManagementLink) {
+    els.toolsUserManagementLink.addEventListener('click', (event) => {
+      event.preventDefault();
+      navigateToHash('#tools-user-management');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  if (els.toolsUserManagementBackBtn) {
+    els.toolsUserManagementBackBtn.addEventListener('click', (event) => {
+      event.preventDefault();
+      navigateToHash('#tools');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  if (els.toolsPushNotificationsLink) {
+    els.toolsPushNotificationsLink.addEventListener('click', (event) => {
+      event.preventDefault();
+      navigateToHash('#tools-push-notifications');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  if (els.toolsPushNotificationsBackBtn) {
+    els.toolsPushNotificationsBackBtn.addEventListener('click', (event) => {
       event.preventDefault();
       navigateToHash('#tools');
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -3448,6 +3484,10 @@ function canGoBackInPortal() {
     hash === '#tools-attendance-admin' ||
     hash === '#tools-attendance-settings' ||
     hash === '#tools-attendance-admin-settings' ||
+    hash === '#tools-user-management' ||
+    hash === '#tools-users' ||
+    hash === '#tools-push-notifications' ||
+    hash === '#tools-notifications' ||
     hash === '#tools-training' ||
     hash === '#tools-masterlogs' ||
     hash === '#tools-limitations' ||
@@ -3504,6 +3544,10 @@ function handleNavBack() {
     hash === '#tools-attendance-admin' ||
     hash === '#tools-attendance-settings' ||
     hash === '#tools-attendance-admin-settings' ||
+    hash === '#tools-user-management' ||
+    hash === '#tools-users' ||
+    hash === '#tools-push-notifications' ||
+    hash === '#tools-notifications' ||
     hash === '#tools-training' ||
     hash === '#tools-masterlogs' ||
     hash === '#tools-limitations' ||
@@ -3564,6 +3608,10 @@ function syncMobileBottomNav(hash) {
     normalized === '#tools-attendance-admin' ||
     normalized === '#tools-attendance-settings' ||
     normalized === '#tools-attendance-admin-settings' ||
+    normalized === '#tools-user-management' ||
+    normalized === '#tools-users' ||
+    normalized === '#tools-push-notifications' ||
+    normalized === '#tools-notifications' ||
     normalized === '#tools-training' ||
     normalized === '#tools-masterlogs' ||
     normalized === '#tools-limitations' ||
@@ -3724,6 +3772,12 @@ function syncAppAuthChrome(anyLoggedIn) {
   }
   if (els.toolsAttendanceSettingsLink) {
     els.toolsAttendanceSettingsLink.classList.toggle('hidden', officerOnly);
+  }
+  if (els.toolsUserManagementLink) {
+    els.toolsUserManagementLink.classList.toggle('hidden', officerOnly);
+  }
+  if (els.toolsPushNotificationsLink) {
+    els.toolsPushNotificationsLink.classList.toggle('hidden', officerOnly);
   }
   if (els.toolsAttendanceAdminLink) {
     els.toolsAttendanceAdminLink.classList.toggle('hidden', officerOnly);
@@ -4046,6 +4100,10 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
     (hash === '#tools-attendance-admin' ||
       hash === '#tools-attendance-admin-settings' ||
       hash === '#tools-attendance-settings' ||
+      hash === '#tools-user-management' ||
+      hash === '#tools-users' ||
+      hash === '#tools-push-notifications' ||
+      hash === '#tools-notifications' ||
       hash === '#tools-masterlogs' ||
       hash === '#tools-limitations')
   ) {
@@ -4061,6 +4119,10 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
   const isPfRoute = hash === '#tools-pf' || hash === '#pf';
   const isSettingsRoute =
     hash === '#tools-attendance-admin-settings' || hash === '#tools-attendance-settings';
+  const isUserMgmtRoute =
+    hash === '#tools-user-management' || hash === '#tools-users';
+  const isPushNotifRoute =
+    hash === '#tools-push-notifications' || hash === '#tools-notifications';
   const isToolsRoute =
     hash === '#tools' ||
     hash === '#tools-profile' ||
@@ -4069,6 +4131,8 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
     hash === '#tools-attendance' ||
     hash === '#tools-attendance-admin' ||
     isSettingsRoute ||
+    isUserMgmtRoute ||
+    isPushNotifRoute ||
     hash === '#tools-training' ||
     hash === '#tools-masterlogs' ||
     hash === '#tools-limitations' ||
@@ -4105,6 +4169,8 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
       hash === '#tools-attendance' ||
       hash === '#tools-attendance-admin' ||
       isSettingsRoute ||
+      isUserMgmtRoute ||
+      isPushNotifRoute ||
       hash === '#tools-training' ||
       hash === '#tools-masterlogs' ||
       hash === '#tools-id-card'
@@ -4121,6 +4187,8 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
   hideElement(els.toolsAttendanceView);
   hideElement(els.toolsAttendanceAdminView);
   hideElement(els.toolsAttendanceAdminSettingsView);
+  hideElement(els.toolsUserManagementView);
+  hideElement(els.toolsPushNotificationsView);
   hideElement(els.toolsTrainingView);
   hideElement(els.toolsMasterlogsView);
   hideElement(els.toolsLimitationsView);
@@ -4170,6 +4238,16 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
     refreshAttendanceAdminData();
     activeViewEl = els.toolsAttendanceAdminSettingsView;
     activeRouteKey = `att-settings:${adminOn ? 'in' : 'guest'}`;
+  } else if (isUserMgmtRoute) {
+    showElement(els.toolsUserManagementView);
+    window.dispatchEvent(new CustomEvent('g4s:open-user-management'));
+    activeViewEl = els.toolsUserManagementView;
+    activeRouteKey = `user-mgmt:${adminOn ? 'in' : 'guest'}`;
+  } else if (isPushNotifRoute) {
+    showElement(els.toolsPushNotificationsView);
+    window.dispatchEvent(new CustomEvent('g4s:open-push-notifications'));
+    activeViewEl = els.toolsPushNotificationsView;
+    activeRouteKey = `push-notif:${adminOn ? 'in' : 'guest'}`;
   } else if (hash === '#tools-training') {
     showElement(els.toolsTrainingView);
     activeViewEl = els.toolsTrainingView;

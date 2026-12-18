@@ -638,7 +638,7 @@
 
             <div class="tools-menu-grid">
               <!-- Admin Menu 1: Attendance Settings -->
-              <a href="#tools-attendance-admin-settings" id="tools-attendance-settings-link" class="tools-menu-card" data-search-keywords="attendance settings admin reports users email alerts হাজিরা সেটিংস অ্যাডমিন">
+              <a href="#tools-attendance-admin-settings" id="tools-attendance-settings-link" class="tools-menu-card" data-search-keywords="attendance settings admin reports email alerts হাজিরা সেটিংস অ্যাডমিন">
                 <div class="tools-card-icon-wrap tools-icon-att-settings" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <circle cx="12" cy="12" r="3"></circle>
@@ -649,7 +649,47 @@
                   <div class="tools-card-title-row">
                     <h3 class="tools-card-title" data-i18n="tools.attSettings.title">Attendance</h3>
                   </div>
-                  <p class="tools-card-sub" data-i18n="tools.attSettings.sub">Reports, users, email lists &amp; alerts.</p>
+                  <p class="tools-card-sub" data-i18n="tools.attSettings.sub">Reports &amp; email recipient lists.</p>
+                </div>
+                <span class="tools-chevron-tile" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg>
+                </span>
+              </a>
+
+              <!-- Admin Menu 2: User Management -->
+              <a href="#tools-user-management" id="tools-user-management-link" class="tools-menu-card" data-search-keywords="user management users add edit remove officer admin pin role clock number zone ইউজার ম্যানেজমেন্ট কর্মী অ্যাডমিন">
+                <div class="tools-card-icon-wrap tools-icon-users" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+                    <circle cx="9" cy="7" r="4"></circle>
+                    <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
+                    <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                  </svg>
+                </div>
+                <div class="tools-card-heading-group">
+                  <div class="tools-card-title-row">
+                    <h3 class="tools-card-title" data-i18n="tools.userMgmt.title">User Management</h3>
+                  </div>
+                  <p class="tools-card-sub" data-i18n="tools.userMgmt.sub">Add, edit &amp; remove officers and admins with PIN &amp; zone.</p>
+                </div>
+                <span class="tools-chevron-tile" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg>
+                </span>
+              </a>
+
+              <!-- Admin Menu 3: Push Notification -->
+              <a href="#tools-push-notifications" id="tools-push-notifications-link" class="tools-menu-card" data-search-keywords="push notification notifications alert apk update notice broadcast message পুশ নোটিফিকেশন বার্তা আপডেট">
+                <div class="tools-card-icon-wrap tools-icon-push-notif" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path>
+                    <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+                  </svg>
+                </div>
+                <div class="tools-card-heading-group">
+                  <div class="tools-card-title-row">
+                    <h3 class="tools-card-title" data-i18n="tools.pushNotif.title">Push Notification</h3>
+                  </div>
+                  <p class="tools-card-sub" data-i18n="tools.pushNotif.sub">Send app update alerts &amp; branch notices to users.</p>
                 </div>
                 <span class="tools-chevron-tile" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg>
@@ -1399,22 +1439,6 @@
                   <p class="ata-header-sub" data-i18n="ata.headerSub">Admin Summary &amp; Recent Logs</p>
                 </div>
               </div>
-              <div class="ata-header-actions">
-                <a href="#tools-masterlogs" id="ata-header-masterlogs-btn" class="btn btn-secondary btn-compact ata-touch-btn" aria-label="Masterlogs" title="Masterlogs">
-                  <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                    <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"></path>
-                    <rect x="9" y="3" width="6" height="4" rx="1"></rect>
-                  </svg>
-                  <span data-i18n="tools.masterlogs.title">Masterlogs</span>
-                </a>
-                <a href="#tools-attendance-admin-settings" id="ata-header-settings-btn" class="btn btn-mint-outline btn-compact ata-touch-btn" aria-label="Settings" title="Settings">
-                  <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                    <circle cx="12" cy="12" r="3"></circle>
-                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-                  </svg>
-                  <span data-i18n="ata.menu.reportMenu">Settings</span>
-                </a>
-              </div>
             </header>
 
             <!-- Status Banner -->
@@ -1684,7 +1708,7 @@
                 <div class="ata-header-copy">
                   <span class="menu-mod-eyebrow" data-i18n="menuHeader.eyebrow.adminSettings">Admin · Configuration</span>
                   <h2 class="ata-header-title" data-i18n="ata.settings.pageTitle">Attendance Settings</h2>
-                  <p class="ata-header-sub" data-i18n="ata.settings.pageSub">Cumilla Branch · Reports, Users, Set Email &amp; Notifications</p>
+                  <p class="ata-header-sub" data-i18n="ata.settings.pageSub">Cumilla Branch · Reports &amp; Set Email</p>
                 </div>
               </div>
               <div class="ata-header-actions">
@@ -1772,7 +1796,7 @@
             </section>
 
             <div id="ata-settings-authenticated-content" class="ata-auth-content-wrap">
-              <!-- Settings Menu List (Reports / Users / Set Email / Profile) -->
+              <!-- Settings Menu List (Reports / Set Email) -->
               <nav id="ata-settings-menu-list" class="ata-menu-list" aria-label="Attendance Admin Menus">
                 <button type="button" id="ata-tab-reports" class="ata-menu-row" aria-controls="ata-panel-reports">
                   <span class="ata-menu-row-left">
@@ -1787,19 +1811,6 @@
                   <svg class="ata-menu-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
                 </button>
 
-                <button type="button" id="ata-tab-users" class="ata-menu-row" aria-controls="ata-panel-users">
-                  <span class="ata-menu-row-left">
-                    <span class="ata-menu-icon-badge" aria-hidden="true">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-                    </span>
-                    <span class="ata-menu-copy">
-                      <span class="ata-menu-title">Users</span>
-                      <span class="ata-menu-sub">Add, edit &amp; remove Officers and Admins with Clock Number &amp; PIN</span>
-                    </span>
-                  </span>
-                  <svg class="ata-menu-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
-                </button>
-
                 <button type="button" id="ata-tab-email" class="ata-menu-row" aria-controls="ata-panel-email">
                   <span class="ata-menu-row-left">
                     <span class="ata-menu-icon-badge" aria-hidden="true">
@@ -1808,19 +1819,6 @@
                     <span class="ata-menu-copy">
                       <span class="ata-menu-title" data-i18n="ata.settings.tabEmail">Set Email</span>
                       <span class="ata-menu-sub">Save To, CC &amp; BCC recipient email lists</span>
-                    </span>
-                  </span>
-                  <svg class="ata-menu-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
-                </button>
-
-                <button type="button" id="ata-tab-notifications" class="ata-menu-row" aria-controls="ata-panel-notifications">
-                  <span class="ata-menu-row-left">
-                    <span class="ata-menu-icon-badge" aria-hidden="true">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-                    </span>
-                    <span class="ata-menu-copy">
-                      <span class="ata-menu-title">Push Notification</span>
-                      <span class="ata-menu-sub">Send Android app &amp; portal update notifications to users</span>
                     </span>
                   </span>
                   <svg class="ata-menu-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
@@ -2039,10 +2037,6 @@
                 </div>
 
                 <div class="ata-email-actions-foot">
-                  <button type="button" id="ata-email-clear-btn" class="btn btn-secondary btn-compact ata-touch-btn">
-                    <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
-                    <span data-i18n="ata.email.clearBtn">Clear All</span>
-                  </button>
                   <button type="button" id="ata-email-save-btn" class="btn btn-primary btn-compact ata-touch-btn">
                     <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
                     <span data-i18n="ata.email.saveBtn">Save Email Settings</span>
@@ -2051,245 +2045,353 @@
               </div>
             </section>
 
-            <!-- Tab 3: Admin User Management (Add / Edit / Remove Users) -->
-            <section id="ata-panel-users" class="ata-settings-panel hidden" role="tabpanel" aria-labelledby="ata-tab-users">
-              <div class="ata-card ata-settings-card">
-                <div class="ata-card-head ata-settings-card-head">
-                  <div class="ata-section-title-row">
-                    <span class="ata-title-icon" aria-hidden="true">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-                    </span>
-                    <div class="ata-card-head-copy">
-                      <div class="ata-um-title-line">
-                        <h3 class="ata-card-title">Manage Users (Officers &amp; Admins)</h3>
-                        <span id="ata-um-count-badge" class="ata-um-count-badge" aria-live="polite">0</span>
-                      </div>
-                      <p class="ata-card-meta">Add, edit, or remove users. Officers log into Attendance using their Clock Number and numeric PIN.</p>
-                    </div>
-                  </div>
-                  <div class="ata-toolbar-actions">
-                    <button type="button" id="ata-um-open-add-btn" class="btn btn-primary btn-compact ata-touch-btn">
-                      <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="17" y1="11" x2="23" y2="11"/></svg>
-                      <span>Add New User</span>
-                    </button>
-                  </div>
+            <!-- User Management moved to standalone #tools-user-management-view under Admin Controls -->
+
+            <!-- Push Notification moved to standalone #tools-push-notifications-view under Admin Controls -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Standalone User Management Subview (Moved under Admin Controls) -->
+        <div id="tools-user-management-view" class="tools-subview hidden ata-nonprint" aria-label="User Management">
+          <div class="ata-shell">
+            <header class="ata-header menu-mod-header">
+              <div class="ata-header-left">
+                <a href="#tools" id="ata-um-back-btn" class="ata-back-btn" data-i18n-aria-label="tools.backToMenuAria" aria-label="Back to Menu">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+                </a>
+                <div class="menu-mod-icon tools-icon-users" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+                    <circle cx="9" cy="7" r="4"></circle>
+                    <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
+                    <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                  </svg>
                 </div>
-
-                <form id="ata-user-manage-form" class="ata-um-form hidden" novalidate>
-                  <div class="ata-um-form-head">
-                    <div class="ata-um-form-title-wrap">
-                      <span class="ata-um-form-badge" aria-hidden="true">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="17" y1="11" x2="23" y2="11"/></svg>
-                      </span>
-                      <div>
-                        <h4 id="ata-um-form-title" class="ata-um-form-title">Add New User</h4>
-                        <p id="ata-um-form-sub" class="ata-um-form-sub">Enter details below to create an Officer or Admin account.</p>
-                      </div>
-                    </div>
-                    <button type="button" id="ata-um-close-x-btn" class="ata-modal-close-x ata-um-close-x" aria-label="Close user form">×</button>
-                  </div>
-                  <input type="hidden" id="ata-um-edit-id" value="" />
-                  <div class="ata-um-grid">
-                    <label class="ata-field">
-                      <span class="ata-field-lbl">
-                        <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M6 16c0-1.5 1.5-2.5 3-2.5s3 1 3 2.5"/><line x1="15" y1="9" x2="18" y2="9"/><line x1="15" y1="13" x2="18" y2="13"/></svg>
-                        <span id="ata-um-code-label">Clock Number (CL#)</span>
-                      </span>
-                      <input id="ata-um-code" type="text" inputmode="numeric" class="ata-input" placeholder="e.g. 98450" required />
-                    </label>
-                    <label class="ata-field">
-                      <span class="ata-field-lbl">
-                        <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-                        <span>Full Name</span>
-                      </span>
-                      <input id="ata-um-name" type="text" class="ata-input" placeholder="e.g. MD. KARIM" required />
-                    </label>
-                    <label class="ata-field">
-                      <span class="ata-field-lbl">
-                        <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-                        <span>Role</span>
-                      </span>
-                      <select id="ata-um-role" class="ata-select">
-                        <option value="officer">Patrol Officer (User)</option>
-                        <option value="admin">Attendance Admin</option>
-                      </select>
-                    </label>
-                    <label class="ata-field">
-                      <span class="ata-field-lbl">
-                        <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-                        <span>PIN / Password <small id="ata-um-pin-hint">(4+ digits)</small></span>
-                      </span>
-                      <input id="ata-um-pin" type="password" inputmode="numeric" class="ata-input" placeholder="Enter PIN" />
-                    </label>
-                    <label class="ata-field">
-                      <span class="ata-field-lbl">
-                        <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2l2.4 7.4H22l-6 4.4 2.3 7.2-6.3-4.6L5.7 21 8 13.8 2 9.4h7.6z"/></svg>
-                        <span>Designation / Rank</span>
-                      </span>
-                      <input id="ata-um-rank" type="text" class="ata-input" placeholder="e.g. Patrol Officer" value="Patrol Officer" />
-                    </label>
-                    <label id="ata-um-zone-field" class="ata-field">
-                      <span class="ata-field-lbl">
-                        <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
-                        <span>Zone</span>
-                      </span>
-                      <select id="ata-um-post" class="ata-select">
-                        <option value="Lima -3">Lima -3</option>
-                        <option value="Lima -4">Lima -4</option>
-                        <option value="Lima -5">Lima -5</option>
-                        <option value="Lima -6">Lima -6</option>
-                      </select>
-                    </label>
-                    <label id="ata-um-email-field" class="ata-field hidden">
-                      <span class="ata-field-lbl">
-                        <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
-                        <span>Email</span>
-                      </span>
-                      <input id="ata-um-email" type="email" inputmode="email" class="ata-input" maxlength="150" placeholder="admin@example.com" />
-                    </label>
-                    <label class="ata-field">
-                      <span class="ata-field-lbl">
-                        <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-4h6v4"/></svg>
-                        <span>Branch / Unit</span>
-                      </span>
-                      <input id="ata-um-unit" type="text" class="ata-input" placeholder="Cumilla Branch" value="Cumilla Branch" />
-                    </label>
-                    <label class="ata-field">
-                      <span class="ata-field-lbl">
-                        <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
-                        <span>Phone Number</span>
-                      </span>
-                      <input id="ata-um-phone" type="tel" inputmode="tel" class="ata-input" maxlength="50" placeholder="01XXXXXXXXX" />
-                    </label>
-                  </div>
-                  <div class="ata-um-form-actions">
-                    <button type="submit" id="ata-um-submit-btn" class="btn btn-primary btn-compact ata-touch-btn">
-                      <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                      <span id="ata-um-submit-lbl">Add User</span>
-                    </button>
-                    <button type="button" id="ata-um-cancel-btn" class="btn btn-secondary btn-compact ata-touch-btn">
-                      <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                      <span>Cancel</span>
-                    </button>
-                  </div>
-                </form>
-
-                <div class="ata-um-list-head ata-um-list-head-end">
-                  <button type="button" id="ata-um-refresh-btn" class="btn btn-secondary btn-compact ata-touch-btn">
-                    <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
-                    <span>Refresh</span>
-                  </button>
+                <div class="ata-header-copy">
+                  <span class="menu-mod-eyebrow" data-i18n="menuHeader.eyebrow.userMgmt">Admin · Accounts</span>
+                  <h2 class="ata-header-title" data-i18n="tools.userMgmt.title">User Management</h2>
+                  <p class="ata-header-sub" data-i18n="tools.userMgmt.pageSub">Cumilla Branch · Officers, Admins, Roles, PIN &amp; Zone</p>
                 </div>
+              </div>
+            </header>
 
-                <div id="ata-um-list" class="ata-um-list" aria-live="polite"></div>
+            <div id="ata-um-banner" class="ata-banner hidden" role="status" aria-live="polite">
+              <span id="ata-um-banner-text"></span>
+            </div>
+
+            <section id="ata-um-gate" class="ata-card ata-settings-card ata-nonprint hidden" aria-label="Admin Login Required">
+              <div class="ata-gate-inner">
+                <div class="ata-gate-copy">
+                  <h3 class="ata-card-title">Admin Login Required</h3>
+                  <p class="ata-card-meta">Sign in with your Admin credentials from Attendance Settings to manage officers and admins.</p>
+                </div>
+                <div class="att-gate-mode-switch">
+                  <a href="#tools-attendance-admin-settings" class="btn btn-primary btn-compact ata-touch-btn">
+                    <span>Open Admin Sign In</span>
+                  </a>
+                </div>
               </div>
             </section>
 
-            <!-- Tab 4: Push Notification to Android App & Portal Users -->
-            <section id="ata-panel-notifications" class="ata-settings-panel hidden" role="tabpanel" aria-labelledby="ata-tab-notifications">
-              <div class="ata-card ata-settings-card">
-                <div class="ata-card-head ata-settings-card-head">
-                  <div class="ata-section-title-row">
-                    <span class="ata-title-icon" aria-hidden="true">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-                    </span>
-                    <div class="ata-card-head-copy">
-                      <div class="ata-um-title-line">
-                        <h3 class="ata-card-title">Push Android App Notification</h3>
-                        <span id="ata-notif-count-badge" class="ata-um-count-badge" aria-live="polite">0</span>
+            <div id="ata-um-authenticated-content" class="ata-auth-content-wrap">
+              <section id="ata-panel-users" class="ata-settings-panel" aria-label="Manage Users">
+                <div class="ata-card ata-settings-card">
+                  <div class="ata-card-head ata-settings-card-head">
+                    <div class="ata-section-title-row">
+                      <span class="ata-title-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                      </span>
+                      <div class="ata-card-head-copy">
+                        <div class="ata-um-title-line">
+                          <h3 class="ata-card-title">Manage Users (Officers &amp; Admins)</h3>
+                          <span id="ata-um-count-badge" class="ata-um-count-badge" aria-live="polite">0</span>
+                        </div>
+                        <p class="ata-card-meta">Add, edit, or remove users. Officers log into Attendance using their Clock Number and numeric PIN.</p>
                       </div>
-                      <p class="ata-card-meta">Publish custom app update notices or branch alerts to all logged-in Android app and web users.</p>
+                    </div>
+                    <div class="ata-toolbar-actions">
+                      <button type="button" id="ata-um-open-add-btn" class="btn btn-primary btn-compact ata-touch-btn">
+                        <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="17" y1="11" x2="23" y2="11"/></svg>
+                        <span>Add New User</span>
+                      </button>
                     </div>
                   </div>
-                </div>
 
-                <div class="ata-notif-templates">
-                  <span class="ata-notif-tpl-lbl">Quick Templates:</span>
-                  <button type="button" id="ata-notif-tpl-update-btn" class="btn btn-secondary btn-compact ata-touch-btn">
-                    <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                    <span>New APK Update</span>
-                  </button>
-                  <button type="button" id="ata-notif-tpl-general-btn" class="btn btn-secondary btn-compact ata-touch-btn">
-                    <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-                    <span>Branch Notice</span>
-                  </button>
-                </div>
+                  <form id="ata-user-manage-form" class="ata-um-form hidden" novalidate>
+                    <div class="ata-um-form-head">
+                      <div class="ata-um-form-title-wrap">
+                        <span class="ata-um-form-badge" aria-hidden="true">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="17" y1="11" x2="23" y2="11"/></svg>
+                        </span>
+                        <div>
+                          <h4 id="ata-um-form-title" class="ata-um-form-title">Add New User</h4>
+                          <p id="ata-um-form-sub" class="ata-um-form-sub">Enter details below to create an Officer or Admin account.</p>
+                        </div>
+                      </div>
+                      <button type="button" id="ata-um-close-x-btn" class="ata-modal-close-x ata-um-close-x" aria-label="Close user form">×</button>
+                    </div>
+                    <input type="hidden" id="ata-um-edit-id" value="" />
+                    <div class="ata-um-grid">
+                      <label class="ata-field">
+                        <span class="ata-field-lbl">
+                          <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M6 16c0-1.5 1.5-2.5 3-2.5s3 1 3 2.5"/><line x1="15" y1="9" x2="18" y2="9"/><line x1="15" y1="13" x2="18" y2="13"/></svg>
+                          <span id="ata-um-code-label">Clock Number (CL#)</span>
+                        </span>
+                        <input id="ata-um-code" type="text" inputmode="numeric" class="ata-input" placeholder="e.g. 98450" required />
+                      </label>
+                      <label class="ata-field">
+                        <span class="ata-field-lbl">
+                          <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                          <span>Full Name</span>
+                        </span>
+                        <input id="ata-um-name" type="text" class="ata-input" placeholder="e.g. MD. KARIM" required />
+                      </label>
+                      <label class="ata-field">
+                        <span class="ata-field-lbl">
+                          <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                          <span>Role</span>
+                        </span>
+                        <select id="ata-um-role" class="ata-select">
+                          <option value="officer">Patrol Officer (User)</option>
+                          <option value="admin">Attendance Admin</option>
+                        </select>
+                      </label>
+                      <label class="ata-field">
+                        <span class="ata-field-lbl">
+                          <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                          <span>PIN / Password <small id="ata-um-pin-hint">(4+ digits)</small></span>
+                        </span>
+                        <input id="ata-um-pin" type="password" inputmode="numeric" class="ata-input" placeholder="Enter PIN" />
+                      </label>
+                      <label class="ata-field">
+                        <span class="ata-field-lbl">
+                          <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2l2.4 7.4H22l-6 4.4 2.3 7.2-6.3-4.6L5.7 21 8 13.8 2 9.4h7.6z"/></svg>
+                          <span>Designation / Rank</span>
+                        </span>
+                        <input id="ata-um-rank" type="text" class="ata-input" placeholder="e.g. Patrol Officer" value="Patrol Officer" />
+                      </label>
+                      <label id="ata-um-zone-field" class="ata-field">
+                        <span class="ata-field-lbl">
+                          <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                          <span>Zone</span>
+                        </span>
+                        <select id="ata-um-post" class="ata-select">
+                          <option value="Lima -3">Lima -3</option>
+                          <option value="Lima -4">Lima -4</option>
+                          <option value="Lima -5">Lima -5</option>
+                          <option value="Lima -6">Lima -6</option>
+                        </select>
+                      </label>
+                      <label id="ata-um-email-field" class="ata-field hidden">
+                        <span class="ata-field-lbl">
+                          <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+                          <span>Email</span>
+                        </span>
+                        <input id="ata-um-email" type="email" inputmode="email" class="ata-input" maxlength="150" placeholder="admin@example.com" />
+                      </label>
+                      <label class="ata-field">
+                        <span class="ata-field-lbl">
+                          <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-4h6v4"/></svg>
+                          <span>Branch / Unit</span>
+                        </span>
+                        <input id="ata-um-unit" type="text" class="ata-input" placeholder="Cumilla Branch" value="Cumilla Branch" />
+                      </label>
+                      <label class="ata-field">
+                        <span class="ata-field-lbl">
+                          <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+                          <span>Phone Number</span>
+                        </span>
+                        <input id="ata-um-phone" type="tel" inputmode="tel" class="ata-input" maxlength="50" placeholder="01XXXXXXXXX" />
+                      </label>
+                    </div>
+                    <div class="ata-um-form-actions">
+                      <button type="submit" id="ata-um-submit-btn" class="btn btn-primary btn-compact ata-touch-btn">
+                        <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                        <span id="ata-um-submit-lbl">Add User</span>
+                      </button>
+                      <button type="button" id="ata-um-cancel-btn" class="btn btn-secondary btn-compact ata-touch-btn">
+                        <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                        <span>Cancel</span>
+                      </button>
+                    </div>
+                  </form>
 
-                <form id="ata-notif-form" class="ata-um-form ata-notif-form" novalidate>
-                  <div class="ata-um-grid">
-                    <label class="ata-field ata-notif-field-full">
-                      <span class="ata-field-lbl">
-                        <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
-                        <span>Notification Title</span>
-                      </span>
-                      <input id="ata-notif-title" type="text" maxlength="120" class="ata-input" placeholder="e.g. New App Update v1.0.7 Ready" required />
-                    </label>
-                    <label class="ata-field">
-                      <span class="ata-field-lbl">
-                        <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
-                        <span>Notification Type</span>
-                      </span>
-                      <select id="ata-notif-category" class="ata-select">
-                        <option value="apk_update">App Update (APK)</option>
-                        <option value="important">Important Alert</option>
-                        <option value="general">General Notice</option>
-                      </select>
-                    </label>
-                    <label class="ata-field">
-                      <span class="ata-field-lbl">
-                        <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>
-                        <span>Tap Action (When User Taps Notification)</span>
-                      </span>
-                      <select id="ata-notif-action-type" class="ata-select">
-                        <option value="apk_update">Download &amp; Install Latest APK Update</option>
-                        <option value="route">Open Specific App Section</option>
-                        <option value="none">Open App Only (No Extra Action)</option>
-                      </select>
-                    </label>
-                    <label id="ata-notif-target-wrap" class="ata-field ata-notif-field-full hidden">
-                      <span class="ata-field-lbl">
-                        <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/></svg>
-                        <span>Target Section</span>
-                      </span>
-                      <select id="ata-notif-action-target" class="ata-select">
-                        <option value="#tools-attendance">Officer Attendance</option>
-                        <option value="#tools-pf">Provident Fund (PF) Portal</option>
-                        <option value="#tools-id-card">ID Card Form</option>
-                        <option value="#tools-training">Training &amp; Updates</option>
-                        <option value="#tools-download">App Download / Update Page</option>
-                        <option value="#tools-masterlogs">Masterlogs</option>
-                      </select>
-                    </label>
-                    <label class="ata-field ata-notif-field-full">
-                      <span class="ata-field-lbl">
-                        <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-                        <span>Message <small id="ata-notif-char-count">(0 / 600)</small></span>
-                      </span>
-                      <textarea id="ata-notif-message" rows="3" maxlength="600" class="ata-input ata-notif-textarea" placeholder="Write the notification message for users..." required></textarea>
-                    </label>
-                  </div>
-                  <div class="ata-um-form-actions">
-                    <button type="submit" id="ata-notif-send-btn" class="btn btn-primary btn-compact ata-touch-btn">
-                      <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
-                      <span id="ata-notif-send-lbl">Push Notification Now</span>
+                  <div class="ata-um-list-head ata-um-list-head-end">
+                    <button type="button" id="ata-um-refresh-btn" class="btn btn-secondary btn-compact ata-touch-btn">
+                      <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+                      <span>Refresh</span>
                     </button>
-                    <button type="button" id="ata-notif-reset-btn" class="btn btn-secondary btn-compact ata-touch-btn">
-                      <span>Clear</span>
-                    </button>
                   </div>
-                </form>
 
-                <div class="ata-notif-history-head">
-                  <h4 class="ata-notif-history-title">Recent Sent Notifications</h4>
-                  <button type="button" id="ata-notif-refresh-btn" class="btn btn-secondary btn-compact ata-touch-btn">
-                    <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
-                    <span>Refresh</span>
-                  </button>
+                  <div id="ata-um-list" class="ata-um-list" aria-live="polite"></div>
                 </div>
+              </section>
+            </div>
+          </div>
+        </div>
 
-                <div id="ata-notif-list" class="ata-um-list" aria-live="polite"></div>
+        <!-- Standalone Push Notification Subview (Improved & Moved under Admin Controls) -->
+        <div id="tools-push-notifications-view" class="tools-subview hidden ata-nonprint" aria-label="Push Notification">
+          <div class="ata-shell">
+            <header class="ata-header menu-mod-header">
+              <div class="ata-header-left">
+                <a href="#tools" id="ata-notif-back-btn" class="ata-back-btn" data-i18n-aria-label="tools.backToMenuAria" aria-label="Back to Menu">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+                </a>
+                <div class="menu-mod-icon tools-icon-push-notif" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path>
+                    <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+                  </svg>
+                </div>
+                <div class="ata-header-copy">
+                  <span class="menu-mod-eyebrow" data-i18n="menuHeader.eyebrow.pushNotif">Admin · Broadcast</span>
+                  <h2 class="ata-header-title" data-i18n="tools.pushNotif.title">Push Notification</h2>
+                  <p class="ata-header-sub" data-i18n="tools.pushNotif.pageSub">Cumilla Branch · App Updates &amp; Branch Alerts</p>
+                </div>
+              </div>
+            </header>
+
+            <div id="ata-notif-banner" class="ata-banner hidden" role="status" aria-live="polite">
+              <span id="ata-notif-banner-text"></span>
+            </div>
+
+            <section id="ata-notif-gate" class="ata-card ata-settings-card ata-nonprint hidden" aria-label="Admin Login Required">
+              <div class="ata-gate-inner">
+                <div class="ata-gate-copy">
+                  <h3 class="ata-card-title">Admin Login Required</h3>
+                  <p class="ata-card-meta">Sign in with your Admin credentials from Attendance Settings to publish push notifications.</p>
+                </div>
+                <div class="att-gate-mode-switch">
+                  <a href="#tools-attendance-admin-settings" class="btn btn-primary btn-compact ata-touch-btn">
+                    <span>Open Admin Sign In</span>
+                  </a>
+                </div>
               </div>
             </section>
+
+            <div id="ata-notif-authenticated-content" class="ata-auth-content-wrap ata-notif-stack">
+              <section id="ata-panel-notifications" class="ata-settings-panel" aria-label="Compose Push Notification">
+                <div class="ata-card ata-settings-card ata-notif-compose-card">
+                  <div class="ata-notif-templates" role="group" aria-label="Quick notification templates">
+                    <span class="ata-notif-tpl-lbl">Presets:</span>
+                    <button type="button" id="ata-notif-tpl-update-btn" class="ata-notif-tpl-pill is-update">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                      <span>APK Update</span>
+                    </button>
+                    <button type="button" id="ata-notif-tpl-general-btn" class="ata-notif-tpl-pill is-notice">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+                      <span>Branch Notice</span>
+                    </button>
+                    <button type="button" id="ata-notif-tpl-duty-btn" class="ata-notif-tpl-pill is-duty">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                      <span>Duty Reminder</span>
+                    </button>
+                  </div>
+
+                  <form id="ata-notif-form" class="ata-notif-form" novalidate>
+                    <div class="ata-um-grid">
+                      <label class="ata-field ata-notif-field-full">
+                        <span class="ata-field-lbl">
+                          <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                          <span>Title</span>
+                        </span>
+                        <input id="ata-notif-title" type="text" maxlength="120" class="ata-input" placeholder="e.g. New App Update v1.0.7 Ready" required />
+                      </label>
+                      <label class="ata-field">
+                        <span class="ata-field-lbl">
+                          <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
+                          <span>Type</span>
+                        </span>
+                        <select id="ata-notif-category" class="ata-select">
+                          <option value="apk_update">App Update (APK)</option>
+                          <option value="important">Important Alert</option>
+                          <option value="general">General Notice</option>
+                        </select>
+                      </label>
+                      <label class="ata-field">
+                        <span class="ata-field-lbl">
+                          <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>
+                          <span>Tap Action</span>
+                        </span>
+                        <select id="ata-notif-action-type" class="ata-select">
+                          <option value="apk_update">Download Latest APK</option>
+                          <option value="route">Open App Section</option>
+                          <option value="none">Open App Only</option>
+                        </select>
+                      </label>
+                      <label id="ata-notif-target-wrap" class="ata-field ata-notif-field-full hidden">
+                        <span class="ata-field-lbl">
+                          <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/></svg>
+                          <span>Target Section</span>
+                        </span>
+                        <select id="ata-notif-action-target" class="ata-select">
+                          <option value="#tools-attendance">Officer Attendance</option>
+                          <option value="#tools-pf">Provident Fund (PF) Portal</option>
+                          <option value="#tools-id-card">ID Card Form</option>
+                          <option value="#tools-training">Training &amp; Updates</option>
+                          <option value="#tools-download">App Download / Update Page</option>
+                          <option value="#tools-masterlogs">Masterlogs</option>
+                        </select>
+                      </label>
+                      <label class="ata-field ata-notif-field-full">
+                        <span class="ata-field-lbl ata-notif-msg-lbl">
+                          <span class="ata-notif-msg-lbl-left">
+                            <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                            <span>Message</span>
+                          </span>
+                          <small id="ata-notif-char-count" class="ata-notif-char-count">(0 / 600)</small>
+                        </span>
+                        <textarea id="ata-notif-message" rows="3" maxlength="600" class="ata-input ata-notif-textarea" placeholder="Write the notification message for users..." required></textarea>
+                      </label>
+                    </div>
+
+                    <!-- Live Notification Preview -->
+                    <div id="ata-notif-live-preview" class="ata-notif-preview" aria-label="Live notification preview">
+                      <span class="ata-notif-preview-kicker">Preview</span>
+                      <div class="ata-notif-preview-card">
+                        <span class="ata-notif-preview-icon" aria-hidden="true">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+                        </span>
+                        <div class="ata-notif-preview-body">
+                          <div class="ata-notif-preview-top">
+                            <strong id="ata-notif-preview-title" class="ata-notif-preview-title">Notification Title</strong>
+                            <span id="ata-notif-preview-badge" class="ata-notif-cat-badge is-apk_update">APK Update</span>
+                          </div>
+                          <p id="ata-notif-preview-msg" class="ata-notif-preview-msg">Your message will appear here for logged-in Android and web users.</p>
+                          <span id="ata-notif-preview-action" class="ata-notif-preview-action">Tap Action: Download Latest APK</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="ata-notif-actions-foot">
+                      <button type="button" id="ata-notif-reset-btn" class="btn btn-secondary btn-compact ata-touch-btn">
+                        <span>Clear</span>
+                      </button>
+                      <button type="submit" id="ata-notif-send-btn" class="btn btn-primary btn-compact ata-touch-btn">
+                        <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+                        <span id="ata-notif-send-lbl">Push Notification Now</span>
+                      </button>
+                    </div>
+                  </form>
+                </div>
+
+                <div class="ata-card ata-settings-card ata-notif-history-card">
+                  <div class="ata-notif-history-head">
+                    <div class="ata-um-title-line">
+                      <h3 class="ata-card-title">Sent History</h3>
+                      <span id="ata-notif-count-badge" class="ata-um-count-badge" aria-live="polite">0</span>
+                    </div>
+                    <button type="button" id="ata-notif-refresh-btn" class="btn btn-secondary btn-compact ata-touch-btn">
+                      <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+                      <span>Refresh</span>
+                    </button>
+                  </div>
+
+                  <div id="ata-notif-list" class="ata-um-list ata-notif-list" aria-live="polite"></div>
+                </div>
+              </section>
             </div>
           </div>
         </div>

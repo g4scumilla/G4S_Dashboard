@@ -1296,6 +1296,18 @@ html.dark #tools-menu-view .tools-prefs-merged-bar .tools-choice-btn.is-active {
   color: #4338ca;
 }
 
+.tools-icon-users {
+  background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);
+  border-color: #6ee7b7;
+  color: #047857;
+}
+
+.tools-icon-push-notif {
+  background: linear-gradient(135deg, #f5f3ff 0%, #ede9fe 100%);
+  border-color: #c4b5fd;
+  color: #6d28d9;
+}
+
 .tools-icon-theme {
   background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
   border-color: #fcd34d;
@@ -3106,6 +3118,8 @@ html.dark .btn-scan-cam.has-queued-photo {
   body.print-masterlogs-report #tools-attendance-admin-settings-view,
   body.print-masterlogs-report #tools-training-view,
   .mlog-nonprint,
+  #tools-user-management-view,
+  #tools-push-notifications-view,
   #tools-profile-view,
   #tools-faq-view,
   #tools-privacy-view,
@@ -5259,6 +5273,18 @@ html.dark .tools-icon-att-settings {
   background: rgba(99, 102, 241, 0.18);
   border-color: rgba(165, 180, 252, 0.42);
   color: #a5b4fc;
+}
+
+html.dark .tools-icon-users {
+  background: rgba(16, 185, 129, 0.18);
+  border-color: rgba(52, 211, 153, 0.42);
+  color: #6ee7b7;
+}
+
+html.dark .tools-icon-push-notif {
+  background: rgba(139, 92, 246, 0.2);
+  border-color: rgba(167, 139, 250, 0.44);
+  color: #c4b5fd;
 }
 
 html.dark .tools-icon-theme {
@@ -18120,7 +18146,728 @@ html.dark #tools-attendance-admin-settings-view .ata-um-row {
     border-radius: 11px;
   }
 }
+/* Standalone User Management View (Clean Hairline Parity with Attendance Settings) */
+#tools-user-management-view .ata-settings-panel:not(.hidden) {
+  animation: ataPanelReveal 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+}
 
+#tools-user-management-view .ata-settings-card {
+  padding: 11px 12px;
+  border: 1px solid var(--border-hairline, rgba(148, 163, 184, 0.3));
+  border-radius: 12px;
+  background: var(--bg-surface);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
 
+html.dark #tools-user-management-view .ata-settings-card {
+  border-color: rgba(148, 163, 184, 0.2);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+}
+
+#tools-user-management-view .ata-settings-card-head {
+  padding-bottom: 8px;
+  margin-bottom: 9px;
+  border-bottom: 1px solid var(--border-hairline, rgba(148, 163, 184, 0.22));
+}
+
+#tools-user-management-view .ata-title-icon {
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  border-radius: 8px;
+  border: 1px solid rgba(5, 150, 105, 0.28);
+  background: rgba(16, 185, 129, 0.1);
+  color: #047857;
+}
+
+html.dark #tools-user-management-view .ata-title-icon {
+  border-color: rgba(52, 211, 153, 0.34);
+  background: rgba(16, 185, 129, 0.16);
+  color: #6ee7b7;
+}
+
+#tools-user-management-view .ata-title-icon svg {
+  width: 14px;
+  height: 14px;
+}
+
+#tools-user-management-view .ata-card-title {
+  font-size: 0.84rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+#tools-user-management-view .ata-card-meta {
+  font-size: 0.68rem;
+  line-height: 1.25;
+}
+
+#tools-user-management-view .ata-field-lbl {
+  font-size: 0.7rem;
+  font-weight: 600;
+  gap: 4px;
+}
+
+#tools-user-management-view .ata-input,
+#tools-user-management-view .ata-select {
+  border: 1px solid var(--border-hairline, rgba(148, 163, 184, 0.36));
+  border-radius: 8px;
+  min-height: 36px;
+  font-size: 0.76rem;
+  background: var(--bg-surface);
+  box-shadow: none;
+}
+
+html.dark #tools-user-management-view .ata-input,
+html.dark #tools-user-management-view .ata-select {
+  border-color: rgba(148, 163, 184, 0.22);
+  background: rgba(15, 23, 42, 0.4);
+}
+
+#tools-user-management-view .ata-input:focus,
+#tools-user-management-view .ata-select:focus {
+  border-color: var(--accent-emerald, #059669);
+  box-shadow: 0 0 0 2.5px rgba(16, 185, 129, 0.14);
+}
+
+#tools-user-management-view .ata-um-form {
+  border: 1px solid var(--border-hairline, rgba(148, 163, 184, 0.26));
+  border-radius: 9px;
+  padding: 9px;
+  background: var(--bg-page);
+}
+
+html.dark #tools-user-management-view .ata-um-form {
+  border-color: rgba(148, 163, 184, 0.18);
+  background: rgba(15, 23, 42, 0.34);
+}
+
+#tools-user-management-view .ata-um-item,
+#tools-user-management-view .ata-um-row {
+  border: 1px solid var(--border-hairline, rgba(148, 163, 184, 0.26));
+  border-radius: 8px;
+  box-shadow: none;
+}
+
+html.dark #tools-user-management-view .ata-um-item,
+html.dark #tools-user-management-view .ata-um-row {
+  border-color: rgba(148, 163, 184, 0.18);
+}
+
+.container:has(#tools-user-management-view:not(.hidden)) {
+  max-width: min(100%, 920px);
+}
+
+.tools-page:has(#tools-user-management-view:not(.hidden)) {
+  padding-top: 0;
+}
+
+@media (max-width: 640px) {
+  #tools-user-management-view .ata-settings-card {
+    padding: 10px;
+    border-radius: 11px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #tools-user-management-view .ata-settings-panel:not(.hidden) {
+    animation: none;
+  }
+}
+
+/* ============================================================================
+   Set Email — Compact & User-Convenient Layout (Light & Dark)
+   ============================================================================ */
+#tools-attendance-admin-settings-view #ata-panel-email #ata-email-config-card {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px 11px;
+}
+
+#tools-attendance-admin-settings-view #ata-panel-email .ata-settings-card-head {
+  padding-bottom: 6px;
+  margin-bottom: 0;
+}
+
+#tools-attendance-admin-settings-view #ata-panel-email .ata-card-title {
+  font-size: 0.82rem;
+}
+
+#tools-attendance-admin-settings-view #ata-panel-email .ata-card-meta {
+  font-size: 0.65rem;
+  line-height: 1.25;
+  margin-top: 1px;
+}
+
+#tools-attendance-admin-settings-view #ata-panel-email .ata-email-user-note {
+  margin: 2px 0 0;
+  font-size: 0.66rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+#tools-attendance-admin-settings-view #ata-panel-email .ata-email-status-badge {
+  height: 18px;
+  padding: 0 7px;
+  font-size: 0.62rem;
+  letter-spacing: 0.01em;
+}
+
+#tools-attendance-admin-settings-view #ata-panel-email .ata-email-group {
+  gap: 5px;
+  padding: 7px 8px;
+  border-radius: 9px;
+  border: 1px solid var(--border-hairline, rgba(148, 163, 184, 0.28));
+  border-left-width: 3px;
+  background: var(--bg-page);
+}
+
+#tools-attendance-admin-settings-view #ata-panel-email .ata-email-group:nth-of-type(2) {
+  border-left-color: #2563eb;
+}
+
+#tools-attendance-admin-settings-view #ata-panel-email .ata-email-group:nth-of-type(3) {
+  border-left-color: #059669;
+}
+
+#tools-attendance-admin-settings-view #ata-panel-email .ata-email-group:nth-of-type(4) {
+  border-left-color: #7c3aed;
+}
+
+html.dark #tools-attendance-admin-settings-view #ata-panel-email .ata-email-group {
+  border-color: rgba(148, 163, 184, 0.2);
+  background: rgba(15, 23, 42, 0.36);
+}
+
+html.dark #tools-attendance-admin-settings-view #ata-panel-email .ata-email-group:nth-of-type(2) {
+  border-left-color: #60a5fa;
+}
+
+html.dark #tools-attendance-admin-settings-view #ata-panel-email .ata-email-group:nth-of-type(3) {
+  border-left-color: #34d399;
+}
+
+html.dark #tools-attendance-admin-settings-view #ata-panel-email .ata-email-group:nth-of-type(4) {
+  border-left-color: #a78bfa;
+}
+
+#tools-attendance-admin-settings-view #ata-panel-email .ata-email-group-head {
+  margin-bottom: 0;
+  min-height: 20px;
+}
+
+#tools-attendance-admin-settings-view #ata-panel-email .ata-email-group-head .ata-field-lbl {
+  font-size: 0.69rem;
+  font-weight: 700;
+  gap: 4px;
+}
+
+#tools-attendance-admin-settings-view #ata-panel-email .ata-email-group-head .ata-field-icon {
+  width: 12px;
+  height: 12px;
+}
+
+#tools-attendance-admin-settings-view #ata-panel-email .ata-um-count-badge {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  font-size: 0.62rem;
+  border-radius: 999px;
+}
+
+#tools-attendance-admin-settings-view #ata-panel-email .ata-email-token-list {
+  margin-bottom: 0;
+  gap: 4px;
+  min-height: 24px;
+  padding: 4px 6px;
+  border-radius: 7px;
+  border: 1px dashed var(--border-hairline, rgba(148, 163, 184, 0.34));
+  background: var(--bg-surface);
+}
+
+html.dark #tools-attendance-admin-settings-view #ata-panel-email .ata-email-token-list {
+  border-color: rgba(148, 163, 184, 0.24);
+  background: rgba(15, 23, 42, 0.45);
+}
+
+#tools-attendance-admin-settings-view #ata-panel-email .ata-email-empty {
+  font-size: 0.65rem;
+  font-weight: 500;
+}
+
+#tools-attendance-admin-settings-view #ata-panel-email .ata-email-token {
+  gap: 2px;
+  padding: 1px 3px 1px 7px;
+  border-radius: 6px;
+  border: 1px solid var(--border-hairline, rgba(148, 163, 184, 0.34));
+  background: var(--bg-page);
+}
+
+html.dark #tools-attendance-admin-settings-view #ata-panel-email .ata-email-token {
+  border-color: rgba(148, 163, 184, 0.28);
+  background: rgba(30, 41, 59, 0.68);
+}
+
+#tools-attendance-admin-settings-view #ata-panel-email .ata-email-token-text {
+  padding: 2px 3px 2px 0;
+  font-size: 0.69rem;
+  line-height: 1.2;
+}
+
+#tools-attendance-admin-settings-view #ata-panel-email .ata-email-token-edit,
+#tools-attendance-admin-settings-view #ata-panel-email .ata-email-token-remove {
+  width: 20px;
+  height: 20px;
+  min-width: 20px;
+  border-radius: 5px;
+  font-size: 0.82rem;
+}
+
+#tools-attendance-admin-settings-view #ata-panel-email .ata-email-token-edit svg {
+  width: 11px;
+  height: 11px;
+}
+
+#tools-attendance-admin-settings-view #ata-panel-email .ata-email-input-row {
+  gap: 5px;
+  align-items: center;
+}
+
+#tools-attendance-admin-settings-view #ata-panel-email .ata-email-input-row .ata-input {
+  min-height: 32px;
+  height: 32px;
+  padding: 0 9px;
+  font-size: 0.72rem;
+  border-radius: 7px;
+}
+
+#tools-attendance-admin-settings-view #ata-panel-email .ata-email-input-row .btn-compact {
+  min-height: 32px;
+  height: 32px;
+  padding: 0 10px;
+  font-size: 0.7rem;
+  border-radius: 7px;
+  flex-shrink: 0;
+}
+
+#tools-attendance-admin-settings-view #ata-panel-email .ata-email-actions-foot {
+  gap: 6px;
+  padding-top: 8px;
+  margin-top: 1px;
+  border-top: 1px solid var(--border-hairline, rgba(148, 163, 184, 0.22));
+  justify-content: space-between;
+  flex-wrap: nowrap;
+}
+
+#tools-attendance-admin-settings-view #ata-panel-email .ata-email-actions-foot .btn-compact {
+  min-height: 34px;
+  height: 34px;
+  padding: 0 12px;
+  font-size: 0.72rem;
+  border-radius: 8px;
+}
+
+#tools-attendance-admin-settings-view #ata-panel-email #ata-email-save-btn {
+  flex: 1 1 auto;
+}
+
+@media (max-width: 480px) {
+  #tools-attendance-admin-settings-view #ata-panel-email #ata-email-config-card {
+    padding: 8px 9px;
+    gap: 6px;
+  }
+
+  #tools-attendance-admin-settings-view #ata-panel-email .ata-email-group {
+    padding: 6px 7px;
+  }
+
+  #tools-attendance-admin-settings-view #ata-panel-email .ata-email-actions-foot .btn-compact {
+    padding: 0 10px;
+    font-size: 0.7rem;
+  }
+}
+
+/* ============================================================================
+   Standalone Push Notification View — Clean, Compact & Live Preview (Light & Dark)
+   ============================================================================ */
+.container:has(#tools-push-notifications-view:not(.hidden)) {
+  max-width: min(100%, 920px);
+}
+
+.tools-page:has(#tools-push-notifications-view:not(.hidden)) {
+  padding-top: 0;
+}
+
+#tools-push-notifications-view .ata-settings-panel:not(.hidden) {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  animation: ataPanelReveal 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+#tools-push-notifications-view .ata-settings-card {
+  padding: 10px 11px;
+  border: 1px solid var(--border-hairline, rgba(148, 163, 184, 0.3));
+  border-radius: 12px;
+  background: var(--bg-surface);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+html.dark #tools-push-notifications-view .ata-settings-card {
+  border-color: rgba(148, 163, 184, 0.2);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+}
+
+#tools-push-notifications-view .ata-notif-compose-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Quick Presets Strip */
+#tools-push-notifications-view .ata-notif-templates {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding-bottom: 7px;
+  border-bottom: 1px solid var(--border-hairline, rgba(148, 163, 184, 0.22));
+}
+
+#tools-push-notifications-view .ata-notif-tpl-lbl {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  margin-right: 2px;
+}
+
+#tools-push-notifications-view .ata-notif-tpl-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 27px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border-hairline, rgba(148, 163, 184, 0.34));
+  background: var(--bg-page);
+  color: var(--text-primary);
+  font-size: 0.68rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+#tools-push-notifications-view .ata-notif-tpl-pill svg {
+  width: 12px;
+  height: 12px;
+}
+
+#tools-push-notifications-view .ata-notif-tpl-pill.is-update:hover,
+#tools-push-notifications-view .ata-notif-tpl-pill.is-update:focus-visible {
+  border-color: rgba(37, 99, 235, 0.45);
+  background: rgba(59, 130, 246, 0.09);
+  color: #1d4ed8;
+}
+
+#tools-push-notifications-view .ata-notif-tpl-pill.is-notice:hover,
+#tools-push-notifications-view .ata-notif-tpl-pill.is-notice:focus-visible {
+  border-color: rgba(124, 58, 237, 0.45);
+  background: rgba(139, 92, 246, 0.1);
+  color: #6d28d9;
+}
+
+#tools-push-notifications-view .ata-notif-tpl-pill.is-duty:hover,
+#tools-push-notifications-view .ata-notif-tpl-pill.is-duty:focus-visible {
+  border-color: rgba(217, 119, 6, 0.48);
+  background: rgba(245, 158, 11, 0.1);
+  color: #b45309;
+}
+
+html.dark #tools-push-notifications-view .ata-notif-tpl-pill {
+  background: rgba(15, 23, 42, 0.45);
+  border-color: rgba(148, 163, 184, 0.24);
+}
+
+html.dark #tools-push-notifications-view .ata-notif-tpl-pill.is-update:hover {
+  color: #93c5fd;
+  background: rgba(59, 130, 246, 0.16);
+}
+
+html.dark #tools-push-notifications-view .ata-notif-tpl-pill.is-notice:hover {
+  color: #c4b5fd;
+  background: rgba(139, 92, 246, 0.18);
+}
+
+html.dark #tools-push-notifications-view .ata-notif-tpl-pill.is-duty:hover {
+  color: #fcd34d;
+  background: rgba(245, 158, 11, 0.16);
+}
+
+/* Compact Form */
+#tools-push-notifications-view .ata-notif-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+
+#tools-push-notifications-view .ata-um-grid {
+  gap: 7px;
+}
+
+#tools-push-notifications-view .ata-field-lbl {
+  font-size: 0.69rem;
+  font-weight: 600;
+  gap: 4px;
+}
+
+#tools-push-notifications-view .ata-notif-msg-lbl {
+  justify-content: space-between;
+  width: 100%;
+}
+
+#tools-push-notifications-view .ata-notif-msg-lbl-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+#tools-push-notifications-view .ata-notif-char-count {
+  font-size: 0.64rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+#tools-push-notifications-view .ata-input,
+#tools-push-notifications-view .ata-select {
+  border: 1px solid var(--border-hairline, rgba(148, 163, 184, 0.36));
+  border-radius: 8px;
+  min-height: 34px;
+  font-size: 0.74rem;
+  background: var(--bg-page);
+  box-shadow: none;
+}
+
+html.dark #tools-push-notifications-view .ata-input,
+html.dark #tools-push-notifications-view .ata-select {
+  border-color: rgba(148, 163, 184, 0.22);
+  background: rgba(15, 23, 42, 0.42);
+}
+
+#tools-push-notifications-view .ata-input:focus,
+#tools-push-notifications-view .ata-select:focus {
+  border-color: #7c3aed;
+  box-shadow: 0 0 0 2.5px rgba(139, 92, 246, 0.16);
+}
+
+#tools-push-notifications-view .ata-notif-textarea {
+  min-height: 68px;
+  padding: 7px 9px;
+  line-height: 1.35;
+  resize: vertical;
+}
+
+/* Live Notification Preview */
+#tools-push-notifications-view .ata-notif-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 7px 8px;
+  border-radius: 9px;
+  border: 1px dashed var(--border-hairline, rgba(148, 163, 184, 0.36));
+  background: var(--bg-page);
+}
+
+html.dark #tools-push-notifications-view .ata-notif-preview {
+  border-color: rgba(148, 163, 184, 0.24);
+  background: rgba(15, 23, 42, 0.36);
+}
+
+#tools-push-notifications-view .ata-notif-preview-kicker {
+  font-size: 0.6rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+}
+
+#tools-push-notifications-view .ata-notif-preview-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 7px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border-hairline, rgba(148, 163, 184, 0.28));
+  background: var(--bg-surface);
+}
+
+#tools-push-notifications-view .ata-notif-preview-icon {
+  width: 26px;
+  height: 26px;
+  min-width: 26px;
+  border-radius: 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(139, 92, 246, 0.14);
+  color: #6d28d9;
+}
+
+html.dark #tools-push-notifications-view .ata-notif-preview-icon {
+  background: rgba(139, 92, 246, 0.22);
+  color: #c4b5fd;
+}
+
+#tools-push-notifications-view .ata-notif-preview-icon svg {
+  width: 13px;
+  height: 13px;
+}
+
+#tools-push-notifications-view .ata-notif-preview-body {
+  min-width: 0;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+#tools-push-notifications-view .ata-notif-preview-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+#tools-push-notifications-view .ata-notif-preview-title {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#tools-push-notifications-view .ata-notif-preview-msg {
+  margin: 0;
+  font-size: 0.67rem;
+  line-height: 1.3;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+#tools-push-notifications-view .ata-notif-preview-action {
+  font-size: 0.6rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+/* Action Footer */
+#tools-push-notifications-view .ata-notif-actions-foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border-hairline, rgba(148, 163, 184, 0.22));
+}
+
+#tools-push-notifications-view .ata-notif-actions-foot .btn-compact {
+  min-height: 35px;
+  height: 35px;
+  font-size: 0.73rem;
+  border-radius: 8px;
+}
+
+#tools-push-notifications-view #ata-notif-send-btn {
+  flex: 1 1 auto;
+}
+
+/* Sent History Card */
+#tools-push-notifications-view .ata-notif-history-card {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+#tools-push-notifications-view .ata-notif-history-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border-hairline, rgba(148, 163, 184, 0.22));
+}
+
+#tools-push-notifications-view .ata-card-title {
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+#tools-push-notifications-view .ata-notif-list {
+  gap: 6px;
+}
+
+#tools-push-notifications-view .ata-um-item {
+  padding: 7px 9px;
+  border: 1px solid var(--border-hairline, rgba(148, 163, 184, 0.26));
+  border-radius: 9px;
+  gap: 6px;
+  box-shadow: none;
+}
+
+html.dark #tools-push-notifications-view .ata-um-item {
+  border-color: rgba(148, 163, 184, 0.18);
+}
+
+#tools-push-notifications-view .ata-um-item-name {
+  font-size: 0.76rem;
+}
+
+#tools-push-notifications-view .ata-notif-item-msg {
+  font-size: 0.69rem;
+  line-height: 1.3;
+  margin: 2px 0;
+}
+
+#tools-push-notifications-view .ata-um-item-meta {
+  font-size: 0.62rem;
+}
+
+#tools-push-notifications-view .ata-um-item-actions {
+  gap: 5px;
+}
+
+#tools-push-notifications-view .ata-um-item-actions .btn-compact {
+  min-height: 28px;
+  height: 28px;
+  padding: 0 9px;
+  font-size: 0.67rem;
+  border-radius: 6px;
+}
+
+@media (max-width: 640px) {
+  #tools-push-notifications-view .ata-settings-card {
+    padding: 9px;
+    border-radius: 11px;
+  }
+
+  #tools-push-notifications-view .ata-um-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  #tools-push-notifications-view .ata-notif-field-full {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #tools-push-notifications-view .ata-settings-panel:not(.hidden) {
+    animation: none;
+  }
+}
 
 

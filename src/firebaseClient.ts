@@ -722,20 +722,36 @@ export interface AppNotificationData {
 
 const VALID_NOTIF_CATEGORIES = new Set<string>(['apk_update', 'important', 'general']);
 const VALID_NOTIF_ACTION_TYPES = new Set<string>(['none', 'apk_update', 'route']);
+const VALID_NOTIF_ROUTE_TARGETS = new Set<string>([
+  '#tools-attendance',
+  '#tools-pf',
+  '#tools-id-card',
+  '#tools-training',
+  '#tools-download',
+  '#tools-masterlogs'
+]);
+const NOTIF_ROUTE_PATTERN = /^#[a-zA-Z0-9_-]{1,79}$/;
+const NOTIF_ISO_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
 
 function clipNotifStr(val: unknown, maxLen: number): string {
   return String(val ?? '').replace(/\s+/g, ' ').trim().slice(0, maxLen);
 }
 
 function sanitizeAppNotificationPayload(input: Partial<AppNotificationData>): AppNotificationData {
-  const now = new Date();
+  const nowMs = Date.now();
   const rawMs = Number(input.createdAtMs);
   const createdAtMs =
-    Number.isFinite(rawMs) && rawMs >= 1700000000000 && rawMs <= 4102444800000
+    Number.isFinite(rawMs) &&
+    rawMs >= nowMs - 3600000 &&
+    rawMs <= nowMs + 600000 &&
+    rawMs >= 1700000000000 &&
+    rawMs <= 4102444800000
       ? Math.floor(rawMs)
-      : now.getTime();
-  const tsDate = new Date(createdAtMs);
-  const createdAt = clipNotifStr(input.createdAt || tsDate.toISOString(), 40) || now.toISOString();
+      : nowMs;
+  const isoCandidate = clipNotifStr(input.createdAt, 40);
+  const createdAt = NOTIF_ISO_PATTERN.test(isoCandidate)
+    ? isoCandidate
+    : new Date(createdAtMs).toISOString();
 
   const rawId = String(input.id || `notif_${createdAtMs}_${Math.random().toString(36).slice(2, 8)}`)
     .replace(/[^a-zA-Z0-9_-]/g, '_')
@@ -749,23 +765,32 @@ function sanitizeAppNotificationPayload(input: Partial<AppNotificationData>): Ap
     ? input.actionType
     : 'none') as AppNotificationActionType;
 
+  const rawTitle = clipNotifStr(input.title, 120);
+  const rawMessage = clipNotifStr(input.message, 600);
+  const title = rawTitle.length >= 2 ? rawTitle : 'G4S Cumilla Update';
+  const message = rawMessage.length >= 3 ? rawMessage : 'New update notification.';
+
   const payload: AppNotificationData = {
     id,
-    title: clipNotifStr(input.title, 120) || 'G4S Cumilla Update',
-    message: clipNotifStr(input.message, 600) || 'New update notification.',
+    title,
+    message,
     category,
     actionType,
     createdBy: clipNotifStr(input.createdBy, 140) || 'System Administrator',
-    createdAt: createdAt.length >= 10 ? createdAt : now.toISOString(),
+    createdAt,
     createdAtMs
   };
 
   if (actionType === 'route') {
-    const target = clipNotifStr(input.actionTarget, 200);
-    if (target) payload.actionTarget = target;
+    const rawTarget = clipNotifStr(input.actionTarget, 80);
+    payload.actionTarget = VALID_NOTIF_ROUTE_TARGETS.has(rawTarget)
+      ? rawTarget
+      : '#tools-attendance';
   } else if (actionType === 'apk_update') {
-    const target = clipNotifStr(input.actionTarget, 200);
-    if (target) payload.actionTarget = target;
+    const rawTarget = clipNotifStr(input.actionTarget, 80);
+    if (NOTIF_ROUTE_PATTERN.test(rawTarget) && VALID_NOTIF_ROUTE_TARGETS.has(rawTarget)) {
+      payload.actionTarget = rawTarget;
+    }
   }
 
   return payload;
