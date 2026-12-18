@@ -12791,9 +12791,53 @@ html.dark .tools-pin-feedback.is-error {
   flex-wrap: wrap;
 }
 
+#tools-profile-modal .ata-field {
+  scroll-margin-block: 18px;
+}
+
+#tools-profile-modal button,
+#tools-profile-modal input,
+#tools-profile-modal select {
+  touch-action: manipulation;
+}
+
+.tools-profile-modal-backdrop.is-keyboard-open {
+  padding: 6px 10px 4px;
+  align-items: flex-end;
+}
+
+.tools-profile-modal-backdrop.is-keyboard-open .tools-profile-modal-card {
+  max-height: calc(100% - 6px);
+}
+
+.tools-profile-modal-backdrop.is-keyboard-open .tools-profile-modal-handle {
+  display: none;
+}
+
+.tools-profile-modal-backdrop.is-keyboard-open .tools-modal-head {
+  padding: 10px 14px 9px;
+}
+
+.tools-profile-modal-backdrop.is-keyboard-open .ata-card-meta {
+  display: none;
+}
+
+.tools-profile-modal-backdrop.is-keyboard-open .tools-modal-body {
+  padding: 12px 14px;
+  scroll-padding-block: 16px;
+}
+
+.tools-profile-modal-backdrop.is-keyboard-open .tools-modal-footer {
+  padding: 9px 14px 10px;
+}
+
 @media (max-width: 600px) {
   .tools-profile-modal-backdrop {
     align-items: flex-end;
+    padding: 0;
+  }
+
+  .tools-profile-modal-backdrop.is-keyboard-open {
     padding: 0;
   }
 
@@ -12806,6 +12850,11 @@ html.dark .tools-pin-feedback.is-error {
     border-left: 0;
     border-right: 0;
     animation: toolsProfileSheetUp 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .tools-profile-modal-backdrop.is-keyboard-open .tools-profile-modal-card {
+    max-height: calc(100% - 8px);
+    border-radius: 16px 16px 0 0;
   }
 
   .tools-profile-modal-handle {
@@ -12828,6 +12877,7 @@ html.dark .tools-pin-feedback.is-error {
 
   #tools-profile-modal .tools-modal-body {
     padding: 14px 16px 16px;
+    scroll-padding-block: 18px;
   }
 
   #tools-profile-modal .tools-modal-grid {
@@ -12844,6 +12894,10 @@ html.dark .tools-pin-feedback.is-error {
   #tools-profile-modal .tools-modal-footer {
     padding: 12px 16px max(16px, env(safe-area-inset-bottom));
     flex-wrap: wrap;
+  }
+
+  .tools-profile-modal-backdrop.is-keyboard-open .tools-modal-footer {
+    padding: 9px 14px 10px;
   }
 
   .tools-modal-footer-right,

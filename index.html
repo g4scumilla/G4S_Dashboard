@@ -2462,7 +2462,7 @@
                           </svg>
                           <span>Full Name</span>
                         </span>
-                        <input id="att-prof-name" type="text" class="ata-input" placeholder="Officer full name" required />
+                        <input id="att-prof-name" type="text" class="ata-input" placeholder="Officer full name" autocomplete="name" autocapitalize="words" enterkeyhint="next" required />
                       </label>
                       <label class="ata-field">
                         <span class="ata-field-lbl">
@@ -2472,7 +2472,7 @@
                           </svg>
                           <span>Rank / Designation</span>
                         </span>
-                        <input id="att-prof-rank" type="text" class="ata-input" placeholder="e.g. Patrol Officer" />
+                        <input id="att-prof-rank" type="text" class="ata-input" placeholder="e.g. Patrol Officer" autocomplete="organization-title" autocapitalize="words" enterkeyhint="next" />
                       </label>
                       <label class="ata-field">
                         <span class="ata-field-lbl">
@@ -2498,7 +2498,7 @@
                           </svg>
                           <span>Branch / Unit</span>
                         </span>
-                        <input id="att-prof-unit" type="text" class="ata-input" placeholder="Cumilla Branch" />
+                        <input id="att-prof-unit" type="text" class="ata-input" placeholder="Cumilla Branch" autocomplete="organization" autocapitalize="words" enterkeyhint="next" />
                       </label>
                       <label class="ata-field">
                         <span class="ata-field-lbl">
@@ -2507,7 +2507,7 @@
                           </svg>
                           <span>Phone Number</span>
                         </span>
-                        <input id="att-prof-phone" type="tel" class="ata-input" placeholder="01XXXXXXXXX" />
+                        <input id="att-prof-phone" type="tel" inputmode="tel" autocomplete="tel" enterkeyhint="done" class="ata-input" placeholder="01XXXXXXXXX" />
                       </label>
                     </div>
                   </div>
@@ -2579,7 +2579,7 @@
                           </svg>
                           <span>Full Name</span>
                         </span>
-                        <input id="tools-ap-name" type="text" class="ata-input" placeholder="Full Name" required />
+                        <input id="tools-ap-name" type="text" class="ata-input" placeholder="Full Name" autocomplete="name" autocapitalize="words" enterkeyhint="next" required />
                       </label>
                       <label class="ata-field">
                         <span class="ata-field-lbl">
@@ -2589,7 +2589,7 @@
                           </svg>
                           <span>Designation / Rank</span>
                         </span>
-                        <input id="tools-ap-rank" type="text" class="ata-input" placeholder="e.g. Admin" />
+                        <input id="tools-ap-rank" type="text" class="ata-input" placeholder="e.g. Admin" autocomplete="organization-title" autocapitalize="words" enterkeyhint="next" />
                       </label>
                       <label class="ata-field">
                         <span class="ata-field-lbl">
@@ -2600,7 +2600,7 @@
                           </svg>
                           <span>Branch / Unit</span>
                         </span>
-                        <input id="tools-ap-unit" type="text" class="ata-input" placeholder="Cumilla Branch" />
+                        <input id="tools-ap-unit" type="text" class="ata-input" placeholder="Cumilla Branch" autocomplete="organization" autocapitalize="words" enterkeyhint="next" />
                       </label>
                       <label class="ata-field">
                         <span class="ata-field-lbl">
@@ -2609,7 +2609,7 @@
                           </svg>
                           <span>Phone Number</span>
                         </span>
-                        <input id="tools-ap-phone" type="tel" class="ata-input" maxlength="50" placeholder="01XXXXXXXXX" />
+                        <input id="tools-ap-phone" type="tel" inputmode="tel" autocomplete="tel" enterkeyhint="next" class="ata-input" maxlength="50" placeholder="01XXXXXXXXX" />
                       </label>
                       <label class="ata-field tools-modal-field-full">
                         <span class="ata-field-lbl">
@@ -2619,7 +2619,7 @@
                           </svg>
                           <span data-i18n="tools.profile.emailLabel">Email</span>
                         </span>
-                        <input id="tools-ap-email" type="email" class="ata-input" maxlength="150" placeholder="admin@example.com" />
+                        <input id="tools-ap-email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done" class="ata-input" maxlength="150" placeholder="admin@example.com" />
                       </label>
                     </div>
                   </div>
@@ -2679,6 +2679,10 @@
                             pattern="[0-9]*"
                             maxlength="12"
                             autocomplete="new-password"
+                            autocapitalize="none"
+                            autocorrect="off"
+                            spellcheck="false"
+                            enterkeyhint="next"
                             class="ata-input"
                             placeholder="Min 4 digits (0-9)"
                             required
@@ -2707,6 +2711,10 @@
                             pattern="[0-9]*"
                             maxlength="12"
                             autocomplete="new-password"
+                            autocapitalize="none"
+                            autocorrect="off"
+                            spellcheck="false"
+                            enterkeyhint="done"
                             class="ata-input"
                             placeholder="Re-enter digits (0-9)"
                             required

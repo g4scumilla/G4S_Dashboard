@@ -514,6 +514,100 @@ function init() {
         closeToolsProfileModal();
       }
     });
+
+    const scrollModalFieldIntoView = (fieldEl) => {
+      if (!fieldEl || profileModalBackdrop.classList.contains('hidden')) return;
+      const bodyEl = fieldEl.closest('.tools-modal-body');
+      if (!bodyEl) return;
+      const fieldWrap = fieldEl.closest('.ata-field') || fieldEl;
+      const bodyRect = bodyEl.getBoundingClientRect();
+      const fieldRect = fieldWrap.getBoundingClientRect();
+      const pad = 16;
+      if (fieldRect.top < bodyRect.top + pad) {
+        bodyEl.scrollTo({
+          top: Math.max(0, bodyEl.scrollTop + (fieldRect.top - bodyRect.top) - pad),
+          behavior: 'smooth'
+        });
+      } else if (fieldRect.bottom > bodyRect.bottom - pad) {
+        bodyEl.scrollTo({
+          top: bodyEl.scrollTop + (fieldRect.bottom - bodyRect.bottom) + pad,
+          behavior: 'smooth'
+        });
+      }
+    };
+
+    const syncProfileModalViewport = () => {
+      if (profileModalBackdrop.classList.contains('hidden')) {
+        profileModalBackdrop.style.top = '';
+        profileModalBackdrop.style.bottom = '';
+        profileModalBackdrop.style.height = '';
+        profileModalBackdrop.style.maxHeight = '';
+        profileModalBackdrop.classList.remove('is-keyboard-open');
+        return;
+      }
+      const vv = window.visualViewport;
+      if (vv) {
+        const kbOpen = window.innerHeight - vv.height > 120;
+        profileModalBackdrop.classList.toggle('is-keyboard-open', kbOpen);
+        profileModalBackdrop.style.top = Math.max(0, Math.round(vv.offsetTop)) + 'px';
+        profileModalBackdrop.style.bottom = 'auto';
+        profileModalBackdrop.style.height = Math.round(vv.height) + 'px';
+        profileModalBackdrop.style.maxHeight = Math.round(vv.height) + 'px';
+        if (kbOpen && profileModalBackdrop.contains(document.activeElement)) {
+          requestAnimationFrame(() => scrollModalFieldIntoView(document.activeElement));
+        }
+      } else {
+        profileModalBackdrop.classList.remove('is-keyboard-open');
+        profileModalBackdrop.style.top = '';
+        profileModalBackdrop.style.bottom = '';
+        profileModalBackdrop.style.height = '';
+        profileModalBackdrop.style.maxHeight = '';
+      }
+    };
+
+    window.__syncToolsProfileModalViewport = syncProfileModalViewport;
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', syncProfileModalViewport);
+      window.visualViewport.addEventListener('scroll', syncProfileModalViewport);
+    }
+    window.addEventListener('resize', syncProfileModalViewport);
+
+    profileModalBackdrop.addEventListener('focusin', (event) => {
+      const target = event.target;
+      if (!(target instanceof HTMLElement)) return;
+      if (!target.matches('input, select, textarea')) return;
+      syncProfileModalViewport();
+      setTimeout(() => {
+        syncProfileModalViewport();
+        scrollModalFieldIntoView(target);
+      }, 240);
+      setTimeout(() => scrollModalFieldIntoView(target), 420);
+    });
+
+    profileModalBackdrop.addEventListener('focusout', () => {
+      setTimeout(() => {
+        if (!profileModalBackdrop.contains(document.activeElement)) {
+          syncProfileModalViewport();
+        }
+      }, 120);
+    });
+
+    profileModalBackdrop.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter') return;
+      const target = event.target;
+      if (!(target instanceof HTMLInputElement)) return;
+      if (target.getAttribute('enterkeyhint') !== 'next') return;
+      const form = target.closest('form');
+      if (!form) return;
+      const fields = Array.from(form.querySelectorAll('input:not([disabled]):not([readonly]), select:not([disabled])'))
+        .filter((el) => el.offsetParent !== null);
+      const idx = fields.indexOf(target);
+      const next = idx >= 0 ? fields[idx + 1] : null;
+      if (next) {
+        event.preventDefault();
+        next.focus();
+      }
+    });
   }
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && toolsProfilePanelMode !== 'none') {
@@ -3678,10 +3772,16 @@ function setToolsProfilePanel(mode, { focusInput = false, scroll = false } = {})
   const isModalOpen = toolsProfilePanelMode !== 'none';
 
   if (modalEl) {
+    if (!isModalOpen && modalEl.contains(document.activeElement) && document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
     modalEl.classList.toggle('hidden', !isModalOpen);
     const cardEl = modalEl.querySelector('.tools-profile-modal-card');
     if (cardEl) {
       cardEl.classList.toggle('is-pin-mode', showPin);
+    }
+    if (typeof window.__syncToolsProfileModalViewport === 'function') {
+      window.__syncToolsProfileModalViewport();
     }
   }
   document.body.classList.toggle('tools-profile-modal-open', isModalOpen);
@@ -3761,11 +3861,15 @@ function setToolsProfilePanel(mode, { focusInput = false, scroll = false } = {})
   }
 
   if (isModalOpen) {
-    const cardEl = modalEl ? modalEl.querySelector('.tools-profile-modal-card') : null;
-    if (cardEl && scroll) {
-      cardEl.scrollTop = 0;
+    const bodyEl = modalEl ? modalEl.querySelector('.tools-modal-body') : null;
+    if (bodyEl && scroll) {
+      bodyEl.scrollTop = 0;
     }
-    if (focusInput) {
+    const isMobileTouch =
+      window.innerWidth <= 600 &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(pointer: coarse)').matches;
+    if (focusInput && (!isMobileTouch || showPin)) {
       const targetId = showPin ? 'tools-pin-new' : officerOn ? 'att-prof-name' : 'tools-ap-name';
       const targetInput = document.getElementById(targetId);
       if (targetInput) {
@@ -3775,7 +3879,7 @@ function setToolsProfilePanel(mode, { focusInput = false, scroll = false } = {})
           } catch (_) {
             targetInput.focus();
           }
-        }, 80);
+        }, 90);
       }
     }
   }
