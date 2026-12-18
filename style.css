@@ -134,7 +134,7 @@ html.dark body {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  min-height: 52px;
+  min-height: 48px;
 }
 
 .brand-lockup {
@@ -147,9 +147,9 @@ html.dark body {
 }
 
 .brand-logo-tile {
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
+  width: 33px;
+  height: 33px;
+  border-radius: 9px;
   background-color: #ffffff;
   border: 1.5px solid rgba(255, 255, 255, 0.85);
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
@@ -161,7 +161,7 @@ html.dark body {
 }
 
 .g4s-logo-img {
-  height: 24px;
+  height: 22px;
   width: auto;
   max-width: 100%;
   object-fit: contain;
@@ -271,9 +271,9 @@ html.dark body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 11px;
+  width: 33px;
+  height: 33px;
+  border-radius: 10px;
   border: 1.5px solid rgba(255, 255, 255, 0.28);
   background-color: rgba(255, 255, 255, 0.16);
   color: #ffffff;
@@ -314,9 +314,9 @@ html.dark body {
   align-items: center;
   justify-content: center;
   gap: 4px;
-  min-height: 36px;
-  padding: 5px 8px;
-  border-radius: 11px;
+  min-height: 33px;
+  padding: 4px 8px;
+  border-radius: 10px;
   border: 1.5px solid rgba(255, 255, 255, 0.32);
   background-color: rgba(255, 255, 255, 0.16);
   color: #ffffff;
@@ -470,9 +470,9 @@ html.dark .lang-menu-option.is-active {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  min-height: 36px;
-  padding: 6px 11px;
-  border-radius: 11px;
+  min-height: 33px;
+  padding: 5px 10px;
+  border-radius: 10px;
   border: 1.5px solid rgba(255, 255, 255, 0.28);
   background-color: rgba(255, 255, 255, 0.16);
   color: #ffffff;
@@ -3103,8 +3103,8 @@ html.dark .btn-scan-cam.has-queued-photo {
 
 /* Compact Emerald Notice Board (attached inside sticky header across all pages) */
 .notice-strip {
-  padding-top: 2px;
-  padding-bottom: 6px;
+  padding-top: 1px;
+  padding-bottom: 5px;
   flex-shrink: 0;
 }
 
@@ -3112,10 +3112,10 @@ html.dark .btn-scan-cam.has-queued-photo {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 4px 7px;
+  padding: 3px 6px;
   background-color: var(--bg-surface);
   border: 1.5px solid var(--accent-emerald-border);
-  border-radius: 12px;
+  border-radius: 11px;
   box-shadow: 0 2px 8px -2px rgba(6, 78, 59, 0.2);
   overflow: hidden;
 }
@@ -3124,11 +3124,11 @@ html.dark .btn-scan-cam.has-queued-photo {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 4px 9px;
-  border-radius: 8px;
+  padding: 3px 8px;
+  border-radius: 7px;
   background: linear-gradient(135deg, #059669 0%, #047857 100%);
   color: #ffffff;
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   font-weight: 700;
   line-height: 1;
   white-space: nowrap;
@@ -3155,8 +3155,9 @@ html.dark .btn-scan-cam.has-queued-photo {
   width: max-content;
   padding-left: 100%;
   white-space: nowrap;
-  font-size: 0.8rem;
+  font-size: 0.77rem;
   font-weight: 700;
+  line-height: 1.25;
   color: var(--accent-emerald-deep);
   will-change: transform;
   animation: notice-scroll-rtl 22s linear infinite;
@@ -4742,7 +4743,7 @@ html.dark .mobile-bottom-nav {
 @media (max-width: 899px) {
 
   .topbar-inner {
-    min-height: 48px;
+    min-height: 44px;
     gap: 7px;
   }
 
@@ -4751,8 +4752,12 @@ html.dark .mobile-bottom-nav {
   }
 
   .brand-logo-tile {
-    width: 33px;
-    height: 33px;
+    width: 31px;
+    height: 31px;
+  }
+
+  .g4s-logo-img {
+    height: 20px;
   }
 
   .topbar-actions {
@@ -4760,42 +4765,43 @@ html.dark .mobile-bottom-nav {
   }
 
   .btn-topbar-icon {
-    width: 32px;
-    height: 32px;
-    border-radius: 10px;
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
   }
 
   .btn-topbar-lang {
-    min-height: 32px;
-    padding: 4px 7px;
+    min-height: 30px;
+    padding: 3px 7px;
     font-size: 0.7rem;
-    border-radius: 10px;
+    border-radius: 9px;
   }
 
   .btn-topbar {
-    min-height: 32px;
-    padding: 5px 9px;
+    min-height: 30px;
+    padding: 4px 8px;
     font-size: 0.75rem;
-    border-radius: 10px;
+    border-radius: 9px;
   }
 
   .notice-strip {
-    padding-top: 1px;
-    padding-bottom: 5px;
+    padding-top: 0;
+    padding-bottom: 4px;
   }
 
   .notice-card {
-    padding: 4px 6px;
+    padding: 3px 6px;
     gap: 6px;
   }
 
   .notice-badge {
-    padding: 3px 7px;
-    font-size: 0.68rem;
+    padding: 2px 7px;
+    font-size: 0.66rem;
   }
 
   .notice-track {
-    font-size: 0.75rem;
+    font-size: 0.73rem;
+    line-height: 1.25;
   }
 
   .main-shell {
