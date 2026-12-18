@@ -676,6 +676,26 @@
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg>
                 </span>
               </a>
+
+              <!-- Admin Menu 3: Limitations -->
+              <a href="#tools-limitations" id="tools-limitations-link" class="tools-menu-card" data-search-keywords="limitations limits quota free tier vercel firebase firestore google sheet drive apps script github release apk nid scan সীমাবদ্ধতা কোটা লিমিট ফ্রি">
+                <div class="tools-card-icon-wrap tools-icon-limitations" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"></path>
+                    <line x1="12" y1="9" x2="12" y2="13"></line>
+                    <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                  </svg>
+                </div>
+                <div class="tools-card-heading-group">
+                  <div class="tools-card-title-row">
+                    <h3 class="tools-card-title" data-i18n="tools.limitations.title">Limitations</h3>
+                  </div>
+                  <p class="tools-card-sub" data-i18n="tools.limitations.sub">Free-tier quotas for Vercel, Google, Firebase &amp; GitHub.</p>
+                </div>
+                <span class="tools-chevron-tile" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg>
+                </span>
+              </a>
             </div>
           </section>
 
@@ -1367,15 +1387,6 @@
             <!-- Header Bar (ata-nonprint) -->
             <header class="ata-header menu-mod-header ata-nonprint">
               <div class="ata-header-left">
-                <a
-                  href="#tools"
-                  id="ata-dashboard-back-btn"
-                  class="ata-back-btn"
-                  data-i18n-aria-label="tools.backToMenuAria"
-                  aria-label="Back to Menu"
-                >
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
-                </a>
                 <div class="menu-mod-icon tools-icon-pf" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"></path>
@@ -1498,43 +1509,80 @@
                       </div>
                     </div>
                   </div>
+                  <button
+                    type="button"
+                    id="ata-onduty-refresh-btn"
+                    class="ata-dash-refresh-btn"
+                    aria-label="Refresh"
+                    title="Refresh"
+                  >
+                    <svg class="ata-dash-refresh-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <polyline points="23 4 23 10 17 10"></polyline>
+                      <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+                    </svg>
+                    <span class="ata-dash-refresh-label" data-i18n="ata.audit.refresh">Refresh</span>
+                  </button>
                 </div>
                 <div id="ata-onduty-list" class="ata-onduty-list"></div>
               </section>
 
-              <!-- 2. Attendance Logs (Expandable, 8 recent + Show More) -->
-              <section id="ata-recent-logs-section" class="ata-card ata-compact-card ata-nonprint" aria-labelledby="ata-recent-title">
+              <!-- 2 & 3. Side-by-Side Switcher Tiles for Attendance Logs & Masterlogs -->
+              <div class="ata-logs-switcher-row ata-nonprint" role="group" aria-label="Logs">
                 <button
                   type="button"
                   id="ata-recent-toggle-btn"
-                  class="ata-card-head ata-compact-head ata-collapsible-head"
+                  class="ata-log-tile ata-log-tile-amber"
                   aria-expanded="false"
                   aria-controls="ata-recent-logs-body"
                 >
-                  <div class="ata-section-title-row ata-compact-title-row">
+                  <div class="ata-log-tile-top">
                     <span class="ata-title-icon ata-title-icon-sm ata-title-icon-logs" aria-hidden="true">
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/></svg>
                     </span>
-                    <div class="ata-card-head-copy">
-                      <div class="ata-title-badge-row">
-                        <h3 id="ata-recent-title" class="ata-card-title" data-i18n="ata.recent.title">Attendance Logs</h3>
-                        <span id="ata-recent-count-pill" class="ata-count-pill ata-count-pill-neutral">0</span>
-                      </div>
-                      <p id="ata-recent-meta" class="ata-card-meta"></p>
-                    </div>
-                  </div>
-                  <span class="ata-collapse-indicator">
-                    <svg class="ata-collapse-lead-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>
-                    </svg>
-                    <span id="ata-recent-toggle-label" class="ata-collapse-label" data-i18n="ata.recent.expand">Expand</span>
-                    <span class="ata-collapse-chevron-box" aria-hidden="true">
-                      <svg class="ata-collapse-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="m6 9 6 6 6-6"></path>
-                      </svg>
+                    <span class="ata-log-tile-action">
+                      <span id="ata-recent-toggle-label" class="ata-log-tile-action-lbl" data-i18n="ata.recent.expand">Expand</span>
+                      <span class="ata-log-tile-chev" aria-hidden="true">
+                        <svg class="ata-collapse-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="m6 9 6 6 6-6"></path>
+                        </svg>
+                      </span>
                     </span>
-                  </span>
+                  </div>
+                  <div class="ata-log-tile-copy">
+                    <h3 id="ata-recent-title" class="ata-log-tile-title" data-i18n="ata.recent.title">Attendance Logs</h3>
+                    <p id="ata-recent-meta" class="ata-log-tile-meta">Total Logs: 0</p>
+                  </div>
                 </button>
+
+                <button
+                  type="button"
+                  id="ata-audit-toggle-btn"
+                  class="ata-log-tile ata-log-tile-blue"
+                  aria-expanded="false"
+                  aria-controls="ata-audit-logs-body"
+                >
+                  <div class="ata-log-tile-top">
+                    <span class="ata-title-icon ata-title-icon-sm ata-title-icon-audit" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6"/><path d="M9 16h4"/></svg>
+                    </span>
+                    <span class="ata-log-tile-action">
+                      <span id="ata-audit-toggle-label" class="ata-log-tile-action-lbl" data-i18n="ata.audit.expand">Expand</span>
+                      <span class="ata-log-tile-chev" aria-hidden="true">
+                        <svg class="ata-collapse-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="m6 9 6 6 6-6"></path>
+                        </svg>
+                      </span>
+                    </span>
+                  </div>
+                  <div class="ata-log-tile-copy">
+                    <h3 id="ata-audit-title" class="ata-log-tile-title" data-i18n="ata.audit.title">Masterlogs</h3>
+                    <p id="ata-audit-meta" class="ata-log-tile-meta">Total Logs: 0</p>
+                  </div>
+                </button>
+              </div>
+
+              <!-- 2. Attendance Logs Full-Width Panel (opens below tiles) -->
+              <section id="ata-recent-logs-section" class="ata-card ata-compact-card ata-log-panel ata-log-panel-amber ata-nonprint" aria-labelledby="ata-recent-title">
                 <div id="ata-recent-logs-body" class="ata-collapsible-body hidden">
                   <div class="ata-table-scroll ata-table-scroll-fit">
                     <table class="ata-table ata-table-mobile-fit">
@@ -1563,40 +1611,8 @@
                 </div>
               </section>
 
-              <!-- 3. Audit Logs (Expandable, Complete Web + App Activity Log) -->
-              <section id="ata-audit-logs-section" class="ata-card ata-compact-card ata-nonprint" aria-labelledby="ata-audit-title">
-                <button
-                  type="button"
-                  id="ata-audit-toggle-btn"
-                  class="ata-card-head ata-compact-head ata-collapsible-head"
-                  aria-expanded="false"
-                  aria-controls="ata-audit-logs-body"
-                >
-                  <div class="ata-section-title-row ata-compact-title-row">
-                    <span class="ata-title-icon ata-title-icon-sm ata-title-icon-audit" aria-hidden="true">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6"/><path d="M9 16h4"/></svg>
-                    </span>
-                    <div class="ata-card-head-copy">
-                      <div class="ata-title-badge-row">
-                        <h3 id="ata-audit-title" class="ata-card-title" data-i18n="ata.audit.title">Audit Logs</h3>
-                        <span id="ata-audit-count-pill" class="ata-count-pill ata-count-pill-neutral">0</span>
-                      </div>
-                      <p id="ata-audit-meta" class="ata-card-meta" data-i18n="ata.audit.sub">Web &amp; app activity</p>
-                    </div>
-                  </div>
-                  <span class="ata-collapse-indicator">
-                    <svg class="ata-collapse-lead-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>
-                    </svg>
-                    <span id="ata-audit-toggle-label" class="ata-collapse-label" data-i18n="ata.audit.expand">Expand</span>
-                    <span class="ata-collapse-chevron-box" aria-hidden="true">
-                      <svg class="ata-collapse-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="m6 9 6 6 6-6"></path>
-                      </svg>
-                    </span>
-                  </span>
-                </button>
-
+              <!-- 3. Masterlogs Full-Width Panel (opens below tiles) -->
+              <section id="ata-audit-logs-section" class="ata-card ata-compact-card ata-log-panel ata-log-panel-blue ata-nonprint" aria-labelledby="ata-audit-title">
                 <div id="ata-audit-logs-body" class="ata-collapsible-body hidden">
                   <div class="ata-audit-controls">
                     <div class="ata-audit-search-wrap">
@@ -1607,7 +1623,7 @@
                         class="ata-input ata-audit-search-input"
                         placeholder="Search logs..."
                         data-i18n-placeholder="ata.audit.searchPh"
-                        aria-label="Search audit logs"
+                        aria-label="Search masterlogs"
                       />
                     </div>
                     <select id="ata-audit-source" class="ata-input ata-audit-select" aria-label="Filter by platform source">
@@ -1835,7 +1851,7 @@
                   </div>
                 </div>
 
-                <!-- Filter Menu (Month defaults to current month, User defaults to All Users) -->
+                <!-- Filter Menu (Month, Zone, User, Report Type defaults to Individual Files) -->
                 <div class="ata-filter-menu" role="search" aria-label="Filter attendance reports">
                   <label class="ata-field">
                     <span class="ata-field-lbl">
@@ -1843,15 +1859,6 @@
                       <span data-i18n="ata.filter.monthLbl">Month</span>
                     </span>
                     <input id="ata-filter-month" type="month" class="ata-input ata-mono" />
-                  </label>
-                  <label class="ata-field">
-                    <span class="ata-field-lbl">
-                      <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-                      <span data-i18n="ata.filter.officerLbl">User</span>
-                    </span>
-                    <select id="ata-filter-officer" class="ata-input">
-                      <option value="">All Users</option>
-                    </select>
                   </label>
                   <label class="ata-field">
                     <span class="ata-field-lbl">
@@ -1864,12 +1871,21 @@
                   </label>
                   <label class="ata-field">
                     <span class="ata-field-lbl">
+                      <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                      <span data-i18n="ata.filter.officerLbl">User</span>
+                    </span>
+                    <select id="ata-filter-officer" class="ata-input">
+                      <option value="">All Users</option>
+                    </select>
+                  </label>
+                  <label class="ata-field">
+                    <span class="ata-field-lbl">
                       <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
                       <span>Report Type</span>
                     </span>
                     <select id="ata-filter-report-mode" class="ata-input">
-                      <option value="combined">Combined (1 file, user by user)</option>
-                      <option value="individual">Individual (1 PDF per user)</option>
+                      <option value="individual" selected>Individual Files</option>
+                      <option value="combined">Combined File</option>
                     </select>
                   </label>
                   <div class="ata-filter-reset-wrap">
@@ -3611,6 +3627,264 @@ Best regards,</textarea>
                 </div>
               </div>
             </div>
+          </div>
+        </div>
+
+        <!-- Admin-Only Limitations & Free-Tier Quotas View -->
+        <div id="tools-limitations-view" class="tools-subview hidden" aria-label="System Limitations &amp; Free-Tier Quotas">
+          <div class="lim-shell">
+            <!-- Connected Free-Tier Stack Summary -->
+            <section class="lim-overview-card" aria-label="Connected Free-Tier Stack">
+              <div class="lim-overview-top">
+                <div class="lim-overview-badge-wrap">
+                  <span class="lim-badge lim-badge-admin" data-i18n="lim.badge.admin">Admin Only</span>
+                  <span class="lim-badge lim-badge-free" data-i18n="lim.badge.free">100% Free-Tier Stack</span>
+                </div>
+                <button type="button" id="lim-copy-summary-btn" class="btn btn-mint-outline btn-compact lim-copy-btn">
+                  <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true">
+                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                  </svg>
+                  <span id="lim-copy-summary-lbl" data-i18n="lim.copyBtn">Copy Summary</span>
+                </button>
+              </div>
+              <p class="lim-overview-desc" data-i18n="lim.overview.desc">
+                Complete reference of quotas, rate limits, storage caps, and operational restrictions across every free service powering this portal and Android APK. Do not enable paid billing on any service without explicit approval.
+              </p>
+              <div class="lim-stack-meta">
+                <div class="lim-meta-chip">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+                  <div>
+                    <span class="lim-meta-lbl" data-i18n="lim.meta.googleLbl">Google Account (Sheets, Drive &amp; Script)</span>
+                    <strong class="lim-meta-val lim-mono">nothingistruehereinourselves@gmail.com</strong>
+                  </div>
+                </div>
+                <div class="lim-meta-chip">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"/></svg>
+                  <div>
+                    <span class="lim-meta-lbl" data-i18n="lim.meta.repoLbl">Source &amp; APK Releases</span>
+                    <strong class="lim-meta-val lim-mono">github.com/g4scumilla/PF</strong>
+                  </div>
+                </div>
+                <div class="lim-meta-chip">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="12 2 22 20 2 20 12 2"/></svg>
+                  <div>
+                    <span class="lim-meta-lbl" data-i18n="lim.meta.hostLbl">Frontend Hosting</span>
+                    <strong class="lim-meta-val lim-mono">Vercel (Hobby Free) · g4scumilla.vercel.app</strong>
+                  </div>
+                </div>
+                <div class="lim-meta-chip">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2 4 7v10l8 5 8-5V7l-8-5z"/><path d="M12 22V12"/><path d="m20 7-8 5-8-5"/></svg>
+                  <div>
+                    <span class="lim-meta-lbl" data-i18n="lim.meta.fbLbl">Users, Logins &amp; Masterlogs</span>
+                    <strong class="lim-meta-val lim-mono">Firebase Spark (Free Plan)</strong>
+                  </div>
+                </div>
+              </div>
+              <p id="lim-copy-status" class="lim-copy-status hidden" role="status" aria-live="polite"></p>
+            </section>
+
+            <!-- Quick Category Filter Chips -->
+            <div class="lim-filter-bar" role="tablist" aria-label="Filter limitation categories">
+              <button type="button" class="lim-filter-chip is-active" data-lim-filter="all" role="tab" aria-selected="true" data-i18n="lim.filter.all">All (7)</button>
+              <button type="button" class="lim-filter-chip" data-lim-filter="vercel" role="tab" aria-selected="false" data-i18n="lim.filter.vercel">Vercel</button>
+              <button type="button" class="lim-filter-chip" data-lim-filter="google" role="tab" aria-selected="false" data-i18n="lim.filter.google">Google / Sheets / Drive</button>
+              <button type="button" class="lim-filter-chip" data-lim-filter="firebase" role="tab" aria-selected="false" data-i18n="lim.filter.firebase">Firebase</button>
+              <button type="button" class="lim-filter-chip" data-lim-filter="github" role="tab" aria-selected="false" data-i18n="lim.filter.github">GitHub &amp; APK</button>
+              <button type="button" class="lim-filter-chip" data-lim-filter="app" role="tab" aria-selected="false" data-i18n="lim.filter.app">AI &amp; App</button>
+            </div>
+
+            <!-- Limitations Cards Grid -->
+            <div class="lim-cards-grid">
+              <!-- 1. Vercel Frontend Hosting -->
+              <article class="lim-card" data-lim-cat="vercel">
+                <header class="lim-card-head">
+                  <span class="lim-card-icon lim-icon-vercel" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><polygon points="12 3 22 20 2 20 12 3"/></svg>
+                  </span>
+                  <div class="lim-card-head-copy">
+                    <h3 class="lim-card-title" data-i18n="lim.vercel.title">1. Vercel Frontend Hosting</h3>
+                    <p class="lim-card-sub" data-i18n="lim.vercel.sub">Hobby (Free) Plan · Static Vite Build + Serverless /api/*</p>
+                  </div>
+                  <span class="lim-plan-tag" data-i18n="lim.tag.freeCap">Hard Cap</span>
+                </header>
+                <ul class="lim-list">
+                  <li><strong data-i18n="lim.vercel.i1k">Non-Commercial Use Only:</strong> <span data-i18n="lim.vercel.i1v">Hobby plan allows personal/non-commercial projects; heavy commercial traffic may require Pro.</span></li>
+                  <li><strong data-i18n="lim.vercel.i2k">Bandwidth / Fast Data Transfer:</strong> <span data-i18n="lim.vercel.i2v">100 GB per month. Exceeding this pauses site serving until the next monthly cycle.</span></li>
+                  <li><strong data-i18n="lim.vercel.i3k">Serverless API Functions:</strong> <span data-i18n="lim.vercel.i3v">Used by /api/nid-scan, /api/drive-image, /api/app-version &amp; /api/health. Capped at 1M invocations &amp; 100 GB-hrs/month.</span></li>
+                  <li><strong data-i18n="lim.vercel.i4k">Execution Timeout &amp; Payload:</strong> <span data-i18n="lim.vercel.i4v">Max 60 seconds timeout (configured for NID scan) and max 4.5 MB request body per API call.</span></li>
+                  <li><strong data-i18n="lim.vercel.i5k">Build &amp; Deployment Limits:</strong> <span data-i18n="lim.vercel.i5v">100 deployments/day, 1 concurrent build, 45 min max build time, stateless disk (no permanent file storage).</span></li>
+                  <li><strong data-i18n="lim.vercel.i6k">Cold Starts:</strong> <span data-i18n="lim.vercel.i6v">First call to an idle API route can take 1–3 seconds extra to wake up.</span></li>
+                </ul>
+              </article>
+
+              <!-- 2. Shared Google Account Storage -->
+              <article class="lim-card" data-lim-cat="google">
+                <header class="lim-card-head">
+                  <span class="lim-card-icon lim-icon-google" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+                  </span>
+                  <div class="lim-card-head-copy">
+                    <h3 class="lim-card-title" data-i18n="lim.google.title">2. Shared Google Account Quota</h3>
+                    <p class="lim-card-sub lim-mono">nothingistruehereinourselves@gmail.com</p>
+                  </div>
+                  <span class="lim-plan-tag lim-plan-warn" data-i18n="lim.tag.shared15">15 GB Shared</span>
+                </header>
+                <ul class="lim-list">
+                  <li><strong data-i18n="lim.google.i1k">15 GB Total Storage Pool:</strong> <span data-i18n="lim.google.i1v">Shared across Google Drive (attendance photos), Google Sheets, Gmail, and Google Photos on this account.</span></li>
+                  <li><strong data-i18n="lim.google.i2k">When Full:</strong> <span data-i18n="lim.google.i2v">New duty photo uploads fail, Sheets stop saving new rows, and Gmail stops receiving/sending emails.</span></li>
+                  <li><strong data-i18n="lim.google.i3k">Single Point of Failure:</strong> <span data-i18n="lim.google.i3v">Account lock, password change, or 2FA loss affects Attendance backend, Drive photos, and Apps Script at once.</span></li>
+                  <li><strong data-i18n="lim.google.i4k">No Automated Cloud Backup:</strong> <span data-i18n="lim.google.i4v">Admins should download monthly backups of Attendance Sheets and archive old Drive photos past ~12 GB (80%).</span></li>
+                </ul>
+              </article>
+
+              <!-- 3. Google Sheets & Apps Script Backend -->
+              <article class="lim-card" data-lim-cat="google">
+                <header class="lim-card-head">
+                  <span class="lim-card-icon lim-icon-sheet" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+                  </span>
+                  <div class="lim-card-head-copy">
+                    <h3 class="lim-card-title" data-i18n="lim.sheet.title">3. Google Sheets &amp; Apps Script (Attendance)</h3>
+                    <p class="lim-card-sub" data-i18n="lim.sheet.sub">Free Gmail Apps Script Web App (/exec) + Spreadsheet DB</p>
+                  </div>
+                  <span class="lim-plan-tag" data-i18n="lim.tag.dailyReset">Daily Quotas</span>
+                </header>
+                <ul class="lim-list">
+                  <li><strong data-i18n="lim.sheet.i1k">Spreadsheet Cell Cap:</strong> <span data-i18n="lim.sheet.i1v">Max 10 million cells per workbook. Queries noticeably slow down once a sheet exceeds ~30k–50k rows.</span></li>
+                  <li><strong data-i18n="lim.sheet.i2k">Execution Time Limit:</strong> <span data-i18n="lim.sheet.i2v">6 minutes max per script run; triggers share a 90 min/day total runtime cap on free Gmail accounts.</span></li>
+                  <li><strong data-i18n="lim.sheet.i3k">Concurrency &amp; API Calls:</strong> <span data-i18n="lim.sheet.i3v">Max 30 simultaneous executions and 20,000 URL Fetch calls/day. Multiple simultaneous punches may queue briefly.</span></li>
+                  <li><strong data-i18n="lim.sheet.i4k">Free Gmail Sending Limit:</strong> <span data-i18n="lim.sheet.i4v">Max 100 email recipients/day via MailApp/GmailApp (counts To + CC + BCC across all report emails).</span></li>
+                  <li><strong data-i18n="lim.sheet.i5k">Latency &amp; Cold Start:</strong> <span data-i18n="lim.sheet.i5v">Typical Apps Script response takes 1–4 seconds; not an instant real-time database like SQL/Firestore.</span></li>
+                  <li><strong data-i18n="lim.sheet.i6k">Authorization Dependency:</strong> <span data-i18n="lim.sheet.i6v">If script permissions are revoked or code is redeployed without updating the /exec URL, attendance sync fails.</span></li>
+                </ul>
+              </article>
+
+              <!-- 4. Google Drive Picture Backend -->
+              <article class="lim-card" data-lim-cat="google">
+                <header class="lim-card-head">
+                  <span class="lim-card-icon lim-icon-drive" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                  </span>
+                  <div class="lim-card-head-copy">
+                    <h3 class="lim-card-title" data-i18n="lim.drive.title">4. Google Drive (Attendance Photos)</h3>
+                    <p class="lim-card-sub" data-i18n="lim.drive.sub">Same Google Account · Served via /api/drive-image Proxy</p>
+                  </div>
+                  <span class="lim-plan-tag lim-plan-warn" data-i18n="lim.tag.rateLimit">Not a CDN</span>
+                </header>
+                <ul class="lim-list">
+                  <li><strong data-i18n="lim.drive.i1k">Consumes Shared 15 GB:</strong> <span data-i18n="lim.drive.i1v">Every duty selfie/photo permanently uses Drive quota until manually deleted or archived offline.</span></li>
+                  <li><strong data-i18n="lim.drive.i2k">App Proxy Limits:</strong> <span data-i18n="lim.drive.i2v">/api/drive-image only serves images up to 6 MB, caps width at 1600 px, and caches responses for 1 hour.</span></li>
+                  <li><strong data-i18n="lim.drive.i3k">Permission Requirement:</strong> <span data-i18n="lim.drive.i3v">Photos must remain link-accessible; restricting folder sharing immediately breaks photos in Dashboard &amp; PDFs.</span></li>
+                  <li><strong data-i18n="lim.drive.i4k">Throttling Under Load:</strong> <span data-i18n="lim.drive.i4v">Drive is not a high-traffic CDN; rapid thumbnail requests may temporarily return 403/404 or load slowly.</span></li>
+                  <li><strong data-i18n="lim.drive.i5k">No Automatic Compression:</strong> <span data-i18n="lim.drive.i5v">Large originals uploaded without compression fill the 15 GB quota much faster (auto-resizing helps only display).</span></li>
+                </ul>
+              </article>
+
+              <!-- 5. Firebase Spark Plan -->
+              <article class="lim-card" data-lim-cat="firebase">
+                <header class="lim-card-head">
+                  <span class="lim-card-icon lim-icon-firebase" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2 4 7v10l8 5 8-5V7l-8-5z"/><path d="M12 22V12"/><path d="m20 7-8 5-8-5"/></svg>
+                  </span>
+                  <div class="lim-card-head-copy">
+                    <h3 class="lim-card-title" data-i18n="lim.firebase.title">5. Firebase Spark Plan (Firestore)</h3>
+                    <p class="lim-card-sub" data-i18n="lim.firebase.sub">Users, Logins, Notifications &amp; Masterlogs · No Card / No Blaze</p>
+                  </div>
+                  <span class="lim-plan-tag lim-plan-ok" data-i18n="lim.tag.noCharge">Zero Billing Risk</span>
+                </header>
+                <ul class="lim-list">
+                  <li><strong data-i18n="lim.firebase.i1k">Document Reads:</strong> <span data-i18n="lim.firebase.i1v">50,000 reads/day max. Loading full Masterlogs, real-time listeners, and repeated refreshes all consume reads.</span></li>
+                  <li><strong data-i18n="lim.firebase.i2k">Document Writes &amp; Deletes:</strong> <span data-i18n="lim.firebase.i2v">20,000 writes/day and 20,000 deletes/day. Every login, audit event, user edit, and alert counts as a write.</span></li>
+                  <li><strong data-i18n="lim.firebase.i3k">Storage &amp; Bandwidth:</strong> <span data-i18n="lim.firebase.i3v">1 GiB total Firestore storage and 10 GiB/month network egress (text logs stay small, but images must never go here).</span></li>
+                  <li><strong data-i18n="lim.firebase.i4k">Per-Document Caps:</strong> <span data-i18n="lim.firebase.i4v">1 MiB hard max per document. Masterlogs enforce short fields (details max 600 chars, action max 120 chars).</span></li>
+                  <li><strong data-i18n="lim.firebase.i5k">Hard Stop at Midnight PT:</strong> <span data-i18n="lim.firebase.i5v">If daily quota runs out, reads/writes pause until 12:00 AM Pacific Time (no unexpected bill on Spark).</span></li>
+                  <li><strong data-i18n="lim.firebase.i6k">No Cloud Functions / Storage:</strong> <span data-i18n="lim.firebase.i6v">Server-side Firebase Cloud Functions and automated Firestore backups require the paid Blaze plan.</span></li>
+                </ul>
+              </article>
+
+              <!-- 6. GitHub Source & Releases (APK) -->
+              <article class="lim-card" data-lim-cat="github">
+                <header class="lim-card-head">
+                  <span class="lim-card-icon lim-icon-github" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"/></svg>
+                  </span>
+                  <div class="lim-card-head-copy">
+                    <h3 class="lim-card-title" data-i18n="lim.github.title">6. GitHub Source &amp; Release APK Builds</h3>
+                    <p class="lim-card-sub" data-i18n="lim.github.sub">GitHub Actions (ubuntu-latest) + Releases Distribution</p>
+                  </div>
+                  <span class="lim-plan-tag" data-i18n="lim.tag.ciLimit">Actions Quota</span>
+                </header>
+                <ul class="lim-list">
+                  <li><strong data-i18n="lim.github.i1k">GitHub Actions Minutes:</strong> <span data-i18n="lim.github.i1v">Unlimited free for Public repos; 2,000 min/month cap for Private repos (~5–12 min per Android APK build).</span></li>
+                  <li><strong data-i18n="lim.github.i2k">File &amp; Release Size Limits:</strong> <span data-i18n="lim.github.i2v">Max 100 MB per file in git repo (keep repo &lt; 1 GB); max 2 GB per APK asset attached to a GitHub Release.</span></li>
+                  <li><strong data-i18n="lim.github.i3k">Unauthenticated API Rate Limit:</strong> <span data-i18n="lim.github.i3v">60 requests/hour per IP on api.github.com (shared Vercel IPs can hit 429; app-version.json is checked first to avoid this).</span></li>
+                  <li><strong data-i18n="lim.github.i4k">Public Visibility for Updates:</strong> <span data-i18n="lim.github.i4v">If the repository is switched to Private, public APK downloads and automatic in-app update checks stop working.</span></li>
+                  <li><strong data-i18n="lim.github.i5k">Manual Android APK Installs:</strong> <span data-i18n="lim.github.i5v">No Google Play auto-update; users must enable "Install unknown apps" and tap Update Now manually.</span></li>
+                  <li><strong data-i18n="lim.github.i6k">Signing Key Consistency:</strong> <span data-i18n="lim.github.i6v">Every APK update must use the same signing keystore; changing keys forces users to uninstall &amp; reinstall.</span></li>
+                </ul>
+              </article>
+
+              <!-- 7. AI NID Scan, WebView & Device Limits -->
+              <article class="lim-card lim-card-wide" data-lim-cat="app">
+                <header class="lim-card-head">
+                  <span class="lim-card-icon lim-icon-app" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+                  </span>
+                  <div class="lim-card-head-copy">
+                    <h3 class="lim-card-title" data-i18n="lim.app.title">7. AI NID Scan, WebView &amp; Browser Limits</h3>
+                    <p class="lim-card-sub" data-i18n="lim.app.sub">Cloudflare Workers AI / Gemini Fallback · Android APK · Local Storage</p>
+                  </div>
+                  <span class="lim-plan-tag lim-plan-warn" data-i18n="lim.tag.runtime">Runtime Limits</span>
+                </header>
+                <ul class="lim-list lim-list-2col">
+                  <li><strong data-i18n="lim.app.i1k">AI NID Scan Free Quota:</strong> <span data-i18n="lim.app.i1v">Cloudflare Workers AI free tier caps daily neurons (10,000/day); Gemini fallback also enforces free RPM/RPD caps (429 resets daily).</span></li>
+                  <li><strong data-i18n="lim.app.i2k">NID Image Count &amp; Quality:</strong> <span data-i18n="lim.app.i2v">Max 2 images per scan. Blurry, dark, glared, or old laminated cards can miss fields — always verify extracted Bangla text.</span></li>
+                  <li><strong data-i18n="lim.app.i3k">Online Requirement:</strong> <span data-i18n="lim.app.i3v">Live attendance punches, PF lookup, Masterlogs, and APK updates require an active internet connection (no full offline sync DB).</span></li>
+                  <li><strong data-i18n="lim.app.i4k">Background Alert Delays:</strong> <span data-i18n="lim.app.i4v">APK notifications use Android JobScheduler polling (not paid FCM servers); battery saver modes can delay push alerts.</span></li>
+                  <li><strong data-i18n="lim.app.i5k">Browser Storage (~5 MB):</strong> <span data-i18n="lim.app.i5v">Preferences, training drafts, and local caches clear if a user wipes browser/app data or switches devices.</span></li>
+                  <li><strong data-i18n="lim.app.i6k">PDF / Print Rendering:</strong> <span data-i18n="lim.app.i6v">html2canvas/jsPDF runs on the user's phone CPU/RAM; very large multi-page reports may take longer or clip on low-RAM devices.</span></li>
+                </ul>
+              </article>
+            </div>
+
+            <!-- Admin Free-Tier Health Checklist -->
+            <section class="lim-checklist-card" aria-labelledby="lim-checklist-heading">
+              <div class="lim-checklist-head">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+                <h3 id="lim-checklist-heading" data-i18n="lim.check.title">Recommended Admin Maintenance Checklist</h3>
+              </div>
+              <div class="lim-checklist-grid">
+                <div class="lim-check-item">
+                  <span class="lim-check-dot"></span>
+                  <span data-i18n="lim.check.c1">Check Google Drive 15 GB usage monthly; archive old duty photos before reaching 12 GB (80%).</span>
+                </div>
+                <div class="lim-check-item">
+                  <span class="lim-check-dot"></span>
+                  <span data-i18n="lim.check.c2">Export Attendance Google Sheets as Excel/CSV backups every month to protect historical records.</span>
+                </div>
+                <div class="lim-check-item">
+                  <span class="lim-check-dot"></span>
+                  <span data-i18n="lim.check.c3">Monitor Firebase Console reads (50k/day) &amp; writes (20k/day) — keep Spark plan without billing.</span>
+                </div>
+                <div class="lim-check-item">
+                  <span class="lim-check-dot"></span>
+                  <span data-i18n="lim.check.c4">Keep GitHub repo signing keystore &amp; recovery codes backed up safely outside the phone.</span>
+                </div>
+              </div>
+              <div class="lim-actions-row">
+                <a href="#tools" class="btn btn-mint-outline btn-compact" data-lim-nav="#tools">
+                  <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m15 18-6-6 6-6"/></svg>
+                  <span data-i18n="tools.backToMenuAria">Back to Menu</span>
+                </a>
+                <a href="#tools-masterlogs" class="btn btn-secondary btn-compact" data-lim-nav="#tools-masterlogs">
+                  <span data-i18n="tools.masterlogs.title">Masterlogs</span>
+                </a>
+                <a href="#tools-attendance-admin-settings" class="btn btn-secondary btn-compact" data-lim-nav="#tools-attendance-admin-settings">
+                  <span data-i18n="lim.btn.settings">Attendance Settings</span>
+                </a>
+              </div>
+            </section>
           </div>
         </div>
 

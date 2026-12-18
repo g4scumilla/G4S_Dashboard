@@ -1278,6 +1278,12 @@ html.dark #tools-menu-view .tools-prefs-merged-bar .tools-choice-btn.is-active {
   color: #b91c1c;
 }
 
+.tools-icon-limitations {
+  background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+  border-color: #fcd34d;
+  color: #b45309;
+}
+
 .tools-icon-profile {
   background: linear-gradient(135deg, #ecfeff 0%, #cffafe 100%);
   border-color: #67e8f9;
@@ -5235,6 +5241,12 @@ html.dark .tools-icon-masterlogs {
   background: rgba(239, 68, 68, 0.18);
   border-color: rgba(252, 165, 165, 0.42);
   color: #fca5a5;
+}
+
+html.dark .tools-icon-limitations {
+  background: rgba(245, 158, 11, 0.18);
+  border-color: rgba(252, 211, 77, 0.44);
+  color: #fcd34d;
 }
 
 html.dark .tools-icon-profile {
@@ -15938,3 +15950,2177 @@ html.dark .topbar .btn-topbar-signout:hover {
   color: #fecaca;
 }
 /* End TRIAL: Light Emerald Top Header */
+
+/* Admin-Only Limitations Menu & View */
+@media (min-width: 600px) {
+  #tools-admin-section #tools-limitations-link {
+    grid-column: 1 / -1;
+  }
+}
+
+.lim-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.lim-overview-card {
+  border: 1.5px solid var(--border-strong);
+  border-radius: 14px;
+  background: linear-gradient(180deg, var(--bg-subtle) 0%, var(--bg-surface) 100%);
+  padding: 12px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.lim-overview-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.lim-overview-badge-wrap {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.lim-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  border: 1px solid transparent;
+}
+
+.lim-badge-admin {
+  background: #fef3c7;
+  border-color: #fcd34d;
+  color: #92400e;
+}
+
+.lim-badge-free {
+  background: var(--accent-emerald-soft);
+  border-color: var(--accent-emerald-border);
+  color: var(--accent-emerald-deep);
+}
+
+html.dark .lim-badge-admin {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(252, 211, 77, 0.38);
+  color: #fde68a;
+}
+
+.lim-copy-btn {
+  min-height: 32px;
+  padding: 0 10px;
+  font-size: 0.75rem;
+}
+
+.lim-overview-desc {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.42;
+  color: var(--text-secondary);
+}
+
+.lim-stack-meta {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 6px;
+}
+
+@media (min-width: 640px) {
+  .lim-stack-meta {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+}
+
+.lim-meta-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 10px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-surface);
+  min-width: 0;
+}
+
+.lim-meta-chip svg {
+  width: 16px;
+  height: 16px;
+  color: var(--accent-emerald);
+  flex-shrink: 0;
+}
+
+.lim-meta-chip > div {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.lim-meta-lbl {
+  font-size: 0.66rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  line-height: 1.2;
+}
+
+.lim-meta-val {
+  font-size: 0.73rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.lim-mono {
+  font-family: var(--font-mono);
+}
+
+.lim-copy-status {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--success-text);
+  background: var(--success-bg);
+  border: 1px solid var(--success-border);
+  border-radius: 8px;
+  padding: 5px 9px;
+}
+
+.lim-copy-status.is-error {
+  color: var(--error-text);
+  background: var(--error-bg);
+  border-color: var(--error-border);
+}
+
+.lim-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.lim-filter-chip {
+  appearance: none;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 0.73rem;
+  font-weight: 700;
+  padding: 5px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.lim-filter-chip:hover {
+  border-color: var(--accent-emerald);
+  color: var(--text-primary);
+}
+
+.lim-filter-chip.is-active {
+  background: var(--accent-emerald);
+  border-color: var(--accent-emerald);
+  color: #ffffff;
+}
+
+.lim-cards-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 9px;
+  min-width: 0;
+}
+
+@media (min-width: 820px) {
+  .lim-cards-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .lim-card-wide {
+    grid-column: 1 / -1;
+  }
+}
+
+.lim-card {
+  border: 1.5px solid var(--border-hairline);
+  border-radius: 13px;
+  background: var(--bg-surface);
+  padding: 11px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.lim-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding-bottom: 7px;
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.lim-card-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  border: 1px solid var(--border-strong);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.lim-card-icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.lim-icon-vercel {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+.lim-icon-google {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+  color: #1d4ed8;
+}
+
+.lim-icon-sheet {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+  color: #047857;
+}
+
+.lim-icon-drive {
+  background: #f0f9ff;
+  border-color: #bae6fd;
+  color: #0369a1;
+}
+
+.lim-icon-firebase {
+  background: #fffbeb;
+  border-color: #fde68a;
+  color: #b45309;
+}
+
+.lim-icon-github {
+  background: #f5f3ff;
+  border-color: #ddd6fe;
+  color: #5b21b6;
+}
+
+.lim-icon-app {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #b91c1c;
+}
+
+html.dark .lim-icon-vercel {
+  background: rgba(148, 163, 184, 0.16);
+  border-color: rgba(203, 213, 225, 0.35);
+  color: #f1f5f9;
+}
+
+html.dark .lim-icon-google {
+  background: rgba(59, 130, 246, 0.18);
+  border-color: rgba(147, 197, 253, 0.38);
+  color: #93c5fd;
+}
+
+html.dark .lim-icon-sheet {
+  background: rgba(16, 185, 129, 0.18);
+  border-color: rgba(110, 231, 183, 0.38);
+  color: #6ee7b7;
+}
+
+html.dark .lim-icon-drive {
+  background: rgba(14, 165, 233, 0.18);
+  border-color: rgba(125, 211, 252, 0.38);
+  color: #7dd3fc;
+}
+
+html.dark .lim-icon-firebase {
+  background: rgba(245, 158, 11, 0.18);
+  border-color: rgba(252, 211, 77, 0.38);
+  color: #fcd34d;
+}
+
+html.dark .lim-icon-github {
+  background: rgba(139, 92, 246, 0.18);
+  border-color: rgba(196, 181, 253, 0.38);
+  color: #c4b5fd;
+}
+
+html.dark .lim-icon-app {
+  background: rgba(239, 68, 68, 0.18);
+  border-color: rgba(252, 165, 165, 0.38);
+  color: #fca5a5;
+}
+
+.lim-card-head-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.lim-card-title {
+  margin: 0;
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  line-height: 1.25;
+}
+
+.lim-card-sub {
+  margin: 2px 0 0;
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.lim-plan-tag {
+  flex-shrink: 0;
+  font-size: 0.64rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.lim-plan-warn {
+  background: var(--warning-bg);
+  border-color: var(--warning-border);
+  color: var(--warning-text);
+}
+
+.lim-plan-ok {
+  background: var(--success-bg);
+  border-color: var(--success-border);
+  color: var(--success-text);
+}
+
+.lim-list {
+  margin: 0;
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 0.77rem;
+  line-height: 1.38;
+  color: var(--text-secondary);
+}
+
+.lim-list strong {
+  color: var(--text-primary);
+  font-weight: 700;
+}
+
+@media (min-width: 820px) {
+  .lim-list-2col {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 20px;
+    row-gap: 6px;
+  }
+}
+
+.lim-checklist-card {
+  border: 1.5px solid var(--accent-emerald-border);
+  border-radius: 13px;
+  background: var(--accent-emerald-soft);
+  padding: 12px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.lim-checklist-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--accent-emerald-deep);
+}
+
+.lim-checklist-head svg {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}
+
+.lim-checklist-head h3 {
+  margin: 0;
+  font-size: 0.86rem;
+  font-weight: 800;
+}
+
+.lim-checklist-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 6px;
+}
+
+@media (min-width: 720px) {
+  .lim-checklist-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+}
+
+.lim-check-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  font-size: 0.76rem;
+  line-height: 1.35;
+  color: var(--text-primary);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  border-radius: 9px;
+  padding: 7px 9px;
+}
+
+.lim-check-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent-emerald);
+  margin-top: 5px;
+  flex-shrink: 0;
+}
+
+.lim-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  padding-top: 2px;
+}
+
+@media (max-width: 480px) {
+  .lim-card-head {
+    flex-wrap: wrap;
+  }
+
+  .lim-plan-tag {
+    margin-left: 41px;
+  }
+}
+
+/* ============================================================================
+   Admin Dashboard — Clean, Minimal, Compact & Iconed Polish (Light + Dark)
+   ============================================================================ */
+#tools-attendance-admin-view .ata-header {
+  padding: 6px 0 9px;
+  border: 0;
+  border-bottom: 1px solid var(--border-hairline);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+html.dark #tools-attendance-admin-view .ata-header {
+  border-color: var(--border-hairline);
+  background: transparent;
+  box-shadow: none;
+}
+
+#tools-attendance-admin-view .ata-header-actions .btn-compact {
+  border-radius: 8px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  min-height: 34px;
+  height: 34px;
+  padding: 0 11px;
+  gap: 5px;
+  box-shadow: none;
+}
+
+#tools-attendance-admin-view .ata-auth-content-wrap {
+  gap: 10px;
+}
+
+/* Single-elevation crisp hairline cards */
+#ata-onduty-section.ata-compact-card,
+#ata-recent-logs-section.ata-compact-card,
+#ata-audit-logs-section.ata-compact-card {
+  padding: 11px 12px;
+  border: 1px solid var(--border-hairline, rgba(148, 163, 184, 0.34));
+  border-radius: 12px;
+  background: var(--bg-surface);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+html.dark #ata-onduty-section.ata-compact-card,
+html.dark #ata-recent-logs-section.ata-compact-card,
+html.dark #ata-audit-logs-section.ata-compact-card {
+  border-color: rgba(148, 163, 184, 0.2);
+  background: var(--bg-surface);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+}
+
+#ata-onduty-section .ata-compact-head {
+  padding-bottom: 5px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--border-hairline, rgba(148, 163, 184, 0.22));
+}
+
+#ata-onduty-section .ata-compact-title-row {
+  gap: 6px;
+}
+
+#ata-onduty-section .ata-title-badge-row {
+  gap: 5px;
+  flex-wrap: nowrap;
+}
+
+#ata-onduty-section .ata-title-icon-sm {
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  border-radius: 6px;
+  border-width: 1px;
+}
+
+#ata-onduty-section .ata-title-icon-sm svg {
+  width: 13px;
+  height: 13px;
+}
+
+#ata-recent-logs-section .ata-title-icon-sm,
+#ata-audit-logs-section .ata-title-icon-sm {
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
+  border-radius: 8px;
+  border-width: 1px;
+}
+
+#ata-onduty-section .ata-card-title {
+  font-size: 0.77rem;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+  white-space: nowrap;
+}
+
+#tools-attendance-admin-view #ata-onduty-section .ata-count-pill {
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-size: 0.6rem;
+  line-height: 1.25;
+}
+
+#ata-recent-logs-section .ata-card-title,
+#ata-audit-logs-section .ata-card-title {
+  font-size: 0.87rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+#ata-onduty-section .ata-card-meta,
+#ata-recent-logs-section .ata-card-meta,
+#ata-audit-logs-section .ata-card-meta {
+  font-size: 0.7rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Tabular numbers for clean vertical alignment */
+#tools-attendance-admin-view .ata-count-pill,
+#tools-attendance-admin-view .ata-onduty-elapsed,
+#tools-attendance-admin-view .ata-mono,
+#tools-attendance-admin-view .ata-audit-time,
+#tools-attendance-admin-view .ata-table td {
+  font-variant-numeric: tabular-nums;
+}
+
+#tools-attendance-admin-view .ata-count-pill {
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 0.67rem;
+  font-weight: 700;
+  border-width: 1px;
+}
+
+/* Active Duties Refresh Button */
+.ata-dash-refresh-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 30px;
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 8px;
+  border: 1px solid var(--border-hairline, rgba(148, 163, 184, 0.36));
+  background: var(--bg-page);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.ata-dash-refresh-btn:hover {
+  border-color: rgba(5, 150, 105, 0.45);
+  background: rgba(16, 185, 129, 0.08);
+  color: #047857;
+}
+
+.ata-dash-refresh-btn:focus-visible {
+  outline: 2px solid var(--accent-emerald);
+  outline-offset: 2px;
+}
+
+.ata-dash-refresh-btn:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+html.dark .ata-dash-refresh-btn {
+  border-color: rgba(148, 163, 184, 0.24);
+  background: rgba(15, 23, 42, 0.45);
+  color: var(--text-secondary);
+}
+
+html.dark .ata-dash-refresh-btn:hover {
+  border-color: rgba(52, 211, 153, 0.45);
+  background: rgba(16, 185, 129, 0.16);
+  color: #6ee7b7;
+}
+
+.ata-dash-refresh-icon {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+}
+
+@keyframes ataDashSpin {
+  to { transform: rotate(360deg); }
+}
+
+.ata-dash-refresh-btn.is-spinning .ata-dash-refresh-icon {
+  animation: ataDashSpin 0.8s linear infinite;
+}
+
+/* Active Duty Cards: ultra-compact 2-line strip, all info & icons preserved */
+#ata-onduty-section .ata-onduty-list {
+  gap: 3px;
+}
+
+#ata-onduty-section .ata-onduty-row.ata-onduty-card {
+  gap: 6px;
+  padding: 4px 7px;
+  border: 1px solid var(--border-hairline, rgba(148, 163, 184, 0.28));
+  border-radius: 7px;
+  background: var(--bg-page);
+  box-shadow: none;
+  align-items: center;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+#ata-onduty-section .ata-onduty-row.ata-onduty-card:hover {
+  transform: none;
+  border-color: rgba(5, 150, 105, 0.42);
+  box-shadow: none;
+}
+
+html.dark #ata-onduty-section .ata-onduty-row.ata-onduty-card {
+  border-color: rgba(148, 163, 184, 0.18);
+  background: rgba(15, 23, 42, 0.36);
+  box-shadow: none;
+}
+
+html.dark #ata-onduty-section .ata-onduty-row.ata-onduty-card:hover {
+  border-color: rgba(52, 211, 153, 0.38);
+}
+
+#ata-onduty-section .ata-onduty-avatar {
+  border-radius: 5px;
+  overflow: hidden;
+  flex-shrink: 0;
+  align-self: center;
+}
+
+#ata-onduty-section .ata-onduty-avatar .att-photo-thumb {
+  width: 32px;
+  height: 32px;
+  border-radius: 5px;
+  object-fit: cover;
+  display: block;
+}
+
+#ata-onduty-section .ata-onduty-body {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 1px 7px;
+  min-width: 0;
+}
+
+#ata-onduty-section .ata-onduty-row.ata-onduty-card.has-photo .ata-onduty-body {
+  padding-left: 6px;
+  border-left: 1px solid var(--border-hairline, rgba(148, 163, 184, 0.22));
+}
+
+html.dark #ata-onduty-section .ata-onduty-row.ata-onduty-card.has-photo .ata-onduty-body {
+  border-left-color: rgba(148, 163, 184, 0.16);
+}
+
+#ata-onduty-section .ata-onduty-top {
+  flex: 1 0 100%;
+  width: 100%;
+  justify-content: space-between;
+  align-items: center;
+  gap: 5px;
+}
+
+#ata-onduty-section .ata-onduty-title-wrap {
+  gap: 5px;
+}
+
+#ata-onduty-section .ata-live-dot {
+  width: 5.5px;
+  height: 5.5px;
+}
+
+#ata-onduty-section .ata-onduty-name {
+  font-size: 0.74rem;
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -0.005em;
+}
+
+#ata-onduty-section .ata-onduty-elapsed {
+  flex-shrink: 0;
+  font-size: 0.59rem;
+  font-weight: 700;
+  padding: 0 4.5px;
+  border-radius: 4px;
+  line-height: 1.32;
+  gap: 2px;
+  border: 1px solid rgba(16, 185, 129, 0.3);
+  background: rgba(16, 185, 129, 0.1);
+  color: #047857;
+}
+
+#ata-onduty-section .ata-onduty-elapsed .ata-mini-icon {
+  width: 9px;
+  height: 9px;
+}
+
+html.dark #ata-onduty-section .ata-onduty-elapsed {
+  border-color: rgba(52, 211, 153, 0.35);
+  background: rgba(16, 185, 129, 0.16);
+  color: #6ee7b7;
+}
+
+#ata-onduty-section .ata-onduty-meta-row {
+  display: inline-flex;
+  flex: 0 1 auto;
+  width: auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 1px 6px;
+  margin-top: 0;
+  font-size: 0.6rem;
+  line-height: 1.15;
+  color: var(--text-secondary);
+  white-space: normal;
+}
+
+#ata-onduty-section .ata-onduty-meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+#ata-onduty-section .ata-onduty-meta-item .ata-mini-icon {
+  width: 9px;
+  height: 9px;
+  opacity: 0.66;
+}
+
+#ata-onduty-section .ata-onduty-details.ata-onduty-details-inline {
+  display: inline-flex;
+  flex: 0 1 auto;
+  width: auto;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 1px 6px;
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+html.dark #ata-onduty-section .ata-onduty-details.ata-onduty-details-inline {
+  border-top: 0;
+}
+
+#ata-onduty-section .ata-onduty-details .ata-onduty-in-meta,
+#ata-onduty-section .ata-onduty-details .ata-onduty-loc {
+  font-size: 0.6rem;
+  line-height: 1.15;
+  gap: 2px;
+}
+
+#ata-onduty-section .ata-onduty-details .ata-mini-icon,
+#ata-onduty-section .ata-onduty-details .ata-loc-pin {
+  width: 9px;
+  height: 9px;
+}
+
+#ata-onduty-section .ata-onduty-details .ata-loc-link {
+  font-size: 0.6rem;
+  line-height: 1.15;
+  max-width: 100%;
+  gap: 2px;
+}
+
+#ata-onduty-section .ata-empty-iconed {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px dashed var(--border-hairline, rgba(148, 163, 184, 0.42));
+  border-radius: 9px;
+  background: var(--bg-page);
+  color: var(--text-muted);
+}
+
+#ata-onduty-section .ata-empty-iconed p {
+  margin: 0;
+  font-size: 0.76rem;
+}
+
+.ata-empty-svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  opacity: 0.7;
+}
+
+/* Rich Expand / Collapse buttons — clean, crisp, effortless to tap */
+#ata-recent-logs-section .ata-collapsible-head,
+#ata-audit-logs-section .ata-collapsible-head {
+  padding: 1px 2px;
+  border-radius: 8px;
+}
+
+#ata-recent-logs-section .ata-collapsible-head[aria-expanded="true"],
+#ata-audit-logs-section .ata-collapsible-head[aria-expanded="true"] {
+  padding-bottom: 9px;
+  margin-bottom: 9px;
+  border-bottom: 1px solid var(--border-hairline, rgba(148, 163, 184, 0.24));
+}
+
+#tools-attendance-admin-view .ata-collapse-indicator {
+  min-height: 36px;
+  padding: 5px 8px 5px 11px;
+  border-radius: 9px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  border-width: 1px;
+  box-shadow: 0 1px 3px rgba(5, 150, 105, 0.1);
+}
+
+/* Clean Ultra-Compact Attendance Logs Table (matches Active Duty density) */
+#ata-recent-logs-section .ata-table-scroll {
+  border: 1px solid var(--border-hairline, rgba(148, 163, 184, 0.28));
+  border-radius: 8px;
+}
+
+html.dark #ata-recent-logs-section .ata-table-scroll {
+  border-color: rgba(148, 163, 184, 0.2);
+}
+
+#ata-recent-logs-section .ata-table {
+  font-size: 0.66rem;
+}
+
+#ata-recent-logs-section .ata-table thead th {
+  border: 0;
+  border-bottom: 1px solid var(--border-hairline, rgba(148, 163, 184, 0.3));
+  border-radius: 0;
+  padding: 5px 6px;
+  font-size: 0.59rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  background: var(--bg-page);
+}
+
+#ata-recent-logs-section .ata-table tbody td {
+  border: 0;
+  border-bottom: 1px solid var(--border-hairline, rgba(148, 163, 184, 0.18));
+  padding: 4px 6px;
+  font-size: 0.63rem;
+  line-height: 1.15;
+}
+
+#ata-recent-logs-section .ata-cell-strong {
+  font-size: 0.69rem;
+  line-height: 1.15;
+}
+
+#ata-recent-logs-section .ata-cell-sub {
+  font-size: 0.57rem;
+  line-height: 1.1;
+}
+
+#ata-recent-logs-section .ata-mini-icon,
+#ata-recent-logs-section .ata-loc-pin {
+  width: 9.5px;
+  height: 9.5px;
+}
+
+#ata-recent-logs-section .ata-loc-link {
+  font-size: 0.59rem;
+  line-height: 1.12;
+  gap: 2px;
+}
+
+#ata-recent-logs-section .ata-photo-thumb-btn,
+#ata-recent-logs-section .ata-onduty-avatar {
+  border-radius: 4px;
+}
+
+#ata-recent-logs-section .att-photo-thumb {
+  width: 26px;
+  height: 26px;
+  border-radius: 4px;
+}
+
+#ata-recent-logs-section .att-pic-pair {
+  gap: 3px;
+}
+
+#ata-recent-logs-section .ata-rem-pill {
+  padding: 0 5px;
+  border-radius: 4px;
+  font-size: 0.57rem;
+  line-height: 1.3;
+  gap: 2px;
+}
+
+#ata-recent-logs-section .ata-recent-footer {
+  margin-top: 6px;
+}
+
+#ata-recent-logs-section .ata-load-more-btn {
+  min-height: 30px;
+  padding: 3px 12px;
+  font-size: 0.7rem;
+}
+
+#ata-recent-logs-section .ata-table tbody tr:hover td {
+  background: rgba(16, 185, 129, 0.04);
+}
+
+html.dark #ata-recent-logs-section .ata-table tbody tr:hover td {
+  background: rgba(16, 185, 129, 0.08);
+}
+
+#ata-recent-logs-section .ata-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+/* Clean Audit Logs Rows & Controls */
+#ata-audit-logs-section .ata-audit-controls {
+  gap: 6px;
+  margin-bottom: 9px;
+}
+
+#ata-audit-logs-section .ata-audit-search-input,
+#ata-audit-logs-section .ata-audit-select,
+#ata-audit-logs-section .ata-audit-refresh-btn {
+  border-radius: 8px;
+  border-width: 1px;
+  border-color: var(--border-hairline, rgba(148, 163, 184, 0.34));
+  min-height: 36px;
+}
+
+html.dark #ata-audit-logs-section .ata-audit-search-input,
+html.dark #ata-audit-logs-section .ata-audit-select,
+html.dark #ata-audit-logs-section .ata-audit-refresh-btn {
+  border-color: rgba(148, 163, 184, 0.22);
+}
+
+#ata-audit-logs-section .ata-audit-list {
+  gap: 6px;
+}
+
+#ata-audit-logs-section .ata-audit-row {
+  padding: 8px 10px;
+  border: 1px solid var(--border-hairline, rgba(148, 163, 184, 0.28));
+  border-radius: 9px;
+  box-shadow: none;
+}
+
+html.dark #ata-audit-logs-section .ata-audit-row {
+  border-color: rgba(148, 163, 184, 0.18);
+  background: rgba(15, 23, 42, 0.36);
+}
+
+#ata-audit-logs-section .ata-audit-row:hover,
+#ata-audit-logs-section .ata-audit-row:focus-visible {
+  border-color: rgba(5, 150, 105, 0.48);
+  background: var(--bg-subtle);
+}
+
+html.dark #ata-audit-logs-section .ata-audit-row:hover,
+html.dark #ata-audit-logs-section .ata-audit-row:focus-visible {
+  border-color: rgba(52, 211, 153, 0.48);
+  background: rgba(15, 23, 42, 0.62);
+}
+
+#ata-audit-logs-section .ata-audit-action {
+  font-size: 0.77rem;
+  font-weight: 700;
+}
+
+#ata-audit-logs-section .ata-empty {
+  border: 1px dashed var(--border-hairline, rgba(148, 163, 184, 0.42));
+  border-radius: 9px;
+  padding: 12px 10px;
+}
+
+@media (max-width: 640px) {
+  #ata-onduty-section.ata-compact-card,
+  #ata-recent-logs-section.ata-compact-card,
+  #ata-audit-logs-section.ata-compact-card {
+    padding: 10px;
+    border-radius: 11px;
+  }
+
+  #ata-recent-logs-section .ata-table-scroll {
+    border: 0;
+    border-radius: 0;
+  }
+
+  #ata-recent-logs-section .ata-table-mobile-fit tbody {
+    gap: 3px;
+  }
+
+  #ata-recent-logs-section .ata-table tbody tr {
+    border: 1px solid var(--border-hairline, rgba(148, 163, 184, 0.28));
+    border-radius: 7px;
+    margin-bottom: 0;
+    box-shadow: none;
+    padding: 4px 7px;
+    gap: 1px 6px;
+  }
+
+  html.dark #ata-recent-logs-section .ata-table tbody tr {
+    border-color: rgba(148, 163, 184, 0.18);
+    box-shadow: none;
+  }
+
+  #ata-recent-logs-section .ata-table-mobile-fit tbody tr:last-child {
+    border-bottom: 1px solid var(--border-hairline, rgba(148, 163, 184, 0.28));
+  }
+
+  html.dark #ata-recent-logs-section .ata-table-mobile-fit tbody tr:last-child {
+    border-bottom-color: rgba(148, 163, 184, 0.18);
+  }
+
+  #ata-recent-logs-section .ata-table-mobile-fit tbody td {
+    font-size: 0.59rem;
+    line-height: 1.14;
+    padding: 0;
+  }
+
+  #ata-recent-logs-section .ata-table-mobile-fit td[data-col="officer"] .ata-cell-strong {
+    font-size: 0.72rem;
+    line-height: 1.12;
+  }
+
+  #ata-recent-logs-section .ata-table-mobile-fit td[data-col="officer"] .ata-cell-sub {
+    font-size: 0.56rem;
+    line-height: 1.1;
+  }
+
+  #ata-recent-logs-section .ata-table-mobile-fit td[data-col="dur"],
+  #ata-recent-logs-section .ata-table-mobile-fit td[data-col="pic"] {
+    padding-top: 2px;
+    margin-top: 1px;
+    border-top: 1px solid var(--border-hairline, rgba(148, 163, 184, 0.18)) !important;
+  }
+
+  #ata-recent-logs-section .ata-table-mobile-fit td[data-col="pic"] .att-photo-thumb {
+    width: 26px;
+    height: 26px;
+    border-radius: 4px;
+  }
+
+  #ata-recent-logs-section .ata-table-mobile-fit .ata-cell-loc,
+  #ata-recent-logs-section .ata-table-mobile-fit .ata-loc-link {
+    font-size: 0.56rem;
+    line-height: 1.1;
+  }
+
+  #ata-recent-logs-section .ata-table-mobile-fit .ata-inline-icon-row {
+    gap: 3px;
+  }
+
+  #ata-recent-logs-section .ata-table-mobile-fit .ata-mini-icon,
+  #ata-recent-logs-section .ata-table-mobile-fit .ata-loc-pin {
+    width: 9px;
+    height: 9px;
+  }
+}
+
+@media (max-width: 480px) {
+  #tools-attendance-admin-view .ata-header-actions .btn-compact {
+    padding: 0;
+    width: 36px;
+    height: 36px;
+    min-height: 36px;
+  }
+
+  .ata-dash-refresh-label {
+    display: none;
+  }
+
+  .ata-dash-refresh-btn {
+    width: 32px;
+    height: 32px;
+    min-height: 32px;
+    padding: 0;
+  }
+
+  #tools-attendance-admin-view .ata-collapse-indicator {
+    padding: 4px 7px 4px 9px;
+    gap: 5px;
+    font-size: 0.72rem;
+  }
+}
+
+/* ============================================================================
+   Stylish Expandable Menus Redesign — Attendance Logs (Amber) & Masterlogs (Blue)
+   ============================================================================ */
+@keyframes ataPanelReveal {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -4px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+#ata-recent-logs-section .ata-collapsible-body:not(.hidden),
+#ata-audit-logs-section .ata-collapsible-body:not(.hidden) {
+  animation: ataPanelReveal 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #ata-recent-logs-section .ata-collapsible-body:not(.hidden),
+  #ata-audit-logs-section .ata-collapsible-body:not(.hidden) {
+    animation: none;
+  }
+}
+
+/* Shared Refined Menu Card Geometry */
+#ata-recent-logs-section.ata-compact-card,
+#ata-audit-logs-section.ata-compact-card {
+  padding: 8px 10px;
+  border-radius: 12px;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+#ata-recent-logs-section .ata-collapsible-head,
+#ata-audit-logs-section .ata-collapsible-head {
+  padding: 2px;
+  gap: 8px;
+  border-radius: 8px;
+  transition: background-color 0.15s ease;
+}
+
+#ata-recent-logs-section .ata-collapsible-head[aria-expanded="true"],
+#ata-audit-logs-section .ata-collapsible-head[aria-expanded="true"] {
+  padding-bottom: 8px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--border-hairline, rgba(148, 163, 184, 0.24));
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+#ata-recent-logs-section .ata-title-icon-sm,
+#ata-audit-logs-section .ata-title-icon-sm {
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
+  border-radius: 8px;
+}
+
+#ata-recent-logs-section .ata-card-title,
+#ata-audit-logs-section .ata-card-title {
+  font-size: 0.82rem;
+  font-weight: 700;
+  line-height: 1.18;
+  letter-spacing: -0.012em;
+}
+
+#ata-recent-logs-section .ata-card-meta,
+#ata-audit-logs-section .ata-card-meta {
+  font-size: 0.66rem;
+  font-weight: 600;
+  line-height: 1.2;
+  margin-top: 1px;
+  color: var(--text-muted);
+}
+
+/* Signature Expand Button Base */
+#ata-recent-logs-section .ata-collapse-indicator,
+#ata-audit-logs-section .ata-collapse-indicator {
+  min-height: 32px;
+  padding: 4px 6px 4px 9px;
+  border-radius: 9px;
+  font-size: 0.71rem;
+  font-weight: 700;
+  letter-spacing: 0.005em;
+  gap: 5px;
+  box-shadow: none;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.12s ease;
+}
+
+#ata-recent-logs-section .ata-collapse-chevron-box,
+#ata-audit-logs-section .ata-collapse-chevron-box {
+  width: 19px;
+  height: 19px;
+  border-radius: 6px;
+}
+
+#ata-recent-logs-section .ata-collapse-lead-icon,
+#ata-audit-logs-section .ata-collapse-lead-icon {
+  width: 12px;
+  height: 12px;
+}
+
+/* Attendance Logs — Warm Amber Accent */
+#ata-recent-logs-section:has(.ata-collapsible-head[aria-expanded="true"]) {
+  border-color: rgba(217, 119, 6, 0.36);
+}
+
+#ata-recent-logs-section .ata-collapsible-head:hover {
+  background: rgba(245, 158, 11, 0.06);
+}
+
+#ata-recent-logs-section .ata-collapse-indicator {
+  border: 1px solid rgba(217, 119, 6, 0.36);
+  background: rgba(245, 158, 11, 0.1);
+  color: #92400e;
+}
+
+#ata-recent-logs-section .ata-collapsible-head:hover .ata-collapse-indicator {
+  border-color: rgba(217, 119, 6, 0.58);
+  background: rgba(245, 158, 11, 0.18);
+  box-shadow: none;
+}
+
+#ata-recent-logs-section .ata-collapse-chevron-box {
+  background: rgba(217, 119, 6, 0.14);
+  border: 1px solid rgba(217, 119, 6, 0.22);
+}
+
+#ata-recent-logs-section .ata-collapsible-head[aria-expanded="true"] .ata-collapse-indicator {
+  border-color: #d97706;
+  background: linear-gradient(180deg, #f59e0b 0%, #d97706 100%);
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(217, 119, 6, 0.26);
+}
+
+#ata-recent-logs-section .ata-collapsible-head[aria-expanded="true"] .ata-collapse-chevron-box {
+  background: rgba(255, 255, 255, 0.22);
+  border-color: rgba(255, 255, 255, 0.32);
+}
+
+#ata-recent-logs-section .ata-load-more-btn {
+  border-color: rgba(217, 119, 6, 0.38);
+  color: #b45309;
+  background: rgba(245, 158, 11, 0.08);
+  border-radius: 8px;
+}
+
+#ata-recent-logs-section .ata-load-more-btn:hover {
+  border-color: #d97706;
+  background: rgba(245, 158, 11, 0.16);
+}
+
+html.dark #ata-recent-logs-section:has(.ata-collapsible-head[aria-expanded="true"]) {
+  border-color: rgba(251, 191, 36, 0.34);
+}
+
+html.dark #ata-recent-logs-section .ata-collapsible-head:hover {
+  background: rgba(245, 158, 11, 0.09);
+}
+
+html.dark #ata-recent-logs-section .ata-collapse-indicator {
+  border-color: rgba(251, 191, 36, 0.38);
+  background: rgba(245, 158, 11, 0.16);
+  color: #fcd34d;
+}
+
+html.dark #ata-recent-logs-section .ata-collapsible-head:hover .ata-collapse-indicator {
+  border-color: rgba(251, 191, 36, 0.62);
+  background: rgba(245, 158, 11, 0.24);
+}
+
+html.dark #ata-recent-logs-section .ata-collapse-chevron-box {
+  background: rgba(251, 191, 36, 0.16);
+  border-color: rgba(251, 191, 36, 0.28);
+}
+
+html.dark #ata-recent-logs-section .ata-collapsible-head[aria-expanded="true"] .ata-collapse-indicator {
+  border-color: #fbbf24;
+  background: linear-gradient(180deg, #d97706 0%, #b45309 100%);
+  color: #ffffff;
+}
+
+html.dark #ata-recent-logs-section .ata-load-more-btn {
+  border-color: rgba(251, 191, 36, 0.38);
+  color: #fcd34d;
+  background: rgba(245, 158, 11, 0.14);
+}
+
+/* Masterlogs — Crisp Royal Blue Accent */
+#ata-audit-logs-section:has(.ata-collapsible-head[aria-expanded="true"]) {
+  border-color: rgba(37, 99, 235, 0.36);
+}
+
+#ata-audit-logs-section .ata-collapsible-head:hover {
+  background: rgba(59, 130, 246, 0.06);
+}
+
+#ata-audit-logs-section .ata-collapse-indicator {
+  border: 1px solid rgba(37, 99, 235, 0.34);
+  background: rgba(59, 130, 246, 0.1);
+  color: #1e40af;
+}
+
+#ata-audit-logs-section .ata-collapsible-head:hover .ata-collapse-indicator {
+  border-color: rgba(37, 99, 235, 0.56);
+  background: rgba(59, 130, 246, 0.17);
+  box-shadow: none;
+}
+
+#ata-audit-logs-section .ata-collapse-chevron-box {
+  background: rgba(37, 99, 235, 0.13);
+  border: 1px solid rgba(37, 99, 235, 0.22);
+}
+
+#ata-audit-logs-section .ata-collapsible-head[aria-expanded="true"] .ata-collapse-indicator {
+  border-color: #2563eb;
+  background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.26);
+}
+
+#ata-audit-logs-section .ata-collapsible-head[aria-expanded="true"] .ata-collapse-chevron-box {
+  background: rgba(255, 255, 255, 0.22);
+  border-color: rgba(255, 255, 255, 0.32);
+}
+
+#ata-audit-logs-section .ata-load-more-btn {
+  min-height: 30px;
+  padding: 3px 12px;
+  font-size: 0.7rem;
+  border-radius: 8px;
+  border-color: rgba(37, 99, 235, 0.36);
+  color: #1d4ed8;
+  background: rgba(59, 130, 246, 0.08);
+}
+
+#ata-audit-logs-section .ata-load-more-btn:hover {
+  border-color: #2563eb;
+  background: rgba(59, 130, 246, 0.15);
+}
+
+html.dark #ata-audit-logs-section:has(.ata-collapsible-head[aria-expanded="true"]) {
+  border-color: rgba(96, 165, 250, 0.34);
+}
+
+html.dark #ata-audit-logs-section .ata-collapsible-head:hover {
+  background: rgba(59, 130, 246, 0.09);
+}
+
+html.dark #ata-audit-logs-section .ata-collapse-indicator {
+  border-color: rgba(96, 165, 250, 0.38);
+  background: rgba(59, 130, 246, 0.16);
+  color: #93c5fd;
+}
+
+html.dark #ata-audit-logs-section .ata-collapsible-head:hover .ata-collapse-indicator {
+  border-color: rgba(96, 165, 250, 0.62);
+  background: rgba(59, 130, 246, 0.24);
+}
+
+html.dark #ata-audit-logs-section .ata-collapse-chevron-box {
+  background: rgba(96, 165, 250, 0.16);
+  border-color: rgba(96, 165, 250, 0.28);
+}
+
+html.dark #ata-audit-logs-section .ata-collapsible-head[aria-expanded="true"] .ata-collapse-indicator {
+  border-color: #60a5fa;
+  background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
+  color: #ffffff;
+}
+
+html.dark #ata-audit-logs-section .ata-load-more-btn {
+  border-color: rgba(96, 165, 250, 0.38);
+  color: #93c5fd;
+  background: rgba(59, 130, 246, 0.14);
+}
+
+/* Recessed Grouped Filter Toolbar inside Masterlogs */
+#ata-audit-logs-section .ata-audit-controls {
+  padding: 6px;
+  border-radius: 9px;
+  border: 1px solid var(--border-hairline, rgba(148, 163, 184, 0.26));
+  background: var(--bg-page);
+  gap: 5px;
+  margin-bottom: 7px;
+}
+
+html.dark #ata-audit-logs-section .ata-audit-controls {
+  border-color: rgba(148, 163, 184, 0.18);
+  background: rgba(15, 23, 42, 0.38);
+}
+
+#ata-audit-logs-section .ata-audit-search-input,
+#ata-audit-logs-section .ata-audit-select,
+#ata-audit-logs-section .ata-audit-refresh-btn {
+  min-height: 32px;
+  height: 32px;
+  padding: 0 8px;
+  font-size: 0.7rem;
+  border-radius: 7px;
+  background: var(--bg-surface);
+}
+
+#ata-audit-logs-section .ata-audit-search-input {
+  padding-left: 26px;
+}
+
+#ata-audit-logs-section .ata-audit-refresh-btn {
+  border-color: rgba(37, 99, 235, 0.34);
+  color: #1d4ed8;
+  background: rgba(59, 130, 246, 0.08);
+  font-weight: 600;
+}
+
+html.dark #ata-audit-logs-section .ata-audit-refresh-btn {
+  border-color: rgba(96, 165, 250, 0.38);
+  color: #93c5fd;
+  background: rgba(59, 130, 246, 0.16);
+}
+
+/* Ultra-Compact Masterlogs Strips (matches Active Duty & Attendance Logs) */
+#ata-audit-logs-section .ata-audit-list {
+  gap: 3px;
+}
+
+#ata-audit-logs-section .ata-audit-row {
+  padding: 5px 8px;
+  gap: 2px;
+  border-radius: 7px;
+  border-color: var(--border-hairline, rgba(148, 163, 184, 0.28));
+}
+
+#ata-audit-logs-section .ata-audit-row:hover,
+#ata-audit-logs-section .ata-audit-row:focus-visible {
+  border-color: rgba(37, 99, 235, 0.48);
+}
+
+html.dark #ata-audit-logs-section .ata-audit-row:hover,
+html.dark #ata-audit-logs-section .ata-audit-row:focus-visible {
+  border-color: rgba(96, 165, 250, 0.48);
+}
+
+#ata-audit-logs-section .ata-audit-action {
+  font-size: 0.72rem;
+  line-height: 1.15;
+}
+
+#ata-audit-logs-section .ata-audit-source-badge {
+  font-size: 0.56rem;
+  padding: 0 5px;
+  border-radius: 4px;
+}
+
+#ata-audit-logs-section .ata-audit-time {
+  font-size: 0.6rem;
+}
+
+#ata-audit-logs-section .ata-audit-row-meta {
+  font-size: 0.62rem;
+  gap: 4px;
+}
+
+#ata-audit-logs-section .ata-audit-details {
+  font-size: 0.62rem;
+  line-height: 1.2;
+}
+
+#ata-audit-logs-section .ata-audit-footer {
+  margin-top: 6px;
+}
+
+/* ============================================================================
+   Side-by-Side Switcher Tiles & Full-Width Panels (Attendance Logs + Masterlogs)
+   ============================================================================ */
+.ata-logs-switcher-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+
+.ata-log-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 7px;
+  width: 100%;
+  min-width: 0;
+  padding: 9px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--border-hairline, rgba(148, 163, 184, 0.32));
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  transition: border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease, transform 0.12s ease;
+}
+
+.ata-log-tile:active {
+  transform: scale(0.99);
+}
+
+.ata-log-tile:focus-visible {
+  outline: 2px solid var(--accent-emerald);
+  outline-offset: 2px;
+}
+
+html.dark .ata-log-tile {
+  border-color: rgba(148, 163, 184, 0.2);
+  background: var(--bg-surface);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+}
+
+.ata-log-tile-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.ata-log-tile .ata-title-icon-sm {
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  border-radius: 8px;
+  border-width: 1px;
+}
+
+.ata-log-tile .ata-title-icon-sm svg {
+  width: 14px;
+  height: 14px;
+}
+
+.ata-log-tile-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 5px 2px 7px;
+  border-radius: 7px;
+  font-size: 0.62rem;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.ata-log-tile-chev {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 5px;
+}
+
+.ata-log-tile .ata-collapse-chevron {
+  width: 11px;
+  height: 11px;
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ata-log-tile[aria-expanded="true"] .ata-collapse-chevron {
+  transform: rotate(180deg);
+}
+
+.ata-log-tile-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.ata-log-tile-title {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.18;
+  letter-spacing: -0.01em;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ata-log-tile-meta {
+  margin: 0;
+  font-size: 0.63rem;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Amber Tile (Attendance Logs) */
+.ata-log-tile-amber:hover {
+  border-color: rgba(217, 119, 6, 0.45);
+  background: rgba(245, 158, 11, 0.05);
+}
+
+.ata-log-tile-amber .ata-log-tile-action {
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(217, 119, 6, 0.28);
+  color: #92400e;
+}
+
+.ata-log-tile-amber[aria-expanded="true"] {
+  border-color: #d97706;
+  background: linear-gradient(180deg, rgba(245, 158, 11, 0.12) 0%, rgba(245, 158, 11, 0.05) 100%);
+  box-shadow: 0 2px 10px rgba(217, 119, 6, 0.14);
+}
+
+.ata-log-tile-amber[aria-expanded="true"] .ata-log-tile-action {
+  background: linear-gradient(180deg, #f59e0b 0%, #d97706 100%);
+  border-color: #d97706;
+  color: #ffffff;
+}
+
+html.dark .ata-log-tile-amber:hover {
+  border-color: rgba(251, 191, 36, 0.42);
+  background: rgba(245, 158, 11, 0.08);
+}
+
+html.dark .ata-log-tile-amber .ata-log-tile-action {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(251, 191, 36, 0.34);
+  color: #fcd34d;
+}
+
+html.dark .ata-log-tile-amber[aria-expanded="true"] {
+  border-color: #fbbf24;
+  background: linear-gradient(180deg, rgba(245, 158, 11, 0.2) 0%, rgba(245, 158, 11, 0.08) 100%);
+}
+
+html.dark .ata-log-tile-amber[aria-expanded="true"] .ata-log-tile-action {
+  background: linear-gradient(180deg, #d97706 0%, #b45309 100%);
+  border-color: #fbbf24;
+  color: #ffffff;
+}
+
+/* Blue Tile (Masterlogs) */
+.ata-log-tile-blue:hover {
+  border-color: rgba(37, 99, 235, 0.45);
+  background: rgba(59, 130, 246, 0.05);
+}
+
+.ata-log-tile-blue .ata-log-tile-action {
+  background: rgba(59, 130, 246, 0.11);
+  border: 1px solid rgba(37, 99, 235, 0.28);
+  color: #1e40af;
+}
+
+.ata-log-tile-blue[aria-expanded="true"] {
+  border-color: #2563eb;
+  background: linear-gradient(180deg, rgba(59, 130, 246, 0.12) 0%, rgba(59, 130, 246, 0.05) 100%);
+  box-shadow: 0 2px 10px rgba(37, 99, 235, 0.14);
+}
+
+.ata-log-tile-blue[aria-expanded="true"] .ata-log-tile-action {
+  background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
+  border-color: #2563eb;
+  color: #ffffff;
+}
+
+html.dark .ata-log-tile-blue:hover {
+  border-color: rgba(96, 165, 250, 0.42);
+  background: rgba(59, 130, 246, 0.08);
+}
+
+html.dark .ata-log-tile-blue .ata-log-tile-action {
+  background: rgba(59, 130, 246, 0.16);
+  border-color: rgba(96, 165, 250, 0.34);
+  color: #93c5fd;
+}
+
+html.dark .ata-log-tile-blue[aria-expanded="true"] {
+  border-color: #60a5fa;
+  background: linear-gradient(180deg, rgba(59, 130, 246, 0.2) 0%, rgba(59, 130, 246, 0.08) 100%);
+}
+
+html.dark .ata-log-tile-blue[aria-expanded="true"] .ata-log-tile-action {
+  background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
+  border-color: #60a5fa;
+  color: #ffffff;
+}
+
+/* Hide collapsed full-width panels completely (zero dead space) */
+.ata-log-panel:has(.ata-collapsible-body.hidden) {
+  display: none;
+}
+
+.ata-log-panel-amber {
+  border-color: rgba(217, 119, 6, 0.38) !important;
+}
+
+.ata-log-panel-blue {
+  border-color: rgba(37, 99, 235, 0.38) !important;
+}
+
+html.dark .ata-log-panel-amber {
+  border-color: rgba(251, 191, 36, 0.36) !important;
+}
+
+html.dark .ata-log-panel-blue {
+  border-color: rgba(96, 165, 250, 0.36) !important;
+}
+
+@media (max-width: 390px) {
+  .ata-logs-switcher-row {
+    gap: 6px;
+  }
+
+  .ata-log-tile {
+    padding: 8px;
+    gap: 5px;
+  }
+
+  .ata-log-tile-action-lbl {
+    display: none;
+  }
+
+  .ata-log-tile-action {
+    padding: 2px;
+  }
+}
+
+/* ============================================================================
+   Attendance Settings — Clean, Minimal, Compact 2×2 Tiles & Hairline Panels
+   ============================================================================ */
+#tools-attendance-admin-settings-view .ata-header {
+  padding: 6px 0 9px;
+  border: 0;
+  border-bottom: 1px solid var(--border-hairline);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+#tools-attendance-admin-settings-view .ata-auth-content-wrap {
+  gap: 10px;
+}
+
+/* Restore previous vertical menu listing style with crisp hairline polish */
+#tools-attendance-admin-settings-view .ata-menu-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+#tools-attendance-admin-settings-view .ata-menu-row {
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 54px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-hairline, rgba(148, 163, 184, 0.32));
+  border-radius: 11px;
+  background: var(--bg-surface);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  text-align: left;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+html.dark #tools-attendance-admin-settings-view .ata-menu-row {
+  border-color: rgba(148, 163, 184, 0.2);
+  background: var(--bg-surface);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+}
+
+#tools-attendance-admin-settings-view .ata-menu-row-left {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+#tools-attendance-admin-settings-view .ata-menu-icon-badge {
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+}
+
+#tools-attendance-admin-settings-view .ata-menu-icon-badge svg {
+  width: 16px;
+  height: 16px;
+}
+
+#tools-attendance-admin-settings-view .ata-menu-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+#tools-attendance-admin-settings-view .ata-menu-title {
+  font-size: 0.84rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  color: var(--text-primary);
+}
+
+#tools-attendance-admin-settings-view .ata-menu-sub {
+  font-size: 0.69rem;
+  line-height: 1.25;
+  color: var(--text-muted);
+}
+
+#tools-attendance-admin-settings-view .ata-menu-chevron {
+  position: static;
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  color: var(--text-muted);
+  opacity: 0.7;
+  transition: transform 0.15s ease, opacity 0.15s ease;
+}
+
+#tools-attendance-admin-settings-view .ata-menu-row:hover .ata-menu-chevron {
+  transform: translateX(2px);
+  opacity: 1;
+}
+
+/* Subtle Accent Tints per Settings Tile */
+#tools-attendance-admin-settings-view #ata-tab-reports .ata-menu-icon-badge {
+  background: rgba(245, 158, 11, 0.12);
+  border-color: rgba(217, 119, 6, 0.3);
+  color: #b45309;
+}
+
+#tools-attendance-admin-settings-view #ata-tab-reports:hover,
+#tools-attendance-admin-settings-view #ata-tab-reports:focus-visible {
+  border-color: rgba(217, 119, 6, 0.48);
+  background: rgba(245, 158, 11, 0.05);
+}
+
+#tools-attendance-admin-settings-view #ata-tab-users .ata-menu-icon-badge {
+  background: rgba(16, 185, 129, 0.12);
+  border-color: rgba(5, 150, 105, 0.3);
+  color: #047857;
+}
+
+#tools-attendance-admin-settings-view #ata-tab-users:hover,
+#tools-attendance-admin-settings-view #ata-tab-users:focus-visible {
+  border-color: rgba(5, 150, 105, 0.48);
+  background: rgba(16, 185, 129, 0.05);
+}
+
+#tools-attendance-admin-settings-view #ata-tab-email .ata-menu-icon-badge {
+  background: rgba(59, 130, 246, 0.12);
+  border-color: rgba(37, 99, 235, 0.3);
+  color: #1d4ed8;
+}
+
+#tools-attendance-admin-settings-view #ata-tab-email:hover,
+#tools-attendance-admin-settings-view #ata-tab-email:focus-visible {
+  border-color: rgba(37, 99, 235, 0.48);
+  background: rgba(59, 130, 246, 0.05);
+}
+
+#tools-attendance-admin-settings-view #ata-tab-notifications .ata-menu-icon-badge {
+  background: rgba(139, 92, 246, 0.12);
+  border-color: rgba(124, 58, 237, 0.3);
+  color: #6d28d9;
+}
+
+#tools-attendance-admin-settings-view #ata-tab-notifications:hover,
+#tools-attendance-admin-settings-view #ata-tab-notifications:focus-visible {
+  border-color: rgba(124, 58, 237, 0.48);
+  background: rgba(139, 92, 246, 0.05);
+}
+
+html.dark #tools-attendance-admin-settings-view #ata-tab-reports .ata-menu-icon-badge {
+  background: rgba(245, 158, 11, 0.18);
+  border-color: rgba(251, 191, 36, 0.38);
+  color: #fcd34d;
+}
+
+html.dark #tools-attendance-admin-settings-view #ata-tab-reports:hover,
+html.dark #tools-attendance-admin-settings-view #ata-tab-reports:focus-visible {
+  border-color: rgba(251, 191, 36, 0.45);
+  background: rgba(245, 158, 11, 0.09);
+}
+
+html.dark #tools-attendance-admin-settings-view #ata-tab-users .ata-menu-icon-badge {
+  background: rgba(16, 185, 129, 0.18);
+  border-color: rgba(52, 211, 153, 0.38);
+  color: #6ee7b7;
+}
+
+html.dark #tools-attendance-admin-settings-view #ata-tab-users:hover,
+html.dark #tools-attendance-admin-settings-view #ata-tab-users:focus-visible {
+  border-color: rgba(52, 211, 153, 0.45);
+  background: rgba(16, 185, 129, 0.09);
+}
+
+html.dark #tools-attendance-admin-settings-view #ata-tab-email .ata-menu-icon-badge {
+  background: rgba(59, 130, 246, 0.18);
+  border-color: rgba(96, 165, 250, 0.38);
+  color: #93c5fd;
+}
+
+html.dark #tools-attendance-admin-settings-view #ata-tab-email:hover,
+html.dark #tools-attendance-admin-settings-view #ata-tab-email:focus-visible {
+  border-color: rgba(96, 165, 250, 0.45);
+  background: rgba(59, 130, 246, 0.09);
+}
+
+html.dark #tools-attendance-admin-settings-view #ata-tab-notifications .ata-menu-icon-badge {
+  background: rgba(139, 92, 246, 0.2);
+  border-color: rgba(167, 139, 250, 0.4);
+  color: #c4b5fd;
+}
+
+html.dark #tools-attendance-admin-settings-view #ata-tab-notifications:hover,
+html.dark #tools-attendance-admin-settings-view #ata-tab-notifications:focus-visible {
+  border-color: rgba(167, 139, 250, 0.46);
+  background: rgba(139, 92, 246, 0.1);
+}
+
+/* Smooth panel reveal */
+#tools-attendance-admin-settings-view .ata-settings-panel:not(.hidden) {
+  animation: ataPanelReveal 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #tools-attendance-admin-settings-view .ata-settings-panel:not(.hidden) {
+    animation: none;
+  }
+}
+
+/* Clean Minimal Back-to-Menus Bar */
+#tools-attendance-admin-settings-view .ata-menu-back-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 8px;
+  border: 1px solid var(--border-hairline, rgba(148, 163, 184, 0.28));
+  border-radius: 9px;
+  background: var(--bg-page);
+  box-shadow: none;
+}
+
+html.dark #tools-attendance-admin-settings-view .ata-menu-back-bar {
+  border-color: rgba(148, 163, 184, 0.2);
+  background: rgba(15, 23, 42, 0.38);
+}
+
+#tools-attendance-admin-settings-view .ata-menu-back-bar .btn-compact {
+  min-height: 30px;
+  height: 30px;
+  padding: 0 9px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  border-radius: 7px;
+  box-shadow: none;
+}
+
+#tools-attendance-admin-settings-view .ata-menu-active-title {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Clean Single-Elevation Hairline Settings Cards & Inputs */
+#tools-attendance-admin-settings-view .ata-settings-card {
+  padding: 11px 12px;
+  border: 1px solid var(--border-hairline, rgba(148, 163, 184, 0.3));
+  border-radius: 12px;
+  background: var(--bg-surface);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+html.dark #tools-attendance-admin-settings-view .ata-settings-card {
+  border-color: rgba(148, 163, 184, 0.2);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+}
+
+#tools-attendance-admin-settings-view .ata-settings-card-head {
+  padding-bottom: 8px;
+  margin-bottom: 9px;
+  border-bottom: 1px solid var(--border-hairline, rgba(148, 163, 184, 0.22));
+}
+
+#tools-attendance-admin-settings-view .ata-title-icon {
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  border-radius: 8px;
+  border: 1px solid var(--border-hairline, rgba(148, 163, 184, 0.28));
+  background: var(--bg-page);
+}
+
+#tools-attendance-admin-settings-view .ata-title-icon svg {
+  width: 14px;
+  height: 14px;
+}
+
+#tools-attendance-admin-settings-view .ata-card-title {
+  font-size: 0.84rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+#tools-attendance-admin-settings-view .ata-card-meta {
+  font-size: 0.68rem;
+  line-height: 1.25;
+}
+
+#tools-attendance-admin-settings-view .ata-field-lbl {
+  font-size: 0.7rem;
+  font-weight: 600;
+  gap: 4px;
+}
+
+#tools-attendance-admin-settings-view .ata-input,
+#tools-attendance-admin-settings-view .ata-select {
+  border: 1px solid var(--border-hairline, rgba(148, 163, 184, 0.36));
+  border-radius: 8px;
+  min-height: 36px;
+  font-size: 0.76rem;
+  background: var(--bg-surface);
+  box-shadow: none;
+}
+
+html.dark #tools-attendance-admin-settings-view .ata-input,
+html.dark #tools-attendance-admin-settings-view .ata-select {
+  border-color: rgba(148, 163, 184, 0.22);
+  background: rgba(15, 23, 42, 0.4);
+}
+
+#tools-attendance-admin-settings-view .ata-input:focus,
+#tools-attendance-admin-settings-view .ata-select:focus {
+  border-color: var(--accent-emerald, #059669);
+  box-shadow: 0 0 0 2.5px rgba(16, 185, 129, 0.14);
+}
+
+#tools-attendance-admin-settings-view .ata-um-form,
+#tools-attendance-admin-settings-view .ata-email-group {
+  border: 1px solid var(--border-hairline, rgba(148, 163, 184, 0.26));
+  border-radius: 9px;
+  padding: 9px;
+  background: var(--bg-page);
+}
+
+html.dark #tools-attendance-admin-settings-view .ata-um-form,
+html.dark #tools-attendance-admin-settings-view .ata-email-group {
+  border-color: rgba(148, 163, 184, 0.18);
+  background: rgba(15, 23, 42, 0.34);
+}
+
+#tools-attendance-admin-settings-view .ata-um-item,
+#tools-attendance-admin-settings-view .ata-um-row {
+  border: 1px solid var(--border-hairline, rgba(148, 163, 184, 0.26));
+  border-radius: 8px;
+  box-shadow: none;
+}
+
+html.dark #tools-attendance-admin-settings-view .ata-um-item,
+html.dark #tools-attendance-admin-settings-view .ata-um-row {
+  border-color: rgba(148, 163, 184, 0.18);
+}
+
+@media (max-width: 640px) {
+  #tools-attendance-admin-settings-view .ata-menu-list {
+    gap: 7px;
+  }
+
+  #tools-attendance-admin-settings-view .ata-menu-row {
+    padding: 9px 10px;
+    border-radius: 11px;
+  }
+
+  #tools-attendance-admin-settings-view .ata-settings-card {
+    padding: 10px;
+    border-radius: 11px;
+  }
+}
+
+
+
+

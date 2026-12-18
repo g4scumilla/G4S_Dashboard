@@ -90,7 +90,7 @@ const ataState = {
     zone: '',
     month: '',
     search: '',
-    reportMode: 'combined' // 'combined' | 'individual'
+    reportMode: 'individual' // 'combined' | 'individual'
   }
 };
 
@@ -1260,6 +1260,12 @@ function resolveAtaOfficerZone(rawZone) {
   return matched || 'Lima -3';
 }
 
+function normalizeAtaZoneKey(rawZone) {
+  const zClean = String(rawZone || '').trim();
+  if (!zClean || zClean === '--') return '';
+  return zClean.toLowerCase().replace(/\s+/g, '');
+}
+
 function syncUserManageRoleFields(rawRole) {
   const isAdmin = rawRole === 'admin';
   if (ataEls.umCodeLabel) {
@@ -1479,6 +1485,7 @@ function reconcileCloudUsersDirectory(cloudUsers) {
   ataState.usersLoading = false;
   renderUsersDirectoryList();
   renderOnDutyList();
+  populateFilterOptions();
 
   if (ataState.activeUser?.usernameKey) {
     const selfItem = canonicalByKey.get(ataState.activeUser.usernameKey);
@@ -2612,7 +2619,7 @@ function getFilteredClassifiedRecords({ ignoreOfficerAndSearch = false } = {}) {
     if (!ignoreOfficerAndSearch && officer && getOfficerIdentityKey(rec) !== officer) {
       return false;
     }
-    if (!ignoreOfficerAndSearch && zone && String(rec.dutyPost || '').trim().toLowerCase() !== zone) {
+    if (!ignoreOfficerAndSearch && zone && normalizeAtaZoneKey(rec.dutyPost) !== normalizeAtaZoneKey(zone)) {
       return false;
     }
     if (!ignoreOfficerAndSearch && q) {
@@ -2895,7 +2902,9 @@ function renderOnDutyList() {
 
   if (activeItems.length === 0) {
     const emptyDiv = document.createElement('div');
-    emptyDiv.className = 'ata-empty';
+    emptyDiv.className = 'ata-empty ata-empty-iconed';
+    emptyDiv.innerHTML =
+      '<svg class="ata-empty-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="17" y1="11" x2="22" y2="11"/></svg>';
     const p = document.createElement('p');
     p.textContent = t('ata.onduty.empty');
     emptyDiv.appendChild(p);
@@ -2946,7 +2955,7 @@ function renderOnDutyList() {
     elapsedText.textContent = formatDurationMinutes(elapsedMins);
     elapsedVal.appendChild(elapsedText);
 
-    topRow.append(nameRow);
+    topRow.append(nameRow, elapsedVal);
 
     const codeNorm = String(rec.personnelCode || '').trim().toLowerCase();
     const idNorm = String(rec.personnelId || '').trim().toLowerCase();
@@ -2964,16 +2973,45 @@ function renderOnDutyList() {
     const clValue = rawCode ? (rawCode.toUpperCase().startsWith('CL') ? rawCode.toUpperCase() : `CL${rawCode}`) : '';
     const zoneValue = String(rec.dutyPost || dirUser?.dutyPost || '--').trim();
 
-    const metaEl = document.createElement('div');
-    metaEl.className = 'ata-onduty-sub ata-mono';
-    const metaParts = [];
-    if (rankValue) metaParts.push(rankValue);
-    if (clValue) metaParts.push(clValue);
-    if (zoneValue) metaParts.push(zoneValue);
-    metaEl.textContent = metaParts.join(' | ');
+    const metaRow = document.createElement('div');
+    metaRow.className = 'ata-onduty-sub ata-onduty-meta-row ata-mono';
+    const makeChip = (svgPath, text) => {
+      const chip = document.createElement('span');
+      chip.className = 'ata-onduty-meta-item';
+      chip.innerHTML = svgPath;
+      const span = document.createElement('span');
+      span.className = 'ata-trunc';
+      span.textContent = text;
+      chip.appendChild(span);
+      return chip;
+    };
+    if (rankValue) {
+      metaRow.appendChild(
+        makeChip(
+          '<svg class="ata-mini-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>',
+          rankValue
+        )
+      );
+    }
+    if (clValue) {
+      metaRow.appendChild(
+        makeChip(
+          '<svg class="ata-mini-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="4" y1="9" x2="20" y2="9"/><line x1="4" y1="15" x2="20" y2="15"/><line x1="10" y1="3" x2="8" y2="21"/><line x1="16" y1="3" x2="14" y2="21"/></svg>',
+          clValue
+        )
+      );
+    }
+    if (zoneValue) {
+      metaRow.appendChild(
+        makeChip(
+          '<svg class="ata-mini-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>',
+          zoneValue
+        )
+      );
+    }
 
     const detailsRow = document.createElement('div');
-    detailsRow.className = 'ata-onduty-details';
+    detailsRow.className = 'ata-onduty-details ata-onduty-details-inline';
 
     const inTimeWrap = document.createElement('div');
     inTimeWrap.className = 'ata-onduty-in-meta ata-mono';
@@ -2997,12 +3035,8 @@ function renderOnDutyList() {
       )
     );
 
-    const durationWrap = document.createElement('div');
-    durationWrap.className = 'ata-onduty-duration-row';
-    durationWrap.appendChild(elapsedVal);
-
-    detailsRow.append(inTimeWrap, inLocWrap, durationWrap);
-    body.append(topRow, metaEl, detailsRow);
+    detailsRow.append(inTimeWrap, inLocWrap);
+    body.append(topRow, metaRow, detailsRow);
     row.appendChild(body);
     ataEls.onDutyList.appendChild(row);
   });
@@ -3012,45 +3046,35 @@ function populateFilterOptions() {
   const all = getAllRecords();
   const officerMap = new Map();
   const zoneMap = new Map();
+  const adminKeys = new Set();
 
-  if (ataState.store.profile && (ataState.store.profile.personnelCode || ataState.store.profile.fullName)) {
-    const p = ataState.store.profile;
-    const pRec = {
-      personnelCode: p.personnelCode || '',
-      personnelName: p.fullName || '',
-      dutyPost: p.dutyPost || ''
-    };
-    officerMap.set(getOfficerIdentityKey(pRec), {
-      key: getOfficerIdentityKey(pRec),
-      name: p.fullName || `CL# ${p.personnelCode}`,
-      code: p.personnelCode || '',
-      zone: p.dutyPost || ''
-    });
-    if (p.dutyPost) {
-      zoneMap.set(p.dutyPost.trim().toLowerCase(), p.dutyPost.trim());
+  const registerZone = (rawZone) => {
+    const zClean = String(rawZone || '').trim();
+    if (!zClean || zClean === '--') return '';
+    const zKey = normalizeAtaZoneKey(zClean);
+    if (!zKey) return '';
+    if (!zoneMap.has(zKey)) {
+      const matched = ALLOWED_ATA_OFFICER_ZONES.find(
+        (z) => normalizeAtaZoneKey(z) === zKey
+      );
+      zoneMap.set(zKey, matched || zClean);
     }
-  }
+    return zKey;
+  };
 
-  all.forEach((rec) => {
-    const oKey = getOfficerIdentityKey(rec);
-    if (!officerMap.has(oKey)) {
-      officerMap.set(oKey, {
-        key: oKey,
-        name: rec.personnelName || `CL# ${rec.personnelCode}`,
-        code: rec.personnelCode || '',
-        zone: rec.dutyPost || ''
-      });
-    }
-    const zClean = String(rec.dutyPost || '').trim();
-    if (zClean && zClean !== '--' && !zoneMap.has(zClean.toLowerCase())) {
-      zoneMap.set(zClean.toLowerCase(), zClean);
-    }
-  });
+  // Seed canonical officer zones first so dropdown labels stay consistent
+  ALLOWED_ATA_OFFICER_ZONES.forEach((z) => registerZone(z));
 
-  (ataState.usersDirectory || []).forEach((usr) => {
-    if (!usr || String(usr.role || '').toLowerCase() === 'admin') return;
-    const code = String(usr.username || usr.usernameKey || '').trim();
-    const name = String(usr.displayName || '').trim();
+  const directorySource =
+    Array.isArray(ataState.usersDirectory) && ataState.usersDirectory.length > 0
+      ? ataState.usersDirectory
+      : loadUsersDirectory();
+
+  // 1) Users Directory is the canonical single source of truth for each officer's assigned zone
+  (directorySource || []).forEach((usr) => {
+    if (!usr) return;
+    const code = String(usr.personnelCode || usr.username || usr.usernameKey || '').trim();
+    const name = String(usr.fullName || usr.displayName || code).trim();
     if (!code && !name) return;
     const uRec = {
       personnelCode: code,
@@ -3058,39 +3082,72 @@ function populateFilterOptions() {
       dutyPost: String(usr.dutyPost || '').trim()
     };
     const oKey = getOfficerIdentityKey(uRec);
-    if (!officerMap.has(oKey)) {
+    if (String(usr.role || '').toLowerCase() === 'admin') {
+      adminKeys.add(oKey);
+      return;
+    }
+    const zKey = registerZone(resolveAtaOfficerZone(usr.dutyPost));
+    officerMap.set(oKey, {
+      key: oKey,
+      name: name || `CL# ${code}`,
+      code,
+      zoneKey: zKey,
+      fromDirectory: true,
+      latestSortKey: ''
+    });
+  });
+
+  // 2) Attendance records: register any extra zones, and for unlisted non-admin officers keep only their latest zone
+  all.forEach((rec) => {
+    const zKey = registerZone(rec.dutyPost || '');
+    const oKey = getOfficerIdentityKey(rec);
+    if (adminKeys.has(oKey)) return;
+    const recSortKey = `${String(rec.dateKey || '')} ${String(rec.updatedAt || rec.createdAt || rec.checkInTime || '')}`;
+    const existing = officerMap.get(oKey);
+    if (!existing) {
       officerMap.set(oKey, {
         key: oKey,
-        name: name || `CL# ${code}`,
-        code,
-        zone: uRec.dutyPost
+        name: rec.personnelName || `CL# ${rec.personnelCode}`,
+        code: rec.personnelCode || '',
+        zoneKey: zKey,
+        fromDirectory: false,
+        latestSortKey: recSortKey
       });
+      return;
     }
-    if (uRec.dutyPost && uRec.dutyPost !== '--' && !zoneMap.has(uRec.dutyPost.toLowerCase())) {
-      zoneMap.set(uRec.dutyPost.toLowerCase(), uRec.dutyPost);
+    if (!existing.name && rec.personnelName) existing.name = rec.personnelName;
+    if (!existing.code && rec.personnelCode) existing.code = rec.personnelCode;
+    // Never override a directory officer's assigned zone with historical attendance records
+    if (!existing.fromDirectory && zKey && recSortKey >= existing.latestSortKey) {
+      existing.zoneKey = zKey;
+      existing.latestSortKey = recSortKey;
     }
   });
 
-  if (ataEls.filterOfficer) {
-    const prev = ataState.filters.officer;
-    const sortedOfficers = Array.from(officerMap.values()).sort((a, b) => a.name.localeCompare(b.name));
-    ataEls.filterOfficer.replaceChildren();
-    const allOpt = document.createElement('option');
-    allOpt.value = '';
-    allOpt.textContent = t('ata.filter.allOfficers');
-    ataEls.filterOfficer.appendChild(allOpt);
-    sortedOfficers.forEach((off) => {
-      const opt = document.createElement('option');
-      opt.value = off.key;
-      opt.textContent = off.code ? `${off.name} (CL# ${off.code})` : off.name;
-      ataEls.filterOfficer.appendChild(opt);
-    });
-    ataEls.filterOfficer.value = officerMap.has(prev) ? prev : '';
-    ataState.filters.officer = ataEls.filterOfficer.value;
+  // 3) Include local profile only if missing from both directory and admin list
+  if (ataState.store.profile && (ataState.store.profile.personnelCode || ataState.store.profile.fullName)) {
+    const p = ataState.store.profile;
+    const pRec = {
+      personnelCode: p.personnelCode || '',
+      personnelName: p.fullName || '',
+      dutyPost: p.dutyPost || ''
+    };
+    const oKey = getOfficerIdentityKey(pRec);
+    if (!adminKeys.has(oKey) && !officerMap.has(oKey)) {
+      const zKey = registerZone(p.dutyPost || '');
+      officerMap.set(oKey, {
+        key: oKey,
+        name: p.fullName || `CL# ${p.personnelCode}`,
+        code: p.personnelCode || '',
+        zoneKey: zKey,
+        fromDirectory: false,
+        latestSortKey: ''
+      });
+    }
   }
 
   if (ataEls.filterZone) {
-    const prevZ = ataState.filters.zone;
+    const prevZ = normalizeAtaZoneKey(ataState.filters.zone);
     const sortedZones = Array.from(zoneMap.entries()).sort((a, b) => a[1].localeCompare(b[1]));
     ataEls.filterZone.replaceChildren();
     const allZOpt = document.createElement('option');
@@ -3103,8 +3160,30 @@ function populateFilterOptions() {
       opt.textContent = zLabel;
       ataEls.filterZone.appendChild(opt);
     });
-    ataEls.filterZone.value = zoneMap.has(prevZ) ? prevZ : '';
+    ataEls.filterZone.value = prevZ && zoneMap.has(prevZ) ? prevZ : '';
     ataState.filters.zone = ataEls.filterZone.value;
+  }
+
+  if (ataEls.filterOfficer) {
+    const prev = ataState.filters.officer;
+    const selectedZone = normalizeAtaZoneKey(ataState.filters.zone);
+    const sortedOfficers = Array.from(officerMap.values())
+      .filter((off) => !selectedZone || off.zoneKey === selectedZone)
+      .sort((a, b) => a.name.localeCompare(b.name));
+    ataEls.filterOfficer.replaceChildren();
+    const allOpt = document.createElement('option');
+    allOpt.value = '';
+    allOpt.textContent = t('ata.filter.allOfficers');
+    ataEls.filterOfficer.appendChild(allOpt);
+    sortedOfficers.forEach((off) => {
+      const opt = document.createElement('option');
+      opt.value = off.key;
+      opt.textContent = off.code ? `${off.name} (CL# ${off.code})` : off.name;
+      ataEls.filterOfficer.appendChild(opt);
+    });
+    const isPrevValid = sortedOfficers.some((off) => off.key === prev);
+    ataEls.filterOfficer.value = isPrevValid ? prev : '';
+    ataState.filters.officer = ataEls.filterOfficer.value;
   }
 
   if (ataEls.filterMonth && ataEls.filterMonth.value !== ataState.filters.month) {
@@ -3314,13 +3393,8 @@ function renderRecentLogs() {
   }
 
   if (ataEls.recentMeta) {
-    const sourceLabel = ataState.lastPullSource === 'sheet'
-      ? t('ata.onduty.sourceSheet')
-      : t('ata.onduty.sourceLocal');
     ataEls.recentMeta.textContent = t('ata.recent.metaLine', {
-      shown: recent.length,
-      total: all.length,
-      source: sourceLabel
+      total: all.length
     });
   }
 
@@ -3432,12 +3506,9 @@ function renderAuditLogs() {
 
   const api = typeof window !== 'undefined' ? window.g4sMasterlogsApi : null;
   if (ataEls.auditMeta) {
-    const cloudStatus = api?.getCloudStatus?.() || 'idle';
-    const syncSuffix =
-      cloudStatus === 'synced'
-        ? (getCurrentLang() === 'bn' ? 'সিঙ্কড' : 'Synced')
-        : (getCurrentLang() === 'bn' ? 'ওয়েব + অ্যাপ' : 'Web + App');
-    ataEls.auditMeta.textContent = `${syncSuffix} · ${filtered.length}/${allLogs.length}`;
+    ataEls.auditMeta.textContent = t('ata.recent.metaLine', {
+      total: filtered.length
+    });
   }
 
   if (ataEls.auditRefreshBtn) {
@@ -3468,7 +3539,7 @@ function renderAuditLogs() {
     row.dataset.logId = item.id;
     row.tabIndex = 0;
     row.setAttribute('role', 'button');
-    row.setAttribute('aria-label', `Inspect ${item.action || 'Audit Log'}`);
+    row.setAttribute('aria-label', `Inspect ${item.action || 'Masterlog'}`);
 
     const top = document.createElement('div');
     top.className = 'ata-audit-row-top';
@@ -3556,9 +3627,9 @@ function renderReportScopeMeta() {
   const zoneLabel = getSelectedZoneLabel();
   const periodLabel = formatMonthLabel(ataState.filters.month);
   const modeLabel = ataState.filters.reportMode === 'individual'
-    ? 'Individual (1 PDF/user)'
-    : 'Combined (user by user)';
-  ataEls.reportScopeMeta.textContent = `${officerLabel} · ${zoneLabel} · ${periodLabel} · ${modeLabel}`;
+    ? 'Individual Files'
+    : 'Combined File';
+  ataEls.reportScopeMeta.textContent = `${periodLabel} · ${zoneLabel} · ${officerLabel} · ${modeLabel}`;
 }
 
 /* ---------- Report Generation (PDF, DOC, CSV, Print, Mail) ---------- */
@@ -4768,12 +4839,12 @@ function resetFilters({ clearMonth = false } = {}) {
   ataState.filters.zone = '';
   ataState.filters.month = clearMonth ? '' : currentMonthKey();
   ataState.filters.search = '';
-  ataState.filters.reportMode = 'combined';
+  ataState.filters.reportMode = 'individual';
 
   if (ataEls.filterOfficer) ataEls.filterOfficer.value = '';
   if (ataEls.filterZone) ataEls.filterZone.value = '';
   if (ataEls.filterMonth) ataEls.filterMonth.value = ataState.filters.month;
-  if (ataEls.filterReportMode) ataEls.filterReportMode.value = 'combined';
+  if (ataEls.filterReportMode) ataEls.filterReportMode.value = 'individual';
 
   renderReportViews();
 }
@@ -4830,6 +4901,7 @@ export function initAttendanceAdminModule(portalRef) {
   ataEls.kpiExceptions = $('ata-kpi-exceptions');
   ataEls.onDutyCountPill = $('ata-onduty-count-pill');
   ataEls.onDutyList = $('ata-onduty-list');
+  ataEls.onDutyRefreshBtn = $('ata-onduty-refresh-btn');
   ataEls.recentToggleBtn = $('ata-recent-toggle-btn');
   ataEls.recentToggleLabel = $('ata-recent-toggle-label');
   ataEls.recentCountPill = $('ata-recent-count-pill');
@@ -5492,6 +5564,7 @@ export function initAttendanceAdminModule(portalRef) {
   if (ataEls.filterZone) {
     ataEls.filterZone.addEventListener('change', () => {
       ataState.filters.zone = ataEls.filterZone.value;
+      populateFilterOptions();
       renderReportScopeMeta();
     });
   }
@@ -5503,7 +5576,7 @@ export function initAttendanceAdminModule(portalRef) {
     });
   }
   if (ataEls.filterReportMode) {
-    ataEls.filterReportMode.value = ataState.filters.reportMode || 'combined';
+    ataEls.filterReportMode.value = ataState.filters.reportMode || 'individual';
     ataEls.filterReportMode.addEventListener('change', () => {
       ataState.filters.reportMode = ataEls.filterReportMode.value === 'individual' ? 'individual' : 'combined';
       renderReportScopeMeta();
@@ -5607,10 +5680,26 @@ export function initAttendanceAdminModule(portalRef) {
     }
   );
 
+  if (ataEls.onDutyRefreshBtn) {
+    ataEls.onDutyRefreshBtn.addEventListener('click', async () => {
+      if (ataEls.onDutyRefreshBtn.disabled) return;
+      ataEls.onDutyRefreshBtn.disabled = true;
+      ataEls.onDutyRefreshBtn.classList.add('is-spinning');
+      try {
+        await refreshAttendanceAdminData();
+      } finally {
+        ataEls.onDutyRefreshBtn.disabled = false;
+        ataEls.onDutyRefreshBtn.classList.remove('is-spinning');
+      }
+    });
+  }
+
   if (ataEls.recentToggleBtn) {
     ataEls.recentToggleBtn.addEventListener('click', () => {
       ataState.recentExpanded = !ataState.recentExpanded;
       if (ataState.recentExpanded) {
+        ataState.auditExpanded = false;
+        syncAuditLogsExpandUi();
         ataState.recentVisibleLimit = 8;
         renderRecentLogs();
       } else {
@@ -5629,6 +5718,10 @@ export function initAttendanceAdminModule(portalRef) {
   if (ataEls.auditToggleBtn) {
     ataEls.auditToggleBtn.addEventListener('click', () => {
       ataState.auditExpanded = !ataState.auditExpanded;
+      if (ataState.auditExpanded) {
+        ataState.recentExpanded = false;
+        syncRecentLogsExpandUi();
+      }
       syncAuditLogsExpandUi();
       if (ataState.auditExpanded) {
         renderAuditLogs();

@@ -113,6 +113,8 @@ const els = {
   toolsMasterlogsLink: document.getElementById('tools-masterlogs-link'),
   toolsMasterlogsView: document.getElementById('tools-masterlogs-view'),
   toolsMasterlogsBackBtn: document.getElementById('tools-masterlogs-back-btn'),
+  toolsLimitationsLink: document.getElementById('tools-limitations-link'),
+  toolsLimitationsView: document.getElementById('tools-limitations-view'),
   toolsFaqLink: document.getElementById('tools-faq-link'),
   toolsFaqView: document.getElementById('tools-faq-view'),
   toolsFaqBackBtn: document.getElementById('tools-faq-back-btn'),
@@ -377,6 +379,7 @@ function init() {
 
   initToolsMenu();
   initToolsMenuSearch();
+  initLimitationsView();
   initMobileBottomNav();
   initSignOutConfirmModal();
   initAndroidAppEnvironment();
@@ -1120,7 +1123,6 @@ function initToolsMenu() {
 
   const toolsBackLinkConfigs = [
     { id: 'tools-page-back-btn', hash: '#tools' },
-    { id: 'ata-dashboard-back-btn', hash: '#tools' },
     { id: 'idcard-back-btn', hash: '#tools' },
     { id: 'pf-back-to-tools-btn', hash: '#tools' },
     { id: 'att-header-menu-btn', hash: '#tools' },
@@ -1237,6 +1239,14 @@ function initToolsMenu() {
     els.toolsMasterlogsBackBtn.addEventListener('click', (event) => {
       event.preventDefault();
       navigateToHash('#tools');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  if (els.toolsLimitationsLink) {
+    els.toolsLimitationsLink.addEventListener('click', (event) => {
+      event.preventDefault();
+      navigateToHash('#tools-limitations');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     });
   }
@@ -3440,6 +3450,7 @@ function canGoBackInPortal() {
     hash === '#tools-attendance-admin-settings' ||
     hash === '#tools-training' ||
     hash === '#tools-masterlogs' ||
+    hash === '#tools-limitations' ||
     hash === '#tools-faq' ||
     hash === '#tools-privacy' ||
     hash === '#tools-terms' ||
@@ -3495,6 +3506,7 @@ function handleNavBack() {
     hash === '#tools-attendance-admin-settings' ||
     hash === '#tools-training' ||
     hash === '#tools-masterlogs' ||
+    hash === '#tools-limitations' ||
     hash === '#tools-faq' ||
     hash === '#tools-privacy' ||
     hash === '#tools-terms' ||
@@ -3554,6 +3566,7 @@ function syncMobileBottomNav(hash) {
     normalized === '#tools-attendance-admin-settings' ||
     normalized === '#tools-training' ||
     normalized === '#tools-masterlogs' ||
+    normalized === '#tools-limitations' ||
     normalized === '#tools-faq' ||
     normalized === '#tools-privacy' ||
     normalized === '#tools-terms' ||
@@ -3705,6 +3718,9 @@ function syncAppAuthChrome(anyLoggedIn) {
   }
   if (els.toolsMasterlogsLink) {
     els.toolsMasterlogsLink.classList.toggle('hidden', officerOnly);
+  }
+  if (els.toolsLimitationsLink) {
+    els.toolsLimitationsLink.classList.toggle('hidden', officerOnly);
   }
   if (els.toolsAttendanceSettingsLink) {
     els.toolsAttendanceSettingsLink.classList.toggle('hidden', officerOnly);
@@ -4030,7 +4046,8 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
     (hash === '#tools-attendance-admin' ||
       hash === '#tools-attendance-admin-settings' ||
       hash === '#tools-attendance-settings' ||
-      hash === '#tools-masterlogs')
+      hash === '#tools-masterlogs' ||
+      hash === '#tools-limitations')
   ) {
     try {
       history.replaceState(null, '', '#tools');
@@ -4054,6 +4071,7 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
     isSettingsRoute ||
     hash === '#tools-training' ||
     hash === '#tools-masterlogs' ||
+    hash === '#tools-limitations' ||
     hash === '#tools-faq' ||
     hash === '#tools-privacy' ||
     hash === '#tools-terms' ||
@@ -4105,6 +4123,7 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
   hideElement(els.toolsAttendanceAdminSettingsView);
   hideElement(els.toolsTrainingView);
   hideElement(els.toolsMasterlogsView);
+  hideElement(els.toolsLimitationsView);
   hideElement(els.toolsIdCardView);
   hideElement(els.toolsFaqView);
   hideElement(els.toolsPrivacyView);
@@ -4160,6 +4179,16 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
     refreshMasterlogsData({ forceCloud: true });
     activeViewEl = els.toolsMasterlogsView;
     activeRouteKey = `masterlogs:${adminOn ? 'in' : 'guest'}`;
+  } else if (hash === '#tools-limitations') {
+    showElement(els.toolsLimitationsView);
+    menuTitleKey = 'tools.limitations.title';
+    menuSubKey = 'tools.limitations.viewSub';
+    menuEyebrowKey = 'menuHeader.eyebrow.limitations';
+    menuIconClass = 'tools-icon-limitations';
+    menuIconSvg =
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>';
+    activeViewEl = els.toolsLimitationsView;
+    activeRouteKey = `limitations:${adminOn ? 'in' : 'guest'}`;
   } else if (hash === '#tools-id-card') {
     showElement(els.toolsIdCardView);
     menuTitleKey = 'idcard.title';
@@ -5774,6 +5803,98 @@ function initToolsMenuSearch() {
 
   refreshToolsMenuHeader();
   applyToolsMenuFilter();
+}
+
+function initLimitationsView() {
+  const view = els.toolsLimitationsView;
+  if (!view) return;
+
+  const chips = Array.from(view.querySelectorAll('[data-lim-filter]'));
+  const cards = Array.from(view.querySelectorAll('[data-lim-cat]'));
+
+  const setFilter = (cat) => {
+    chips.forEach((chip) => {
+      const active = chip.dataset.limFilter === cat;
+      chip.classList.toggle('is-active', active);
+      chip.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+    cards.forEach((card) => {
+      const match = cat === 'all' || card.dataset.limCat === cat;
+      card.classList.toggle('hidden', !match);
+    });
+  };
+
+  chips.forEach((chip) => {
+    chip.addEventListener('click', () => {
+      setFilter(chip.dataset.limFilter || 'all');
+    });
+  });
+
+  view.querySelectorAll('[data-lim-nav]').forEach((link) => {
+    link.addEventListener('click', (event) => {
+      const target = link.getAttribute('data-lim-nav');
+      if (!target) return;
+      event.preventDefault();
+      navigateToHash(target);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  });
+
+  const copyBtn = document.getElementById('lim-copy-summary-btn');
+  const copyStatus = document.getElementById('lim-copy-status');
+  if (copyBtn) {
+    let statusTimer = null;
+    const showStatus = (msg, isError = false) => {
+      if (!copyStatus) return;
+      copyStatus.textContent = msg;
+      copyStatus.classList.toggle('is-error', isError);
+      copyStatus.classList.remove('hidden');
+      if (statusTimer) clearTimeout(statusTimer);
+      statusTimer = setTimeout(() => {
+        copyStatus.classList.add('hidden');
+      }, 3200);
+    };
+
+    copyBtn.addEventListener('click', async () => {
+      const lines = [
+        'G4S Cumilla Portal — Free-Tier Limitations Summary',
+        'Google Account: nothingistruehereinourselves@gmail.com',
+        'Frontend: Vercel Hobby (g4scumilla.vercel.app)',
+        'Source & APK Releases: github.com/g4scumilla/PF',
+        'Users/Logins/Masterlogs: Firebase Spark Plan',
+        ''
+      ];
+      cards.forEach((card) => {
+        const title = card.querySelector('.lim-card-title')?.textContent?.trim() || '';
+        if (title) lines.push(title);
+        card.querySelectorAll('.lim-list li').forEach((li) => {
+          const text = String(li.textContent || '').replace(/\s+/g, ' ').trim();
+          if (text) lines.push(`- ${text}`);
+        });
+        lines.push('');
+      });
+      const summaryText = lines.join('\n').trim();
+
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(summaryText);
+        } else {
+          const ta = document.createElement('textarea');
+          ta.value = summaryText;
+          ta.setAttribute('readonly', '');
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+        }
+        showStatus(t('lim.copied'), false);
+      } catch (_) {
+        showStatus(t('lim.copyFail'), true);
+      }
+    });
+  }
 }
 
 document.addEventListener('DOMContentLoaded', init);
