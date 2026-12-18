@@ -402,7 +402,7 @@
 
       <!-- Independent Tools Page View (also hosts Attendance as Homepage) -->
       <section id="tools-page" class="card card-accent-top tools-page" aria-labelledby="tools-page-title">
-        <div class="tools-page-header ata-header hidden">
+        <div class="tools-page-header ata-header menu-mod-header hidden">
           <div class="tools-page-title-wrap ata-header-left">
             <a
               href="#tools"
@@ -1022,7 +1022,7 @@
                 </div>
               </div>
               <div id="att-header-actions" class="att-header-actions hidden">
-                <a href="#tools" id="att-header-menu-btn" class="btn btn-mint-outline btn-compact ata-touch-btn">
+                <a href="#tools" id="att-header-menu-btn" class="btn btn-mint-outline btn-compact ata-touch-btn" aria-label="Tools" title="Tools">
                   <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                     <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
                     <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
@@ -1446,14 +1446,14 @@
                 </div>
               </div>
               <div class="ata-header-actions">
-                <a href="#tools-masterlogs" id="ata-header-masterlogs-btn" class="btn btn-secondary btn-compact ata-touch-btn">
+                <a href="#tools-masterlogs" id="ata-header-masterlogs-btn" class="btn btn-secondary btn-compact ata-touch-btn" aria-label="Masterlogs" title="Masterlogs">
                   <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                     <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"></path>
                     <rect x="9" y="3" width="6" height="4" rx="1"></rect>
                   </svg>
                   <span data-i18n="tools.masterlogs.title">Masterlogs</span>
                 </a>
-                <a href="#tools-attendance-admin-settings" id="ata-header-settings-btn" class="btn btn-mint-outline btn-compact ata-touch-btn">
+                <a href="#tools-attendance-admin-settings" id="ata-header-settings-btn" class="btn btn-mint-outline btn-compact ata-touch-btn" aria-label="Settings" title="Settings">
                   <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                     <circle cx="12" cy="12" r="3"></circle>
                     <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
@@ -2761,11 +2761,11 @@
                 </div>
               </div>
               <div class="trn-header-actions">
-                <a id="trn-drive-folder-link" href="https://drive.google.com/drive/folders/1_aC6qrJxvP20DciksE-UFWUZSKDgMuRk" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-compact trn-touch-btn">
+                <a id="trn-drive-folder-link" href="https://drive.google.com/drive/folders/1_aC6qrJxvP20DciksE-UFWUZSKDgMuRk" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-compact trn-touch-btn" aria-label="Drive Photos" title="Drive Photos">
                   <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
                   <span data-i18n="trn.driveBtn">Drive Photos</span>
                 </a>
-                <button type="button" id="trn-open-log-btn" class="btn btn-primary btn-compact trn-touch-btn">
+                <button type="button" id="trn-open-log-btn" class="btn btn-primary btn-compact trn-touch-btn" aria-label="Log Training" title="Log Training">
                   <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
                   <span data-i18n="trn.logSessionBtn">Log Training</span>
                 </button>
@@ -3698,6 +3698,8 @@ Best regards,</textarea>
                 class="idcard-guide-toggle-btn"
                 aria-expanded="true"
                 aria-controls="idcard-quick-guide"
+                aria-label="Guide"
+                title="Guide"
               >
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true">
                   <circle cx="12" cy="12" r="9"></circle>
