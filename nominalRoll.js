@@ -11,10 +11,12 @@
 const NR_DRAFT_KEY = 'g4s_nominal_roll_draft_v1';
 const EXCELJS_CDN_URL = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
 const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const PDF_MIME = 'application/pdf';
 const NR_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 const nrState = {
   step: 'picker', // 'picker' | 'editor'
+  exportFormat: 'pdf', // 'pdf' | 'excel' (automatically selected PDF)
   clientName: '',
   clientAddress: '',
   updateDate: '',
@@ -26,8 +28,6 @@ const nrState = {
   modifyOriginalName: '',
   modifyBusy: false,
   activeRowIndex: -1,
-  clearArmed: false,
-  clearTimer: null,
   deleteArmed: false,
   deleteTimer: null,
   busy: false,
@@ -800,7 +800,6 @@ function renderPreviewHeader() {
   if (nrState.els.saveSheetBtn) nrState.els.saveSheetBtn.disabled = !hasRows || !hasClient || nrState.busy;
   if (nrState.els.downloadBtn) nrState.els.downloadBtn.disabled = !hasRows || nrState.busy;
   if (nrState.els.shareBtn) nrState.els.shareBtn.disabled = !hasRows || nrState.busy;
-  if (nrState.els.clearBtn) nrState.els.clearBtn.disabled = !hasRows || nrState.busy;
 
   updateEditingLabel();
   renderSavedList();
@@ -1281,10 +1280,11 @@ function buildExcelFallbackWithSheetJs() {
   return new Blob([wbOut], { type: XLSX_MIME });
 }
 
-function getExportFileName() {
+function getExportFileName(format = nrState.exportFormat) {
   const clientSlug = safeFileSlug(nrState.clientName || 'Client');
   const dateSlug = safeFileSlug(ensureTodayDate());
-  return `Nominal_Roll_${clientSlug}_${dateSlug}.xlsx`;
+  const ext = format === 'excel' ? 'xlsx' : 'pdf';
+  return `Nominal_Roll_${clientSlug}_${dateSlug}.${ext}`;
 }
 
 function triggerBrowserDownload(blob, fileName) {
@@ -1298,12 +1298,12 @@ function triggerBrowserDownload(blob, fileName) {
   setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
 
-function downloadBlob(blob, fileName) {
+function downloadBlob(blob, fileName, mimeType = XLSX_MIME) {
   if (window.AndroidBlobBridge && typeof window.AndroidBlobBridge.saveBase64File === 'function') {
     const reader = new FileReader();
     reader.onloadend = () => {
       try {
-        window.AndroidBlobBridge.saveBase64File(String(reader.result || ''), fileName, XLSX_MIME);
+        window.AndroidBlobBridge.saveBase64File(String(reader.result || ''), fileName, mimeType);
       } catch (_) {
         triggerBrowserDownload(blob, fileName);
       }
@@ -1323,25 +1323,249 @@ async function generateExcelBlob() {
   }
 }
 
+async function buildPdfWithJsPdf() {
+  if (!window.jspdf || typeof window.jspdf.jsPDF !== 'function') {
+    throw new Error(tr('nr.pdfLibMissing', 'PDF export library is still loading. Please retry in a moment.'));
+  }
+
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
+  const pageW = doc.internal.pageSize.getWidth();
+  const pageH = doc.internal.pageSize.getHeight();
+  const marginX = 30;
+  const usableW = pageW - marginX * 2;
+  const bottomLimit = pageH - 36;
+
+  const clientName = nrState.clientName.trim() || '—';
+  const clientAddress = nrState.clientAddress.trim() || '—';
+  const updateDate = formatDisplayDate(ensureTodayDate());
+
+  let logoDataUrl = '';
+  try {
+    if (typeof nrState.deps.loadLogoDataUrl === 'function') {
+      logoDataUrl = await nrState.deps.loadLogoDataUrl();
+    }
+  } catch (_) {
+    logoDataUrl = '';
+  }
+
+  let logoDims = { width: 76, height: 32 };
+  if (logoDataUrl && logoDataUrl.startsWith('data:image/')) {
+    const rawDims = await getLogoDimensions(logoDataUrl);
+    const scale = Math.min(82 / rawDims.width, 36 / rawDims.height, 1);
+    logoDims = {
+      width: Math.max(24, Math.round(rawDims.width * scale)),
+      height: Math.max(16, Math.round(rawDims.height * scale))
+    };
+  }
+
+  // Strictly 5 columns (left-aligned, matching preview & Excel)
+  const colWidths = [30, 72, 180, 124, usableW - 406];
+  const headers = ['Sl', 'Clock', 'Name', 'Rank', 'Remarks'];
+
+  const drawTableHeader = (y) => {
+    const headH = 21;
+    doc.setFillColor(15, 23, 42);
+    doc.rect(marginX, y, usableW, headH, 'F');
+    doc.setDrawColor(15, 23, 42);
+    doc.setLineWidth(0.5);
+    doc.rect(marginX, y, usableW, headH, 'S');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.8);
+    doc.setTextColor(255, 255, 255);
+
+    let x = marginX;
+    headers.forEach((h, i) => {
+      if (i > 0) {
+        doc.setDrawColor(51, 65, 85);
+        doc.line(x, y, x, y + headH);
+      }
+      doc.text(h, x + 5, y + 14);
+      x += colWidths[i];
+    });
+    return y + headH;
+  };
+
+  const drawPageTop = (isFirstPage) => {
+    let y = 28;
+    if (isFirstPage) {
+      const logoReserve = 96;
+      const metaMaxW = usableW - logoReserve;
+
+      doc.setTextColor(15, 23, 42);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(10.5);
+      const nameLines = doc.splitTextToSize(`Client Name: ${clientName}`, metaMaxW);
+      doc.text(nameLines, marginX, y + 10);
+
+      let metaY = y + 10 + nameLines.length * 13;
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(9.2);
+      const addrLines = doc.splitTextToSize(`Client Address: ${clientAddress}`, metaMaxW);
+      doc.text(addrLines, marginX, metaY);
+      metaY += addrLines.length * 12;
+
+      doc.text(`Update Date: ${updateDate}`, marginX, metaY);
+      metaY += 12;
+
+      // Top-right G4S Logo
+      if (logoDataUrl && logoDataUrl.startsWith('data:image/')) {
+        try {
+          const fmt = getLogoExt(logoDataUrl).toUpperCase();
+          doc.addImage(
+            logoDataUrl,
+            fmt === 'JPEG' ? 'JPEG' : 'PNG',
+            marginX + usableW - logoDims.width,
+            y,
+            logoDims.width,
+            logoDims.height
+          );
+        } catch (_) {
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(15);
+          doc.setTextColor(217, 27, 36);
+          doc.text('G4S', marginX + usableW, y + 16, { align: 'right' });
+        }
+      } else {
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(15);
+        doc.setTextColor(217, 27, 36);
+        doc.text('G4S', marginX + usableW, y + 16, { align: 'right' });
+      }
+
+      y = Math.max(metaY + 4, y + logoDims.height + 10);
+
+      // NOMINAL ROLL banner
+      const bannerH = 22;
+      doc.setFillColor(226, 232, 240);
+      doc.rect(marginX, y, usableW, bannerH, 'F');
+      doc.setDrawColor(15, 23, 42);
+      doc.setLineWidth(0.8);
+      doc.rect(marginX, y, usableW, bannerH, 'S');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(11);
+      doc.setTextColor(15, 23, 42);
+      doc.text('NOMINAL ROLL', marginX + 6, y + 15);
+      y += bannerH + 4;
+    } else {
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(9.5);
+      doc.setTextColor(15, 23, 42);
+      const contLines = doc.splitTextToSize(`NOMINAL ROLL — ${clientName}`, usableW);
+      doc.text(contLines[0] || 'NOMINAL ROLL', marginX, y + 10);
+      y += 18;
+    }
+
+    return drawTableHeader(y);
+  };
+
+  let y = drawPageTop(true);
+
+  nrState.rows.forEach((r, idx) => {
+    const cellValues = [
+      String(idx + 1),
+      String(r.clock || '').trim(),
+      String(r.name || '').trim(),
+      String(r.rank || '').trim(),
+      String(r.remarks || '').trim()
+    ];
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.5);
+    const wrappedCols = cellValues.map((val, c) => {
+      if (!val) return [''];
+      return doc.splitTextToSize(val, Math.max(colWidths[c] - 9, 14));
+    });
+
+    const maxLines = wrappedCols.reduce((m, lines) => Math.max(m, lines.length), 1);
+    const lineH = 11;
+    const rowH = Math.max(18, maxLines * lineH + 7);
+
+    if (y + rowH > bottomLimit) {
+      doc.addPage();
+      y = drawPageTop(false);
+    }
+
+    if (idx % 2 === 1) {
+      doc.setFillColor(248, 250, 252);
+      doc.rect(marginX, y, usableW, rowH, 'F');
+    }
+
+    doc.setDrawColor(148, 163, 184);
+    doc.setLineWidth(0.45);
+    doc.rect(marginX, y, usableW, rowH, 'S');
+
+    let x = marginX;
+    wrappedCols.forEach((lines, c) => {
+      if (c > 0) {
+        doc.setDrawColor(148, 163, 184);
+        doc.line(x, y, x, y + rowH);
+      }
+      doc.setFont('helvetica', c === 0 ? 'bold' : 'normal');
+      doc.setFontSize(8.5);
+      doc.setTextColor(15, 23, 42);
+      lines.forEach((line, li) => {
+        doc.text(String(line), x + 5, y + 12 + li * lineH);
+      });
+      x += colWidths[c];
+    });
+
+    y += rowH;
+  });
+
+  const totalPages = doc.internal.getNumberOfPages();
+  for (let p = 1; p <= totalPages; p++) {
+    doc.setPage(p);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.5);
+    doc.setTextColor(100, 116, 139);
+    doc.text('G4S Nominal Roll', marginX, pageH - 16);
+    doc.text(`Page ${p} of ${totalPages}`, marginX + usableW, pageH - 16, { align: 'right' });
+  }
+
+  return doc.output('blob');
+}
+
 function setBusy(busy) {
   nrState.busy = Boolean(busy);
   renderPreviewHeader();
 }
 
-async function handleExportExcel(mode) {
+function setExportFormat(format) {
+  const next = format === 'excel' ? 'excel' : 'pdf';
+  nrState.exportFormat = next;
+  const group = nrState.els.formatGroup;
+  if (group) {
+    group.querySelectorAll('[data-format]').forEach((btn) => {
+      const active = btn.getAttribute('data-format') === next;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-checked', active ? 'true' : 'false');
+    });
+  }
+}
+
+async function handleExport(mode) {
   if (nrState.rows.length === 0) {
-    showBanner('error', tr('nr.emptyErr', 'Add at least one guard before creating the Excel file.'));
+    showBanner('error', tr('nr.emptyErr', 'Add at least one guard before creating the file.'));
     return;
   }
+
+  const format = nrState.exportFormat === 'excel' ? 'excel' : 'pdf';
+  const mimeType = format === 'excel' ? XLSX_MIME : PDF_MIME;
   setBusy(true);
-  showBanner('info', tr('nr.generating', 'Generating Nominal Roll Excel...'));
+  showBanner(
+    'info',
+    format === 'excel'
+      ? tr('nr.generating', 'Generating Nominal Roll Excel...')
+      : tr('nr.generatingPdf', 'Generating Nominal Roll PDF...')
+  );
 
   try {
-    const blob = await generateExcelBlob();
-    const fileName = getExportFileName();
+    const blob = format === 'excel' ? await generateExcelBlob() : await buildPdfWithJsPdf();
+    const fileName = getExportFileName(format);
 
     if (mode === 'share' && typeof navigator.share === 'function') {
-      const file = new File([blob], fileName, { type: XLSX_MIME });
+      const file = new File([blob], fileName, { type: mimeType });
       const canShare = typeof navigator.canShare === 'function' ? navigator.canShare({ files: [file] }) : true;
       if (canShare) {
         try {
@@ -1350,7 +1574,22 @@ async function handleExportExcel(mode) {
             title: 'Nominal Roll',
             text: `Nominal Roll — ${nrState.clientName.trim() || 'G4S'}`
           });
-          showBanner('success', tr('nr.sharedOk', 'Shared Excel: {file}', { file: fileName }));
+          showBanner(
+            'success',
+            format === 'excel'
+              ? tr('nr.sharedOk', 'Shared Excel: {file}', { file: fileName })
+              : tr('nr.sharedPdfOk', 'Shared PDF: {file}', { file: fileName })
+          );
+          if (typeof nrState.deps.recordMasterlog === 'function') {
+            nrState.deps.recordMasterlog({
+              category: 'nominal_roll',
+              module: 'Nominal Roll',
+              action: format === 'excel' ? 'Share Nominal Roll Excel' : 'Share Nominal Roll PDF',
+              status: 'success',
+              target: nrState.clientName.trim() || fileName,
+              details: `Shared Nominal Roll (${nrState.rows.length} rows) as ${fileName}.`
+            });
+          }
           return;
         } catch (err) {
           if (err && err.name === 'AbortError') {
@@ -1361,49 +1600,41 @@ async function handleExportExcel(mode) {
       }
     }
 
-    downloadBlob(blob, fileName);
-    showBanner('success', tr('nr.downloadedOk', 'Downloaded Excel: {file}', { file: fileName }));
+    downloadBlob(blob, fileName, mimeType);
+    showBanner(
+      'success',
+      format === 'excel'
+        ? tr('nr.downloadedOk', 'Downloaded Excel: {file}', { file: fileName })
+        : tr('nr.downloadedPdfOk', 'Downloaded PDF: {file}', { file: fileName })
+    );
     if (typeof nrState.deps.recordMasterlog === 'function') {
       nrState.deps.recordMasterlog({
         category: 'nominal_roll',
         module: 'Nominal Roll',
-        action: mode === 'share' ? 'Share Nominal Roll Excel' : 'Download Nominal Roll Excel',
+        action:
+          format === 'excel'
+            ? mode === 'share'
+              ? 'Share Nominal Roll Excel'
+              : 'Download Nominal Roll Excel'
+            : mode === 'share'
+              ? 'Share Nominal Roll PDF'
+              : 'Download Nominal Roll PDF',
         status: 'success',
         target: nrState.clientName.trim() || fileName,
         details: `Exported Nominal Roll (${nrState.rows.length} rows) as ${fileName}.`
       });
     }
   } catch (err) {
-    showBanner('error', (err && err.message) || tr('nr.exportErr', 'Failed to generate Excel file.'));
+    showBanner(
+      'error',
+      (err && err.message) ||
+        (format === 'excel'
+          ? tr('nr.exportErr', 'Failed to generate Excel file.')
+          : tr('nr.pdfExportErr', 'Failed to generate PDF file.'))
+    );
   } finally {
     setBusy(false);
   }
-}
-
-function handleClearClick() {
-  if (nrState.rows.length === 0) return;
-  const btn = nrState.els.clearBtn;
-  const label = nrState.els.clearBtnLabel;
-  if (!nrState.clearArmed) {
-    nrState.clearArmed = true;
-    if (btn) btn.classList.add('is-armed');
-    if (label) label.textContent = tr('nr.clearConfirm', 'Tap Again to Clear');
-    if (nrState.clearTimer) clearTimeout(nrState.clearTimer);
-    nrState.clearTimer = setTimeout(() => {
-      nrState.clearArmed = false;
-      if (btn) btn.classList.remove('is-armed');
-      if (label) label.textContent = tr('nr.clearBtn', 'Clear List');
-    }, 3500);
-    return;
-  }
-  nrState.clearArmed = false;
-  if (nrState.clearTimer) clearTimeout(nrState.clearTimer);
-  if (btn) btn.classList.remove('is-armed');
-  if (label) label.textContent = tr('nr.clearBtn', 'Clear List');
-  nrState.rows = [];
-  saveDraft();
-  renderRows();
-  showBanner('info', tr('nr.clearedInfo', 'Nominal Roll list cleared.'));
 }
 
 async function ensureMasterClocksLoaded() {
@@ -1424,9 +1655,6 @@ export function refreshNominalRollLanguage() {
   renderRows();
   renderSavedList();
   updateEditingLabel();
-  if (nrState.els.clearBtnLabel && !nrState.clearArmed) {
-    nrState.els.clearBtnLabel.textContent = tr('nr.clearBtn', 'Clear List');
-  }
   if (nrState.els.modifyDeleteLabel && !nrState.deleteArmed) {
     nrState.els.modifyDeleteLabel.textContent = tr('nr.deleteSaved', 'Delete');
   }
@@ -1472,10 +1700,9 @@ export function initNominalRollModule(deps = {}) {
     tableBody: $('nr-table-body'),
     emptyNote: $('nr-empty-note'),
     saveSheetBtn: $('nr-save-sheet-btn'),
+    formatGroup: $('nr-format-group'),
     downloadBtn: $('nr-download-excel-btn'),
     shareBtn: $('nr-share-excel-btn'),
-    clearBtn: $('nr-clear-btn'),
-    clearBtnLabel: $('nr-clear-btn-label'),
     rowModal: $('nr-row-modal'),
     rowCloseBtn: $('nr-row-close-btn'),
     rowCancelBtn: $('nr-row-cancel-btn'),
@@ -1608,23 +1835,28 @@ export function initNominalRollModule(deps = {}) {
   if (nrState.els.addManualBtn) {
     nrState.els.addManualBtn.addEventListener('click', addManualRow);
   }
+  if (nrState.els.formatGroup) {
+    nrState.els.formatGroup.querySelectorAll('[data-format]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        setExportFormat(btn.getAttribute('data-format'));
+      });
+    });
+  }
   if (nrState.els.saveSheetBtn) {
     nrState.els.saveSheetBtn.addEventListener('click', () => void handleSaveToSheet());
   }
   if (nrState.els.downloadBtn) {
-    nrState.els.downloadBtn.addEventListener('click', () => void handleExportExcel('download'));
+    nrState.els.downloadBtn.addEventListener('click', () => void handleExport('download'));
   }
   if (nrState.els.shareBtn) {
-    nrState.els.shareBtn.addEventListener('click', () => void handleExportExcel('share'));
-  }
-  if (nrState.els.clearBtn) {
-    nrState.els.clearBtn.addEventListener('click', handleClearClick);
+    nrState.els.shareBtn.addEventListener('click', () => void handleExport('share'));
   }
 
   window.addEventListener('g4s:open-nominal-roll', () => {
     showBanner('', '');
     closeModifyModal();
     closeRowModal();
+    setExportFormat('pdf');
     ensureTodayDate();
     setStep('picker');
     void ensureMasterClocksLoaded();
@@ -1633,6 +1865,7 @@ export function initNominalRollModule(deps = {}) {
     renderPreviewHeader();
   });
 
+  setExportFormat('pdf');
   setStep('picker');
   renderRows();
   renderPreviewHeader();

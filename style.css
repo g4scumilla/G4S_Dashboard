@@ -22906,15 +22906,34 @@ html.dark .tools-icon-nominal-roll {
   border-radius: 10px;
 }
 
+.nr-export-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 10px;
+}
+
+.nr-format-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.nr-format-group {
+  display: inline-grid;
+  grid-template-columns: repeat(2, minmax(84px, 1fr));
+}
+
 .nr-export-bar {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin: 0 0 10px;
+  margin: 0;
 }
 
 .nr-export-bar .btn {
-  flex: 1 1 120px;
+  flex: 1 1 110px;
   min-height: 38px;
 }
 
@@ -23247,7 +23266,6 @@ html.dark .nr-client-row:hover {
   cursor: not-allowed;
 }
 
-.nr-clear-btn.is-armed,
 .nr-delete-btn.is-armed {
   border-color: var(--error-border);
   background: var(--error-bg);
