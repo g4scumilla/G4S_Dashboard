@@ -5470,17 +5470,19 @@ html.dark .tools-icon-pf-export {
 .pfexp-table-wrap {
   width: 100%;
   overflow-x: auto;
-  max-height: 360px;
+  max-height: clamp(240px, calc(100dvh - 280px), 680px);
   overflow-y: auto;
   border: 1px solid #e2e8f0;
-  border-radius: 8px;
+  border-radius: 7px;
+  -webkit-overflow-scrolling: touch;
 }
 
 .pfexp-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.72rem;
-  line-height: 1.25;
+  table-layout: auto;
+  font-size: 0.68rem;
+  line-height: 1.2;
 }
 
 .pfexp-table thead th {
@@ -5491,15 +5493,40 @@ html.dark .tools-icon-pf-export {
   color: #0f172a;
   font-weight: 700;
   text-align: left;
-  padding: 5px 7px;
+  padding: 4px 5px;
   border-bottom: 1px solid #cbd5e1;
-  white-space: nowrap;
+  border-right: 1px solid #e2e8f0;
+  white-space: normal;
+  word-break: break-word;
+  vertical-align: bottom;
+}
+
+.pfexp-table thead th:last-child,
+.pfexp-table tbody td:last-child {
+  border-right: none;
 }
 
 .pfexp-table tbody td {
-  padding: 4px 7px;
+  padding: 3px 5px;
   border-bottom: 1px solid #e2e8f0;
+  border-right: 1px solid #f1f5f9;
   color: #1e293b;
+  white-space: normal;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  vertical-align: middle;
+}
+
+.pfexp-table thead th:first-child,
+.pfexp-table tbody td:first-child {
+  text-align: center;
+  width: 1%;
+  white-space: nowrap;
+}
+
+.pfexp-table thead th:nth-child(2),
+.pfexp-table tbody td:nth-child(2) {
+  text-align: center;
   white-space: nowrap;
 }
 
@@ -5512,6 +5539,9 @@ html.dark .tools-icon-pf-export {
 }
 
 @media (max-width: 640px) {
+  .pfexp-card {
+    padding: 7px 6px;
+  }
   .pfexp-stat {
     padding: 4px 4px;
   }
@@ -5529,6 +5559,20 @@ html.dark .tools-icon-pf-export {
   .pfexp-export-btn svg {
     width: 13px;
     height: 13px;
+  }
+  .pfexp-table-wrap {
+    max-height: clamp(240px, calc(100dvh - 260px), 620px);
+  }
+  .pfexp-table {
+    font-size: 0.58rem;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+  }
+  .pfexp-table thead th {
+    padding: 3px 3px;
+  }
+  .pfexp-table tbody td {
+    padding: 3px 3px;
   }
 }
 
@@ -5568,11 +5612,13 @@ html.dark .pfexp-table thead th {
   background: #1e293b;
   color: #f8fafc;
   border-bottom-color: rgba(148, 163, 184, 0.32);
+  border-right-color: rgba(148, 163, 184, 0.18);
 }
 
 html.dark .pfexp-table tbody td {
   color: #e2e8f0;
   border-bottom-color: rgba(148, 163, 184, 0.16);
+  border-right-color: rgba(148, 163, 184, 0.12);
 }
 
 html.dark .pfexp-table tbody tr:nth-child(even) {
