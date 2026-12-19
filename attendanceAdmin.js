@@ -56,6 +56,7 @@ const ataState = {
   usersDirectory: [],
   usersLoading: false,
   userSearch: '',
+  userRoleFilter: 'all', // 'all' | 'officer' | 'admin'
   editingUserId: '',
   confirmDeleteUserId: '',
   notificationsHistory: [],
@@ -503,9 +504,15 @@ async function hashPasscode(usernameKey, passcode) {
 }
 
 export const DEFAULT_FIRST_ADMIN = {
+  id: 'admin',
   usernameKey: 'admin',
   username: 'admin',
   displayName: 'System Administrator',
+  designation: 'Admin',
+  dutyPost: '',
+  branchUnit: 'Cumilla Branch',
+  phone: '',
+  email: '',
   pinHash: '535be5c0a15aead6d9cabec4318bbce9f6671f9efc34aa4333a96863a239b071',
   role: 'admin',
   createdAt: '2026-01-01T00:00:00.000Z'
@@ -573,13 +580,20 @@ export async function authenticateAdminUser(rawUser, pin) {
     const cloudUser = await getUserProfileFromFirestore(rawUser);
     const resolvedCloud = cloudUser || (usernameKey !== rawUser ? await getUserProfileFromFirestore(usernameKey) : null);
     if (resolvedCloud && resolvedCloud.personnelCode) {
+      const resolvedRole = resolvedCloud.role === 'admin' ? 'admin' : 'officer';
       found = {
+        id: resolvedCloud.id || sanitizeKey(resolvedCloud.personnelCode),
         usernameKey: normalizeUsernameKey(resolvedCloud.personnelCode),
         username: resolvedCloud.personnelCode,
         displayName: resolvedCloud.fullName || resolvedCloud.personnelCode,
+        designation: resolvedCloud.designation || found?.designation || (resolvedRole === 'admin' ? 'Admin' : 'Patrol Officer'),
+        dutyPost: resolvedRole === 'admin' ? '' : (resolvedCloud.dutyPost || found?.dutyPost || 'Lima -3'),
+        branchUnit: resolvedCloud.branchUnit || found?.branchUnit || 'Cumilla Branch',
+        phone: resolvedCloud.phone ?? found?.phone ?? '',
+        email: resolvedRole === 'admin' ? String(resolvedCloud.email ?? found?.email ?? '').trim().toLowerCase() : '',
         pinHash: resolvedCloud.pinHash || found?.pinHash || '',
         loginCode: resolvedCloud.loginCode || found?.loginCode || '',
-        role: resolvedCloud.role === 'admin' ? 'admin' : 'officer',
+        role: resolvedRole,
         createdAt: resolvedCloud.createdAt || found?.createdAt || new Date().toISOString()
       };
       const idx = users.findIndex((u) => u.usernameKey === found.usernameKey);
@@ -593,13 +607,7 @@ export async function authenticateAdminUser(rawUser, pin) {
 
   // Fallback for initial First Admin (admin / admin) when not yet customized
   if (!found && usernameKey === 'admin' && cleanPin === 'admin') {
-    const adminUser = {
-      usernameKey: 'admin',
-      username: 'admin',
-      displayName: 'System Administrator',
-      role: 'admin',
-      createdAt: '2026-01-01T00:00:00.000Z'
-    };
+    const adminUser = { ...DEFAULT_FIRST_ADMIN };
     if (!users.some((u) => u.usernameKey === 'admin')) {
       users.unshift(adminUser);
       saveUsersDirectory(users);
@@ -1292,6 +1300,7 @@ function syncUserManageRoleFields(rawRole) {
   if (ataEls.umCode) {
     ataEls.umCode.inputMode = isAdmin ? 'text' : 'numeric';
     ataEls.umCode.placeholder = isAdmin ? 'e.g. admin' : 'e.g. 98450';
+    ataEls.umCode.classList.toggle('tools-input-locked', Boolean(ataEls.umCode.readOnly));
   }
   if (ataEls.umZoneField) {
     ataEls.umZoneField.classList.toggle('hidden', isAdmin);
@@ -1301,6 +1310,7 @@ function syncUserManageRoleFields(rawRole) {
   }
   if (ataEls.umPin) {
     ataEls.umPin.inputMode = isAdmin ? 'text' : 'numeric';
+    ataEls.umPin.maxLength = isAdmin ? 50 : 12;
     if (!ataState.editingUserId) {
       ataEls.umPin.placeholder = isAdmin ? 'Enter password (4–50 chars)' : 'Enter numeric PIN (4+ digits)';
     }
@@ -1315,6 +1325,7 @@ function syncUserManageRoleFields(rawRole) {
     } else if (!isAdmin && (!curRank || curRank === 'Admin' || curRank === 'Attendance Admin')) {
       ataEls.umRank.value = 'Patrol Officer';
     }
+    ataEls.umRank.placeholder = isAdmin ? 'e.g. Admin' : 'e.g. Patrol Officer';
   }
 }
 
@@ -1472,6 +1483,19 @@ function reconcileCloudUsersDirectory(cloudUsers) {
       });
     });
 
+    // Preserve primary admin & currently signed-in admin if not yet present in cloud results
+    if (!canonicalByKey.has('admin')) {
+      const localAdmin = prevByKey.get('admin') || mapLocalEntryToDirectoryItem(DEFAULT_FIRST_ADMIN);
+      canonicalByKey.set('admin', localAdmin);
+    }
+    const activeKey = ataState.activeUser?.usernameKey || '';
+    if (activeKey && !canonicalByKey.has(activeKey)) {
+      const localSelf = prevByKey.get(activeKey);
+      if (localSelf) {
+        canonicalByKey.set(activeKey, localSelf);
+      }
+    }
+
     // Replace local directory strictly with canonical Firestore entries (plus primary admin if missing offline)
     const nextLocal = Array.from(canonicalByKey.values()).map((item) => ({
       id: item.id,
@@ -1583,6 +1607,10 @@ function startAdminRealtimeSync() {
 
 async function loadAndRenderUsersDirectory() {
   ataState.usersLoading = true;
+  if (ataEls.umRefreshBtn) {
+    ataEls.umRefreshBtn.classList.add('is-spinning');
+    ataEls.umRefreshBtn.disabled = true;
+  }
   renderUsersDirectoryList();
 
   try {
@@ -1593,14 +1621,47 @@ async function loadAndRenderUsersDirectory() {
     }
   } catch (_) {
     // Keep local merged users if offline
+  } finally {
+    if (ataEls.umRefreshBtn) {
+      ataEls.umRefreshBtn.classList.remove('is-spinning');
+      ataEls.umRefreshBtn.disabled = false;
+    }
   }
 
   reconcileCloudUsersDirectory(null);
 }
 
+function getUserInitials(name, code) {
+  const clean = String(name || code || 'U').trim();
+  const words = clean.split(/\s+/).filter(Boolean);
+  if (words.length >= 2) {
+    return `${words[0][0] || ''}${words[words.length - 1][0] || ''}`.toUpperCase();
+  }
+  return clean.slice(0, 2).toUpperCase();
+}
+
+function syncUserRoleTabsUi() {
+  const allCount = ataState.usersDirectory.length;
+  const adminCount = ataState.usersDirectory.filter((u) => u.role === 'admin').length;
+  const officerCount = allCount - adminCount;
+
+  if (ataEls.umCountAll) ataEls.umCountAll.textContent = String(allCount);
+  if (ataEls.umCountOfficers) ataEls.umCountOfficers.textContent = String(officerCount);
+  if (ataEls.umCountAdmins) ataEls.umCountAdmins.textContent = String(adminCount);
+
+  if (ataEls.umRoleTabs) {
+    ataEls.umRoleTabs.querySelectorAll('[data-um-role-filter]').forEach((tab) => {
+      const active = tab.dataset.umRoleFilter === (ataState.userRoleFilter || 'all');
+      tab.classList.toggle('is-active', active);
+      tab.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+  }
+}
+
 function renderUsersDirectoryList() {
   if (!ataEls.umList) return;
   ataEls.umList.replaceChildren();
+  syncUserRoleTabsUi();
 
   if (ataState.usersLoading && ataState.usersDirectory.length === 0) {
     const loading = document.createElement('div');
@@ -1610,22 +1671,42 @@ function renderUsersDirectoryList() {
     return;
   }
 
+  const roleFilter = ataState.userRoleFilter || 'all';
   const q = String(ataState.userSearch || '').trim().toLowerCase();
+  if (ataEls.umSearchClear) {
+    ataEls.umSearchClear.classList.toggle('hidden', !q);
+  }
+
   const filtered = ataState.usersDirectory.filter((u) => {
+    const isAdmin = u.role === 'admin';
+    if (roleFilter === 'admin' && !isAdmin) return false;
+    if (roleFilter === 'officer' && isAdmin) return false;
     if (!q) return true;
-    const hay = `${u.personnelCode} ${u.fullName} ${u.dutyPost || ''} ${u.designation || ''} ${u.email || ''} ${u.role}`.toLowerCase();
+    const hay = `${u.personnelCode} ${u.fullName} ${u.dutyPost || ''} ${u.designation || ''} ${u.branchUnit || ''} ${u.phone || ''} ${u.email || ''} ${u.role}`.toLowerCase();
     return hay.includes(q);
   });
 
   if (ataEls.umCountBadge) {
     const total = ataState.usersDirectory.length;
-    ataEls.umCountBadge.textContent = q && total > 0 ? `${filtered.length} / ${total}` : `${total}`;
+    if (q || roleFilter !== 'all') {
+      ataEls.umCountBadge.textContent = `${filtered.length} of ${total}`;
+    } else {
+      ataEls.umCountBadge.textContent = `${total} ${total === 1 ? 'account' : 'accounts'}`;
+    }
   }
 
   if (filtered.length === 0) {
     const empty = document.createElement('div');
     empty.className = 'ata-um-empty';
-    empty.textContent = q ? 'No matching users found.' : 'No users added yet. Click "Add New User" above to create an Officer or Admin.';
+    if (q) {
+      empty.textContent = `No users matching "${ataState.userSearch}".`;
+    } else if (roleFilter === 'admin') {
+      empty.textContent = 'No admins found. Tap "+ Add User" to add an Admin.';
+    } else if (roleFilter === 'officer') {
+      empty.textContent = 'No patrol officers yet. Tap "+ Add User" to create one.';
+    } else {
+      empty.textContent = 'No users added yet. Tap "+ Add User" to create an Officer or Admin.';
+    }
     ataEls.umList.appendChild(empty);
     return;
   }
@@ -1633,8 +1714,17 @@ function renderUsersDirectoryList() {
   const activeKey = ataState.activeUser?.usernameKey || '';
 
   filtered.forEach((user) => {
+    const isAdmin = user.role === 'admin';
+    const isSelf = normalizeUsernameKey(user.personnelCode) === activeKey;
+
     const item = document.createElement('div');
-    item.className = 'ata-um-item';
+    item.className = `ata-um-item${isAdmin ? ' is-admin-row' : ''}${isSelf ? ' is-self-row' : ''}`;
+    item.setAttribute('role', 'listitem');
+
+    const avatar = document.createElement('div');
+    avatar.className = `ata-um-avatar ${isAdmin ? 'is-admin' : 'is-officer'}`;
+    avatar.setAttribute('aria-hidden', 'true');
+    avatar.textContent = getUserInitials(user.fullName, user.personnelCode);
 
     const main = document.createElement('div');
     main.className = 'ata-um-item-main';
@@ -1646,16 +1736,22 @@ function renderUsersDirectoryList() {
     nameEl.className = 'ata-um-item-name';
     nameEl.textContent = user.fullName || user.personnelCode;
 
-    const roleBadge = document.createElement('span');
-    const isAdmin = user.role === 'admin';
-    roleBadge.className = `ata-um-role-badge ${isAdmin ? 'is-admin' : 'is-officer'}`;
-    roleBadge.textContent = isAdmin ? 'Admin' : 'Officer';
-
     const codeEl = document.createElement('span');
     codeEl.className = 'ata-um-item-code';
     codeEl.textContent = isAdmin ? `@${user.personnelCode}` : `CL# ${user.personnelCode}`;
 
-    top.append(nameEl, codeEl, roleBadge);
+    const roleTag = document.createElement('span');
+    roleTag.className = `ata-um-role-tag ${isAdmin ? 'is-admin' : 'is-officer'}`;
+    roleTag.textContent = isAdmin ? 'Admin' : 'Officer';
+
+    top.append(nameEl, codeEl, roleTag);
+
+    if (isSelf) {
+      const youTag = document.createElement('span');
+      youTag.className = 'ata-um-you-tag';
+      youTag.textContent = 'You';
+      top.appendChild(youTag);
+    }
 
     const meta = document.createElement('div');
     meta.className = 'ata-um-item-meta';
@@ -1681,38 +1777,42 @@ function renderUsersDirectoryList() {
     const actions = document.createElement('div');
     actions.className = 'ata-um-item-actions';
 
-    const editBtn = document.createElement('button');
-    editBtn.type = 'button';
-    editBtn.className = 'btn btn-secondary btn-compact ata-touch-btn';
-    editBtn.textContent = 'Edit';
-    editBtn.addEventListener('click', () => startEditingUser(user));
-    actions.appendChild(editBtn);
+    const isProtected = user.id === 'admin' || isSelf;
 
-    const isProtected =
-      user.id === 'admin' || normalizeUsernameKey(user.personnelCode) === activeKey;
+    if (!isProtected && ataState.confirmDeleteUserId === user.id) {
+      const confirmBtn = document.createElement('button');
+      confirmBtn.type = 'button';
+      confirmBtn.className = 'btn btn-danger btn-compact ata-um-row-btn';
+      confirmBtn.textContent = 'Remove';
+      confirmBtn.addEventListener('click', () => handleDeleteUser(user));
 
-    if (!isProtected) {
-      if (ataState.confirmDeleteUserId === user.id) {
-        const confirmBtn = document.createElement('button');
-        confirmBtn.type = 'button';
-        confirmBtn.className = 'btn btn-danger btn-compact ata-touch-btn';
-        confirmBtn.textContent = 'Confirm Remove';
-        confirmBtn.addEventListener('click', () => handleDeleteUser(user));
+      const cancelBtn = document.createElement('button');
+      cancelBtn.type = 'button';
+      cancelBtn.className = 'btn btn-secondary btn-compact ata-um-row-btn';
+      cancelBtn.textContent = 'Cancel';
+      cancelBtn.addEventListener('click', () => {
+        ataState.confirmDeleteUserId = '';
+        renderUsersDirectoryList();
+      });
+      actions.append(confirmBtn, cancelBtn);
+    } else {
+      const editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'ata-um-row-action-btn is-edit';
+      editBtn.setAttribute('aria-label', `Edit ${user.fullName || user.personnelCode}`);
+      editBtn.innerHTML =
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4 12.5-12.5Z"></path></svg><span>Edit</span>';
+      editBtn.addEventListener('click', () => startEditingUser(user));
+      actions.appendChild(editBtn);
 
-        const cancelBtn = document.createElement('button');
-        cancelBtn.type = 'button';
-        cancelBtn.className = 'btn btn-secondary btn-compact ata-touch-btn';
-        cancelBtn.textContent = 'Cancel';
-        cancelBtn.addEventListener('click', () => {
-          ataState.confirmDeleteUserId = '';
-          renderUsersDirectoryList();
-        });
-        actions.append(confirmBtn, cancelBtn);
-      } else {
+      if (!isProtected) {
         const delBtn = document.createElement('button');
         delBtn.type = 'button';
-        delBtn.className = 'btn btn-secondary btn-compact ata-touch-btn';
-        delBtn.textContent = 'Remove';
+        delBtn.className = 'ata-um-row-action-btn is-delete';
+        delBtn.setAttribute('aria-label', `Remove ${user.fullName || user.personnelCode}`);
+        delBtn.setAttribute('title', 'Remove user');
+        delBtn.innerHTML =
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path></svg>';
         delBtn.addEventListener('click', () => {
           ataState.confirmDeleteUserId = user.id;
           renderUsersDirectoryList();
@@ -1721,62 +1821,141 @@ function renderUsersDirectoryList() {
       }
     }
 
-    item.append(main, actions);
+    item.append(avatar, main, actions);
     ataEls.umList.appendChild(item);
   });
+}
+
+function showUmFormAlert(message) {
+  if (!ataEls.umFormAlert) {
+    if (message) showAtaBanner(message, true);
+    return;
+  }
+  if (!message) {
+    ataEls.umFormAlert.textContent = '';
+    ataEls.umFormAlert.classList.add('hidden');
+    return;
+  }
+  ataEls.umFormAlert.textContent = message;
+  ataEls.umFormAlert.classList.remove('hidden');
+}
+
+function setUmPinVisible(visible) {
+  if (!ataEls.umPin) return;
+  ataEls.umPin.type = visible ? 'text' : 'password';
+  if (ataEls.umPinToggle) {
+    ataEls.umPinToggle.classList.toggle('is-revealed', visible);
+    ataEls.umPinToggle.setAttribute('aria-pressed', visible ? 'true' : 'false');
+    ataEls.umPinToggle.setAttribute('aria-label', visible ? 'Hide PIN' : 'Show PIN');
+    ataEls.umPinToggle.setAttribute('title', visible ? 'Hide PIN' : 'Show PIN');
+  }
+}
+
+function syncUmModalViewport() {
+  const modalEl = ataEls.umModal;
+  if (!modalEl) return;
+  if (modalEl.classList.contains('hidden')) {
+    modalEl.style.top = '';
+    modalEl.style.bottom = '';
+    modalEl.style.height = '';
+    modalEl.style.maxHeight = '';
+    modalEl.classList.remove('is-keyboard-open');
+    return;
+  }
+  const vv = window.visualViewport;
+  if (vv) {
+    const kbOpen = window.innerHeight - vv.height > 120;
+    modalEl.classList.toggle('is-keyboard-open', kbOpen);
+    modalEl.style.top = `${Math.max(0, Math.round(vv.offsetTop))}px`;
+    modalEl.style.bottom = 'auto';
+    modalEl.style.height = `${Math.round(vv.height)}px`;
+    modalEl.style.maxHeight = `${Math.round(vv.height)}px`;
+  } else {
+    modalEl.classList.remove('is-keyboard-open');
+    modalEl.style.top = '';
+    modalEl.style.bottom = '';
+    modalEl.style.height = '';
+    modalEl.style.maxHeight = '';
+  }
+}
+
+function closeUserManageModal() {
+  if (ataEls.umModal) {
+    if (ataEls.umModal.contains(document.activeElement) && document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+    ataEls.umModal.classList.add('hidden');
+  }
+  document.body.classList.remove('ata-um-modal-open');
+  syncUmModalViewport();
+  showUmFormAlert('');
+  setUmPinVisible(false);
 }
 
 function resetUserManageForm() {
   ataState.editingUserId = '';
   ataState.confirmDeleteUserId = '';
+  showUmFormAlert('');
+  setUmPinVisible(false);
   if (ataEls.umEditId) ataEls.umEditId.value = '';
   if (ataEls.umCode) {
     ataEls.umCode.value = '';
     ataEls.umCode.readOnly = false;
+    ataEls.umCode.classList.remove('tools-input-locked');
   }
   if (ataEls.umName) ataEls.umName.value = '';
   if (ataEls.umRole) {
-    ataEls.umRole.value = 'officer';
+    const defaultRole = ataState.userRoleFilter === 'admin' ? 'admin' : 'officer';
+    ataEls.umRole.value = defaultRole;
     ataEls.umRole.disabled = false;
   }
   if (ataEls.umPin) ataEls.umPin.value = '';
-  if (ataEls.umPinHint) ataEls.umPinHint.textContent = '(4+ digits)';
-  if (ataEls.umRank) ataEls.umRank.value = 'Patrol Officer';
+  if (ataEls.umRank) ataEls.umRank.value = ataEls.umRole?.value === 'admin' ? 'Admin' : 'Patrol Officer';
   if (ataEls.umPost) ataEls.umPost.value = 'Lima -3';
   if (ataEls.umEmail) ataEls.umEmail.value = '';
   if (ataEls.umUnit) ataEls.umUnit.value = 'Cumilla Branch';
   if (ataEls.umPhone) ataEls.umPhone.value = '';
-  if (ataEls.umFormTitle) ataEls.umFormTitle.textContent = 'Add New User';
-  if (ataEls.umFormSub) ataEls.umFormSub.textContent = 'Enter details below to create an Officer or Admin account.';
+  if (ataEls.umFormTitle) ataEls.umFormTitle.textContent = 'Add User';
+  if (ataEls.umFormSub) ataEls.umFormSub.textContent = 'Create an Officer or Admin synced with Firebase.';
   if (ataEls.umSubmitLbl) ataEls.umSubmitLbl.textContent = 'Add User';
-  syncUserManageRoleFields('officer');
-  if (ataEls.umForm) {
-    ataEls.umForm.classList.add('hidden');
-    ataEls.umForm.classList.remove('ata-view-enter');
-  }
-  if (ataEls.umOpenAddBtn) ataEls.umOpenAddBtn.classList.remove('hidden');
+  syncUserManageRoleFields(ataEls.umRole?.value === 'admin' ? 'admin' : 'officer');
+  closeUserManageModal();
 }
 
-function revealUserManageForm() {
-  if (!ataEls.umForm) return;
-  ataEls.umForm.classList.remove('hidden');
-  ataEls.umForm.classList.remove('ata-view-enter');
-  void ataEls.umForm.offsetWidth;
-  ataEls.umForm.classList.add('ata-view-enter');
-  if (ataEls.umOpenAddBtn) ataEls.umOpenAddBtn.classList.add('hidden');
-  ataEls.umForm.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+function revealUserManageForm({ focusTarget } = {}) {
+  if (!ataEls.umModal) return;
+  showUmFormAlert('');
+  ataEls.umModal.classList.remove('hidden');
+  document.body.classList.add('ata-um-modal-open');
+  const bodyEl = ataEls.umModal.querySelector('.tools-modal-body');
+  if (bodyEl) bodyEl.scrollTop = 0;
+  syncUmModalViewport();
+  const isMobileTouch =
+    window.innerWidth <= 600 &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(pointer: coarse)').matches;
+  if (focusTarget && !isMobileTouch) {
+    setTimeout(() => {
+      try {
+        focusTarget.focus({ preventScroll: true });
+      } catch (_) {
+        focusTarget.focus();
+      }
+    }, 90);
+  }
 }
 
 function openAddUserForm() {
   hideAtaBanner();
   resetUserManageForm();
-  revealUserManageForm();
-  if (ataEls.umCode) ataEls.umCode.focus({ preventScroll: true });
+  revealUserManageForm({ focusTarget: ataEls.umCode });
 }
 
 function startEditingUser(user) {
   if (!user) return;
   hideAtaBanner();
+  showUmFormAlert('');
+  setUmPinVisible(false);
   const isEditAdmin = user.role === 'admin';
   ataState.editingUserId = user.id;
   ataState.confirmDeleteUserId = '';
@@ -1784,6 +1963,7 @@ function startEditingUser(user) {
   if (ataEls.umCode) {
     ataEls.umCode.value = user.personnelCode || '';
     ataEls.umCode.readOnly = true;
+    ataEls.umCode.classList.add('tools-input-locked');
   }
   if (ataEls.umName) ataEls.umName.value = user.fullName || '';
   if (ataEls.umRole) {
@@ -1804,17 +1984,17 @@ function startEditingUser(user) {
   if (ataEls.umFormTitle) {
     ataEls.umFormTitle.textContent = isEditAdmin
       ? `Edit Admin · @${user.personnelCode || user.id}`
-      : `Edit User · CL# ${user.personnelCode || user.id}`;
+      : `Edit Officer · CL# ${user.personnelCode || user.id}`;
   }
-  if (ataEls.umFormSub) ataEls.umFormSub.textContent = 'Update profile details or leave PIN blank to keep the current one.';
+  if (ataEls.umFormSub) ataEls.umFormSub.textContent = 'Update details or leave PIN blank to keep current.';
   if (ataEls.umSubmitLbl) ataEls.umSubmitLbl.textContent = 'Save Changes';
-  revealUserManageForm();
-  if (ataEls.umName) ataEls.umName.focus({ preventScroll: true });
+  revealUserManageForm({ focusTarget: ataEls.umName });
 }
 
 async function handleUserManageSubmit(event) {
   event.preventDefault();
   hideAtaBanner();
+  showUmFormAlert('');
   if (!isAttendanceAdminLoggedIn()) return;
 
   const editId = String(ataEls.umEditId?.value || ataState.editingUserId || '').trim();
@@ -1829,17 +2009,16 @@ async function handleUserManageSubmit(event) {
   const phone = String(ataEls.umPhone?.value || '').trim();
 
   if (code.length < 2 || fullName.length < 2) {
-    showAtaBanner(
+    showUmFormAlert(
       rawRole === 'admin'
         ? 'Username and Full Name are required (at least 2 characters).'
-        : 'Clock Number (CL#) and Full Name are required (at least 2 characters).',
-      true
+        : 'Clock Number (CL#) and Full Name are required (at least 2 characters).'
     );
     return;
   }
 
   if (rawRole === 'admin' && email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    showAtaBanner('Please enter a valid email address.', true);
+    showUmFormAlert('Please enter a valid email address.');
     if (ataEls.umEmail) ataEls.umEmail.focus();
     return;
   }
@@ -1854,41 +2033,39 @@ async function handleUserManageSubmit(event) {
   );
 
   if (!editId && pin.length < 4) {
-    showAtaBanner(
+    showUmFormAlert(
       finalRole === 'admin'
         ? 'Please enter an Admin PIN / Password of at least 4 characters (letters, digits, or symbols).'
-        : 'Please enter a numeric PIN of at least 4 digits (0–9 only) for the user.',
-      true
+        : 'Please enter a numeric PIN of at least 4 digits (0–9 only) for the user.'
     );
     if (ataEls.umPin) ataEls.umPin.focus();
     return;
   }
 
   if (finalRole !== 'admin' && pin && !/^\d+$/.test(pin)) {
-    showAtaBanner('User PIN must contain digits 0–9 only.', true);
+    showUmFormAlert('User PIN must contain digits 0–9 only.');
     if (ataEls.umPin) ataEls.umPin.focus();
     return;
   }
 
   if (editId && pin && pin.length < 4) {
-    showAtaBanner(
+    showUmFormAlert(
       finalRole === 'admin'
         ? 'New Admin PIN / Password must be at least 4 characters.'
-        : 'New numeric PIN must be at least 4 digits (0–9 only).',
-      true
+        : 'New numeric PIN must be at least 4 digits (0–9 only).'
     );
     if (ataEls.umPin) ataEls.umPin.focus();
     return;
   }
 
   if (finalRole === 'admin' && pin && pin.length > 50) {
-    showAtaBanner('Admin PIN / Password must be 50 characters or fewer.', true);
+    showUmFormAlert('Admin PIN / Password must be 50 characters or fewer.');
     if (ataEls.umPin) ataEls.umPin.focus();
     return;
   }
 
   if (!editId && existing) {
-    showAtaBanner(`User "${code}" already exists. Click Edit on the existing user instead.`, true);
+    showUmFormAlert(`User "${code}" already exists. Tap Edit on the existing user instead.`);
     return;
   }
 
@@ -2054,7 +2231,7 @@ async function populateAdminProfileForm() {
     code: ataState.activeUser.username || userKey,
     name: localMatch?.displayName || ataState.activeUser.displayName || '',
     rank: localMatch?.designation || 'Admin',
-    post: localMatch?.dutyPost || 'Cumilla Branch HQ',
+    post: '',
     unit: localMatch?.branchUnit || 'Cumilla Branch',
     phone: localMatch?.phone || '',
     email: localMatch?.email || ''
@@ -2166,6 +2343,7 @@ export async function changeAdminPin(newPinRaw, confirmPinRaw) {
     role: 'admin',
     createdAt: existing?.createdAt || new Date().toISOString()
   });
+  await loadAndRenderUsersDirectory();
   window.g4sRecordMasterlog?.({
     category: 'auth_users',
     module: 'Admin Profile',
@@ -5214,8 +5392,16 @@ export function initAttendanceAdminModule(portalRef) {
   ataEls.notifList = $('ata-notif-list');
 
   // Admin User Management elements
+  ataEls.umRoleTabs = $('ata-um-role-tabs');
+  ataEls.umCountAll = $('ata-um-count-all');
+  ataEls.umCountOfficers = $('ata-um-count-officers');
+  ataEls.umCountAdmins = $('ata-um-count-admins');
+  ataEls.umSearch = $('ata-um-search');
+  ataEls.umSearchClear = $('ata-um-search-clear');
   ataEls.umCountBadge = $('ata-um-count-badge');
   ataEls.umOpenAddBtn = $('ata-um-open-add-btn');
+  ataEls.umModal = $('ata-um-modal');
+  ataEls.umFormAlert = $('ata-um-form-alert');
   ataEls.umForm = $('ata-user-manage-form');
   ataEls.umFormTitle = $('ata-um-form-title');
   ataEls.umFormSub = $('ata-um-form-sub');
@@ -5226,6 +5412,7 @@ export function initAttendanceAdminModule(portalRef) {
   ataEls.umName = $('ata-um-name');
   ataEls.umRole = $('ata-um-role');
   ataEls.umPin = $('ata-um-pin');
+  ataEls.umPinToggle = $('ata-um-pin-toggle');
   ataEls.umPinHint = $('ata-um-pin-hint');
   ataEls.umRank = $('ata-um-rank');
   ataEls.umZoneField = $('ata-um-zone-field');
@@ -5356,6 +5543,7 @@ export function initAttendanceAdminModule(portalRef) {
     hideAtaBanner();
     renderAdminAuthGate();
     if (isAttendanceAdminLoggedIn()) {
+      startAdminRealtimeSync();
       loadAndRenderUsersDirectory();
     }
   });
@@ -5378,6 +5566,106 @@ export function initAttendanceAdminModule(portalRef) {
   }
 
   // Admin User Management & Admin Profile bindings
+  if (ataEls.umModal && ataEls.umModal.parentNode !== document.body) {
+    document.body.appendChild(ataEls.umModal);
+  }
+  if (ataEls.umModal) {
+    const scrollUmFieldIntoView = (fieldEl) => {
+      if (!fieldEl || ataEls.umModal.classList.contains('hidden')) return;
+      const bodyEl = fieldEl.closest('.tools-modal-body');
+      if (!bodyEl) return;
+      const fieldWrap = fieldEl.closest('.ata-field') || fieldEl;
+      const bodyRect = bodyEl.getBoundingClientRect();
+      const fieldRect = fieldWrap.getBoundingClientRect();
+      const pad = 16;
+      if (fieldRect.top < bodyRect.top + pad) {
+        bodyEl.scrollTo({
+          top: Math.max(0, bodyEl.scrollTop + (fieldRect.top - bodyRect.top) - pad),
+          behavior: 'smooth'
+        });
+      } else if (fieldRect.bottom > bodyRect.bottom - pad) {
+        bodyEl.scrollTo({
+          top: bodyEl.scrollTop + (fieldRect.bottom - bodyRect.bottom) + pad,
+          behavior: 'smooth'
+        });
+      }
+    };
+
+    ataEls.umModal.addEventListener('click', (e) => {
+      if (e.target === ataEls.umModal) {
+        hideAtaBanner();
+        resetUserManageForm();
+      }
+    });
+    ataEls.umModal.addEventListener('focusin', (e) => {
+      const target = e.target;
+      if (!(target instanceof HTMLElement)) return;
+      if (!target.matches('input, select, textarea')) return;
+      syncUmModalViewport();
+      setTimeout(() => {
+        syncUmModalViewport();
+        scrollUmFieldIntoView(target);
+      }, 240);
+      setTimeout(() => scrollUmFieldIntoView(target), 420);
+    });
+    ataEls.umModal.addEventListener('focusout', () => {
+      setTimeout(() => {
+        if (ataEls.umModal && !ataEls.umModal.contains(document.activeElement)) {
+          syncUmModalViewport();
+        }
+      }, 120);
+    });
+    ataEls.umModal.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter') return;
+      const target = e.target;
+      if (!(target instanceof HTMLInputElement)) return;
+      if (target.getAttribute('enterkeyhint') !== 'next') return;
+      const form = target.closest('form');
+      if (!form) return;
+      const fields = Array.from(form.querySelectorAll('input:not([disabled]):not([readonly]), select:not([disabled])'))
+        .filter((el) => el.offsetParent !== null);
+      const idx = fields.indexOf(target);
+      const next = idx >= 0 ? fields[idx + 1] : null;
+      if (next) {
+        e.preventDefault();
+        next.focus();
+      }
+    });
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', syncUmModalViewport);
+      window.visualViewport.addEventListener('scroll', syncUmModalViewport);
+    }
+    window.addEventListener('resize', syncUmModalViewport);
+  }
+  if (ataEls.umPinToggle && ataEls.umPin) {
+    ataEls.umPinToggle.addEventListener('click', () => {
+      setUmPinVisible(ataEls.umPin.type === 'password');
+    });
+  }
+  if (ataEls.umRoleTabs) {
+    ataEls.umRoleTabs.querySelectorAll('[data-um-role-filter]').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        ataState.userRoleFilter = tab.dataset.umRoleFilter || 'all';
+        ataState.confirmDeleteUserId = '';
+        renderUsersDirectoryList();
+      });
+    });
+  }
+  if (ataEls.umSearch) {
+    ataEls.umSearch.addEventListener('input', () => {
+      ataState.userSearch = String(ataEls.umSearch.value || '');
+      ataState.confirmDeleteUserId = '';
+      renderUsersDirectoryList();
+    });
+  }
+  if (ataEls.umSearchClear && ataEls.umSearch) {
+    ataEls.umSearchClear.addEventListener('click', () => {
+      ataEls.umSearch.value = '';
+      ataState.userSearch = '';
+      renderUsersDirectoryList();
+      ataEls.umSearch.focus();
+    });
+  }
   if (ataEls.umOpenAddBtn) {
     ataEls.umOpenAddBtn.addEventListener('click', openAddUserForm);
   }
@@ -5427,6 +5715,12 @@ export function initAttendanceAdminModule(portalRef) {
     });
   }
   document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && ataEls.umModal && !ataEls.umModal.classList.contains('hidden')) {
+      e.preventDefault();
+      hideAtaBanner();
+      resetUserManageForm();
+      return;
+    }
     if (e.key === 'Escape' && ataEls.mailConfirmModal && !ataEls.mailConfirmModal.classList.contains('hidden')) {
       closeMailConfirmModal();
     }
