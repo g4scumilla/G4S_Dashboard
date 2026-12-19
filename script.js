@@ -1650,9 +1650,15 @@ function normalizeBloodGroupToBangla(raw) {
 
 const RANK_BANGLA_MAP = {
   'security guard': 'সিকিউরিটি গার্ড',
+  guard: 'সিকিউরিটি গার্ড',
+  sg: 'সিকিউরিটি গার্ড',
+  'senior security guard': 'সিনিয়র সিকিউরিটি গার্ড',
+  'sr. security guard': 'সিনিয়র সিকিউরিটি গার্ড',
   supervisor: 'সুপারভাইজার',
   inspector: 'ইন্সপেক্টর',
   'lady security guard': 'লেডি সিকিউরিটি গার্ড',
+  'lady guard': 'লেডি সিকিউরিটি গার্ড',
+  lsg: 'লেডি সিকিউরিটি গার্ড',
   aao: 'এ.এ.ও',
   'a.a.o': 'এ.এ.ও',
   dao: 'ডি.এ.ও',
@@ -1732,6 +1738,8 @@ function normalizeBangladeshiPhone(value) {
     digits = '0' + digits.slice(3);
   } else if (digits.startsWith('88001') && digits.length === 14) {
     digits = digits.slice(3);
+  } else if (digits.length === 10 && digits.startsWith('1')) {
+    digits = '0' + digits;
   }
   return digits;
 }
@@ -1848,6 +1856,39 @@ function getLocalIdCardInfo(clock) {
   };
 }
 
+function pickValidIdDocNumber(...candidates) {
+  for (const raw of candidates) {
+    const str = String(raw || '').trim();
+    if (!str) continue;
+    const low = str.toLowerCase();
+    if (low === 'n/a' || low === 'na' || low === 'nil' || low === 'none' || low === '-' || low === '--' || low === 'no') {
+      continue;
+    }
+    const digits = toEnglishNumeric(str);
+    if (digits && !/^0+$/.test(digits)) {
+      return digits;
+    }
+    if (/[0-9০-৯]/.test(str)) {
+      return str;
+    }
+  }
+  return '';
+}
+
+function buildBanglaAddress(bnAddress, bnDistrict) {
+  const addr = String(bnAddress || '').trim();
+  const dist = String(bnDistrict || '').trim();
+  if (!addr && !dist) return '';
+  if (!addr) return 'জেলা: ' + dist;
+  if (!dist) return addr;
+  const normAddr = addr.normalize('NFC');
+  const normDist = dist.normalize('NFC');
+  if (normAddr.includes(normDist)) {
+    return addr;
+  }
+  return addr + ', জেলা: ' + dist;
+}
+
 function formatIdCardLookupResult(data, localInfo) {
   const off = (data && data.official) || {};
   const usr = (data && data.userInput) || {};
@@ -1865,8 +1906,8 @@ function formatIdCardLookupResult(data, localInfo) {
   const rawPhone = String(usr.phone || off.phone || '').trim();
   const cleanPhone = rawPhone ? (normalizeBangladeshiPhone(rawPhone) || rawPhone) : '';
 
-  const rawNid = String(usr.nid || off.nid || '').trim();
-  const cleanNid = rawNid ? (toEnglishNumeric(rawNid) || rawNid) : '';
+  const cleanNid = pickValidIdDocNumber(usr.nid, off.nid, off.bcNumber);
+  const officialBnAddress = buildBanglaAddress(off.bnAddress, off.bnDistrict);
 
   return {
     name: String(usr.name || off.bnName || '').trim(),
@@ -1875,7 +1916,7 @@ function formatIdCardLookupResult(data, localInfo) {
     phone: cleanPhone,
     blood: normalizeBloodGroupToBangla(usr.blood || off.blood || ''),
     nid: cleanNid,
-    address: String(usr.address || off.bnAddress || '').trim(),
+    address: String(usr.address || officialBnAddress || '').trim(),
     type: String(usr.type || '').trim(),
     division: String(usr.division || '').trim()
   };

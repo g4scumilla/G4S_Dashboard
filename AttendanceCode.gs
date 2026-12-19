@@ -2350,6 +2350,7 @@ function extractSpreadsheetId_(raw) {
 
 function normalizeHeaderKey_(raw) {
   return String(raw || '')
+    .normalize('NFC')
     .trim()
     .toLowerCase()
     .replace(/[\u2018\u2019'`]/g, '')
@@ -3395,6 +3396,7 @@ function handleIdCardLookup_(rawClock) {
   const joiningDate = joinObj ? formatDisplayDate_(joinObj) : readByCol(joinCol);
 
   const bnAddrCol = hMap[normalizeHeaderKey_('স্থায়ী ঠিকানা')] || hMap[normalizeHeaderKey_('স্থায়ী ঠিকানা')] || 0;
+  const bnDistrictCol = hMap[normalizeHeaderKey_('স্থায়ী জেলা')] || hMap[normalizeHeaderKey_('স্থায়ী জেলা')] || 0;
   const bnNameCol = hMap[normalizeHeaderKey_('নাম')] || 0;
 
   const userInput = {};
@@ -3418,7 +3420,9 @@ function handleIdCardLookup_(rawClock) {
       phone: readByCol(hMap['mobile no'] || 0),
       blood: readByCol(hMap['blood group'] || 0),
       nid: readByCol(hMap['nid number'] || 0),
+      bcNumber: readByCol(hMap['bc number'] || 0),
       homeAddress: readByCol(hMap['home address'] || 0),
+      bnDistrict: readByCol(bnDistrictCol),
       bnAddress: readByCol(bnAddrCol)
     },
     userInput: userInput
