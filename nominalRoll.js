@@ -1824,80 +1824,71 @@ async function buildPdfWithJsPdf() {
     return y + headH;
   };
 
-  const drawPageTop = (isFirstPage) => {
+  const drawPageTop = () => {
     let y = 28;
-    if (isFirstPage) {
-      const logoReserve = 96;
-      const metaMaxW = usableW - logoReserve;
+    const logoReserve = 96;
+    const metaMaxW = usableW - logoReserve;
 
-      doc.setTextColor(15, 23, 42);
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(10.5);
-      const nameLines = doc.splitTextToSize(`Client Name: ${clientName}`, metaMaxW);
-      doc.text(nameLines, marginX, y + 10);
+    doc.setTextColor(15, 23, 42);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10.5);
+    const nameLines = doc.splitTextToSize(`Client Name: ${clientName}`, metaMaxW);
+    doc.text(nameLines, marginX, y + 10);
 
-      let metaY = y + 10 + nameLines.length * 13;
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(9.2);
-      const addrLines = doc.splitTextToSize(`Client Address: ${clientAddress}`, metaMaxW);
-      doc.text(addrLines, marginX, metaY);
-      metaY += addrLines.length * 12;
+    let metaY = y + 10 + nameLines.length * 13;
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9.2);
+    const addrLines = doc.splitTextToSize(`Client Address: ${clientAddress}`, metaMaxW);
+    doc.text(addrLines, marginX, metaY);
+    metaY += addrLines.length * 12;
 
-      doc.text(`Update Date: ${updateDate}`, marginX, metaY);
-      metaY += 12;
+    doc.text(`Update Date: ${updateDate}`, marginX, metaY);
+    metaY += 12;
 
-      // Top-right G4S Logo
-      if (logoDataUrl && logoDataUrl.startsWith('data:image/')) {
-        try {
-          const fmt = getLogoExt(logoDataUrl).toUpperCase();
-          doc.addImage(
-            logoDataUrl,
-            fmt === 'JPEG' ? 'JPEG' : 'PNG',
-            marginX + usableW - logoDims.width,
-            y,
-            logoDims.width,
-            logoDims.height
-          );
-        } catch (_) {
-          doc.setFont('helvetica', 'bold');
-          doc.setFontSize(15);
-          doc.setTextColor(217, 27, 36);
-          doc.text('G4S', marginX + usableW, y + 16, { align: 'right' });
-        }
-      } else {
+    // Top-right G4S Logo on every page
+    if (logoDataUrl && logoDataUrl.startsWith('data:image/')) {
+      try {
+        const fmt = getLogoExt(logoDataUrl).toUpperCase();
+        doc.addImage(
+          logoDataUrl,
+          fmt === 'JPEG' ? 'JPEG' : 'PNG',
+          marginX + usableW - logoDims.width,
+          y,
+          logoDims.width,
+          logoDims.height
+        );
+      } catch (_) {
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(15);
         doc.setTextColor(217, 27, 36);
         doc.text('G4S', marginX + usableW, y + 16, { align: 'right' });
       }
-
-      y = Math.max(metaY + 4, y + logoDims.height + 10);
-
-      // NOMINAL ROLL banner
-      const bannerH = 22;
-      doc.setFillColor(226, 232, 240);
-      doc.rect(marginX, y, usableW, bannerH, 'F');
-      doc.setDrawColor(15, 23, 42);
-      doc.setLineWidth(0.8);
-      doc.rect(marginX, y, usableW, bannerH, 'S');
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(11);
-      doc.setTextColor(15, 23, 42);
-      doc.text('NOMINAL ROLL', marginX + 6, y + 15);
-      y += bannerH + 4;
     } else {
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(9.5);
-      doc.setTextColor(15, 23, 42);
-      const contLines = doc.splitTextToSize(`NOMINAL ROLL — ${clientName}`, usableW);
-      doc.text(contLines[0] || 'NOMINAL ROLL', marginX, y + 10);
-      y += 18;
+      doc.setFontSize(15);
+      doc.setTextColor(217, 27, 36);
+      doc.text('G4S', marginX + usableW, y + 16, { align: 'right' });
     }
+
+    y = Math.max(metaY + 4, y + logoDims.height + 10);
+
+    // NOMINAL ROLL banner
+    const bannerH = 22;
+    doc.setFillColor(226, 232, 240);
+    doc.rect(marginX, y, usableW, bannerH, 'F');
+    doc.setDrawColor(15, 23, 42);
+    doc.setLineWidth(0.8);
+    doc.rect(marginX, y, usableW, bannerH, 'S');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11);
+    doc.setTextColor(15, 23, 42);
+    doc.text('NOMINAL ROLL', marginX + 6, y + 15);
+    y += bannerH + 4;
 
     return drawTableHeader(y);
   };
 
-  let y = drawPageTop(true);
+  let y = drawPageTop();
 
   nrState.rows.forEach((r, idx) => {
     const cellValues = [
@@ -1921,7 +1912,7 @@ async function buildPdfWithJsPdf() {
 
     if (y + rowH > bottomLimit) {
       doc.addPage();
-      y = drawPageTop(false);
+      y = drawPageTop();
     }
 
     if (idx % 2 === 1) {
