@@ -121,6 +121,9 @@ const els = {
   toolsMasterlogsBackBtn: document.getElementById('tools-masterlogs-back-btn'),
   toolsLimitationsLink: document.getElementById('tools-limitations-link'),
   toolsLimitationsView: document.getElementById('tools-limitations-view'),
+  toolsBackupLink: document.getElementById('tools-backup-link'),
+  toolsBackupView: document.getElementById('tools-backup-view'),
+  toolsBackupBackBtn: document.getElementById('ata-backup-back-btn'),
   toolsFaqLink: document.getElementById('tools-faq-link'),
   toolsFaqView: document.getElementById('tools-faq-view'),
   toolsFaqBackBtn: document.getElementById('tools-faq-back-btn'),
@@ -1283,6 +1286,22 @@ function initToolsMenu() {
     els.toolsLimitationsLink.addEventListener('click', (event) => {
       event.preventDefault();
       navigateToHash('#tools-limitations');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  if (els.toolsBackupLink) {
+    els.toolsBackupLink.addEventListener('click', (event) => {
+      event.preventDefault();
+      navigateToHash('#tools-backup');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  if (els.toolsBackupBackBtn) {
+    els.toolsBackupBackBtn.addEventListener('click', (event) => {
+      event.preventDefault();
+      navigateToHash('#tools');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     });
   }
@@ -3491,6 +3510,7 @@ function canGoBackInPortal() {
     hash === '#tools-training' ||
     hash === '#tools-masterlogs' ||
     hash === '#tools-limitations' ||
+    hash === '#tools-backup' ||
     hash === '#tools-faq' ||
     hash === '#tools-privacy' ||
     hash === '#tools-terms' ||
@@ -3551,6 +3571,7 @@ function handleNavBack() {
     hash === '#tools-training' ||
     hash === '#tools-masterlogs' ||
     hash === '#tools-limitations' ||
+    hash === '#tools-backup' ||
     hash === '#tools-faq' ||
     hash === '#tools-privacy' ||
     hash === '#tools-terms' ||
@@ -3615,6 +3636,7 @@ function syncMobileBottomNav(hash) {
     normalized === '#tools-training' ||
     normalized === '#tools-masterlogs' ||
     normalized === '#tools-limitations' ||
+    normalized === '#tools-backup' ||
     normalized === '#tools-faq' ||
     normalized === '#tools-privacy' ||
     normalized === '#tools-terms' ||
@@ -3773,6 +3795,9 @@ function syncAppAuthChrome(anyLoggedIn) {
   }
   if (els.toolsLimitationsLink) {
     els.toolsLimitationsLink.classList.toggle('hidden', officerOnly);
+  }
+  if (els.toolsBackupLink) {
+    els.toolsBackupLink.classList.toggle('hidden', officerOnly);
   }
   if (els.toolsAttendanceSettingsLink) {
     els.toolsAttendanceSettingsLink.classList.toggle('hidden', officerOnly);
@@ -4109,7 +4134,8 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
       hash === '#tools-push-notifications' ||
       hash === '#tools-notifications' ||
       hash === '#tools-masterlogs' ||
-      hash === '#tools-limitations')
+      hash === '#tools-limitations' ||
+      hash === '#tools-backup')
   ) {
     try {
       history.replaceState(null, '', '#tools');
@@ -4140,6 +4166,7 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
     hash === '#tools-training' ||
     hash === '#tools-masterlogs' ||
     hash === '#tools-limitations' ||
+    hash === '#tools-backup' ||
     hash === '#tools-faq' ||
     hash === '#tools-privacy' ||
     hash === '#tools-terms' ||
@@ -4177,6 +4204,7 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
       isPushNotifRoute ||
       hash === '#tools-training' ||
       hash === '#tools-masterlogs' ||
+      hash === '#tools-backup' ||
       hash === '#tools-id-card'
     ) {
       hideElement(toolsPageHeader);
@@ -4196,6 +4224,7 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
   hideElement(els.toolsTrainingView);
   hideElement(els.toolsMasterlogsView);
   hideElement(els.toolsLimitationsView);
+  hideElement(els.toolsBackupView);
   hideElement(els.toolsIdCardView);
   hideElement(els.toolsFaqView);
   hideElement(els.toolsPrivacyView);
@@ -4271,6 +4300,11 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>';
     activeViewEl = els.toolsLimitationsView;
     activeRouteKey = `limitations:${adminOn ? 'in' : 'guest'}`;
+  } else if (hash === '#tools-backup') {
+    showElement(els.toolsBackupView);
+    window.dispatchEvent(new CustomEvent('g4s:open-backup'));
+    activeViewEl = els.toolsBackupView;
+    activeRouteKey = `backup:${adminOn ? 'in' : 'guest'}`;
   } else if (hash === '#tools-id-card') {
     showElement(els.toolsIdCardView);
     menuTitleKey = 'idcard.title';

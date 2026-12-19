@@ -16,7 +16,13 @@ import {
   getUserEmailSettingsFromFirestore,
   publishAppNotificationToFirestore,
   listAppNotificationsFromFirestore,
-  deleteAppNotificationFromFirestore
+  deleteAppNotificationFromFirestore,
+  getFirestoreBackupCounts,
+  exportAllFirestoreBackup,
+  parseFirestoreBackupPayload,
+  importAllFirestoreBackup,
+  previewOldFirestoreData,
+  deleteOldFirestoreData
 } from './src/firebaseClient.ts';
 import {
   savePersistentSession,
@@ -62,6 +68,8 @@ const ataState = {
   notificationsHistory: [],
   notificationsLoading: false,
   confirmDeleteNotifId: '',
+  backupPendingPayload: null,
+  backupBusy: false,
   pendingMailPayload: null,
   emailDraft: {
     to: [],
@@ -386,12 +394,17 @@ function isPushNotifViewVisible() {
   return Boolean(ataEls.notifView && !ataEls.notifView.classList.contains('hidden'));
 }
 
+function isBackupViewVisible() {
+  return Boolean(ataEls.backupView && !ataEls.backupView.classList.contains('hidden'));
+}
+
 function isAnyAtaViewVisible() {
   return (
     isDashboardViewVisible() ||
     isSettingsViewVisible() ||
     isUserManagementViewVisible() ||
     isPushNotifViewVisible() ||
+    isBackupViewVisible() ||
     isToolsProfileViewVisible()
   );
 }
@@ -411,6 +424,9 @@ function showAtaBanner(message, isError = false, options = {}) {
   } else if (isPushNotifViewVisible() && ataEls.notifBanner && ataEls.notifBannerText) {
     targetBanner = ataEls.notifBanner;
     targetText = ataEls.notifBannerText;
+  } else if (isBackupViewVisible() && ataEls.backupBanner && ataEls.backupBannerText) {
+    targetBanner = ataEls.backupBanner;
+    targetText = ataEls.backupBannerText;
   } else if (isUserManagementViewVisible() && ataEls.umBanner && ataEls.umBannerText) {
     targetBanner = ataEls.umBanner;
     targetText = ataEls.umBannerText;
@@ -465,6 +481,8 @@ function hideAtaBanner() {
   if (ataEls.umBanner) ataEls.umBanner.classList.remove('is-toast', 'is-leaving');
   if (ataEls.notifBanner) ataEls.notifBanner.classList.add('hidden');
   if (ataEls.notifBanner) ataEls.notifBanner.classList.remove('is-toast', 'is-leaving');
+  if (ataEls.backupBanner) ataEls.backupBanner.classList.add('hidden');
+  if (ataEls.backupBanner) ataEls.backupBanner.classList.remove('is-toast', 'is-leaving');
   if (ataEls.profileBanner) ataEls.profileBanner.classList.add('hidden');
   if (ataEls.profileBanner) ataEls.profileBanner.classList.remove('is-toast', 'is-leaving');
 }
@@ -693,6 +711,13 @@ export function renderAdminAuthGate() {
   }
   if (ataEls.notifAuthContent) {
     ataEls.notifAuthContent.classList.toggle('hidden', !isLoggedIn);
+  }
+  // Standalone Admin Backup subview gate
+  if (ataEls.backupGate) {
+    ataEls.backupGate.classList.toggle('hidden', isLoggedIn);
+  }
+  if (ataEls.backupAuthContent) {
+    ataEls.backupAuthContent.classList.toggle('hidden', !isLoggedIn);
   }
 
   const gateBackLink = $('ata-gate-back-link');
@@ -5391,6 +5416,50 @@ export function initAttendanceAdminModule(portalRef) {
   ataEls.notifRefreshBtn = $('ata-notif-refresh-btn');
   ataEls.notifList = $('ata-notif-list');
 
+  // Admin Backup & Restore elements
+  ataEls.backupView = $('tools-backup-view');
+  ataEls.backupBanner = $('ata-backup-banner');
+  ataEls.backupBannerText = $('ata-backup-banner-text');
+  ataEls.backupGate = $('ata-backup-gate');
+  ataEls.backupAuthContent = $('ata-backup-authenticated-content');
+  ataEls.backupRefreshBtn = $('ata-backup-refresh-btn');
+  ataEls.backupCountUsers = $('ata-backup-count-users');
+  ataEls.backupCountMasterlogs = $('ata-backup-count-masterlogs');
+  ataEls.backupCountNotifs = $('ata-backup-count-notifs');
+  ataEls.backupExportBtn = $('ata-backup-export-btn');
+  ataEls.backupExportLbl = $('ata-backup-export-lbl');
+  ataEls.backupFileInput = $('ata-backup-file-input');
+  ataEls.backupClearBtn = $('ata-backup-clear-btn');
+  ataEls.backupPreview = $('ata-backup-preview');
+  ataEls.backupFileName = $('ata-backup-file-name');
+  ataEls.backupFileMeta = $('ata-backup-file-meta');
+  ataEls.backupPrevUsers = $('ata-backup-prev-users');
+  ataEls.backupPrevSettings = $('ata-backup-prev-settings');
+  ataEls.backupPrevMasterlogs = $('ata-backup-prev-masterlogs');
+  ataEls.backupPrevNotifs = $('ata-backup-prev-notifs');
+  ataEls.backupMode = $('ata-backup-mode');
+  ataEls.backupImportBtn = $('ata-backup-import-btn');
+  ataEls.backupImportLbl = $('ata-backup-import-lbl');
+  ataEls.backupResult = $('ata-backup-result');
+
+  // Old Data Cleanup elements (same timeline across Firebase, Sheet & Drive)
+  ataEls.cleanupMonths = $('ata-cleanup-months');
+  ataEls.cleanupCutoffBadge = $('ata-cleanup-cutoff-badge');
+  ataEls.cleanupScanBtn = $('ata-cleanup-scan-btn');
+  ataEls.cleanupScanLbl = $('ata-cleanup-scan-lbl');
+  ataEls.cleanupPreview = $('ata-cleanup-preview');
+  ataEls.cleanupPrevFb = $('ata-cleanup-prev-fb');
+  ataEls.cleanupPrevSheet = $('ata-cleanup-prev-sheet');
+  ataEls.cleanupPrevDrive = $('ata-cleanup-prev-drive');
+  ataEls.cleanupSheetNote = $('ata-cleanup-sheet-note');
+  ataEls.cleanupRunBtn = $('ata-cleanup-run-btn');
+  ataEls.cleanupConfirmWrap = $('ata-cleanup-confirm-wrap');
+  ataEls.cleanupConfirmText = $('ata-cleanup-confirm-text');
+  ataEls.cleanupConfirmBtn = $('ata-cleanup-confirm-btn');
+  ataEls.cleanupConfirmLbl = $('ata-cleanup-confirm-lbl');
+  ataEls.cleanupCancelBtn = $('ata-cleanup-cancel-btn');
+  ataEls.cleanupResult = $('ata-cleanup-result');
+
   // Admin User Management elements
   ataEls.umRoleTabs = $('ata-um-role-tabs');
   ataEls.umCountAll = $('ata-um-count-all');
@@ -5558,6 +5627,455 @@ export function initAttendanceAdminModule(portalRef) {
       loadAndRenderNotificationsHistory();
     }
   });
+
+  const refreshBackupCloudCounts = async () => {
+    if (!isAttendanceAdminLoggedIn()) return;
+    if (ataEls.backupRefreshBtn) {
+      ataEls.backupRefreshBtn.disabled = true;
+      ataEls.backupRefreshBtn.classList.add('is-spinning');
+    }
+    try {
+      const counts = await getFirestoreBackupCounts();
+      if (ataEls.backupCountUsers) ataEls.backupCountUsers.textContent = String(counts.users);
+      if (ataEls.backupCountMasterlogs) ataEls.backupCountMasterlogs.textContent = String(counts.masterlogs);
+      if (ataEls.backupCountNotifs) ataEls.backupCountNotifs.textContent = String(counts.appNotifications);
+    } catch (_) {
+      // Keep prior display values on transient failure
+    } finally {
+      if (ataEls.backupRefreshBtn) {
+        ataEls.backupRefreshBtn.disabled = false;
+        ataEls.backupRefreshBtn.classList.remove('is-spinning');
+      }
+    }
+  };
+
+  const clearBackupImportPreview = () => {
+    ataState.backupPendingPayload = null;
+    if (ataEls.backupFileInput) ataEls.backupFileInput.value = '';
+    if (ataEls.backupPreview) ataEls.backupPreview.classList.add('hidden');
+    if (ataEls.backupClearBtn) ataEls.backupClearBtn.classList.add('hidden');
+    if (ataEls.backupResult) {
+      ataEls.backupResult.classList.add('hidden');
+      ataEls.backupResult.textContent = '';
+    }
+  };
+
+  window.addEventListener('g4s:open-backup', () => {
+    hideAtaBanner();
+    renderAdminAuthGate();
+    syncCleanupCutoffUi();
+    if (isAttendanceAdminLoggedIn()) {
+      refreshBackupCloudCounts();
+    }
+  });
+
+  if (ataEls.backupRefreshBtn) {
+    ataEls.backupRefreshBtn.addEventListener('click', () => {
+      refreshBackupCloudCounts();
+    });
+  }
+
+  if (ataEls.backupExportBtn) {
+    ataEls.backupExportBtn.addEventListener('click', async () => {
+      if (!isAttendanceAdminLoggedIn() || ataState.backupBusy) return;
+      ataState.backupBusy = true;
+      ataEls.backupExportBtn.disabled = true;
+      const defaultLbl = t('backup.export.btn') || 'Download JSON Backup';
+      try {
+        const backup = await exportAllFirestoreBackup(({ stage }) => {
+          if (ataEls.backupExportLbl) {
+            const stageMap = {
+              users: 'Reading users...',
+              settings: 'Reading email configs...',
+              masterlogs: 'Reading masterlogs...',
+              notifications: 'Reading notices...'
+            };
+            ataEls.backupExportLbl.textContent = stageMap[stage] || 'Exporting...';
+          }
+        });
+
+        const now = new Date();
+        const pad2 = (n) => String(n).padStart(2, '0');
+        const stamp = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}-${pad2(now.getHours())}${pad2(now.getMinutes())}`;
+        const fileName = `g4s-cumilla-backup-${stamp}.json`;
+        const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = fileName;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+
+        const adminActor = ataState.activeUser
+          ? `${ataState.activeUser.displayName || ataState.activeUser.username} (${ataState.activeUser.username})`
+          : 'Admin';
+        window.g4sRecordMasterlog?.({
+          category: 'system',
+          module: 'Admin Backup',
+          action: 'Export Cloud JSON Backup',
+          status: 'success',
+          actor: adminActor,
+          actorRole: 'admin',
+          target: fileName,
+          details: `Exported ${backup.counts.users} users, ${backup.counts.userSettings} settings, ${backup.counts.masterlogs} masterlogs, ${backup.counts.appNotifications} push notices.`
+        });
+        showAtaBanner(`Backup downloaded (${fileName}).`, false, { toast: true, autoDismissMs: 3600 });
+        refreshBackupCloudCounts();
+      } catch (err) {
+        showAtaBanner(`Export failed: ${err?.message || 'Unable to read Firestore backup.'}`, true);
+      } finally {
+        ataState.backupBusy = false;
+        ataEls.backupExportBtn.disabled = false;
+        if (ataEls.backupExportLbl) ataEls.backupExportLbl.textContent = defaultLbl;
+      }
+    });
+  }
+
+  if (ataEls.backupClearBtn) {
+    ataEls.backupClearBtn.addEventListener('click', () => {
+      clearBackupImportPreview();
+      hideAtaBanner();
+    });
+  }
+
+  if (ataEls.backupFileInput) {
+    ataEls.backupFileInput.addEventListener('change', async (event) => {
+      hideAtaBanner();
+      if (ataEls.backupResult) {
+        ataEls.backupResult.classList.add('hidden');
+        ataEls.backupResult.textContent = '';
+      }
+      const file = event.target.files?.[0];
+      if (!file) {
+        clearBackupImportPreview();
+        return;
+      }
+      try {
+        const text = await file.text();
+        const rawJson = JSON.parse(text);
+        const parsed = parseFirestoreBackupPayload(rawJson);
+        if (!parsed.ok) {
+          clearBackupImportPreview();
+          showAtaBanner(parsed.error || 'Invalid backup file format.', true);
+          return;
+        }
+        ataState.backupPendingPayload = parsed.payload;
+        if (ataEls.backupFileName) ataEls.backupFileName.textContent = file.name;
+        if (ataEls.backupFileMeta) {
+          const exportedLabel = parsed.payload.exportedAt
+            ? `Exported ${new Date(parsed.payload.exportedAt).toLocaleString()}`
+            : 'External JSON';
+          const projLabel = parsed.payload.source.projectId ? ` · ${parsed.payload.source.projectId}` : '';
+          ataEls.backupFileMeta.textContent = `${exportedLabel}${projLabel}`;
+        }
+        if (ataEls.backupPrevUsers) ataEls.backupPrevUsers.textContent = String(parsed.payload.counts.users);
+        if (ataEls.backupPrevSettings) ataEls.backupPrevSettings.textContent = String(parsed.payload.counts.userSettings);
+        if (ataEls.backupPrevMasterlogs) ataEls.backupPrevMasterlogs.textContent = String(parsed.payload.counts.masterlogs);
+        if (ataEls.backupPrevNotifs) ataEls.backupPrevNotifs.textContent = String(parsed.payload.counts.appNotifications);
+        if (ataEls.backupPreview) ataEls.backupPreview.classList.remove('hidden');
+        if (ataEls.backupClearBtn) ataEls.backupClearBtn.classList.remove('hidden');
+      } catch (err) {
+        clearBackupImportPreview();
+        showAtaBanner(`Could not read JSON file: ${err?.message || 'Invalid JSON syntax.'}`, true);
+      }
+    });
+  }
+
+  if (ataEls.backupImportBtn) {
+    ataEls.backupImportBtn.addEventListener('click', async () => {
+      if (!isAttendanceAdminLoggedIn() || ataState.backupBusy) return;
+      const pending = ataState.backupPendingPayload;
+      if (!pending) {
+        showAtaBanner('Choose a valid backup .json file first.', true);
+        return;
+      }
+      ataState.backupBusy = true;
+      ataEls.backupImportBtn.disabled = true;
+      const defaultLbl = t('backup.import.btn') || 'Restore to Firestore';
+      const mode = ataEls.backupMode?.value === 'merge' ? 'merge' : 'skip_existing';
+      try {
+        const res = await importAllFirestoreBackup(pending, {
+          mode,
+          onProgress: ({ stage, done, total }) => {
+            if (ataEls.backupImportLbl) {
+              ataEls.backupImportLbl.textContent = `Restoring ${stage} (${done}/${total})...`;
+            }
+          }
+        });
+
+        const summaryLines = [
+          `Users: +${res.users.created} created, ${res.users.updated} updated, ${res.users.skipped} skipped${res.users.failed ? `, ${res.users.failed} failed` : ''}`,
+          `Email Configs: ${res.userSettings.written} written, ${res.userSettings.skipped} skipped${res.userSettings.failed ? `, ${res.userSettings.failed} failed` : ''}`,
+          `Masterlogs: +${res.masterlogs.created} created, ${res.masterlogs.skipped} skipped${res.masterlogs.failed ? `, ${res.masterlogs.failed} failed` : ''}`,
+          `Push Notices: +${res.appNotifications.created} created, ${res.appNotifications.skippedExisting + res.appNotifications.skippedExpiredWindow} skipped`
+        ];
+        if (ataEls.backupResult) {
+          ataEls.backupResult.innerHTML = summaryLines.map((line) => `<div>${escapeHtml(line)}</div>`).join('');
+          ataEls.backupResult.classList.remove('hidden');
+        }
+
+        const adminActor = ataState.activeUser
+          ? `${ataState.activeUser.displayName || ataState.activeUser.username} (${ataState.activeUser.username})`
+          : 'Admin';
+        window.g4sRecordMasterlog?.({
+          category: 'system',
+          module: 'Admin Backup',
+          action: 'Restore Cloud JSON Backup',
+          status: 'success',
+          actor: adminActor,
+          actorRole: 'admin',
+          target: ataEls.backupFileName?.textContent || 'JSON Backup',
+          details: summaryLines.join(' | ')
+        });
+
+        await Promise.all([
+          loadAndRenderUsersDirectory(),
+          syncEmailDraftFromActiveUser(),
+          refreshBackupCloudCounts()
+        ]);
+        window.g4sMasterlogsApi?.syncLogs?.({ forceCloud: true }).catch(() => {});
+        showAtaBanner('Backup restore completed.', false, { toast: true, autoDismissMs: 3600 });
+      } catch (err) {
+        showAtaBanner(`Restore failed: ${err?.message || 'Unable to restore backup.'}`, true);
+      } finally {
+        ataState.backupBusy = false;
+        ataEls.backupImportBtn.disabled = false;
+        if (ataEls.backupImportLbl) ataEls.backupImportLbl.textContent = defaultLbl;
+      }
+    });
+  }
+
+  // Unified Old Data Cleanup (Same cutoff across Firebase, Google Sheet & Google Drive; preserves Users)
+  const computeUnifiedCleanupCutoff = () => {
+    const months = Math.max(1, parseInt(ataEls.cleanupMonths?.value || '12', 10) || 12);
+    const dt = new Date();
+    dt.setMonth(dt.getMonth() - months);
+    let cutoffDateKey = '';
+    try {
+      cutoffDateKey = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Dhaka',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+      }).format(dt);
+    } catch (_) {
+      cutoffDateKey = `${dt.getFullYear()}-${pad2(dt.getMonth() + 1)}-${pad2(dt.getDate())}`;
+    }
+    const parsedMs = Date.parse(`${cutoffDateKey}T00:00:00+06:00`);
+    const cutoffMs = Number.isFinite(parsedMs) ? parsedMs : dt.getTime();
+    return { months, cutoffDateKey, cutoffMs };
+  };
+
+  const syncCleanupCutoffUi = () => {
+    const { cutoffDateKey } = computeUnifiedCleanupCutoff();
+    if (ataEls.cleanupCutoffBadge) {
+      ataEls.cleanupCutoffBadge.textContent = `Before ${cutoffDateKey}`;
+    }
+    if (ataEls.cleanupConfirmWrap) {
+      ataEls.cleanupConfirmWrap.classList.add('hidden');
+    }
+    if (ataEls.cleanupPreview) {
+      ataEls.cleanupPreview.classList.add('hidden');
+    }
+  };
+
+  const callSheetCleanupEndpoint = async (action, cutoff) => {
+    const scriptUrl = getAttScriptUrl();
+    if (!scriptUrl) {
+      return { ok: false, missingScript: true, message: 'Google Sheet Web App URL is not configured.' };
+    }
+    const res = await fetch(scriptUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action,
+        cutoffMs: cutoff.cutoffMs,
+        cutoffDateKey: cutoff.cutoffDateKey,
+        months: cutoff.months
+      })
+    });
+    if (!res.ok) {
+      return { ok: false, message: `HTTP ${res.status}` };
+    }
+    const data = await res.json();
+    return data && typeof data === 'object' ? data : { ok: false, message: 'Invalid Apps Script response.' };
+  };
+
+  syncCleanupCutoffUi();
+
+  if (ataEls.cleanupMonths) {
+    ataEls.cleanupMonths.addEventListener('change', () => {
+      syncCleanupCutoffUi();
+      if (ataEls.cleanupResult) {
+        ataEls.cleanupResult.classList.add('hidden');
+        ataEls.cleanupResult.textContent = '';
+      }
+    });
+  }
+
+  if (ataEls.cleanupScanBtn) {
+    ataEls.cleanupScanBtn.addEventListener('click', async () => {
+      if (!isAttendanceAdminLoggedIn() || ataState.backupBusy) return;
+      hideAtaBanner();
+      if (ataEls.cleanupResult) {
+        ataEls.cleanupResult.classList.add('hidden');
+        ataEls.cleanupResult.textContent = '';
+      }
+      if (ataEls.cleanupConfirmWrap) {
+        ataEls.cleanupConfirmWrap.classList.add('hidden');
+      }
+      ataState.backupBusy = true;
+      ataEls.cleanupScanBtn.disabled = true;
+      const defaultLbl = t('backup.cleanup.scanBtn') || 'Scan Old Data';
+      if (ataEls.cleanupScanLbl) ataEls.cleanupScanLbl.textContent = 'Scanning...';
+
+      const cutoff = computeUnifiedCleanupCutoff();
+      if (ataEls.cleanupCutoffBadge) {
+        ataEls.cleanupCutoffBadge.textContent = `Before ${cutoff.cutoffDateKey}`;
+      }
+
+      try {
+        const [fbPreview, sheetPreview] = await Promise.all([
+          previewOldFirestoreData(cutoff.cutoffMs),
+          callSheetCleanupEndpoint('previewolddata', cutoff).catch((err) => ({
+            ok: false,
+            message: err?.message || 'Apps Script unreachable.'
+          }))
+        ]);
+
+        const fbTotal = (fbPreview.masterlogs || 0) + (fbPreview.appNotifications || 0);
+        if (ataEls.cleanupPrevFb) ataEls.cleanupPrevFb.textContent = String(fbTotal);
+
+        if (sheetPreview && sheetPreview.ok) {
+          const sheetTotal = (Number(sheetPreview.attendanceRows) || 0) + (Number(sheetPreview.mailLogRows) || 0);
+          if (ataEls.cleanupPrevSheet) ataEls.cleanupPrevSheet.textContent = String(sheetTotal);
+          if (ataEls.cleanupPrevDrive) ataEls.cleanupPrevDrive.textContent = String(Number(sheetPreview.driveFiles) || 0);
+          if (ataEls.cleanupSheetNote) {
+            ataEls.cleanupSheetNote.classList.add('hidden');
+            ataEls.cleanupSheetNote.textContent = '';
+          }
+        } else {
+          if (ataEls.cleanupPrevSheet) ataEls.cleanupPrevSheet.textContent = '--';
+          if (ataEls.cleanupPrevDrive) ataEls.cleanupPrevDrive.textContent = '--';
+          if (ataEls.cleanupSheetNote) {
+            const noteMsg =
+              sheetPreview?.code === 'UNKNOWN_ACTION'
+                ? 'Update your Google Apps Script (AttendanceCode.gs) deployment once to include Sheet & Drive cleanup on this same date.'
+                : `Sheet/Drive scan unavailable (${sheetPreview?.message || 'check Apps Script URL'}). Firebase logs can still be cleaned.`;
+            ataEls.cleanupSheetNote.textContent = noteMsg;
+            ataEls.cleanupSheetNote.classList.remove('hidden');
+          }
+        }
+
+        if (ataEls.cleanupPreview) ataEls.cleanupPreview.classList.remove('hidden');
+      } catch (err) {
+        showAtaBanner(`Scan failed: ${err?.message || 'Unable to scan old records.'}`, true);
+      } finally {
+        ataState.backupBusy = false;
+        ataEls.cleanupScanBtn.disabled = false;
+        if (ataEls.cleanupScanLbl) ataEls.cleanupScanLbl.textContent = defaultLbl;
+      }
+    });
+  }
+
+  if (ataEls.cleanupRunBtn) {
+    ataEls.cleanupRunBtn.addEventListener('click', () => {
+      if (!isAttendanceAdminLoggedIn() || ataState.backupBusy) return;
+      const cutoff = computeUnifiedCleanupCutoff();
+      if (ataEls.cleanupConfirmText) {
+        ataEls.cleanupConfirmText.textContent = `Permanently delete old Firebase logs/notices, Attendance Sheet rows & Drive selfies before ${cutoff.cutoffDateKey} (${cutoff.months} months)? User accounts & PF records stay untouched.`;
+      }
+      if (ataEls.cleanupConfirmWrap) {
+        ataEls.cleanupConfirmWrap.classList.remove('hidden');
+      }
+    });
+  }
+
+  if (ataEls.cleanupCancelBtn) {
+    ataEls.cleanupCancelBtn.addEventListener('click', () => {
+      if (ataEls.cleanupConfirmWrap) ataEls.cleanupConfirmWrap.classList.add('hidden');
+    });
+  }
+
+  if (ataEls.cleanupConfirmBtn) {
+    ataEls.cleanupConfirmBtn.addEventListener('click', async () => {
+      if (!isAttendanceAdminLoggedIn() || ataState.backupBusy) return;
+      ataState.backupBusy = true;
+      ataEls.cleanupConfirmBtn.disabled = true;
+      if (ataEls.cleanupCancelBtn) ataEls.cleanupCancelBtn.disabled = true;
+      const defaultLbl = t('backup.cleanup.confirmBtn') || 'Yes, Delete Permanently';
+      if (ataEls.cleanupConfirmLbl) ataEls.cleanupConfirmLbl.textContent = 'Deleting...';
+
+      const cutoff = computeUnifiedCleanupCutoff();
+      try {
+        const [fbRes, sheetRes] = await Promise.all([
+          deleteOldFirestoreData(cutoff.cutoffMs, {
+            onProgress: ({ stage, deleted }) => {
+              if (ataEls.cleanupConfirmLbl) {
+                ataEls.cleanupConfirmLbl.textContent = `Deleting ${stage} (${deleted})...`;
+              }
+            }
+          }),
+          callSheetCleanupEndpoint('cleanupolddata', cutoff).catch((err) => ({
+            ok: false,
+            message: err?.message || 'Apps Script unreachable.'
+          }))
+        ]);
+
+        const lines = [
+          `Cutoff Date (Same Across All Storage): Before ${cutoff.cutoffDateKey} (${cutoff.months} months)`,
+          `Firebase: ${fbRes.masterlogsDeleted} masterlogs & ${fbRes.appNotificationsDeleted} push notices deleted (users preserved)`
+        ];
+
+        if (sheetRes && sheetRes.ok) {
+          lines.push(
+            `Google Sheet: ${sheetRes.deletedAttendanceRows || 0} attendance rows & ${sheetRes.deletedMailLogRows || 0} mail logs deleted`
+          );
+          lines.push(
+            `Google Drive: ${sheetRes.trashedDriveFiles || 0} selfie files moved to Trash (${sheetRes.removedEmptyFolders || 0} empty folders removed)`
+          );
+        } else {
+          lines.push(
+            `Google Sheet & Drive: skipped (${sheetRes?.code === 'UNKNOWN_ACTION' ? 'update & redeploy AttendanceCode.gs first' : (sheetRes?.message || 'unavailable')})`
+          );
+        }
+
+        if (ataEls.cleanupResult) {
+          ataEls.cleanupResult.innerHTML = lines.map((line) => `<div>${escapeHtml(line)}</div>`).join('');
+          ataEls.cleanupResult.classList.remove('hidden');
+        }
+        if (ataEls.cleanupConfirmWrap) ataEls.cleanupConfirmWrap.classList.add('hidden');
+
+        const adminActor = ataState.activeUser
+          ? `${ataState.activeUser.displayName || ataState.activeUser.username} (${ataState.activeUser.username})`
+          : 'Admin';
+        window.g4sRecordMasterlog?.({
+          category: 'system',
+          module: 'Old Data Cleanup',
+          action: 'Unified Retention Cleanup',
+          status: 'success',
+          actor: adminActor,
+          actorRole: 'admin',
+          target: `Before ${cutoff.cutoffDateKey}`,
+          details: lines.join(' | ')
+        });
+
+        await Promise.all([refreshBackupCloudCounts(), pullSheetAttendanceData()]);
+        renderAllViews();
+        window.g4sMasterlogsApi?.syncLogs?.({ forceCloud: true }).catch(() => {});
+        showAtaBanner(`Old data before ${cutoff.cutoffDateKey} cleaned up.`, false, { toast: true, autoDismissMs: 3800 });
+      } catch (err) {
+        showAtaBanner(`Cleanup failed: ${err?.message || 'Unable to delete old data.'}`, true);
+      } finally {
+        ataState.backupBusy = false;
+        ataEls.cleanupConfirmBtn.disabled = false;
+        if (ataEls.cleanupCancelBtn) ataEls.cleanupCancelBtn.disabled = false;
+        if (ataEls.cleanupConfirmLbl) ataEls.cleanupConfirmLbl.textContent = defaultLbl;
+      }
+    });
+  }
   if (ataEls.menuBackBtn) {
     ataEls.menuBackBtn.addEventListener('click', () => {
       switchSettingsTab(null);

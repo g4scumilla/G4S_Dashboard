@@ -17,7 +17,13 @@ import {
   where,
   orderBy,
   limit,
-  onSnapshot
+  startAfter,
+  getCountFromServer,
+  onSnapshot,
+  type Query,
+  type QuerySnapshot,
+  type QueryDocumentSnapshot,
+  type DocumentData
 } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
 
@@ -869,4 +875,579 @@ export function subscribeToLatestAppNotifications(
   );
 }
 
+export interface FirestoreBackupUserSetting {
+  id: string;
+  userId: string;
+  to: string[];
+  cc: string[];
+  bcc: string[];
+  updatedAt?: string;
+}
 
+export interface FirestoreBackupPayload {
+  schemaVersion: number;
+  app: string;
+  exportedAt: string;
+  source: {
+    projectId: string;
+    databaseId: string;
+  };
+  counts: {
+    users: number;
+    userSettings: number;
+    masterlogs: number;
+    appNotifications: number;
+  };
+  collections: {
+    users: UserProfileData[];
+    userSettings: FirestoreBackupUserSetting[];
+    masterlogs: MasterlogEntry[];
+    appNotifications: AppNotificationData[];
+  };
+}
+
+export interface FirestoreBackupImportSummary {
+  users: { created: number; updated: number; skipped: number; failed: number };
+  userSettings: { written: number; skipped: number; failed: number };
+  masterlogs: { created: number; skipped: number; failed: number };
+  appNotifications: {
+    created: number;
+    skippedExisting: number;
+    skippedExpiredWindow: number;
+    failed: number;
+  };
+}
+
+export async function getFirestoreBackupCounts(): Promise<{
+  users: number;
+  masterlogs: number;
+  appNotifications: number;
+}> {
+  try {
+    const [usersSnap, mlogsSnap, notifSnap] = await Promise.all([
+      getCountFromServer(query(collection(db, 'users'), where('role', 'in', ['admin', 'officer']))),
+      getCountFromServer(query(collection(db, 'masterlogs'), where('createdAtMs', '>=', 1700000000000))),
+      getCountFromServer(query(collection(db, 'app_notifications'), where('createdAtMs', '>=', 1700000000000)))
+    ]);
+    return {
+      users: usersSnap.data().count || 0,
+      masterlogs: mlogsSnap.data().count || 0,
+      appNotifications: notifSnap.data().count || 0
+    };
+  } catch (err) {
+    console.warn('Failed to fetch Firestore backup counts:', err);
+    return { users: 0, masterlogs: 0, appNotifications: 0 };
+  }
+}
+
+export async function exportAllFirestoreBackup(
+  onProgress?: (info: { stage: string; detail?: string }) => void
+): Promise<FirestoreBackupPayload> {
+  onProgress?.({ stage: 'users' });
+  const users: UserProfileData[] = [];
+  let userCursor: QueryDocumentSnapshot<DocumentData> | null = null;
+  for (let page = 0; page < 10; page += 1) {
+    const uq: Query<DocumentData> = userCursor
+      ? query(
+          collection(db, 'users'),
+          where('role', 'in', ['admin', 'officer']),
+          startAfter(userCursor),
+          limit(200)
+        )
+      : query(
+          collection(db, 'users'),
+          where('role', 'in', ['admin', 'officer']),
+          limit(200)
+        );
+    const snap: QuerySnapshot<DocumentData> = await getDocs(uq);
+    if (snap.empty) break;
+    snap.forEach((docSnap) => {
+      const raw = docSnap.data() as UserProfileData;
+      if (raw && (raw.id || docSnap.id)) {
+        users.push({ ...raw, id: raw.id || docSnap.id });
+      }
+    });
+    userCursor = snap.docs[snap.docs.length - 1] || null;
+    if (snap.size < 200) break;
+  }
+
+  onProgress?.({ stage: 'settings' });
+  const userSettings: FirestoreBackupUserSetting[] = [];
+  const batchSize = 15;
+  for (let i = 0; i < users.length; i += batchSize) {
+    const slice = users.slice(i, i + batchSize);
+    const settled = await Promise.all(
+      slice.map(async (u) => {
+        const cleanId = sanitizeFirebaseUserDocId(u.id || u.personnelCode);
+        if (!cleanId) return null;
+        try {
+          const sSnap = await getDoc(doc(db, 'users', cleanId, 'settings', 'email'));
+          if (!sSnap.exists()) return null;
+          const data = sSnap.data();
+          return {
+            id: String(data?.id || 'email'),
+            userId: String(data?.userId || cleanId),
+            to: Array.isArray(data?.to) ? data.to.map((v: unknown) => String(v)) : [],
+            cc: Array.isArray(data?.cc) ? data.cc.map((v: unknown) => String(v)) : [],
+            bcc: Array.isArray(data?.bcc) ? data.bcc.map((v: unknown) => String(v)) : [],
+            updatedAt: data?.updatedAt ? String(data.updatedAt) : undefined
+          } as FirestoreBackupUserSetting;
+        } catch (_) {
+          return null;
+        }
+      })
+    );
+    settled.forEach((item) => {
+      if (item) userSettings.push(item);
+    });
+  }
+
+  onProgress?.({ stage: 'masterlogs' });
+  const masterlogs: MasterlogEntry[] = [];
+  let mlogCursor: QueryDocumentSnapshot<DocumentData> | null = null;
+  for (let page = 0; page < 10; page += 1) {
+    const mq: Query<DocumentData> = mlogCursor
+      ? query(
+          collection(db, 'masterlogs'),
+          where('createdAtMs', '>=', 1700000000000),
+          orderBy('createdAtMs', 'desc'),
+          startAfter(mlogCursor),
+          limit(500)
+        )
+      : query(
+          collection(db, 'masterlogs'),
+          where('createdAtMs', '>=', 1700000000000),
+          orderBy('createdAtMs', 'desc'),
+          limit(500)
+        );
+    const snap: QuerySnapshot<DocumentData> = await getDocs(mq);
+    if (snap.empty) break;
+    snap.forEach((docSnap) => {
+      const raw = docSnap.data() as MasterlogEntry;
+      if (raw && (raw.id || docSnap.id)) {
+        masterlogs.push({ ...raw, id: raw.id || docSnap.id });
+      }
+    });
+    mlogCursor = snap.docs[snap.docs.length - 1] || null;
+    if (snap.size < 500) break;
+  }
+
+  onProgress?.({ stage: 'notifications' });
+  const appNotifications: AppNotificationData[] = [];
+  try {
+    const nq = query(
+      collection(db, 'app_notifications'),
+      where('createdAtMs', '>=', 1700000000000),
+      orderBy('createdAtMs', 'desc'),
+      limit(200)
+    );
+    const nSnap = await getDocs(nq);
+    nSnap.forEach((docSnap) => {
+      const raw = docSnap.data() as AppNotificationData;
+      if (raw && (raw.id || docSnap.id)) {
+        appNotifications.push({ ...raw, id: raw.id || docSnap.id });
+      }
+    });
+  } catch (err) {
+    console.warn('Backup notifications read skipped:', err);
+  }
+
+  return {
+    schemaVersion: 1,
+    app: 'G4S Cumilla Branch Dashboard',
+    exportedAt: new Date().toISOString(),
+    source: {
+      projectId: String(firebaseConfig.projectId || ''),
+      databaseId: String(firebaseConfig.firestoreDatabaseId || '')
+    },
+    counts: {
+      users: users.length,
+      userSettings: userSettings.length,
+      masterlogs: masterlogs.length,
+      appNotifications: appNotifications.length
+    },
+    collections: {
+      users,
+      userSettings,
+      masterlogs,
+      appNotifications
+    }
+  };
+}
+
+export function parseFirestoreBackupPayload(
+  rawJson: unknown
+): { ok: true; payload: FirestoreBackupPayload } | { ok: false; error: string } {
+  if (!rawJson || typeof rawJson !== 'object' || Array.isArray(rawJson)) {
+    return { ok: false, error: 'Backup file must be a JSON object.' };
+  }
+  const obj = rawJson as Record<string, unknown>;
+  const root =
+    obj.collections && typeof obj.collections === 'object' && !Array.isArray(obj.collections)
+      ? (obj.collections as Record<string, unknown>)
+      : obj;
+
+  const users = Array.isArray(root.users) ? (root.users as UserProfileData[]) : [];
+  const userSettings = Array.isArray(root.userSettings)
+    ? (root.userSettings as FirestoreBackupUserSetting[])
+    : [];
+  const masterlogs = Array.isArray(root.masterlogs) ? (root.masterlogs as MasterlogEntry[]) : [];
+  const appNotifications = Array.isArray(root.appNotifications)
+    ? (root.appNotifications as AppNotificationData[])
+    : [];
+
+  if (
+    !Array.isArray(root.users) &&
+    !Array.isArray(root.userSettings) &&
+    !Array.isArray(root.masterlogs) &&
+    !Array.isArray(root.appNotifications)
+  ) {
+    return {
+      ok: false,
+      error: 'No valid backup collections (users, userSettings, masterlogs, appNotifications) found.'
+    };
+  }
+
+  const src =
+    obj.source && typeof obj.source === 'object' && !Array.isArray(obj.source)
+      ? (obj.source as Record<string, unknown>)
+      : {};
+
+  return {
+    ok: true,
+    payload: {
+      schemaVersion: Number(obj.schemaVersion) || 1,
+      app: String(obj.app || 'G4S Cumilla Branch Dashboard'),
+      exportedAt: String(obj.exportedAt || ''),
+      source: {
+        projectId: String(src.projectId || ''),
+        databaseId: String(src.databaseId || '')
+      },
+      counts: {
+        users: users.length,
+        userSettings: userSettings.length,
+        masterlogs: masterlogs.length,
+        appNotifications: appNotifications.length
+      },
+      collections: {
+        users,
+        userSettings,
+        masterlogs,
+        appNotifications
+      }
+    }
+  };
+}
+
+function sanitizeBackupUserRecord(raw: Partial<UserProfileData>): UserProfileData | null {
+  const cleanId = sanitizeFirebaseUserDocId(raw?.id || raw?.personnelCode || '');
+  if (!cleanId || cleanId.length > 100) return null;
+  const nowIso = new Date().toISOString();
+  const payload: UserProfileData = {
+    id: cleanId,
+    personnelCode: String(raw?.personnelCode || cleanId).trim().slice(0, 50) || cleanId,
+    fullName: String(raw?.fullName || cleanId).trim().slice(0, 150) || cleanId,
+    role: raw?.role === 'admin' ? 'admin' : 'officer',
+    createdAt: String(raw?.createdAt || nowIso).slice(0, 50),
+    updatedAt: String(raw?.updatedAt || nowIso).slice(0, 50)
+  };
+  if (raw?.designation !== undefined) payload.designation = String(raw.designation || '').trim().slice(0, 100);
+  if (raw?.dutyPost !== undefined) payload.dutyPost = String(raw.dutyPost || '').trim().slice(0, 100);
+  if (raw?.branchUnit !== undefined) payload.branchUnit = String(raw.branchUnit || '').trim().slice(0, 100);
+  if (raw?.phone !== undefined) payload.phone = String(raw.phone || '').trim().slice(0, 50);
+  if (raw?.email !== undefined) payload.email = String(raw.email || '').trim().toLowerCase().slice(0, 150);
+  if (raw?.loginCode !== undefined && String(raw.loginCode).trim() !== '') {
+    payload.loginCode = String(raw.loginCode).trim().slice(0, 50);
+  }
+  if (raw?.pinHash !== undefined && String(raw.pinHash).trim() !== '') {
+    payload.pinHash = String(raw.pinHash).trim().slice(0, 128);
+  }
+  if (raw?.emailSettings && typeof raw.emailSettings === 'object') {
+    payload.emailSettings = {
+      to: Array.isArray(raw.emailSettings.to)
+        ? raw.emailSettings.to.map((v) => String(v || '').trim().slice(0, 150)).filter(Boolean).slice(0, 30)
+        : [],
+      cc: Array.isArray(raw.emailSettings.cc)
+        ? raw.emailSettings.cc.map((v) => String(v || '').trim().slice(0, 150)).filter(Boolean).slice(0, 30)
+        : [],
+      bcc: Array.isArray(raw.emailSettings.bcc)
+        ? raw.emailSettings.bcc.map((v) => String(v || '').trim().slice(0, 150)).filter(Boolean).slice(0, 30)
+        : [],
+      updatedAt: String(raw.emailSettings.updatedAt || nowIso).slice(0, 50)
+    };
+  }
+  return payload;
+}
+
+export async function importAllFirestoreBackup(
+  payload: FirestoreBackupPayload,
+  options: {
+    mode?: 'skip_existing' | 'merge';
+    onProgress?: (info: { stage: string; done: number; total: number }) => void;
+  } = {}
+): Promise<FirestoreBackupImportSummary> {
+  const mode = options.mode === 'merge' ? 'merge' : 'skip_existing';
+  const summary: FirestoreBackupImportSummary = {
+    users: { created: 0, updated: 0, skipped: 0, failed: 0 },
+    userSettings: { written: 0, skipped: 0, failed: 0 },
+    masterlogs: { created: 0, skipped: 0, failed: 0 },
+    appNotifications: {
+      created: 0,
+      skippedExisting: 0,
+      skippedExpiredWindow: 0,
+      failed: 0
+    }
+  };
+
+  const users = payload.collections.users || [];
+  const settings = payload.collections.userSettings || [];
+  const masterlogs = payload.collections.masterlogs || [];
+  const notifs = payload.collections.appNotifications || [];
+  const total = users.length + settings.length + masterlogs.length + notifs.length;
+  let done = 0;
+
+  for (const rawUser of users) {
+    done += 1;
+    options.onProgress?.({ stage: 'users', done, total });
+    const cleanUser = sanitizeBackupUserRecord(rawUser);
+    if (!cleanUser) {
+      summary.users.failed += 1;
+      continue;
+    }
+    try {
+      const ref = doc(db, 'users', cleanUser.id);
+      const existingSnap = await getDoc(ref);
+      if (existingSnap.exists()) {
+        if (mode === 'skip_existing') {
+          summary.users.skipped += 1;
+          continue;
+        }
+        const existingData = existingSnap.data();
+        const canonicalId = String(existingData?.id || cleanUser.id);
+        await setDoc(ref, { ...cleanUser, id: canonicalId }, { merge: true });
+        summary.users.updated += 1;
+      } else {
+        await setDoc(ref, cleanUser);
+        summary.users.created += 1;
+      }
+    } catch (_) {
+      summary.users.failed += 1;
+    }
+  }
+
+  for (const rawSetting of settings) {
+    done += 1;
+    options.onProgress?.({ stage: 'settings', done, total });
+    const cleanUserId = sanitizeFirebaseUserDocId(rawSetting?.userId || '');
+    const cleanSettingId = sanitizeFirebaseUserDocId(rawSetting?.id || 'email') || 'email';
+    if (!cleanUserId) {
+      summary.userSettings.failed += 1;
+      continue;
+    }
+    try {
+      const ref = doc(db, 'users', cleanUserId, 'settings', cleanSettingId);
+      if (mode === 'skip_existing') {
+        const snap = await getDoc(ref);
+        if (snap.exists()) {
+          summary.userSettings.skipped += 1;
+          continue;
+        }
+      }
+      await setDoc(
+        ref,
+        {
+          id: cleanSettingId.slice(0, 50),
+          userId: cleanUserId.slice(0, 100),
+          to: Array.isArray(rawSetting.to)
+            ? rawSetting.to.map((v) => String(v || '').trim().slice(0, 150)).filter(Boolean).slice(0, 30)
+            : [],
+          cc: Array.isArray(rawSetting.cc)
+            ? rawSetting.cc.map((v) => String(v || '').trim().slice(0, 150)).filter(Boolean).slice(0, 30)
+            : [],
+          bcc: Array.isArray(rawSetting.bcc)
+            ? rawSetting.bcc.map((v) => String(v || '').trim().slice(0, 150)).filter(Boolean).slice(0, 30)
+            : [],
+          updatedAt: String(rawSetting.updatedAt || new Date().toISOString()).slice(0, 50)
+        },
+        { merge: true }
+      );
+      summary.userSettings.written += 1;
+    } catch (_) {
+      summary.userSettings.failed += 1;
+    }
+  }
+
+  const mlogChunkSize = 10;
+  for (let i = 0; i < masterlogs.length; i += mlogChunkSize) {
+    const slice = masterlogs.slice(i, i + mlogChunkSize);
+    await Promise.all(
+      slice.map(async (rawLog) => {
+        const sanitized = sanitizeMasterlogPayload(rawLog || {});
+        try {
+          const ref = doc(db, 'masterlogs', sanitized.id);
+          const snap = await getDoc(ref);
+          if (snap.exists()) {
+            summary.masterlogs.skipped += 1;
+            return;
+          }
+          await setDoc(ref, sanitized);
+          summary.masterlogs.created += 1;
+        } catch (_) {
+          summary.masterlogs.failed += 1;
+        }
+      })
+    );
+    done += slice.length;
+    options.onProgress?.({ stage: 'masterlogs', done, total });
+  }
+
+  const nowMs = Date.now();
+  for (const rawNotif of notifs) {
+    done += 1;
+    options.onProgress?.({ stage: 'notifications', done, total });
+    const cleanId = sanitizeFirebaseUserDocId(rawNotif?.id || '');
+    if (!cleanId || cleanId.length < 3) {
+      summary.appNotifications.failed += 1;
+      continue;
+    }
+    try {
+      const ref = doc(db, 'app_notifications', cleanId);
+      const snap = await getDoc(ref);
+      if (snap.exists()) {
+        summary.appNotifications.skippedExisting += 1;
+        continue;
+      }
+      const rawMs = Number(rawNotif?.createdAtMs);
+      if (!Number.isFinite(rawMs) || rawMs < nowMs - 3600000 || rawMs > nowMs + 600000) {
+        summary.appNotifications.skippedExpiredWindow += 1;
+        continue;
+      }
+      const payloadNotif = sanitizeAppNotificationPayload({ ...rawNotif, id: cleanId });
+      await setDoc(ref, payloadNotif);
+      summary.appNotifications.created += 1;
+    } catch (_) {
+      summary.appNotifications.failed += 1;
+    }
+  }
+
+  return summary;
+}
+
+export async function previewOldFirestoreData(cutoffMs: number): Promise<{
+  masterlogs: number;
+  appNotifications: number;
+}> {
+  const safeCutoff = Math.floor(Number(cutoffMs) || 0);
+  if (safeCutoff <= 1700000000000) {
+    return { masterlogs: 0, appNotifications: 0 };
+  }
+  try {
+    const [mlogsSnap, notifSnap] = await Promise.all([
+      getCountFromServer(
+        query(
+          collection(db, 'masterlogs'),
+          where('createdAtMs', '>=', 1700000000000),
+          where('createdAtMs', '<', safeCutoff)
+        )
+      ),
+      getCountFromServer(
+        query(
+          collection(db, 'app_notifications'),
+          where('createdAtMs', '>=', 1700000000000),
+          where('createdAtMs', '<', safeCutoff)
+        )
+      )
+    ]);
+    return {
+      masterlogs: mlogsSnap.data().count || 0,
+      appNotifications: notifSnap.data().count || 0
+    };
+  } catch (err) {
+    console.warn('Failed to preview old Firestore records:', err);
+    return { masterlogs: 0, appNotifications: 0 };
+  }
+}
+
+export async function deleteOldFirestoreData(
+  cutoffMs: number,
+  options: {
+    onProgress?: (info: { stage: string; deleted: number }) => void;
+  } = {}
+): Promise<{
+  masterlogsDeleted: number;
+  appNotificationsDeleted: number;
+  failed: number;
+}> {
+  const safeCutoff = Math.floor(Number(cutoffMs) || 0);
+  if (safeCutoff <= 1700000000000) {
+    return { masterlogsDeleted: 0, appNotificationsDeleted: 0, failed: 0 };
+  }
+
+  let masterlogsDeleted = 0;
+  let appNotificationsDeleted = 0;
+  let failed = 0;
+
+  // 1. Delete old /masterlogs strictly older than cutoffMs (keeps /users & /settings untouched)
+  for (let round = 0; round < 16; round += 1) {
+    const q: Query<DocumentData> = query(
+      collection(db, 'masterlogs'),
+      where('createdAtMs', '>=', 1700000000000),
+      where('createdAtMs', '<', safeCutoff),
+      limit(150)
+    );
+    const snap: QuerySnapshot<DocumentData> = await getDocs(q);
+    if (snap.empty) break;
+
+    let deletedInRound = 0;
+    const docsList = snap.docs;
+    for (let i = 0; i < docsList.length; i += 10) {
+      const slice = docsList.slice(i, i + 10);
+      await Promise.all(
+        slice.map(async (docSnap) => {
+          try {
+            await deleteDoc(doc(db, 'masterlogs', docSnap.id));
+            masterlogsDeleted += 1;
+            deletedInRound += 1;
+          } catch (_) {
+            failed += 1;
+          }
+        })
+      );
+      options.onProgress?.({ stage: 'masterlogs', deleted: masterlogsDeleted });
+    }
+    if (deletedInRound === 0 || docsList.length < 150) break;
+  }
+
+  // 2. Delete old /app_notifications strictly older than cutoffMs
+  for (let round = 0; round < 10; round += 1) {
+    const q: Query<DocumentData> = query(
+      collection(db, 'app_notifications'),
+      where('createdAtMs', '>=', 1700000000000),
+      where('createdAtMs', '<', safeCutoff),
+      limit(100)
+    );
+    const snap: QuerySnapshot<DocumentData> = await getDocs(q);
+    if (snap.empty) break;
+
+    let deletedInRound = 0;
+    const docsList = snap.docs;
+    for (let i = 0; i < docsList.length; i += 10) {
+      const slice = docsList.slice(i, i + 10);
+      await Promise.all(
+        slice.map(async (docSnap) => {
+          try {
+            await deleteDoc(doc(db, 'app_notifications', docSnap.id));
+            appNotificationsDeleted += 1;
+            deletedInRound += 1;
+          } catch (_) {
+            failed += 1;
+          }
+        })
+      );
+      options.onProgress?.({ stage: 'notifications', deleted: appNotificationsDeleted });
+    }
+    if (deletedInRound === 0 || docsList.length < 100) break;
+  }
+
+  return { masterlogsDeleted, appNotificationsDeleted, failed };
+}

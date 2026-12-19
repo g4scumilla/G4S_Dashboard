@@ -116,6 +116,12 @@ function doPost(e) {
     if (action === 'sendattendancereportemail') {
       return attJsonResponse_(handleSendAttendanceReportEmail_(payload));
     }
+    if (action === 'previewolddata') {
+      return attJsonResponse_(handlePreviewOldData_(payload));
+    }
+    if (action === 'cleanupolddata') {
+      return attJsonResponse_(handleCleanupOldData_(payload));
+    }
 
     return attJsonResponse_({
       ok: false,
@@ -1617,3 +1623,284 @@ function attJsonResponse_(obj) {
     .createTextOutput(JSON.stringify(obj))
     .setMimeType(ContentService.MimeType.JSON);
 }
+
+/**
+ * Unified Retention Cleanup (Attendance Sheet + MailLogs + Drive Verification Selfies)
+ * Uses the exact same cutoffMs / cutoffDateKey timeline as Firebase cleanup.
+ */
+function resolveRetentionCutoff_(payload) {
+  const opts = payload || {};
+  let cutoffMs = Number(opts.cutoffMs);
+  let cutoffDateKey = String(opts.cutoffDateKey || '').trim().slice(0, 10);
+  const months = Number(opts.months);
+
+  if ((!cutoffMs || isNaN(cutoffMs)) && months > 0) {
+    const dt = new Date();
+    dt.setMonth(dt.getMonth() - Math.floor(months));
+    cutoffMs = dt.getTime();
+    cutoffDateKey = Utilities.formatDate(dt, ATT_CONFIG.TIMEZONE, 'yyyy-MM-dd');
+  }
+
+  if (!cutoffMs || isNaN(cutoffMs)) {
+    const fallbackDt = new Date();
+    fallbackDt.setMonth(fallbackDt.getMonth() - 12);
+    cutoffMs = fallbackDt.getTime();
+    if (!cutoffDateKey) {
+      cutoffDateKey = Utilities.formatDate(fallbackDt, ATT_CONFIG.TIMEZONE, 'yyyy-MM-dd');
+    }
+  }
+
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(cutoffDateKey)) {
+    cutoffDateKey = Utilities.formatDate(new Date(cutoffMs), ATT_CONFIG.TIMEZONE, 'yyyy-MM-dd');
+  }
+
+  return { cutoffMs: cutoffMs, cutoffDateKey: cutoffDateKey };
+}
+
+function parseMonthFolderEndKey_(folderName, parentYearName) {
+  const monthMap = {
+    jan: '01', feb: '02', mar: '03', apr: '04', may: '05', jun: '06',
+    jul: '07', aug: '08', sep: '09', oct: '10', nov: '11', dec: '12'
+  };
+  const m = String(folderName || '').trim().match(/^([a-zA-Z]{3})[_\-\s](\d{4})$/);
+  if (!m) {
+    const yMatch = String(parentYearName || '').trim().match(/^(\d{4})$/);
+    return yMatch ? yMatch[1] + '-12-31' : '';
+  }
+  const mm = monthMap[m[1].toLowerCase()];
+  if (!mm) return '';
+  const yr = parseInt(m[2], 10);
+  const mo = parseInt(mm, 10);
+  const lastDay = new Date(yr, mo, 0).getDate();
+  return m[2] + '-' + mm + '-' + (lastDay < 10 ? '0' + lastDay : String(lastDay));
+}
+
+function parseRowTimestampMs_(rawVal, idPrefixRegex) {
+  const s = String(rawVal || '').trim();
+  if (idPrefixRegex) {
+    const m = s.match(idPrefixRegex);
+    if (m && m[1]) return Number(m[1]);
+  }
+  if (rawVal instanceof Date && !isNaN(rawVal.getTime())) {
+    return rawVal.getTime();
+  }
+  if (s) {
+    const parsed = Date.parse(s);
+    if (!isNaN(parsed)) return parsed;
+  }
+  return NaN;
+}
+
+function collectOldAttendanceRows_(attendanceSheet, cutoffMs, cutoffDateKey) {
+  const result = { rowNums: [], driveFileIds: {} };
+  if (!attendanceSheet) return result;
+  const lastRow = attendanceSheet.getLastRow();
+  if (lastRow < 2) return result;
+
+  const numCols = Math.max(attendanceSheet.getLastColumn(), 20);
+  const displayRows = attendanceSheet.getRange(2, 1, lastRow - 1, numCols).getDisplayValues();
+  const rawRows = attendanceSheet.getRange(2, 1, lastRow - 1, numCols).getValues();
+
+  for (let i = 0; i < displayRows.length; i++) {
+    const rowNum = i + 2;
+    const dRow = displayRows[i];
+    const rRow = rawRows[i];
+    const dateKey = String(dRow[5] || '').trim().slice(0, 10);
+    let isOld = false;
+
+    if (/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) {
+      isOld = dateKey < cutoffDateKey;
+    } else {
+      const updatedMs = parseRowTimestampMs_(rRow[13]);
+      const createdMs = parseRowTimestampMs_(rRow[12]);
+      const refMs = !isNaN(updatedMs) ? updatedMs : createdMs;
+      if (!isNaN(refMs) && refMs < cutoffMs) {
+        isOld = true;
+      }
+    }
+
+    if (isOld) {
+      result.rowNums.push(rowNum);
+      const inId = extractDriveFileId_(dRow[18]);
+      const outId = extractDriveFileId_(dRow[19]);
+      if (inId) result.driveFileIds[inId] = true;
+      if (outId) result.driveFileIds[outId] = true;
+    }
+  }
+  return result;
+}
+
+function collectOldMailLogRowNums_(mailLogsSheet, cutoffMs) {
+  const toDelete = [];
+  if (!mailLogsSheet) return toDelete;
+  const lastRow = mailLogsSheet.getLastRow();
+  if (lastRow < 2) return toDelete;
+
+  const rows = mailLogsSheet.getRange(2, 1, lastRow - 1, 2).getValues();
+  for (let i = 0; i < rows.length; i++) {
+    const rowNum = i + 2;
+    let rowMs = parseRowTimestampMs_(rows[i][0], /^MAIL_(\d{10,15})$/);
+    if (isNaN(rowMs)) {
+      rowMs = parseRowTimestampMs_(rows[i][1]);
+    }
+    if (!isNaN(rowMs) && rowMs < cutoffMs) {
+      toDelete.push(rowNum);
+    }
+  }
+  return toDelete;
+}
+
+function collectOldDriveFileIds_(cutoffMs, cutoffDateKey, initialMap) {
+  const fileMap = {};
+  if (initialMap) {
+    Object.keys(initialMap).forEach(function (k) {
+      if (k) fileMap[k] = true;
+    });
+  }
+  if (!ATT_CONFIG.PHOTO_FOLDER_ID) return fileMap;
+
+  try {
+    const root = DriveApp.getFolderById(ATT_CONFIG.PHOTO_FOLDER_ID);
+    const rootFiles = root.getFiles();
+    while (rootFiles.hasNext()) {
+      const f = rootFiles.next();
+      if (f.getDateCreated().getTime() < cutoffMs) {
+        fileMap[f.getId()] = true;
+      }
+    }
+
+    const yearFolders = root.getFolders();
+    while (yearFolders.hasNext()) {
+      const yFolder = yearFolders.next();
+      const yFiles = yFolder.getFiles();
+      while (yFiles.hasNext()) {
+        const yf = yFiles.next();
+        if (yf.getDateCreated().getTime() < cutoffMs) {
+          fileMap[yf.getId()] = true;
+        }
+      }
+
+      const monthFolders = yFolder.getFolders();
+      while (monthFolders.hasNext()) {
+        const mFolder = monthFolders.next();
+        const folderEndKey = parseMonthFolderEndKey_(mFolder.getName(), yFolder.getName());
+        const folderAllOld = Boolean(folderEndKey && folderEndKey < cutoffDateKey);
+        const mFiles = mFolder.getFiles();
+        while (mFiles.hasNext()) {
+          const mf = mFiles.next();
+          if (folderAllOld || mf.getDateCreated().getTime() < cutoffMs) {
+            fileMap[mf.getId()] = true;
+          }
+        }
+      }
+    }
+  } catch (err) {
+    Logger.log('Drive old files scan warning: ' + (err && err.message ? err.message : err));
+  }
+  return fileMap;
+}
+
+function pruneEmptyPhotoSubfolders_() {
+  if (!ATT_CONFIG.PHOTO_FOLDER_ID) return 0;
+  let removed = 0;
+  try {
+    const root = DriveApp.getFolderById(ATT_CONFIG.PHOTO_FOLDER_ID);
+    const yearFolders = root.getFolders();
+    while (yearFolders.hasNext()) {
+      const yFolder = yearFolders.next();
+      const monthFolders = yFolder.getFolders();
+      while (monthFolders.hasNext()) {
+        const mFolder = monthFolders.next();
+        if (!mFolder.getFiles().hasNext() && !mFolder.getFolders().hasNext()) {
+          mFolder.setTrashed(true);
+          removed++;
+        }
+      }
+      if (!yFolder.getFiles().hasNext() && !yFolder.getFolders().hasNext()) {
+        yFolder.setTrashed(true);
+        removed++;
+      }
+    }
+  } catch (_) {
+    // Ignore folder cleanup errors
+  }
+  return removed;
+}
+
+function handlePreviewOldData_(payload) {
+  const cutoff = resolveRetentionCutoff_(payload);
+  const tabs = getOrCreateSheets_();
+  const oldAtt = collectOldAttendanceRows_(tabs.attendance, cutoff.cutoffMs, cutoff.cutoffDateKey);
+  const oldMailRows = collectOldMailLogRowNums_(tabs.mailLogs, cutoff.cutoffMs);
+  const oldDriveMap = collectOldDriveFileIds_(cutoff.cutoffMs, cutoff.cutoffDateKey, oldAtt.driveFileIds);
+
+  return {
+    ok: true,
+    cutoffDateKey: cutoff.cutoffDateKey,
+    cutoffMs: cutoff.cutoffMs,
+    attendanceRows: oldAtt.rowNums.length,
+    mailLogRows: oldMailRows.length,
+    driveFiles: Object.keys(oldDriveMap).length
+  };
+}
+
+function handleCleanupOldData_(payload) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const cutoff = resolveRetentionCutoff_(payload);
+    const tabs = getOrCreateSheets_();
+    const oldAtt = collectOldAttendanceRows_(tabs.attendance, cutoff.cutoffMs, cutoff.cutoffDateKey);
+    const oldMailRows = collectOldMailLogRowNums_(tabs.mailLogs, cutoff.cutoffMs);
+    const oldDriveMap = collectOldDriveFileIds_(cutoff.cutoffMs, cutoff.cutoffDateKey, oldAtt.driveFileIds);
+
+    let trashedDriveFiles = 0;
+    const fileIds = Object.keys(oldDriveMap);
+    for (let i = 0; i < fileIds.length; i++) {
+      try {
+        const f = DriveApp.getFileById(fileIds[i]);
+        if (!f.isTrashed()) {
+          f.setTrashed(true);
+          trashedDriveFiles++;
+        }
+      } catch (_) {
+        // File already removed or inaccessible
+      }
+    }
+
+    oldAtt.rowNums.sort(function (a, b) { return b - a; });
+    for (let r = 0; r < oldAtt.rowNums.length; r++) {
+      tabs.attendance.deleteRow(oldAtt.rowNums[r]);
+    }
+
+    oldMailRows.sort(function (a, b) { return b - a; });
+    for (let m = 0; m < oldMailRows.length; m++) {
+      tabs.mailLogs.deleteRow(oldMailRows[m]);
+    }
+
+    const removedEmptyFolders = pruneEmptyPhotoSubfolders_();
+    SpreadsheetApp.flush();
+
+    return {
+      ok: true,
+      cutoffDateKey: cutoff.cutoffDateKey,
+      cutoffMs: cutoff.cutoffMs,
+      deletedAttendanceRows: oldAtt.rowNums.length,
+      deletedMailLogRows: oldMailRows.length,
+      trashedDriveFiles: trashedDriveFiles,
+      removedEmptyFolders: removedEmptyFolders
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/**
+ * Optional Apps Script helper: Run or schedule manually for e.g. 12 or 18 months retention.
+ */
+function cleanupOldAttendanceAndDriveByMonths(months) {
+  const res = handleCleanupOldData_({ months: months || 12 });
+  Logger.log('Old data cleanup result: ' + JSON.stringify(res));
+  return res;
+}
+
