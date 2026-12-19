@@ -1,10 +1,10 @@
 const FALLBACK_APK_URL =
-  'https://github.com/g4scumilla/PF/releases/latest/download/app-release.apk';
-const FALLBACK_PAGE_URL = 'https://github.com/g4scumilla/PF/releases/latest';
+  'https://github.com/g4scumilla/G4S_Dashboard/releases/latest/download/app-release.apk';
+const FALLBACK_PAGE_URL = 'https://github.com/g4scumilla/G4S_Dashboard/releases/latest';
 const APP_VERSION_JSON_URL =
-  'https://github.com/g4scumilla/PF/releases/latest/download/app-version.json';
+  'https://github.com/g4scumilla/G4S_Dashboard/releases/latest/download/app-version.json';
 const GITHUB_LATEST_RELEASE_URL =
-  'https://api.github.com/repos/g4scumilla/PF/releases/latest';
+  'https://api.github.com/repos/g4scumilla/G4S_Dashboard/releases/latest';
 
 export async function GET(): Promise<Response> {
   const headers = {

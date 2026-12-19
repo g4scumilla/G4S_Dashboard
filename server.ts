@@ -419,8 +419,8 @@ async function startServer() {
   });
 
   app.get('/api/app-version', async (_req, res) => {
-    const fallbackApkUrl = 'https://github.com/g4scumilla/PF/releases/latest/download/app-release.apk';
-    const fallbackPageUrl = 'https://github.com/g4scumilla/PF/releases/latest';
+    const fallbackApkUrl = 'https://github.com/g4scumilla/G4S_Dashboard/releases/latest/download/app-release.apk';
+    const fallbackPageUrl = 'https://github.com/g4scumilla/G4S_Dashboard/releases/latest';
     const headers = {
       Accept: 'application/json',
       'User-Agent': 'g4s-cumilla-pf-portal'
@@ -428,7 +428,7 @@ async function startServer() {
 
     try {
       const metaResp = await fetch(
-        'https://github.com/g4scumilla/PF/releases/latest/download/app-version.json',
+        'https://github.com/g4scumilla/G4S_Dashboard/releases/latest/download/app-version.json',
         { headers, redirect: 'follow' }
       );
       if (metaResp.ok) {
@@ -458,7 +458,7 @@ async function startServer() {
     }
 
     try {
-      const apiResp = await fetch('https://api.github.com/repos/g4scumilla/PF/releases/latest', {
+      const apiResp = await fetch('https://api.github.com/repos/g4scumilla/G4S_Dashboard/releases/latest', {
         headers
       });
       if (apiResp.ok) {

@@ -557,12 +557,12 @@ async function runWorkersAiVision(ai: WorkersAiBinding, images: ImageInput[]): P
 }
 
 const APP_APK_FALLBACK_URL =
-  'https://github.com/g4scumilla/PF/releases/latest/download/app-release.apk';
-const APP_RELEASE_PAGE_URL = 'https://github.com/g4scumilla/PF/releases/latest';
+  'https://github.com/g4scumilla/G4S_Dashboard/releases/latest/download/app-release.apk';
+const APP_RELEASE_PAGE_URL = 'https://github.com/g4scumilla/G4S_Dashboard/releases/latest';
 const APP_VERSION_JSON_URL =
-  'https://github.com/g4scumilla/PF/releases/latest/download/app-version.json';
+  'https://github.com/g4scumilla/G4S_Dashboard/releases/latest/download/app-version.json';
 const APP_GITHUB_API_RELEASE_URL =
-  'https://api.github.com/repos/g4scumilla/PF/releases/latest';
+  'https://api.github.com/repos/g4scumilla/G4S_Dashboard/releases/latest';
 
 interface AppVersionPayload {
   ok: boolean;

@@ -5017,7 +5017,7 @@ function getLocalEndOfMonthLabel() {
 }
 
 const DEFAULT_APK_DOWNLOAD_URL =
-  'https://github.com/g4scumilla/PF/releases/latest/download/app-release.apk';
+  'https://github.com/g4scumilla/G4S_Dashboard/releases/latest/download/app-release.apk';
 const APP_UPDATE_DISMISS_KEY = 'g4s_app_update_dismissed_code';
 
 const appEnvState = {
@@ -5258,7 +5258,7 @@ function renderAndroidAppUpdateUI() {
 }
 
 async function fetchLatestReleaseFromGitHubApi() {
-  const ghResp = await fetch('https://api.github.com/repos/g4scumilla/PF/releases/latest', {
+  const ghResp = await fetch('https://api.github.com/repos/g4scumilla/G4S_Dashboard/releases/latest', {
     method: 'GET',
     headers: { Accept: 'application/vnd.github+json' },
     cache: 'no-store'
@@ -6008,7 +6008,7 @@ function initLimitationsView() {
         'G4S Cumilla Portal — Free-Tier Limitations Summary',
         'Google Account: nothingistruehereinourselves@gmail.com',
         'Frontend: Vercel Hobby (g4scumilla.vercel.app)',
-        'Source & APK Releases: github.com/g4scumilla/PF',
+        'Source & APK Releases: github.com/g4scumilla/G4S_Dashboard',
         'Users/Logins/Masterlogs: Firebase Spark Plan',
         ''
       ];

@@ -215,8 +215,8 @@ jobs:
           {
             "versionCode": ${{ steps.appver.outputs.version_code }},
             "versionName": "${{ steps.appver.outputs.version_name }}",
-            "apkUrl": "https://github.com/g4scumilla/PF/releases/latest/download/app-release.apk",
-            "releasePageUrl": "https://github.com/g4scumilla/PF/releases/latest",
+            "apkUrl": "https://github.com/g4scumilla/G4S_Dashboard/releases/latest/download/app-release.apk",
+            "releasePageUrl": "https://github.com/g4scumilla/G4S_Dashboard/releases/latest",
             "updatedAt": "$UPDATED_AT"
           }
           EOF
