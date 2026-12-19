@@ -1,0 +1,105 @@
+name: Auto-Deploy Attendance Apps Script
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    paths:
+      - 'AttendanceCode.gs'
+      - 'appsscript-attendance.json'
+      - '.github/workflows/deploy-attendance-script.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-attendance-apps-script
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Check AttendanceCode.gs syntax
+        shell: bash
+        run: |
+          node --input-type=commonjs --check < AttendanceCode.gs
+          echo "AttendanceCode.gs syntax check passed."
+
+      - name: Validate required GitHub Secrets
+        id: check_secrets
+        shell: bash
+        env:
+          CLASP_RC_JSON: ${{ secrets.CLASP_RC_JSON }}
+          ATTENDANCE_SCRIPT_ID: ${{ secrets.ATTENDANCE_SCRIPT_ID }}
+        run: |
+          MISSING=""
+          if [ -z "$CLASP_RC_JSON" ]; then
+            MISSING="$MISSING CLASP_RC_JSON"
+          fi
+          if [ -z "$ATTENDANCE_SCRIPT_ID" ]; then
+            MISSING="$MISSING ATTENDANCE_SCRIPT_ID"
+          fi
+          if [ -n "$MISSING" ]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Missing GitHub Secrets:$MISSING. Add them under Repo Settings -> Secrets and variables -> Actions to enable automatic Apps Script deploys."
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Stage Apps Script project and push via clasp
+        if: steps.check_secrets.outputs.ready == 'true'
+        shell: bash
+        env:
+          CLASP_RC_JSON: ${{ secrets.CLASP_RC_JSON }}
+          ATTENDANCE_SCRIPT_ID: ${{ secrets.ATTENDANCE_SCRIPT_ID }}
+          ATTENDANCE_DEPLOYMENT_ID: ${{ secrets.ATTENDANCE_DEPLOYMENT_ID }}
+          SHORT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+
+          # Write clasp auth token (never committed to repo)
+          printf '%s' "$CLASP_RC_JSON" > "$HOME/.clasprc.json"
+          chmod 600 "$HOME/.clasprc.json"
+
+          # Stage clean Apps Script upload directory
+          STAGE_DIR="/tmp/gas-attendance-deploy"
+          rm -rf "$STAGE_DIR"
+          mkdir -p "$STAGE_DIR"
+
+          cp AttendanceCode.gs "$STAGE_DIR/Code.gs"
+          cp appsscript-attendance.json "$STAGE_DIR/appsscript.json"
+
+          SCRIPT_ID="$(printf '%s' "$ATTENDANCE_SCRIPT_ID" | tr -d '[:space:]')"
+          cat > "$STAGE_DIR/.clasp.json" <<EOF
+          {"scriptId":"$SCRIPT_ID","rootDir":"$STAGE_DIR"}
+          EOF
+
+          # Install Google official free CLI (pinned stable v2)
+          npm install -g @google/clasp@2.4.2
+
+          cd "$STAGE_DIR"
+          clasp push --force
+          echo "Successfully pushed AttendanceCode.gs -> Apps Script ($SCRIPT_ID)."
+
+          DEPLOY_ID="$(printf '%s' "$ATTENDANCE_DEPLOYMENT_ID" | tr -d '[:space:]')"
+          DESC="Auto-deploy ${SHORT_SHA:0:7} from GitHub"
+
+          if [ -n "$DEPLOY_ID" ]; then
+            clasp deploy -i "$DEPLOY_ID" -d "$DESC"
+            echo "Updated existing Web App deployment ($DEPLOY_ID) — your /exec URL stays unchanged."
+          else
+            echo "::notice::ATTENDANCE_DEPLOYMENT_ID secret is not set. Code was pushed; copy your Web App Deployment ID from the list below and add it as a secret to auto-update your /exec URL:"
+            clasp deployments || true
+          fi
+
+          # Clean up auth file from runner workspace
+          rm -f "$HOME/.clasprc.json"

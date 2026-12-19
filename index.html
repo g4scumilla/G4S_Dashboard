@@ -2674,9 +2674,23 @@
                           <div id="ata-fb-storage-bar" class="ata-drive-bar-fill"></div>
                         </div>
                       </div>
+
+                      <div class="ata-fb-meter-row">
+                        <div class="ata-fb-meter-head">
+                          <span class="ata-fb-meter-lbl" data-i18n="backup.fbQuota.egress">Egress / Month (10 GiB)</span>
+                          <span class="ata-fb-meter-nums">
+                            <strong id="ata-fb-egress-val">-- / 10.00 GiB</strong>
+                            <span id="ata-fb-egress-free" class="ata-fb-meter-free">Free: --</span>
+                            <span id="ata-fb-egress-pct" class="ata-drive-pct-badge">--%</span>
+                          </span>
+                        </div>
+                        <div class="ata-drive-bar-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="ata-fb-egress-track">
+                          <div id="ata-fb-egress-bar" class="ata-drive-bar-fill"></div>
+                        </div>
+                      </div>
                     </div>
 
-                    <p id="ata-fb-quota-status" class="ata-drive-status" data-i18n="backup.fbQuota.hint">All-device units &amp; doc/index size (resets midnight PT).</p>
+                    <p id="ata-fb-quota-status" class="ata-drive-status" data-i18n="backup.fbQuota.hint">All-device units, size &amp; est. monthly egress (daily resets PT).</p>
                   </div>
 
                   <!-- Google Drive Account Storage -->
@@ -2898,6 +2912,72 @@
                   </button>
                 </div>
 
+                <!-- 5 Selectable Deletion Layers -->
+                <div class="ata-cleanup-layers-wrap" aria-label="Deletion Layers">
+                  <div class="ata-cleanup-layers-head">
+                    <span class="ata-cleanup-layers-title" data-i18n="backup.cleanup.layersTitle">Deletion Layers</span>
+                    <div class="ata-cleanup-layer-presets">
+                      <span id="ata-cleanup-selected-count" class="ata-cleanup-selected-pill">4/5</span>
+                      <button type="button" id="ata-cleanup-preset-safe" class="ata-cleanup-preset-btn" data-i18n="backup.cleanup.presetSafe">Safe (L1–L4)</button>
+                      <button type="button" id="ata-cleanup-preset-all" class="ata-cleanup-preset-btn" data-i18n="backup.cleanup.presetAll">All (5)</button>
+                    </div>
+                  </div>
+
+                  <div class="ata-cleanup-layers-list">
+                    <label class="ata-cleanup-layer-row is-low">
+                      <input type="checkbox" id="ata-cleanup-layer-notifs" class="ata-cleanup-layer-cb" data-layer-key="notifs" checked />
+                      <span class="ata-cleanup-layer-code">L1</span>
+                      <span class="ata-cleanup-layer-copy">
+                        <strong data-i18n="backup.cleanup.l1.name">Push Notices</strong>
+                        <small data-i18n="backup.cleanup.l1.meta">Firestore · Low risk</small>
+                      </span>
+                      <strong id="ata-cleanup-count-notifs" class="ata-cleanup-layer-count">--</strong>
+                    </label>
+
+                    <label class="ata-cleanup-layer-row is-low">
+                      <input type="checkbox" id="ata-cleanup-layer-mlogs" class="ata-cleanup-layer-cb" data-layer-key="mlogs" checked />
+                      <span class="ata-cleanup-layer-code">L2</span>
+                      <span class="ata-cleanup-layer-copy">
+                        <strong data-i18n="backup.cleanup.l2.name">System Masterlogs</strong>
+                        <small data-i18n="backup.cleanup.l2.meta">Firestore · Low risk</small>
+                      </span>
+                      <strong id="ata-cleanup-count-mlogs" class="ata-cleanup-layer-count">--</strong>
+                    </label>
+
+                    <label class="ata-cleanup-layer-row is-low">
+                      <input type="checkbox" id="ata-cleanup-layer-maillogs" class="ata-cleanup-layer-cb" data-layer-key="maillogs" checked />
+                      <span class="ata-cleanup-layer-code">L3</span>
+                      <span class="ata-cleanup-layer-copy">
+                        <strong data-i18n="backup.cleanup.l3.name">Mail Log Rows</strong>
+                        <small data-i18n="backup.cleanup.l3.meta">Google Sheet · Low risk</small>
+                      </span>
+                      <strong id="ata-cleanup-count-maillogs" class="ata-cleanup-layer-count">--</strong>
+                    </label>
+
+                    <label class="ata-cleanup-layer-row is-med">
+                      <input type="checkbox" id="ata-cleanup-layer-drive" class="ata-cleanup-layer-cb" data-layer-key="drive" checked />
+                      <span class="ata-cleanup-layer-code">L4</span>
+                      <span class="ata-cleanup-layer-copy">
+                        <strong data-i18n="backup.cleanup.l4.name">Attendance Selfies</strong>
+                        <small data-i18n="backup.cleanup.l4.meta">Drive Trash · Frees space</small>
+                      </span>
+                      <strong id="ata-cleanup-count-drive" class="ata-cleanup-layer-count">--</strong>
+                    </label>
+
+                    <label class="ata-cleanup-layer-row is-high">
+                      <input type="checkbox" id="ata-cleanup-layer-attrows" class="ata-cleanup-layer-cb" data-layer-key="attrows" />
+                      <span class="ata-cleanup-layer-code">L5</span>
+                      <span class="ata-cleanup-layer-copy">
+                        <strong data-i18n="backup.cleanup.l5.name">Attendance Sheet Rows</strong>
+                        <small data-i18n="backup.cleanup.l5.meta">Google Sheet · Official records</small>
+                      </span>
+                      <strong id="ata-cleanup-count-attrows" class="ata-cleanup-layer-count">--</strong>
+                    </label>
+                  </div>
+
+                  <p class="ata-cleanup-protected-note" data-i18n="backup.cleanup.protectedNote">Protected (never deleted): Users, Email Configs, PF Records &amp; Quota History.</p>
+                </div>
+
                 <div id="ata-cleanup-preview" class="ata-backup-preview ata-cleanup-preview hidden">
                   <div class="ata-backup-stats-grid is-preview">
                     <div class="ata-backup-stat">
@@ -2923,12 +3003,12 @@
                   <div class="ata-backup-actions-row">
                     <button type="button" id="ata-cleanup-run-btn" class="btn ata-cleanup-danger-btn btn-compact ata-touch-btn">
                       <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-                      <span data-i18n="backup.cleanup.deleteBtn">Delete Old Data</span>
+                      <span id="ata-cleanup-run-lbl" data-i18n="backup.cleanup.deleteSelected">Delete Selected Layers</span>
                     </button>
                   </div>
 
                   <div id="ata-cleanup-confirm-wrap" class="ata-cleanup-confirm-wrap hidden">
-                    <p id="ata-cleanup-confirm-text" class="ata-cleanup-confirm-text">Confirm deleting all old Firebase logs/notices, Attendance Sheet rows &amp; Drive selfies before the cutoff date? (Recommended: download a JSON backup first.)</p>
+                    <p id="ata-cleanup-confirm-text" class="ata-cleanup-confirm-text">Confirm deleting the selected layers before the cutoff date? (Recommended: download a JSON backup first.)</p>
                     <div class="ata-backup-actions-row">
                       <button type="button" id="ata-cleanup-confirm-btn" class="btn ata-cleanup-danger-btn btn-compact ata-touch-btn">
                         <span id="ata-cleanup-confirm-lbl" data-i18n="backup.cleanup.confirmBtn">Yes, Delete Permanently</span>

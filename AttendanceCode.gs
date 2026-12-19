@@ -1948,43 +1948,66 @@ function handleCleanupOldData_(payload) {
   try {
     const cutoff = resolveRetentionCutoff_(payload);
     const tabs = getOrCreateSheets_();
-    const oldAtt = collectOldAttendanceRows_(tabs.attendance, cutoff.cutoffMs, cutoff.cutoffDateKey);
-    const oldMailRows = collectOldMailLogRowNums_(tabs.mailLogs, cutoff.cutoffMs);
-    const oldDriveMap = collectOldDriveFileIds_(cutoff.cutoffMs, cutoff.cutoffDateKey, oldAtt.driveFileIds);
+    const deleteAttendanceRows = !(payload && payload.deleteAttendanceRows === false);
+    const deleteMailLogRows = !(payload && payload.deleteMailLogRows === false);
+    const deleteDriveFiles = !(payload && payload.deleteDriveFiles === false);
+
+    const oldAtt = (deleteAttendanceRows || deleteDriveFiles)
+      ? collectOldAttendanceRows_(tabs.attendance, cutoff.cutoffMs, cutoff.cutoffDateKey)
+      : { rowNums: [], driveFileIds: [] };
+    const oldMailRows = deleteMailLogRows
+      ? collectOldMailLogRowNums_(tabs.mailLogs, cutoff.cutoffMs)
+      : [];
+    const oldDriveMap = deleteDriveFiles
+      ? collectOldDriveFileIds_(cutoff.cutoffMs, cutoff.cutoffDateKey, oldAtt.driveFileIds)
+      : {};
 
     let trashedDriveFiles = 0;
-    const fileIds = Object.keys(oldDriveMap);
-    for (let i = 0; i < fileIds.length; i++) {
-      try {
-        const f = DriveApp.getFileById(fileIds[i]);
-        if (!f.isTrashed()) {
-          f.setTrashed(true);
-          trashedDriveFiles++;
+    if (deleteDriveFiles) {
+      const fileIds = Object.keys(oldDriveMap);
+      for (let i = 0; i < fileIds.length; i++) {
+        try {
+          const f = DriveApp.getFileById(fileIds[i]);
+          if (!f.isTrashed()) {
+            f.setTrashed(true);
+            trashedDriveFiles++;
+          }
+        } catch (_) {
+          // File already removed or inaccessible
         }
-      } catch (_) {
-        // File already removed or inaccessible
       }
     }
 
-    oldAtt.rowNums.sort(function (a, b) { return b - a; });
-    for (let r = 0; r < oldAtt.rowNums.length; r++) {
-      tabs.attendance.deleteRow(oldAtt.rowNums[r]);
+    let deletedAttendanceRows = 0;
+    if (deleteAttendanceRows) {
+      oldAtt.rowNums.sort(function (a, b) { return b - a; });
+      for (let r = 0; r < oldAtt.rowNums.length; r++) {
+        tabs.attendance.deleteRow(oldAtt.rowNums[r]);
+        deletedAttendanceRows++;
+      }
     }
 
-    oldMailRows.sort(function (a, b) { return b - a; });
-    for (let m = 0; m < oldMailRows.length; m++) {
-      tabs.mailLogs.deleteRow(oldMailRows[m]);
+    let deletedMailLogRows = 0;
+    if (deleteMailLogRows) {
+      oldMailRows.sort(function (a, b) { return b - a; });
+      for (let m = 0; m < oldMailRows.length; m++) {
+        tabs.mailLogs.deleteRow(oldMailRows[m]);
+        deletedMailLogRows++;
+      }
     }
 
-    const removedEmptyFolders = pruneEmptyPhotoSubfolders_();
-    SpreadsheetApp.flush();
+    const removedEmptyFolders = deleteDriveFiles ? pruneEmptyPhotoSubfolders_() : 0;
+    if (deletedAttendanceRows > 0 || deletedMailLogRows > 0) {
+      SpreadsheetApp.flush();
+    }
 
     return {
       ok: true,
+      supportsLayers: true,
       cutoffDateKey: cutoff.cutoffDateKey,
       cutoffMs: cutoff.cutoffMs,
-      deletedAttendanceRows: oldAtt.rowNums.length,
-      deletedMailLogRows: oldMailRows.length,
+      deletedAttendanceRows: deletedAttendanceRows,
+      deletedMailLogRows: deletedMailLogRows,
       trashedDriveFiles: trashedDriveFiles,
       removedEmptyFolders: removedEmptyFolders,
       driveStorage: getDriveStorageSummary_()

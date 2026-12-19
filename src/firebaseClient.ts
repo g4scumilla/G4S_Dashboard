@@ -103,6 +103,7 @@ export async function ensureAuth() {
 export const FIRESTORE_FREE_STORAGE_BYTES = 1024 * 1024 * 1024; // 1 GiB
 export const FIRESTORE_FREE_READ_UNITS_DAY = 50000;
 export const FIRESTORE_FREE_WRITE_UNITS_DAY = 40000; // Enterprise Spark 40k/day (Standard: 20k/day)
+export const FIRESTORE_FREE_EGRESS_BYTES_MONTH = 10 * 1024 * 1024 * 1024; // 10 GiB/month free egress
 export const FIRESTORE_CONSOLE_USAGE_URL = `https://console.firebase.google.com/project/${firebaseConfig.projectId}/firestore/databases/${firebaseConfig.firestoreDatabaseId}/usage`;
 
 const QUOTA_STORAGE_KEY = 'g4s_fs_quota_v1';
@@ -1856,6 +1857,8 @@ export async function previewOldFirestoreData(cutoffMs: number): Promise<{
 export async function deleteOldFirestoreData(
   cutoffMs: number,
   options: {
+    deleteMasterlogs?: boolean;
+    deleteNotifications?: boolean;
     onProgress?: (info: { stage: string; deleted: number }) => void;
   } = {}
 ): Promise<{
@@ -1868,70 +1871,80 @@ export async function deleteOldFirestoreData(
     return { masterlogsDeleted: 0, appNotificationsDeleted: 0, failed: 0 };
   }
 
+  const shouldDeleteMasterlogs = options.deleteMasterlogs !== false;
+  const shouldDeleteNotifications = options.deleteNotifications !== false;
+  if (!shouldDeleteMasterlogs && !shouldDeleteNotifications) {
+    return { masterlogsDeleted: 0, appNotificationsDeleted: 0, failed: 0 };
+  }
+
   let masterlogsDeleted = 0;
   let appNotificationsDeleted = 0;
   let failed = 0;
 
-  // 1. Delete old /masterlogs strictly older than cutoffMs (keeps /users & /settings untouched)
-  for (let round = 0; round < 16; round += 1) {
-    const q: Query<DocumentData> = query(
-      collection(db, 'masterlogs'),
-      where('createdAtMs', '>=', 1700000000000),
-      where('createdAtMs', '<', safeCutoff),
-      limit(150)
-    );
-    const snap: QuerySnapshot<DocumentData> = await trackedGetDocs(q, 'masterlogs');
-    if (snap.empty) break;
-
-    let deletedInRound = 0;
-    const docsList = snap.docs;
-    for (let i = 0; i < docsList.length; i += 10) {
-      const slice = docsList.slice(i, i + 10);
-      await Promise.all(
-        slice.map(async (docSnap) => {
-          try {
-            await trackedDeleteDoc(doc(db, 'masterlogs', docSnap.id));
-            masterlogsDeleted += 1;
-            deletedInRound += 1;
-          } catch (_) {
-            failed += 1;
-          }
-        })
+  // Layer 2: Delete old /masterlogs strictly older than cutoffMs (keeps /users & /settings untouched)
+  if (shouldDeleteMasterlogs) {
+    for (let round = 0; round < 16; round += 1) {
+      const q: Query<DocumentData> = query(
+        collection(db, 'masterlogs'),
+        where('createdAtMs', '>=', 1700000000000),
+        where('createdAtMs', '<', safeCutoff),
+        limit(150)
       );
-      options.onProgress?.({ stage: 'masterlogs', deleted: masterlogsDeleted });
+      const snap: QuerySnapshot<DocumentData> = await trackedGetDocs(q, 'masterlogs');
+      if (snap.empty) break;
+
+      let deletedInRound = 0;
+      const docsList = snap.docs;
+      for (let i = 0; i < docsList.length; i += 10) {
+        const slice = docsList.slice(i, i + 10);
+        await Promise.all(
+          slice.map(async (docSnap) => {
+            try {
+              await trackedDeleteDoc(doc(db, 'masterlogs', docSnap.id));
+              masterlogsDeleted += 1;
+              deletedInRound += 1;
+            } catch (_) {
+              failed += 1;
+            }
+          })
+        );
+        options.onProgress?.({ stage: 'masterlogs', deleted: masterlogsDeleted });
+      }
+      if (deletedInRound === 0 || docsList.length < 150) break;
     }
-    if (deletedInRound === 0 || docsList.length < 150) break;
   }
 
-  // 2. Delete old /app_notifications strictly older than cutoffMs
-  for (let round = 0; round < 10; round += 1) {
-    const q: Query<DocumentData> = query(
-      collection(db, 'app_notifications'),
-      where('createdAtMs', '>=', 1700000000000),
-      where('createdAtMs', '<', safeCutoff),
-      limit(100)
-    );
-    const snap: QuerySnapshot<DocumentData> = await trackedGetDocs(q, 'app_notifications');
-    if (snap.empty) break;
-
-    let deletedInRound = 0;
-    const docsList = snap.docs;
-    for (let i = 0; i < docsList.length; i += 10) {
-      const slice = docsList.slice(i, i + 10);
-      await Promise.all(
-        slice.map(async (docSnap) => {
-          try {
-            await trackedDeleteDoc(doc(db, 'app_notifications', docSnap.id));
-            appNotificationsDeleted += 1;
-            deletedInRound += 1;
-          } catch (_) {
-            failed += 1;
-          }
-        })
+  // Layer 1: Delete old /app_notifications strictly older than cutoffMs
+  if (shouldDeleteNotifications) {
+    for (let round = 0; round < 10; round += 1) {
+      const q: Query<DocumentData> = query(
+        collection(db, 'app_notifications'),
+        where('createdAtMs', '>=', 1700000000000),
+        where('createdAtMs', '<', safeCutoff),
+        limit(100)
       );
-      options.onProgress?.({ stage: 'notifications', deleted: appNotificationsDeleted });
+      const snap: QuerySnapshot<DocumentData> = await trackedGetDocs(q, 'app_notifications');
+      if (snap.empty) break;
+
+      let deletedInRound = 0;
+      const docsList = snap.docs;
+      for (let i = 0; i < docsList.length; i += 10) {
+        const slice = docsList.slice(i, i + 10);
+        await Promise.all(
+          slice.map(async (docSnap) => {
+            try {
+              await trackedDeleteDoc(doc(db, 'app_notifications', docSnap.id));
+              appNotificationsDeleted += 1;
+              deletedInRound += 1;
+            } catch (_) {
+              failed += 1;
+            }
+          })
+        );
+        options.onProgress?.({ stage: 'notifications', deleted: appNotificationsDeleted });
+      }
+      if (deletedInRound === 0 || docsList.length < 100) break;
     }
-    if (deletedInRound === 0 || docsList.length < 100) break;
   }
 
   invalidateFirestoreStorageCache();
@@ -1972,6 +1985,11 @@ export interface FirestoreQuotaSummary {
   browserReadUnitsToday: number;
   browserWriteUnitsToday: number;
   egressBytesToday: number;
+  egressMonthKeyPT: string;
+  egressBytesMonth: number;
+  egressLimitMonth: number;
+  egressFreeMonth: number;
+  egressPctMonth: number;
   storage: FirestoreStorageBreakdown;
   consoleUsageUrl: string;
 }
@@ -2185,6 +2203,69 @@ export async function getFirestoreQuotaSummary(options: { forceRefresh?: boolean
   const readPct = Math.min(100, Math.round((readUnitsToday / FIRESTORE_FREE_READ_UNITS_DAY) * 1000) / 10);
   const writePct = Math.min(100, Math.round((writeTotalToday / FIRESTORE_FREE_WRITE_UNITS_DAY) * 1000) / 10);
 
+  const egressBytesToday =
+    sourceMode === 'shared_all_devices'
+      ? Math.max(quotaState.localTotal.egressBytes, sharedEgressBytes + quotaState.pending.egressBytes)
+      : quotaState.localTotal.egressBytes;
+
+  const egressMonthKeyPT = dateKeyPT.slice(0, 7);
+  let priorDaysEgressBytes = 0;
+  try {
+    const cacheKey = 'g4s_fs_egress_month_v1';
+    const now = Date.now();
+    let cachedPrior: { monthKey: string; priorBytes: number; sampledAtMs: number; todayKey: string } | null = null;
+    if (!options.forceRefresh && typeof window !== 'undefined' && window.localStorage) {
+      const raw = window.localStorage.getItem(cacheKey);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (
+          parsed &&
+          parsed.monthKey === egressMonthKeyPT &&
+          parsed.todayKey === dateKeyPT &&
+          now - Number(parsed.sampledAtMs || 0) < STORAGE_PERSIST_TTL_MS
+        ) {
+          cachedPrior = parsed;
+        }
+      }
+    }
+    if (cachedPrior) {
+      priorDaysEgressBytes = Math.max(0, Number(cachedPrior.priorBytes) || 0);
+    } else {
+      const [yStr, mStr] = egressMonthKeyPT.split('-');
+      const monthStartMs = Math.max(1700000000000, Date.UTC(Number(yStr), Number(mStr) - 1, 1) - 86400000);
+      const qMonth = query(
+        collection(db, 'quota_metrics'),
+        where('updatedAtMs', '>=', monthStartMs),
+        limit(35)
+      );
+      const monthSnap = await trackedGetDocs(qMonth, 'quota_metrics');
+      monthSnap.forEach((d) => {
+        const row = d.data() as Record<string, unknown>;
+        const dk = String(row?.dateKey || d.id || '');
+        if (dk.startsWith(egressMonthKeyPT) && dk !== dateKeyPT) {
+          priorDaysEgressBytes += Math.max(0, Number(row?.egressBytes) || 0);
+        }
+      });
+      if (typeof window !== 'undefined' && window.localStorage) {
+        try {
+          window.localStorage.setItem(
+            cacheKey,
+            JSON.stringify({ monthKey: egressMonthKeyPT, todayKey: dateKeyPT, priorBytes: priorDaysEgressBytes, sampledAtMs: now })
+          );
+        } catch (_) {
+          // Ignore storage errors
+        }
+      }
+    }
+  } catch (_) {
+    priorDaysEgressBytes = 0;
+  }
+
+  const egressBytesMonth = priorDaysEgressBytes + egressBytesToday;
+  const egressLimitMonth = FIRESTORE_FREE_EGRESS_BYTES_MONTH;
+  const egressFreeMonth = Math.max(0, egressLimitMonth - egressBytesMonth);
+  const egressPctMonth = Math.min(100, Math.round((egressBytesMonth / egressLimitMonth) * 1000) / 10);
+
   return {
     ok: true,
     dateKeyPT,
@@ -2201,10 +2282,12 @@ export async function getFirestoreQuotaSummary(options: { forceRefresh?: boolean
     writePct,
     browserReadUnitsToday: quotaState.localTotal.readUnits,
     browserWriteUnitsToday: quotaState.localTotal.writeUnits + quotaState.localTotal.deleteUnits,
-    egressBytesToday:
-      sourceMode === 'shared_all_devices'
-        ? Math.max(quotaState.localTotal.egressBytes, sharedEgressBytes + quotaState.pending.egressBytes)
-        : quotaState.localTotal.egressBytes,
+    egressBytesToday,
+    egressMonthKeyPT,
+    egressBytesMonth,
+    egressLimitMonth,
+    egressFreeMonth,
+    egressPctMonth,
     storage,
     consoleUsageUrl: FIRESTORE_CONSOLE_USAGE_URL
   };

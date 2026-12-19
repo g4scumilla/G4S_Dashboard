@@ -5544,6 +5544,11 @@ export function initAttendanceAdminModule(portalRef) {
   ataEls.fbStoragePct = $('ata-fb-storage-pct');
   ataEls.fbStorageTrack = $('ata-fb-storage-track');
   ataEls.fbStorageBar = $('ata-fb-storage-bar');
+  ataEls.fbEgressVal = $('ata-fb-egress-val');
+  ataEls.fbEgressFree = $('ata-fb-egress-free');
+  ataEls.fbEgressPct = $('ata-fb-egress-pct');
+  ataEls.fbEgressTrack = $('ata-fb-egress-track');
+  ataEls.fbEgressBar = $('ata-fb-egress-bar');
   ataEls.fbQuotaStatus = $('ata-fb-quota-status');
   ataEls.fbConsoleBtn = $('ata-fb-console-btn');
   ataEls.inAppConsoleModal = $('ata-inapp-console-modal');
@@ -5874,6 +5879,20 @@ export function initAttendanceAdminModule(portalRef) {
         formatGiBBytes(st.freeBytes),
         st.usedPct
       );
+
+      if (ataEls.fbEgressVal && Number.isFinite(Number(q.egressBytesMonth))) {
+        const limitGiB = formatGiBBytes(q.egressLimitMonth || 10 * 1024 * 1024 * 1024);
+        setQuotaMeterRow(
+          ataEls.fbEgressVal,
+          ataEls.fbEgressFree,
+          ataEls.fbEgressPct,
+          ataEls.fbEgressTrack,
+          ataEls.fbEgressBar,
+          `${formatGiBBytes(q.egressBytesMonth)} / ${limitGiB}`,
+          formatGiBBytes(q.egressFreeMonth),
+          q.egressPctMonth
+        );
+      }
 
       const scopeLbl = q.sourceMode === 'shared_all_devices' ? 'All-device synced' : 'This browser';
       ataEls.fbQuotaStatus.textContent =
@@ -6312,7 +6331,7 @@ export function initAttendanceAdminModule(portalRef) {
     return true;
   };
 
-  const callSheetCleanupEndpoint = async (action, cutoff = {}) => {
+  const callSheetCleanupEndpoint = async (action, cutoff = {}, extra = {}) => {
     const scriptUrl = getAttScriptUrl();
     if (!scriptUrl) {
       return { ok: false, missingScript: true, message: 'Google Sheet Web App URL is not configured.' };
@@ -6324,7 +6343,8 @@ export function initAttendanceAdminModule(portalRef) {
         action,
         cutoffMs: cutoff.cutoffMs,
         cutoffDateKey: cutoff.cutoffDateKey,
-        months: cutoff.months
+        months: cutoff.months,
+        ...extra
       })
     });
     if (!res.ok) {
@@ -6419,13 +6439,26 @@ export function initAttendanceAdminModule(portalRef) {
           }))
         ]);
 
-        const fbTotal = (fbPreview.masterlogs || 0) + (fbPreview.appNotifications || 0);
+        const notifsCount = Number(fbPreview.appNotifications) || 0;
+        const mlogsCount = Number(fbPreview.masterlogs) || 0;
+        const fbTotal = mlogsCount + notifsCount;
         if (ataEls.cleanupPrevFb) ataEls.cleanupPrevFb.textContent = String(fbTotal);
+        const setTxt = (id, v) => {
+          const el = $(id);
+          if (el) el.textContent = String(v);
+        };
+        setTxt('ata-cleanup-count-notifs', notifsCount);
+        setTxt('ata-cleanup-count-mlogs', mlogsCount);
 
         if (sheetPreview && sheetPreview.ok) {
-          const sheetTotal = (Number(sheetPreview.attendanceRows) || 0) + (Number(sheetPreview.mailLogRows) || 0);
-          if (ataEls.cleanupPrevSheet) ataEls.cleanupPrevSheet.textContent = String(sheetTotal);
-          if (ataEls.cleanupPrevDrive) ataEls.cleanupPrevDrive.textContent = String(Number(sheetPreview.driveFiles) || 0);
+          const attRowsCount = Number(sheetPreview.attendanceRows) || 0;
+          const mailRowsCount = Number(sheetPreview.mailLogRows) || 0;
+          const driveCount = Number(sheetPreview.driveFiles) || 0;
+          if (ataEls.cleanupPrevSheet) ataEls.cleanupPrevSheet.textContent = String(attRowsCount + mailRowsCount);
+          if (ataEls.cleanupPrevDrive) ataEls.cleanupPrevDrive.textContent = String(driveCount);
+          setTxt('ata-cleanup-count-maillogs', mailRowsCount);
+          setTxt('ata-cleanup-count-drive', driveCount);
+          setTxt('ata-cleanup-count-attrows', attRowsCount);
           if (sheetPreview.driveStorage) {
             applyDriveStorageSummary(sheetPreview.driveStorage);
           }
@@ -6436,16 +6469,20 @@ export function initAttendanceAdminModule(portalRef) {
         } else {
           if (ataEls.cleanupPrevSheet) ataEls.cleanupPrevSheet.textContent = '--';
           if (ataEls.cleanupPrevDrive) ataEls.cleanupPrevDrive.textContent = '--';
+          setTxt('ata-cleanup-count-maillogs', '--');
+          setTxt('ata-cleanup-count-drive', '--');
+          setTxt('ata-cleanup-count-attrows', '--');
           if (ataEls.cleanupSheetNote) {
             const noteMsg =
               sheetPreview?.code === 'UNKNOWN_ACTION'
                 ? 'Update your Google Apps Script (AttendanceCode.gs) deployment once to include Sheet & Drive cleanup on this same date.'
-                : `Sheet/Drive scan unavailable (${sheetPreview?.message || 'check Apps Script URL'}). Firebase logs can still be cleaned.`;
+                : `Sheet/Drive scan unavailable (${sheetPreview?.message || 'check Apps Script URL'}). Firebase layers can still be cleaned.`;
             ataEls.cleanupSheetNote.textContent = noteMsg;
             ataEls.cleanupSheetNote.classList.remove('hidden');
           }
         }
 
+        syncCleanupLayerState();
         if (ataEls.cleanupPreview) ataEls.cleanupPreview.classList.remove('hidden');
       } catch (err) {
         showAtaBanner(`Scan failed: ${err?.message || 'Unable to scan old records.'}`, true);
@@ -6457,12 +6494,93 @@ export function initAttendanceAdminModule(portalRef) {
     });
   }
 
+  const getSelectedCleanupLayers = () => ({
+    notifs: Boolean($('ata-cleanup-layer-notifs')?.checked),
+    mlogs: Boolean($('ata-cleanup-layer-mlogs')?.checked),
+    maillogs: Boolean($('ata-cleanup-layer-maillogs')?.checked),
+    drive: Boolean($('ata-cleanup-layer-drive')?.checked),
+    attrows: Boolean($('ata-cleanup-layer-attrows')?.checked)
+  });
+
+  const getSelectedLayerLabels = (layers) => {
+    const out = [];
+    if (layers.notifs) out.push('L1 Push Notices');
+    if (layers.mlogs) out.push('L2 Masterlogs');
+    if (layers.maillogs) out.push('L3 Mail Logs');
+    if (layers.drive) out.push('L4 Selfies');
+    if (layers.attrows) out.push('L5 Attendance Rows');
+    return out;
+  };
+
+  const syncCleanupLayerState = () => {
+    const layers = getSelectedCleanupLayers();
+    const count = Object.values(layers).filter(Boolean).length;
+    const pill = $('ata-cleanup-selected-count');
+    if (pill) pill.textContent = `${count}/5`;
+    if (ataEls.cleanupRunBtn) ataEls.cleanupRunBtn.disabled = count === 0;
+    const runLbl = $('ata-cleanup-run-lbl');
+    if (runLbl) {
+      const base = t('backup.cleanup.deleteSelected') || 'Delete Selected Layers';
+      runLbl.textContent = count > 0 ? `${base} (${count})` : base;
+    }
+    document.querySelectorAll('.ata-cleanup-layer-cb').forEach((cb) => {
+      const row = cb.closest('.ata-cleanup-layer-row');
+      if (row) row.classList.toggle('is-checked', cb.checked);
+    });
+  };
+
+  document.querySelectorAll('.ata-cleanup-layer-cb').forEach((cb) => {
+    cb.addEventListener('change', () => {
+      if (ataEls.cleanupConfirmWrap) ataEls.cleanupConfirmWrap.classList.add('hidden');
+      syncCleanupLayerState();
+    });
+  });
+
+  const presetSafeBtn = $('ata-cleanup-preset-safe');
+  if (presetSafeBtn) {
+    presetSafeBtn.addEventListener('click', () => {
+      const setChk = (id, v) => {
+        const el = $(id);
+        if (el) el.checked = v;
+      };
+      setChk('ata-cleanup-layer-notifs', true);
+      setChk('ata-cleanup-layer-mlogs', true);
+      setChk('ata-cleanup-layer-maillogs', true);
+      setChk('ata-cleanup-layer-drive', true);
+      setChk('ata-cleanup-layer-attrows', false);
+      if (ataEls.cleanupConfirmWrap) ataEls.cleanupConfirmWrap.classList.add('hidden');
+      syncCleanupLayerState();
+    });
+  }
+
+  const presetAllBtn = $('ata-cleanup-preset-all');
+  if (presetAllBtn) {
+    presetAllBtn.addEventListener('click', () => {
+      document.querySelectorAll('.ata-cleanup-layer-cb').forEach((cb) => {
+        cb.checked = true;
+      });
+      if (ataEls.cleanupConfirmWrap) ataEls.cleanupConfirmWrap.classList.add('hidden');
+      syncCleanupLayerState();
+    });
+  }
+
+  syncCleanupLayerState();
+
   if (ataEls.cleanupRunBtn) {
     ataEls.cleanupRunBtn.addEventListener('click', () => {
       if (!isAttendanceAdminLoggedIn() || ataState.backupBusy) return;
+      const layers = getSelectedCleanupLayers();
+      const labels = getSelectedLayerLabels(layers);
+      if (!labels.length) {
+        showAtaBanner('Select at least one deletion layer first.', true);
+        return;
+      }
       const cutoff = computeUnifiedCleanupCutoff();
+      const warning = layers.attrows
+        ? ' Note: L5 will permanently remove official Attendance Sheet rows.'
+        : ' Official Attendance Sheet rows (L5), Users & PF records stay protected.';
       if (ataEls.cleanupConfirmText) {
-        ataEls.cleanupConfirmText.textContent = `Permanently delete old Firebase logs/notices, Attendance Sheet rows & Drive selfies before ${cutoff.cutoffDateKey} (${cutoff.months} months)? User accounts & PF records stay untouched.`;
+        ataEls.cleanupConfirmText.textContent = `Permanently delete [${labels.join(', ')}] older than ${cutoff.cutoffDateKey} (${cutoff.months} months)?${warning}`;
       }
       if (ataEls.cleanupConfirmWrap) {
         ataEls.cleanupConfirmWrap.classList.remove('hidden');
@@ -6479,6 +6597,13 @@ export function initAttendanceAdminModule(portalRef) {
   if (ataEls.cleanupConfirmBtn) {
     ataEls.cleanupConfirmBtn.addEventListener('click', async () => {
       if (!isAttendanceAdminLoggedIn() || ataState.backupBusy) return;
+      const layers = getSelectedCleanupLayers();
+      const labels = getSelectedLayerLabels(layers);
+      if (!labels.length) return;
+
+      const wantFb = layers.notifs || layers.mlogs;
+      const wantSheet = layers.maillogs || layers.drive || layers.attrows;
+
       ataState.backupBusy = true;
       ataEls.cleanupConfirmBtn.disabled = true;
       if (ataEls.cleanupCancelBtn) ataEls.cleanupCancelBtn.disabled = true;
@@ -6488,31 +6613,52 @@ export function initAttendanceAdminModule(portalRef) {
       const cutoff = computeUnifiedCleanupCutoff();
       try {
         const [fbRes, sheetRes] = await Promise.all([
-          deleteOldFirestoreData(cutoff.cutoffMs, {
-            onProgress: ({ stage, deleted }) => {
-              if (ataEls.cleanupConfirmLbl) {
-                ataEls.cleanupConfirmLbl.textContent = `Deleting ${stage} (${deleted})...`;
-              }
-            }
-          }),
-          callSheetCleanupEndpoint('cleanupolddata', cutoff).catch((err) => ({
-            ok: false,
-            message: err?.message || 'Apps Script unreachable.'
-          }))
+          wantFb
+            ? deleteOldFirestoreData(cutoff.cutoffMs, {
+                deleteMasterlogs: layers.mlogs,
+                deleteNotifications: layers.notifs,
+                onProgress: ({ stage, deleted }) => {
+                  if (ataEls.cleanupConfirmLbl) {
+                    ataEls.cleanupConfirmLbl.textContent = `Deleting ${stage} (${deleted})...`;
+                  }
+                }
+              })
+            : Promise.resolve({ masterlogsDeleted: 0, appNotificationsDeleted: 0, failed: 0 }),
+          wantSheet
+            ? callSheetCleanupEndpoint('cleanupolddata', cutoff, {
+                deleteMailLogRows: layers.maillogs,
+                deleteDriveFiles: layers.drive,
+                deleteAttendanceRows: layers.attrows
+              }).catch((err) => ({
+                ok: false,
+                message: err?.message || 'Apps Script unreachable.'
+              }))
+            : Promise.resolve({ skipped: true })
         ]);
 
         const lines = [
-          `Cutoff Date (Same Across All Storage): Before ${cutoff.cutoffDateKey} (${cutoff.months} months)`,
-          `Firebase: ${fbRes.masterlogsDeleted} masterlogs & ${fbRes.appNotificationsDeleted} push notices deleted (users preserved)`
+          `Cutoff Date: Before ${cutoff.cutoffDateKey} (${cutoff.months} months) • Layers: ${labels.join(', ')}`
         ];
+        if (wantFb) {
+          lines.push(
+            `Firebase: ${layers.notifs ? `${fbRes.appNotificationsDeleted} notices` : 'L1 skipped'} · ${layers.mlogs ? `${fbRes.masterlogsDeleted} masterlogs` : 'L2 skipped'} deleted`
+          );
+        }
 
-        if (sheetRes && sheetRes.ok) {
+        if (!wantSheet) {
+          lines.push('Google Sheet & Drive: skipped (no L3–L5 layer selected)');
+        } else if (sheetRes && sheetRes.ok) {
           lines.push(
-            `Google Sheet: ${sheetRes.deletedAttendanceRows || 0} attendance rows & ${sheetRes.deletedMailLogRows || 0} mail logs deleted`
+            `Google Sheet: ${layers.maillogs ? `${sheetRes.deletedMailLogRows || 0} mail logs` : 'L3 skipped'} · ${layers.attrows ? `${sheetRes.deletedAttendanceRows || 0} attendance rows` : 'L5 skipped'} deleted`
           );
-          lines.push(
-            `Google Drive: ${sheetRes.trashedDriveFiles || 0} selfie files moved to Trash (${sheetRes.removedEmptyFolders || 0} empty folders removed)`
-          );
+          if (layers.drive) {
+            lines.push(
+              `Google Drive: ${sheetRes.trashedDriveFiles || 0} selfies moved to Trash (${sheetRes.removedEmptyFolders || 0} empty folders removed)`
+            );
+          }
+          if (sheetRes.supportsLayers !== true) {
+            lines.push('Tip: Redeploy AttendanceCode.gs once so per-layer filtering (L3–L5) runs selectively on the server.');
+          }
           if (sheetRes.driveStorage) {
             applyDriveStorageSummary(sheetRes.driveStorage);
           } else {
