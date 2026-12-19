@@ -2584,6 +2584,7 @@ function buildGuardsMasterTab_(payload) {
         latestDutyPost: '',
         attendanceCount: 0,
         lastCheckInDate: '',
+        isNewFromExtra: false,
         extra: {},
         sources: {}
       };
@@ -2734,26 +2735,7 @@ function buildGuardsMasterTab_(payload) {
     }
   }
 
-  // 5) "Attendance" tab (match Personnel Code -> Duty Post & attendance count)
-  const attSheet = ss.getSheetByName(ATT_CONFIG.SHEETS.ATTENDANCE);
-  if (attSheet && attSheet.getLastRow() >= 2) {
-    const attVals = attSheet.getRange(2, 1, attSheet.getLastRow() - 1, 6).getDisplayValues();
-    for (let i = 0; i < attVals.length; i++) {
-      const code = normalizeClockInput_(attVals[i][2]);
-      if (!code || !map[code]) continue; // Only enrich existing guards/personnel
-      const g = map[code];
-      const dutyPost = String(attVals[i][4] || '').trim();
-      const dateKey = String(attVals[i][5] || '').trim();
-      g.attendanceCount++;
-      if (!g.lastCheckInDate || dateKey >= g.lastCheckInDate) {
-        g.lastCheckInDate = dateKey;
-        if (dutyPost) g.latestDutyPost = dutyPost;
-      }
-      g.sources['Attendance'] = true;
-    }
-  }
-
-  // 6) Optional External Guards Info Sheet (passed securely via payload or Script Property)
+  // 5) Optional External Guards Info Sheet (passed securely via payload or Script Property)
   let rawExtraRef = String((payload && (payload.extraSheetUrl || payload.extraSheetId)) || '').trim();
   if (!rawExtraRef) {
     try {
@@ -2767,7 +2749,7 @@ function buildGuardsMasterTab_(payload) {
     tabsScanned: [],
     scannedRows: 0,
     matchedGuards: 0,
-    unmatchedRows: 0,
+    newGuardsAdded: 0,
     detectedColumns: 0,
     fieldsPopulated: 0,
     error: ''
@@ -2850,12 +2832,19 @@ function buildGuardsMasterTab_(payload) {
         const extRankCol = headerIndexMap['rank'] !== undefined
           ? headerIndexMap['rank']
           : (headerIndexMap['designation'] !== undefined ? headerIndexMap['designation'] : -1);
+        const extJoiningCol = headerIndexMap['joining date'] !== undefined
+          ? headerIndexMap['joining date']
+          : (headerIndexMap['joining'] !== undefined
+            ? headerIndexMap['joining']
+            : (headerIndexMap['doj'] !== undefined ? headerIndexMap['doj'] : -1));
 
         const dataStartRow = headerRowIdx + 2; // 1-based
         if (lr < dataStartRow) continue;
 
         const readCols = Math.min(lc, 60);
-        const extRows = sh.getRange(dataStartRow, 1, lr - dataStartRow + 1, readCols).getDisplayValues();
+        const extRange = sh.getRange(dataStartRow, 1, lr - dataStartRow + 1, readCols);
+        const extRows = extRange.getDisplayValues();
+        const extRawRows = extJoiningCol >= 0 ? extRange.getValues() : null;
         for (let i = 0; i < extRows.length; i++) {
           const row = extRows[i];
           const clk = normalizeClockInput_(row[extClockCol]);
@@ -2870,11 +2859,17 @@ function buildGuardsMasterTab_(payload) {
             }
           }
           if (!g) {
-            extraStats.unmatchedRows++;
-            continue;
-          }
-
-          if (!matchedSet[g.clock]) {
+            g = ensureGuard(clk);
+            if (!g) continue;
+            g.isNewFromExtra = true;
+            extraStats.newGuardsAdded++;
+            if (/^\d+$/.test(clk)) {
+              const stripped = clk.replace(/^0+/, '') || '0';
+              if (!unpaddedClockIndex[stripped]) {
+                unpaddedClockIndex[stripped] = g.clock;
+              }
+            }
+          } else if (!g.isNewFromExtra && !matchedSet[g.clock]) {
             matchedSet[g.clock] = true;
             extraStats.matchedGuards++;
           }
@@ -2887,6 +2882,17 @@ function buildGuardsMasterTab_(payload) {
           if (extRankCol >= 0) {
             const mergedRk = pickBetterMergedText_(g.rank, row[extRankCol]);
             if (mergedRk) g.rank = mergedRk;
+          }
+          if (extJoiningCol >= 0 && !g.joiningDate && extRawRows) {
+            const extJoinDt = parseSheetDate_(extRawRows[i][extJoiningCol], row[extJoiningCol]);
+            if (extJoinDt) {
+              g.joiningDate = formatDisplayDate_(extJoinDt);
+              const diff = calculateDatedifParts_(extJoinDt, endOfMonth);
+              if (diff) {
+                g.serviceYears = diff.years;
+                g.serviceLength = diff.formatted;
+              }
+            }
           }
 
           for (let f = 0; f < EXTRA_GUARD_FIELDS_.length; f++) {
@@ -2911,6 +2917,25 @@ function buildGuardsMasterTab_(payload) {
     }
   }
 
+  // 6) "Attendance" tab (match Personnel Code -> Duty Post & attendance count for all included guards)
+  const attSheet = ss.getSheetByName(ATT_CONFIG.SHEETS.ATTENDANCE);
+  if (attSheet && attSheet.getLastRow() >= 2) {
+    const attVals = attSheet.getRange(2, 1, attSheet.getLastRow() - 1, 6).getDisplayValues();
+    for (let i = 0; i < attVals.length; i++) {
+      const code = normalizeClockInput_(attVals[i][2]);
+      if (!code || !map[code]) continue; // Only enrich guards/personnel present in GuardsMaster
+      const g = map[code];
+      const dutyPost = String(attVals[i][4] || '').trim();
+      const dateKey = String(attVals[i][5] || '').trim();
+      g.attendanceCount++;
+      if (!g.lastCheckInDate || dateKey >= g.lastCheckInDate) {
+        g.lastCheckInDate = dateKey;
+        if (dutyPost) g.latestDutyPost = dutyPost;
+      }
+      g.sources['Attendance'] = true;
+    }
+  }
+
   // Build rows & summary counters
   const baseHeaders = [
     'SL', 'Clock Number', 'Employee Name', 'Designation / Rank',
@@ -2931,6 +2956,7 @@ function buildGuardsMasterTab_(payload) {
     eligibleNotSubmittedCount: 0,
     belowOneYearCount: 0,
     missingJoiningCount: 0,
+    newFromExtraCount: 0,
     extraSheet: extraStats
   };
 
@@ -2951,9 +2977,15 @@ function buildGuardsMasterTab_(payload) {
       statusBg = '#dbeafe';
       stats.listSubmittedCount++;
     } else if (!g.joiningDate) {
-      statusLabel = g.sources['Data'] ? 'Missing Joining Date' : 'PF/List Only';
-      statusBg = '#f1f5f9';
-      stats.missingJoiningCount++;
+      if (g.isNewFromExtra) {
+        statusLabel = 'New (Extra Sheet)';
+        statusBg = '#e0e7ff';
+        stats.newFromExtraCount++;
+      } else {
+        statusLabel = g.sources['Data'] ? 'Missing Joining Date' : 'PF/List Only';
+        statusBg = '#f1f5f9';
+        stats.missingJoiningCount++;
+      }
     } else if (g.serviceYears >= CONFIG.MIN_SERVICE_YEARS) {
       statusLabel = 'Eligible';
       statusBg = '#fef3c7';
