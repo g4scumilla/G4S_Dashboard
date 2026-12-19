@@ -1829,12 +1829,30 @@ function formatDateToBanglaIdFormat(cellOrValue) {
 
 const idcardLookupCache = new Map();
 const idcardSlotLocked = { p1: false, p2: false };
+const idcardEnglishNameHints = { p1: '', p2: '' };
 let lastSavedIdCardSignature = '';
+
+function setIdCardNameHint(slot, englishName) {
+  const cleanName = String(englishName || '').trim();
+  idcardEnglishNameHints[slot] = cleanName;
+  const hintEl = document.getElementById('idcard-name-hint-' + slot);
+  if (!hintEl) return;
+  if (cleanName) {
+    hintEl.textContent = t('idcard.nameBranchHint', { name: cleanName });
+    hintEl.classList.add('is-present');
+    showElement(hintEl);
+  } else {
+    hintEl.textContent = '';
+    hintEl.classList.remove('is-present');
+    hideElement(hintEl);
+  }
+}
 
 function getLocalIdCardInfo(clock) {
   const cleanClock = String(clock || '').trim();
   const empty = {
     name: '',
+    englishName: '',
     joiningDateBangla: '',
     rankBangla: '',
     phone: '',
@@ -1853,6 +1871,7 @@ function getLocalIdCardInfo(clock) {
   if (!entry) return empty;
   return {
     ...empty,
+    englishName: String(entry.name || '').trim(),
     joiningDateBangla: entry.joiningDateBangla || '',
     rankBangla: entry.rankBangla || formatRankToBangla(entry.rank)
   };
@@ -1918,6 +1937,7 @@ function formatIdCardLookupResult(data, localInfo) {
 
   return {
     name: resolvedName,
+    englishName: String(off.name || localInfo.englishName || '').trim(),
     rankBangla: rankUser || rankOfficial || localInfo.rankBangla || '',
     joiningDateBangla: joiningUser || joiningOfficial || localInfo.joiningDateBangla || '',
     phone: cleanPhone,
@@ -1980,6 +2000,7 @@ async function resolveExistingIdCardInfo(clock) {
     if (data && data.ok === true && data.record) {
       const fallback = {
         ...localInfo,
+        englishName: String(data.record.name || localInfo.englishName || '').trim(),
         joiningDateBangla: data.record.joiningDate
           ? formatDateToBanglaIdFormat(data.record.joiningDate)
           : '',
@@ -3336,6 +3357,7 @@ function initIdCardTool() {
         if (cleaned !== slotClocksLoaded[slot]) {
           setIdCardSlotLock(slot, false, fields);
           const info = getLocalIdCardInfo(cleaned);
+          setIdCardNameHint(slot, info.englishName);
           if (fields.joining && fields.joining.input) {
             fields.joining.input.value = info.joiningDateBangla;
           }
@@ -3548,6 +3570,7 @@ function initIdCardTool() {
         const clearableKeys = ['name', 'rank', 'joining', 'phone', 'blood', 'nid', 'address'];
         if (!clk) {
           setIdCardSlotLock(slot, false, fields);
+          setIdCardNameHint(slot, '');
           clearableKeys.forEach((k) => {
             if (fields[k] && fields[k].input) fields[k].input.value = '';
           });
@@ -3556,7 +3579,15 @@ function initIdCardTool() {
           });
           return;
         }
-        if (info === null) return;
+        if (info === null) {
+          if (!idcardEnglishNameHints[slot]) {
+            const localFallback = getLocalIdCardInfo(clk);
+            if (localFallback.englishName) {
+              setIdCardNameHint(slot, localFallback.englishName);
+            }
+          }
+          return;
+        }
 
         const fieldMap = {
           name: info.name || '',
@@ -3588,6 +3619,7 @@ function initIdCardTool() {
             inp.value = info[k];
           }
         });
+        setIdCardNameHint(slot, info.englishName || getLocalIdCardInfo(clk).englishName || '');
         setIdCardSlotLock(slot, shouldLock, fields);
       };
 
@@ -3695,6 +3727,8 @@ function initIdCardTool() {
       setPhoneContactPicker('p2', '', '', null, p2Fields);
       setIdCardSlotLock('p1', false, p1Fields);
       setIdCardSlotLock('p2', false, p2Fields);
+      setIdCardNameHint('p1', '');
+      setIdCardNameHint('p2', '');
       [p1Fields, p2Fields].forEach((slotFields) => {
         IDCARD_FIELD_KEYS.forEach((key) => {
           const pair = slotFields[key];
@@ -3762,6 +3796,7 @@ function applyLanguage(lang) {
       const hasQueue = Array.isArray(nidCameraQueues[slot]) && nidCameraQueues[slot].length > 0;
       camLabel.textContent = hasQueue ? t('idcard.camBtnQueued') : t('idcard.camBtn');
     }
+    setIdCardNameHint(slot, idcardEnglishNameHints[slot]);
   });
 
   renderAndroidAppUpdateUI();
