@@ -5309,34 +5309,36 @@ html.dark .tools-icon-pf-export {
 .pfexp-stack {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 8px;
 }
 
 .pfexp-card {
-  padding: 14px;
+  padding: 10px;
 }
 
 .pfexp-stats-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-  margin-bottom: 12px;
+  gap: 5px;
+  margin-bottom: 8px;
 }
 
 .pfexp-stat {
   border: 1px solid #e2e8f0;
   background: #f8fafc;
-  border-radius: 10px;
-  padding: 8px 10px;
+  border-radius: 7px;
+  padding: 5px 6px;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
   min-width: 0;
+  text-align: center;
 }
 
 .pfexp-stat-lbl {
-  font-size: 0.7rem;
+  font-size: 0.62rem;
   font-weight: 600;
+  line-height: 1.15;
   color: #64748b;
   white-space: nowrap;
   overflow: hidden;
@@ -5344,8 +5346,9 @@ html.dark .tools-icon-pf-export {
 }
 
 .pfexp-stat-val {
-  font-size: 0.92rem;
+  font-size: 0.78rem;
   font-weight: 700;
+  line-height: 1.2;
   color: #0f172a;
   white-space: nowrap;
   overflow: hidden;
@@ -5355,32 +5358,34 @@ html.dark .tools-icon-pf-export {
 .pfexp-controls {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 10px;
-  margin-bottom: 12px;
+  align-items: center;
+  gap: 6px 8px;
+  margin-bottom: 8px;
 }
 
 .pfexp-field {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
   flex: 1 1 180px;
   min-width: 0;
 }
 
 .pfexp-field-lbl {
-  font-size: 0.74rem;
+  font-size: 0.7rem;
   font-weight: 600;
   color: #475569;
+  white-space: nowrap;
 }
 
 .pfexp-input {
   width: 100%;
-  height: 38px;
-  padding: 0 10px;
+  height: 32px;
+  padding: 0 8px;
   border: 1px solid #cbd5e1;
-  border-radius: 9px;
-  font-size: 0.88rem;
+  border-radius: 7px;
+  font-size: 0.8rem;
   background: #ffffff;
   color: #0f172a;
 }
@@ -5388,45 +5393,49 @@ html.dark .tools-icon-pf-export {
 .pfexp-checkbox-wrap {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  font-size: 0.82rem;
+  gap: 5px;
+  font-size: 0.74rem;
   font-weight: 500;
   color: #334155;
-  height: 38px;
+  height: 30px;
   cursor: pointer;
 }
 
 .pfexp-checkbox-wrap input {
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
   accent-color: #047857;
 }
 
 .pfexp-refresh-btn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 38px;
+  gap: 4px;
+  height: 30px;
+  padding: 0 10px;
+  font-size: 0.74rem;
 }
 
 .pfexp-export-bar {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
+  gap: 6px;
 }
 
 .pfexp-export-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  min-height: 40px;
+  gap: 5px;
+  min-height: 34px;
+  padding: 0 8px;
+  font-size: 0.76rem;
   white-space: nowrap;
 }
 
 .pfexp-updated-meta {
-  margin: 8px 0 0;
-  font-size: 0.74rem;
+  margin: 6px 0 0;
+  font-size: 0.68rem;
   color: #64748b;
 }
 
@@ -5435,38 +5444,43 @@ html.dark .tools-icon-pf-export {
   flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 6px;
-  margin-bottom: 10px;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+
+.pfexp-preview-head .ata-card-title {
+  font-size: 0.84rem;
 }
 
 .pfexp-preview-hint {
-  font-size: 0.75rem;
+  font-size: 0.68rem;
   color: #64748b;
 }
 
 .pfexp-empty-note {
   margin: 0;
-  padding: 18px 12px;
+  padding: 12px 10px;
   text-align: center;
-  font-size: 0.84rem;
+  font-size: 0.76rem;
   color: #64748b;
   border: 1px dashed #cbd5e1;
-  border-radius: 10px;
+  border-radius: 8px;
 }
 
 .pfexp-table-wrap {
   width: 100%;
   overflow-x: auto;
-  max-height: 420px;
+  max-height: 360px;
   overflow-y: auto;
   border: 1px solid #e2e8f0;
-  border-radius: 10px;
+  border-radius: 8px;
 }
 
 .pfexp-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.79rem;
+  font-size: 0.72rem;
+  line-height: 1.25;
 }
 
 .pfexp-table thead th {
@@ -5477,13 +5491,13 @@ html.dark .tools-icon-pf-export {
   color: #0f172a;
   font-weight: 700;
   text-align: left;
-  padding: 8px 10px;
+  padding: 5px 7px;
   border-bottom: 1px solid #cbd5e1;
   white-space: nowrap;
 }
 
 .pfexp-table tbody td {
-  padding: 7px 10px;
+  padding: 4px 7px;
   border-bottom: 1px solid #e2e8f0;
   color: #1e293b;
   white-space: nowrap;
@@ -5498,15 +5512,23 @@ html.dark .tools-icon-pf-export {
 }
 
 @media (max-width: 640px) {
-  .pfexp-stats-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .pfexp-stat {
+    padding: 4px 4px;
   }
-  .pfexp-export-bar {
-    grid-template-columns: 1fr;
+  .pfexp-stat-lbl {
+    font-size: 0.58rem;
   }
-  .pfexp-refresh-btn {
-    width: 100%;
-    justify-content: center;
+  .pfexp-stat-val {
+    font-size: 0.72rem;
+  }
+  .pfexp-export-btn {
+    font-size: 0.71rem;
+    padding: 0 4px;
+    gap: 3px;
+  }
+  .pfexp-export-btn svg {
+    width: 13px;
+    height: 13px;
   }
 }
 

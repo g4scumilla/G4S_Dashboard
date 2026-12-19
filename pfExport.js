@@ -292,12 +292,9 @@ function handleExportCsv() {
   }
 
   const month = getReportMonth();
-  const titleLine = `G4S Cumilla Branch — PF Inclusion List (${month})`;
-  const metaLine = `Submitted: ${data.submittedCount} / ${data.totalSlots} | Exported: ${data.exportedAt || formatShortDate()}`;
+  const titleLine = 'PF Inclusion List - Cumilla Branch';
   const lines = [
     escapeCsvCell(titleLine),
-    escapeCsvCell(metaLine),
-    '',
     data.headers.map(escapeCsvCell).join(',')
   ];
   rows.forEach((r) => {
@@ -331,42 +328,166 @@ function handleExportExcel() {
   const month = getReportMonth();
   const headers = data.headers;
   const colCount = headers.length;
-  const titleRow = [`G4S Cumilla Branch — PF Inclusion List (${month})`];
-  const metaRow = [`Submitted: ${data.submittedCount} / ${data.totalSlots}  |  Exported: ${data.exportedAt || formatShortDate()}`];
+  const headerRowIdx = 1; // 0-indexed row 2 in Excel
+  const dataStartIdx = 2; // 0-indexed row 3 in Excel
+  const summaryRowIdx = dataStartIdx + rows.length;
 
-  const aoa = [titleRow, metaRow, [], headers, ...rows];
-  const ws = XLSX.utils.aoa_to_sheet(aoa);
-
-  // Merge banner rows across all columns
-  if (colCount > 1) {
-    ws['!merges'] = [
-      { s: { r: 0, c: 0 }, e: { r: 0, c: colCount - 1 } },
-      { s: { r: 1, c: 0 }, e: { r: 1, c: colCount - 1 } }
-    ];
+  const titleRow = ['PF Inclusion List - Cumilla Branch'];
+  const summaryRow = new Array(colCount).fill('');
+  summaryRow[0] = `Total Submitted: ${data.submittedCount} / ${data.totalSlots}`;
+  if (colCount >= 2) {
+    summaryRow[colCount - 1] = `Month: ${month}`;
   }
 
-  // Force Clock Number column (col index 1) to stay text so leading zeros are preserved
-  for (let r = 0; r < rows.length; r++) {
-    const addr = XLSX.utils.encode_cell({ r: r + 4, c: 1 });
-    if (ws[addr] && ws[addr].v !== '') {
-      ws[addr].t = 's';
-      ws[addr].z = '@';
+  const aoa = [
+    titleRow,
+    headers,
+    ...rows,
+    summaryRow
+  ];
+
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+
+  const thinBorder = (rgb) => ({
+    top: { style: 'thin', color: { rgb } },
+    bottom: { style: 'thin', color: { rgb } },
+    left: { style: 'thin', color: { rgb } },
+    right: { style: 'thin', color: { rgb } }
+  });
+
+  // Merge single top header and summary footer cleanly
+  const merges = [];
+  if (colCount > 1) {
+    merges.push({ s: { r: 0, c: 0 }, e: { r: 0, c: colCount - 1 } });
+    if (colCount >= 3) {
+      merges.push(
+        { s: { r: summaryRowIdx, c: 0 }, e: { r: summaryRowIdx, c: Math.max(1, colCount - 2) } }
+      );
     }
   }
 
-  // Auto-fit column widths
+  // Row 1: Single Top Header Banner
+  for (let c = 0; c < colCount; c++) {
+    const addr = XLSX.utils.encode_cell({ r: 0, c });
+    if (!ws[addr]) ws[addr] = { t: 's', v: '' };
+    ws[addr].s = {
+      font: { name: 'Calibri', sz: 14, bold: true, color: { rgb: 'FFFFFF' } },
+      fill: { patternType: 'solid', fgColor: { rgb: '0F172A' } },
+      alignment: { horizontal: 'center', vertical: 'center', wrapText: true },
+      border: thinBorder('0F172A')
+    };
+  }
+
+  // Determine smart horizontal alignment per column
+  const colAligns = headers.map((h, i) => {
+    const label = String(h || '').toLowerCase();
+    if (i === 0 || i === 1) return 'center';
+    if (/date|month|year|sl|clock|id|length|service|status|code|number|no\b/.test(label)) {
+      return 'center';
+    }
+    return 'left';
+  });
+
+  // Row 4: Bold Styled Header Row
+  for (let c = 0; c < colCount; c++) {
+    const addr = XLSX.utils.encode_cell({ r: headerRowIdx, c });
+    if (!ws[addr]) ws[addr] = { t: 's', v: headers[c] || '' };
+    ws[addr].s = {
+      font: { name: 'Calibri', sz: 10, bold: true, color: { rgb: 'FFFFFF' } },
+      fill: { patternType: 'solid', fgColor: { rgb: '065F46' } },
+      alignment: { horizontal: 'center', vertical: 'center', wrapText: true },
+      border: thinBorder('064E3B')
+    };
+  }
+
+  // Data Rows: Zebra striping, crisp grid borders, leading-zero-safe Clock text
+  for (let r = 0; r < rows.length; r++) {
+    const excelR = dataStartIdx + r;
+    const isEven = r % 2 === 1;
+    const isEmptySlot = String((rows[r] && rows[r][1]) || '').trim() === '';
+    const fillRgb = isEmptySlot ? 'F8FAFC' : isEven ? 'F1F5F9' : 'FFFFFF';
+    const textRgb = isEmptySlot ? '94A3B8' : '1E293B';
+
+    for (let c = 0; c < colCount; c++) {
+      const addr = XLSX.utils.encode_cell({ r: excelR, c });
+      if (!ws[addr]) ws[addr] = { t: 's', v: '' };
+
+      // Force Clock Number column (col index 1) to stay text so leading zeros are preserved
+      if (c === 1 && ws[addr].v !== '') {
+        ws[addr].t = 's';
+        ws[addr].z = '@';
+      }
+
+      ws[addr].s = {
+        font: {
+          name: 'Calibri',
+          sz: 9.5,
+          bold: c === 0 && !isEmptySlot,
+          color: { rgb: textRgb }
+        },
+        fill: { patternType: 'solid', fgColor: { rgb: fillRgb } },
+        alignment: {
+          horizontal: colAligns[c] || 'left',
+          vertical: 'center',
+          wrapText: true
+        },
+        border: thinBorder('CBD5E1')
+      };
+    }
+  }
+
+  // Summary Footer Row
+  for (let c = 0; c < colCount; c++) {
+    const addr = XLSX.utils.encode_cell({ r: summaryRowIdx, c });
+    if (!ws[addr]) ws[addr] = { t: 's', v: '' };
+    ws[addr].s = {
+      font: { name: 'Calibri', sz: 10, bold: true, color: { rgb: '065F46' } },
+      fill: { patternType: 'solid', fgColor: { rgb: 'ECFDF5' } },
+      alignment: {
+        horizontal: c === colCount - 1 && colCount >= 2 ? 'right' : 'left',
+        vertical: 'center'
+      },
+      border: {
+        top: { style: 'medium', color: { rgb: '059669' } },
+        bottom: { style: 'medium', color: { rgb: '059669' } },
+        left: { style: 'thin', color: { rgb: 'A7F3D0' } },
+        right: { style: 'thin', color: { rgb: 'A7F3D0' } }
+      }
+    };
+  }
+
+  ws['!merges'] = merges;
+
+  // Row heights for clean spacing & printing
+  const rowHeights = [
+    { hpt: 30 }, // Single Top Header
+    { hpt: 26 }  // Table Header
+  ];
+  for (let r = 0; r < rows.length; r++) rowHeights.push({ hpt: 20 });
+  rowHeights.push({ hpt: 22 }); // Summary
+  ws['!rows'] = rowHeights;
+
+  // Auto-fit column widths with comfortable padding
   ws['!cols'] = headers.map((h, colIdx) => {
     let maxLen = String(h || '').length;
     rows.forEach((row) => {
       const len = String((row && row[colIdx]) || '').length;
       if (len > maxLen) maxLen = len;
     });
-    return { wch: Math.min(Math.max(maxLen + 3, 10), 38) };
+    const minW = colIdx === 0 ? 7 : 12;
+    return { wch: Math.min(Math.max(maxLen + 4, minW), 40) };
   });
+
+  // Auto-filter on header row + frozen top rows + print-ready landscape A4
+  const lastColLetter = XLSX.utils.encode_col(Math.max(0, colCount - 1));
+  ws['!autofilter'] = { ref: `A${headerRowIdx + 1}:${lastColLetter}${headerRowIdx + 1}` };
+  ws['!views'] = [{ state: 'frozen', ySplit: 2, topLeftCell: 'A3', activeCell: 'A3' }];
+  ws['!pageSetup'] = { orientation: 'landscape', paperSize: 9, fitToWidth: 1, fitToHeight: 0 };
+  ws['!margins'] = { left: 0.3, right: 0.3, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 };
 
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'List');
-  const wbOut = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+  const wbOut = XLSX.write(wb, { bookType: 'xlsx', type: 'array', cellStyles: true });
   const mime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
   const fileName = `G4S_PF_List_${safeFileSlug(month)}_${formatShortDate()}.xlsx`;
   const blob = new Blob([wbOut], { type: mime });
@@ -411,26 +532,15 @@ function handleExportPdf() {
   const totalWeight = rawWeights.reduce((acc, n) => acc + n, 0) || 1;
   const colWidths = rawWeights.map((w) => (w / totalWeight) * usableW);
 
-  const drawHeader = (isFirstPage) => {
+  const drawHeader = () => {
     doc.setFillColor(15, 23, 42);
-    doc.rect(marginX, 24, usableW, isFirstPage ? 44 : 28, 'F');
+    doc.rect(marginX, 24, usableW, 30, 'F');
     doc.setTextColor(255, 255, 255);
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(isFirstPage ? 13 : 10);
-    doc.text(`G4S Cumilla Branch — PF Inclusion List (${month})`, marginX + 12, isFirstPage ? 44 : 42);
+    doc.setFontSize(12);
+    doc.text('PF Inclusion List - Cumilla Branch', pageW / 2, 43, { align: 'center' });
 
-    if (isFirstPage) {
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(8.5);
-      doc.setTextColor(226, 232, 240);
-      doc.text(
-        `Submitted: ${data.submittedCount} / ${data.totalSlots}   |   Tab: List   |   Generated: ${new Date().toLocaleString('en-GB')}`,
-        marginX + 12,
-        60
-      );
-    }
-
-    let y = isFirstPage ? 78 : 60;
+    const y = 54;
     const headH = 22;
     doc.setFillColor(226, 232, 240);
     doc.rect(marginX, y, usableW, headH, 'F');
@@ -482,28 +592,6 @@ function handleExportPdf() {
       x += colWidths[i];
     });
     y += rowH;
-  });
-
-  // Signature strip if space allows, otherwise add page
-  if (y + 52 > pageH - 28) {
-    doc.addPage();
-    y = 72;
-  } else {
-    y += 30;
-  }
-
-  doc.setDrawColor(100, 116, 139);
-  doc.setLineWidth(0.6);
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8);
-  doc.setTextColor(71, 85, 105);
-  const sigLabels = ['Prepared By', 'Checked By', 'Branch Manager / HR'];
-  const sigSpan = usableW / 3;
-  sigLabels.forEach((lbl, i) => {
-    const sx = marginX + i * sigSpan + 24;
-    const ex = marginX + (i + 1) * sigSpan - 24;
-    doc.line(sx, y, ex, y);
-    doc.text(lbl, (sx + ex) / 2, y + 12, { align: 'center' });
   });
 
   // Page numbers
