@@ -25,6 +25,7 @@ const nrState = {
   modifySheetName: '',
   modifyOriginalName: '',
   modifyBusy: false,
+  activeRowIndex: -1,
   clearArmed: false,
   clearTimer: null,
   deleteArmed: false,
@@ -344,6 +345,87 @@ function deleteRow(index) {
   saveDraft();
   renderRows();
   renderPreviewHeader();
+}
+
+function closeRowModal() {
+  nrState.activeRowIndex = -1;
+  if (nrState.els.rowModal) nrState.els.rowModal.classList.add('hidden');
+  if (nrState.els.rowEditDetails) nrState.els.rowEditDetails.open = false;
+}
+
+function openRowModal(index) {
+  if (index < 0 || index >= nrState.rows.length) return;
+  nrState.activeRowIndex = index;
+  const row = nrState.rows[index];
+  const sl = index + 1;
+
+  if (nrState.els.rowSummary) {
+    nrState.els.rowSummary.innerHTML = '';
+    const line1 = document.createElement('div');
+    const strong = document.createElement('strong');
+    strong.textContent = `#${sl} · ${row.clock || '—'} — ${row.name || '—'}`;
+    line1.appendChild(strong);
+    const line2 = document.createElement('div');
+    line2.style.fontSize = '0.74rem';
+    line2.style.color = 'var(--text-muted)';
+    line2.textContent = [row.rank || '—', row.remarks || ''].filter(Boolean).join(' · ');
+    nrState.els.rowSummary.appendChild(line1);
+    nrState.els.rowSummary.appendChild(line2);
+  }
+
+  if (nrState.els.rowEditClock) nrState.els.rowEditClock.value = row.clock || '';
+  if (nrState.els.rowEditName) nrState.els.rowEditName.value = row.name || '';
+  if (nrState.els.rowEditRank) nrState.els.rowEditRank.value = row.rank || '';
+  if (nrState.els.rowEditRemarks) nrState.els.rowEditRemarks.value = row.remarks || '';
+  if (nrState.els.rowUpBtn) nrState.els.rowUpBtn.disabled = index === 0;
+  if (nrState.els.rowDownBtn) nrState.els.rowDownBtn.disabled = index >= nrState.rows.length - 1;
+  if (nrState.els.rowEditDetails) nrState.els.rowEditDetails.open = false;
+
+  if (nrState.els.rowModal) nrState.els.rowModal.classList.remove('hidden');
+}
+
+function handleRowDelete() {
+  const idx = nrState.activeRowIndex;
+  if (idx < 0 || idx >= nrState.rows.length) {
+    closeRowModal();
+    return;
+  }
+  const removed = nrState.rows[idx];
+  closeRowModal();
+  deleteRow(idx);
+  showBanner(
+    'info',
+    tr('nr.rowDeletedOk', 'Deleted row #{sl} ({clock}) from list.', {
+      sl: idx + 1,
+      clock: removed.clock || removed.name || '—'
+    })
+  );
+}
+
+function handleRowSaveEdit() {
+  const idx = nrState.activeRowIndex;
+  if (idx < 0 || idx >= nrState.rows.length) {
+    closeRowModal();
+    return;
+  }
+  nrState.rows[idx] = {
+    clock: String(nrState.els.rowEditClock ? nrState.els.rowEditClock.value : '').trim(),
+    name: String(nrState.els.rowEditName ? nrState.els.rowEditName.value : '').trim(),
+    rank: String(nrState.els.rowEditRank ? nrState.els.rowEditRank.value : '').trim(),
+    remarks: String(nrState.els.rowEditRemarks ? nrState.els.rowEditRemarks.value : '')
+  };
+  saveDraft();
+  renderRows();
+  closeRowModal();
+  showBanner('success', tr('nr.rowUpdatedOk', 'Updated row #{sl}.', { sl: idx + 1 }));
+}
+
+function handleRowMove(delta) {
+  const idx = nrState.activeRowIndex;
+  const target = idx + delta;
+  if (idx < 0 || target < 0 || target >= nrState.rows.length) return;
+  moveRow(idx, delta);
+  openRowModal(target);
 }
 
 function resetDeleteArm() {
@@ -707,72 +789,32 @@ function renderRows() {
 
   nrState.rows.forEach((row, idx) => {
     const trEl = document.createElement('tr');
+    trEl.tabIndex = 0;
+    trEl.setAttribute(
+      'aria-label',
+      `${idx + 1} ${row.clock || ''} ${row.name || ''}`.trim()
+    );
 
-    const tdSl = document.createElement('td');
-    tdSl.className = 'nr-col-sl';
-    tdSl.textContent = String(idx + 1);
-    trEl.appendChild(tdSl);
-
-    const makeInputCell = (cls, key, placeholder, mono) => {
+    const makeTextCell = (cls, text) => {
       const td = document.createElement('td');
       td.className = cls;
-      const inp = document.createElement('input');
-      inp.type = 'text';
-      inp.className = 'nr-cell-input' + (mono ? ' mono-input' : '');
-      inp.value = row[key] || '';
-      inp.placeholder = placeholder;
-      inp.addEventListener('input', () => {
-        nrState.rows[idx][key] = inp.value;
-        saveDraft();
-      });
-      td.appendChild(inp);
+      td.textContent = text;
       return td;
     };
 
-    trEl.appendChild(makeInputCell('nr-col-clock', 'clock', 'Clock', true));
-    trEl.appendChild(makeInputCell('nr-col-name', 'name', 'Name', false));
-    trEl.appendChild(makeInputCell('nr-col-rank', 'rank', 'Rank', false));
-    trEl.appendChild(makeInputCell('nr-col-remarks', 'remarks', tr('nr.remarksPh', 'Remarks'), false));
+    trEl.appendChild(makeTextCell('nr-col-sl', String(idx + 1)));
+    trEl.appendChild(makeTextCell('nr-col-clock', String(row.clock || '').trim()));
+    trEl.appendChild(makeTextCell('nr-col-name', String(row.name || '').trim()));
+    trEl.appendChild(makeTextCell('nr-col-rank', String(row.rank || '').trim()));
+    trEl.appendChild(makeTextCell('nr-col-remarks', String(row.remarks || '').trim()));
 
-    const tdAct = document.createElement('td');
-    tdAct.className = 'nr-col-act';
-    const actWrap = document.createElement('div');
-    actWrap.className = 'nr-row-actions';
-
-    const upBtn = document.createElement('button');
-    upBtn.type = 'button';
-    upBtn.className = 'nr-row-btn';
-    upBtn.disabled = idx === 0;
-    upBtn.title = tr('nr.moveUp', 'Move up');
-    upBtn.setAttribute('aria-label', tr('nr.moveUp', 'Move up'));
-    upBtn.innerHTML =
-      '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg>';
-    upBtn.addEventListener('click', () => moveRow(idx, -1));
-
-    const dnBtn = document.createElement('button');
-    dnBtn.type = 'button';
-    dnBtn.className = 'nr-row-btn';
-    dnBtn.disabled = idx === nrState.rows.length - 1;
-    dnBtn.title = tr('nr.moveDown', 'Move down');
-    dnBtn.setAttribute('aria-label', tr('nr.moveDown', 'Move down'));
-    dnBtn.innerHTML =
-      '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
-    dnBtn.addEventListener('click', () => moveRow(idx, 1));
-
-    const delBtn = document.createElement('button');
-    delBtn.type = 'button';
-    delBtn.className = 'nr-row-btn is-danger';
-    delBtn.title = tr('nr.remove', 'Remove');
-    delBtn.setAttribute('aria-label', tr('nr.remove', 'Remove'));
-    delBtn.innerHTML =
-      '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
-    delBtn.addEventListener('click', () => deleteRow(idx));
-
-    actWrap.appendChild(upBtn);
-    actWrap.appendChild(dnBtn);
-    actWrap.appendChild(delBtn);
-    tdAct.appendChild(actWrap);
-    trEl.appendChild(tdAct);
+    trEl.addEventListener('click', () => openRowModal(idx));
+    trEl.addEventListener('keydown', (evt) => {
+      if (evt.key === 'Enter' || evt.key === ' ') {
+        evt.preventDefault();
+        openRowModal(idx);
+      }
+    });
 
     tbody.appendChild(trEl);
   });
@@ -1393,7 +1435,20 @@ export function initNominalRollModule(deps = {}) {
     downloadBtn: $('nr-download-excel-btn'),
     shareBtn: $('nr-share-excel-btn'),
     clearBtn: $('nr-clear-btn'),
-    clearBtnLabel: $('nr-clear-btn-label')
+    clearBtnLabel: $('nr-clear-btn-label'),
+    rowModal: $('nr-row-modal'),
+    rowCloseBtn: $('nr-row-close-btn'),
+    rowCancelBtn: $('nr-row-cancel-btn'),
+    rowDeleteBtn: $('nr-row-delete-btn'),
+    rowSummary: $('nr-row-summary'),
+    rowEditDetails: $('nr-row-edit-details'),
+    rowEditClock: $('nr-row-edit-clock'),
+    rowEditName: $('nr-row-edit-name'),
+    rowEditRank: $('nr-row-edit-rank'),
+    rowEditRemarks: $('nr-row-edit-remarks'),
+    rowUpBtn: $('nr-row-up-btn'),
+    rowDownBtn: $('nr-row-down-btn'),
+    rowSaveBtn: $('nr-row-save-btn')
   };
 
   loadDraft();
@@ -1409,10 +1464,31 @@ export function initNominalRollModule(deps = {}) {
     nrState.els.allClientsBtn.addEventListener('click', () => {
       showBanner('', '');
       closeModifyModal();
+      closeRowModal();
       setStep('picker');
       void loadSavedClients(true);
     });
   }
+
+  if (nrState.els.rowCloseBtn) nrState.els.rowCloseBtn.addEventListener('click', closeRowModal);
+  if (nrState.els.rowCancelBtn) nrState.els.rowCancelBtn.addEventListener('click', closeRowModal);
+  if (nrState.els.rowModal) {
+    nrState.els.rowModal.addEventListener('click', (evt) => {
+      if (evt.target === nrState.els.rowModal) closeRowModal();
+    });
+  }
+  if (nrState.els.rowDeleteBtn) nrState.els.rowDeleteBtn.addEventListener('click', handleRowDelete);
+  if (nrState.els.rowSaveBtn) nrState.els.rowSaveBtn.addEventListener('click', handleRowSaveEdit);
+  if (nrState.els.rowEditRemarks) {
+    nrState.els.rowEditRemarks.addEventListener('keydown', (evt) => {
+      if (evt.key === 'Enter') {
+        evt.preventDefault();
+        handleRowSaveEdit();
+      }
+    });
+  }
+  if (nrState.els.rowUpBtn) nrState.els.rowUpBtn.addEventListener('click', () => handleRowMove(-1));
+  if (nrState.els.rowDownBtn) nrState.els.rowDownBtn.addEventListener('click', () => handleRowMove(1));
 
   if (nrState.els.modifyCloseBtn) {
     nrState.els.modifyCloseBtn.addEventListener('click', closeModifyModal);
@@ -1483,6 +1559,7 @@ export function initNominalRollModule(deps = {}) {
   window.addEventListener('g4s:open-nominal-roll', () => {
     showBanner('', '');
     closeModifyModal();
+    closeRowModal();
     ensureTodayDate();
     setStep('picker');
     void ensureMasterClocksLoaded();

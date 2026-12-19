@@ -6278,6 +6278,7 @@ Best regards,</textarea>
               <section class="ata-card nr-card" aria-label="Nominal Roll Sheet">
                 <div class="nr-card-head">
                   <h3 class="ata-card-title" data-i18n="nr.previewTitle">Nominal Roll Sheet</h3>
+                  <span class="nr-tap-hint" data-i18n="nr.tapRowHint">Tap a row for remarks or delete</span>
                 </div>
 
                 <div class="nr-sheet-preview-head" aria-label="Excel Header Preview">
@@ -6305,7 +6306,6 @@ Best regards,</textarea>
                         <th class="nr-col-name" data-i18n="nr.thName">Name</th>
                         <th class="nr-col-rank" data-i18n="nr.thRank">Rank</th>
                         <th class="nr-col-remarks" data-i18n="nr.thRemarks">Remarks</th>
-                        <th class="nr-col-act" aria-label="Actions"></th>
                       </tr>
                     </thead>
                     <tbody id="nr-table-body"></tbody>
@@ -6330,6 +6330,59 @@ Best regards,</textarea>
                   </button>
                 </div>
               </section>
+              </div>
+
+              <!-- Row Remarks / Delete / Edit Dialog -->
+              <div id="nr-row-modal" class="nr-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="nr-row-modal-title">
+                <div class="nr-modal-card">
+                  <div class="nr-card-head">
+                    <h3 id="nr-row-modal-title" class="ata-card-title" data-i18n="nr.rowModalTitle">Personnel Options</h3>
+                    <button type="button" id="nr-row-close-btn" class="nr-modal-close" aria-label="Close">
+                      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                    </button>
+                  </div>
+                  <div id="nr-row-summary" class="nr-row-summary"></div>
+                  <label class="nr-field nr-row-remarks-field" for="nr-row-edit-remarks">
+                    <span class="nr-field-lbl" data-i18n="nr.addRemarksLbl">Add Remarks</span>
+                    <input type="text" id="nr-row-edit-remarks" class="nr-input" data-i18n-placeholder="nr.addRemarksPh" placeholder="Optional note (e.g. Shift, Post, Leave)" />
+                  </label>
+                  <div class="nr-modal-actions">
+                    <button type="button" id="nr-row-save-btn" class="btn btn-primary btn-compact ata-touch-btn">
+                      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg>
+                      <span data-i18n="nr.rowSaveBtn">Save</span>
+                    </button>
+                    <button type="button" id="nr-row-delete-btn" class="btn btn-secondary btn-compact ata-touch-btn nr-row-del-confirm">
+                      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
+                      <span data-i18n="nr.rowDelBtn">Delete</span>
+                    </button>
+                    <button type="button" id="nr-row-cancel-btn" class="btn btn-secondary btn-compact ata-touch-btn">
+                      <span data-i18n="nr.cancelBtn">Cancel</span>
+                    </button>
+                  </div>
+                  <details id="nr-row-edit-details" class="nr-row-edit-details">
+                    <summary data-i18n="nr.rowEditSummary">Edit Details / Move</summary>
+                    <div class="nr-modal-fields nr-row-edit-fields">
+                      <div class="nr-grid">
+                        <label class="nr-field" for="nr-row-edit-clock">
+                          <span class="nr-field-lbl" data-i18n="nr.thClock">Clock</span>
+                          <input type="text" id="nr-row-edit-clock" class="nr-input mono-input" />
+                        </label>
+                        <label class="nr-field" for="nr-row-edit-rank">
+                          <span class="nr-field-lbl" data-i18n="nr.thRank">Rank</span>
+                          <input type="text" id="nr-row-edit-rank" class="nr-input" />
+                        </label>
+                      </div>
+                      <label class="nr-field" for="nr-row-edit-name">
+                        <span class="nr-field-lbl" data-i18n="nr.thName">Name</span>
+                        <input type="text" id="nr-row-edit-name" class="nr-input" />
+                      </label>
+                      <div class="nr-row-edit-btns">
+                        <button type="button" id="nr-row-up-btn" class="btn btn-secondary btn-compact ata-touch-btn" data-i18n="nr.moveUp">Move up</button>
+                        <button type="button" id="nr-row-down-btn" class="btn btn-secondary btn-compact ata-touch-btn" data-i18n="nr.moveDown">Move down</button>
+                      </div>
+                    </div>
+                  </details>
+                </div>
               </div>
             </div>
           </div>

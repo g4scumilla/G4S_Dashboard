@@ -22757,9 +22757,9 @@ html.dark .tools-icon-nominal-roll {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
-  padding: 10px 12px;
-  margin-bottom: 10px;
+  gap: 10px;
+  padding: 7px 10px;
+  margin-bottom: 8px;
   border-radius: 10px;
   border: 1.5px solid #cbd5e1;
   background: #ffffff;
@@ -22769,9 +22769,9 @@ html.dark .tools-icon-nominal-roll {
 .nr-sheet-meta {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  font-size: 0.78rem;
-  line-height: 1.35;
+  gap: 1px;
+  font-size: 0.72rem;
+  line-height: 1.28;
   min-width: 0;
 }
 
@@ -22780,11 +22780,17 @@ html.dark .tools-icon-nominal-roll {
 }
 
 .nr-sheet-logo {
-  height: 30px;
+  height: 26px;
   width: auto;
-  max-width: 82px;
+  max-width: 72px;
   object-fit: contain;
   flex-shrink: 0;
+}
+
+.nr-tap-hint {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--text-muted);
 }
 
 .nr-table-wrap {
@@ -22796,18 +22802,37 @@ html.dark .tools-icon-nominal-roll {
 
 .nr-table {
   width: 100%;
-  min-width: 560px;
+  min-width: 0;
   border-collapse: collapse;
-  font-size: 0.8rem;
+  font-size: 0.71rem;
+  line-height: 1.22;
 }
 
 .nr-table thead th {
   background: #0f172a;
   color: #ffffff;
-  padding: 8px 6px;
+  padding: 5px 5px;
+  font-size: 0.69rem;
   font-weight: 700;
   text-align: left !important;
+  white-space: nowrap;
   border-bottom: 1.5px solid #0f172a;
+}
+
+.nr-table tbody tr {
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+
+.nr-table tbody tr:nth-child(even) {
+  background: rgba(148, 163, 184, 0.06);
+}
+
+.nr-table tbody tr:hover,
+.nr-table tbody tr:active,
+.nr-table tbody tr:focus-visible {
+  background: var(--accent-emerald-soft);
+  outline: none;
 }
 
 .nr-table tbody td {
@@ -22815,6 +22840,7 @@ html.dark .tools-icon-nominal-roll {
   border-bottom: 1px solid var(--border-subtle);
   vertical-align: middle;
   text-align: left !important;
+  overflow-wrap: anywhere;
 }
 
 .nr-table tbody tr:last-child td {
@@ -22822,43 +22848,31 @@ html.dark .tools-icon-nominal-roll {
 }
 
 .nr-col-sl {
-  width: 38px;
+  width: 24px;
   text-align: left !important;
   font-weight: 700;
+  white-space: nowrap;
 }
 
 .nr-col-clock {
-  width: 88px;
+  width: 58px;
+  font-family: var(--font-mono);
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 .nr-col-name {
-  min-width: 145px;
+  min-width: 96px;
+  font-weight: 600;
 }
 
 .nr-col-rank {
-  width: 120px;
+  min-width: 72px;
 }
 
 .nr-col-remarks {
-  width: 130px;
-}
-
-.nr-col-act {
-  width: 86px;
-  text-align: center !important;
-}
-
-.nr-cell-input {
-  width: 100%;
-  min-height: 32px;
-  padding: 4px 6px;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--text-primary);
-  font-size: 0.78rem;
-  font-family: inherit;
-  text-align: left;
+  min-width: 52px;
+  color: var(--text-muted);
 }
 
 .nr-cell-input:focus {
@@ -23130,6 +23144,53 @@ html.dark .tools-icon-nominal-roll {
   color: var(--error-text);
   font-size: 0.76rem;
   font-weight: 600;
+}
+
+.nr-row-summary {
+  padding: 9px 11px;
+  margin-bottom: 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-subtle);
+  font-size: 0.8rem;
+  line-height: 1.35;
+  color: var(--text-primary);
+}
+
+.nr-row-remarks-field {
+  margin-bottom: 2px;
+}
+
+.nr-row-del-confirm {
+  border-color: var(--error-border);
+  background: var(--error-bg);
+  color: var(--error-text);
+}
+
+.nr-row-edit-details {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.nr-row-edit-details summary {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.nr-row-edit-fields {
+  margin-top: 10px;
+}
+
+.nr-row-edit-btns {
+  display: flex;
+  gap: 8px;
+}
+
+.nr-row-edit-btns .btn {
+  flex: 1;
 }
 
 html.dark .nr-client-badge {
