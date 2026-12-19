@@ -540,7 +540,12 @@ function openNewGuardModal() {
   setNewGuardBusy(false);
   if (nrState.els.ngClock) nrState.els.ngClock.value = '';
   if (nrState.els.ngName) nrState.els.ngName.value = '';
-  if (nrState.els.ngDesignation) nrState.els.ngDesignation.value = '';
+  if (nrState.els.ngDesignation) {
+    nrState.els.ngDesignation.value = '';
+    if (nrState.els.ngDesignation.tagName === 'SELECT') {
+      nrState.els.ngDesignation.selectedIndex = 0;
+    }
+  }
   if (nrState.els.newGuardModal) {
     nrState.els.newGuardModal.classList.remove('hidden');
     nrState.els.newGuardModal.scrollTop = 0;
@@ -561,7 +566,7 @@ async function handleNewGuardSave() {
   const designation = String(nrState.els.ngDesignation ? nrState.els.ngDesignation.value : '').trim();
 
   if (!clock || !name || !designation) {
-    setNewGuardError(tr('nr.ngRequiredErr', 'Enter Clock, Name, and Designation.'));
+    setNewGuardError(tr('nr.ngRequiredErr', 'Enter Clock, Name, and select Rank.'));
     if (!clock && nrState.els.ngClock) nrState.els.ngClock.focus();
     else if (!name && nrState.els.ngName) nrState.els.ngName.focus();
     else if (!designation && nrState.els.ngDesignation) nrState.els.ngDesignation.focus();
@@ -1505,25 +1510,30 @@ async function buildExcelWithExcelJs() {
   wb.creator = 'G4S Cumilla Portal';
   wb.created = new Date();
 
+  const usedRows = 5 + nrState.rows.length;
+  const extraRowIdx = usedRows + 1; // Strictly 1 extra row
+
   const ws = wb.addWorksheet('Nominal Roll', {
-    views: [{ state: 'frozen', ySplit: 5 }],
+    views: [{ state: 'frozen', ySplit: 5, activeCell: 'A6' }],
     pageSetup: {
       paperSize: 9,
       orientation: 'portrait',
       fitToPage: true,
       fitToWidth: 1,
       fitToHeight: 0,
+      printArea: `A1:E${usedRows}`,
       margins: { left: 0.35, right: 0.35, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 }
     }
   });
 
-  // Strictly 5 columns (A:E): Sl, Clock, Name, Rank, Remarks
+  // 5 data columns (A:E) + strictly 1 extra compact column (Col F)
   ws.columns = [
     { key: 'sl', width: 7 },
     { key: 'clock', width: 15 },
     { key: 'name', width: 32 },
     { key: 'rank', width: 22 },
-    { key: 'remarks', width: 24 }
+    { key: 'remarks', width: 24 },
+    { key: 'extra', width: 4 }
   ];
 
   const clientName = nrState.clientName.trim() || '—';
@@ -1645,6 +1655,8 @@ async function buildExcelWithExcelJs() {
     row.height = 20;
   });
 
+  // Keep strictly 1 extra compact blank row (no extra rows/cols beyond A1:F{usedRows+1})
+  ws.getRow(extraRowIdx).height = 20;
   ws.autoFilter = 'A5:E5';
 
   const buffer = await wb.xlsx.writeBuffer();
@@ -1679,7 +1691,12 @@ function buildExcelFallbackWithSheetJs() {
     ]);
   });
 
+  const usedRows = aoa.length;
+  const extraRowIdx = usedRows + 1; // Strictly 1 extra row
+  aoa.push(['', '', '', '', '', '']); // Strictly 1 extra row & 1 extra column (Col F)
+
   const ws = XLSX.utils.aoa_to_sheet(aoa);
+  ws['!ref'] = `A1:F${extraRowIdx}`;
   ws['!merges'] = [
     { s: { r: 0, c: 0 }, e: { r: 0, c: 3 } },
     { s: { r: 1, c: 0 }, e: { r: 1, c: 3 } },
@@ -1687,8 +1704,13 @@ function buildExcelFallbackWithSheetJs() {
     { s: { r: 0, c: 4 }, e: { r: 2, c: 4 } },
     { s: { r: 3, c: 0 }, e: { r: 3, c: 4 } }
   ];
-  ws['!cols'] = [{ wch: 7 }, { wch: 15 }, { wch: 32 }, { wch: 22 }, { wch: 24 }];
-  ws['!rows'] = [{ hpt: 20 }, { hpt: 22 }, { hpt: 20 }, { hpt: 24 }, { hpt: 24 }];
+  ws['!cols'] = [{ wch: 7 }, { wch: 15 }, { wch: 32 }, { wch: 22 }, { wch: 24 }, { wch: 4 }];
+  const rowMeta = [{ hpt: 20 }, { hpt: 22 }, { hpt: 20 }, { hpt: 24 }, { hpt: 24 }];
+  for (let i = 0; i < nrState.rows.length; i++) rowMeta.push({ hpt: 20 });
+  rowMeta.push({ hpt: 20 });
+  ws['!rows'] = rowMeta;
+  ws['!autofilter'] = { ref: 'A5:E5' };
+  ws['!views'] = [{ state: 'frozen', ySplit: 5, activeCell: 'A6' }];
 
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Nominal Roll');

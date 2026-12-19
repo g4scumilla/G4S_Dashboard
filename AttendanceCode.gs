@@ -4939,6 +4939,25 @@ function nrReadUserSavedGuards_(ss) {
   return list;
 }
 
+function nrTrimExactSheetToSize_(sheet, targetRows, targetCols) {
+  const wantRows = Math.max(2, Math.round(targetRows));
+  const wantCols = Math.max(2, Math.round(targetCols));
+
+  const maxRows = sheet.getMaxRows();
+  if (maxRows < wantRows) {
+    sheet.insertRowsAfter(maxRows, wantRows - maxRows);
+  } else if (maxRows > wantRows) {
+    sheet.deleteRows(wantRows + 1, maxRows - wantRows);
+  }
+
+  const maxCols = sheet.getMaxColumns();
+  if (maxCols < wantCols) {
+    sheet.insertColumnsAfter(maxCols, wantCols - maxCols);
+  } else if (maxCols > wantCols) {
+    sheet.deleteColumns(wantCols + 1, maxCols - wantCols);
+  }
+}
+
 function nrWriteUserSavedGuards_(ss, list) {
   let sh = ss.getSheetByName(NR_USER_GUARDS_TAB_);
   const items = Array.isArray(list) ? list : [];
@@ -4948,6 +4967,10 @@ function nrWriteUserSavedGuards_(ss, list) {
   }
 
   sh.clear();
+  const targetRows = 1 + items.length + 1; // Header + items + strictly 1 extra row
+  const targetCols = 4 + 1;                // 4 data cols + strictly 1 extra column (Col E)
+  nrTrimExactSheetToSize_(sh, targetRows, targetCols);
+
   const headerRange = sh.getRange(1, 1, 1, 4);
   headerRange
     .setValues([['Clock', 'Name', 'Designation', 'Saved At']])
@@ -4984,10 +5007,12 @@ function nrWriteUserSavedGuards_(ss, list) {
     }
   }
 
+  sh.setRowHeight(targetRows, 20);
   sh.setColumnWidth(1, 115);
   sh.setColumnWidth(2, 230);
   sh.setColumnWidth(3, 180);
   sh.setColumnWidth(4, 165);
+  sh.setColumnWidth(5, 28); // Strictly 1 extra compact blank column
   return sh;
 }
 
@@ -5017,7 +5042,7 @@ function nrRemoveUserSavedGuardsMatchingMaster_(ss) {
 function handleNrUserGuardsList_() {
   const ss = getPfSpreadsheet_();
   const sh = ss.getSheetByName(NR_USER_GUARDS_TAB_);
-  if (!sh || sh.getLastRow() < 2) {
+  if (!sh) {
     return { ok: true, guards: [], removedCount: 0 };
   }
 
@@ -5034,7 +5059,9 @@ function handleNrUserGuardsList_() {
     }
   }
 
-  if (removed > 0) {
+  const wantRows = 1 + kept.length + 1;
+  const needsTrim = sh.getMaxRows() !== wantRows || sh.getMaxColumns() !== 5;
+  if (removed > 0 || needsTrim) {
     const lock = LockService.getScriptLock();
     lock.waitLock(10000);
     try {

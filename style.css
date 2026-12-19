@@ -22648,6 +22648,10 @@ html.dark .tools-icon-nominal-roll {
   box-shadow: 0 0 0 3px var(--accent-emerald-soft);
 }
 
+.nr-select {
+  cursor: pointer;
+}
+
 .nr-picker-row {
   display: flex;
   gap: 8px;

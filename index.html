@@ -7331,16 +7331,14 @@ Best regards,</textarea>
             <input type="text" id="nr-ng-name" class="nr-input" data-i18n-placeholder="nr.ngNamePh" placeholder="Enter guard full name" />
           </label>
           <label class="nr-field" for="nr-ng-designation">
-            <span class="nr-field-lbl" data-i18n="nr.ngDesigLbl">Designation</span>
-            <input type="text" id="nr-ng-designation" class="nr-input" list="nr-designation-list" data-i18n-placeholder="nr.ngDesigPh" placeholder="e.g. Security Guard, Lady Security Guard, Supervisor" />
-            <datalist id="nr-designation-list">
-              <option value="DAO"></option>
-              <option value="AAO"></option>
-              <option value="Inspector"></option>
-              <option value="Supervisor"></option>
-              <option value="Lady Security Guard"></option>
-              <option value="Security Guard"></option>
-            </datalist>
+            <span class="nr-field-lbl" data-i18n="nr.ngDesigLbl">Rank</span>
+            <select id="nr-ng-designation" class="nr-input nr-select">
+              <option value="" selected data-i18n="nr.ngRankSelect">Select Dropdown</option>
+              <option value="Security Guard">Security Guard</option>
+              <option value="Lady Security Guard">Lady Security Guard</option>
+              <option value="Supervisor">Supervisor</option>
+              <option value="Inspector">Inspector</option>
+            </select>
           </label>
         </div>
         <div class="nr-modal-actions">
