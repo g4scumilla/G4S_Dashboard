@@ -5896,7 +5896,12 @@ export function initAttendanceAdminModule(portalRef) {
         );
       }
 
-      const scopeLbl = q.sourceMode === 'shared_all_devices' ? 'All-device synced' : 'This browser';
+      const scopeLbl =
+        q.sourceMode === 'shared_all_devices'
+          ? 'All-device synced'
+          : q.syncError === 'permission-denied'
+            ? 'This browser only (publish Firestore rules)'
+            : 'This browser only';
       ataEls.fbQuotaStatus.textContent =
         `${scopeLbl} (this browser: ${q.browserReadUnitsToday.toLocaleString()}R / ${q.browserWriteUnitsToday.toLocaleString()}W) • Storage: ${formatGiBBytes(st.docBytes)} docs + ${formatGiBBytes(st.indexBytes)} indexes • Egress today: ${formatGiBBytes(q.egressBytesToday)}`;
     } catch (_) {

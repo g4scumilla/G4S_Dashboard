@@ -118,16 +118,23 @@ function utf8ByteLength(str: string): number {
 
 export function getPacificDateKey(nowMs = Date.now()): string {
   try {
-    return new Intl.DateTimeFormat('en-CA', {
+    const parts = new Intl.DateTimeFormat('en-US', {
       timeZone: 'America/Los_Angeles',
       year: 'numeric',
       month: '2-digit',
       day: '2-digit'
-    }).format(new Date(nowMs));
+    }).formatToParts(new Date(nowMs));
+    const year = parts.find((p) => p.type === 'year')?.value || '';
+    const month = parts.find((p) => p.type === 'month')?.value || '';
+    const day = parts.find((p) => p.type === 'day')?.value || '';
+    const key = `${year}-${month}-${day}`;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(key)) {
+      return key;
+    }
   } catch (_) {
-    // UTC-8 fallback if Intl timeZone is unavailable
-    return new Date(nowMs - 8 * 3600 * 1000).toISOString().slice(0, 10);
+    // Fall through to UTC-8 fallback if Intl timeZone is unavailable
   }
+  return new Date(nowMs - 8 * 3600 * 1000).toISOString().slice(0, 10);
 }
 
 function measureDocNameBytes(path: string): number {
@@ -266,6 +273,7 @@ function loadQuotaState(): QuotaDeltaState {
 let quotaState: QuotaDeltaState = loadQuotaState();
 let quotaFlushTimer: ReturnType<typeof setTimeout> | null = null;
 let quotaFlushInFlight: Promise<boolean> | null = null;
+let lastQuotaSyncError: string | null = null;
 let quotaLifecycleWired = false;
 
 function saveQuotaState() {
@@ -333,16 +341,30 @@ function recordQuotaUsage(delta: Partial<ReturnType<typeof emptyQuotaCounters>>)
   }
 }
 
-export async function flushFirestoreQuotaMetrics(): Promise<boolean> {
-  if (quotaFlushInFlight) return quotaFlushInFlight;
-  ensureQuotaDayCurrent();
+function hasPendingQuotaDeltas(): boolean {
   const p = quotaState.pending;
-  const totalPendingOps = p.readOps + p.writeOps + p.deleteOps;
-  if (totalPendingOps === 0 && p.readUnits + p.writeUnits + p.deleteUnits === 0) {
+  return p.readOps + p.writeOps + p.deleteOps > 0 || p.readUnits + p.writeUnits + p.deleteUnits > 0;
+}
+
+export async function flushFirestoreQuotaMetrics(options: { drainAll?: boolean } = {}): Promise<boolean> {
+  if (quotaFlushTimer) {
+    clearTimeout(quotaFlushTimer);
+    quotaFlushTimer = null;
+  }
+
+  if (quotaFlushInFlight) {
+    const firstOk = await quotaFlushInFlight;
+    if (!options.drainAll || !firstOk) return firstOk;
+    ensureQuotaDayCurrent();
+    if (!hasPendingQuotaDeltas()) return firstOk;
+  }
+
+  ensureQuotaDayCurrent();
+  if (!hasPendingQuotaDeltas()) {
     return true;
   }
 
-  const snapshot = { ...p };
+  const snapshot = { ...quotaState.pending };
   const dateKey = quotaState.dateKey;
   quotaState.pending = emptyQuotaCounters();
   saveQuotaState();
@@ -366,6 +388,7 @@ export async function flushFirestoreQuotaMetrics(): Promise<boolean> {
       });
       quotaState.localTotal.writeUnits += 1;
       quotaState.localTotal.writeOps += 1;
+      lastQuotaSyncError = null;
       saveQuotaState();
       return true;
     } catch (err) {
@@ -386,6 +409,7 @@ export async function flushFirestoreQuotaMetrics(): Promise<boolean> {
           });
           quotaState.localTotal.writeUnits += 1;
           quotaState.localTotal.writeOps += 1;
+          lastQuotaSyncError = null;
           saveQuotaState();
           return true;
         } catch (createErr) {
@@ -401,11 +425,17 @@ export async function flushFirestoreQuotaMetrics(): Promise<boolean> {
               egressBytes: increment(snapshot.egressBytes),
               updatedAtMs: Date.now()
             });
+            quotaState.localTotal.writeUnits += 1;
+            quotaState.localTotal.writeOps += 1;
+            lastQuotaSyncError = null;
+            saveQuotaState();
             return true;
-          } catch (_) {
-            void createErr;
+          } catch (retryErr) {
+            lastQuotaSyncError = String((retryErr as { code?: string })?.code || (createErr as { code?: string })?.code || 'sync-failed');
           }
         }
+      } else {
+        lastQuotaSyncError = code || 'sync-failed';
       }
       // Restore pending deltas on transient network/permission error
       const keys = ['readUnits', 'writeUnits', 'deleteUnits', 'readOps', 'writeOps', 'deleteOps', 'egressBytes'] as const;
@@ -420,7 +450,14 @@ export async function flushFirestoreQuotaMetrics(): Promise<boolean> {
   };
 
   quotaFlushInFlight = run();
-  return quotaFlushInFlight;
+  const ok = await quotaFlushInFlight;
+  if (ok && options.drainAll) {
+    ensureQuotaDayCurrent();
+    if (hasPendingQuotaDeltas()) {
+      return flushFirestoreQuotaMetrics({ drainAll: false });
+    }
+  }
+  return ok;
 }
 
 async function trackedGetDoc<T = DocumentData>(ref: DocumentReference<T>): Promise<DocumentSnapshot<T>> {
@@ -1992,6 +2029,7 @@ export interface FirestoreQuotaSummary {
   egressPctMonth: number;
   storage: FirestoreStorageBreakdown;
   consoleUsageUrl: string;
+  syncError?: string | null;
 }
 
 const STORAGE_CACHE_KEY = 'g4s_fs_storage_cache_v1';
@@ -2159,56 +2197,14 @@ export async function measureFirestoreStorageSummary(forceRefresh = false): Prom
 
 export async function getFirestoreQuotaSummary(options: { forceRefresh?: boolean } = {}): Promise<FirestoreQuotaSummary> {
   ensureQuotaDayCurrent();
-  await flushFirestoreQuotaMetrics();
 
   const dateKeyPT = quotaState.dateKey;
-  let sourceMode: 'shared_all_devices' | 'browser_local_fallback' = 'browser_local_fallback';
-  let sharedReadUnits = 0;
-  let sharedWriteUnits = 0;
-  let sharedDeleteUnits = 0;
-  let sharedEgressBytes = 0;
+  const egressMonthKeyPT = dateKeyPT.slice(0, 7);
 
-  try {
-    const snap = await trackedGetDoc(doc(db, 'quota_metrics', dateKeyPT));
-    if (snap.exists()) {
-      const data = snap.data();
-      sharedReadUnits = Math.max(0, Number(data?.readUnits) || 0);
-      sharedWriteUnits = Math.max(0, Number(data?.writeUnits) || 0);
-      sharedDeleteUnits = Math.max(0, Number(data?.deleteUnits) || 0);
-      sharedEgressBytes = Math.max(0, Number(data?.egressBytes) || 0);
-      sourceMode = 'shared_all_devices';
-    }
-  } catch (_) {
-    sourceMode = 'browser_local_fallback';
-  }
-
+  // Measure storage and monthly prior-days egress BEFORE flushing and reading today's shared doc
+  // so cache-miss reads on this device are flushed to Firestore before fetching the all-device total.
   const storage = await measureFirestoreStorageSummary(Boolean(options.forceRefresh));
 
-  const readUnitsToday =
-    sourceMode === 'shared_all_devices'
-      ? Math.max(quotaState.localTotal.readUnits, sharedReadUnits + quotaState.pending.readUnits)
-      : quotaState.localTotal.readUnits;
-  const writeUnitsToday =
-    sourceMode === 'shared_all_devices'
-      ? Math.max(quotaState.localTotal.writeUnits, sharedWriteUnits + quotaState.pending.writeUnits)
-      : quotaState.localTotal.writeUnits;
-  const deleteUnitsToday =
-    sourceMode === 'shared_all_devices'
-      ? Math.max(quotaState.localTotal.deleteUnits, sharedDeleteUnits + quotaState.pending.deleteUnits)
-      : quotaState.localTotal.deleteUnits;
-  const writeTotalToday = writeUnitsToday + deleteUnitsToday;
-
-  const readFreeDay = Math.max(0, FIRESTORE_FREE_READ_UNITS_DAY - readUnitsToday);
-  const writeFreeDay = Math.max(0, FIRESTORE_FREE_WRITE_UNITS_DAY - writeTotalToday);
-  const readPct = Math.min(100, Math.round((readUnitsToday / FIRESTORE_FREE_READ_UNITS_DAY) * 1000) / 10);
-  const writePct = Math.min(100, Math.round((writeTotalToday / FIRESTORE_FREE_WRITE_UNITS_DAY) * 1000) / 10);
-
-  const egressBytesToday =
-    sourceMode === 'shared_all_devices'
-      ? Math.max(quotaState.localTotal.egressBytes, sharedEgressBytes + quotaState.pending.egressBytes)
-      : quotaState.localTotal.egressBytes;
-
-  const egressMonthKeyPT = dateKeyPT.slice(0, 7);
   let priorDaysEgressBytes = 0;
   try {
     const cacheKey = 'g4s_fs_egress_month_v1';
@@ -2261,6 +2257,54 @@ export async function getFirestoreQuotaSummary(options: { forceRefresh?: boolean
     priorDaysEgressBytes = 0;
   }
 
+  await flushFirestoreQuotaMetrics({ drainAll: true });
+
+  let sourceMode: 'shared_all_devices' | 'browser_local_fallback' = 'browser_local_fallback';
+  let sharedReadUnits = 0;
+  let sharedWriteUnits = 0;
+  let sharedDeleteUnits = 0;
+  let sharedEgressBytes = 0;
+  let readErr: string | null = null;
+
+  try {
+    const snap = await trackedGetDoc(doc(db, 'quota_metrics', dateKeyPT));
+    if (snap.exists()) {
+      const data = snap.data();
+      sharedReadUnits = Math.max(0, Number(data?.readUnits) || 0);
+      sharedWriteUnits = Math.max(0, Number(data?.writeUnits) || 0);
+      sharedDeleteUnits = Math.max(0, Number(data?.deleteUnits) || 0);
+      sharedEgressBytes = Math.max(0, Number(data?.egressBytes) || 0);
+      sourceMode = 'shared_all_devices';
+    }
+  } catch (err) {
+    readErr = String((err as { code?: string })?.code || 'read-failed');
+    sourceMode = 'browser_local_fallback';
+  }
+
+  const readUnitsToday =
+    sourceMode === 'shared_all_devices'
+      ? Math.max(quotaState.localTotal.readUnits, sharedReadUnits + quotaState.pending.readUnits)
+      : quotaState.localTotal.readUnits;
+  const writeUnitsToday =
+    sourceMode === 'shared_all_devices'
+      ? Math.max(quotaState.localTotal.writeUnits, sharedWriteUnits + quotaState.pending.writeUnits)
+      : quotaState.localTotal.writeUnits;
+  const deleteUnitsToday =
+    sourceMode === 'shared_all_devices'
+      ? Math.max(quotaState.localTotal.deleteUnits, sharedDeleteUnits + quotaState.pending.deleteUnits)
+      : quotaState.localTotal.deleteUnits;
+  const writeTotalToday = writeUnitsToday + deleteUnitsToday;
+
+  const readFreeDay = Math.max(0, FIRESTORE_FREE_READ_UNITS_DAY - readUnitsToday);
+  const writeFreeDay = Math.max(0, FIRESTORE_FREE_WRITE_UNITS_DAY - writeTotalToday);
+  const readPct = Math.min(100, Math.round((readUnitsToday / FIRESTORE_FREE_READ_UNITS_DAY) * 1000) / 10);
+  const writePct = Math.min(100, Math.round((writeTotalToday / FIRESTORE_FREE_WRITE_UNITS_DAY) * 1000) / 10);
+
+  const egressBytesToday =
+    sourceMode === 'shared_all_devices'
+      ? Math.max(quotaState.localTotal.egressBytes, sharedEgressBytes + quotaState.pending.egressBytes)
+      : quotaState.localTotal.egressBytes;
+
   const egressBytesMonth = priorDaysEgressBytes + egressBytesToday;
   const egressLimitMonth = FIRESTORE_FREE_EGRESS_BYTES_MONTH;
   const egressFreeMonth = Math.max(0, egressLimitMonth - egressBytesMonth);
@@ -2289,6 +2333,7 @@ export async function getFirestoreQuotaSummary(options: { forceRefresh?: boolean
     egressFreeMonth,
     egressPctMonth,
     storage,
-    consoleUsageUrl: FIRESTORE_CONSOLE_USAGE_URL
+    consoleUsageUrl: FIRESTORE_CONSOLE_USAGE_URL,
+    syncError: sourceMode === 'browser_local_fallback' ? (readErr || lastQuotaSyncError) : null
   };
 }
