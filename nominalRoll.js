@@ -1,9 +1,11 @@
 /**
  * Nominal Roll Excel Builder Module (nominalRoll.js)
- * Lets any user create, permanently save to Google Sheet by Client Name,
- * reload/edit/delete saved client rolls, preview, download, and share a
- * left-aligned Excel (.xlsx) Nominal Roll with Client Name, Client Address,
- * Update Date, top-right G4S logo, and Sl / Clock / Name / Rank / Remarks.
+ * Opens first on "Client’s List For Nominal Roll" (saved in Google Sheet).
+ * Tap any client name to load & update its Nominal Roll, or tap the Modify
+ * icon to edit Client Name / Client Address or delete the client.
+ * Update Date is always today's date. Exports a left-aligned Excel (.xlsx)
+ * file with strictly 5 columns (Sl, Clock, Name, Rank, Remarks) and no Total
+ * Personnel row.
  */
 
 const NR_DRAFT_KEY = 'g4s_nominal_roll_draft_v1';
@@ -12,6 +14,7 @@ const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.s
 const NR_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 const nrState = {
+  step: 'picker', // 'picker' | 'editor'
   clientName: '',
   clientAddress: '',
   updateDate: '',
@@ -19,6 +22,9 @@ const nrState = {
   savedClients: [],
   selectedSheetName: '',
   loadingSaved: false,
+  modifySheetName: '',
+  modifyOriginalName: '',
+  modifyBusy: false,
   clearArmed: false,
   clearTimer: null,
   deleteArmed: false,
@@ -75,24 +81,12 @@ function formatDisplayDate(isoOrRaw) {
   return `${match[3]}-${mon}-${match[1]}`;
 }
 
-function parseDateToIso(raw) {
-  const s = String(raw || '').trim();
-  if (!s) return todayIsoDate();
-  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
-  const dmy = s.match(/^(\d{1,2})[-/\s]([A-Za-z]{3,})[-/\s](\d{4})$/);
-  if (dmy) {
-    const day = String(dmy[1]).padStart(2, '0');
-    const monShort = dmy[2].slice(0, 3).toLowerCase();
-    const mIdx = NR_MONTHS.findIndex((m) => m.toLowerCase() === monShort);
-    if (mIdx >= 0) {
-      return `${dmy[3]}-${String(mIdx + 1).padStart(2, '0')}-${day}`;
-    }
+function ensureTodayDate() {
+  nrState.updateDate = todayIsoDate();
+  if (nrState.els.updateDate) {
+    nrState.els.updateDate.value = nrState.updateDate;
   }
-  const numDmy = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
-  if (numDmy) {
-    return `${numDmy[3]}-${String(numDmy[2]).padStart(2, '0')}-${String(numDmy[1]).padStart(2, '0')}`;
-  }
-  return todayIsoDate();
+  return nrState.updateDate;
 }
 
 function safeFileSlug(text) {
@@ -128,7 +122,7 @@ function saveDraft() {
       JSON.stringify({
         clientName: nrState.clientName,
         clientAddress: nrState.clientAddress,
-        updateDate: nrState.updateDate,
+        updateDate: ensureTodayDate(),
         rows: nrState.rows
       })
     );
@@ -141,14 +135,14 @@ function loadDraft() {
   try {
     const raw = localStorage.getItem(NR_DRAFT_KEY);
     if (!raw) {
-      nrState.updateDate = todayIsoDate();
+      ensureTodayDate();
       return;
     }
     const parsed = JSON.parse(raw);
     if (parsed && typeof parsed === 'object') {
       nrState.clientName = String(parsed.clientName || '');
       nrState.clientAddress = String(parsed.clientAddress || '');
-      nrState.updateDate = parseDateToIso(parsed.updateDate || todayIsoDate());
+      ensureTodayDate();
       nrState.rows = Array.isArray(parsed.rows)
         ? parsed.rows.map((r) => ({
             clock: String(r?.clock || '').trim(),
@@ -159,8 +153,49 @@ function loadDraft() {
         : [];
     }
   } catch (_) {
-    nrState.updateDate = todayIsoDate();
+    ensureTodayDate();
   }
+}
+
+function setStep(step) {
+  nrState.step = step === 'editor' ? 'editor' : 'picker';
+  if (nrState.els.pickerStep) {
+    nrState.els.pickerStep.classList.toggle('hidden', nrState.step !== 'picker');
+  }
+  if (nrState.els.editorStep) {
+    nrState.els.editorStep.classList.toggle('hidden', nrState.step !== 'editor');
+  }
+  updateEditingLabel();
+}
+
+function updateEditingLabel() {
+  const el = nrState.els.editingLabel;
+  if (!el) return;
+  const name = nrState.clientName.trim();
+  el.textContent = name
+    ? tr('nr.editingPrefix', 'Editing: {client}', { client: name })
+    : tr('nr.newClientMode', 'New Nominal Roll');
+}
+
+function syncHeaderInputs() {
+  if (nrState.els.clientName) nrState.els.clientName.value = nrState.clientName;
+  if (nrState.els.clientAddress) nrState.els.clientAddress.value = nrState.clientAddress;
+  ensureTodayDate();
+}
+
+function startNewClient() {
+  nrState.selectedSheetName = '';
+  nrState.clientName = '';
+  nrState.clientAddress = '';
+  ensureTodayDate();
+  nrState.rows = [];
+  syncHeaderInputs();
+  saveDraft();
+  renderRows();
+  renderPreviewHeader();
+  showBanner('', '');
+  setStep('editor');
+  if (nrState.els.clientName) nrState.els.clientName.focus();
 }
 
 function getMasterEntries() {
@@ -311,48 +346,333 @@ function deleteRow(index) {
   renderPreviewHeader();
 }
 
-function syncSavedControls() {
-  const select = nrState.els.savedSelect;
-  const loadBtn = nrState.els.loadSavedBtn;
-  const delBtn = nrState.els.deleteSavedBtn;
-  const refreshBtn = nrState.els.refreshSavedBtn;
+function resetDeleteArm() {
+  nrState.deleteArmed = false;
+  if (nrState.deleteTimer) clearTimeout(nrState.deleteTimer);
+  if (nrState.els.modifyDeleteBtn) nrState.els.modifyDeleteBtn.classList.remove('is-armed');
+  if (nrState.els.modifyDeleteLabel) {
+    nrState.els.modifyDeleteLabel.textContent = tr('nr.deleteSaved', 'Delete');
+  }
+}
 
-  if (select) {
-    const current = nrState.selectedSheetName || select.value || '';
-    select.innerHTML = '';
+function setModifyError(msg) {
+  const el = nrState.els.modifyError;
+  if (!el) return;
+  const clean = String(msg || '').trim();
+  if (!clean) {
+    el.classList.add('hidden');
+    el.textContent = '';
+  } else {
+    el.classList.remove('hidden');
+    el.textContent = clean;
+  }
+}
 
-    const placeholder = document.createElement('option');
-    placeholder.value = '';
-    placeholder.textContent = nrState.loadingSaved
-      ? tr('nr.savedLoading', 'Loading saved clients...')
-      : nrState.savedClients.length === 0
-        ? tr('nr.savedNone', 'No saved clients yet')
-        : tr('nr.savedSelectPh', 'Select a saved client...');
-    select.appendChild(placeholder);
+function setModifyBusy(busy) {
+  nrState.modifyBusy = Boolean(busy);
+  if (nrState.els.modifySaveBtn) nrState.els.modifySaveBtn.disabled = nrState.modifyBusy;
+  if (nrState.els.modifyDeleteBtn) nrState.els.modifyDeleteBtn.disabled = nrState.modifyBusy;
+  if (nrState.els.modifyCloseBtn) nrState.els.modifyCloseBtn.disabled = nrState.modifyBusy;
+  if (nrState.els.modifyName) nrState.els.modifyName.disabled = nrState.modifyBusy;
+  if (nrState.els.modifyAddress) nrState.els.modifyAddress.disabled = nrState.modifyBusy;
+}
 
-    nrState.savedClients.forEach((item) => {
-      const opt = document.createElement('option');
-      opt.value = item.sheetName;
-      opt.textContent = item.updateDate ? `${item.clientName} (${item.updateDate})` : item.clientName;
-      select.appendChild(opt);
+function closeModifyModal() {
+  resetDeleteArm();
+  setModifyError('');
+  nrState.modifySheetName = '';
+  nrState.modifyOriginalName = '';
+  if (nrState.els.modifyModal) {
+    nrState.els.modifyModal.classList.add('hidden');
+  }
+}
+
+async function openModifyModal(item) {
+  if (!item || !item.sheetName) return;
+  resetDeleteArm();
+  setModifyError('');
+  nrState.modifySheetName = item.sheetName;
+  nrState.modifyOriginalName = item.clientName || item.sheetName.replace(/^NR\s*-\s*/i, '').trim();
+
+  if (nrState.els.modifyName) nrState.els.modifyName.value = nrState.modifyOriginalName;
+  if (nrState.els.modifyAddress) nrState.els.modifyAddress.value = '';
+  if (nrState.els.modifyModal) nrState.els.modifyModal.classList.remove('hidden');
+
+  const backend = getBackendConfig();
+  if (!backend) return;
+
+  setModifyBusy(true);
+  try {
+    const res = await backend.callApi(backend.url, {
+      action: 'nominalrollget',
+      sheetName: item.sheetName
     });
+    if (res && res.ok && res.record && nrState.modifySheetName === item.sheetName) {
+      if (nrState.els.modifyName) {
+        nrState.els.modifyName.value = String(res.record.clientName || nrState.modifyOriginalName);
+      }
+      if (nrState.els.modifyAddress) {
+        nrState.els.modifyAddress.value = String(res.record.clientAddress || '');
+      }
+    }
+  } catch (_) {
+    // Keep pre-filled name if offline
+  } finally {
+    setModifyBusy(false);
+    if (nrState.els.modifyName) nrState.els.modifyName.focus();
+  }
+}
 
-    const stillExists = nrState.savedClients.some((c) => c.sheetName === current);
-    nrState.selectedSheetName = stillExists ? current : '';
-    select.value = nrState.selectedSheetName;
-    select.disabled = nrState.busy || nrState.loadingSaved || nrState.savedClients.length === 0;
+async function handleModifySave() {
+  const oldSheetName = nrState.modifySheetName;
+  if (!oldSheetName) return;
+
+  const newName = String(nrState.els.modifyName ? nrState.els.modifyName.value : '').trim();
+  const newAddress = String(nrState.els.modifyAddress ? nrState.els.modifyAddress.value : '').trim();
+
+  if (!newName) {
+    setModifyError(tr('nr.clientRequired', 'Enter a Client Name before saving.'));
+    if (nrState.els.modifyName) nrState.els.modifyName.focus();
+    return;
   }
 
-  const hasSelected = Boolean(nrState.selectedSheetName);
-  if (loadBtn) loadBtn.disabled = nrState.busy || nrState.loadingSaved || !hasSelected;
-  if (delBtn) delBtn.disabled = nrState.busy || nrState.loadingSaved || !hasSelected;
+  const backend = getBackendConfig();
+  if (!backend) {
+    setModifyError(tr('nr.sheetNoUrl', 'Connect your Google Apps Script URL first.'));
+    return;
+  }
+
+  setModifyError('');
+  setModifyBusy(true);
+  const todayIso = ensureTodayDate();
+
+  try {
+    // Fast rename/update action (updates A1:A3 and renames tab cleanly)
+    let res = await backend.callApi(backend.url, {
+      action: 'nominalrollmeta',
+      sheetName: oldSheetName,
+      clientName: newName,
+      clientAddress: newAddress
+    });
+
+    // Seamless fallback if Apps Script hasn't been redeployed with nominalrollmeta yet
+    if (res && !res.ok && res.code === 'UNKNOWN_ACTION') {
+      const got = await backend.callApi(backend.url, {
+        action: 'nominalrollget',
+        sheetName: oldSheetName
+      });
+      if (!got || !got.ok || !got.record) {
+        setModifyError((got && got.message) || tr('nr.modifyErr', 'Could not update client details.'));
+        return;
+      }
+      const saved = await backend.callApi(backend.url, {
+        action: 'nominalrollsave',
+        clientName: newName,
+        clientAddress: newAddress,
+        updateDate: todayIso,
+        rows: got.record.rows || []
+      });
+      if (!saved || !saved.ok) {
+        setModifyError((saved && saved.message) || tr('nr.modifyErr', 'Could not update client details.'));
+        return;
+      }
+      if (saved.sheetName && saved.sheetName !== oldSheetName) {
+        await backend.callApi(backend.url, {
+          action: 'nominalrolldelete',
+          sheetName: oldSheetName
+        });
+      }
+      res = saved;
+    }
+
+    if (!res || !res.ok) {
+      setModifyError((res && res.message) || tr('nr.modifyErr', 'Could not update client details.'));
+      return;
+    }
+
+    if (nrState.selectedSheetName === oldSheetName) {
+      nrState.selectedSheetName = res.sheetName || oldSheetName;
+      nrState.clientName = newName;
+      nrState.clientAddress = newAddress;
+      syncHeaderInputs();
+      saveDraft();
+    }
+
+    closeModifyModal();
+    await loadSavedClients(true);
+    showBanner('success', res.message || tr('nr.modifySavedOk', 'Updated client: {client}', { client: newName }));
+    if (typeof nrState.deps.recordMasterlog === 'function') {
+      nrState.deps.recordMasterlog({
+        category: 'nominal_roll',
+        module: 'Nominal Roll',
+        action: 'Modify Nominal Roll Client',
+        status: 'success',
+        target: newName,
+        details: `Updated client details for ${newName} (from ${oldSheetName}).`
+      });
+    }
+  } catch (err) {
+    setModifyError((err && err.message) || tr('nr.modifyErr', 'Could not update client details.'));
+  } finally {
+    setModifyBusy(false);
+  }
+}
+
+async function handleModifyDelete() {
+  const sheetName = nrState.modifySheetName;
+  if (!sheetName) return;
+
+  if (!nrState.deleteArmed) {
+    nrState.deleteArmed = true;
+    if (nrState.els.modifyDeleteBtn) nrState.els.modifyDeleteBtn.classList.add('is-armed');
+    if (nrState.els.modifyDeleteLabel) {
+      nrState.els.modifyDeleteLabel.textContent = tr('nr.deleteConfirm', 'Confirm');
+    }
+    if (nrState.deleteTimer) clearTimeout(nrState.deleteTimer);
+    nrState.deleteTimer = setTimeout(resetDeleteArm, 3500);
+    return;
+  }
+
+  resetDeleteArm();
+  const backend = getBackendConfig();
+  if (!backend) {
+    setModifyError(tr('nr.sheetNoUrl', 'Connect your Google Apps Script URL first.'));
+    return;
+  }
+
+  setModifyError('');
+  setModifyBusy(true);
+  try {
+    const res = await backend.callApi(backend.url, {
+      action: 'nominalrolldelete',
+      sheetName
+    });
+    if (!res || !res.ok) {
+      setModifyError((res && res.message) || tr('nr.deleteSheetErr', 'Could not delete saved Nominal Roll.'));
+      return;
+    }
+
+    if (nrState.selectedSheetName === sheetName) {
+      nrState.selectedSheetName = '';
+    }
+    closeModifyModal();
+    await loadSavedClients(true);
+    showBanner('info', res.message || tr('nr.deletedSheetOk', 'Deleted saved Nominal Roll.'));
+    if (typeof nrState.deps.recordMasterlog === 'function') {
+      nrState.deps.recordMasterlog({
+        category: 'nominal_roll',
+        module: 'Nominal Roll',
+        action: 'Delete Saved Nominal Roll',
+        status: 'success',
+        target: sheetName,
+        details: `Deleted tab ${sheetName}.`
+      });
+    }
+  } catch (err) {
+    setModifyError((err && err.message) || tr('nr.deleteSheetErr', 'Could not delete saved Nominal Roll.'));
+  } finally {
+    setModifyBusy(false);
+  }
+}
+
+function renderSavedList() {
+  const listEl = nrState.els.savedList;
+  const refreshBtn = nrState.els.refreshSavedBtn;
+  const newBtn = nrState.els.newClientBtn;
+
   if (refreshBtn) refreshBtn.disabled = nrState.busy || nrState.loadingSaved;
+  if (newBtn) newBtn.disabled = nrState.busy;
+  if (!listEl) return;
+
+  listEl.innerHTML = '';
+
+  if (nrState.loadingSaved && nrState.savedClients.length === 0) {
+    const note = document.createElement('p');
+    note.className = 'nr-empty-note';
+    note.textContent = tr('nr.savedLoading', 'Loading saved clients...');
+    listEl.appendChild(note);
+    return;
+  }
+
+  if (nrState.savedClients.length === 0) {
+    const empty = document.createElement('p');
+    empty.className = 'nr-empty-note';
+    empty.textContent = tr('nr.savedEmptyList', 'No saved clients yet. Tap "New Client" to create your first Nominal Roll.');
+    listEl.appendChild(empty);
+    return;
+  }
+
+  nrState.savedClients.forEach((item) => {
+    const row = document.createElement('div');
+    row.className = 'nr-client-row';
+    row.setAttribute('role', 'listitem');
+
+    const openBtn = document.createElement('button');
+    openBtn.type = 'button';
+    openBtn.className = 'nr-client-open';
+    openBtn.disabled = nrState.busy;
+
+    const displayName = item.clientName || item.sheetName;
+    const initials =
+      displayName
+        .replace(/^NR\s*-\s*/i, '')
+        .trim()
+        .split(/\s+/)
+        .slice(0, 2)
+        .map((w) => w.charAt(0).toUpperCase())
+        .join('') || 'C';
+
+    const badge = document.createElement('span');
+    badge.className = 'nr-client-badge';
+    badge.setAttribute('aria-hidden', 'true');
+    badge.textContent = initials;
+
+    const meta = document.createElement('div');
+    meta.className = 'nr-client-meta';
+
+    const title = document.createElement('span');
+    title.className = 'nr-client-name';
+    title.textContent = displayName;
+    meta.appendChild(title);
+
+    if (item.updateDate) {
+      const sub = document.createElement('span');
+      sub.className = 'nr-client-sub';
+      sub.textContent = tr('nr.updatedLabel', 'Updated: {date}', { date: item.updateDate });
+      meta.appendChild(sub);
+    }
+
+    const chev = document.createElement('span');
+    chev.className = 'nr-client-chevron';
+    chev.setAttribute('aria-hidden', 'true');
+    chev.innerHTML =
+      '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m9 18 6-6-6-6"/></svg>';
+
+    openBtn.appendChild(badge);
+    openBtn.appendChild(meta);
+    openBtn.appendChild(chev);
+    openBtn.addEventListener('click', () => void openSavedClient(item.sheetName));
+
+    const editBtn = document.createElement('button');
+    editBtn.type = 'button';
+    editBtn.className = 'nr-client-del';
+    editBtn.disabled = nrState.busy;
+    editBtn.title = tr('nr.modifyBtn', 'Modify');
+    editBtn.setAttribute('aria-label', `${tr('nr.modifyBtn', 'Modify')} ${displayName}`);
+    editBtn.innerHTML =
+      '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+    editBtn.addEventListener('click', () => void openModifyModal(item));
+
+    row.appendChild(openBtn);
+    row.appendChild(editBtn);
+    listEl.appendChild(row);
+  });
 }
 
 function renderPreviewHeader() {
   const clientName = nrState.clientName.trim() || '—';
   const clientAddress = nrState.clientAddress.trim() || '—';
-  const updateDate = formatDisplayDate(nrState.updateDate) || '—';
+  const updateDate = formatDisplayDate(ensureTodayDate());
   if (nrState.els.previewClient) nrState.els.previewClient.textContent = clientName;
   if (nrState.els.previewAddress) nrState.els.previewAddress.textContent = clientAddress;
   if (nrState.els.previewDate) nrState.els.previewDate.textContent = updateDate;
@@ -364,7 +684,8 @@ function renderPreviewHeader() {
   if (nrState.els.shareBtn) nrState.els.shareBtn.disabled = !hasRows || nrState.busy;
   if (nrState.els.clearBtn) nrState.els.clearBtn.disabled = !hasRows || nrState.busy;
 
-  syncSavedControls();
+  updateEditingLabel();
+  renderSavedList();
 }
 
 function renderRows() {
@@ -474,11 +795,12 @@ async function loadSavedClients(silent = true) {
     if (!silent) {
       showBanner('error', tr('nr.sheetNoUrl', 'Connect your Google Apps Script URL first.'));
     }
+    renderSavedList();
     return;
   }
 
   nrState.loadingSaved = true;
-  syncSavedControls();
+  renderSavedList();
   try {
     const res = await backend.callApi(backend.url, { action: 'nominalrolllist' });
     if (res && res.ok && Array.isArray(res.clients)) {
@@ -506,14 +828,12 @@ async function loadSavedClients(silent = true) {
     }
   } finally {
     nrState.loadingSaved = false;
-    syncSavedControls();
+    renderSavedList();
   }
 }
 
-async function handleLoadSavedClient() {
-  const sheetName = nrState.selectedSheetName || (nrState.els.savedSelect ? nrState.els.savedSelect.value : '');
+async function openSavedClient(sheetName) {
   if (!sheetName) return;
-
   const backend = getBackendConfig();
   if (!backend) {
     showBanner('error', tr('nr.sheetNoUrl', 'Connect your Google Apps Script URL first.'));
@@ -533,9 +853,11 @@ async function handleLoadSavedClient() {
     }
 
     const rec = res.record;
+    nrState.selectedSheetName = rec.sheetName || sheetName;
     nrState.clientName = String(rec.clientName || '');
     nrState.clientAddress = String(rec.clientAddress || '');
-    nrState.updateDate = parseDateToIso(rec.updateDate || todayIsoDate());
+    // Update Date is always today's date
+    ensureTodayDate();
     nrState.rows = Array.isArray(rec.rows)
       ? rec.rows.map((r) => ({
           clock: String(r?.clock || '').trim(),
@@ -545,12 +867,10 @@ async function handleLoadSavedClient() {
         }))
       : [];
 
-    if (nrState.els.clientName) nrState.els.clientName.value = nrState.clientName;
-    if (nrState.els.clientAddress) nrState.els.clientAddress.value = nrState.clientAddress;
-    if (nrState.els.updateDate) nrState.els.updateDate.value = nrState.updateDate;
-
+    syncHeaderInputs();
     saveDraft();
     renderRows();
+    setStep('editor');
     showBanner('success', tr('nr.loadedClientOk', 'Loaded Nominal Roll for {client}.', { client: nrState.clientName }));
   } catch (err) {
     showBanner('error', (err && err.message) || tr('nr.loadClientErr', 'Failed to load saved client Nominal Roll.'));
@@ -584,7 +904,7 @@ async function handleSaveToSheet() {
       action: 'nominalrollsave',
       clientName,
       clientAddress: nrState.clientAddress.trim(),
-      updateDate: nrState.updateDate || todayIsoDate(),
+      updateDate: ensureTodayDate(),
       rows: nrState.rows
     });
     if (!res || !res.ok) {
@@ -594,11 +914,6 @@ async function handleSaveToSheet() {
 
     nrState.selectedSheetName = res.sheetName || '';
     await loadSavedClients(true);
-    if (res.sheetName) {
-      nrState.selectedSheetName = res.sheetName;
-      syncSavedControls();
-    }
-
     showBanner(
       'success',
       res.message || tr('nr.savedSheetOk', 'Saved Nominal Roll to Google Sheet: {client}', { client: clientName })
@@ -615,69 +930,6 @@ async function handleSaveToSheet() {
     }
   } catch (err) {
     showBanner('error', (err && err.message) || tr('nr.saveSheetErr', 'Could not save Nominal Roll to Google Sheet.'));
-  } finally {
-    setBusy(false);
-  }
-}
-
-function resetDeleteArm() {
-  nrState.deleteArmed = false;
-  if (nrState.deleteTimer) clearTimeout(nrState.deleteTimer);
-  if (nrState.els.deleteSavedBtn) nrState.els.deleteSavedBtn.classList.remove('is-armed');
-  if (nrState.els.deleteSavedLabel) {
-    nrState.els.deleteSavedLabel.textContent = tr('nr.deleteSaved', 'Delete');
-  }
-}
-
-async function handleDeleteSavedClient() {
-  const sheetName = nrState.selectedSheetName || (nrState.els.savedSelect ? nrState.els.savedSelect.value : '');
-  if (!sheetName) return;
-
-  if (!nrState.deleteArmed) {
-    nrState.deleteArmed = true;
-    if (nrState.els.deleteSavedBtn) nrState.els.deleteSavedBtn.classList.add('is-armed');
-    if (nrState.els.deleteSavedLabel) {
-      nrState.els.deleteSavedLabel.textContent = tr('nr.deleteConfirm', 'Confirm');
-    }
-    if (nrState.deleteTimer) clearTimeout(nrState.deleteTimer);
-    nrState.deleteTimer = setTimeout(resetDeleteArm, 3500);
-    return;
-  }
-
-  resetDeleteArm();
-  const backend = getBackendConfig();
-  if (!backend) {
-    showBanner('error', tr('nr.sheetNoUrl', 'Connect your Google Apps Script URL first.'));
-    return;
-  }
-
-  setBusy(true);
-  showBanner('info', tr('nr.deletingSheet', 'Deleting saved Nominal Roll...'));
-  try {
-    const res = await backend.callApi(backend.url, {
-      action: 'nominalrolldelete',
-      sheetName
-    });
-    if (!res || !res.ok) {
-      showBanner('error', (res && res.message) || tr('nr.deleteSheetErr', 'Could not delete saved Nominal Roll.'));
-      return;
-    }
-
-    nrState.selectedSheetName = '';
-    await loadSavedClients(true);
-    showBanner('info', res.message || tr('nr.deletedSheetOk', 'Deleted saved Nominal Roll.'));
-    if (typeof nrState.deps.recordMasterlog === 'function') {
-      nrState.deps.recordMasterlog({
-        category: 'nominal_roll',
-        module: 'Nominal Roll',
-        action: 'Delete Saved Nominal Roll',
-        status: 'success',
-        target: sheetName,
-        details: `Deleted tab ${sheetName}.`
-      });
-    }
-  } catch (err) {
-    showBanner('error', (err && err.message) || tr('nr.deleteSheetErr', 'Could not delete saved Nominal Roll.'));
   } finally {
     setBusy(false);
   }
@@ -781,7 +1033,7 @@ async function buildExcelWithExcelJs() {
 
   const clientName = nrState.clientName.trim() || '—';
   const clientAddress = nrState.clientAddress.trim() || '—';
-  const updateDate = formatDisplayDate(nrState.updateDate) || '—';
+  const updateDate = formatDisplayDate(ensureTodayDate());
 
   const thinBorder = {
     top: { style: 'thin', color: { argb: 'FF94A3B8' } },
@@ -790,7 +1042,6 @@ async function buildExcelWithExcelJs() {
     right: { style: 'thin', color: { argb: 'FF94A3B8' } }
   };
 
-  // Header block rows 1-3 (left-aligned client info in A:D, top-right G4S logo in E1:E3)
   ws.mergeCells('A1:D1');
   ws.mergeCells('A2:D2');
   ws.mergeCells('A3:D3');
@@ -842,7 +1093,6 @@ async function buildExcelWithExcelJs() {
     logoCell.font = { name: 'Calibri', size: 16, bold: true, color: { argb: 'FFD91B24' } };
   }
 
-  // Row 4: Title banner (left-aligned)
   ws.mergeCells('A4:E4');
   const titleCell = ws.getCell('A4');
   titleCell.value = 'NOMINAL ROLL';
@@ -857,7 +1107,6 @@ async function buildExcelWithExcelJs() {
   };
   ws.getRow(4).height = 24;
 
-  // Row 5: Table column headers (ALL left-aligned)
   const headers = ['Sl', 'Clock', 'Name', 'Rank', 'Remarks'];
   const headerRow = ws.getRow(5);
   headers.forEach((h, i) => {
@@ -875,7 +1124,6 @@ async function buildExcelWithExcelJs() {
   });
   headerRow.height = 24;
 
-  // Data rows (ALL left-aligned, NO Total Personnel row)
   nrState.rows.forEach((r, idx) => {
     const row = ws.getRow(6 + idx);
     const fillHex = idx % 2 === 1 ? 'FFF8FAFC' : 'FFFFFFFF';
@@ -916,7 +1164,7 @@ function buildExcelFallbackWithSheetJs() {
 
   const clientName = nrState.clientName.trim() || '—';
   const clientAddress = nrState.clientAddress.trim() || '—';
-  const updateDate = formatDisplayDate(nrState.updateDate) || '—';
+  const updateDate = formatDisplayDate(ensureTodayDate());
 
   const aoa = [
     [`Client Name: ${clientName}`, '', '', '', 'G4S'],
@@ -955,7 +1203,7 @@ function buildExcelFallbackWithSheetJs() {
 
 function getExportFileName() {
   const clientSlug = safeFileSlug(nrState.clientName || 'Client');
-  const dateSlug = safeFileSlug(nrState.updateDate || todayIsoDate());
+  const dateSlug = safeFileSlug(ensureTodayDate());
   return `Nominal_Roll_${clientSlug}_${dateSlug}.xlsx`;
 }
 
@@ -1094,11 +1342,13 @@ export function refreshNominalRollLanguage() {
   if (!nrState.els.root) return;
   updateMasterStatus();
   renderRows();
+  renderSavedList();
+  updateEditingLabel();
   if (nrState.els.clearBtnLabel && !nrState.clearArmed) {
     nrState.els.clearBtnLabel.textContent = tr('nr.clearBtn', 'Clear List');
   }
-  if (nrState.els.deleteSavedLabel && !nrState.deleteArmed) {
-    nrState.els.deleteSavedLabel.textContent = tr('nr.deleteSaved', 'Delete');
+  if (nrState.els.modifyDeleteLabel && !nrState.deleteArmed) {
+    nrState.els.modifyDeleteLabel.textContent = tr('nr.deleteSaved', 'Delete');
   }
 }
 
@@ -1111,11 +1361,21 @@ export function initNominalRollModule(deps = {}) {
     root,
     banner: $('nr-banner'),
     bannerText: $('nr-banner-text'),
-    savedSelect: $('nr-saved-select'),
-    loadSavedBtn: $('nr-load-saved-btn'),
+    pickerStep: $('nr-picker-step'),
+    editorStep: $('nr-editor-step'),
+    savedList: $('nr-saved-list'),
     refreshSavedBtn: $('nr-refresh-saved-btn'),
-    deleteSavedBtn: $('nr-delete-saved-btn'),
-    deleteSavedLabel: $('nr-delete-saved-label'),
+    newClientBtn: $('nr-new-client-btn'),
+    allClientsBtn: $('nr-all-clients-btn'),
+    editingLabel: $('nr-editing-label'),
+    modifyModal: $('nr-modify-modal'),
+    modifyCloseBtn: $('nr-modify-close-btn'),
+    modifyName: $('nr-modify-name'),
+    modifyAddress: $('nr-modify-address'),
+    modifyError: $('nr-modify-error'),
+    modifySaveBtn: $('nr-modify-save-btn'),
+    modifyDeleteBtn: $('nr-modify-delete-btn'),
+    modifyDeleteLabel: $('nr-modify-delete-label'),
     clientName: $('nr-client-name'),
     clientAddress: $('nr-client-address'),
     updateDate: $('nr-update-date'),
@@ -1137,26 +1397,41 @@ export function initNominalRollModule(deps = {}) {
   };
 
   loadDraft();
+  syncHeaderInputs();
 
-  if (nrState.els.savedSelect) {
-    nrState.els.savedSelect.addEventListener('change', () => {
-      nrState.selectedSheetName = nrState.els.savedSelect.value;
-      resetDeleteArm();
-      syncSavedControls();
-    });
-  }
-  if (nrState.els.loadSavedBtn) {
-    nrState.els.loadSavedBtn.addEventListener('click', () => void handleLoadSavedClient());
-  }
   if (nrState.els.refreshSavedBtn) {
     nrState.els.refreshSavedBtn.addEventListener('click', () => void loadSavedClients(false));
   }
-  if (nrState.els.deleteSavedBtn) {
-    nrState.els.deleteSavedBtn.addEventListener('click', () => void handleDeleteSavedClient());
+  if (nrState.els.newClientBtn) {
+    nrState.els.newClientBtn.addEventListener('click', startNewClient);
+  }
+  if (nrState.els.allClientsBtn) {
+    nrState.els.allClientsBtn.addEventListener('click', () => {
+      showBanner('', '');
+      closeModifyModal();
+      setStep('picker');
+      void loadSavedClients(true);
+    });
+  }
+
+  if (nrState.els.modifyCloseBtn) {
+    nrState.els.modifyCloseBtn.addEventListener('click', closeModifyModal);
+  }
+  if (nrState.els.modifyModal) {
+    nrState.els.modifyModal.addEventListener('click', (evt) => {
+      if (evt.target === nrState.els.modifyModal && !nrState.modifyBusy) {
+        closeModifyModal();
+      }
+    });
+  }
+  if (nrState.els.modifySaveBtn) {
+    nrState.els.modifySaveBtn.addEventListener('click', () => void handleModifySave());
+  }
+  if (nrState.els.modifyDeleteBtn) {
+    nrState.els.modifyDeleteBtn.addEventListener('click', () => void handleModifyDelete());
   }
 
   if (nrState.els.clientName) {
-    nrState.els.clientName.value = nrState.clientName;
     nrState.els.clientName.addEventListener('input', () => {
       nrState.clientName = nrState.els.clientName.value;
       saveDraft();
@@ -1165,23 +1440,8 @@ export function initNominalRollModule(deps = {}) {
   }
 
   if (nrState.els.clientAddress) {
-    nrState.els.clientAddress.value = nrState.clientAddress;
     nrState.els.clientAddress.addEventListener('input', () => {
       nrState.clientAddress = nrState.els.clientAddress.value;
-      saveDraft();
-      renderPreviewHeader();
-    });
-  }
-
-  if (nrState.els.updateDate) {
-    nrState.els.updateDate.value = nrState.updateDate || todayIsoDate();
-    nrState.els.updateDate.addEventListener('change', () => {
-      nrState.updateDate = nrState.els.updateDate.value;
-      saveDraft();
-      renderPreviewHeader();
-    });
-    nrState.els.updateDate.addEventListener('input', () => {
-      nrState.updateDate = nrState.els.updateDate.value;
       saveDraft();
       renderPreviewHeader();
     });
@@ -1222,13 +1482,16 @@ export function initNominalRollModule(deps = {}) {
 
   window.addEventListener('g4s:open-nominal-roll', () => {
     showBanner('', '');
-    resetDeleteArm();
+    closeModifyModal();
+    ensureTodayDate();
+    setStep('picker');
     void ensureMasterClocksLoaded();
     void loadSavedClients(true);
     renderRows();
     renderPreviewHeader();
   });
 
+  setStep('picker');
   renderRows();
   renderPreviewHeader();
   updateMasterStatus();

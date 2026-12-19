@@ -187,6 +187,9 @@ function doPost(e) {
     if (action === 'nominalrolldelete') {
       return attJsonResponse_(handleNominalRollDelete_(payload));
     }
+    if (action === 'nominalrollmeta') {
+      return attJsonResponse_(handleNominalRollUpdateMeta_(payload));
+    }
     if (action === 'upsertguardsmaster') {
       return attJsonResponse_(handleUpsertGuardsMaster_(payload));
     }
@@ -4791,6 +4794,56 @@ function handleUpsertGuardsMaster_(payload) {
     try { lock.releaseLock(); } catch (_) {}
   }
 }
+
+function handleNominalRollUpdateMeta_(payload) {
+  const oldSheetName = String((payload && payload.sheetName) || '').trim();
+  if (!oldSheetName || !nrIsNominalRollSheetName_(oldSheetName)) {
+    return { ok: false, code: 'FORBIDDEN_TAB', message: 'Invalid Nominal Roll client tab.' };
+  }
+
+  const newClientName = nrSanitizeClientName_(payload && payload.clientName);
+  if (!newClientName) {
+    return { ok: false, code: 'CLIENT_REQUIRED', message: 'Client Name is required.' };
+  }
+  const newClientAddress = nrSafeCellText_(payload && payload.clientAddress);
+  const newSheetName = nrSheetNameForClient_(newClientName);
+  const todayDisplay = Utilities.formatDate(new Date(), CONFIG.TIMEZONE, 'dd-MMM-yyyy');
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+
+  try {
+    const ss = getPfSpreadsheet_();
+    const sh = ss.getSheetByName(oldSheetName);
+    if (!sh) {
+      return { ok: false, code: 'NOT_FOUND', message: 'Saved Nominal Roll tab not found.' };
+    }
+
+    if (newSheetName !== oldSheetName) {
+      if (ss.getSheetByName(newSheetName)) {
+        return { ok: false, code: 'NAME_EXISTS', message: 'Another client with this name already exists.' };
+      }
+      sh.setName(newSheetName);
+    }
+
+    sh.getRange('A1').setValue('Client Name: ' + nrSafeCellText_(newClientName));
+    sh.getRange('A2').setValue('Client Address: ' + (newClientAddress || '—'));
+    sh.getRange('A3').setValue('Update Date: ' + todayDisplay);
+
+    return {
+      ok: true,
+      sheetName: newSheetName,
+      oldSheetName: oldSheetName,
+      clientName: newClientName,
+      clientAddress: newClientAddress,
+      updateDate: todayDisplay,
+      message: 'Updated client: ' + newClientName
+    };
+  } finally {
+    try { lock.releaseLock(); } catch (_) {}
+  }
+}
+
 
 
 

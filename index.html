@@ -6171,40 +6171,76 @@ Best regards,</textarea>
             </div>
 
             <div class="nr-stack">
-              <!-- Saved Nominal Rolls (Google Sheet) -->
-              <section class="ata-card nr-card" aria-label="Saved Nominal Rolls">
+              <!-- STEP 1: Client’s List For Nominal Roll (shown first when opening Nominal Roll) -->
+              <section id="nr-picker-step" class="ata-card nr-card" aria-label="Client’s List For Nominal Roll">
                 <div class="nr-card-head">
-                  <h3 class="ata-card-title" data-i18n="nr.savedCardTitle">Saved Clients (Sheet)</h3>
-                  <button type="button" id="nr-refresh-saved-btn" class="nr-link-btn" data-i18n="nr.refreshSaved">Refresh</button>
+                  <h3 class="ata-card-title" data-i18n="nr.savedCardTitle">Client’s List For Nominal Roll</h3>
+                  <div class="nr-picker-head-actions">
+                    <button type="button" id="nr-refresh-saved-btn" class="nr-link-btn" data-i18n="nr.refreshSaved">Refresh</button>
+                    <button type="button" id="nr-new-client-btn" class="btn btn-primary btn-compact ata-touch-btn">
+                      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                      <span data-i18n="nr.newClientBtn">New Client</span>
+                    </button>
+                  </div>
                 </div>
-                <div class="nr-saved-bar">
-                  <select id="nr-saved-select" class="nr-input nr-saved-select" aria-label="Saved Client Nominal Rolls">
-                    <option value="">No saved clients yet</option>
-                  </select>
-                  <div class="nr-saved-actions">
-                    <button type="button" id="nr-load-saved-btn" class="btn btn-mint-outline btn-compact ata-touch-btn" disabled>
-                      <span data-i18n="nr.loadSaved">Load</span>
-                    </button>
-                    <button type="button" id="nr-delete-saved-btn" class="btn btn-secondary btn-compact ata-touch-btn nr-delete-btn" disabled>
-                      <span id="nr-delete-saved-label" data-i18n="nr.deleteSaved">Delete</span>
-                    </button>
+                <p id="nr-saved-hint" class="nr-saved-hint" data-i18n="nr.savedPickHint">Tap a client name to update its Nominal Roll, or tap edit to modify details.</p>
+                <div id="nr-saved-list" class="nr-saved-list" role="list" aria-label="Client’s List For Nominal Roll"></div>
+
+                <!-- Modify Client Dialog (Client Name, Client Address, Save, Delete) -->
+                <div id="nr-modify-modal" class="nr-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="nr-modify-title">
+                  <div class="nr-modal-card">
+                    <div class="nr-card-head">
+                      <h3 id="nr-modify-title" class="ata-card-title" data-i18n="nr.modifyTitle">Modify Client</h3>
+                      <button type="button" id="nr-modify-close-btn" class="nr-modal-close" aria-label="Close">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                      </button>
+                    </div>
+                    <p id="nr-modify-error" class="nr-modify-error hidden" role="alert"></p>
+                    <div class="nr-modal-fields">
+                      <label class="nr-field" for="nr-modify-name">
+                        <span class="nr-field-lbl" data-i18n="nr.clientName">Client Name</span>
+                        <input type="text" id="nr-modify-name" class="nr-input" data-i18n-placeholder="nr.clientNamePh" placeholder="Enter client name" />
+                      </label>
+                      <label class="nr-field" for="nr-modify-address">
+                        <span class="nr-field-lbl" data-i18n="nr.clientAddress">Client Address</span>
+                        <input type="text" id="nr-modify-address" class="nr-input" data-i18n-placeholder="nr.clientAddressPh" placeholder="Enter client address" />
+                      </label>
+                    </div>
+                    <div class="nr-modal-actions">
+                      <button type="button" id="nr-modify-save-btn" class="btn btn-primary btn-compact ata-touch-btn">
+                        <span data-i18n="nr.modifySaveBtn">Save Changes</span>
+                      </button>
+                      <button type="button" id="nr-modify-delete-btn" class="btn btn-secondary btn-compact ata-touch-btn nr-delete-btn">
+                        <span id="nr-modify-delete-label" data-i18n="nr.deleteSaved">Delete</span>
+                      </button>
+                    </div>
                   </div>
                 </div>
               </section>
 
-              <!-- Client Header Details -->
-              <section class="ata-card nr-card" aria-label="Client Header Details">
-                <div class="nr-card-head">
-                  <h3 class="ata-card-title" data-i18n="nr.headerCardTitle">Client Header</h3>
+              <!-- STEP 2: Nominal Roll Editor (hidden until a client is selected or New Client is tapped) -->
+              <div id="nr-editor-step" class="nr-stack hidden">
+                <div class="nr-editor-nav">
+                  <button type="button" id="nr-all-clients-btn" class="btn btn-secondary btn-compact ata-touch-btn">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+                    <span data-i18n="nr.allClientsBtn">All Clients</span>
+                  </button>
+                  <span id="nr-editing-label" class="nr-editing-label"></span>
                 </div>
+
+                <!-- Client Header Details -->
+                <section class="ata-card nr-card" aria-label="Client Header Details">
+                  <div class="nr-card-head">
+                    <h3 class="ata-card-title" data-i18n="nr.headerCardTitle">Client Header</h3>
+                  </div>
                 <div class="nr-grid">
                   <label class="nr-field" for="nr-client-name">
                     <span class="nr-field-lbl" data-i18n="nr.clientName">Client Name</span>
                     <input type="text" id="nr-client-name" class="nr-input" data-i18n-placeholder="nr.clientNamePh" placeholder="Enter client name" />
                   </label>
                   <label class="nr-field" for="nr-update-date">
-                    <span class="nr-field-lbl" data-i18n="nr.updateDate">Update Date</span>
-                    <input type="date" id="nr-update-date" class="nr-input" />
+                    <span class="nr-field-lbl" data-i18n="nr.updateDateToday">Update Date (Today)</span>
+                    <input type="date" id="nr-update-date" class="nr-input nr-input-readonly" readonly tabindex="-1" />
                   </label>
                   <label class="nr-field nr-field-wide" for="nr-client-address">
                     <span class="nr-field-lbl" data-i18n="nr.clientAddress">Client Address</span>
@@ -6294,6 +6330,7 @@ Best regards,</textarea>
                   </button>
                 </div>
               </section>
+              </div>
             </div>
           </div>
         </div>
