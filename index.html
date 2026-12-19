@@ -6251,7 +6251,7 @@ Best regards,</textarea>
                     </div>
                     <button type="button" id="nr-add-manual-btn" class="btn btn-secondary btn-compact ata-touch-btn">
                       <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                      <span data-i18n="nr.addManualBtn">Add Blank Row</span>
+                      <span data-i18n="nr.addManualBtn">Add New Guards</span>
                     </button>
                   </div>
                 </section>
@@ -7307,6 +7307,50 @@ Best regards,</textarea>
             </div>
           </div>
         </details>
+      </div>
+    </div>
+
+    <div id="nr-new-guard-modal" class="nr-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="nr-ng-title">
+      <div class="nr-modal-card">
+        <div class="nr-modal-handle" aria-hidden="true"></div>
+        <div class="nr-card-head">
+          <h3 id="nr-ng-title" class="ata-card-title" data-i18n="nr.newGuardTitle">Add New Guard</h3>
+          <button type="button" id="nr-ng-close-btn" class="nr-modal-close" aria-label="Close">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </button>
+        </div>
+        <p class="nr-saved-hint" data-i18n="nr.newGuardSub">Saves to "User Saved Guards" for Nominal Roll use.</p>
+        <p id="nr-ng-error" class="nr-modify-error hidden" role="alert"></p>
+        <div class="nr-modal-fields">
+          <label class="nr-field" for="nr-ng-clock">
+            <span class="nr-field-lbl" data-i18n="nr.ngClockLbl">Clock</span>
+            <input type="text" id="nr-ng-clock" class="nr-input mono-input" inputmode="numeric" data-i18n-placeholder="nr.ngClockPh" placeholder="Enter clock number" />
+          </label>
+          <label class="nr-field" for="nr-ng-name">
+            <span class="nr-field-lbl" data-i18n="nr.ngNameLbl">Name</span>
+            <input type="text" id="nr-ng-name" class="nr-input" data-i18n-placeholder="nr.ngNamePh" placeholder="Enter guard full name" />
+          </label>
+          <label class="nr-field" for="nr-ng-designation">
+            <span class="nr-field-lbl" data-i18n="nr.ngDesigLbl">Designation</span>
+            <input type="text" id="nr-ng-designation" class="nr-input" list="nr-designation-list" data-i18n-placeholder="nr.ngDesigPh" placeholder="e.g. Security Guard, Lady Security Guard, Supervisor" />
+            <datalist id="nr-designation-list">
+              <option value="DAO"></option>
+              <option value="AAO"></option>
+              <option value="Inspector"></option>
+              <option value="Supervisor"></option>
+              <option value="Lady Security Guard"></option>
+              <option value="Security Guard"></option>
+            </datalist>
+          </label>
+        </div>
+        <div class="nr-modal-actions">
+          <button type="button" id="nr-ng-save-btn" class="btn btn-primary btn-compact ata-touch-btn">
+            <span data-i18n="nr.ngSaveBtn">Save &amp; Add</span>
+          </button>
+          <button type="button" id="nr-ng-cancel-btn" class="btn btn-secondary btn-compact ata-touch-btn">
+            <span data-i18n="nr.cancelBtn">Cancel</span>
+          </button>
+        </div>
       </div>
     </div>
 

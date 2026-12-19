@@ -22734,6 +22734,18 @@ html.dark .tools-icon-nominal-roll {
   font-weight: 600;
   color: var(--text-muted);
   flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.nr-suggest-badge {
+  font-size: 0.64rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--accent-emerald-soft);
+  color: var(--accent-emerald-deep);
 }
 
 .nr-suggest-empty {

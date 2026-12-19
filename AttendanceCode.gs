@@ -100,6 +100,9 @@ function doGet(e) {
     if (action === 'listadmintasks') {
       return attJsonResponse_(handleListAdminTasks_());
     }
+    if (action === 'nruserguardslist') {
+      return attJsonResponse_(handleNrUserGuardsList_());
+    }
 
     return attJsonResponse_({
       ok: false,
@@ -192,6 +195,12 @@ function doPost(e) {
     }
     if (action === 'upsertguardsmaster') {
       return attJsonResponse_(handleUpsertGuardsMaster_(payload));
+    }
+    if (action === 'nruserguardslist') {
+      return attJsonResponse_(handleNrUserGuardsList_());
+    }
+    if (action === 'nruserguardssave') {
+      return attJsonResponse_(handleNrUserGuardsSave_(payload));
     }
 
     return attJsonResponse_({
@@ -3206,6 +3215,7 @@ function buildGuardsMasterTab_(payload) {
   }
 
   SpreadsheetApp.flush();
+  nrRemoveUserSavedGuardsMatchingMaster_(ss);
 
   return {
     ok: true,
@@ -4783,6 +4793,8 @@ function handleUpsertGuardsMaster_(payload) {
       }
     }
 
+    nrRemoveUserSavedGuardsMatchingMaster_(ss);
+
     return {
       ok: true,
       added: addedCount,
@@ -4844,6 +4856,262 @@ function handleNominalRollUpdateMeta_(payload) {
   }
 }
 
+/* =========================================================
+ * NOMINAL ROLL — USER SAVED GUARDS (Nominal Roll Only)
+ * ========================================================= */
 
+const NR_USER_GUARDS_TAB_ = 'User Saved Guards';
 
+function nrClockVariants_(rawClock) {
+  const cleaned = nrStripLeadingQuote_(normalizeClockInput_(rawClock)).trim();
+  if (!cleaned) return { clock: '', exact: '', stripped: '' };
+  const exact = cleaned.toLowerCase();
+  const stripped = /^\d+$/.test(exact) ? (exact.replace(/^0+/, '') || '0') : exact;
+  return { clock: cleaned, exact: exact, stripped: stripped };
+}
 
+function nrGetMasterClockSets_(ss) {
+  const exact = {};
+  const stripped = {};
+  const gmSheet = getGuardsMasterSheet_(ss);
+  if (gmSheet) {
+    const info = getGuardsMasterHeaderIndexMap_(gmSheet);
+    const clockCol = info.map['clock number'] || 2;
+    const lastRow = gmSheet.getLastRow();
+    if (lastRow >= 3) {
+      const vals = gmSheet.getRange(3, clockCol, lastRow - 2, 1).getDisplayValues();
+      for (let i = 0; i < vals.length; i++) {
+        const v = nrClockVariants_(vals[i][0]);
+        if (!v.exact) continue;
+        exact[v.exact] = true;
+        stripped[v.stripped] = true;
+      }
+    }
+    return { exact: exact, stripped: stripped };
+  }
+
+  const dataSheet = ss.getSheetByName(CONFIG.SOURCE_SHEET_NAME);
+  if (dataSheet && dataSheet.getLastRow() >= 2) {
+    const lastRow = Math.min(dataSheet.getLastRow(), 280);
+    const vals = dataSheet.getRange(2, 2, lastRow - 1, 3).getDisplayValues();
+    for (let i = 0; i < vals.length; i++) {
+      const v = nrClockVariants_(vals[i][0]);
+      const rank = cleanFieldValue_(vals[i][2]);
+      if (!v.exact) {
+        if (rank === 'Grand Total') break;
+        continue;
+      }
+      exact[v.exact] = true;
+      stripped[v.stripped] = true;
+    }
+  }
+  return { exact: exact, stripped: stripped };
+}
+
+function nrMasterContainsClock_(masterSets, rawClock) {
+  const v = nrClockVariants_(rawClock);
+  if (!v.exact) return false;
+  return Boolean(masterSets.exact[v.exact] || masterSets.stripped[v.stripped]);
+}
+
+function nrReadUserSavedGuards_(ss) {
+  const sh = ss.getSheetByName(NR_USER_GUARDS_TAB_);
+  if (!sh || sh.getLastRow() < 2) return [];
+  const lastRow = sh.getLastRow();
+  const vals = sh.getRange(2, 1, lastRow - 1, 4).getDisplayValues();
+  const list = [];
+  const seen = {};
+  for (let i = 0; i < vals.length; i++) {
+    const v = nrClockVariants_(vals[i][0]);
+    if (!v.exact || seen[v.exact]) continue;
+    seen[v.exact] = true;
+    const name = nrStripLeadingQuote_(vals[i][1]).trim();
+    const designation = nrStripLeadingQuote_(vals[i][2]).trim();
+    const savedAt = nrStripLeadingQuote_(vals[i][3]).trim();
+    list.push({
+      clock: v.clock,
+      name: name,
+      designation: designation,
+      rank: designation,
+      savedAt: savedAt
+    });
+  }
+  return list;
+}
+
+function nrWriteUserSavedGuards_(ss, list) {
+  let sh = ss.getSheetByName(NR_USER_GUARDS_TAB_);
+  const items = Array.isArray(list) ? list : [];
+
+  if (!sh) {
+    sh = ss.insertSheet(NR_USER_GUARDS_TAB_);
+  }
+
+  sh.clear();
+  const headerRange = sh.getRange(1, 1, 1, 4);
+  headerRange
+    .setValues([['Clock', 'Name', 'Designation', 'Saved At']])
+    .setFontFamily('Calibri')
+    .setFontSize(10.5)
+    .setFontWeight('bold')
+    .setFontColor('#ffffff')
+    .setBackground('#0f172a')
+    .setHorizontalAlignment('left')
+    .setVerticalAlignment('middle');
+  sh.setRowHeight(1, 24);
+  sh.setFrozenRows(1);
+
+  if (items.length > 0) {
+    const rows = items.map(function (item) {
+      return [
+        nrStripLeadingQuote_(item.clock).trim(),
+        nrSafeCellText_(item.name),
+        nrSafeCellText_(item.designation || item.rank),
+        nrSafeCellText_(item.savedAt)
+      ];
+    });
+    const dataRange = sh.getRange(2, 1, rows.length, 4);
+    sh.getRange(2, 1, rows.length, 1).setNumberFormat('@');
+    dataRange
+      .setValues(rows)
+      .setFontFamily('Calibri')
+      .setFontSize(10)
+      .setVerticalAlignment('middle')
+      .setHorizontalAlignment('left')
+      .setBorder(true, true, true, true, true, true, '#cbd5e1', SpreadsheetApp.BorderStyle.SOLID);
+    for (let r = 0; r < rows.length; r++) {
+      sh.setRowHeight(2 + r, 21);
+    }
+  }
+
+  sh.setColumnWidth(1, 115);
+  sh.setColumnWidth(2, 230);
+  sh.setColumnWidth(3, 180);
+  sh.setColumnWidth(4, 165);
+  return sh;
+}
+
+function nrRemoveUserSavedGuardsMatchingMaster_(ss) {
+  const sh = ss.getSheetByName(NR_USER_GUARDS_TAB_);
+  if (!sh || sh.getLastRow() < 2) return 0;
+
+  const masterSets = nrGetMasterClockSets_(ss);
+  const current = nrReadUserSavedGuards_(ss);
+  const kept = [];
+  let removed = 0;
+
+  for (let i = 0; i < current.length; i++) {
+    if (nrMasterContainsClock_(masterSets, current[i].clock)) {
+      removed++;
+    } else {
+      kept.push(current[i]);
+    }
+  }
+
+  if (removed > 0) {
+    nrWriteUserSavedGuards_(ss, kept);
+  }
+  return removed;
+}
+
+function handleNrUserGuardsList_() {
+  const ss = getPfSpreadsheet_();
+  const sh = ss.getSheetByName(NR_USER_GUARDS_TAB_);
+  if (!sh || sh.getLastRow() < 2) {
+    return { ok: true, guards: [], removedCount: 0 };
+  }
+
+  const masterSets = nrGetMasterClockSets_(ss);
+  const current = nrReadUserSavedGuards_(ss);
+  const kept = [];
+  let removed = 0;
+
+  for (let i = 0; i < current.length; i++) {
+    if (nrMasterContainsClock_(masterSets, current[i].clock)) {
+      removed++;
+    } else {
+      kept.push(current[i]);
+    }
+  }
+
+  if (removed > 0) {
+    const lock = LockService.getScriptLock();
+    lock.waitLock(10000);
+    try {
+      nrWriteUserSavedGuards_(ss, kept);
+    } finally {
+      try { lock.releaseLock(); } catch (_) {}
+    }
+  }
+
+  return { ok: true, guards: kept, removedCount: removed };
+}
+
+function handleNrUserGuardsSave_(payload) {
+  const rawClock = payload && payload.clock;
+  const v = nrClockVariants_(rawClock);
+  const name = nrSafeCellText_(payload && payload.name);
+  const designation = nrSafeCellText_((payload && (payload.designation || payload.rank)) || '');
+
+  if (!v.clock || !name || !designation) {
+    return {
+      ok: false,
+      code: 'VALIDATION_ERROR',
+      message: 'Clock, Name, and Designation are required.'
+    };
+  }
+
+  const nowStr = Utilities.formatDate(new Date(), CONFIG.TIMEZONE, 'dd-MMM-yyyy, hh:mm a');
+  const guardObj = {
+    clock: v.clock,
+    name: name,
+    designation: designation,
+    rank: designation,
+    savedAt: nowStr
+  };
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+
+  try {
+    const ss = getPfSpreadsheet_();
+    const masterSets = nrGetMasterClockSets_(ss);
+    const current = nrReadUserSavedGuards_(ss);
+
+    // Filter out any existing entry matching Master or matching this guard clock
+    const nextList = [];
+    for (let i = 0; i < current.length; i++) {
+      const existing = current[i];
+      if (nrMasterContainsClock_(masterSets, existing.clock)) continue;
+      const ev = nrClockVariants_(existing.clock);
+      if (ev.exact === v.exact || ev.stripped === v.stripped) continue;
+      nextList.push(existing);
+    }
+
+    if (nrMasterContainsClock_(masterSets, v.clock)) {
+      if (ss.getSheetByName(NR_USER_GUARDS_TAB_)) {
+        nrWriteUserSavedGuards_(ss, nextList);
+      }
+      return {
+        ok: true,
+        alreadyInMaster: true,
+        guard: guardObj,
+        guards: nextList,
+        message: v.clock + ' is already in GuardsMaster.'
+      };
+    }
+
+    nextList.push(guardObj);
+    nrWriteUserSavedGuards_(ss, nextList);
+
+    return {
+      ok: true,
+      alreadyInMaster: false,
+      guard: guardObj,
+      guards: nextList,
+      message: 'Saved ' + v.clock + ' to ' + NR_USER_GUARDS_TAB_ + '.'
+    };
+  } finally {
+    try { lock.releaseLock(); } catch (_) {}
+  }
+}

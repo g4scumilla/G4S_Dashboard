@@ -9,6 +9,7 @@
  */
 
 const NR_DRAFT_KEY = 'g4s_nominal_roll_draft_v1';
+const NR_USER_GUARDS_KEY = 'g4s_nominal_roll_user_guards_v1';
 const EXCELJS_CDN_URL = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
 const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const PDF_MIME = 'application/pdf';
@@ -21,12 +22,14 @@ const nrState = {
   clientAddress: '',
   updateDate: '',
   rows: [],
+  userSavedGuards: [],
   savedClients: [],
   selectedSheetName: '',
   loadingSaved: false,
   modifySheetName: '',
   modifyOriginalName: '',
   modifyBusy: false,
+  newGuardBusy: false,
   activeRowIndex: -1,
   deleteArmed: false,
   deleteTimer: null,
@@ -269,10 +272,106 @@ function startNewClient() {
   if (nrState.els.clientName) nrState.els.clientName.focus();
 }
 
+function normalizeClockKeyPair(rawClock) {
+  const clk = String(rawClock || '').trim();
+  if (!clk) return { exact: '', stripped: '' };
+  const exact = clk.toLowerCase();
+  const stripped = /^\d+$/.test(exact) ? (exact.replace(/^0+/, '') || '0') : exact;
+  return { exact, stripped };
+}
+
+function getMasterClockLookupSets() {
+  const exact = new Set();
+  const stripped = new Set();
+  getMasterEntries().forEach((item) => {
+    const p = normalizeClockKeyPair(item && item.clock);
+    if (!p.exact) return;
+    exact.add(p.exact);
+    stripped.add(p.stripped);
+  });
+  return { exact, stripped };
+}
+
+function isClockInMasterSets(sets, rawClock) {
+  const p = normalizeClockKeyPair(rawClock);
+  if (!p.exact) return false;
+  return sets.exact.has(p.exact) || sets.stripped.has(p.stripped);
+}
+
+function saveUserSavedGuardsCache() {
+  try {
+    localStorage.setItem(NR_USER_GUARDS_KEY, JSON.stringify(nrState.userSavedGuards || []));
+  } catch (_) {
+    // Ignore storage errors
+  }
+}
+
+function pruneAndNormalizeUserSavedGuards(rawList) {
+  const masterSets = getMasterClockLookupSets();
+  const seen = new Set();
+  const out = [];
+  (Array.isArray(rawList) ? rawList : []).forEach((g) => {
+    const clock = String(g?.clock || '').trim();
+    const p = normalizeClockKeyPair(clock);
+    if (!p.exact || seen.has(p.exact) || isClockInMasterSets(masterSets, clock)) return;
+    seen.add(p.exact);
+    const desig = String(g?.designation || g?.rank || '').trim();
+    out.push({
+      clock,
+      clockLower: p.exact,
+      name: String(g?.name || '').trim(),
+      nameLower: String(g?.name || '').trim().toLowerCase(),
+      rank: desig,
+      designation: desig,
+      isUserSaved: true
+    });
+  });
+  nrState.userSavedGuards = out;
+  saveUserSavedGuardsCache();
+}
+
+function loadUserSavedGuardsCache() {
+  try {
+    const raw = localStorage.getItem(NR_USER_GUARDS_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw);
+    pruneAndNormalizeUserSavedGuards(parsed);
+  } catch (_) {
+    nrState.userSavedGuards = [];
+  }
+}
+
+async function loadUserSavedGuards() {
+  const backend = getBackendConfig();
+  if (!backend) {
+    pruneAndNormalizeUserSavedGuards(nrState.userSavedGuards);
+    return;
+  }
+  try {
+    const res = await backend.callApi(backend.url, { action: 'nruserguardslist' });
+    if (res && res.ok && Array.isArray(res.guards)) {
+      pruneAndNormalizeUserSavedGuards(res.guards);
+    } else {
+      pruneAndNormalizeUserSavedGuards(nrState.userSavedGuards);
+    }
+  } catch (_) {
+    pruneAndNormalizeUserSavedGuards(nrState.userSavedGuards);
+  }
+}
+
 function getMasterEntries() {
   const appState = nrState.deps.appState;
   if (!appState || !Array.isArray(appState.directory)) return [];
   return appState.directory;
+}
+
+function getNominalRollSearchEntries() {
+  const master = getMasterEntries();
+  const masterSets = getMasterClockLookupSets();
+  const extras = (nrState.userSavedGuards || []).filter(
+    (g) => g && g.clock && !isClockInMasterSets(masterSets, g.clock)
+  );
+  return master.concat(extras);
 }
 
 function updateMasterStatus() {
@@ -299,7 +398,7 @@ function renderSuggestions(query) {
   const box = nrState.els.suggestions;
   if (!box) return;
   const q = String(query || '').trim().toLowerCase();
-  const entries = getMasterEntries();
+  const entries = getNominalRollSearchEntries();
 
   if (!q || entries.length === 0) {
     hideSuggestions();
@@ -317,7 +416,7 @@ function renderSuggestions(query) {
     const clk = String(item.clock || '').trim();
     const clkLow = item.clockLower || clk.toLowerCase();
     const nameLow = item.nameLower || String(item.name || '').toLowerCase();
-    const rankLow = String(item.rank || '').toLowerCase();
+    const rankLow = String(item.rank || item.designation || '').toLowerCase();
     if (clkLow.includes(q) || nameLow.includes(q) || rankLow.includes(q)) {
       matches.push(item);
     }
@@ -327,7 +426,7 @@ function renderSuggestions(query) {
   if (matches.length === 0) {
     const empty = document.createElement('div');
     empty.className = 'nr-suggest-empty';
-    empty.textContent = tr('nr.noMatch', 'No matching Master Clock found.');
+    empty.textContent = tr('nr.noMatch', 'No matching guard found.');
     box.appendChild(empty);
     box.classList.remove('hidden');
     return;
@@ -336,7 +435,7 @@ function renderSuggestions(query) {
   matches.forEach((item) => {
     const clk = String(item.clock || '').trim();
     const name = String(item.name || '').trim();
-    const rank = String(item.rank || '').trim();
+    const rank = String(item.rank || item.designation || '').trim();
     const isAdded = existingClocks.has(clk.toLowerCase());
 
     const btn = document.createElement('button');
@@ -359,7 +458,15 @@ function renderSuggestions(query) {
 
     const meta = document.createElement('span');
     meta.className = 'nr-suggest-meta';
-    meta.textContent = isAdded ? tr('nr.alreadyAdded', 'Added') : rank || '—';
+    if (item.isUserSaved && !isAdded) {
+      const savedBadge = document.createElement('span');
+      savedBadge.className = 'nr-suggest-badge';
+      savedBadge.textContent = tr('nr.ngUserSavedBadge', 'Saved');
+      meta.appendChild(savedBadge);
+    }
+    const rankTxt = document.createElement('span');
+    rankTxt.textContent = isAdded ? tr('nr.alreadyAdded', 'Added') : rank || '—';
+    meta.appendChild(rankTxt);
 
     btn.appendChild(main);
     btn.appendChild(meta);
@@ -397,12 +504,148 @@ function renderSuggestions(query) {
   box.classList.remove('hidden');
 }
 
-function addManualRow() {
-  nrState.rows.push({ clock: '', name: '', rank: '', remarks: '' });
+function setNewGuardError(msg) {
+  const el = nrState.els.ngError;
+  if (!el) return;
+  const clean = String(msg || '').trim();
+  if (!clean) {
+    el.classList.add('hidden');
+    el.textContent = '';
+  } else {
+    el.classList.remove('hidden');
+    el.textContent = clean;
+  }
+}
+
+function setNewGuardBusy(busy) {
+  nrState.newGuardBusy = Boolean(busy);
+  if (nrState.els.ngSaveBtn) nrState.els.ngSaveBtn.disabled = nrState.newGuardBusy;
+  if (nrState.els.ngCancelBtn) nrState.els.ngCancelBtn.disabled = nrState.newGuardBusy;
+  if (nrState.els.ngCloseBtn) nrState.els.ngCloseBtn.disabled = nrState.newGuardBusy;
+  if (nrState.els.ngClock) nrState.els.ngClock.disabled = nrState.newGuardBusy;
+  if (nrState.els.ngName) nrState.els.ngName.disabled = nrState.newGuardBusy;
+  if (nrState.els.ngDesignation) nrState.els.ngDesignation.disabled = nrState.newGuardBusy;
+}
+
+function closeNewGuardModal() {
+  setNewGuardError('');
+  if (nrState.els.newGuardModal) {
+    nrState.els.newGuardModal.classList.add('hidden');
+  }
+  syncModalBodyLock();
+}
+
+function openNewGuardModal() {
+  setNewGuardError('');
+  setNewGuardBusy(false);
+  if (nrState.els.ngClock) nrState.els.ngClock.value = '';
+  if (nrState.els.ngName) nrState.els.ngName.value = '';
+  if (nrState.els.ngDesignation) nrState.els.ngDesignation.value = '';
+  if (nrState.els.newGuardModal) {
+    nrState.els.newGuardModal.classList.remove('hidden');
+    nrState.els.newGuardModal.scrollTop = 0;
+  }
+  syncModalBodyLock();
+  if (nrState.els.ngClock) {
+    try {
+      nrState.els.ngClock.focus({ preventScroll: true });
+    } catch (_) {
+      nrState.els.ngClock.focus();
+    }
+  }
+}
+
+async function handleNewGuardSave() {
+  const clock = String(nrState.els.ngClock ? nrState.els.ngClock.value : '').trim();
+  const name = String(nrState.els.ngName ? nrState.els.ngName.value : '').trim();
+  const designation = String(nrState.els.ngDesignation ? nrState.els.ngDesignation.value : '').trim();
+
+  if (!clock || !name || !designation) {
+    setNewGuardError(tr('nr.ngRequiredErr', 'Enter Clock, Name, and Designation.'));
+    if (!clock && nrState.els.ngClock) nrState.els.ngClock.focus();
+    else if (!name && nrState.els.ngName) nrState.els.ngName.focus();
+    else if (!designation && nrState.els.ngDesignation) nrState.els.ngDesignation.focus();
+    return;
+  }
+
+  setNewGuardError('');
+  setNewGuardBusy(true);
+
+  const backend = getBackendConfig();
+  let bannerMsg = tr('nr.ngSavedLocalOk', 'Added {clock} to list (saved locally for Nominal Roll).', { clock });
+  let savedGuard = { clock, name, designation, rank: designation };
+
+  if (backend) {
+    try {
+      showBanner('info', tr('nr.ngSaving', 'Saving to User Saved Guards...'));
+      const res = await backend.callApi(backend.url, {
+        action: 'nruserguardssave',
+        clock,
+        name,
+        designation
+      });
+      if (res && res.ok) {
+        if (res.guard) {
+          savedGuard = {
+            clock: String(res.guard.clock || clock).trim(),
+            name: String(res.guard.name || name).trim(),
+            designation: String(res.guard.designation || res.guard.rank || designation).trim(),
+            rank: String(res.guard.rank || res.guard.designation || designation).trim()
+          };
+        }
+        if (Array.isArray(res.guards)) {
+          pruneAndNormalizeUserSavedGuards(res.guards);
+        } else if (!res.alreadyInMaster) {
+          pruneAndNormalizeUserSavedGuards(nrState.userSavedGuards.concat([savedGuard]));
+        }
+        bannerMsg = res.alreadyInMaster
+          ? tr('nr.ngInMasterOk', '{clock} is already in Master Guards. Added to list.', { clock: savedGuard.clock })
+          : tr('nr.ngSavedOk', 'Saved {clock} to User Saved Guards and added to list.', { clock: savedGuard.clock });
+      } else if (res && res.code !== 'UNKNOWN_ACTION') {
+        setNewGuardError((res && res.message) || 'Could not save guard.');
+        setNewGuardBusy(false);
+        return;
+      } else {
+        pruneAndNormalizeUserSavedGuards(nrState.userSavedGuards.concat([savedGuard]));
+      }
+    } catch (_) {
+      pruneAndNormalizeUserSavedGuards(nrState.userSavedGuards.concat([savedGuard]));
+    }
+  } else {
+    pruneAndNormalizeUserSavedGuards(nrState.userSavedGuards.concat([savedGuard]));
+  }
+
+  // Add to current Nominal Roll (update if same clock already present)
+  const targetPair = normalizeClockKeyPair(savedGuard.clock);
+  const existingIdx = nrState.rows.findIndex((r) => {
+    const p = normalizeClockKeyPair(r.clock);
+    return p.exact && (p.exact === targetPair.exact || p.stripped === targetPair.stripped);
+  });
+
+  if (existingIdx >= 0) {
+    nrState.rows[existingIdx] = {
+      clock: savedGuard.clock,
+      name: savedGuard.name,
+      rank: savedGuard.rank,
+      remarks: nrState.rows[existingIdx].remarks || ''
+    };
+  } else {
+    nrState.rows.push({
+      clock: savedGuard.clock,
+      name: savedGuard.name,
+      rank: savedGuard.rank,
+      remarks: ''
+    });
+  }
+
+  arrangeNominalRollRows();
   saveDraft();
   renderRows();
   renderPreviewHeader();
-  showBanner('', '');
+  setNewGuardBusy(false);
+  closeNewGuardModal();
+  showBanner('success', bannerMsg);
+  queueRealtimeSheetSync(bannerMsg, true);
 }
 
 function moveRow(index, delta) {
@@ -426,7 +669,8 @@ function deleteRow(index) {
 function syncModalBodyLock() {
   const rowOpen = Boolean(nrState.els.rowModal && !nrState.els.rowModal.classList.contains('hidden'));
   const modifyOpen = Boolean(nrState.els.modifyModal && !nrState.els.modifyModal.classList.contains('hidden'));
-  document.body.classList.toggle('nr-modal-open', rowOpen || modifyOpen);
+  const newGuardOpen = Boolean(nrState.els.newGuardModal && !nrState.els.newGuardModal.classList.contains('hidden'));
+  document.body.classList.toggle('nr-modal-open', rowOpen || modifyOpen || newGuardOpen);
 }
 
 function highlightActiveRow(index) {
@@ -1821,6 +2065,7 @@ async function ensureMasterClocksLoaded() {
     }
     updateMasterStatus();
   }
+  await loadUserSavedGuards();
 }
 
 export function refreshNominalRollLanguage() {
@@ -1889,7 +2134,15 @@ export function initNominalRollModule(deps = {}) {
     rowEditRemarks: $('nr-row-edit-remarks'),
     rowUpBtn: $('nr-row-up-btn'),
     rowDownBtn: $('nr-row-down-btn'),
-    rowSaveBtn: $('nr-row-save-btn')
+    rowSaveBtn: $('nr-row-save-btn'),
+    newGuardModal: $('nr-new-guard-modal'),
+    ngCloseBtn: $('nr-ng-close-btn'),
+    ngCancelBtn: $('nr-ng-cancel-btn'),
+    ngSaveBtn: $('nr-ng-save-btn'),
+    ngError: $('nr-ng-error'),
+    ngClock: $('nr-ng-clock'),
+    ngName: $('nr-ng-name'),
+    ngDesignation: $('nr-ng-designation')
   };
 
   // Guarantee modals always sit directly under <body> so fixed positioning anchors to viewport
@@ -1899,7 +2152,11 @@ export function initNominalRollModule(deps = {}) {
   if (nrState.els.rowModal && nrState.els.rowModal.parentElement !== document.body) {
     document.body.appendChild(nrState.els.rowModal);
   }
+  if (nrState.els.newGuardModal && nrState.els.newGuardModal.parentElement !== document.body) {
+    document.body.appendChild(nrState.els.newGuardModal);
+  }
 
+  loadUserSavedGuardsCache();
   loadDraft();
   syncHeaderInputs();
 
@@ -1927,6 +2184,7 @@ export function initNominalRollModule(deps = {}) {
       showBanner('', '');
       closeModifyModal();
       closeRowModal();
+      closeNewGuardModal();
       setStep('picker');
       void loadSavedClients(true);
     });
@@ -1952,6 +2210,27 @@ export function initNominalRollModule(deps = {}) {
   if (nrState.els.rowUpBtn) nrState.els.rowUpBtn.addEventListener('click', () => handleRowMove(-1));
   if (nrState.els.rowDownBtn) nrState.els.rowDownBtn.addEventListener('click', () => handleRowMove(1));
 
+  if (nrState.els.ngCloseBtn) nrState.els.ngCloseBtn.addEventListener('click', closeNewGuardModal);
+  if (nrState.els.ngCancelBtn) nrState.els.ngCancelBtn.addEventListener('click', closeNewGuardModal);
+  if (nrState.els.newGuardModal) {
+    nrState.els.newGuardModal.addEventListener('click', (evt) => {
+      if (evt.target === nrState.els.newGuardModal && !nrState.newGuardBusy) {
+        closeNewGuardModal();
+      }
+    });
+  }
+  if (nrState.els.ngSaveBtn) {
+    nrState.els.ngSaveBtn.addEventListener('click', () => void handleNewGuardSave());
+  }
+  if (nrState.els.ngDesignation) {
+    nrState.els.ngDesignation.addEventListener('keydown', (evt) => {
+      if (evt.key === 'Enter') {
+        evt.preventDefault();
+        void handleNewGuardSave();
+      }
+    });
+  }
+
   if (nrState.els.modifyCloseBtn) {
     nrState.els.modifyCloseBtn.addEventListener('click', closeModifyModal);
   }
@@ -1971,7 +2250,9 @@ export function initNominalRollModule(deps = {}) {
 
   document.addEventListener('keydown', (evt) => {
     if (evt.key !== 'Escape') return;
-    if (nrState.els.rowModal && !nrState.els.rowModal.classList.contains('hidden')) {
+    if (nrState.els.newGuardModal && !nrState.els.newGuardModal.classList.contains('hidden') && !nrState.newGuardBusy) {
+      closeNewGuardModal();
+    } else if (nrState.els.rowModal && !nrState.els.rowModal.classList.contains('hidden')) {
       closeRowModal();
     } else if (nrState.els.modifyModal && !nrState.els.modifyModal.classList.contains('hidden') && !nrState.modifyBusy) {
       closeModifyModal();
@@ -2012,7 +2293,7 @@ export function initNominalRollModule(deps = {}) {
   }
 
   if (nrState.els.addManualBtn) {
-    nrState.els.addManualBtn.addEventListener('click', addManualRow);
+    nrState.els.addManualBtn.addEventListener('click', openNewGuardModal);
   }
   if (nrState.els.formatGroup) {
     nrState.els.formatGroup.querySelectorAll('[data-format]').forEach((btn) => {
@@ -2035,6 +2316,7 @@ export function initNominalRollModule(deps = {}) {
     showBanner('', '');
     closeModifyModal();
     closeRowModal();
+    closeNewGuardModal();
     setExportFormat('pdf');
     ensureTodayDate();
     setStep('picker');
