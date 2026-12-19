@@ -3061,89 +3061,161 @@ html.dark .idcard-field-hint.is-present {
   margin-bottom: 0;
 }
 
-/* Offscreen Fixed-Width A4 Capture Staging (210x297mm proportions with outer A4 border) */
+/* Offscreen A4 Capture Staging — exact match to @page (A4 portrait, 10mm margin => 190mm ≈ 718px content width) */
 .idcard-a4-pdf-stage {
   position: fixed;
   left: -10000px;
   top: 0;
-  width: 794px;
+  width: 718px;
+  padding: 0;
+  margin: 0;
   background-color: #ffffff;
   color: #000000;
-  padding: 4px;
+  box-sizing: border-box;
   z-index: -1;
 }
 
+.idcard-a4-pdf-stage *,
+.idcard-a4-pdf-stage *::before,
+.idcard-a4-pdf-stage *::after {
+  box-sizing: border-box;
+}
+
 .idcard-a4-pdf-stage .idcard-a4-sheet {
+  display: block;
   min-width: 0;
-  width: 100%;
-  min-height: 1075px;
-  border: 2.5px solid #0f172a;
-  padding: 16px 20px;
-  gap: 12px;
+  width: 718px;
+  min-height: 0;
+  background-color: #ffffff;
+  color: #000000;
+  border: 2px solid #0f172a;
+  padding: 14px 16px;
+  margin: 0;
 }
 
 .idcard-a4-pdf-stage .idcard-a4-page-header {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
   padding-bottom: 2px;
+  margin: 0 0 8mm 0;
 }
 
 .idcard-a4-pdf-stage .idcard-company-logo {
-  height: 34px;
-  max-width: 96px;
+  height: 30px;
+  width: auto;
+  max-width: 84px;
+  object-fit: contain;
+  display: block;
+}
+
+.idcard-a4-pdf-stage .idcard-form-block {
+  margin: 0;
+}
+
+.idcard-a4-pdf-stage .idcard-cut-divider {
+  border-top: 1.5px dashed #64748b;
+  margin: 8mm 0;
+  height: 0;
 }
 
 .idcard-a4-pdf-stage .idcard-sheet-table {
-  font-size: 14px;
-  line-height: 1.32;
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-family: 'Noto Sans Bengali', 'Plus Jakarta Sans', sans-serif;
+  font-size: 11.5pt;
+  line-height: 1.3;
+  color: #000000;
 }
 
 .idcard-a4-pdf-stage .idcard-sheet-table .col-sl {
-  width: 34px;
+  width: 32px;
 }
 
 .idcard-a4-pdf-stage .idcard-sheet-table .col-label {
-  width: 116px;
+  width: 106px;
+}
+
+.idcard-a4-pdf-stage .idcard-sheet-table .col-value {
+  width: auto;
 }
 
 .idcard-a4-pdf-stage .idcard-sheet-table .col-photo {
-  width: 178px;
+  width: 146px;
 }
 
 .idcard-a4-pdf-stage .idcard-sheet-table th,
 .idcard-a4-pdf-stage .idcard-sheet-table td {
-  padding: 6.5px 9px;
+  border: 1.5px solid #0f172a;
+  padding: 4.5pt 6pt;
+  vertical-align: middle;
+}
+
+.idcard-a4-pdf-stage .idcard-sheet-title {
+  font-size: 14pt;
+  font-weight: 800;
+  text-align: center;
+  padding: 5pt 6pt;
+  background-color: #ffffff;
+  color: #000000;
+}
+
+.idcard-a4-pdf-stage .idcard-sheet-table .cell-val {
+  font-weight: 600;
+  word-break: break-word;
+}
+
+.idcard-a4-pdf-stage .idcard-sheet-table .cell-address-val {
+  padding: 7px 8px;
+  line-height: 1.42;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.idcard-a4-pdf-stage .idcard-sheet-table .cell-side-box {
+  text-align: center;
+  font-weight: 700;
+  border: 2px solid #0f172a;
 }
 
 .idcard-a4-pdf-stage .idcard-sheet-table .cell-photo-box {
   padding: 6px;
+  vertical-align: middle;
 }
 
 .idcard-a4-pdf-stage .idcard-photo-frame {
-  width: 162px;
-  height: 202px;
-  padding: 10px;
-  border: 2px solid #0f172a;
-  border-radius: 12px;
-  font-size: 13px;
-  line-height: 1.45;
+  width: 130px;
+  height: 162px;
+  margin: 0 auto;
+  padding: 8px;
+  border: 1.8px solid #0f172a;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.42;
+  color: #1e293b;
+  background-color: #ffffff;
 }
 
 .idcard-a4-pdf-stage .idcard-sheet-table .cell-signature-box {
+  background-color: #ffffff;
+  vertical-align: top;
   padding: 0;
 }
 
 .idcard-a4-pdf-stage .idcard-signature-header {
-  padding: 5px 8px;
-  font-size: 13.5px;
-}
-
-.idcard-a4-pdf-stage .idcard-sheet-table .cell-address-val {
-  padding: 8px 9px;
-  line-height: 1.44;
-}
-
-.idcard-a4-pdf-stage .idcard-sheet-title {
-  font-size: 18px;
-  padding: 6px 10px;
+  padding: 4px 6px;
+  border-bottom: 1.5px solid #0f172a;
+  background-color: #f8fafc;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+  color: #0f172a;
 }
 
 @media (max-width: 340px) {

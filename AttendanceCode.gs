@@ -3439,32 +3439,48 @@ function handleSaveIdCardInput_(payload) {
     rawEntries = [payload];
   }
 
-  const meaningfulKeys = ['name', 'rank', 'joining', 'phone', 'blood', 'nid', 'address'];
+  const bnToEnDigits_ = (s) =>
+    String(s || '').replace(/[০-৯]/g, (ch) => String(ch.charCodeAt(0) - 0x09E6));
+  const enToBnDigits_ = (s) =>
+    String(s || '').replace(/[0-9]/g, (ch) => String.fromCharCode(0x09E6 + Number(ch)));
+  const hasBanglaText_ = (s) => /[\u0980-\u09FF]/.test(String(s || ''));
+
+  const meaningfulKeys = ['name', 'phone', 'address', 'blood', 'nid'];
   const entries = [];
   for (let i = 0; i < rawEntries.length; i++) {
     const item = rawEntries[i] || {};
     const clk = normalizeClockInput_(item.clock);
     if (!clk) continue;
+
+    const rawName = cleanFieldValue_(item.name).replace(/[A-Za-z]/g, '').replace(/\s+/g, ' ').trim();
+    const cleanName = hasBanglaText_(rawName) ? rawName : '';
+
+    const cleanPhone = bnToEnDigits_(cleanFieldValue_(item.phone)).replace(/[^0-9]/g, '');
+
+    const rawAddr = enToBnDigits_(cleanFieldValue_(item.address)).replace(/[A-Za-z]/g, '').replace(/\s+/g, ' ').trim();
+    const cleanAddr = hasBanglaText_(rawAddr) ? rawAddr : '';
+
+    const cleanBlood = cleanFieldValue_(item.blood);
+    const cleanNid = bnToEnDigits_(cleanFieldValue_(item.nid)).replace(/[^0-9]/g, '');
+
+    const sanitized = {
+      clock: clk,
+      name: cleanName,
+      phone: cleanPhone,
+      address: cleanAddr,
+      blood: cleanBlood,
+      nid: cleanNid
+    };
+
     let hasMeaningful = false;
     for (let k = 0; k < meaningfulKeys.length; k++) {
-      if (cleanFieldValue_(item[meaningfulKeys[k]])) {
+      if (sanitized[meaningfulKeys[k]]) {
         hasMeaningful = true;
         break;
       }
     }
     if (!hasMeaningful) continue;
-    entries.push({
-      clock: clk,
-      name: cleanFieldValue_(item.name),
-      rank: cleanFieldValue_(item.rank),
-      joining: cleanFieldValue_(item.joining),
-      phone: cleanFieldValue_(item.phone),
-      blood: cleanFieldValue_(item.blood),
-      nid: cleanFieldValue_(item.nid),
-      address: cleanFieldValue_(item.address),
-      type: cleanFieldValue_(item.type),
-      division: cleanFieldValue_(item.division)
-    });
+    entries.push(sanitized);
   }
 
   if (entries.length === 0) {
@@ -3523,7 +3539,11 @@ function handleSaveIdCardInput_(payload) {
     }
 
     const nowDisplay = Utilities.formatDate(new Date(), ATT_CONFIG.TIMEZONE, 'dd-MMM-yyyy, hh:mm:ss a');
-    const editableKeys = ['name', 'rank', 'joining', 'phone', 'blood', 'nid', 'address', 'type', 'division'];
+    const editableKeys = ['name', 'phone', 'address', 'blood', 'nid'];
+    const userFieldDefByKey = {};
+    for (let u = 0; u < USER_INPUT_IDCARD_FIELDS_.length; u++) {
+      userFieldDefByKey[USER_INPUT_IDCARD_FIELDS_[u].key] = USER_INPUT_IDCARD_FIELDS_[u];
+    }
     let updatedCount = 0;
     let createdCount = 0;
     const savedClocks = [];
@@ -3537,14 +3557,14 @@ function handleSaveIdCardInput_(payload) {
       }
 
       if (targetRow !== -1) {
-        // Existing guard row: update ONLY [User Input] columns & Sources (never overwrite official HR data)
+        // Existing guard row: update ONLY allowed [User Input] columns & Sources (never overwrite official HR data)
         for (let k = 0; k < editableKeys.length; k++) {
           const key = editableKeys[k];
           const val = entry[key];
           const colNum = userColByKey[key];
           if (!colNum || colNum < 1 || !val) continue;
           const cell = gmSheet.getRange(targetRow, colNum);
-          const def = USER_INPUT_IDCARD_FIELDS_[k];
+          const def = userFieldDefByKey[key];
           if (def && def.isText) cell.setNumberFormat('@');
           cell.setValue(val).setBackground('#fffbeb');
         }

@@ -2076,22 +2076,35 @@ function extractIdCardSlotEntry(slotFields) {
   if (!clock) return null;
 
   const valOf = (key) => (slotFields[key] && slotFields[key].input ? slotFields[key].input.value.trim() : '');
+  const hasBangla = (s) => /[\u0980-\u09FF]/.test(s);
+
+  const rawName = valOf('name').replace(/[A-Za-z]/g, '').replace(/\s+/g, ' ').trim();
+  const cleanName = hasBangla(rawName) ? rawName : '';
+
   const rawPhone = valOf('phone');
+  const cleanPhone = rawPhone
+    ? (normalizeBangladeshiPhone(rawPhone) || toEnglishNumeric(rawPhone).replace(/[^0-9]/g, ''))
+    : '';
+
+  const rawAddress = toBanglaDigits(valOf('address')).replace(/[A-Za-z]/g, '').replace(/\s+/g, ' ').trim();
+  const cleanAddress = hasBangla(rawAddress) ? rawAddress : '';
+
+  const rawBlood = valOf('blood');
+  const cleanBlood = rawBlood ? (normalizeBloodGroupToBangla(rawBlood) || rawBlood) : '';
+
   const rawNid = valOf('nid');
+  const cleanNid = rawNid ? toEnglishNumeric(rawNid).replace(/[^0-9]/g, '') : '';
+
   const entry = {
     clock: clock,
-    name: valOf('name'),
-    rank: valOf('rank'),
-    joining: valOf('joining'),
-    phone: rawPhone ? (normalizeBangladeshiPhone(rawPhone) || rawPhone) : '',
-    blood: normalizeBloodGroupToBangla(valOf('blood')) || valOf('blood'),
-    nid: rawNid ? (toEnglishNumeric(rawNid) || rawNid) : '',
-    address: valOf('address'),
-    type: IDCARD_DEFAULTS.type,
-    division: IDCARD_DEFAULTS.division
+    name: cleanName,
+    phone: cleanPhone,
+    address: cleanAddress,
+    blood: cleanBlood,
+    nid: cleanNid
   };
 
-  const hasMeaningful = ['name', 'rank', 'joining', 'phone', 'blood', 'nid', 'address'].some(
+  const hasMeaningful = ['name', 'phone', 'address', 'blood', 'nid'].some(
     (k) => Boolean(entry[k])
   );
   return hasMeaningful ? entry : null;
@@ -2351,14 +2364,41 @@ async function generateIdCardPdfFile(p1Fields, p2Fields) {
 
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
-    const canvas = await window.html2canvas(stage, {
-      scale: 2,
+    const rect = clone.getBoundingClientRect();
+    const captureW = Math.ceil(rect.width || stage.offsetWidth || 718);
+    const captureH = Math.ceil(rect.height || stage.offsetHeight);
+
+    const canvas = await window.html2canvas(clone, {
+      scale: 2.5,
       useCORS: true,
       backgroundColor: '#ffffff',
       logging: false,
-      width: stage.offsetWidth,
-      height: stage.offsetHeight,
-      windowWidth: stage.offsetWidth
+      scrollX: 0,
+      scrollY: 0,
+      x: 0,
+      y: 0,
+      width: captureW,
+      height: captureH,
+      windowWidth: captureW,
+      windowHeight: captureH,
+      onclone: (clonedDoc) => {
+        clonedDoc.documentElement.classList.remove('dark');
+        clonedDoc.documentElement.style.background = '#ffffff';
+        clonedDoc.body.style.background = '#ffffff';
+        clonedDoc.body.style.margin = '0';
+        clonedDoc.body.style.padding = '0';
+        const clonedStage = clonedDoc.querySelector('.idcard-a4-pdf-stage');
+        if (clonedStage) {
+          Array.from(clonedDoc.body.children).forEach((el) => {
+            if (el !== clonedStage) el.style.display = 'none';
+          });
+          clonedStage.style.position = 'static';
+          clonedStage.style.left = '0';
+          clonedStage.style.top = '0';
+          clonedStage.style.zIndex = '1';
+          clonedStage.style.transform = 'none';
+        }
+      }
     });
 
     const { jsPDF } = window.jspdf;
@@ -2371,7 +2411,7 @@ async function generateIdCardPdfFile(p1Fields, p2Fields) {
 
     const pageWidth = 210;
     const pageHeight = 297;
-    const margin = 8;
+    const margin = 10;
     const maxW = pageWidth - margin * 2;
     const maxH = pageHeight - margin * 2;
     const ratio = canvas.width / canvas.height;
@@ -2385,8 +2425,8 @@ async function generateIdCardPdfFile(p1Fields, p2Fields) {
 
     const x = (pageWidth - renderW) / 2;
     const y = margin;
-    const imgData = canvas.toDataURL('image/jpeg', 0.96);
-    doc.addImage(imgData, 'JPEG', x, y, renderW, renderH);
+    const imgData = canvas.toDataURL('image/png');
+    doc.addImage(imgData, 'PNG', x, y, renderW, renderH);
 
     const c1 = (p1Fields.clock && p1Fields.clock.input ? p1Fields.clock.input.value.trim() : '').replace(
       /[^A-Za-z0-9_-]/g,
