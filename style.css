@@ -20985,3 +20985,92 @@ html.dark .ata-fb-meter-free {
 
 
 
+
+/* In-App Console Modal Styles */
+.ata-inapp-console-card {
+  max-width: 480px;
+  width: 100%;
+}
+.ata-inapp-console-body {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+}
+.ata-inapp-console-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--bg-surface-subtle, #f8fafc);
+  border: 1px solid var(--border-color, #e2e8f0);
+}
+html.dark .ata-inapp-console-row {
+  background: rgba(30, 41, 59, 0.6);
+  border-color: rgba(148, 163, 184, 0.15);
+}
+.ata-inapp-lbl {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--text-muted, #64748b);
+}
+.ata-inapp-val {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  text-align: right;
+  word-break: break-all;
+}
+.ata-inapp-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+.ata-inapp-badge.is-ok {
+  background: rgba(236, 253, 245, 0.9);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  color: #047857;
+}
+html.dark .ata-inapp-badge.is-ok {
+  background: rgba(16, 185, 129, 0.2);
+  color: #6ee7b7;
+}
+.ata-inapp-badge.is-warn {
+  background: rgba(254, 243, 199, 0.9);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  color: #b45309;
+}
+html.dark .ata-inapp-badge.is-warn {
+  background: rgba(245, 158, 11, 0.2);
+  color: #fcd34d;
+}
+.ata-inapp-quota-summary {
+  margin-top: 4px;
+  padding: 12px;
+  border-radius: 10px;
+  background: rgba(5, 150, 105, 0.06);
+  border: 1px solid rgba(5, 150, 105, 0.2);
+}
+html.dark .ata-inapp-quota-summary {
+  background: rgba(16, 185, 129, 0.08);
+  border-color: rgba(52, 211, 153, 0.2);
+}
+.ata-inapp-q-title {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #064e3b;
+  margin-bottom: 6px;
+}
+html.dark .ata-inapp-q-title {
+  color: #a7f3d0;
+}
+.ata-inapp-q-details {
+  display: grid;
+  gap: 4px;
+  font-size: 0.75rem;
+  color: var(--text-primary);
+}

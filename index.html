@@ -3364,6 +3364,51 @@
           </div>
         </div>
 
+        <!-- In-App Console & Login Status Modal -->
+        <div id="ata-inapp-console-modal" class="ata-modal-backdrop hidden ata-nonprint" role="dialog" aria-modal="true" aria-labelledby="ata-inapp-console-title">
+          <div class="ata-modal-card ata-inapp-console-card">
+            <div class="ata-modal-head">
+              <div class="ata-section-title-row">
+                <span class="ata-title-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+                </span>
+                <div class="ata-card-head-copy">
+                  <h3 id="ata-inapp-console-title" class="ata-modal-title">G4S In-App Console &amp; Login</h3>
+                  <p class="ata-card-meta">Official Firebase &amp; Google Cloud telemetry staying inside APK app.</p>
+                </div>
+              </div>
+              <button type="button" id="ata-inapp-console-close-x" class="ata-modal-close-x" aria-label="Close">×</button>
+            </div>
+            <div class="ata-modal-body ata-inapp-console-body">
+              <div class="ata-inapp-console-row">
+                <span class="ata-inapp-lbl">Session Status</span>
+                <span id="ata-inapp-auth-status" class="ata-inapp-badge">Checking...</span>
+              </div>
+              <div class="ata-inapp-console-row">
+                <span class="ata-inapp-lbl">Firebase Project ID</span>
+                <strong class="ata-inapp-val lim-mono">second-karma-rc43l</strong>
+              </div>
+              <div class="ata-inapp-console-row">
+                <span class="ata-inapp-lbl">Database Instance</span>
+                <strong class="ata-inapp-val lim-mono">ai-studio-g4sprovidentfund-c78fda62-...</strong>
+              </div>
+              <div class="ata-inapp-console-row">
+                <span class="ata-inapp-lbl">Google Account Pool</span>
+                <strong class="ata-inapp-val lim-mono">nothingistruehereinourselves@gmail.com (15 GB)</strong>
+              </div>
+
+              <div id="ata-inapp-console-quota-summary" class="ata-inapp-quota-summary">
+                <div class="ata-inapp-q-title">Live Firestore &amp; Drive Quota Summary</div>
+                <div id="ata-inapp-q-details" class="ata-inapp-q-details">Loading quota meters...</div>
+              </div>
+            </div>
+            <div class="ata-modal-foot">
+              <button type="button" id="ata-inapp-login-btn" class="btn btn-secondary btn-compact">Sign In / Switch User</button>
+              <button type="button" id="ata-inapp-console-close-btn" class="btn btn-primary btn-compact">Close Console</button>
+            </div>
+          </div>
+        </div>
+
         <!-- Report Send Mail Confirmation Modal -->
         <div id="ata-mail-confirm-modal" class="ata-modal-backdrop hidden ata-nonprint" role="dialog" aria-modal="true" aria-labelledby="ata-mail-confirm-title">
           <div class="ata-modal-card ata-mail-confirm-card">

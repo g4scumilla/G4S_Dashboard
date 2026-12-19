@@ -5445,6 +5445,12 @@ export function initAttendanceAdminModule(portalRef) {
   ataEls.fbStorageBar = $('ata-fb-storage-bar');
   ataEls.fbQuotaStatus = $('ata-fb-quota-status');
   ataEls.fbConsoleBtn = $('ata-fb-console-btn');
+  ataEls.inAppConsoleModal = $('ata-inapp-console-modal');
+  ataEls.inAppAuthStatus = $('ata-inapp-auth-status');
+  ataEls.inAppQDetails = $('ata-inapp-q-details');
+  ataEls.inAppLoginBtn = $('ata-inapp-login-btn');
+  ataEls.inAppConsoleCloseX = $('ata-inapp-console-close-x');
+  ataEls.inAppConsoleCloseBtn = $('ata-inapp-console-close-btn');
   ataEls.backupExportBtn = $('ata-backup-export-btn');
   ataEls.backupExportLbl = $('ata-backup-export-lbl');
   ataEls.backupFileInput = $('ata-backup-file-input');
@@ -5769,11 +5775,57 @@ export function initAttendanceAdminModule(portalRef) {
 
   if (ataEls.fbConsoleBtn) {
     ataEls.fbConsoleBtn.addEventListener('click', () => {
-      showAtaBanner(
-        'To view official Firebase Console charts, ensure you are logged into your Google account in this browser. Database: ai-studio-g4sprovidentfund-c78fda62-b32a-414a-9a7f-f4e839f3ee2f (Project: second-karma-rc43l).',
-        false,
-        { toast: true, autoDismissMs: 6500 }
-      );
+      if (ataEls.inAppConsoleModal) {
+        ataEls.inAppConsoleModal.classList.remove('hidden');
+        const loggedIn = isAttendanceAdminLoggedIn();
+        if (ataEls.inAppAuthStatus) {
+          ataEls.inAppAuthStatus.textContent = loggedIn ? 'Signed In (Admin Active)' : 'Not Signed In — Guest Mode';
+          ataEls.inAppAuthStatus.className = loggedIn ? 'ata-inapp-badge is-ok' : 'ata-inapp-badge is-warn';
+        }
+        if (ataEls.inAppQDetails) {
+          const reads = ataEls.fbReadsVal?.textContent || '--';
+          const writes = ataEls.fbWritesVal?.textContent || '--';
+          const storage = ataEls.fbStorageVal?.textContent || '--';
+          const ptDay = ataEls.fbPtDay?.textContent || '--';
+          ataEls.inAppQDetails.innerHTML = `
+            <div><strong>Read Units Today:</strong> ${reads}</div>
+            <div><strong>Write Units Today:</strong> ${writes}</div>
+            <div><strong>Firestore Storage:</strong> ${storage}</div>
+            <div><strong>Billing Window:</strong> ${ptDay} (Pacific Time)</div>
+            <div style="margin-top:6px; color:var(--text-muted); font-size:11px;">Tracks all-device shared counters + exact document/index byte formulas. Stays 100% inside APK app without leaving view.</div>
+          `;
+        }
+      } else {
+        showAtaBanner(
+          'To view official Firebase Console charts, ensure you are logged into your Google account in this browser. Database: ai-studio-g4sprovidentfund-c78fda62-b32a-414a-9a7f-f4e839f3ee2f (Project: second-karma-rc43l).',
+          false,
+          { toast: true, autoDismissMs: 6500 }
+        );
+      }
+    });
+  }
+
+  if (ataEls.inAppConsoleCloseX) {
+    ataEls.inAppConsoleCloseX.addEventListener('click', () => {
+      if (ataEls.inAppConsoleModal) ataEls.inAppConsoleModal.classList.add('hidden');
+    });
+  }
+  if (ataEls.inAppConsoleCloseBtn) {
+    ataEls.inAppConsoleCloseBtn.addEventListener('click', () => {
+      if (ataEls.inAppConsoleModal) ataEls.inAppConsoleModal.classList.add('hidden');
+    });
+  }
+  if (ataEls.inAppLoginBtn) {
+    ataEls.inAppLoginBtn.addEventListener('click', () => {
+      if (ataEls.inAppConsoleModal) ataEls.inAppConsoleModal.classList.add('hidden');
+      openAuthModal('signin');
+    });
+  }
+  if (ataEls.inAppConsoleModal) {
+    ataEls.inAppConsoleModal.addEventListener('click', (e) => {
+      if (e.target === ataEls.inAppConsoleModal) {
+        ataEls.inAppConsoleModal.classList.add('hidden');
+      }
     });
   }
 
