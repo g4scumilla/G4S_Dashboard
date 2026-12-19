@@ -1819,36 +1819,75 @@ function formatDateToBanglaIdFormat(cellOrValue) {
   return ddBangla + '-' + monthBangla + '-' + yyyyBangla;
 }
 
+const idcardLookupCache = new Map();
+let lastSavedIdCardSignature = '';
+
 function getLocalIdCardInfo(clock) {
   const cleanClock = String(clock || '').trim();
-  if (!cleanClock) return { joiningDateBangla: '', rankBangla: '' };
+  const empty = {
+    name: '',
+    joiningDateBangla: '',
+    rankBangla: '',
+    phone: '',
+    blood: '',
+    nid: '',
+    address: '',
+    type: '',
+    division: ''
+  };
+  if (!cleanClock) return empty;
   const stripped = cleanClock.replace(/^0+/, '');
   const entry =
     state.directoryByClock.get(cleanClock) ||
     (stripped ? state.directoryByClock.get(stripped) : null);
-  if (!entry) return { joiningDateBangla: '', rankBangla: '' };
+  if (!entry) return empty;
   return {
+    ...empty,
     joiningDateBangla: entry.joiningDateBangla || '',
     rankBangla: entry.rankBangla || formatRankToBangla(entry.rank)
   };
 }
 
+function formatIdCardLookupResult(data, localInfo) {
+  const off = (data && data.official) || {};
+  const usr = (data && data.userInput) || {};
+
+  const rawJoiningUser = String(usr.joining || '').trim();
+  const joiningUser = rawJoiningUser
+    ? (formatDateToBanglaIdFormat(rawJoiningUser) || rawJoiningUser)
+    : '';
+  const joiningOfficial = off.joiningDate ? formatDateToBanglaIdFormat(off.joiningDate) : '';
+
+  const rawRankUser = String(usr.rank || '').trim();
+  const rankUser = rawRankUser ? formatRankToBangla(rawRankUser) : '';
+  const rankOfficial = off.rank ? formatRankToBangla(off.rank) : '';
+
+  const rawPhone = String(usr.phone || off.phone || '').trim();
+  const cleanPhone = rawPhone ? (normalizeBangladeshiPhone(rawPhone) || rawPhone) : '';
+
+  const rawNid = String(usr.nid || off.nid || '').trim();
+  const cleanNid = rawNid ? (toEnglishNumeric(rawNid) || rawNid) : '';
+
+  return {
+    name: String(usr.name || off.bnName || '').trim(),
+    rankBangla: rankUser || rankOfficial || localInfo.rankBangla || '',
+    joiningDateBangla: joiningUser || joiningOfficial || localInfo.joiningDateBangla || '',
+    phone: cleanPhone,
+    blood: normalizeBloodGroupToBangla(usr.blood || off.blood || ''),
+    nid: cleanNid,
+    address: String(usr.address || off.bnAddress || '').trim(),
+    type: String(usr.type || '').trim(),
+    division: String(usr.division || '').trim()
+  };
+}
+
 async function resolveExistingIdCardInfo(clock) {
   const cleanClock = String(clock || '').trim();
-  if (!cleanClock) return { joiningDateBangla: '', rankBangla: '' };
-
   const localInfo = getLocalIdCardInfo(cleanClock);
-  if (localInfo.joiningDateBangla || localInfo.rankBangla) {
-    return localInfo;
-  }
+  if (!cleanClock) return localInfo;
 
-  // Only query Apps Script fallback if directory didn't find it (or didn't finish loading)
-  const stripped = cleanClock.replace(/^0+/, '');
-  const entryExistsInDir =
-    state.directoryLoaded &&
-    (state.directoryByClock.has(cleanClock) || (stripped && state.directoryByClock.has(stripped)));
-  if (entryExistsInDir) {
-    return localInfo;
+  if (idcardLookupCache.has(cleanClock)) {
+    return idcardLookupCache.get(cleanClock);
   }
 
   const apiUrl = getConfiguredUrl();
@@ -1858,21 +1897,110 @@ async function resolveExistingIdCardInfo(clock) {
 
   try {
     const data = await callAppsScript(apiUrl, {
+      action: 'idcardlookup',
+      clock: cleanClock
+    });
+    if (data && data.ok === true) {
+      const formatted = data.found ? formatIdCardLookupResult(data, localInfo) : localInfo;
+      idcardLookupCache.set(cleanClock, formatted);
+      return formatted;
+    }
+  } catch (_) {
+    // Fall back below if idcardlookup is unavailable or offline
+  }
+
+  if (localInfo.joiningDateBangla || localInfo.rankBangla) {
+    return localInfo;
+  }
+
+  const stripped = cleanClock.replace(/^0+/, '');
+  const entryExistsInDir =
+    state.directoryLoaded &&
+    (state.directoryByClock.has(cleanClock) || (stripped && state.directoryByClock.has(stripped)));
+  if (entryExistsInDir) {
+    return localInfo;
+  }
+
+  try {
+    const data = await callAppsScript(apiUrl, {
       action: 'lookup',
       clock: cleanClock
     });
     if (data && data.ok === true && data.record) {
-      return {
+      const fallback = {
+        ...localInfo,
         joiningDateBangla: data.record.joiningDate
           ? formatDateToBanglaIdFormat(data.record.joiningDate)
           : '',
         rankBangla: data.record.rank ? formatRankToBangla(data.record.rank) : ''
       };
+      idcardLookupCache.set(cleanClock, fallback);
+      return fallback;
     }
   } catch (_) {
     // Existing sheet lookup is optional; ignore lookup network errors cleanly
   }
   return localInfo;
+}
+
+function extractIdCardSlotEntry(slotFields) {
+  if (!slotFields || !slotFields.clock || !slotFields.clock.input) return null;
+  const rawClock = slotFields.clock.input.value.trim();
+  const clock = toEnglishNumeric(rawClock) || rawClock;
+  if (!clock) return null;
+
+  const valOf = (key) => (slotFields[key] && slotFields[key].input ? slotFields[key].input.value.trim() : '');
+  const rawPhone = valOf('phone');
+  const rawNid = valOf('nid');
+  const entry = {
+    clock: clock,
+    name: valOf('name'),
+    rank: valOf('rank'),
+    joining: valOf('joining'),
+    phone: rawPhone ? (normalizeBangladeshiPhone(rawPhone) || rawPhone) : '',
+    blood: normalizeBloodGroupToBangla(valOf('blood')) || valOf('blood'),
+    nid: rawNid ? (toEnglishNumeric(rawNid) || rawNid) : '',
+    address: valOf('address'),
+    type: valOf('type'),
+    division: valOf('division')
+  };
+
+  const hasMeaningful = ['name', 'rank', 'joining', 'phone', 'blood', 'nid', 'address'].some(
+    (k) => Boolean(entry[k])
+  );
+  return hasMeaningful ? entry : null;
+}
+
+async function saveIdCardSlotsToMaster(p1Fields, p2Fields) {
+  const apiUrl = getConfiguredUrl();
+  if (!apiUrl) return;
+
+  const entries = [extractIdCardSlotEntry(p1Fields), extractIdCardSlotEntry(p2Fields)].filter(Boolean);
+  if (entries.length === 0) return;
+
+  const signature = JSON.stringify(entries);
+  if (signature === lastSavedIdCardSignature) return;
+  lastSavedIdCardSignature = signature;
+
+  entries.forEach((e) => {
+    if (e.clock) idcardLookupCache.delete(e.clock);
+  });
+
+  try {
+    const res = await callAppsScript(apiUrl, {
+      action: 'saveidcardinput',
+      entries: entries
+    });
+    if (!res || res.ok !== true) {
+      if (lastSavedIdCardSignature === signature) {
+        lastSavedIdCardSignature = '';
+      }
+    }
+  } catch (_) {
+    if (lastSavedIdCardSignature === signature) {
+      lastSavedIdCardSignature = '';
+    }
+  }
 }
 
 function getIdCardSlotElements(slot) {
@@ -2151,6 +2279,7 @@ async function handleShareIdCardPdf(p1Fields, p2Fields) {
   hideElement(els.idcardShareStatus);
   syncIdCardSlotToSheet('p1', p1Fields);
   syncIdCardSlotToSheet('p2', p2Fields);
+  void saveIdCardSlotsToMaster(p1Fields, p2Fields);
   setIdCardSharingState(true);
 
   try {
@@ -2220,6 +2349,7 @@ async function handlePrintIdCard(p1Fields, p2Fields) {
   hideElement(els.idcardShareStatus);
   syncIdCardSlotToSheet('p1', p1Fields);
   syncIdCardSlotToSheet('p2', p2Fields);
+  void saveIdCardSlotsToMaster(p1Fields, p2Fields);
   await prepareIdCardImages(els.idcardA4Sheet);
 
   const c1 = (p1Fields.clock && p1Fields.clock.input ? p1Fields.clock.input.value.trim() : '').replace(
@@ -3310,58 +3440,63 @@ function initIdCardTool() {
 
       const p1ClockChanged = slotClocksLoaded.p1 !== clock1;
       const p2ClockChanged = slotClocksLoaded.p2 !== clock2;
-      const p1NeedsLookup =
-        clock1 &&
-        (p1ClockChanged ||
-          !(p1Fields.joining && p1Fields.joining.input && p1Fields.joining.input.value.trim()) ||
-          !(p1Fields.rank && p1Fields.rank.input && p1Fields.rank.input.value.trim()));
-      const p2NeedsLookup =
-        clock2 &&
-        (p2ClockChanged ||
-          !(p2Fields.joining && p2Fields.joining.input && p2Fields.joining.input.value.trim()) ||
-          !(p2Fields.rank && p2Fields.rank.input && p2Fields.rank.input.value.trim()));
+      const slotHasEmptyField = (fields) =>
+        ['name', 'rank', 'joining', 'phone', 'blood', 'nid', 'address'].some(
+          (k) => !(fields[k] && fields[k].input && fields[k].input.value.trim())
+        );
+      const p1NeedsLookup = Boolean(clock1 && (p1ClockChanged || slotHasEmptyField(p1Fields)));
+      const p2NeedsLookup = Boolean(clock2 && (p2ClockChanged || slotHasEmptyField(p2Fields)));
 
       const [info1, info2] = await Promise.all([
         p1NeedsLookup ? resolveExistingIdCardInfo(clock1) : Promise.resolve(null),
         p2NeedsLookup ? resolveExistingIdCardInfo(clock2) : Promise.resolve(null)
       ]);
 
-      if (p1Fields.clock && p1Fields.clock.input) {
-        p1Fields.clock.input.value = clock1;
-      }
-      if (p2Fields.clock && p2Fields.clock.input) {
-        p2Fields.clock.input.value = clock2;
-      }
+      const applyLookupToSlot = (fields, clk, info, clockChanged) => {
+        if (fields.clock && fields.clock.input) {
+          fields.clock.input.value = clk;
+        }
+        const clearableKeys = ['name', 'rank', 'joining', 'phone', 'blood', 'nid', 'address'];
+        if (!clk) {
+          clearableKeys.forEach((k) => {
+            if (fields[k] && fields[k].input) fields[k].input.value = '';
+          });
+          Object.keys(IDCARD_DEFAULTS).forEach((k) => {
+            if (fields[k] && fields[k].input) fields[k].input.value = IDCARD_DEFAULTS[k];
+          });
+          return;
+        }
+        if (info === null) return;
 
-      if (p1Fields.joining && p1Fields.joining.input) {
-        if (!clock1) {
-          p1Fields.joining.input.value = '';
-        } else if (info1 !== null && (p1ClockChanged || !p1Fields.joining.input.value.trim())) {
-          p1Fields.joining.input.value = info1.joiningDateBangla;
-        }
-      }
-      if (p1Fields.rank && p1Fields.rank.input) {
-        if (!clock1) {
-          p1Fields.rank.input.value = '';
-        } else if (info1 !== null && (p1ClockChanged || !p1Fields.rank.input.value.trim())) {
-          p1Fields.rank.input.value = info1.rankBangla;
-        }
-      }
+        const fieldMap = {
+          name: info.name || '',
+          rank: info.rankBangla || '',
+          joining: info.joiningDateBangla || '',
+          phone: info.phone || '',
+          blood: info.blood || '',
+          nid: info.nid || '',
+          address: info.address || ''
+        };
+        clearableKeys.forEach((k) => {
+          const inp = fields[k] && fields[k].input;
+          if (!inp) return;
+          if (clockChanged || !inp.value.trim()) {
+            inp.value = fieldMap[k];
+          }
+        });
+        ['type', 'division'].forEach((k) => {
+          const inp = fields[k] && fields[k].input;
+          if (!inp) return;
+          if (clockChanged) {
+            inp.value = info[k] || IDCARD_DEFAULTS[k] || '';
+          } else if (info[k] && (!inp.value.trim() || inp.value.trim() === IDCARD_DEFAULTS[k])) {
+            inp.value = info[k];
+          }
+        });
+      };
 
-      if (p2Fields.joining && p2Fields.joining.input) {
-        if (!clock2) {
-          p2Fields.joining.input.value = '';
-        } else if (info2 !== null && (p2ClockChanged || !p2Fields.joining.input.value.trim())) {
-          p2Fields.joining.input.value = info2.joiningDateBangla;
-        }
-      }
-      if (p2Fields.rank && p2Fields.rank.input) {
-        if (!clock2) {
-          p2Fields.rank.input.value = '';
-        } else if (info2 !== null && (p2ClockChanged || !p2Fields.rank.input.value.trim())) {
-          p2Fields.rank.input.value = info2.rankBangla;
-        }
-      }
+      applyLookupToSlot(p1Fields, clock1, info1, p1ClockChanged);
+      applyLookupToSlot(p2Fields, clock2, info2, p2ClockChanged);
 
       if (p1ClockChanged) {
         clearNidCameraQueue('p1');
@@ -3395,6 +3530,7 @@ function initIdCardTool() {
       hideElement(els.idcardShareStatus);
       syncIdCardSlotToSheet('p1', p1Fields);
       syncIdCardSlotToSheet('p2', p2Fields);
+      void saveIdCardSlotsToMaster(p1Fields, p2Fields);
       hideElement(els.idcardReviewPanel);
       showElement(els.idcardResult);
       syncIdCardStepIndicator(3);
@@ -3452,6 +3588,7 @@ function initIdCardTool() {
   if (els.idcardResetBtn) {
     els.idcardResetBtn.addEventListener('click', () => {
       idcardSubmitted = false;
+      lastSavedIdCardSignature = '';
       els.idcardClock1Input.value = '';
       els.idcardClock2Input.value = '';
       slotClocksLoaded.p1 = null;
