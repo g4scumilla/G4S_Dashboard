@@ -621,6 +621,28 @@
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg>
                 </span>
               </a>
+
+              <!-- Tool 5: Nominal Roll (Excel Creation from Master Clocks) -->
+              <a href="#tools-nominal-roll" id="tools-nominal-roll-link" class="tools-menu-card" data-search-keywords="nominal roll excel xlsx client guard list master clock remarks নমিনাল রোল এক্সেল তালিকা">
+                <div class="tools-card-icon-wrap tools-icon-nominal-roll" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+                    <path d="M3 9h18"></path>
+                    <path d="M9 21V9"></path>
+                    <path d="M13 13h5"></path>
+                    <path d="M13 17h5"></path>
+                  </svg>
+                </div>
+                <div class="tools-card-heading-group">
+                  <div class="tools-card-title-row">
+                    <h3 class="tools-card-title" data-i18n="tools.nominalRoll.title">Nominal Roll</h3>
+                  </div>
+                  <p class="tools-card-sub" data-i18n="tools.nominalRoll.sub">Create &amp; export client Excel nominal rolls from Master Clocks.</p>
+                </div>
+                <span class="tools-chevron-tile" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg>
+                </span>
+              </a>
             </div>
           </section>
 
@@ -6115,6 +6137,163 @@ Best regards,</textarea>
                 </svg>
                 <span data-i18n="idcard.editAgainBtn">Edit Details</span>
               </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- User Tool: Nominal Roll Excel Builder Subview -->
+        <div id="tools-nominal-roll-view" class="tools-subview hidden ata-nonprint" aria-label="Nominal Roll">
+          <div class="ata-shell">
+            <header class="ata-header menu-mod-header">
+              <div class="ata-header-left">
+                <a href="#tools" id="nr-back-btn" class="ata-back-btn" data-i18n-aria-label="tools.backToMenuAria" aria-label="Back to Menu">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+                </a>
+                <div class="menu-mod-icon tools-icon-nominal-roll" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+                    <path d="M3 9h18"></path>
+                    <path d="M9 21V9"></path>
+                    <path d="M13 13h5"></path>
+                    <path d="M13 17h5"></path>
+                  </svg>
+                </div>
+                <div class="ata-header-copy">
+                  <span class="menu-mod-eyebrow" data-i18n="menuHeader.eyebrow.nominalRoll">User Tool · Excel Export</span>
+                  <h2 class="ata-header-title" data-i18n="tools.nominalRoll.title">Nominal Roll</h2>
+                  <p class="ata-header-sub" data-i18n="tools.nominalRoll.viewSub">Build a client Nominal Roll from Master Clocks and export as Excel (.xlsx) with the G4S logo.</p>
+                </div>
+              </div>
+            </header>
+
+            <div id="nr-banner" class="ata-banner hidden" role="status" aria-live="polite">
+              <span id="nr-banner-text"></span>
+            </div>
+
+            <div class="nr-stack">
+              <!-- Saved Nominal Rolls (Google Sheet) -->
+              <section class="ata-card nr-card" aria-label="Saved Nominal Rolls">
+                <div class="nr-card-head">
+                  <h3 class="ata-card-title" data-i18n="nr.savedCardTitle">Saved Clients (Sheet)</h3>
+                  <button type="button" id="nr-refresh-saved-btn" class="nr-link-btn" data-i18n="nr.refreshSaved">Refresh</button>
+                </div>
+                <div class="nr-saved-bar">
+                  <select id="nr-saved-select" class="nr-input nr-saved-select" aria-label="Saved Client Nominal Rolls">
+                    <option value="">No saved clients yet</option>
+                  </select>
+                  <div class="nr-saved-actions">
+                    <button type="button" id="nr-load-saved-btn" class="btn btn-mint-outline btn-compact ata-touch-btn" disabled>
+                      <span data-i18n="nr.loadSaved">Load</span>
+                    </button>
+                    <button type="button" id="nr-delete-saved-btn" class="btn btn-secondary btn-compact ata-touch-btn nr-delete-btn" disabled>
+                      <span id="nr-delete-saved-label" data-i18n="nr.deleteSaved">Delete</span>
+                    </button>
+                  </div>
+                </div>
+              </section>
+
+              <!-- Client Header Details -->
+              <section class="ata-card nr-card" aria-label="Client Header Details">
+                <div class="nr-card-head">
+                  <h3 class="ata-card-title" data-i18n="nr.headerCardTitle">Client Header</h3>
+                </div>
+                <div class="nr-grid">
+                  <label class="nr-field" for="nr-client-name">
+                    <span class="nr-field-lbl" data-i18n="nr.clientName">Client Name</span>
+                    <input type="text" id="nr-client-name" class="nr-input" data-i18n-placeholder="nr.clientNamePh" placeholder="Enter client name" />
+                  </label>
+                  <label class="nr-field" for="nr-update-date">
+                    <span class="nr-field-lbl" data-i18n="nr.updateDate">Update Date</span>
+                    <input type="date" id="nr-update-date" class="nr-input" />
+                  </label>
+                  <label class="nr-field nr-field-wide" for="nr-client-address">
+                    <span class="nr-field-lbl" data-i18n="nr.clientAddress">Client Address</span>
+                    <input type="text" id="nr-client-address" class="nr-input" data-i18n-placeholder="nr.clientAddressPh" placeholder="Enter client address" />
+                  </label>
+                </div>
+              </section>
+
+              <!-- Add from Master Clocks -->
+              <section class="ata-card nr-card" aria-label="Add from Master Clocks">
+                <div class="nr-card-head">
+                  <h3 class="ata-card-title" data-i18n="nr.pickTitle">Add from Master Clocks</h3>
+                  <span id="nr-master-status" class="nr-master-status"></span>
+                </div>
+                <div class="nr-picker-row">
+                  <div class="nr-search-wrap">
+                    <input
+                      type="text"
+                      id="nr-clock-search"
+                      class="nr-input"
+                      autocomplete="off"
+                      data-i18n-placeholder="nr.searchPh"
+                      placeholder="Search by Clock No, Name, or Rank..."
+                    />
+                    <div id="nr-clock-suggestions" class="nr-suggestions hidden" role="listbox" aria-label="Master Clock suggestions"></div>
+                  </div>
+                  <button type="button" id="nr-add-manual-btn" class="btn btn-secondary btn-compact ata-touch-btn">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                    <span data-i18n="nr.addManualBtn">Add Blank Row</span>
+                  </button>
+                </div>
+              </section>
+
+              <!-- Live Sheet Preview & Export -->
+              <section class="ata-card nr-card" aria-label="Nominal Roll Sheet">
+                <div class="nr-card-head">
+                  <h3 class="ata-card-title" data-i18n="nr.previewTitle">Nominal Roll Sheet</h3>
+                </div>
+
+                <div class="nr-sheet-preview-head" aria-label="Excel Header Preview">
+                  <div class="nr-sheet-meta">
+                    <div class="nr-sheet-meta-line"><strong>Client Name:</strong> <span id="nr-preview-client">—</span></div>
+                    <div class="nr-sheet-meta-line"><strong>Client Address:</strong> <span id="nr-preview-address">—</span></div>
+                    <div class="nr-sheet-meta-line"><strong>Update Date:</strong> <span id="nr-preview-date">—</span></div>
+                  </div>
+                  <img
+                    src="./assets/aistudio/images__1__44af763e.png"
+                    alt="G4S Logo"
+                    class="nr-sheet-logo"
+                    referrerpolicy="no-referrer"
+                  />
+                </div>
+
+                <p id="nr-empty-note" class="nr-empty-note" data-i18n="nr.emptyNote">No guards added yet. Search a Master Clock above or tap "Add Blank Row".</p>
+
+                <div id="nr-table-wrap" class="nr-table-wrap hidden">
+                  <table class="nr-table" aria-label="Nominal Roll Guards Table">
+                    <thead>
+                      <tr>
+                        <th class="nr-col-sl" data-i18n="nr.thSl">Sl</th>
+                        <th class="nr-col-clock" data-i18n="nr.thClock">Clock</th>
+                        <th class="nr-col-name" data-i18n="nr.thName">Name</th>
+                        <th class="nr-col-rank" data-i18n="nr.thRank">Rank</th>
+                        <th class="nr-col-remarks" data-i18n="nr.thRemarks">Remarks</th>
+                        <th class="nr-col-act" aria-label="Actions"></th>
+                      </tr>
+                    </thead>
+                    <tbody id="nr-table-body"></tbody>
+                  </table>
+                </div>
+
+                <div class="nr-export-bar" role="group" aria-label="Nominal Roll Export Actions">
+                  <button type="button" id="nr-save-sheet-btn" class="btn btn-primary btn-compact ata-touch-btn" disabled>
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+                    <span data-i18n="nr.saveSheetBtn">Save to Sheet</span>
+                  </button>
+                  <button type="button" id="nr-download-excel-btn" class="btn btn-mint-outline btn-compact ata-touch-btn" disabled>
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="m9 13 6 6"/><path d="m15 13-6 6"/></svg>
+                    <span data-i18n="nr.downloadExcel">Download Excel (.xlsx)</span>
+                  </button>
+                  <button type="button" id="nr-share-excel-btn" class="btn btn-mint-outline btn-compact ata-touch-btn" disabled>
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+                    <span data-i18n="nr.shareExcel">Share Excel</span>
+                  </button>
+                  <button type="button" id="nr-clear-btn" class="btn btn-secondary btn-compact ata-touch-btn nr-clear-btn" disabled>
+                    <span id="nr-clear-btn-label" data-i18n="nr.clearBtn">Clear List</span>
+                  </button>
+                </div>
+              </section>
             </div>
           </div>
         </div>

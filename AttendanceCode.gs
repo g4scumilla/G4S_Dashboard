@@ -175,6 +175,18 @@ function doPost(e) {
     if (action === 'runadmintask') {
       return attJsonResponse_(handleRunAdminTask_(payload));
     }
+    if (action === 'nominalrolllist') {
+      return attJsonResponse_(handleNominalRollList_());
+    }
+    if (action === 'nominalrollget') {
+      return attJsonResponse_(handleNominalRollGet_(payload));
+    }
+    if (action === 'nominalrollsave') {
+      return attJsonResponse_(handleNominalRollSave_(payload));
+    }
+    if (action === 'nominalrolldelete') {
+      return attJsonResponse_(handleNominalRollDelete_(payload));
+    }
 
     return attJsonResponse_({
       ok: false,
@@ -4272,4 +4284,399 @@ function jsonResponse_(obj) {
     .createTextOutput(JSON.stringify(obj))
     .setMimeType(ContentService.MimeType.JSON);
 }
+
+/* ============================================================================
+ * NOMINAL ROLL PERMANENT STORAGE (1 Tab per Client: "NR - <Client Name>")
+ * Strict layout:
+ *   Row 1: A1:D1 "Client Name: ..." (left)  | E1:E3 "G4S" (top-right)
+ *   Row 2: A2:D2 "Client Address: ..." (left)
+ *   Row 3: A3:D3 "Update Date: ..." (left)
+ *   Row 4: A4:E4 "NOMINAL ROLL" (left)
+ *   Row 5: A5:E5 Sl | Clock | Name | Rank | Remarks (all left-aligned)
+ *   Rows 6..(5+N): data rows (all left-aligned, no Total Personnel row)
+ *   Grid trimmed strictly to (5 + max(1, N) + 1) rows x 6 cols (1 extra each).
+ * ========================================================================== */
+
+const NR_SHEET_PREFIX_ = 'NR - ';
+const NR_MAX_NAME_LEN_ = 90;
+const NR_HEADER_ROWS_ = 5;
+const NR_DATA_COLS_ = 5;
+
+function nrSanitizeClientName_(raw) {
+  return String(raw || '')
+    .replace(/[\r\n\t]+/g, ' ')
+    .replace(/[:\\/?*\[\]]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, NR_MAX_NAME_LEN_);
+}
+
+function nrSafeCellText_(raw) {
+  const s = String(raw == null ? '' : raw)
+    .replace(/[\r\n\t]+/g, ' ')
+    .trim();
+  if (!s) return '';
+  if (/^[=+\-@]/.test(s)) return "'" + s;
+  return s;
+}
+
+function nrStripLeadingQuote_(raw) {
+  const s = String(raw == null ? '' : raw).trim();
+  return s.startsWith("'") ? s.slice(1) : s;
+}
+
+function nrSheetNameForClient_(clientName) {
+  const clean = nrSanitizeClientName_(clientName);
+  if (!clean) return '';
+  return (NR_SHEET_PREFIX_ + clean).slice(0, 99);
+}
+
+function nrIsNominalRollSheetName_(name) {
+  return String(name || '').indexOf(NR_SHEET_PREFIX_) === 0;
+}
+
+function nrFormatDisplayDate_(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return s;
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const idx = parseInt(m[2], 10) - 1;
+  return m[3] + '-' + (months[idx] || m[2]) + '-' + m[1];
+}
+
+function nrTrimSheetToSize_(sheet, targetRows, targetCols) {
+  const wantRows = Math.max(NR_HEADER_ROWS_ + 2, Math.round(targetRows));
+  const wantCols = Math.max(NR_DATA_COLS_ + 1, Math.round(targetCols));
+
+  let maxRows = sheet.getMaxRows();
+  if (maxRows < wantRows) {
+    sheet.insertRowsAfter(maxRows, wantRows - maxRows);
+  } else if (maxRows > wantRows) {
+    sheet.deleteRows(wantRows + 1, maxRows - wantRows);
+  }
+
+  let maxCols = sheet.getMaxColumns();
+  if (maxCols < wantCols) {
+    sheet.insertColumnsAfter(maxCols, wantCols - maxCols);
+  } else if (maxCols > wantCols) {
+    sheet.deleteColumns(wantCols + 1, maxCols - wantCols);
+  }
+}
+
+function nrParsePrefixedLine_(cellText, prefix) {
+  const text = String(cellText || '').trim();
+  const low = text.toLowerCase();
+  const pLow = prefix.toLowerCase();
+  if (low.indexOf(pLow) === 0) {
+    return nrStripLeadingQuote_(text.slice(prefix.length).trim());
+  }
+  return nrStripLeadingQuote_(text);
+}
+
+function handleNominalRollList_() {
+  const ss = getPfSpreadsheet_();
+  const sheets = ss.getSheets();
+  const clients = [];
+
+  for (let i = 0; i < sheets.length; i++) {
+    const sh = sheets[i];
+    const name = sh.getName();
+    if (!nrIsNominalRollSheetName_(name)) continue;
+
+    let clientName = name.slice(NR_SHEET_PREFIX_.length).trim();
+    let updateDate = '';
+    let rowCount = 0;
+
+    try {
+      const lastRow = sh.getLastRow();
+      if (lastRow >= 3) {
+        const metaVals = sh.getRange(1, 1, 3, 1).getDisplayValues();
+        const parsedClient = nrParsePrefixedLine_(metaVals[0][0], 'Client Name:');
+        if (parsedClient && parsedClient !== '—') clientName = parsedClient;
+        const parsedDate = nrParsePrefixedLine_(metaVals[2][0], 'Update Date:');
+        if (parsedDate && parsedDate !== '—') updateDate = parsedDate;
+      }
+      if (lastRow >= NR_HEADER_ROWS_ + 1) {
+        const dataVals = sh.getRange(NR_HEADER_ROWS_ + 1, 1, lastRow - NR_HEADER_ROWS_, NR_DATA_COLS_).getDisplayValues();
+        for (let r = 0; r < dataVals.length; r++) {
+          const hasAny = String(dataVals[r][1] || '').trim() ||
+            String(dataVals[r][2] || '').trim() ||
+            String(dataVals[r][3] || '').trim() ||
+            String(dataVals[r][4] || '').trim();
+          if (hasAny) rowCount++;
+        }
+      }
+    } catch (_) {
+      // Keep fallback metadata from tab name
+    }
+
+    clients.push({
+      sheetName: name,
+      clientName: clientName,
+      updateDate: updateDate,
+      rowCount: rowCount
+    });
+  }
+
+  clients.sort(function(a, b) {
+    return a.clientName.toLowerCase().localeCompare(b.clientName.toLowerCase());
+  });
+
+  return { ok: true, clients: clients };
+}
+
+function handleNominalRollGet_(payload) {
+  const rawSheet = String((payload && payload.sheetName) || '').trim();
+  const rawClient = nrSanitizeClientName_((payload && payload.clientName) || '');
+  const targetName = rawSheet || (rawClient ? nrSheetNameForClient_(rawClient) : '');
+
+  if (!targetName || !nrIsNominalRollSheetName_(targetName)) {
+    return { ok: false, code: 'INVALID_CLIENT', message: 'Invalid Nominal Roll client tab.' };
+  }
+
+  const ss = getPfSpreadsheet_();
+  const sh = ss.getSheetByName(targetName);
+  if (!sh) {
+    return { ok: false, code: 'NOT_FOUND', message: 'Saved Nominal Roll not found for this client.' };
+  }
+
+  const fallbackClient = targetName.slice(NR_SHEET_PREFIX_.length).trim();
+  let clientName = fallbackClient;
+  let clientAddress = '';
+  let updateDate = '';
+  const rows = [];
+
+  const lastRow = sh.getLastRow();
+  if (lastRow >= 3) {
+    const metaVals = sh.getRange(1, 1, 3, 1).getDisplayValues();
+    const cName = nrParsePrefixedLine_(metaVals[0][0], 'Client Name:');
+    const cAddr = nrParsePrefixedLine_(metaVals[1][0], 'Client Address:');
+    const uDate = nrParsePrefixedLine_(metaVals[2][0], 'Update Date:');
+    if (cName && cName !== '—') clientName = cName;
+    if (cAddr && cAddr !== '—') clientAddress = cAddr;
+    if (uDate && uDate !== '—') updateDate = uDate;
+  }
+
+  if (lastRow >= NR_HEADER_ROWS_ + 1) {
+    const dataVals = sh.getRange(NR_HEADER_ROWS_ + 1, 1, lastRow - NR_HEADER_ROWS_, NR_DATA_COLS_).getDisplayValues();
+    for (let r = 0; r < dataVals.length; r++) {
+      const clock = nrStripLeadingQuote_(dataVals[r][1]);
+      const name = nrStripLeadingQuote_(dataVals[r][2]);
+      const rank = nrStripLeadingQuote_(dataVals[r][3]);
+      const remarks = nrStripLeadingQuote_(dataVals[r][4]);
+      if (!clock && !name && !rank && !remarks) continue;
+      rows.push({
+        clock: clock,
+        name: name,
+        rank: rank,
+        remarks: remarks
+      });
+    }
+  }
+
+  return {
+    ok: true,
+    record: {
+      sheetName: targetName,
+      clientName: clientName,
+      clientAddress: clientAddress,
+      updateDate: updateDate,
+      rows: rows
+    }
+  };
+}
+
+function handleNominalRollSave_(payload) {
+  const clientName = nrSanitizeClientName_(payload && payload.clientName);
+  if (!clientName) {
+    return { ok: false, code: 'CLIENT_REQUIRED', message: 'Client Name is required before saving.' };
+  }
+
+  const clientAddress = nrSafeCellText_(payload && payload.clientAddress);
+  const updateDateRaw = String((payload && payload.updateDate) || '').trim();
+  const updateDateDisplay = nrFormatDisplayDate_(updateDateRaw) || Utilities.formatDate(new Date(), CONFIG.TIMEZONE, 'dd-MMM-yyyy');
+
+  const inputRows = Array.isArray(payload && payload.rows) ? payload.rows : [];
+  const cleanRows = [];
+  for (let i = 0; i < inputRows.length; i++) {
+    const r = inputRows[i] || {};
+    const clock = nrStripLeadingQuote_(r.clock).replace(/[\r\n\t]+/g, ' ').trim();
+    const name = nrSafeCellText_(r.name);
+    const rank = nrSafeCellText_(r.rank);
+    const remarks = nrSafeCellText_(r.remarks);
+    if (!clock && !name && !rank && !remarks) continue;
+    cleanRows.push([cleanRows.length + 1, clock, name, rank, remarks]);
+  }
+
+  if (cleanRows.length === 0) {
+    return { ok: false, code: 'EMPTY_ROWS', message: 'Add at least one guard before saving.' };
+  }
+
+  const sheetName = nrSheetNameForClient_(clientName);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+
+  try {
+    const ss = getPfSpreadsheet_();
+    let sheet = ss.getSheetByName(sheetName);
+    const created = !sheet;
+    if (!sheet) {
+      sheet = ss.insertSheet(sheetName);
+    } else {
+      const existingFilter = sheet.getFilter();
+      if (existingFilter) existingFilter.remove();
+      const prevMaxRows = sheet.getMaxRows();
+      const prevMaxCols = sheet.getMaxColumns();
+      if (prevMaxRows >= 1 && prevMaxCols >= 1) {
+        const fullRange = sheet.getRange(1, 1, prevMaxRows, prevMaxCols);
+        fullRange.breakApart();
+        fullRange.clear();
+      }
+    }
+
+    const usedRows = NR_HEADER_ROWS_ + cleanRows.length;
+    const targetRows = usedRows + 1;       // Strictly 1 extra row
+    const targetCols = NR_DATA_COLS_ + 1;  // Strictly 1 extra column (Col F)
+    nrTrimSheetToSize_(sheet, targetRows, targetCols);
+
+    // Ensure top-left formatting cleanly resets grid
+    sheet.setFrozenRows(NR_HEADER_ROWS_);
+
+    // Set exact column widths for A:E (+ compact blank extra col F)
+    sheet.setColumnWidth(1, 48);   // Sl
+    sheet.setColumnWidth(2, 110);  // Clock
+    sheet.setColumnWidth(3, 240);  // Name
+    sheet.setColumnWidth(4, 165);  // Rank
+    sheet.setColumnWidth(5, 190);  // Remarks
+    sheet.setColumnWidth(6, 28);   // 1 extra column
+
+    // Header block (Rows 1-3): left-aligned client info in A:D, top-right G4S mark in E1:E3
+    sheet.getRange('A1:D1').merge().setValue('Client Name: ' + nrSafeCellText_(clientName));
+    sheet.getRange('A2:D2').merge().setValue('Client Address: ' + (clientAddress || '—'));
+    sheet.getRange('A3:D3').merge().setValue('Update Date: ' + nrSafeCellText_(updateDateDisplay));
+    sheet.getRange('E1:E3').merge().setValue('G4S');
+
+    sheet.getRange('A1:D3')
+      .setFontFamily('Calibri')
+      .setFontColor('#0F172A')
+      .setBackground('#FFFFFF')
+      .setHorizontalAlignment('left')
+      .setVerticalAlignment('middle')
+      .setWrap(true);
+    sheet.getRange('A1').setFontSize(12).setFontWeight('bold');
+    sheet.getRange('A2:A3').setFontSize(10.5).setFontWeight('normal');
+
+    sheet.getRange('E1:E3')
+      .setFontFamily('Calibri')
+      .setFontSize(16)
+      .setFontWeight('bold')
+      .setFontColor('#D91B24')
+      .setBackground('#FFFFFF')
+      .setHorizontalAlignment('right')
+      .setVerticalAlignment('middle');
+
+    sheet.setRowHeight(1, 24);
+    sheet.setRowHeight(2, 26);
+    sheet.setRowHeight(3, 24);
+
+    // Row 4: Title banner (left-aligned)
+    sheet.getRange('A4:E4').merge().setValue('NOMINAL ROLL')
+      .setFontFamily('Calibri')
+      .setFontSize(12.5)
+      .setFontWeight('bold')
+      .setFontColor('#0F172A')
+      .setBackground('#E2E8F0')
+      .setHorizontalAlignment('left')
+      .setVerticalAlignment('middle')
+      .setBorder(true, true, true, true, false, false, '#0F172A', SpreadsheetApp.BorderStyle.SOLID);
+    sheet.setRowHeight(4, 26);
+
+    // Row 5: Table column headers (ALL left-aligned)
+    const headerRange = sheet.getRange(5, 1, 1, NR_DATA_COLS_);
+    headerRange.setValues([['Sl', 'Clock', 'Name', 'Rank', 'Remarks']])
+      .setFontFamily('Calibri')
+      .setFontSize(10.5)
+      .setFontWeight('bold')
+      .setFontColor('#FFFFFF')
+      .setBackground('#0F172A')
+      .setHorizontalAlignment('left')
+      .setVerticalAlignment('middle')
+      .setBorder(true, true, true, true, true, false, '#0F172A', SpreadsheetApp.BorderStyle.SOLID);
+    sheet.setRowHeight(5, 26);
+
+    // Data rows (ALL left-aligned, Clock forced to literal text '@')
+    const dataRange = sheet.getRange(6, 1, cleanRows.length, NR_DATA_COLS_);
+    sheet.getRange(6, 2, cleanRows.length, 1).setNumberFormat('@');
+    dataRange.setValues(cleanRows);
+    dataRange
+      .setFontFamily('Calibri')
+      .setFontSize(10)
+      .setFontColor('#0F172A')
+      .setHorizontalAlignment('left')
+      .setVerticalAlignment('middle')
+      .setWrap(true)
+      .setBorder(true, true, true, true, true, true, '#94A3B8', SpreadsheetApp.BorderStyle.SOLID);
+
+    const rowBgs = [];
+    for (let i = 0; i < cleanRows.length; i++) {
+      const bg = i % 2 === 1 ? '#F8FAFC' : '#FFFFFF';
+      rowBgs.push([bg, bg, bg, bg, bg]);
+    }
+    dataRange.setBackgrounds(rowBgs);
+    sheet.getRange(6, 1, cleanRows.length, 1).setFontWeight('bold');
+    sheet.setRowHeights(6, cleanRows.length, 22);
+
+    // Cleanly keep the 1 extra row & 1 extra column completely blank and compact
+    sheet.setRowHeight(targetRows, 20);
+    sheet.getRange(5, 1, 1, NR_DATA_COLS_).createFilter();
+
+    return {
+      ok: true,
+      created: created,
+      sheetName: sheetName,
+      clientName: clientName,
+      updateDate: updateDateDisplay,
+      rowCount: cleanRows.length,
+      totalRows: targetRows,
+      totalCols: targetCols,
+      message: (created ? 'Saved new Nominal Roll: ' : 'Updated Nominal Roll: ') + clientName
+    };
+  } finally {
+    try { lock.releaseLock(); } catch (_) {}
+  }
+}
+
+function handleNominalRollDelete_(payload) {
+  const rawSheet = String((payload && payload.sheetName) || '').trim();
+  const rawClient = nrSanitizeClientName_((payload && payload.clientName) || '');
+  const targetName = rawSheet || (rawClient ? nrSheetNameForClient_(rawClient) : '');
+
+  if (!targetName || !nrIsNominalRollSheetName_(targetName)) {
+    return { ok: false, code: 'FORBIDDEN_TAB', message: 'Only saved Nominal Roll tabs (NR - ...) can be deleted.' };
+  }
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+
+  try {
+    const ss = getPfSpreadsheet_();
+    const sh = ss.getSheetByName(targetName);
+    if (!sh) {
+      return { ok: false, code: 'NOT_FOUND', message: 'Saved Nominal Roll tab not found.' };
+    }
+    if (ss.getSheets().length <= 1) {
+      return { ok: false, code: 'LAST_SHEET', message: 'Cannot delete the only tab in the spreadsheet.' };
+    }
+    ss.deleteSheet(sh);
+    return {
+      ok: true,
+      deletedSheet: targetName,
+      message: 'Deleted saved Nominal Roll: ' + targetName.slice(NR_SHEET_PREFIX_.length).trim()
+    };
+  } finally {
+    try { lock.releaseLock(); } catch (_) {}
+  }
+}
+
 
