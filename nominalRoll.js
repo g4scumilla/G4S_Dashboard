@@ -31,6 +31,9 @@ const nrState = {
   deleteArmed: false,
   deleteTimer: null,
   busy: false,
+  syncInFlight: false,
+  syncQueuedMsg: null,
+  syncDebounceTimer: null,
   excelJsPromise: null,
   deps: {
     appState: null,
@@ -132,6 +135,57 @@ function saveDraft() {
   }
 }
 
+function getRankOrderScore(rankText, hasIdentity = true) {
+  const r = String(rankText || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!r) return hasIdentity ? 7 : 99;
+  if (/\bdao\b/.test(r) || /duty assignment officer|divisional assignment officer/.test(r)) return 1;
+  if (/\baao\b/.test(r) || /assistant assignment officer|asst assignment officer/.test(r)) return 2;
+  if (/\binspector\b|\binsp\b/.test(r)) return 3;
+  if (/\bsupervisor\b|\bsupv\b/.test(r)) return 4;
+  if (/\blady\b/.test(r) || /\blsg\b/.test(r) || /\bfemale\b/.test(r)) return 5;
+  if (/\bguard\b|\bsg\b/.test(r)) return 6;
+  return 7;
+}
+
+function compareClocksAsc(aClock, bClock) {
+  const aStr = String(aClock || '').trim();
+  const bStr = String(bClock || '').trim();
+  if (!aStr && !bStr) return 0;
+  if (!aStr) return 1;
+  if (!bStr) return -1;
+
+  const aDigits = aStr.replace(/\D+/g, '');
+  const bDigits = bStr.replace(/\D+/g, '');
+  if (aDigits && bDigits) {
+    const aNum = Number(aDigits);
+    const bNum = Number(bDigits);
+    if (Number.isFinite(aNum) && Number.isFinite(bNum) && aNum !== bNum) {
+      return aNum - bNum; // Smaller / older clock numbers first
+    }
+  }
+  return aStr.localeCompare(bStr, undefined, { numeric: true, sensitivity: 'base' });
+}
+
+function arrangeNominalRollRows() {
+  if (!Array.isArray(nrState.rows) || nrState.rows.length <= 1) return;
+  nrState.rows = nrState.rows
+    .map((row, idx) => ({ row, idx }))
+    .sort((a, b) => {
+      const aHasId = Boolean(String(a.row.clock || '').trim() || String(a.row.name || '').trim());
+      const bHasId = Boolean(String(b.row.clock || '').trim() || String(b.row.name || '').trim());
+      const rankDiff = getRankOrderScore(a.row.rank, aHasId) - getRankOrderScore(b.row.rank, bHasId);
+      if (rankDiff !== 0) return rankDiff;
+      const clockDiff = compareClocksAsc(a.row.clock, b.row.clock);
+      if (clockDiff !== 0) return clockDiff;
+      return a.idx - b.idx;
+    })
+    .map((entry) => entry.row);
+}
+
 function loadDraft() {
   try {
     const raw = localStorage.getItem(NR_DRAFT_KEY);
@@ -152,6 +206,7 @@ function loadDraft() {
             remarks: String(r?.remarks || '')
           }))
         : [];
+      arrangeNominalRollRows();
     }
   } catch (_) {
     ensureTodayDate();
@@ -194,6 +249,11 @@ function setHeaderFieldsOpen(open) {
 }
 
 function startNewClient() {
+  if (nrState.syncDebounceTimer) {
+    clearTimeout(nrState.syncDebounceTimer);
+    nrState.syncDebounceTimer = null;
+  }
+  nrState.syncQueuedMsg = null;
   nrState.selectedSheetName = '';
   nrState.clientName = '';
   nrState.clientAddress = '';
@@ -315,6 +375,7 @@ function renderSuggestions(query) {
         rank: rank,
         remarks: ''
       });
+      arrangeNominalRollRows();
       if (nrState.els.clockSearch) {
         nrState.els.clockSearch.value = '';
       }
@@ -322,7 +383,12 @@ function renderSuggestions(query) {
       saveDraft();
       renderRows();
       renderPreviewHeader();
-      showBanner('success', tr('nr.addedGuard', 'Added {clock} — {name}', { clock: clk, name: name || rank || '' }));
+      const addedLocalMsg = tr('nr.addedGuard', 'Added {clock} — {name}', { clock: clk, name: name || rank || '' });
+      showBanner('success', addedLocalMsg);
+      queueRealtimeSheetSync(
+        tr('nr.addedGuardSynced', 'Added {clock} — {name} and saved to Google Sheet.', { clock: clk, name: name || rank || '' }),
+        false
+      );
     });
 
     box.appendChild(btn);
@@ -424,13 +490,17 @@ function handleRowDelete() {
   const removed = nrState.rows[idx];
   closeRowModal();
   deleteRow(idx);
-  showBanner(
-    'info',
-    tr('nr.rowDeletedOk', 'Deleted row #{sl} ({clock}) from list.', {
-      sl: idx + 1,
-      clock: removed.clock || removed.name || '—'
-    })
-  );
+  const localMsg = tr('nr.rowDeletedOk', 'Deleted row #{sl} ({clock}) from list.', {
+    sl: idx + 1,
+    clock: removed.clock || removed.name || '—'
+  });
+  showBanner('info', localMsg);
+  if (nrState.rows.length > 0) {
+    queueRealtimeSheetSync(
+      tr('nr.rowDeleteSyncedOk', 'Deleted row #{sl} and updated Google Sheet.', { sl: idx + 1 }),
+      true
+    );
+  }
 }
 
 function handleRowSaveEdit() {
@@ -445,10 +515,15 @@ function handleRowSaveEdit() {
     rank: String(nrState.els.rowEditRank ? nrState.els.rowEditRank.value : '').trim(),
     remarks: String(nrState.els.rowEditRemarks ? nrState.els.rowEditRemarks.value : '')
   };
+  arrangeNominalRollRows();
   saveDraft();
   renderRows();
   closeRowModal();
   showBanner('success', tr('nr.rowUpdatedOk', 'Updated row #{sl}.', { sl: idx + 1 }));
+  queueRealtimeSheetSync(
+    tr('nr.rowSyncedOk', 'Updated row #{sl} and saved to Google Sheet.', { sl: idx + 1 }),
+    true
+  );
 }
 
 function handleRowMove(delta) {
@@ -457,6 +532,7 @@ function handleRowMove(delta) {
   if (idx < 0 || target < 0 || target >= nrState.rows.length) return;
   moveRow(idx, delta);
   openRowModal(target);
+  queueRealtimeSheetSync(tr('nr.rowMovedSyncedOk', 'Updated row order in Google Sheet.'), false);
 }
 
 function resetDeleteArm() {
@@ -917,6 +993,11 @@ async function openSavedClient(sheetName) {
     return;
   }
 
+  if (nrState.syncDebounceTimer) {
+    clearTimeout(nrState.syncDebounceTimer);
+    nrState.syncDebounceTimer = null;
+  }
+  nrState.syncQueuedMsg = null;
   setBusy(true);
   showBanner('info', tr('nr.loadingClient', 'Loading saved Nominal Roll...'));
   try {
@@ -943,6 +1024,7 @@ async function openSavedClient(sheetName) {
           remarks: String(r?.remarks || '')
         }))
       : [];
+    arrangeNominalRollRows();
 
     syncHeaderInputs();
     saveDraft();
@@ -954,6 +1036,86 @@ async function openSavedClient(sheetName) {
     showBanner('error', (err && err.message) || tr('nr.loadClientErr', 'Failed to load saved client Nominal Roll.'));
   } finally {
     setBusy(false);
+  }
+}
+
+async function flushRealtimeSheetSync() {
+  if (nrState.syncInFlight || nrState.busy) return;
+  const queuedMsg = nrState.syncQueuedMsg;
+  if (!queuedMsg) return;
+
+  const clientName = nrState.clientName.trim();
+  const backend = getBackendConfig();
+  if (!clientName || nrState.rows.length === 0 || !backend) {
+    nrState.syncQueuedMsg = null;
+    return;
+  }
+
+  nrState.syncQueuedMsg = null;
+  nrState.syncInFlight = true;
+  showBanner('info', tr('nr.syncingSheet', 'Updating Google Sheet...'));
+
+  arrangeNominalRollRows();
+
+  try {
+    const res = await backend.callApi(backend.url, {
+      action: 'nominalrollsave',
+      clientName,
+      clientAddress: nrState.clientAddress.trim(),
+      updateDate: ensureTodayDate(),
+      rows: nrState.rows
+    });
+
+    if (res && res.ok) {
+      if (res.sheetName) nrState.selectedSheetName = res.sheetName;
+      const existing = nrState.savedClients.find(
+        (c) => c.sheetName === (res.sheetName || nrState.selectedSheetName)
+      );
+      if (existing) {
+        existing.clientName = res.clientName || clientName;
+        if (res.updateDate) existing.updateDate = res.updateDate;
+      }
+      if (!nrState.syncQueuedMsg) {
+        showBanner('success', queuedMsg);
+      }
+    } else if (!nrState.syncQueuedMsg) {
+      showBanner(
+        'error',
+        (res && res.message) || tr('nr.rowSyncErr', 'Updated locally, but could not sync to Google Sheet.')
+      );
+    }
+  } catch (err) {
+    if (!nrState.syncQueuedMsg) {
+      showBanner(
+        'error',
+        (err && err.message) || tr('nr.rowSyncErr', 'Updated locally, but could not sync to Google Sheet.')
+      );
+    }
+  } finally {
+    nrState.syncInFlight = false;
+    if (nrState.syncQueuedMsg && !nrState.busy) {
+      void flushRealtimeSheetSync();
+    }
+  }
+}
+
+function queueRealtimeSheetSync(successMessage, immediate = true) {
+  const clientName = nrState.clientName.trim();
+  if (!clientName || nrState.rows.length === 0 || !getBackendConfig()) return;
+
+  nrState.syncQueuedMsg = String(successMessage || tr('nr.savedSheetOk', 'Saved Nominal Roll to Google Sheet: {client}', { client: clientName }));
+  if (nrState.syncDebounceTimer) {
+    clearTimeout(nrState.syncDebounceTimer);
+    nrState.syncDebounceTimer = null;
+  }
+
+  if (immediate) {
+    void flushRealtimeSheetSync();
+  } else {
+    nrState.syncDebounceTimer = setTimeout(() => {
+      nrState.syncDebounceTimer = null;
+      void flushRealtimeSheetSync();
+    }, 350);
   }
 }
 
@@ -976,6 +1138,13 @@ async function handleSaveToSheet() {
     return;
   }
 
+  if (nrState.syncDebounceTimer) {
+    clearTimeout(nrState.syncDebounceTimer);
+    nrState.syncDebounceTimer = null;
+  }
+  nrState.syncQueuedMsg = null;
+
+  arrangeNominalRollRows();
   setBusy(true);
   showBanner('info', tr('nr.savingSheet', 'Saving Nominal Roll to Google Sheet...'));
   try {
@@ -1011,6 +1180,9 @@ async function handleSaveToSheet() {
     showBanner('error', (err && err.message) || tr('nr.saveSheetErr', 'Could not save Nominal Roll to Google Sheet.'));
   } finally {
     setBusy(false);
+    if (nrState.syncQueuedMsg) {
+      void flushRealtimeSheetSync();
+    }
   }
 }
 
@@ -1550,6 +1722,8 @@ async function handleExport(mode) {
     return;
   }
 
+  arrangeNominalRollRows();
+  renderRows();
   const format = nrState.exportFormat === 'excel' ? 'excel' : 'pdf';
   const mimeType = format === 'excel' ? XLSX_MIME : PDF_MIME;
   setBusy(true);
@@ -1745,6 +1919,11 @@ export function initNominalRollModule(deps = {}) {
   }
   if (nrState.els.allClientsBtn) {
     nrState.els.allClientsBtn.addEventListener('click', () => {
+      if (nrState.syncDebounceTimer) {
+        clearTimeout(nrState.syncDebounceTimer);
+        nrState.syncDebounceTimer = null;
+        void flushRealtimeSheetSync();
+      }
       showBanner('', '');
       closeModifyModal();
       closeRowModal();

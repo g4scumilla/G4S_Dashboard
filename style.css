@@ -22911,6 +22911,10 @@ html.dark .tools-icon-nominal-roll {
   flex-direction: column;
   gap: 8px;
   margin: 0 0 10px;
+  padding: 10px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--bg-subtle);
 }
 
 .nr-format-row {
@@ -22923,18 +22927,32 @@ html.dark .tools-icon-nominal-roll {
 .nr-format-group {
   display: inline-grid;
   grid-template-columns: repeat(2, minmax(84px, 1fr));
+  border-color: var(--border-strong);
 }
 
 .nr-export-bar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
   margin: 0;
 }
 
-.nr-export-bar .btn {
-  flex: 1 1 110px;
-  min-height: 38px;
+.nr-export-bar .btn,
+.nr-action-btn {
+  width: 100%;
+  min-height: 40px;
+  border: 1.5px solid var(--accent-emerald);
+}
+
+.nr-save-row {
+  display: flex;
+  width: 100%;
+}
+
+.nr-save-btn {
+  width: 100%;
+  min-height: 40px;
+  border: 1.5px solid var(--accent-emerald-deep);
 }
 
 .nr-picker-head-actions {
