@@ -1659,18 +1659,66 @@ const RANK_BANGLA_MAP = {
   'lady security guard': 'লেডি সিকিউরিটি গার্ড',
   'lady guard': 'লেডি সিকিউরিটি গার্ড',
   lsg: 'লেডি সিকিউরিটি গার্ড',
-  aao: 'এ.এ.ও',
-  'a.a.o': 'এ.এ.ও',
-  dao: 'ডি.এ.ও',
-  'd.a.o': 'ডি.এ.ও'
+  aao: 'এ এ ও',
+  'a.a.o': 'এ এ ও',
+  dao: 'ডি এ ও',
+  'd.a.o': 'ডি এ ও'
 };
+
+const RANK_ENGLISH_MAP = {
+  'security guard': 'Security Guard',
+  guard: 'Security Guard',
+  sg: 'Security Guard',
+  'senior security guard': 'Security Guard',
+  'sr. security guard': 'Security Guard',
+  'lady security guard': 'Lady Security Guard',
+  'lady guard': 'Lady Security Guard',
+  lsg: 'Lady Security Guard',
+  supervisor: 'Supervisor',
+  inspector: 'Inspector',
+  aao: 'AAO',
+  'a.a.o': 'AAO',
+  dao: 'DAO',
+  'd.a.o': 'DAO',
+  'সিকিউরিটি গার্ড': 'Security Guard',
+  'সিনিয়র সিকিউরিটি গার্ড': 'Security Guard',
+  'সিনিয়র সিকিউরিটি গার্ড': 'Security Guard',
+  'লেডি সিকিউরিটি গার্ড': 'Lady Security Guard',
+  'সুপারভাইজার': 'Supervisor',
+  'ইন্সপেক্টর': 'Inspector',
+  'এ এ ও': 'AAO',
+  'এ.এ.ও': 'AAO',
+  'ডি এ ও': 'DAO',
+  'ডি.এ.ও': 'DAO'
+};
+
+function normalizeRankToEnglish(rank) {
+  const raw = String(rank || '').trim();
+  if (!raw) return '';
+  const normalized = raw.normalize('NFC').toLowerCase().replace(/\s+/g, ' ');
+  if (Object.prototype.hasOwnProperty.call(RANK_ENGLISH_MAP, normalized)) {
+    return RANK_ENGLISH_MAP[normalized];
+  }
+  const noDots = normalized.replace(/\./g, '').replace(/\s+/g, ' ').trim();
+  if (Object.prototype.hasOwnProperty.call(RANK_ENGLISH_MAP, noDots)) {
+    return RANK_ENGLISH_MAP[noDots];
+  }
+  return '';
+}
 
 function formatRankToBangla(rank) {
   const raw = String(rank || '').trim();
   if (!raw) return '';
-  const normalized = raw.toLowerCase().replace(/\s+/g, ' ');
+  const normalized = raw.normalize('NFC').toLowerCase().replace(/\s+/g, ' ');
   if (Object.prototype.hasOwnProperty.call(RANK_BANGLA_MAP, normalized)) {
     return RANK_BANGLA_MAP[normalized];
+  }
+  const en = normalizeRankToEnglish(raw);
+  if (en) {
+    const enKey = en.toLowerCase();
+    if (Object.prototype.hasOwnProperty.call(RANK_BANGLA_MAP, enKey)) {
+      return RANK_BANGLA_MAP[enKey];
+    }
   }
   return raw;
 }
@@ -1854,6 +1902,7 @@ function getLocalIdCardInfo(clock) {
     name: '',
     englishName: '',
     joiningDateBangla: '',
+    rankEnglish: '',
     rankBangla: '',
     phone: '',
     blood: '',
@@ -1873,6 +1922,7 @@ function getLocalIdCardInfo(clock) {
     ...empty,
     englishName: String(entry.name || '').trim(),
     joiningDateBangla: entry.joiningDateBangla || '',
+    rankEnglish: normalizeRankToEnglish(entry.rank || entry.rankBangla),
     rankBangla: entry.rankBangla || formatRankToBangla(entry.rank)
   };
 }
@@ -1923,6 +1973,8 @@ function formatIdCardLookupResult(data, localInfo) {
   const rawRankUser = String(usr.rank || '').trim();
   const rankUser = rawRankUser ? formatRankToBangla(rawRankUser) : '';
   const rankOfficial = off.rank ? formatRankToBangla(off.rank) : '';
+  const rankUserEn = rawRankUser ? normalizeRankToEnglish(rawRankUser) : '';
+  const rankOfficialEn = off.rank ? normalizeRankToEnglish(off.rank) : '';
 
   const rawPhone = String(usr.phone || off.phone || '').trim();
   const cleanPhone = rawPhone ? (normalizeBangladeshiPhone(rawPhone) || rawPhone) : '';
@@ -1938,6 +1990,7 @@ function formatIdCardLookupResult(data, localInfo) {
   return {
     name: resolvedName,
     englishName: String(off.name || localInfo.englishName || '').trim(),
+    rankEnglish: rankUserEn || rankOfficialEn || localInfo.rankEnglish || '',
     rankBangla: rankUser || rankOfficial || localInfo.rankBangla || '',
     joiningDateBangla: joiningUser || joiningOfficial || localInfo.joiningDateBangla || '',
     phone: cleanPhone,
@@ -2004,6 +2057,7 @@ async function resolveExistingIdCardInfo(clock) {
         joiningDateBangla: data.record.joiningDate
           ? formatDateToBanglaIdFormat(data.record.joiningDate)
           : '',
+        rankEnglish: data.record.rank ? normalizeRankToEnglish(data.record.rank) : '',
         rankBangla: data.record.rank ? formatRankToBangla(data.record.rank) : ''
       };
       idcardLookupCache.set(cleanClock, fallback);
@@ -2102,6 +2156,8 @@ function syncIdCardSlotToSheet(slot, fields) {
       const raw = pair.input.value.trim();
       if (key === 'blood') {
         pair.cell.textContent = normalizeBloodGroupToBangla(raw);
+      } else if (key === 'rank') {
+        pair.cell.textContent = formatRankToBangla(raw);
       } else {
         const useBanglaDigits = key === 'clock' || key === 'phone' || key === 'nid';
         pair.cell.textContent = useBanglaDigits ? toBanglaDigits(raw) : raw;
@@ -3362,10 +3418,16 @@ function initIdCardTool() {
             fields.joining.input.value = info.joiningDateBangla;
           }
           if (fields.rank && fields.rank.input) {
-            fields.rank.input.value = info.rankBangla;
+            fields.rank.input.value = info.rankEnglish || '';
           }
           slotClocksLoaded[slot] = cleaned;
         }
+        syncIdCardSlotToSheet(slot, fields);
+      });
+    }
+
+    if (fields.rank && fields.rank.input) {
+      fields.rank.input.addEventListener('change', () => {
         syncIdCardSlotToSheet(slot, fields);
       });
     }
@@ -3591,7 +3653,7 @@ function initIdCardTool() {
 
         const fieldMap = {
           name: info.name || '',
-          rank: info.rankBangla || '',
+          rank: info.rankEnglish || '',
           joining: info.joiningDateBangla || '',
           phone: info.phone || '',
           blood: info.blood || '',
