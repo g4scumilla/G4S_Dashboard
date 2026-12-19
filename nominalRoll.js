@@ -1,11 +1,13 @@
 /**
- * Nominal Roll Excel Builder Module (nominalRoll.js)
+ * Nominal Roll Builder Module (nominalRoll.js)
  * Opens first on "Client’s List For Nominal Roll" (saved in Google Sheet).
- * Tap any client name to load & update its Nominal Roll, or tap the Modify
- * icon to edit Client Name / Client Address or delete the client.
- * Update Date is always today's date. Exports a left-aligned Excel (.xlsx)
- * file with strictly 5 columns (Sl, Clock, Name, Rank, Remarks) and no Total
- * Personnel row.
+ * Tap any client name to load & update its Nominal Roll, or tap Edit to modify
+ * Client Name / Address or delete the client.
+ * Supports Master Clocks + User Saved Guards (Nominal Roll only), auto-sorts by
+ * Rank (DAO → AAO → Inspector → Supervisor → Lady Security Guard → Guard) and
+ * older Clock numbers first, syncs real-time to Google Sheets (and auto-saves
+ * on Download/Share), and exports PDF (default, repeated header/logo per page)
+ * or Excel (.xlsx) bounded to strictly 1 extra row & 1 extra column.
  */
 
 const NR_DRAFT_KEY = 'g4s_nominal_roll_draft_v1';
