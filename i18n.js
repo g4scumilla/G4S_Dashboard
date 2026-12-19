@@ -697,6 +697,7 @@ const EN = {
   'idcard.f.division': '10. Division',
   'idcard.f.divisionPh': 'Enter division',
 
+  'idcard.gmLockedNote': 'Loaded from GuardsMaster — only Clock No & Mobile Number can be edited.',
   'idcard.previewBtn': 'Preview Form',
   'idcard.changeClocksBtn': 'Change Clocks',
   'idcard.readyBanner': 'Printable Form Ready',
@@ -1880,6 +1881,7 @@ const BN = {
   'idcard.f.division': '10. বিভাগ',
   'idcard.f.divisionPh': 'বিভাগ লিখুন',
 
+  'idcard.gmLockedNote': 'GuardsMaster থেকে তথ্য নেওয়া হয়েছে — শুধুমাত্র ক্লক নম্বর ও মোবাইল নম্বর পরিবর্তন করা যাবে।',
   'idcard.previewBtn': 'ফর্ম প্রিভিউ',
   'idcard.changeClocksBtn': 'ক্লক পরিবর্তন',
   'idcard.readyBanner': 'প্রিন্টের জন্য ফর্ম প্রস্তুত',

@@ -1828,6 +1828,7 @@ function formatDateToBanglaIdFormat(cellOrValue) {
 }
 
 const idcardLookupCache = new Map();
+const idcardSlotLocked = { p1: false, p2: false };
 let lastSavedIdCardSignature = '';
 
 function getLocalIdCardInfo(clock) {
@@ -1841,7 +1842,8 @@ function getLocalIdCardInfo(clock) {
     nid: '',
     address: '',
     type: '',
-    division: ''
+    division: '',
+    lockedByGuardsMaster: false
   };
   if (!cleanClock) return empty;
   const stripped = cleanClock.replace(/^0+/, '');
@@ -1909,16 +1911,24 @@ function formatIdCardLookupResult(data, localInfo) {
   const cleanNid = pickValidIdDocNumber(usr.nid, off.nid, off.bcNumber);
   const officialBnAddress = buildBanglaAddress(off.bnAddress, off.bnDistrict);
 
+  const resolvedName = String(usr.name || off.bnName || '').trim();
+  const resolvedAddress = String(usr.address || officialBnAddress || '').trim();
+  const hasBanglaText = (val) => /[\u0980-\u09FF]/.test(String(val || ''));
+  const fromGuardsMaster = Boolean(data && data.source === 'GuardsMaster');
+
   return {
-    name: String(usr.name || off.bnName || '').trim(),
+    name: resolvedName,
     rankBangla: rankUser || rankOfficial || localInfo.rankBangla || '',
     joiningDateBangla: joiningUser || joiningOfficial || localInfo.joiningDateBangla || '',
     phone: cleanPhone,
     blood: normalizeBloodGroupToBangla(usr.blood || off.blood || ''),
     nid: cleanNid,
-    address: String(usr.address || officialBnAddress || '').trim(),
+    address: resolvedAddress,
     type: String(usr.type || '').trim(),
-    division: String(usr.division || '').trim()
+    division: String(usr.division || '').trim(),
+    lockedByGuardsMaster: Boolean(
+      fromGuardsMaster && hasBanglaText(resolvedName) && hasBanglaText(resolvedAddress)
+    )
   };
 }
 
@@ -2557,6 +2567,37 @@ function setIdCardNidBusy(slot, busy) {
   if (removeBtn) removeBtn.disabled = busy;
 }
 
+function setIdCardSlotLock(slot, locked, fields) {
+  const isLocked = Boolean(locked);
+  idcardSlotLocked[slot] = isLocked;
+  const editableKeys = new Set(['clock', 'phone']);
+  IDCARD_FIELD_KEYS.forEach((key) => {
+    const inp = fields && fields[key] && fields[key].input;
+    if (!inp) return;
+    const lockField = isLocked && !editableKeys.has(key);
+    if (inp.tagName === 'SELECT') {
+      inp.disabled = lockField;
+    } else {
+      inp.readOnly = lockField;
+      inp.setAttribute('aria-readonly', lockField ? 'true' : 'false');
+    }
+  });
+
+  const cardEl = document.querySelector('.idcard-card-' + slot);
+  if (cardEl) {
+    cardEl.dataset.gmLocked = isLocked ? '1' : '0';
+  }
+  const lockNoteEl = document.getElementById('idcard-gm-lock-' + slot);
+  if (lockNoteEl) {
+    lockNoteEl.classList.toggle('hidden', !isLocked);
+  }
+  if (isLocked) {
+    clearNidCameraQueue(slot);
+    setIdCardNidStatus(slot, '', '');
+  }
+  setIdCardNidBusy(slot, isLocked);
+}
+
 function readFileAsDataUrl(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -2617,6 +2658,9 @@ async function compressImageForNidScan(file, options = {}) {
 }
 
 async function handleNidScanFiles(slot, fileList, fields) {
+  if (idcardSlotLocked[slot]) {
+    return;
+  }
   const files = Array.from(fileList || [])
     .filter((file) => file && (!file.type || file.type.startsWith('image/')))
     .slice(0, 2);
@@ -3290,6 +3334,7 @@ function initIdCardTool() {
         }
         topInput.value = cleaned;
         if (cleaned !== slotClocksLoaded[slot]) {
+          setIdCardSlotLock(slot, false, fields);
           const info = getLocalIdCardInfo(cleaned);
           if (fields.joining && fields.joining.input) {
             fields.joining.input.value = info.joiningDateBangla;
@@ -3362,6 +3407,7 @@ function initIdCardTool() {
 
     if (fields.name && fields.name.input) {
       const handleNameSanitize = (event) => {
+        if (idcardSlotLocked[slot]) return;
         if (event && event.isComposing) return;
         applySanitizedValue(fields.name.input, sanitizeBanglaName);
         syncIdCardSlotToSheet(slot, fields);
@@ -3373,6 +3419,7 @@ function initIdCardTool() {
 
     if (fields.address && fields.address.input) {
       const handleAddressSanitize = (event) => {
+        if (idcardSlotLocked[slot]) return;
         delete fields.address.input.dataset.aiFilled;
         if (event && event.isComposing) return;
         applySanitizedValue(fields.address.input, sanitizeBanglaAddress);
@@ -3385,6 +3432,7 @@ function initIdCardTool() {
 
     if (fields.nid && fields.nid.input) {
       fields.nid.input.addEventListener('input', () => {
+        if (idcardSlotLocked[slot]) return;
         const cleaned = toEnglishNumeric(fields.nid.input.value).replace(/[^0-9]/g, '');
         if (fields.nid.input.value !== cleaned) {
           fields.nid.input.value = cleaned;
@@ -3493,12 +3541,13 @@ function initIdCardTool() {
         p2NeedsLookup ? resolveExistingIdCardInfo(clock2) : Promise.resolve(null)
       ]);
 
-      const applyLookupToSlot = (fields, clk, info, clockChanged) => {
+      const applyLookupToSlot = (slot, fields, clk, info, clockChanged) => {
         if (fields.clock && fields.clock.input) {
           fields.clock.input.value = clk;
         }
         const clearableKeys = ['name', 'rank', 'joining', 'phone', 'blood', 'nid', 'address'];
         if (!clk) {
+          setIdCardSlotLock(slot, false, fields);
           clearableKeys.forEach((k) => {
             if (fields[k] && fields[k].input) fields[k].input.value = '';
           });
@@ -3518,26 +3567,32 @@ function initIdCardTool() {
           nid: info.nid || '',
           address: info.address || ''
         };
+        const shouldLock = Boolean(info.lockedByGuardsMaster);
         clearableKeys.forEach((k) => {
           const inp = fields[k] && fields[k].input;
           if (!inp) return;
-          if (clockChanged || !inp.value.trim()) {
+          if (shouldLock && k !== 'phone') {
+            inp.value = fieldMap[k];
+          } else if (clockChanged || !inp.value.trim()) {
             inp.value = fieldMap[k];
           }
         });
         ['type', 'division'].forEach((k) => {
           const inp = fields[k] && fields[k].input;
           if (!inp) return;
-          if (clockChanged) {
+          if (shouldLock) {
+            inp.value = info[k] || IDCARD_DEFAULTS[k] || '';
+          } else if (clockChanged) {
             inp.value = info[k] || IDCARD_DEFAULTS[k] || '';
           } else if (info[k] && (!inp.value.trim() || inp.value.trim() === IDCARD_DEFAULTS[k])) {
             inp.value = info[k];
           }
         });
+        setIdCardSlotLock(slot, shouldLock, fields);
       };
 
-      applyLookupToSlot(p1Fields, clock1, info1, p1ClockChanged);
-      applyLookupToSlot(p2Fields, clock2, info2, p2ClockChanged);
+      applyLookupToSlot('p1', p1Fields, clock1, info1, p1ClockChanged);
+      applyLookupToSlot('p2', p2Fields, clock2, info2, p2ClockChanged);
 
       if (p1ClockChanged) {
         clearNidCameraQueue('p1');
@@ -3638,6 +3693,8 @@ function initIdCardTool() {
       setIdCardNidStatus('p2', '', '');
       setPhoneContactPicker('p1', '', '', null, p1Fields);
       setPhoneContactPicker('p2', '', '', null, p2Fields);
+      setIdCardSlotLock('p1', false, p1Fields);
+      setIdCardSlotLock('p2', false, p2Fields);
       [p1Fields, p2Fields].forEach((slotFields) => {
         IDCARD_FIELD_KEYS.forEach((key) => {
           const pair = slotFields[key];

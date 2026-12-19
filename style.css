@@ -2597,6 +2597,46 @@ html.dark .btn-scan-cam.has-queued-photo {
   border: 1.5px solid var(--border-strong);
 }
 
+.idcard-gm-lock-note {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 10px;
+  margin-bottom: 8px;
+  border-radius: 9px;
+  border: 1px solid var(--accent-emerald-border);
+  background-color: var(--accent-emerald-soft);
+  color: var(--accent-emerald-deep);
+  font-size: 0.74rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.idcard-gm-lock-icon {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.idcard-review-card[data-gm-locked="1"] .idcard-nid-scan-bar {
+  display: none;
+}
+
+.idcard-review-card[data-gm-locked="1"] .idcard-edit-input[readonly],
+.idcard-review-card[data-gm-locked="1"] .idcard-edit-input:disabled {
+  background-color: var(--bg-subtle, var(--bg-surface));
+  border-style: dashed;
+  color: var(--text-muted);
+  cursor: not-allowed;
+  opacity: 0.9;
+}
+
+.idcard-review-card[data-gm-locked="1"] .idcard-edit-input[readonly]:focus,
+.idcard-review-card[data-gm-locked="1"] .idcard-edit-input:disabled:focus {
+  outline: none;
+  box-shadow: none;
+}
+
 .idcard-phone-input-wrap {
   display: flex;
   align-items: stretch;
