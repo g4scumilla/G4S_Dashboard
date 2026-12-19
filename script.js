@@ -3760,6 +3760,10 @@ function syncAppAuthChrome(anyLoggedIn) {
   if (els.mobileBottomNav) {
     els.mobileBottomNav.classList.toggle('hidden', !anyLoggedIn);
   }
+  const toolsMenuViewEl = els.toolsMenuView || document.getElementById('tools-menu-view');
+  if (toolsMenuViewEl) {
+    toolsMenuViewEl.classList.toggle('is-admin-first', adminOn);
+  }
   const toolsAdminSection = document.getElementById('tools-admin-section');
   if (toolsAdminSection) {
     toolsAdminSection.classList.toggle('hidden', officerOnly);
