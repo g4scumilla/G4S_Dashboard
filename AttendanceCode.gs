@@ -2995,19 +2995,33 @@ function buildGuardsMasterTab_(payload) {
   if (!targetSheet) {
     targetSheet = ss.insertSheet(TAB_NAME);
   } else {
+    try { if (targetSheet.getFilter()) targetSheet.getFilter().remove(); } catch (_) {}
+    targetSheet.setFrozenRows(0);
+    targetSheet.setFrozenColumns(0);
+    try { targetSheet.getRange(1, 1, Math.max(targetSheet.getMaxRows(), 1), Math.max(targetSheet.getMaxColumns(), 1)).breakApart(); } catch (_) {}
     targetSheet.clear();
   }
 
   const colCount = headers.length;
-  // Row 1: Single Top Banner
-  targetSheet.getRange(1, 1, 1, colCount).merge()
-    .setValue('Guards Master Directory - Cumilla Branch (' + order.length + ' Guards)')
+  // Row 1: Split cleanly at the Col 3 freeze boundary so A:C can stay frozen on scroll
+  targetSheet.getRange(1, 1, 1, Math.min(3, colCount)).merge()
+    .setValue('Guards Master Directory')
     .setBackground('#0f172a')
     .setFontColor('#ffffff')
     .setFontWeight('bold')
-    .setFontSize(13)
+    .setFontSize(12)
     .setHorizontalAlignment('center')
     .setVerticalAlignment('center');
+  if (colCount > 3) {
+    targetSheet.getRange(1, 4, 1, colCount - 3).merge()
+      .setValue('G4S Cumilla Branch — ' + order.length + ' Guards' + (includeExtraCols ? ' (Merged EN + BN Details)' : ''))
+      .setBackground('#0f172a')
+      .setFontColor('#e2e8f0')
+      .setFontWeight('bold')
+      .setFontSize(11)
+      .setHorizontalAlignment('left')
+      .setVerticalAlignment('center');
+  }
   targetSheet.setRowHeight(1, 30);
 
   // Row 2: Grouped Color-Coded Column Headers
