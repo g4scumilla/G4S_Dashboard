@@ -3859,7 +3859,6 @@ function initIdCardTool() {
       setIdCardReviewError('');
       syncIdCardSlotToSheet('p1', p1Fields);
       syncIdCardSlotToSheet('p2', p2Fields);
-      void saveIdCardSlotsToMaster(p1Fields, p2Fields);
       hideElement(els.idcardReviewPanel);
       showElement(els.idcardResult);
       syncIdCardStepIndicator(3);
