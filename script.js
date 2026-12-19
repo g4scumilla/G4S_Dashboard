@@ -42,6 +42,10 @@ import {
   subscribeToLatestAppNotifications
 } from './src/firebaseClient.ts';
 import {
+  initPfExportModule,
+  refreshPfExportLanguage
+} from './pfExport.js';
+import {
   initTrainingModule,
   refreshTrainingLanguage
 } from './training.js';
@@ -124,6 +128,9 @@ const els = {
   toolsBackupLink: document.getElementById('tools-backup-link'),
   toolsBackupView: document.getElementById('tools-backup-view'),
   toolsBackupBackBtn: document.getElementById('ata-backup-back-btn'),
+  toolsPfExportLink: document.getElementById('tools-pf-export-link'),
+  toolsPfExportView: document.getElementById('tools-pf-export-view'),
+  toolsPfExportBackBtn: document.getElementById('pfexp-back-btn'),
   toolsFaqLink: document.getElementById('tools-faq-link'),
   toolsFaqView: document.getElementById('tools-faq-view'),
   toolsFaqBackBtn: document.getElementById('tools-faq-back-btn'),
@@ -422,6 +429,11 @@ function init() {
     get isAndroidApp() {
       return appEnvState.isApp || detectAndroidAppContext().isApp;
     }
+  });
+  initPfExportModule({
+    isAdminLoggedIn: isAttendanceAdminLoggedIn,
+    t,
+    getLang: getCurrentLang
   });
   lastAuthLoggedInState = isAnyUserLoggedIn();
   const handleAuthLifecycleUpdate = () => {
@@ -1304,6 +1316,22 @@ function initToolsMenu() {
       const currentHash = String(window.location.hash || '').toLowerCase();
       const panel = getBackupPanelFromHash(currentHash);
       navigateToHash(panel && panel !== 'menu' ? '#tools-backup' : '#tools');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  if (els.toolsPfExportLink) {
+    els.toolsPfExportLink.addEventListener('click', (event) => {
+      event.preventDefault();
+      navigateToHash('#tools-pf-export');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  if (els.toolsPfExportBackBtn) {
+    els.toolsPfExportBackBtn.addEventListener('click', (event) => {
+      event.preventDefault();
+      navigateToHash('#tools');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     });
   }
@@ -3418,6 +3446,7 @@ function applyLanguage(lang) {
   applyToolsMenuFilter();
   refreshAttendanceLanguage();
   refreshAttendanceAdminLanguage();
+  refreshPfExportLanguage();
   refreshTrainingLanguage();
   refreshMasterlogsLanguage();
 
@@ -3522,6 +3551,7 @@ function canGoBackInPortal() {
     hash === '#tools-training' ||
     hash === '#tools-masterlogs' ||
     hash === '#tools-limitations' ||
+    hash === '#tools-pf-export' ||
     isBackupRouteHash(hash) ||
     hash === '#tools-faq' ||
     hash === '#tools-privacy' ||
@@ -3597,6 +3627,7 @@ function handleNavBack() {
     hash === '#tools-training' ||
     hash === '#tools-masterlogs' ||
     hash === '#tools-limitations' ||
+    hash === '#tools-pf-export' ||
     hash === '#tools-backup' ||
     hash === '#tools-faq' ||
     hash === '#tools-privacy' ||
@@ -3667,6 +3698,7 @@ function syncMobileBottomNav(hash) {
     normalized === '#tools-training' ||
     normalized === '#tools-masterlogs' ||
     normalized === '#tools-limitations' ||
+    normalized === '#tools-pf-export' ||
     isBackupRouteHash(normalized) ||
     normalized === '#tools-faq' ||
     normalized === '#tools-privacy' ||
@@ -4166,6 +4198,7 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
       hash === '#tools-notifications' ||
       hash === '#tools-masterlogs' ||
       hash === '#tools-limitations' ||
+      hash === '#tools-pf-export' ||
       isBackupRouteHash(hash))
   ) {
     try {
@@ -4197,6 +4230,7 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
     hash === '#tools-training' ||
     hash === '#tools-masterlogs' ||
     hash === '#tools-limitations' ||
+    hash === '#tools-pf-export' ||
     isBackupRouteHash(hash) ||
     hash === '#tools-faq' ||
     hash === '#tools-privacy' ||
@@ -4235,6 +4269,7 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
       isPushNotifRoute ||
       hash === '#tools-training' ||
       hash === '#tools-masterlogs' ||
+      hash === '#tools-pf-export' ||
       isBackupRouteHash(hash) ||
       hash === '#tools-id-card'
     ) {
@@ -4256,6 +4291,7 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
   hideElement(els.toolsMasterlogsView);
   hideElement(els.toolsLimitationsView);
   hideElement(els.toolsBackupView);
+  hideElement(els.toolsPfExportView);
   hideElement(els.toolsIdCardView);
   hideElement(els.toolsFaqView);
   hideElement(els.toolsPrivacyView);
@@ -4337,6 +4373,11 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
     window.dispatchEvent(new CustomEvent('g4s:open-backup', { detail: { panel: backupPanel } }));
     activeViewEl = els.toolsBackupView;
     activeRouteKey = `backup:${backupPanel}:${adminOn ? 'in' : 'guest'}`;
+  } else if (hash === '#tools-pf-export') {
+    showElement(els.toolsPfExportView);
+    window.dispatchEvent(new CustomEvent('g4s:open-pf-export'));
+    activeViewEl = els.toolsPfExportView;
+    activeRouteKey = `pf-export:${adminOn ? 'in' : 'guest'}`;
   } else if (hash === '#tools-id-card') {
     showElement(els.toolsIdCardView);
     menuTitleKey = 'idcard.title';

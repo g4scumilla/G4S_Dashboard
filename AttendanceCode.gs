@@ -92,6 +92,10 @@ function doGet(e) {
     if (action === 'lookup') {
       return jsonResponse_(handleLookup_(params.clock));
     }
+    if (action === 'pfexportlist') {
+      const incEmpty = String(params.includeEmpty || '').toLowerCase() === 'true' || params.includeEmpty === '1';
+      return attJsonResponse_(handleExportPfList_({ includeEmpty: incEmpty }));
+    }
 
     return attJsonResponse_({
       ok: false,
@@ -147,6 +151,10 @@ function doPost(e) {
     }
     if (action === 'submit') {
       return jsonResponse_(handleSubmit_(payload.clock));
+    }
+    if (action === 'pfexportlist') {
+      const incEmpty = Boolean(payload.includeEmpty);
+      return attJsonResponse_(handleExportPfList_({ includeEmpty: incEmpty }));
     }
 
     return attJsonResponse_({
@@ -2188,6 +2196,105 @@ function mergePfTabsIntoAttendanceWorkbook() {
   };
   Logger.log('PF Merge Summary:\n' + JSON.stringify(summary, null, 2));
   return summary;
+}
+
+function handleExportPfList_(options) {
+  const opts = options || {};
+  const includeEmpty = Boolean(opts.includeEmpty);
+  const ss = getPfSpreadsheet_();
+  const destSheet = ss.getSheetByName(CONFIG.DEST_SHEET_NAME);
+  if (!destSheet) {
+    return {
+      ok: false,
+      code: 'NOT_FOUND',
+      message: 'Tab "' + CONFIG.DEST_SHEET_NAME + '" was not found in ' + ss.getName() + '.'
+    };
+  }
+
+  const lastRow = Math.max(destSheet.getLastRow(), CONFIG.DEST_START_ROW - 1);
+  const lastCol = Math.max(destSheet.getLastColumn(), 2);
+  const readEndRow = Math.max(lastRow, CONFIG.DEST_END_ROW);
+  const readCols = Math.min(lastCol, 20);
+
+  const allDisplay = destSheet.getRange(1, 1, readEndRow, readCols).getDisplayValues();
+
+  // Trim trailing completely empty columns based on header + data rows
+  let effectiveCols = 2;
+  for (let c = readCols - 1; c >= 0; c--) {
+    let hasAny = false;
+    const headerStart = Math.max(0, CONFIG.DEST_START_ROW - 2);
+    for (let r = headerStart; r < allDisplay.length; r++) {
+      if (String(allDisplay[r][c] || '').trim() !== '') {
+        hasAny = true;
+        break;
+      }
+    }
+    if (hasAny) {
+      effectiveCols = c + 1;
+      break;
+    }
+  }
+
+  // Extract optional title banner rows above header row
+  const titleLines = [];
+  for (let r = 0; r < CONFIG.DEST_START_ROW - 2; r++) {
+    const line = allDisplay[r]
+      .slice(0, effectiveCols)
+      .map(function (v) { return String(v || '').trim(); })
+      .filter(Boolean)
+      .join(' — ');
+    if (line) titleLines.push(line);
+  }
+
+  // Header row (row 3 when DEST_START_ROW === 4)
+  const headerIdx = Math.max(0, CONFIG.DEST_START_ROW - 2);
+  const headers = [];
+  for (let c = 0; c < effectiveCols; c++) {
+    const rawH = String(allDisplay[headerIdx] ? (allDisplay[headerIdx][c] || '') : '').trim();
+    headers.push(rawH || ('Column ' + (c + 1)));
+  }
+
+  const rows = [];
+  let submittedCount = 0;
+  const maxScanIdx = Math.min(allDisplay.length, CONFIG.DEST_END_ROW);
+  for (let r = CONFIG.DEST_START_ROW - 1; r < maxScanIdx; r++) {
+    const rowVals = allDisplay[r].slice(0, effectiveCols).map(function (v) {
+      return String(v === null || v === undefined ? '' : v).trim();
+    });
+    const clockVal = rowVals[1] || '';
+    const isSubmitted = clockVal !== '';
+    if (isSubmitted) {
+      submittedCount++;
+      rows.push(rowVals);
+    } else if (includeEmpty) {
+      rows.push(rowVals);
+    }
+  }
+
+  const totalSlots = CONFIG.DEST_END_ROW - CONFIG.DEST_START_ROW + 1;
+  const now = new Date();
+  let serviceEndDate = '';
+  try {
+    serviceEndDate = formatDisplayDate_(getEndOfCurrentMonth_());
+  } catch (_) {
+    serviceEndDate = '';
+  }
+
+  return {
+    ok: true,
+    spreadsheetName: ss.getName(),
+    sheetName: CONFIG.DEST_SHEET_NAME,
+    pfSource: hasMergedPfTabs_(SpreadsheetApp.getActiveSpreadsheet()) ? 'merged_workbook' : 'separate_pf_sheet',
+    titleText: titleLines.join(' | '),
+    headers: headers,
+    rows: rows,
+    submittedCount: submittedCount,
+    totalSlots: totalSlots,
+    includeEmpty: includeEmpty,
+    serviceEndDate: serviceEndDate,
+    exportedAt: Utilities.formatDate(now, CONFIG.TIMEZONE, 'dd-MMM-yyyy, hh:mm:ss a'),
+    exportedIso: now.toISOString()
+  };
 }
 
 function handleLookup_(rawClock) {

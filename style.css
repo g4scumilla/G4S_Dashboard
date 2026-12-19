@@ -1314,6 +1314,12 @@ html.dark #tools-menu-view .tools-prefs-merged-bar .tools-choice-btn.is-active {
   color: #0f766e;
 }
 
+.tools-icon-pf-export {
+  background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);
+  border-color: #34d399;
+  color: #065f46;
+}
+
 .tools-icon-theme {
   background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
   border-color: #fcd34d;
@@ -5291,6 +5297,264 @@ html.dark .tools-icon-backup {
   background: rgba(20, 184, 166, 0.18);
   border-color: rgba(94, 234, 212, 0.42);
   color: #5eead4;
+}
+
+html.dark .tools-icon-pf-export {
+  background: rgba(16, 185, 129, 0.18);
+  border-color: rgba(52, 211, 153, 0.42);
+  color: #6ee7b7;
+}
+
+/* ===== PF List Export (HR Report) ===== */
+.pfexp-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.pfexp-card {
+  padding: 14px;
+}
+
+.pfexp-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.pfexp-stat {
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  border-radius: 10px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pfexp-stat-lbl {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: #64748b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pfexp-stat-val {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #0f172a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pfexp-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.pfexp-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.pfexp-field-lbl {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #475569;
+}
+
+.pfexp-input {
+  width: 100%;
+  height: 38px;
+  padding: 0 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  font-size: 0.88rem;
+  background: #ffffff;
+  color: #0f172a;
+}
+
+.pfexp-checkbox-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: #334155;
+  height: 38px;
+  cursor: pointer;
+}
+
+.pfexp-checkbox-wrap input {
+  width: 16px;
+  height: 16px;
+  accent-color: #047857;
+}
+
+.pfexp-refresh-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+}
+
+.pfexp-export-bar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.pfexp-export-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  white-space: nowrap;
+}
+
+.pfexp-updated-meta {
+  margin: 8px 0 0;
+  font-size: 0.74rem;
+  color: #64748b;
+}
+
+.pfexp-preview-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.pfexp-preview-hint {
+  font-size: 0.75rem;
+  color: #64748b;
+}
+
+.pfexp-empty-note {
+  margin: 0;
+  padding: 18px 12px;
+  text-align: center;
+  font-size: 0.84rem;
+  color: #64748b;
+  border: 1px dashed #cbd5e1;
+  border-radius: 10px;
+}
+
+.pfexp-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  max-height: 420px;
+  overflow-y: auto;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+}
+
+.pfexp-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.79rem;
+}
+
+.pfexp-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #f1f5f9;
+  color: #0f172a;
+  font-weight: 700;
+  text-align: left;
+  padding: 8px 10px;
+  border-bottom: 1px solid #cbd5e1;
+  white-space: nowrap;
+}
+
+.pfexp-table tbody td {
+  padding: 7px 10px;
+  border-bottom: 1px solid #e2e8f0;
+  color: #1e293b;
+  white-space: nowrap;
+}
+
+.pfexp-table tbody tr:nth-child(even) {
+  background: #f8fafc;
+}
+
+.pfexp-table tbody tr.is-empty-slot td {
+  color: #94a3b8;
+}
+
+@media (max-width: 640px) {
+  .pfexp-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .pfexp-export-bar {
+    grid-template-columns: 1fr;
+  }
+  .pfexp-refresh-btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+html.dark .pfexp-stat {
+  background: rgba(30, 41, 59, 0.7);
+  border-color: rgba(148, 163, 184, 0.25);
+}
+
+html.dark .pfexp-stat-lbl,
+html.dark .pfexp-preview-hint,
+html.dark .pfexp-updated-meta,
+html.dark .pfexp-empty-note {
+  color: #94a3b8;
+}
+
+html.dark .pfexp-stat-val,
+html.dark .pfexp-input {
+  color: #f1f5f9;
+}
+
+html.dark .pfexp-field-lbl,
+html.dark .pfexp-checkbox-wrap {
+  color: #cbd5e1;
+}
+
+html.dark .pfexp-input {
+  background: rgba(15, 23, 42, 0.8);
+  border-color: rgba(148, 163, 184, 0.3);
+}
+
+html.dark .pfexp-table-wrap,
+html.dark .pfexp-empty-note {
+  border-color: rgba(148, 163, 184, 0.25);
+}
+
+html.dark .pfexp-table thead th {
+  background: #1e293b;
+  color: #f8fafc;
+  border-bottom-color: rgba(148, 163, 184, 0.32);
+}
+
+html.dark .pfexp-table tbody td {
+  color: #e2e8f0;
+  border-bottom-color: rgba(148, 163, 184, 0.16);
+}
+
+html.dark .pfexp-table tbody tr:nth-child(even) {
+  background: rgba(30, 41, 59, 0.45);
 }
 
 html.dark .tools-icon-push-notif {

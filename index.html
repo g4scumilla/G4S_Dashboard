@@ -215,6 +215,7 @@
     </script>
     <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
   </head>
   <body data-stage="tools" data-auth="guest">
     <div id="app-startup-splash" role="status" aria-live="polite" aria-label="Starting G4S Cumilla Portal">
@@ -751,6 +752,27 @@
                     <h3 class="tools-card-title" data-i18n="tools.backup.title">Backup &amp; Restore</h3>
                   </div>
                   <p class="tools-card-sub" data-i18n="tools.backup.sub">JSON backup &amp; old data cleanup.</p>
+                </div>
+                <span class="tools-chevron-tile" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg>
+                </span>
+              </a>
+
+              <!-- Admin Menu 7: PF List Export (HR Report) -->
+              <a href="#tools-pf-export" id="tools-pf-export-link" class="tools-menu-card" data-search-keywords="pf list export hr report excel xlsx csv pdf download provident fund monthly পিএফ লিস্ট এক্সপোর্ট এইচআর রিপোর্ট এক্সেল পিডিএফ">
+                <div class="tools-card-icon-wrap tools-icon-pf-export" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"></path>
+                    <path d="M14 2v6h6"></path>
+                    <path d="M8 13h8"></path>
+                    <path d="M8 17h5"></path>
+                  </svg>
+                </div>
+                <div class="tools-card-heading-group">
+                  <div class="tools-card-title-row">
+                    <h3 class="tools-card-title" data-i18n="tools.pfExport.title">PF List Export</h3>
+                  </div>
+                  <p class="tools-card-sub" data-i18n="tools.pfExport.sub">Export List tab (Excel, CSV, PDF).</p>
                 </div>
                 <span class="tools-chevron-tile" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg>
@@ -3021,6 +3043,114 @@
                 </div>
 
                 <div id="ata-cleanup-result" class="ata-backup-result hidden" aria-live="polite"></div>
+              </section>
+            </div>
+          </div>
+        </div>
+
+        <!-- Standalone Admin PF List Export (HR Report) Subview -->
+        <div id="tools-pf-export-view" class="tools-subview hidden ata-nonprint" aria-label="PF List Export">
+          <div class="ata-shell">
+            <header class="ata-header menu-mod-header">
+              <div class="ata-header-left">
+                <a href="#tools" id="pfexp-back-btn" class="ata-back-btn" data-i18n-aria-label="tools.backToMenuAria" aria-label="Back to Menu">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+                </a>
+                <div class="menu-mod-icon tools-icon-pf-export" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"></path>
+                    <path d="M14 2v6h6"></path>
+                    <path d="M8 13h8"></path>
+                    <path d="M8 17h5"></path>
+                  </svg>
+                </div>
+                <div class="ata-header-copy">
+                  <span class="menu-mod-eyebrow" data-i18n="menuHeader.eyebrow.pfExport">Admin · HR Report</span>
+                  <h2 class="ata-header-title" data-i18n="tools.pfExport.title">PF List Export</h2>
+                  <p class="ata-header-sub" data-i18n="tools.pfExport.viewSub">Export the merged List tab for monthly HR reporting (Excel, CSV, PDF).</p>
+                </div>
+              </div>
+            </header>
+
+            <div id="pfexp-banner" class="ata-banner hidden" role="status" aria-live="polite">
+              <span id="pfexp-banner-text"></span>
+            </div>
+
+            <section id="pfexp-gate" class="ata-card ata-settings-card ata-nonprint hidden" aria-label="Admin Login Required">
+              <div class="ata-gate-inner">
+                <div class="ata-gate-copy">
+                  <h3 class="ata-card-title" data-i18n="pfexp.gateTitle">Admin Login Required</h3>
+                  <p class="ata-card-meta" data-i18n="pfexp.gateSub">Sign in with your Admin credentials from Attendance Settings to view and export the PF List tab.</p>
+                </div>
+                <div class="att-gate-mode-switch">
+                  <a href="#tools-attendance-admin-settings" class="btn btn-primary btn-compact ata-touch-btn">
+                    <span data-i18n="pfexp.gateBtn">Open Admin Sign In</span>
+                  </a>
+                </div>
+              </div>
+            </section>
+
+            <div id="pfexp-auth-content" class="pfexp-stack">
+              <section class="ata-card pfexp-card">
+                <div class="pfexp-stats-grid" aria-label="PF List Summary">
+                  <div class="pfexp-stat">
+                    <span class="pfexp-stat-lbl" data-i18n="pfexp.statSubmitted">Submitted</span>
+                    <strong id="pfexp-stat-submitted" class="pfexp-stat-val">--</strong>
+                  </div>
+                  <div class="pfexp-stat">
+                    <span class="pfexp-stat-lbl" data-i18n="pfexp.statSlots">Total Slots</span>
+                    <strong id="pfexp-stat-slots" class="pfexp-stat-val">--</strong>
+                  </div>
+                  <div class="pfexp-stat">
+                    <span class="pfexp-stat-lbl" data-i18n="pfexp.statMonth">Report Month</span>
+                    <strong id="pfexp-stat-month" class="pfexp-stat-val">--</strong>
+                  </div>
+                  <div class="pfexp-stat">
+                    <span class="pfexp-stat-lbl" data-i18n="pfexp.statSource">Source</span>
+                    <strong id="pfexp-stat-source" class="pfexp-stat-val">--</strong>
+                  </div>
+                </div>
+
+                <div class="pfexp-controls">
+                  <label class="pfexp-field" for="pfexp-month-input">
+                    <span class="pfexp-field-lbl" data-i18n="pfexp.monthLabel">Report Month Label</span>
+                    <input type="text" id="pfexp-month-input" class="pfexp-input" maxlength="40" placeholder="December 2026" />
+                  </label>
+                  <label class="pfexp-checkbox-wrap" for="pfexp-include-empty">
+                    <input type="checkbox" id="pfexp-include-empty" />
+                    <span data-i18n="pfexp.includeEmpty">Include empty slots (SL 1–147)</span>
+                  </label>
+                  <button type="button" id="pfexp-refresh-btn" class="btn btn-secondary btn-compact ata-touch-btn pfexp-refresh-btn">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+                    <span data-i18n="pfexp.refreshBtn">Refresh Live</span>
+                  </button>
+                </div>
+
+                <div class="pfexp-export-bar" role="group" aria-label="Export Formats">
+                  <button type="button" id="pfexp-excel-btn" class="btn btn-primary btn-compact ata-touch-btn pfexp-export-btn" disabled>
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="m9 13 6 6"/><path d="m15 13-6 6"/></svg>
+                    <span data-i18n="pfexp.btnExcel">Excel (.xlsx)</span>
+                  </button>
+                  <button type="button" id="pfexp-csv-btn" class="btn btn-secondary btn-compact ata-touch-btn pfexp-export-btn" disabled>
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                    <span data-i18n="pfexp.btnCsv">CSV (.csv)</span>
+                  </button>
+                  <button type="button" id="pfexp-pdf-btn" class="btn btn-secondary btn-compact ata-touch-btn pfexp-export-btn" disabled>
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M8 13h8"/><path d="M8 17h5"/></svg>
+                    <span data-i18n="pfexp.btnPdf">PDF (.pdf)</span>
+                  </button>
+                </div>
+
+                <p id="pfexp-updated-meta" class="pfexp-updated-meta"></p>
+              </section>
+
+              <section class="ata-card pfexp-card">
+                <div class="pfexp-preview-head">
+                  <h3 class="ata-card-title" data-i18n="pfexp.previewTitle">Live List Tab Preview</h3>
+                  <span class="pfexp-preview-hint" data-i18n="pfexp.previewHint">Exact rows that will be exported to HR</span>
+                </div>
+                <p id="pfexp-empty-note" class="pfexp-empty-note">Loading List tab from Google Sheet...</p>
+                <div id="pfexp-table-wrap" class="pfexp-table-wrap" role="region" aria-label="PF List Preview Table"></div>
               </section>
             </div>
           </div>
