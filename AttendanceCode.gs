@@ -47,11 +47,6 @@ const ATT_CONFIG = {
   ],
   MAIL_LOG_COL_WIDTHS: [
     140, 145, 120, 80, 210, 170, 160, 240, 70, 115
-  ],
-  LEGACY_TABS: [
-    'Sheet1', 'Users', 'User', 'Admins', 'Admin', 'Settings',
-    'MailSettings', 'EmailSettings', 'UserSettings', 'Config',
-    'Personnel', 'Officers', 'Training', 'Refresher', 'AuditLogs'
   ]
 };
 
@@ -181,46 +176,18 @@ function doPost(e) {
 }
 
 /**
- * One-time setup & cleanup helper: Select "authorizeSheetsAndMail" in the Apps Script
- * toolbar and click Run to grant Sheets + Drive + Mail permissions and remove
- * unnecessary tabs/columns/duplicate/demo rows from the spreadsheet.
+ * Permission helper: Select "authorizeSheetsAndMail" in the Apps Script
+ * toolbar and click Run to grant Sheets + Drive + Mail permissions.
  */
 function authorizeSheetsAndMail() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  if (!ss) {
-    throw new Error('No bound Google Spreadsheet found. Open Apps Script from inside your Google Sheet (Extensions -> Apps Script).');
-  }
-  const cleanup = cleanupSpreadsheet_(ss, { deleteAllOtherTabs: true, cleanRows: true, trimColumns: true });
+  const tabs = getOrCreateSheets_();
   const folder = DriveApp.getFolderById(ATT_CONFIG.PHOTO_FOLDER_ID);
   const quota = getSafeRemainingMailQuota_();
-  let gmailCleanupNote = 'skipped';
-  try {
-    const prunedGmail = cleanupOldSentReportEmails_(ATT_CONFIG.MAIL_RETENTION_DAYS);
-    gmailCleanupNote = 'pruned ' + prunedGmail;
-  } catch (e) {
-    gmailCleanupNote = 'unavailable: ' + (e && e.message ? e.message : e);
-  }
   Logger.log(
-    'Sheets ready: ' + ss.getName() +
-    ' | Cleanup: ' + JSON.stringify(cleanup) +
+    'Sheets ready: ' + tabs.ss.getName() +
     ' | Drive photo folder: ' + folder.getName() +
-    ' | Remaining MailApp daily quota: ' + quota +
-    ' | Sent mail cleanup (60d): ' + gmailCleanupNote
+    ' | Remaining MailApp daily quota: ' + quota
   );
-}
-
-/**
- * Manual cleanup helper: Removes any tab other than Attendance & MailLogs,
- * trims extra columns, and deletes blank, DEMO_, or duplicate rows.
- */
-function cleanupSheetDataAndTabs() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  if (!ss) {
-    throw new Error('No bound Google Spreadsheet found. Open Apps Script from inside your Google Sheet (Extensions -> Apps Script).');
-  }
-  const summary = cleanupSpreadsheet_(ss, { deleteAllOtherTabs: true, cleanRows: true, trimColumns: true });
-  Logger.log('Cleanup complete: ' + JSON.stringify(summary));
-  return summary;
 }
 
 function getOrCreateSheets_() {
@@ -234,95 +201,10 @@ function getOrCreateSheets_() {
 
   const mailLogs = ensureTab_(ss, ATT_CONFIG.SHEETS.MAIL_LOGS, ATT_CONFIG.MAIL_LOG_HEADERS);
 
-  removeUnnecessaryTabs_(ss, false);
   trimExtraColumns_(attendance, ATT_CONFIG.ATTENDANCE_HEADERS.length);
   trimExtraColumns_(mailLogs, ATT_CONFIG.MAIL_LOG_HEADERS.length);
 
   return { ss, attendance, mailLogs };
-}
-
-function cleanupSpreadsheet_(ss, options) {
-  const opts = options || {};
-  const attendance = ensureTab_(ss, ATT_CONFIG.SHEETS.ATTENDANCE, ATT_CONFIG.ATTENDANCE_HEADERS);
-  const mailLogs = ensureTab_(ss, ATT_CONFIG.SHEETS.MAIL_LOGS, ATT_CONFIG.MAIL_LOG_HEADERS);
-
-  // Normalize canonical header rows
-  attendance.getRange(1, 1, 1, ATT_CONFIG.ATTENDANCE_HEADERS.length)
-    .setValues([ATT_CONFIG.ATTENDANCE_HEADERS])
-    .setFontWeight('bold');
-  attendance.setFrozenRows(1);
-
-  mailLogs.getRange(1, 1, 1, ATT_CONFIG.MAIL_LOG_HEADERS.length)
-    .setValues([ATT_CONFIG.MAIL_LOG_HEADERS])
-    .setFontWeight('bold');
-  mailLogs.setFrozenRows(1);
-
-  const removedTabs = removeUnnecessaryTabs_(ss, Boolean(opts.deleteAllOtherTabs));
-  const trimmedAttCols = opts.trimColumns !== false
-    ? trimExtraColumns_(attendance, ATT_CONFIG.ATTENDANCE_HEADERS.length)
-    : 0;
-  const trimmedMailCols = opts.trimColumns !== false
-    ? trimExtraColumns_(mailLogs, ATT_CONFIG.MAIL_LOG_HEADERS.length)
-    : 0;
-
-  let removedAttRows = 0;
-  let removedMailRows = 0;
-  if (opts.cleanRows !== false) {
-    removedAttRows = cleanSheetRows_(attendance, { dropDemo: true, updatedAtColIdx: 13 });
-    removedMailRows = cleanSheetRows_(mailLogs, { dropDemo: false, updatedAtColIdx: 1 });
-    removedMailRows += pruneOldMailLogs_(mailLogs, ATT_CONFIG.MAIL_RETENTION_DAYS);
-  }
-
-  normalizeLegacyDateCells_(attendance);
-  formatSheetBeautifully_(attendance, 'attendance');
-  formatSheetBeautifully_(mailLogs, 'mailLogs');
-
-  SpreadsheetApp.flush();
-  return {
-    removedTabs: removedTabs,
-    trimmedColumns: trimmedAttCols + trimmedMailCols,
-    removedAttendanceRows: removedAttRows,
-    removedMailLogRows: removedMailRows
-  };
-}
-
-function removeUnnecessaryTabs_(ss, deleteAllOtherTabs) {
-  const keepSet = {};
-  keepSet[ATT_CONFIG.SHEETS.ATTENDANCE.toLowerCase()] = true;
-  keepSet[ATT_CONFIG.SHEETS.MAIL_LOGS.toLowerCase()] = true;
-  // Preserve merged PF tabs so cleanup/authorization never deletes PF data
-  if (typeof CONFIG !== 'undefined' && CONFIG) {
-    [
-      CONFIG.SOURCE_SHEET_NAME,
-      CONFIG.PF_ACTIVATED_SHEET_NAME,
-      CONFIG.DEST_SHEET_NAME,
-      CONFIG.LOG_SHEET_NAME
-    ].forEach(function (tabName) {
-      if (tabName) keepSet[String(tabName).trim().toLowerCase()] = true;
-    });
-  }
-  keepSet['guardsmaster'] = true;
-
-  const legacySet = {};
-  for (let i = 0; i < ATT_CONFIG.LEGACY_TABS.length; i++) {
-    legacySet[ATT_CONFIG.LEGACY_TABS[i].toLowerCase()] = true;
-  }
-
-  const removed = [];
-  const sheets = ss.getSheets();
-  for (let i = 0; i < sheets.length; i++) {
-    const sh = sheets[i];
-    const name = sh.getName();
-    const lower = name.trim().toLowerCase();
-    if (keepSet[lower]) continue;
-    if (deleteAllOtherTabs || legacySet[lower]) {
-      if (ss.getSheets().length > 1) {
-        ss.deleteSheet(sh);
-        removed.push(name);
-      }
-    }
-  }
-  return removed;
 }
 
 function trimExtraColumns_(sheet, expectedCols) {
@@ -334,53 +216,6 @@ function trimExtraColumns_(sheet, expectedCols) {
     return count;
   }
   return 0;
-}
-
-function cleanSheetRows_(sheet, opts) {
-  if (!sheet) return 0;
-  const lastRow = sheet.getLastRow();
-  if (lastRow < 2) return 0;
-
-  const lastCol = Math.max(sheet.getLastColumn(), 1);
-  const values = sheet.getRange(2, 1, lastRow - 1, lastCol).getDisplayValues();
-  const dropDemo = Boolean(opts && opts.dropDemo);
-  const updatedCol = (opts && typeof opts.updatedAtColIdx === 'number') ? opts.updatedAtColIdx : -1;
-
-  const seenById = {};
-  const rowsToDelete = [];
-
-  for (let i = 0; i < values.length; i++) {
-    const rowNum = i + 2;
-    const id = String(values[i][0] || '').trim();
-    if (!id || (dropDemo && /^DEMO_/i.test(id))) {
-      rowsToDelete.push(rowNum);
-      continue;
-    }
-
-    if (seenById[id]) {
-      const prev = seenById[id];
-      const prevStamp = updatedCol >= 0 ? String(prev.stamp || '') : '';
-      const currStamp = updatedCol >= 0 ? String(values[i][updatedCol] || '') : '';
-      if (currStamp >= prevStamp) {
-        rowsToDelete.push(prev.rowNum);
-        seenById[id] = { rowNum: rowNum, stamp: currStamp };
-      } else {
-        rowsToDelete.push(rowNum);
-      }
-    } else {
-      seenById[id] = {
-        rowNum: rowNum,
-        stamp: updatedCol >= 0 ? String(values[i][updatedCol] || '') : ''
-      };
-    }
-  }
-
-  if (rowsToDelete.length === 0) return 0;
-  rowsToDelete.sort(function (a, b) { return b - a; });
-  for (let j = 0; j < rowsToDelete.length; j++) {
-    sheet.deleteRow(rowsToDelete[j]);
-  }
-  return rowsToDelete.length;
 }
 
 function ensureTab_(ss, name, headers) {
@@ -557,48 +392,6 @@ function styleDataRange_(sheet, startRow, numRows, type) {
   sheet.getRange(startRow, 13, numRows, 2).setWrapStrategy(SpreadsheetApp.WrapStrategy.CLIP).setFontColor('#64748b').setFontSize(9);
   sheet.getRange(startRow, 15, numRows, 4).setHorizontalAlignment('right').setNumberFormat('0.00000').setFontSize(9);
   sheet.getRange(startRow, 19, numRows, 2).setHorizontalAlignment('left').setWrapStrategy(SpreadsheetApp.WrapStrategy.CLIP).setFontColor('#0369a1').setFontSize(9);
-}
-
-function normalizeLegacyDateCells_(sheet) {
-  if (!sheet) return;
-  try {
-    const lastRow = sheet.getLastRow();
-    if (lastRow < 2) return;
-    const numRows = lastRow - 1;
-    const dateRange = sheet.getRange(2, 6, numRows, 2); // dateKey, monthKey
-    const dateRaw = dateRange.getValues();
-    let dateDirty = false;
-    for (let r = 0; r < numRows; r++) {
-      if (dateRaw[r][0] instanceof Date && !isNaN(dateRaw[r][0].getTime())) {
-        dateRaw[r][0] = Utilities.formatDate(dateRaw[r][0], ATT_CONFIG.TIMEZONE, 'yyyy-MM-dd');
-        dateDirty = true;
-      }
-      if (dateRaw[r][1] instanceof Date && !isNaN(dateRaw[r][1].getTime())) {
-        dateRaw[r][1] = Utilities.formatDate(dateRaw[r][1], ATT_CONFIG.TIMEZONE, 'yyyy-MM');
-        dateDirty = true;
-      }
-    }
-    if (dateDirty) {
-      dateRange.setNumberFormat('@').setValues(dateRaw);
-    }
-
-    const timeRange = sheet.getRange(2, 9, numRows, 2); // checkInTime, checkOutTime
-    const timeRaw = timeRange.getValues();
-    let timeDirty = false;
-    for (let r = 0; r < numRows; r++) {
-      for (let c = 0; c < 2; c++) {
-        if (timeRaw[r][c] instanceof Date && !isNaN(timeRaw[r][c].getTime())) {
-          timeRaw[r][c] = Utilities.formatDate(timeRaw[r][c], ATT_CONFIG.TIMEZONE, 'hh:mm a');
-          timeDirty = true;
-        }
-      }
-    }
-    if (timeDirty) {
-      timeRange.setNumberFormat('@').setValues(timeRaw);
-    }
-  } catch (_) {
-    // Non-blocking normalization
-  }
 }
 
 function ensureAttendancePhotoHeaders_(sheet) {
@@ -2112,102 +1905,6 @@ function getPfSpreadsheet_() {
   return SpreadsheetApp.openById(CONFIG.SPREADSHEET_ID);
 }
 
-/**
- * One-tap SAFE merge helper:
- * Copies every tab from the separate PF spreadsheet into Attendance_Data_Web
- * preserving all values, formulas, formatting, colors, widths, and validation.
- * - Never deletes or modifies the old PF spreadsheet (kept as backup).
- * - Never overwrites tabs that already exist in Attendance_Data_Web.
- * - Once copied, lookup/submit automatically switch to Attendance_Data_Web.
- */
-function mergePfTabsIntoAttendanceWorkbook() {
-  const targetSs = SpreadsheetApp.getActiveSpreadsheet();
-  if (!targetSs) {
-    throw new Error('No bound Google Spreadsheet found. Open Apps Script from inside Attendance_Data_Web.');
-  }
-
-  const sourceSs = SpreadsheetApp.openById(CONFIG.SPREADSHEET_ID);
-  if (sourceSs.getId() === targetSs.getId()) {
-    const already = { ok: true, message: 'PF and Attendance are already the same spreadsheet.', copied: [], skipped: [] };
-    Logger.log(JSON.stringify(already, null, 2));
-    return already;
-  }
-
-  const sourceSheets = sourceSs.getSheets();
-  // Copy base data tabs first so cross-sheet formulas in List resolve cleanly
-  const priority = {};
-  priority[CONFIG.SOURCE_SHEET_NAME.toLowerCase()] = 1;
-  priority[CONFIG.PF_ACTIVATED_SHEET_NAME.toLowerCase()] = 2;
-  priority[CONFIG.DEST_SHEET_NAME.toLowerCase()] = 3;
-  priority[CONFIG.LOG_SHEET_NAME.toLowerCase()] = 4;
-
-  const orderedSheets = sourceSheets.slice().sort(function (a, b) {
-    const pa = priority[a.getName().trim().toLowerCase()] || 10;
-    const pb = priority[b.getName().trim().toLowerCase()] || 10;
-    return pa - pb;
-  });
-
-  const copied = [];
-  const skipped = [];
-  const errors = [];
-
-  for (let i = 0; i < orderedSheets.length; i++) {
-    const src = orderedSheets[i];
-    const name = src.getName();
-    if (targetSs.getSheetByName(name)) {
-      skipped.push({ name: name, reason: 'Already exists in target workbook' });
-      continue;
-    }
-    try {
-      const dst = src.copyTo(targetSs);
-      dst.setName(name);
-      // Preserve any cross-sheet formulas (e.g. referencing Data/PFactivated) that copyTo() may turn into #REF!
-      let restoredFormulas = 0;
-      const lastRow = src.getLastRow();
-      const lastCol = src.getLastColumn();
-      if (lastRow > 0 && lastCol > 0) {
-        const srcFormulas = src.getRange(1, 1, lastRow, lastCol).getFormulas();
-        const dstRange = dst.getRange(1, 1, lastRow, lastCol);
-        const dstFormulas = dstRange.getFormulas();
-        const dstDisplay = dstRange.getDisplayValues();
-        for (let rr = 0; rr < lastRow; rr++) {
-          for (let cc = 0; cc < lastCol; cc++) {
-            const f = srcFormulas[rr][cc];
-            if (f && (dstFormulas[rr][cc] !== f || String(dstDisplay[rr][cc]).indexOf('#REF!') !== -1)) {
-              dst.getRange(rr + 1, cc + 1).setFormula(f);
-              restoredFormulas++;
-            }
-          }
-        }
-      }
-      copied.push({
-        name: name,
-        sourceRows: lastRow,
-        copiedRows: dst.getLastRow(),
-        sourceCols: lastCol,
-        copiedCols: dst.getLastColumn(),
-        restoredFormulas: restoredFormulas
-      });
-    } catch (err) {
-      errors.push({ name: name, error: String(err && err.message ? err.message : err) });
-    }
-  }
-
-  SpreadsheetApp.flush();
-
-  const summary = {
-    ok: errors.length === 0,
-    targetWorkbook: targetSs.getName(),
-    sourceWorkbook: sourceSs.getName(),
-    pfTabsReadyInMergedWorkbook: hasMergedPfTabs_(targetSs),
-    copied: copied,
-    skipped: skipped,
-    errors: errors
-  };
-  Logger.log('PF Merge Summary:\n' + JSON.stringify(summary, null, 2));
-  return summary;
-}
-
 function handleExportPfList_(options) {
   const opts = options || {};
   const includeEmpty = Boolean(opts.includeEmpty);
@@ -2348,24 +2045,6 @@ const ADMIN_TASK_REGISTRY_ = [
     risk: 'write',
     run: function (payload) {
       return buildGuardsMasterTab_(payload);
-    }
-  },
-  {
-    id: 'merge_pf_tabs',
-    title: 'Merge PF Tabs',
-    description: 'Safely copies any missing PF tabs into this workbook (never deletes old sheet).',
-    risk: 'write',
-    run: function () {
-      return mergePfTabsIntoAttendanceWorkbook();
-    }
-  },
-  {
-    id: 'cleanup_tabs',
-    title: 'Cleanup Demo Rows & Legacy Tabs',
-    description: 'Cleans demo/old mail rows & unused tabs while keeping Attendance, MailLogs & PF tabs.',
-    risk: 'high',
-    run: function () {
-      return cleanupSheetDataAndTabs();
     }
   }
 ];
