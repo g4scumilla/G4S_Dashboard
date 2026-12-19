@@ -2162,6 +2162,15 @@ const ADMIN_TASK_REGISTRY_ = [
     run: function (payload) {
       return buildGuardsMasterTab_(payload);
     }
+  },
+  {
+    id: 'delete_legacy_pf_tabs',
+    title: 'Delete Old Data & PFactivated Tabs',
+    description: 'Safely deletes legacy "Data" & "PFactivated" tabs after verifying GuardsMaster exists and zero formulas reference them.',
+    risk: 'high',
+    run: function () {
+      return deleteLegacyPfTabs_();
+    }
   }
 ];
 
@@ -2327,6 +2336,80 @@ function listWorkbookTabsSummary_() {
     tabCount: tabs.length,
     tabs: tabs,
     listFormulaCheck: listFormulaCheck
+  };
+}
+
+function deleteLegacyPfTabs_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (!ss) {
+    throw new Error('No bound Google Spreadsheet found.');
+  }
+  const gmSheet = getGuardsMasterSheet_(ss);
+  if (!gmSheet) {
+    throw new Error('"GuardsMaster" tab was not found or has no data rows. Aborting deletion.');
+  }
+  const listSh = ss.getSheetByName(CONFIG.DEST_SHEET_NAME);
+  if (!listSh) {
+    throw new Error('"' + CONFIG.DEST_SHEET_NAME + '" tab was not found. Aborting deletion.');
+  }
+
+  // Verify zero remaining formula references to Data! or PFactivated! across all kept tabs
+  const checkTabs = [
+    CONFIG.DEST_SHEET_NAME,
+    'GuardsMaster',
+    ATT_CONFIG.SHEETS.ATTENDANCE,
+    ATT_CONFIG.SHEETS.MAIL_LOGS,
+    CONFIG.LOG_SHEET_NAME
+  ];
+  for (let t = 0; t < checkTabs.length; t++) {
+    const sh = ss.getSheetByName(checkTabs[t]);
+    if (!sh || sh.getLastRow() < 1 || sh.getLastColumn() < 1) continue;
+    const formulas = sh.getRange(1, 1, sh.getLastRow(), sh.getLastColumn()).getFormulas();
+    for (let r = 0; r < formulas.length; r++) {
+      for (let c = 0; c < formulas[r].length; c++) {
+        const f = String(formulas[r][c] || '').trim();
+        if (!f) continue;
+        if (/(^|[^A-Za-z0-9_])'?(Data|PFactivated)'?!/.test(f)) {
+          throw new Error('Found formula in "' + checkTabs[t] + '" still referencing Data or PFactivated (' + f + '). Aborting deletion.');
+        }
+      }
+    }
+  }
+
+  const targets = [CONFIG.SOURCE_SHEET_NAME, CONFIG.PF_ACTIVATED_SHEET_NAME];
+  const deletedTabs = [];
+  const alreadyMissing = [];
+
+  for (let i = 0; i < targets.length; i++) {
+    const name = targets[i];
+    const sh = ss.getSheetByName(name);
+    if (!sh) {
+      alreadyMissing.push(name);
+      continue;
+    }
+    if (ss.getSheets().length <= 1) {
+      throw new Error('Cannot delete the only remaining tab.');
+    }
+    ss.deleteSheet(sh);
+    deletedTabs.push(name);
+  }
+
+  SpreadsheetApp.flush();
+
+  const remainingTabs = ss.getSheets().map(function (sh) {
+    return {
+      name: sh.getName(),
+      rows: sh.getLastRow(),
+      cols: sh.getLastColumn()
+    };
+  });
+
+  return {
+    ok: true,
+    deletedTabs: deletedTabs,
+    alreadyMissing: alreadyMissing,
+    remainingTabCount: remainingTabs.length,
+    remainingTabs: remainingTabs
   };
 }
 
