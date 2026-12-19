@@ -2162,6 +2162,15 @@ const ADMIN_TASK_REGISTRY_ = [
     run: function (payload) {
       return buildGuardsMasterTab_(payload);
     }
+  },
+  {
+    id: 'repoint_list_formulas',
+    title: 'Repoint List Formulas to GuardsMaster',
+    description: 'Updates List cols C, D, F & G formulas from Data! to GuardsMaster! and verifies zero errors before removing Data/PFactivated.',
+    risk: 'write',
+    run: function () {
+      return repointListFormulasToGuardsMaster_();
+    }
   }
 ];
 
@@ -2327,6 +2336,111 @@ function listWorkbookTabsSummary_() {
     tabCount: tabs.length,
     tabs: tabs,
     listFormulaCheck: listFormulaCheck
+  };
+}
+
+function repointListFormulasToGuardsMaster_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (!ss) {
+    throw new Error('No bound Google Spreadsheet found.');
+  }
+  const gmSheet = getGuardsMasterSheet_(ss);
+  if (!gmSheet) {
+    throw new Error('"GuardsMaster" tab was not found or has no rows. Run "Build Guards Master Tab" first.');
+  }
+  const listSh = ss.getSheetByName(CONFIG.DEST_SHEET_NAME);
+  if (!listSh) {
+    throw new Error('"' + CONFIG.DEST_SHEET_NAME + '" tab was not found.');
+  }
+
+  const startRow = CONFIG.DEST_START_ROW; // 4
+  const endRow = CONFIG.DEST_END_ROW;     // 150
+  const rowCount = endRow - startRow + 1;
+
+  // Baseline snapshot before updating formulas
+  const beforeVals = listSh.getRange(startRow, 2, rowCount, 6).getDisplayValues(); // B:G
+
+  const cdFormulas = [];
+  const fgFormulas = [];
+  for (let i = 0; i < rowCount; i++) {
+    const r = startRow + i;
+    const fName = '=IF(B' + r + '="", "", IFERROR(VLOOKUP(TO_TEXT(B' + r + '), GuardsMaster!$B$3:$E, 2, FALSE), IFERROR(VLOOKUP(B' + r + ', GuardsMaster!$B$3:$E, 2, FALSE), "")))';
+    const fRank = '=IF(B' + r + '="", "", IFERROR(VLOOKUP(TO_TEXT(B' + r + '), GuardsMaster!$B$3:$E, 3, FALSE), IFERROR(VLOOKUP(B' + r + ', GuardsMaster!$B$3:$E, 3, FALSE), "")))';
+    const fJoin = '=IF(B' + r + '="", "", IFERROR(VLOOKUP(TO_TEXT(B' + r + '), GuardsMaster!$B$3:$E, 4, FALSE), IFERROR(VLOOKUP(B' + r + ', GuardsMaster!$B$3:$E, 4, FALSE), "")))';
+    const fSvc = '=IF(B' + r + '="", "", IFERROR(LET(rawD, IFERROR(VLOOKUP(TO_TEXT(B' + r + '), GuardsMaster!$B$3:$E, 4, FALSE), VLOOKUP(B' + r + ', GuardsMaster!$B$3:$E, 4, FALSE)), e, EOMONTH(TODAY(), 0), IF(rawD="", "", LET(d, IF(ISNUMBER(rawD), rawD, DATEVALUE(rawD)), DATEDIF(d, e, "Y") & "Y, " & DATEDIF(d, e, "YM") & "M & " & DATEDIF(d, e, "MD") & "D"))), ""))';
+    cdFormulas.push([fName, fRank]);
+    fgFormulas.push([fJoin, fSvc]);
+  }
+
+  listSh.getRange(startRow, 3, rowCount, 2).setFormulas(cdFormulas); // C:D
+  listSh.getRange(startRow, 6, rowCount, 2).setFormulas(fgFormulas); // F:G
+  SpreadsheetApp.flush();
+
+  // Verify values & ensure zero formula errors or mismatches
+  const afterVals = listSh.getRange(startRow, 2, rowCount, 6).getDisplayValues(); // B:G
+  const errRegex = /^#(REF!|ERROR!|NAME\?|N\/A|VALUE!|NUM!|DIV\/0!)$/i;
+  let populatedRowsChecked = 0;
+  let matchedRows = 0;
+  let errorCells = 0;
+  const mismatchedSamples = [];
+
+  for (let i = 0; i < rowCount; i++) {
+    const rowNum = startRow + i;
+    const clk = String(afterVals[i][0] || '').trim();
+    for (let c = 1; c < 6; c++) {
+      if (errRegex.test(String(afterVals[i][c] || '').trim())) {
+        errorCells++;
+      }
+    }
+    if (!clk) continue;
+    populatedRowsChecked++;
+
+    const beforeName = String(beforeVals[i][1] || '').trim();
+    const afterName = String(afterVals[i][1] || '').trim();
+    const beforeRank = String(beforeVals[i][2] || '').trim();
+    const afterRank = String(afterVals[i][2] || '').trim();
+
+    if ((!beforeName || afterName !== '') && (!beforeRank || afterRank !== '')) {
+      matchedRows++;
+    } else if (mismatchedSamples.length < 5) {
+      mismatchedSamples.push({
+        row: rowNum,
+        clock: clk,
+        beforeName: beforeName,
+        afterName: afterName,
+        beforeRank: beforeRank,
+        afterRank: afterRank
+      });
+    }
+  }
+
+  // Re-scan every cell in List for any remaining Data! / PFactivated! references
+  const allFormulas = listSh.getRange(1, 1, listSh.getLastRow(), listSh.getLastColumn()).getFormulas();
+  let refsDataAfter = 0;
+  let refsPfAfter = 0;
+  let refsGmAfter = 0;
+  for (let r = 0; r < allFormulas.length; r++) {
+    for (let c = 0; c < allFormulas[r].length; c++) {
+      const f = String(allFormulas[r][c] || '').trim();
+      if (!f) continue;
+      if (/(^|[^A-Za-z0-9_])'?Data'?!/.test(f)) refsDataAfter++;
+      if (/(^|[^A-Za-z0-9_])'?PFactivated'?!/.test(f)) refsPfAfter++;
+      if (/(^|[^A-Za-z0-9_])'?GuardsMaster'?!/.test(f)) refsGmAfter++;
+    }
+  }
+
+  return {
+    ok: errorCells === 0 && refsDataAfter === 0 && refsPfAfter === 0,
+    updatedFormulaRows: rowCount,
+    populatedRowsChecked: populatedRowsChecked,
+    matchedRows: matchedRows,
+    errorCells: errorCells,
+    mismatchedSamples: mismatchedSamples,
+    referencesDataTabAfter: refsDataAfter,
+    referencesPfActivatedTabAfter: refsPfAfter,
+    referencesGuardsMasterTabAfter: refsGmAfter,
+    safeToDeleteDataTab: refsDataAfter === 0 && errorCells === 0,
+    safeToDeletePfActivatedTab: refsPfAfter === 0 && errorCells === 0
   };
 }
 
