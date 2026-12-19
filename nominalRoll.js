@@ -184,6 +184,15 @@ function syncHeaderInputs() {
   ensureTodayDate();
 }
 
+function setHeaderFieldsOpen(open) {
+  const fields = nrState.els.headerFields;
+  const btn = nrState.els.headerToggleBtn;
+  if (!fields) return;
+  const isOpen = Boolean(open);
+  fields.classList.toggle('hidden', !isOpen);
+  if (btn) btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+}
+
 function startNewClient() {
   nrState.selectedSheetName = '';
   nrState.clientName = '';
@@ -195,6 +204,7 @@ function startNewClient() {
   renderRows();
   renderPreviewHeader();
   showBanner('', '');
+  setHeaderFieldsOpen(true);
   setStep('editor');
   if (nrState.els.clientName) nrState.els.clientName.focus();
 }
@@ -347,15 +357,32 @@ function deleteRow(index) {
   renderPreviewHeader();
 }
 
+function syncModalBodyLock() {
+  const rowOpen = Boolean(nrState.els.rowModal && !nrState.els.rowModal.classList.contains('hidden'));
+  const modifyOpen = Boolean(nrState.els.modifyModal && !nrState.els.modifyModal.classList.contains('hidden'));
+  document.body.classList.toggle('nr-modal-open', rowOpen || modifyOpen);
+}
+
+function highlightActiveRow(index) {
+  const tbody = nrState.els.tableBody;
+  if (!tbody) return;
+  Array.from(tbody.children).forEach((trEl, idx) => {
+    trEl.classList.toggle('is-active', idx === index);
+  });
+}
+
 function closeRowModal() {
   nrState.activeRowIndex = -1;
+  highlightActiveRow(-1);
   if (nrState.els.rowModal) nrState.els.rowModal.classList.add('hidden');
   if (nrState.els.rowEditDetails) nrState.els.rowEditDetails.open = false;
+  syncModalBodyLock();
 }
 
 function openRowModal(index) {
   if (index < 0 || index >= nrState.rows.length) return;
   nrState.activeRowIndex = index;
+  highlightActiveRow(index);
   const row = nrState.rows[index];
   const sl = index + 1;
 
@@ -381,7 +408,11 @@ function openRowModal(index) {
   if (nrState.els.rowDownBtn) nrState.els.rowDownBtn.disabled = index >= nrState.rows.length - 1;
   if (nrState.els.rowEditDetails) nrState.els.rowEditDetails.open = false;
 
-  if (nrState.els.rowModal) nrState.els.rowModal.classList.remove('hidden');
+  if (nrState.els.rowModal) {
+    nrState.els.rowModal.classList.remove('hidden');
+    nrState.els.rowModal.scrollTop = 0;
+  }
+  syncModalBodyLock();
 }
 
 function handleRowDelete() {
@@ -467,6 +498,7 @@ function closeModifyModal() {
   if (nrState.els.modifyModal) {
     nrState.els.modifyModal.classList.add('hidden');
   }
+  syncModalBodyLock();
 }
 
 async function openModifyModal(item) {
@@ -478,7 +510,11 @@ async function openModifyModal(item) {
 
   if (nrState.els.modifyName) nrState.els.modifyName.value = nrState.modifyOriginalName;
   if (nrState.els.modifyAddress) nrState.els.modifyAddress.value = '';
-  if (nrState.els.modifyModal) nrState.els.modifyModal.classList.remove('hidden');
+  if (nrState.els.modifyModal) {
+    nrState.els.modifyModal.classList.remove('hidden');
+    nrState.els.modifyModal.scrollTop = 0;
+  }
+  syncModalBodyLock();
 
   const backend = getBackendConfig();
   if (!backend) return;
@@ -912,6 +948,7 @@ async function openSavedClient(sheetName) {
     syncHeaderInputs();
     saveDraft();
     renderRows();
+    setHeaderFieldsOpen(false);
     setStep('editor');
     showBanner('success', tr('nr.loadedClientOk', 'Loaded Nominal Roll for {client}.', { client: nrState.clientName }));
   } catch (err) {
@@ -924,6 +961,7 @@ async function openSavedClient(sheetName) {
 async function handleSaveToSheet() {
   const clientName = nrState.clientName.trim();
   if (!clientName) {
+    setHeaderFieldsOpen(true);
     showBanner('error', tr('nr.clientRequired', 'Enter a Client Name before saving to Google Sheet.'));
     if (nrState.els.clientName) nrState.els.clientName.focus();
     return;
@@ -1428,6 +1466,8 @@ export function initNominalRollModule(deps = {}) {
     previewClient: $('nr-preview-client'),
     previewAddress: $('nr-preview-address'),
     previewDate: $('nr-preview-date'),
+    headerToggleBtn: $('nr-header-toggle-btn'),
+    headerFields: $('nr-header-fields'),
     tableWrap: $('nr-table-wrap'),
     tableBody: $('nr-table-body'),
     emptyNote: $('nr-empty-note'),
@@ -1451,8 +1491,24 @@ export function initNominalRollModule(deps = {}) {
     rowSaveBtn: $('nr-row-save-btn')
   };
 
+  // Guarantee modals always sit directly under <body> so fixed positioning anchors to viewport
+  if (nrState.els.modifyModal && nrState.els.modifyModal.parentElement !== document.body) {
+    document.body.appendChild(nrState.els.modifyModal);
+  }
+  if (nrState.els.rowModal && nrState.els.rowModal.parentElement !== document.body) {
+    document.body.appendChild(nrState.els.rowModal);
+  }
+
   loadDraft();
   syncHeaderInputs();
+
+  if (nrState.els.headerToggleBtn && nrState.els.headerFields) {
+    nrState.els.headerToggleBtn.addEventListener('click', () => {
+      const nextOpen = nrState.els.headerFields.classList.contains('hidden');
+      setHeaderFieldsOpen(nextOpen);
+      if (nextOpen && nrState.els.clientName) nrState.els.clientName.focus();
+    });
+  }
 
   if (nrState.els.refreshSavedBtn) {
     nrState.els.refreshSavedBtn.addEventListener('click', () => void loadSavedClients(false));
@@ -1506,6 +1562,15 @@ export function initNominalRollModule(deps = {}) {
   if (nrState.els.modifyDeleteBtn) {
     nrState.els.modifyDeleteBtn.addEventListener('click', () => void handleModifyDelete());
   }
+
+  document.addEventListener('keydown', (evt) => {
+    if (evt.key !== 'Escape') return;
+    if (nrState.els.rowModal && !nrState.els.rowModal.classList.contains('hidden')) {
+      closeRowModal();
+    } else if (nrState.els.modifyModal && !nrState.els.modifyModal.classList.contains('hidden') && !nrState.modifyBusy) {
+      closeModifyModal();
+    }
+  });
 
   if (nrState.els.clientName) {
     nrState.els.clientName.addEventListener('input', () => {

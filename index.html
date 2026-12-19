@@ -6185,37 +6185,6 @@ Best regards,</textarea>
                 </div>
                 <p id="nr-saved-hint" class="nr-saved-hint" data-i18n="nr.savedPickHint">Tap a client name to update its Nominal Roll, or tap edit to modify details.</p>
                 <div id="nr-saved-list" class="nr-saved-list" role="list" aria-label="Client’s List For Nominal Roll"></div>
-
-                <!-- Modify Client Dialog (Client Name, Client Address, Save, Delete) -->
-                <div id="nr-modify-modal" class="nr-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="nr-modify-title">
-                  <div class="nr-modal-card">
-                    <div class="nr-card-head">
-                      <h3 id="nr-modify-title" class="ata-card-title" data-i18n="nr.modifyTitle">Modify Client</h3>
-                      <button type="button" id="nr-modify-close-btn" class="nr-modal-close" aria-label="Close">
-                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
-                      </button>
-                    </div>
-                    <p id="nr-modify-error" class="nr-modify-error hidden" role="alert"></p>
-                    <div class="nr-modal-fields">
-                      <label class="nr-field" for="nr-modify-name">
-                        <span class="nr-field-lbl" data-i18n="nr.clientName">Client Name</span>
-                        <input type="text" id="nr-modify-name" class="nr-input" data-i18n-placeholder="nr.clientNamePh" placeholder="Enter client name" />
-                      </label>
-                      <label class="nr-field" for="nr-modify-address">
-                        <span class="nr-field-lbl" data-i18n="nr.clientAddress">Client Address</span>
-                        <input type="text" id="nr-modify-address" class="nr-input" data-i18n-placeholder="nr.clientAddressPh" placeholder="Enter client address" />
-                      </label>
-                    </div>
-                    <div class="nr-modal-actions">
-                      <button type="button" id="nr-modify-save-btn" class="btn btn-primary btn-compact ata-touch-btn">
-                        <span data-i18n="nr.modifySaveBtn">Save Changes</span>
-                      </button>
-                      <button type="button" id="nr-modify-delete-btn" class="btn btn-secondary btn-compact ata-touch-btn nr-delete-btn">
-                        <span id="nr-modify-delete-label" data-i18n="nr.deleteSaved">Delete</span>
-                      </button>
-                    </div>
-                  </div>
-                </div>
               </section>
 
               <!-- STEP 2: Nominal Roll Editor (hidden until a client is selected or New Client is tapped) -->
@@ -6228,161 +6197,107 @@ Best regards,</textarea>
                   <span id="nr-editing-label" class="nr-editing-label"></span>
                 </div>
 
-                <!-- Client Header Details -->
-                <section class="ata-card nr-card" aria-label="Client Header Details">
-                  <div class="nr-card-head">
-                    <h3 class="ata-card-title" data-i18n="nr.headerCardTitle">Client Header</h3>
-                  </div>
-                <div class="nr-grid">
-                  <label class="nr-field" for="nr-client-name">
-                    <span class="nr-field-lbl" data-i18n="nr.clientName">Client Name</span>
-                    <input type="text" id="nr-client-name" class="nr-input" data-i18n-placeholder="nr.clientNamePh" placeholder="Enter client name" />
-                  </label>
-                  <label class="nr-field" for="nr-update-date">
-                    <span class="nr-field-lbl" data-i18n="nr.updateDateToday">Update Date (Today)</span>
-                    <input type="date" id="nr-update-date" class="nr-input nr-input-readonly" readonly tabindex="-1" />
-                  </label>
-                  <label class="nr-field nr-field-wide" for="nr-client-address">
-                    <span class="nr-field-lbl" data-i18n="nr.clientAddress">Client Address</span>
-                    <input type="text" id="nr-client-address" class="nr-input" data-i18n-placeholder="nr.clientAddressPh" placeholder="Enter client address" />
-                  </label>
-                </div>
-              </section>
-
-              <!-- Add from Master Clocks -->
-              <section class="ata-card nr-card" aria-label="Add from Master Clocks">
-                <div class="nr-card-head">
-                  <h3 class="ata-card-title" data-i18n="nr.pickTitle">Add from Master Clocks</h3>
-                  <span id="nr-master-status" class="nr-master-status"></span>
-                </div>
-                <div class="nr-picker-row">
-                  <div class="nr-search-wrap">
-                    <input
-                      type="text"
-                      id="nr-clock-search"
-                      class="nr-input"
-                      autocomplete="off"
-                      data-i18n-placeholder="nr.searchPh"
-                      placeholder="Search by Clock No, Name, or Rank..."
-                    />
-                    <div id="nr-clock-suggestions" class="nr-suggestions hidden" role="listbox" aria-label="Master Clock suggestions"></div>
-                  </div>
-                  <button type="button" id="nr-add-manual-btn" class="btn btn-secondary btn-compact ata-touch-btn">
-                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                    <span data-i18n="nr.addManualBtn">Add Blank Row</span>
-                  </button>
-                </div>
-              </section>
-
-              <!-- Live Sheet Preview & Export -->
-              <section class="ata-card nr-card" aria-label="Nominal Roll Sheet">
-                <div class="nr-card-head">
-                  <h3 class="ata-card-title" data-i18n="nr.previewTitle">Nominal Roll Sheet</h3>
-                  <span class="nr-tap-hint" data-i18n="nr.tapRowHint">Tap a row for remarks or delete</span>
-                </div>
-
-                <div class="nr-sheet-preview-head" aria-label="Excel Header Preview">
-                  <div class="nr-sheet-meta">
-                    <div class="nr-sheet-meta-line"><strong>Client Name:</strong> <span id="nr-preview-client">—</span></div>
-                    <div class="nr-sheet-meta-line"><strong>Client Address:</strong> <span id="nr-preview-address">—</span></div>
-                    <div class="nr-sheet-meta-line"><strong>Update Date:</strong> <span id="nr-preview-date">—</span></div>
-                  </div>
-                  <img
-                    src="./assets/aistudio/images__1__44af763e.png"
-                    alt="G4S Logo"
-                    class="nr-sheet-logo"
-                    referrerpolicy="no-referrer"
-                  />
-                </div>
-
-                <p id="nr-empty-note" class="nr-empty-note" data-i18n="nr.emptyNote">No guards added yet. Search a Master Clock above or tap "Add Blank Row".</p>
-
-                <div id="nr-table-wrap" class="nr-table-wrap hidden">
-                  <table class="nr-table" aria-label="Nominal Roll Guards Table">
-                    <thead>
-                      <tr>
-                        <th class="nr-col-sl" data-i18n="nr.thSl">Sl</th>
-                        <th class="nr-col-clock" data-i18n="nr.thClock">Clock</th>
-                        <th class="nr-col-name" data-i18n="nr.thName">Name</th>
-                        <th class="nr-col-rank" data-i18n="nr.thRank">Rank</th>
-                        <th class="nr-col-remarks" data-i18n="nr.thRemarks">Remarks</th>
-                      </tr>
-                    </thead>
-                    <tbody id="nr-table-body"></tbody>
-                  </table>
-                </div>
-
-                <div class="nr-export-bar" role="group" aria-label="Nominal Roll Export Actions">
-                  <button type="button" id="nr-save-sheet-btn" class="btn btn-primary btn-compact ata-touch-btn" disabled>
-                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
-                    <span data-i18n="nr.saveSheetBtn">Save to Sheet</span>
-                  </button>
-                  <button type="button" id="nr-download-excel-btn" class="btn btn-mint-outline btn-compact ata-touch-btn" disabled>
-                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="m9 13 6 6"/><path d="m15 13-6 6"/></svg>
-                    <span data-i18n="nr.downloadExcel">Download Excel (.xlsx)</span>
-                  </button>
-                  <button type="button" id="nr-share-excel-btn" class="btn btn-mint-outline btn-compact ata-touch-btn" disabled>
-                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
-                    <span data-i18n="nr.shareExcel">Share Excel</span>
-                  </button>
-                  <button type="button" id="nr-clear-btn" class="btn btn-secondary btn-compact ata-touch-btn nr-clear-btn" disabled>
-                    <span id="nr-clear-btn-label" data-i18n="nr.clearBtn">Clear List</span>
-                  </button>
-                </div>
-              </section>
-              </div>
-
-              <!-- Row Remarks / Delete / Edit Dialog -->
-              <div id="nr-row-modal" class="nr-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="nr-row-modal-title">
-                <div class="nr-modal-card">
-                  <div class="nr-card-head">
-                    <h3 id="nr-row-modal-title" class="ata-card-title" data-i18n="nr.rowModalTitle">Personnel Options</h3>
-                    <button type="button" id="nr-row-close-btn" class="nr-modal-close" aria-label="Close">
-                      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
-                    </button>
-                  </div>
-                  <div id="nr-row-summary" class="nr-row-summary"></div>
-                  <label class="nr-field nr-row-remarks-field" for="nr-row-edit-remarks">
-                    <span class="nr-field-lbl" data-i18n="nr.addRemarksLbl">Add Remarks</span>
-                    <input type="text" id="nr-row-edit-remarks" class="nr-input" data-i18n-placeholder="nr.addRemarksPh" placeholder="Optional note (e.g. Shift, Post, Leave)" />
-                  </label>
-                  <div class="nr-modal-actions">
-                    <button type="button" id="nr-row-save-btn" class="btn btn-primary btn-compact ata-touch-btn">
-                      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg>
-                      <span data-i18n="nr.rowSaveBtn">Save</span>
-                    </button>
-                    <button type="button" id="nr-row-delete-btn" class="btn btn-secondary btn-compact ata-touch-btn nr-row-del-confirm">
-                      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
-                      <span data-i18n="nr.rowDelBtn">Delete</span>
-                    </button>
-                    <button type="button" id="nr-row-cancel-btn" class="btn btn-secondary btn-compact ata-touch-btn">
-                      <span data-i18n="nr.cancelBtn">Cancel</span>
-                    </button>
-                  </div>
-                  <details id="nr-row-edit-details" class="nr-row-edit-details">
-                    <summary data-i18n="nr.rowEditSummary">Edit Details / Move</summary>
-                    <div class="nr-modal-fields nr-row-edit-fields">
-                      <div class="nr-grid">
-                        <label class="nr-field" for="nr-row-edit-clock">
-                          <span class="nr-field-lbl" data-i18n="nr.thClock">Clock</span>
-                          <input type="text" id="nr-row-edit-clock" class="nr-input mono-input" />
-                        </label>
-                        <label class="nr-field" for="nr-row-edit-rank">
-                          <span class="nr-field-lbl" data-i18n="nr.thRank">Rank</span>
-                          <input type="text" id="nr-row-edit-rank" class="nr-input" />
-                        </label>
-                      </div>
-                      <label class="nr-field" for="nr-row-edit-name">
-                        <span class="nr-field-lbl" data-i18n="nr.thName">Name</span>
-                        <input type="text" id="nr-row-edit-name" class="nr-input" />
-                      </label>
-                      <div class="nr-row-edit-btns">
-                        <button type="button" id="nr-row-up-btn" class="btn btn-secondary btn-compact ata-touch-btn" data-i18n="nr.moveUp">Move up</button>
-                        <button type="button" id="nr-row-down-btn" class="btn btn-secondary btn-compact ata-touch-btn" data-i18n="nr.moveDown">Move down</button>
-                      </div>
+                <!-- Compact Client Info & Collapsible Edit Header -->
+                <section class="ata-card nr-card nr-client-bar" aria-label="Client Header Details">
+                  <div class="nr-sheet-preview-head" aria-label="Excel Header Preview">
+                    <div class="nr-sheet-meta">
+                      <div class="nr-sheet-meta-line"><strong>Client Name:</strong> <span id="nr-preview-client">—</span></div>
+                      <div class="nr-sheet-meta-line"><strong>Client Address:</strong> <span id="nr-preview-address">—</span></div>
+                      <div class="nr-sheet-meta-line"><strong>Update Date:</strong> <span id="nr-preview-date">—</span></div>
                     </div>
-                  </details>
-                </div>
+                    <div class="nr-sheet-head-right">
+                      <img
+                        src="./assets/aistudio/images__1__44af763e.png"
+                        alt="G4S Logo"
+                        class="nr-sheet-logo"
+                        referrerpolicy="no-referrer"
+                      />
+                      <button type="button" id="nr-header-toggle-btn" class="nr-link-btn nr-header-edit-btn" aria-expanded="false" aria-controls="nr-header-fields" data-i18n="nr.editInfoBtn">Edit Info</button>
+                    </div>
+                  </div>
+                  <div id="nr-header-fields" class="nr-grid nr-header-fields hidden">
+                    <label class="nr-field" for="nr-client-name">
+                      <span class="nr-field-lbl" data-i18n="nr.clientName">Client Name</span>
+                      <input type="text" id="nr-client-name" class="nr-input" data-i18n-placeholder="nr.clientNamePh" placeholder="Enter client name" />
+                    </label>
+                    <label class="nr-field" for="nr-update-date">
+                      <span class="nr-field-lbl" data-i18n="nr.updateDateToday">Update Date (Today)</span>
+                      <input type="date" id="nr-update-date" class="nr-input nr-input-readonly" readonly tabindex="-1" />
+                    </label>
+                    <label class="nr-field nr-field-wide" for="nr-client-address">
+                      <span class="nr-field-lbl" data-i18n="nr.clientAddress">Client Address</span>
+                      <input type="text" id="nr-client-address" class="nr-input" data-i18n-placeholder="nr.clientAddressPh" placeholder="Enter client address" />
+                    </label>
+                  </div>
+                </section>
+
+                <!-- Add from Master Clocks -->
+                <section class="ata-card nr-card" aria-label="Add from Master Clocks">
+                  <div class="nr-card-head">
+                    <h3 class="ata-card-title" data-i18n="nr.pickTitle">Add from Master Clocks</h3>
+                    <span id="nr-master-status" class="nr-master-status"></span>
+                  </div>
+                  <div class="nr-picker-row">
+                    <div class="nr-search-wrap">
+                      <input
+                        type="text"
+                        id="nr-clock-search"
+                        class="nr-input"
+                        autocomplete="off"
+                        data-i18n-placeholder="nr.searchPh"
+                        placeholder="Search by Clock No, Name, or Rank..."
+                      />
+                      <div id="nr-clock-suggestions" class="nr-suggestions hidden" role="listbox" aria-label="Master Clock suggestions"></div>
+                    </div>
+                    <button type="button" id="nr-add-manual-btn" class="btn btn-secondary btn-compact ata-touch-btn">
+                      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                      <span data-i18n="nr.addManualBtn">Add Blank Row</span>
+                    </button>
+                  </div>
+                </section>
+
+                <!-- Live Sheet & Quick Actions -->
+                <section class="ata-card nr-card" aria-label="Nominal Roll Sheet">
+                  <div class="nr-card-head">
+                    <h3 class="ata-card-title" data-i18n="nr.previewTitle">Nominal Roll Sheet</h3>
+                    <span class="nr-tap-hint" data-i18n="nr.tapRowHint">Tap a row for remarks or delete</span>
+                  </div>
+
+                  <div class="nr-export-bar" role="group" aria-label="Nominal Roll Export Actions">
+                    <button type="button" id="nr-save-sheet-btn" class="btn btn-primary btn-compact" disabled>
+                      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+                      <span data-i18n="nr.saveSheetBtn">Save to Sheet</span>
+                    </button>
+                    <button type="button" id="nr-download-excel-btn" class="btn btn-mint-outline btn-compact" disabled>
+                      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="m9 13 6 6"/><path d="m15 13-6 6"/></svg>
+                      <span data-i18n="nr.downloadExcel">Download Excel (.xlsx)</span>
+                    </button>
+                    <button type="button" id="nr-share-excel-btn" class="btn btn-mint-outline btn-compact" disabled>
+                      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+                      <span data-i18n="nr.shareExcel">Share Excel</span>
+                    </button>
+                    <button type="button" id="nr-clear-btn" class="btn btn-secondary btn-compact nr-clear-btn" disabled>
+                      <span id="nr-clear-btn-label" data-i18n="nr.clearBtn">Clear List</span>
+                    </button>
+                  </div>
+
+                  <p id="nr-empty-note" class="nr-empty-note" data-i18n="nr.emptyNote">No guards added yet. Search a Master Clock above or tap "Add Blank Row".</p>
+
+                  <div id="nr-table-wrap" class="nr-table-wrap hidden">
+                    <table class="nr-table" aria-label="Nominal Roll Guards Table">
+                      <thead>
+                        <tr>
+                          <th class="nr-col-sl" data-i18n="nr.thSl">Sl</th>
+                          <th class="nr-col-clock" data-i18n="nr.thClock">Clock</th>
+                          <th class="nr-col-name" data-i18n="nr.thName">Name</th>
+                          <th class="nr-col-rank" data-i18n="nr.thRank">Rank</th>
+                          <th class="nr-col-remarks" data-i18n="nr.thRemarks">Remarks</th>
+                        </tr>
+                      </thead>
+                      <tbody id="nr-table-body"></tbody>
+                    </table>
+                  </div>
+                </section>
               </div>
             </div>
           </div>
@@ -7293,6 +7208,91 @@ Best regards,</textarea>
         <div class="trn-modal-foot">
           <button type="button" id="mlog-detail-close-btn" class="btn btn-primary btn-compact" data-i18n="info.closeBtn">Close</button>
         </div>
+      </div>
+    </div>
+
+    <!-- Nominal Roll Modals (placed directly under <body> so fixed positioning always anchors to viewport) -->
+    <div id="nr-modify-modal" class="nr-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="nr-modify-title">
+      <div class="nr-modal-card">
+        <div class="nr-modal-handle" aria-hidden="true"></div>
+        <div class="nr-card-head">
+          <h3 id="nr-modify-title" class="ata-card-title" data-i18n="nr.modifyTitle">Modify Client</h3>
+          <button type="button" id="nr-modify-close-btn" class="nr-modal-close" aria-label="Close">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </button>
+        </div>
+        <p id="nr-modify-error" class="nr-modify-error hidden" role="alert"></p>
+        <div class="nr-modal-fields">
+          <label class="nr-field" for="nr-modify-name">
+            <span class="nr-field-lbl" data-i18n="nr.clientName">Client Name</span>
+            <input type="text" id="nr-modify-name" class="nr-input" data-i18n-placeholder="nr.clientNamePh" placeholder="Enter client name" />
+          </label>
+          <label class="nr-field" for="nr-modify-address">
+            <span class="nr-field-lbl" data-i18n="nr.clientAddress">Client Address</span>
+            <input type="text" id="nr-modify-address" class="nr-input" data-i18n-placeholder="nr.clientAddressPh" placeholder="Enter client address" />
+          </label>
+        </div>
+        <div class="nr-modal-actions">
+          <button type="button" id="nr-modify-save-btn" class="btn btn-primary btn-compact ata-touch-btn">
+            <span data-i18n="nr.modifySaveBtn">Save Changes</span>
+          </button>
+          <button type="button" id="nr-modify-delete-btn" class="btn btn-secondary btn-compact ata-touch-btn nr-delete-btn">
+            <span id="nr-modify-delete-label" data-i18n="nr.deleteSaved">Delete</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div id="nr-row-modal" class="nr-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="nr-row-modal-title">
+      <div class="nr-modal-card">
+        <div class="nr-modal-handle" aria-hidden="true"></div>
+        <div class="nr-card-head">
+          <h3 id="nr-row-modal-title" class="ata-card-title" data-i18n="nr.rowModalTitle">Personnel Options</h3>
+          <button type="button" id="nr-row-close-btn" class="nr-modal-close" aria-label="Close">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </button>
+        </div>
+        <div id="nr-row-summary" class="nr-row-summary"></div>
+        <label class="nr-field nr-row-remarks-field" for="nr-row-edit-remarks">
+          <span class="nr-field-lbl" data-i18n="nr.addRemarksLbl">Add Remarks</span>
+          <input type="text" id="nr-row-edit-remarks" class="nr-input" data-i18n-placeholder="nr.addRemarksPh" placeholder="Optional note (e.g. Shift, Post, Leave)" />
+        </label>
+        <div class="nr-modal-actions">
+          <button type="button" id="nr-row-save-btn" class="btn btn-primary btn-compact ata-touch-btn">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg>
+            <span data-i18n="nr.rowSaveBtn">Save</span>
+          </button>
+          <button type="button" id="nr-row-delete-btn" class="btn btn-secondary btn-compact ata-touch-btn nr-row-del-confirm">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
+            <span data-i18n="nr.rowDelBtn">Delete</span>
+          </button>
+          <button type="button" id="nr-row-cancel-btn" class="btn btn-secondary btn-compact ata-touch-btn">
+            <span data-i18n="nr.cancelBtn">Cancel</span>
+          </button>
+        </div>
+        <details id="nr-row-edit-details" class="nr-row-edit-details">
+          <summary data-i18n="nr.rowEditSummary">Edit Details / Move</summary>
+          <div class="nr-modal-fields nr-row-edit-fields">
+            <div class="nr-grid">
+              <label class="nr-field" for="nr-row-edit-clock">
+                <span class="nr-field-lbl" data-i18n="nr.thClock">Clock</span>
+                <input type="text" id="nr-row-edit-clock" class="nr-input mono-input" />
+              </label>
+              <label class="nr-field" for="nr-row-edit-rank">
+                <span class="nr-field-lbl" data-i18n="nr.thRank">Rank</span>
+                <input type="text" id="nr-row-edit-rank" class="nr-input" />
+              </label>
+            </div>
+            <label class="nr-field" for="nr-row-edit-name">
+              <span class="nr-field-lbl" data-i18n="nr.thName">Name</span>
+              <input type="text" id="nr-row-edit-name" class="nr-input" />
+            </label>
+            <div class="nr-row-edit-btns">
+              <button type="button" id="nr-row-up-btn" class="btn btn-secondary btn-compact ata-touch-btn" data-i18n="nr.moveUp">Move up</button>
+              <button type="button" id="nr-row-down-btn" class="btn btn-secondary btn-compact ata-touch-btn" data-i18n="nr.moveDown">Move down</button>
+            </div>
+          </div>
+        </details>
       </div>
     </div>
 

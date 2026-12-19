@@ -558,6 +558,7 @@ const EN = {
   'nr.rowSaveBtn': 'Save',
   'nr.rowDeletedOk': 'Deleted row #{sl} ({clock}) from list.',
   'nr.rowUpdatedOk': 'Updated row #{sl}.',
+  'nr.editInfoBtn': 'Edit Info',
   'tools.train.btn': 'Open Dashboard',
   'tools.train.backBtn': 'Back to Tools',
 
@@ -1842,6 +1843,7 @@ const BN = {
   'nr.rowSaveBtn': 'সেভ',
   'nr.rowDeletedOk': 'তালিকা থেকে #{sl} ({clock}) সারি মুছে ফেলা হয়েছে।',
   'nr.rowUpdatedOk': '#{sl} সারি আপডেট করা হয়েছে।',
+  'nr.editInfoBtn': 'তথ্য পরিবর্তন',
   'tools.train.btn': 'ড্যাশবোর্ড খুলুন',
   'tools.train.backBtn': 'টুলসে ফিরে যান',
 
