@@ -42,11 +42,11 @@ const ATT_CONFIG = {
     185, 185
   ],
   MAIL_LOG_HEADERS: [
-    'ID', 'Sent At', 'Sender User', 'Format', 'To', 'CC', 'BCC',
+    'ID', 'Sent At', 'Sender Username', 'Sender Name', 'Format', 'To', 'CC', 'BCC',
     'Subject', 'Rows', 'Status'
   ],
   MAIL_LOG_COL_WIDTHS: [
-    140, 145, 120, 80, 210, 170, 160, 240, 70, 115
+    140, 145, 115, 175, 80, 210, 170, 160, 240, 70, 115
   ]
 };
 
@@ -200,11 +200,31 @@ function getOrCreateSheets_() {
   ensureAttendancePhotoHeaders_(attendance);
 
   const mailLogs = ensureTab_(ss, ATT_CONFIG.SHEETS.MAIL_LOGS, ATT_CONFIG.MAIL_LOG_HEADERS);
+  ensureMailLogSchema_(mailLogs);
 
   trimExtraColumns_(attendance, ATT_CONFIG.ATTENDANCE_HEADERS.length);
   trimExtraColumns_(mailLogs, ATT_CONFIG.MAIL_LOG_HEADERS.length);
 
   return { ss, attendance, mailLogs };
+}
+
+function ensureMailLogSchema_(sheet) {
+  if (!sheet) return;
+  try {
+    const lastCol = sheet.getLastColumn();
+    if (lastCol < 4) return;
+    const row1 = sheet.getRange(1, 1, 1, Math.min(lastCol, 12)).getDisplayValues()[0];
+    const c3 = String(row1[2] || '').trim().toLowerCase();
+    const c4 = String(row1[3] || '').trim().toLowerCase();
+    if (c4 === 'format' && (c3 === 'sender user' || c3 === 'sender username' || c3 === 'sender')) {
+      sheet.insertColumnAfter(3);
+      formatSheetBeautifully_(sheet, 'mailLogs');
+    } else if (c3 === 'sender user' && c4 === 'sender name') {
+      sheet.getRange(1, 3).setValue('Sender Username');
+    }
+  } catch (_) {
+    // Non-blocking schema migration
+  }
 }
 
 function trimExtraColumns_(sheet, expectedCols) {
@@ -288,7 +308,7 @@ function formatSheetBeautifully_(sheet, type) {
 
   // Conditional status badge colors
   sheet.clearConditionalFormatRules();
-  const statusCol = isMail ? 10 : 8;
+  const statusCol = isMail ? 11 : 8;
   const statusRange = sheet.getRange(2, statusCol, Math.max(sheet.getMaxRows() - 1, 1), 1);
   const rules = [];
   if (isMail) {
@@ -373,11 +393,12 @@ function styleDataRange_(sheet, startRow, numRows, type) {
   if (isMail) {
     sheet.getRange(startRow, 1, numRows, 1).setWrapStrategy(SpreadsheetApp.WrapStrategy.CLIP).setFontColor('#64748b').setFontSize(9);
     sheet.getRange(startRow, 2, numRows, 1).setHorizontalAlignment('center').setWrapStrategy(SpreadsheetApp.WrapStrategy.CLIP);
-    sheet.getRange(startRow, 3, numRows, 1).setHorizontalAlignment('left').setWrapStrategy(SpreadsheetApp.WrapStrategy.CLIP);
-    sheet.getRange(startRow, 4, numRows, 1).setHorizontalAlignment('center').setFontWeight('bold');
-    sheet.getRange(startRow, 5, numRows, 4).setHorizontalAlignment('left').setWrapStrategy(SpreadsheetApp.WrapStrategy.WRAP);
-    sheet.getRange(startRow, 9, numRows, 1).setHorizontalAlignment('center').setNumberFormat('0');
-    sheet.getRange(startRow, 10, numRows, 1).setHorizontalAlignment('center').setFontWeight('bold');
+    sheet.getRange(startRow, 3, numRows, 1).setHorizontalAlignment('center').setNumberFormat('@').setWrapStrategy(SpreadsheetApp.WrapStrategy.CLIP).setFontWeight('bold');
+    sheet.getRange(startRow, 4, numRows, 1).setHorizontalAlignment('left').setWrapStrategy(SpreadsheetApp.WrapStrategy.CLIP);
+    sheet.getRange(startRow, 5, numRows, 1).setHorizontalAlignment('center').setFontWeight('bold');
+    sheet.getRange(startRow, 6, numRows, 4).setHorizontalAlignment('left').setWrapStrategy(SpreadsheetApp.WrapStrategy.WRAP);
+    sheet.getRange(startRow, 10, numRows, 1).setHorizontalAlignment('center').setNumberFormat('0');
+    sheet.getRange(startRow, 11, numRows, 1).setHorizontalAlignment('center').setFontWeight('bold');
     return;
   }
 
@@ -810,7 +831,8 @@ function handleSendAttendanceReportEmail_(payload) {
     const scopeCode = cleanStr_(payload.scopeCode, 60) || 'Branch-Wide';
     const scopeZone = cleanStr_(payload.scopeZone, 80) || 'All Zones';
     const periodLabel = cleanStr_(payload.periodLabel, 80) || 'Current Period';
-    const senderUser = cleanStr_(payload.senderUser, 80) || 'Admin';
+    const senderUser = cleanStr_(payload.senderUser, 80) || 'admin';
+    const senderName = cleanStr_(payload.senderName, 120) || '';
     const subject = cleanStr_(payload.subject, 200) || (reportTitle + ' - ' + scopeName + ' (' + periodLabel + ')');
     const summary = (payload.summary && typeof payload.summary === 'object') ? payload.summary : {};
     const records = Array.isArray(payload.records) ? payload.records : [];
@@ -935,6 +957,7 @@ function handleSendAttendanceReportEmail_(payload) {
       logId,
       sentAtLabel,
       senderUser,
+      senderName,
       loggedFormat,
       toList.join(', '),
       ccList.join(', '),
@@ -974,7 +997,8 @@ function handleLogMail_(payload) {
     const now = new Date();
     const sentAtLabel = Utilities.formatDate(now, ATT_CONFIG.TIMEZONE, 'yyyy-MM-dd hh:mm a');
     const logId = cleanStr_(payload.id, 80) || ('MAIL_' + now.getTime());
-    const senderUser = cleanStr_(payload.senderUser, 80) || 'Admin';
+    const senderUser = cleanStr_(payload.senderUser, 80) || 'admin';
+    const senderName = cleanStr_(payload.senderName, 120) || '';
     const format = cleanStr_(payload.format || 'MAILTO', 20).toUpperCase();
     const toList = normalizeEmailList_(payload.toList, payload.to);
     const ccList = normalizeEmailList_(payload.ccList, payload.cc);
@@ -987,6 +1011,7 @@ function handleLogMail_(payload) {
       logId,
       sentAtLabel,
       senderUser,
+      senderName,
       format,
       toList.join(', '),
       ccList.join(', '),

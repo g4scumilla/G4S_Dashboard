@@ -5249,7 +5249,8 @@ async function executePendingMailReport(overridePayload = null) {
         format: selectedFormat,
         reportMode: data.reportMode || 'combined',
         individualDocTitle: t('ata.pdf.userDocTitle'),
-        senderUser: ataState.activeUser.username,
+        senderUser: ataState.activeUser.username || ataState.activeUser.usernameKey || 'admin',
+        senderName: ataState.activeUser.displayName || '',
         subject,
         reportTitle: data.titleText,
         scopeName: data.scopeName,
@@ -5324,7 +5325,8 @@ async function executePendingMailReport(overridePayload = null) {
   if (url && ataState.portalRef?.callAppsScript) {
     ataState.portalRef.callAppsScript(url, {
       action: 'logMail',
-      senderUser: ataState.activeUser?.username || 'admin',
+      senderUser: ataState.activeUser?.username || ataState.activeUser?.usernameKey || 'admin',
+      senderName: ataState.activeUser?.displayName || '',
       format: 'MAILTO',
       toList: saved.to,
       ccList: saved.cc,
