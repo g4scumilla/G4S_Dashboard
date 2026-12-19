@@ -154,13 +154,13 @@ const EN = {
 
   'tools.attSettings.title': 'Attendance',
   'tools.attSettings.flag': 'Settings',
-  'tools.attSettings.sub': 'Reports & email recipient lists.',
+  'tools.attSettings.sub': 'Reports & email recipients.',
   'tools.attSettings.btn': 'Open Settings',
   'tools.userMgmt.title': 'User Management',
-  'tools.userMgmt.sub': 'Add, edit & remove officers and admins with PIN & zone.',
+  'tools.userMgmt.sub': 'Officers, admins, PIN & zones.',
   'tools.userMgmt.pageSub': 'Cumilla Branch · Officers, Admins, Roles, PIN & Zone',
   'tools.pushNotif.title': 'Push Notification',
-  'tools.pushNotif.sub': 'Send app update alerts & branch notices to users.',
+  'tools.pushNotif.sub': 'App alerts & branch notices.',
   'tools.pushNotif.pageSub': 'Cumilla Branch · App Updates & Branch Alerts',
 
   'tools.attPortal.title': 'Attendance Portal',
@@ -887,11 +887,11 @@ const EN = {
 
   'tools.masterlogs.title': 'Masterlogs',
   'tools.masterlogs.flag': 'Admin Only',
-  'tools.masterlogs.sub': 'Complete audit log of lookups, duties & admin events.',
+  'tools.masterlogs.sub': 'Lookups, duties & admin logs.',
   'tools.masterlogs.btn': 'Open Masterlogs',
 
   'tools.limitations.title': 'Limitations',
-  'tools.limitations.sub': 'Free-tier quotas for Vercel, Google, Firebase & GitHub.',
+  'tools.limitations.sub': 'Free-tier quotas & service limits.',
   'tools.limitations.viewSub': 'All service quotas, storage caps & free-tier limits for this portal.',
 
   'lim.badge.admin': 'Admin Only',
@@ -1210,10 +1210,10 @@ const BN = {
   'tools.attSettings.sub': 'রিপোর্ট ও ইমেইল তালিকা।',
   'tools.attSettings.btn': 'সেটিংস খুলুন',
   'tools.userMgmt.title': 'ইউজার ম্যানেজমেন্ট',
-  'tools.userMgmt.sub': 'পিন ও জোনসহ অফিসার ও অ্যাডমিন যোগ, এডিট ও মুছুন।',
+  'tools.userMgmt.sub': 'অফিসার, অ্যাডমিন, পিন ও জোন।',
   'tools.userMgmt.pageSub': 'কুমিল্লা ব্রাঞ্চ · অফিসার, অ্যাডমিন, রোল, পিন ও জোন',
   'tools.pushNotif.title': 'পুশ নোটিফিকেশন',
-  'tools.pushNotif.sub': 'ইউজারদের অ্যাপ আপডেট ও ব্রাঞ্চ নোটিশ পাঠান।',
+  'tools.pushNotif.sub': 'অ্যাপ অ্যালার্ট ও ব্রাঞ্চ নোটিশ।',
   'tools.pushNotif.pageSub': 'কুমিল্লা ব্রাঞ্চ · অ্যাপ আপডেট ও ব্রাঞ্চ সতর্কবার্তা',
 
   'tools.attPortal.title': 'হাজিরা পোর্টাল',
@@ -1938,11 +1938,11 @@ const BN = {
 
   'tools.masterlogs.title': 'মাস্টারলগস',
   'tools.masterlogs.flag': 'শুধু অ্যাডমিন',
-  'tools.masterlogs.sub': 'সকল অনুসন্ধান, হাজিরা, প্রশিক্ষণ ও অ্যাডমিন অডিট লগ।',
+  'tools.masterlogs.sub': 'লুকআপ, হাজিরা ও অ্যাডমিন লগ।',
   'tools.masterlogs.btn': 'মাস্টারলগস খুলুন',
 
   'tools.limitations.title': 'সীমাবদ্ধতা (Limitations)',
-  'tools.limitations.sub': 'Vercel, Google, Firebase ও GitHub ফ্রি কোটা ও সীমা।',
+  'tools.limitations.sub': 'ফ্রি-টিয়ার কোটা ও সেবার সীমা।',
   'tools.limitations.viewSub': 'এই পোর্টালের সকল ফ্রি-টিয়ার কোটা, স্টোরেজ ও ব্যবহারের সীমাবদ্ধতা।',
 
   'lim.badge.admin': 'শুধু অ্যাডমিন',
