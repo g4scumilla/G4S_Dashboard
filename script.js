@@ -2343,9 +2343,12 @@ async function generateIdCardPdfFile(p1Fields, p2Fields) {
     throw new Error(t('idcard.sheetMissing'));
   }
 
-  if (document.fonts && document.fonts.ready) {
+  if (document.fonts && document.fonts.status !== 'loaded' && document.fonts.ready) {
     try {
-      await document.fonts.ready;
+      await Promise.race([
+        document.fonts.ready,
+        new Promise((resolve) => setTimeout(resolve, 250))
+      ]);
     } catch (_) {
       // Proceed even if fonts readiness rejects
     }
@@ -2362,14 +2365,14 @@ async function generateIdCardPdfFile(p1Fields, p2Fields) {
   try {
     await prepareIdCardImages(stage);
 
-    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    await new Promise((resolve) => requestAnimationFrame(resolve));
 
     const rect = clone.getBoundingClientRect();
     const captureW = Math.ceil(rect.width || stage.offsetWidth || 718);
     const captureH = Math.ceil(rect.height || stage.offsetHeight);
 
     const canvas = await window.html2canvas(clone, {
-      scale: 2.5,
+      scale: 1.75,
       useCORS: true,
       backgroundColor: '#ffffff',
       logging: false,
@@ -2381,6 +2384,15 @@ async function generateIdCardPdfFile(p1Fields, p2Fields) {
       height: captureH,
       windowWidth: captureW,
       windowHeight: captureH,
+      removeContainer: true,
+      ignoreElements: (el) => {
+        if (!el || el.nodeType !== 1) return false;
+        const tag = el.tagName;
+        if (tag === 'SCRIPT' || tag === 'NOSCRIPT' || tag === 'IFRAME' || tag === 'VIDEO' || tag === 'AUDIO') {
+          return true;
+        }
+        return el.parentElement === document.body && el !== stage;
+      },
       onclone: (clonedDoc) => {
         clonedDoc.documentElement.classList.remove('dark');
         clonedDoc.documentElement.style.background = '#ffffff';
@@ -2390,7 +2402,7 @@ async function generateIdCardPdfFile(p1Fields, p2Fields) {
         const clonedStage = clonedDoc.querySelector('.idcard-a4-pdf-stage');
         if (clonedStage) {
           Array.from(clonedDoc.body.children).forEach((el) => {
-            if (el !== clonedStage) el.style.display = 'none';
+            if (el !== clonedStage) el.remove();
           });
           clonedStage.style.position = 'static';
           clonedStage.style.left = '0';
@@ -2425,8 +2437,8 @@ async function generateIdCardPdfFile(p1Fields, p2Fields) {
 
     const x = (pageWidth - renderW) / 2;
     const y = margin;
-    const imgData = canvas.toDataURL('image/png');
-    doc.addImage(imgData, 'PNG', x, y, renderW, renderH);
+    const imgData = canvas.toDataURL('image/jpeg', 0.9);
+    doc.addImage(imgData, 'JPEG', x, y, renderW, renderH, undefined, 'FAST');
 
     const c1 = (p1Fields.clock && p1Fields.clock.input ? p1Fields.clock.input.value.trim() : '').replace(
       /[^A-Za-z0-9_-]/g,
