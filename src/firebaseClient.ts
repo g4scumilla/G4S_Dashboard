@@ -12,7 +12,9 @@ import {
   getDocs,
   getDocFromServer,
   setDoc,
+  updateDoc,
   deleteDoc,
+  increment,
   query,
   where,
   orderBy,
@@ -20,10 +22,13 @@ import {
   startAfter,
   getCountFromServer,
   onSnapshot,
+  type DocumentReference,
   type Query,
   type QuerySnapshot,
   type QueryDocumentSnapshot,
-  type DocumentData
+  type DocumentSnapshot,
+  type DocumentData,
+  type SetOptions
 } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
 
@@ -90,6 +95,482 @@ export async function testConnection() {
 
 export async function ensureAuth() {
   return auth.currentUser || null;
+}
+
+// ============================================================================
+// Firestore Exact Storage-Size Formula & Cross-Device Daily Quota Telemetry
+// ============================================================================
+export const FIRESTORE_FREE_STORAGE_BYTES = 1024 * 1024 * 1024; // 1 GiB
+export const FIRESTORE_FREE_READ_UNITS_DAY = 50000;
+export const FIRESTORE_FREE_WRITE_UNITS_DAY = 40000; // Enterprise Spark 40k/day (Standard: 20k/day)
+export const FIRESTORE_CONSOLE_USAGE_URL = `https://console.firebase.google.com/project/${firebaseConfig.projectId}/firestore/databases/${firebaseConfig.firestoreDatabaseId}/usage`;
+
+const QUOTA_STORAGE_KEY = 'g4s_fs_quota_v1';
+const STORAGE_CACHE_TTL_MS = 120000;
+const utf8Encoder = typeof TextEncoder !== 'undefined' ? new TextEncoder() : null;
+
+function utf8ByteLength(str: string): number {
+  const s = String(str ?? '');
+  if (utf8Encoder) return utf8Encoder.encode(s).length;
+  return unescape(encodeURIComponent(s)).length;
+}
+
+export function getPacificDateKey(nowMs = Date.now()): string {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Los_Angeles',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).format(new Date(nowMs));
+  } catch (_) {
+    // UTC-8 fallback if Intl timeZone is unavailable
+    return new Date(nowMs - 8 * 3600 * 1000).toISOString().slice(0, 10);
+  }
+}
+
+function measureDocNameBytes(path: string): number {
+  const segments = String(path || '')
+    .split('/')
+    .filter(Boolean);
+  let bytes = 16;
+  for (const seg of segments) {
+    bytes += utf8ByteLength(seg) + 1;
+  }
+  return bytes;
+}
+
+function measureFirestoreValueBytes(val: unknown, depth = 0): number {
+  if (depth > 8 || val === null || val === undefined) return 1;
+  if (typeof val === 'boolean') return 1;
+  if (typeof val === 'number') return 8;
+  if (typeof val === 'string') return utf8ByteLength(val) + 1;
+  if (val instanceof Date) return 8;
+  if (Array.isArray(val)) {
+    let total = 0;
+    for (const item of val) {
+      total += measureFirestoreValueBytes(item, depth + 1);
+    }
+    return total;
+  }
+  if (typeof val === 'object') {
+    const obj = val as Record<string, unknown>;
+    if (typeof obj.toMillis === 'function') return 8;
+    let total = 0;
+    for (const [k, v] of Object.entries(obj)) {
+      if (v === undefined) continue;
+      total += utf8ByteLength(k) + 1 + measureFirestoreValueBytes(v, depth + 1);
+    }
+    return total;
+  }
+  return 1;
+}
+
+function measureFirestoreIndexBytes(docNameBytes: number, val: unknown, fieldPath = '', depth = 0): number {
+  if (depth > 5 || val === null || val === undefined) return 0;
+  if (Array.isArray(val)) {
+    if (!fieldPath) return 0;
+    const pathLen = utf8ByteLength(fieldPath) + 1;
+    let total = 0;
+    const limitLen = Math.min(val.length, 40);
+    for (let i = 0; i < limitLen; i += 1) {
+      total += 32 + docNameBytes + pathLen + measureFirestoreValueBytes(val[i], depth + 1);
+    }
+    return total;
+  }
+  if (typeof val === 'object' && !(val instanceof Date) && typeof (val as Record<string, unknown>).toMillis !== 'function') {
+    let total = 0;
+    for (const [k, v] of Object.entries(val as Record<string, unknown>)) {
+      if (v === undefined) continue;
+      const nextPath = fieldPath ? `${fieldPath}.${k}` : k;
+      total += measureFirestoreIndexBytes(docNameBytes, v, nextPath, depth + 1);
+    }
+    return total;
+  }
+  if (!fieldPath) return 0;
+  const entrySize = 32 + docNameBytes + utf8ByteLength(fieldPath) + 1 + measureFirestoreValueBytes(val, depth + 1);
+  // Firestore creates 2 automatic single-field index entries (ASC + DESC) per primitive field
+  return entrySize * 2;
+}
+
+export function estimateFirestoreDocStorageBytes(path: string, data: Record<string, unknown> | undefined | null): {
+  docBytes: number;
+  indexBytes: number;
+  totalBytes: number;
+} {
+  const docNameBytes = measureDocNameBytes(path);
+  const fieldsBytes = data ? measureFirestoreValueBytes(data) : 0;
+  const docBytes = docNameBytes + 32 + fieldsBytes;
+  const indexBytes = data ? measureFirestoreIndexBytes(docNameBytes, data) : 0;
+  return { docBytes, indexBytes, totalBytes: docBytes + indexBytes };
+}
+
+interface QuotaDeltaState {
+  dateKey: string;
+  pending: {
+    readUnits: number;
+    writeUnits: number;
+    deleteUnits: number;
+    readOps: number;
+    writeOps: number;
+    deleteOps: number;
+    egressBytes: number;
+  };
+  localTotal: {
+    readUnits: number;
+    writeUnits: number;
+    deleteUnits: number;
+    readOps: number;
+    writeOps: number;
+    deleteOps: number;
+    egressBytes: number;
+  };
+}
+
+function emptyQuotaCounters() {
+  return {
+    readUnits: 0,
+    writeUnits: 0,
+    deleteUnits: 0,
+    readOps: 0,
+    writeOps: 0,
+    deleteOps: 0,
+    egressBytes: 0
+  };
+}
+
+function loadQuotaState(): QuotaDeltaState {
+  const today = getPacificDateKey();
+  const fallback: QuotaDeltaState = {
+    dateKey: today,
+    pending: emptyQuotaCounters(),
+    localTotal: emptyQuotaCounters()
+  };
+  if (typeof window === 'undefined' || !window.localStorage) return fallback;
+  try {
+    const raw = window.localStorage.getItem(QUOTA_STORAGE_KEY);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw);
+    if (!parsed || parsed.dateKey !== today) return fallback;
+    return {
+      dateKey: today,
+      pending: { ...emptyQuotaCounters(), ...(parsed.pending || {}) },
+      localTotal: { ...emptyQuotaCounters(), ...(parsed.localTotal || {}) }
+    };
+  } catch (_) {
+    return fallback;
+  }
+}
+
+let quotaState: QuotaDeltaState = loadQuotaState();
+let quotaFlushTimer: ReturnType<typeof setTimeout> | null = null;
+let quotaFlushInFlight: Promise<boolean> | null = null;
+let quotaLifecycleWired = false;
+
+function saveQuotaState() {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    window.localStorage.setItem(QUOTA_STORAGE_KEY, JSON.stringify(quotaState));
+  } catch (_) {
+    // Ignore storage quota errors
+  }
+}
+
+function ensureQuotaDayCurrent() {
+  const today = getPacificDateKey();
+  if (quotaState.dateKey !== today) {
+    quotaState = {
+      dateKey: today,
+      pending: emptyQuotaCounters(),
+      localTotal: emptyQuotaCounters()
+    };
+    saveQuotaState();
+  }
+}
+
+function wireQuotaLifecycleFlush() {
+  if (quotaLifecycleWired || typeof window === 'undefined') return;
+  quotaLifecycleWired = true;
+  const onLeave = () => {
+    void flushFirestoreQuotaMetrics();
+  };
+  window.addEventListener('pagehide', onLeave);
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') {
+        void flushFirestoreQuotaMetrics();
+      }
+    });
+  }
+}
+
+function recordQuotaUsage(delta: Partial<ReturnType<typeof emptyQuotaCounters>>) {
+  ensureQuotaDayCurrent();
+  wireQuotaLifecycleFlush();
+  const keys = ['readUnits', 'writeUnits', 'deleteUnits', 'readOps', 'writeOps', 'deleteOps', 'egressBytes'] as const;
+  for (const k of keys) {
+    const addVal = Math.max(0, Math.floor(Number(delta[k]) || 0));
+    if (addVal > 0) {
+      quotaState.pending[k] += addVal;
+      quotaState.localTotal[k] += addVal;
+    }
+  }
+  saveQuotaState();
+
+  const pendingOps = quotaState.pending.readOps + quotaState.pending.writeOps + quotaState.pending.deleteOps;
+  if (pendingOps >= 25) {
+    if (quotaFlushTimer) {
+      clearTimeout(quotaFlushTimer);
+      quotaFlushTimer = null;
+    }
+    void flushFirestoreQuotaMetrics();
+  } else if (!quotaFlushTimer && pendingOps > 0 && typeof setTimeout === 'function') {
+    quotaFlushTimer = setTimeout(() => {
+      quotaFlushTimer = null;
+      void flushFirestoreQuotaMetrics();
+    }, 20000);
+  }
+}
+
+export async function flushFirestoreQuotaMetrics(): Promise<boolean> {
+  if (quotaFlushInFlight) return quotaFlushInFlight;
+  ensureQuotaDayCurrent();
+  const p = quotaState.pending;
+  const totalPendingOps = p.readOps + p.writeOps + p.deleteOps;
+  if (totalPendingOps === 0 && p.readUnits + p.writeUnits + p.deleteUnits === 0) {
+    return true;
+  }
+
+  const snapshot = { ...p };
+  const dateKey = quotaState.dateKey;
+  quotaState.pending = emptyQuotaCounters();
+  saveQuotaState();
+
+  const run = async (): Promise<boolean> => {
+    const ref = doc(db, 'quota_metrics', dateKey);
+    const nowMs = Date.now();
+    // Account for this 1 write unit + 1 write op itself
+    const wUnits = snapshot.writeUnits + 1;
+    const wOps = snapshot.writeOps + 1;
+    try {
+      await updateDoc(ref, {
+        readUnits: increment(snapshot.readUnits),
+        writeUnits: increment(wUnits),
+        deleteUnits: increment(snapshot.deleteUnits),
+        readOps: increment(snapshot.readOps),
+        writeOps: increment(wOps),
+        deleteOps: increment(snapshot.deleteOps),
+        egressBytes: increment(snapshot.egressBytes),
+        updatedAtMs: nowMs
+      });
+      quotaState.localTotal.writeUnits += 1;
+      quotaState.localTotal.writeOps += 1;
+      saveQuotaState();
+      return true;
+    } catch (err) {
+      const code = String((err as { code?: string })?.code || '');
+      if (code === 'not-found' || String(err).includes('No document to update')) {
+        try {
+          await setDoc(ref, {
+            id: dateKey,
+            dateKey,
+            readUnits: snapshot.readUnits,
+            writeUnits: wUnits,
+            deleteUnits: snapshot.deleteUnits,
+            readOps: snapshot.readOps,
+            writeOps: wOps,
+            deleteOps: snapshot.deleteOps,
+            egressBytes: snapshot.egressBytes,
+            updatedAtMs: nowMs
+          });
+          quotaState.localTotal.writeUnits += 1;
+          quotaState.localTotal.writeOps += 1;
+          saveQuotaState();
+          return true;
+        } catch (createErr) {
+          // Concurrent device may have just created today's doc — retry update once
+          try {
+            await updateDoc(ref, {
+              readUnits: increment(snapshot.readUnits),
+              writeUnits: increment(wUnits),
+              deleteUnits: increment(snapshot.deleteUnits),
+              readOps: increment(snapshot.readOps),
+              writeOps: increment(wOps),
+              deleteOps: increment(snapshot.deleteOps),
+              egressBytes: increment(snapshot.egressBytes),
+              updatedAtMs: Date.now()
+            });
+            return true;
+          } catch (_) {
+            void createErr;
+          }
+        }
+      }
+      // Restore pending deltas on transient network/permission error
+      const keys = ['readUnits', 'writeUnits', 'deleteUnits', 'readOps', 'writeOps', 'deleteOps', 'egressBytes'] as const;
+      for (const k of keys) {
+        quotaState.pending[k] += snapshot[k];
+      }
+      saveQuotaState();
+      return false;
+    } finally {
+      quotaFlushInFlight = null;
+    }
+  };
+
+  quotaFlushInFlight = run();
+  return quotaFlushInFlight;
+}
+
+async function trackedGetDoc<T = DocumentData>(ref: DocumentReference<T>): Promise<DocumentSnapshot<T>> {
+  const snap = await getDoc(ref);
+  if (snap.exists()) {
+    const { docBytes } = estimateFirestoreDocStorageBytes(ref.path, snap.data() as Record<string, unknown>);
+    recordQuotaUsage({
+      readOps: 1,
+      readUnits: Math.max(1, Math.ceil(docBytes / 4096)),
+      egressBytes: docBytes
+    });
+  } else {
+    recordQuotaUsage({ readOps: 1, readUnits: 1 });
+  }
+  return snap;
+}
+
+async function trackedGetDocs<T = DocumentData>(q: Query<T>, pathHint: string): Promise<QuerySnapshot<T>> {
+  const snap = await getDocs(q);
+  if (snap.empty) {
+    recordQuotaUsage({ readOps: 1, readUnits: 1 });
+  } else {
+    let units = 0;
+    let egress = 0;
+    snap.forEach((docSnap) => {
+      const { docBytes } = estimateFirestoreDocStorageBytes(
+        `${pathHint}/${docSnap.id}`,
+        docSnap.data() as Record<string, unknown>
+      );
+      units += Math.max(1, Math.ceil(docBytes / 4096));
+      egress += docBytes;
+    });
+    recordQuotaUsage({
+      readOps: snap.size,
+      readUnits: units,
+      egressBytes: egress
+    });
+  }
+  return snap;
+}
+
+async function trackedGetCountFromServer(q: Query<DocumentData>) {
+  const snap = await getCountFromServer(q);
+  const count = snap.data().count || 0;
+  recordQuotaUsage({
+    readOps: 1,
+    readUnits: Math.max(1, Math.ceil(count / 1000)),
+    egressBytes: 64
+  });
+  return snap;
+}
+
+async function trackedSetDoc<T extends DocumentData>(
+  ref: DocumentReference<T>,
+  data: T,
+  options?: SetOptions
+): Promise<void> {
+  if (options) {
+    await setDoc(ref, data, options);
+  } else {
+    await setDoc(ref, data);
+  }
+  const { docBytes } = estimateFirestoreDocStorageBytes(ref.path, data as Record<string, unknown>);
+  recordQuotaUsage({
+    writeOps: 1,
+    writeUnits: Math.max(1, Math.ceil(docBytes / 1024))
+  });
+}
+
+async function trackedDeleteDoc(ref: DocumentReference<DocumentData>): Promise<void> {
+  await deleteDoc(ref);
+  const nameBytes = measureDocNameBytes(ref.path);
+  recordQuotaUsage({
+    deleteOps: 1,
+    deleteUnits: Math.max(1, Math.ceil((nameBytes + 32) / 1024))
+  });
+}
+
+function trackedOnSnapshotQuery<T = DocumentData>(
+  q: Query<T>,
+  pathHint: string,
+  onNext: (snap: QuerySnapshot<T>) => void,
+  onError?: (err: unknown) => void
+): () => void {
+  let initial = true;
+  return onSnapshot(
+    q,
+    (snap) => {
+      let units = 0;
+      let ops = 0;
+      let egress = 0;
+      if (initial) {
+        initial = false;
+        if (snap.empty) {
+          units = 1;
+          ops = 1;
+        } else {
+          snap.forEach((docSnap) => {
+            const { docBytes } = estimateFirestoreDocStorageBytes(
+              `${pathHint}/${docSnap.id}`,
+              docSnap.data() as Record<string, unknown>
+            );
+            units += Math.max(1, Math.ceil(docBytes / 4096));
+            egress += docBytes;
+            ops += 1;
+          });
+        }
+      } else {
+        for (const change of snap.docChanges()) {
+          if (change.type === 'added' || change.type === 'modified') {
+            const { docBytes } = estimateFirestoreDocStorageBytes(
+              `${pathHint}/${change.doc.id}`,
+              change.doc.data() as Record<string, unknown>
+            );
+            units += Math.max(1, Math.ceil(docBytes / 4096));
+            egress += docBytes;
+            ops += 1;
+          }
+        }
+      }
+      if (units > 0 || ops > 0) {
+        recordQuotaUsage({ readOps: ops, readUnits: units, egressBytes: egress });
+      }
+      onNext(snap);
+    },
+    onError
+  );
+}
+
+function trackedOnSnapshotDoc<T = DocumentData>(
+  ref: DocumentReference<T>,
+  onNext: (snap: DocumentSnapshot<T>) => void,
+  onError?: (err: unknown) => void
+): () => void {
+  return onSnapshot(
+    ref,
+    (snap) => {
+      if (snap.exists()) {
+        const { docBytes } = estimateFirestoreDocStorageBytes(ref.path, snap.data() as Record<string, unknown>);
+        recordQuotaUsage({
+          readOps: 1,
+          readUnits: Math.max(1, Math.ceil(docBytes / 4096)),
+          egressBytes: docBytes
+        });
+      } else {
+        recordQuotaUsage({ readOps: 1, readUnits: 1 });
+      }
+      onNext(snap);
+    },
+    onError
+  );
 }
 
 export interface UserProfileData {
@@ -170,11 +651,11 @@ export async function saveUserProfileToFirestore(
     let existingRole: 'admin' | 'officer' | null = null;
     let existingCreatedAt = '';
     try {
-      let existingSnap = await getDoc(userDocRef);
+      let existingSnap = await trackedGetDoc(userDocRef);
       if (!existingSnap.exists() && cleanId.toLowerCase() !== cleanId) {
         const lowerId = cleanId.toLowerCase();
         const lowerRef = doc(db, 'users', lowerId);
-        const lowerSnap = await getDoc(lowerRef);
+        const lowerSnap = await trackedGetDoc(lowerRef);
         if (lowerSnap.exists()) {
           cleanId = lowerId;
           userDocRef = lowerRef;
@@ -215,7 +696,7 @@ export async function saveUserProfileToFirestore(
     }
     if (profile.emailSettings) payload.emailSettings = profile.emailSettings;
 
-    await setDoc(userDocRef, payload, { merge: true });
+    await trackedSetDoc(userDocRef, payload, { merge: true });
     return payload;
   } catch (err) {
     console.warn('Failed to save user profile to Firestore:', err);
@@ -231,13 +712,13 @@ export async function getUserProfileFromFirestore(userId: string): Promise<UserP
     const cleanId = sanitizeFirebaseUserDocId(userId);
     if (!cleanId) return null;
 
-    const snap = await getDoc(doc(db, 'users', cleanId));
+    const snap = await trackedGetDoc(doc(db, 'users', cleanId));
     if (snap.exists()) {
       return snap.data() as UserProfileData;
     }
     const lowerId = cleanId.toLowerCase();
     if (lowerId !== cleanId) {
-      const lowerSnap = await getDoc(doc(db, 'users', lowerId));
+      const lowerSnap = await trackedGetDoc(doc(db, 'users', lowerId));
       if (lowerSnap.exists()) {
         return lowerSnap.data() as UserProfileData;
       }
@@ -262,7 +743,7 @@ export function subscribeToUserProfileInFirestore(
   if (!cleanId) return () => {};
   try {
     const userDocRef = doc(db, 'users', cleanId);
-    return onSnapshot(
+    return trackedOnSnapshotDoc(
       userDocRef,
       (snap) => {
         if (snap.exists()) {
@@ -292,7 +773,7 @@ export async function listUsersFromFirestore(): Promise<UserProfileData[]> {
       where('role', 'in', ['admin', 'officer']),
       limit(100)
     );
-    const snap = await getDocs(q);
+    const snap = await trackedGetDocs(q, 'users');
     const results: UserProfileData[] = [];
     snap.forEach((docSnap) => {
       const data = docSnap.data() as UserProfileData;
@@ -321,8 +802,9 @@ export function subscribeToUsersDirectoryInFirestore(
       where('role', 'in', ['admin', 'officer']),
       limit(100)
     );
-    return onSnapshot(
+    return trackedOnSnapshotQuery(
       q,
+      'users',
       (snap) => {
         const results: UserProfileData[] = [];
         snap.forEach((docSnap) => {
@@ -353,11 +835,11 @@ export async function deleteUserFromFirestore(userId: string): Promise<boolean> 
     if (!cleanId || cleanId === 'admin') return false;
 
     try {
-      await deleteDoc(doc(db, 'users', cleanId, 'settings', 'email'));
+      await trackedDeleteDoc(doc(db, 'users', cleanId, 'settings', 'email'));
     } catch (_) {
       // Settings doc may not exist
     }
-    await deleteDoc(doc(db, 'users', cleanId));
+    await trackedDeleteDoc(doc(db, 'users', cleanId));
     return true;
   } catch (err) {
     console.warn('Failed to delete user from Firestore:', err);
@@ -379,10 +861,10 @@ export async function saveUserEmailSettingsToFirestore(userId: string, emailSett
     const cleanBcc = (emailSettings.bcc || []).map(s => String(s).trim()).filter(Boolean).slice(0, 30);
 
     const userDocRef = doc(db, 'users', cleanId);
-    const existingSnap = await getDoc(userDocRef);
+    const existingSnap = await trackedGetDoc(userDocRef);
     const existingData = existingSnap.exists() ? existingSnap.data() : null;
 
-    await setDoc(userDocRef, {
+    await trackedSetDoc(userDocRef, {
       id: cleanId,
       personnelCode: existingData?.personnelCode || cleanId,
       fullName: existingData?.fullName || (cleanId === 'admin' ? 'System Administrator' : cleanId),
@@ -398,7 +880,7 @@ export async function saveUserEmailSettingsToFirestore(userId: string, emailSett
     }, { merge: true });
 
     const settingsDocRef = doc(db, 'users', cleanId, 'settings', 'email');
-    await setDoc(settingsDocRef, {
+    await trackedSetDoc(settingsDocRef, {
       id: 'email',
       userId: cleanId,
       to: cleanTo,
@@ -422,7 +904,7 @@ export async function getUserEmailSettingsFromFirestore(userId: string): Promise
     const cleanId = String(userId || '').trim().replace(/[^a-zA-Z0-9_-]/g, '_');
     if (!cleanId) return null;
 
-    const userSnap = await getDoc(doc(db, 'users', cleanId));
+    const userSnap = await trackedGetDoc(doc(db, 'users', cleanId));
     if (userSnap.exists()) {
       const data = userSnap.data();
       if (data && data.emailSettings && Array.isArray(data.emailSettings.to)) {
@@ -435,7 +917,7 @@ export async function getUserEmailSettingsFromFirestore(userId: string): Promise
       }
     }
 
-    const settingSnap = await getDoc(doc(db, 'users', cleanId, 'settings', 'email'));
+    const settingSnap = await trackedGetDoc(doc(db, 'users', cleanId, 'settings', 'email'));
     if (settingSnap.exists()) {
       const data = settingSnap.data();
       return {
@@ -455,11 +937,11 @@ export async function getUserEmailSettingsFromFirestore(userId: string): Promise
 export async function seedAdminUserInFirestore() {
   try {
     const adminRef = doc(db, 'users', 'admin');
-    const existingSnap = await getDoc(adminRef);
+    const existingSnap = await trackedGetDoc(adminRef);
     if (existingSnap.exists()) {
       return;
     }
-    await setDoc(adminRef, {
+    await trackedSetDoc(adminRef, {
       id: 'admin',
       personnelCode: 'admin',
       fullName: 'System Administrator',
@@ -617,7 +1099,7 @@ function sanitizeMasterlogPayload(input: Partial<MasterlogEntry>): MasterlogEntr
 export async function recordMasterlogToFirestore(entry: Partial<MasterlogEntry>): Promise<MasterlogEntry | null> {
   try {
     const payload = sanitizeMasterlogPayload(entry);
-    await setDoc(doc(db, 'masterlogs', payload.id), payload);
+    await trackedSetDoc(doc(db, 'masterlogs', payload.id), payload);
     return payload;
   } catch (err) {
     console.warn('Failed to write masterlog to Firestore:', err);
@@ -640,7 +1122,7 @@ export async function listMasterlogsResultFromFirestore(
       orderBy('createdAtMs', 'desc'),
       limit(maxResults)
     );
-    const snap = await getDocs(q);
+    const snap = await trackedGetDocs(q, 'masterlogs');
     const items: MasterlogEntry[] = [];
     snap.forEach((docSnap) => {
       const data = docSnap.data() as MasterlogEntry;
@@ -677,8 +1159,9 @@ export function subscribeToMasterlogsInFirestore(
       orderBy('createdAtMs', 'desc'),
       limit(maxResults)
     );
-    return onSnapshot(
+    return trackedOnSnapshotQuery(
       q,
+      'masterlogs',
       (snap) => {
         const items: MasterlogEntry[] = [];
         snap.forEach((docSnap) => {
@@ -704,7 +1187,7 @@ export async function deleteMasterlogFromFirestore(logId: string): Promise<boole
   try {
     const cleanId = String(logId || '').trim().replace(/[^a-zA-Z0-9_-]/g, '_');
     if (!cleanId) return false;
-    await deleteDoc(doc(db, 'masterlogs', cleanId));
+    await trackedDeleteDoc(doc(db, 'masterlogs', cleanId));
     return true;
   } catch (err) {
     console.warn('Failed to delete masterlog from Firestore:', err);
@@ -808,7 +1291,7 @@ export async function publishAppNotificationToFirestore(
 ): Promise<AppNotificationData> {
   const payload = sanitizeAppNotificationPayload(input);
   try {
-    await setDoc(doc(db, 'app_notifications', payload.id), payload);
+    await trackedSetDoc(doc(db, 'app_notifications', payload.id), payload);
     return payload;
   } catch (err) {
     handleFirestoreError(err, OperationType.CREATE, `app_notifications/${payload.id}`);
@@ -824,7 +1307,7 @@ export async function listAppNotificationsFromFirestore(maxResults = 20): Promis
       orderBy('createdAtMs', 'desc'),
       limit(safeLimit)
     );
-    const snap = await getDocs(q);
+    const snap = await trackedGetDocs(q, 'app_notifications');
     const items: AppNotificationData[] = [];
     snap.forEach((docSnap) => {
       const data = docSnap.data() as AppNotificationData;
@@ -841,7 +1324,7 @@ export async function deleteAppNotificationFromFirestore(notifId: string): Promi
   const cleanId = String(notifId || '').trim().replace(/[^a-zA-Z0-9_-]/g, '_');
   if (!cleanId) return false;
   try {
-    await deleteDoc(doc(db, 'app_notifications', cleanId));
+    await trackedDeleteDoc(doc(db, 'app_notifications', cleanId));
     return true;
   } catch (err) {
     handleFirestoreError(err, OperationType.DELETE, `app_notifications/${cleanId}`);
@@ -858,8 +1341,9 @@ export function subscribeToLatestAppNotifications(
     orderBy('createdAtMs', 'desc'),
     limit(5)
   );
-  return onSnapshot(
+  return trackedOnSnapshotQuery(
     q,
+    'app_notifications',
     (snap) => {
       const items: AppNotificationData[] = [];
       snap.forEach((docSnap) => {
@@ -925,9 +1409,9 @@ export async function getFirestoreBackupCounts(): Promise<{
 }> {
   try {
     const [usersSnap, mlogsSnap, notifSnap] = await Promise.all([
-      getCountFromServer(query(collection(db, 'users'), where('role', 'in', ['admin', 'officer']))),
-      getCountFromServer(query(collection(db, 'masterlogs'), where('createdAtMs', '>=', 1700000000000))),
-      getCountFromServer(query(collection(db, 'app_notifications'), where('createdAtMs', '>=', 1700000000000)))
+      trackedGetCountFromServer(query(collection(db, 'users'), where('role', 'in', ['admin', 'officer']))),
+      trackedGetCountFromServer(query(collection(db, 'masterlogs'), where('createdAtMs', '>=', 1700000000000))),
+      trackedGetCountFromServer(query(collection(db, 'app_notifications'), where('createdAtMs', '>=', 1700000000000)))
     ]);
     return {
       users: usersSnap.data().count || 0,
@@ -959,7 +1443,7 @@ export async function exportAllFirestoreBackup(
           where('role', 'in', ['admin', 'officer']),
           limit(200)
         );
-    const snap: QuerySnapshot<DocumentData> = await getDocs(uq);
+    const snap: QuerySnapshot<DocumentData> = await trackedGetDocs(uq, 'users');
     if (snap.empty) break;
     snap.forEach((docSnap) => {
       const raw = docSnap.data() as UserProfileData;
@@ -981,7 +1465,7 @@ export async function exportAllFirestoreBackup(
         const cleanId = sanitizeFirebaseUserDocId(u.id || u.personnelCode);
         if (!cleanId) return null;
         try {
-          const sSnap = await getDoc(doc(db, 'users', cleanId, 'settings', 'email'));
+          const sSnap = await trackedGetDoc(doc(db, 'users', cleanId, 'settings', 'email'));
           if (!sSnap.exists()) return null;
           const data = sSnap.data();
           return {
@@ -1020,7 +1504,7 @@ export async function exportAllFirestoreBackup(
           orderBy('createdAtMs', 'desc'),
           limit(500)
         );
-    const snap: QuerySnapshot<DocumentData> = await getDocs(mq);
+    const snap: QuerySnapshot<DocumentData> = await trackedGetDocs(mq, 'masterlogs');
     if (snap.empty) break;
     snap.forEach((docSnap) => {
       const raw = docSnap.data() as MasterlogEntry;
@@ -1041,7 +1525,7 @@ export async function exportAllFirestoreBackup(
       orderBy('createdAtMs', 'desc'),
       limit(200)
     );
-    const nSnap = await getDocs(nq);
+    const nSnap = await trackedGetDocs(nq, 'app_notifications');
     nSnap.forEach((docSnap) => {
       const raw = docSnap.data() as AppNotificationData;
       if (raw && (raw.id || docSnap.id)) {
@@ -1216,7 +1700,7 @@ export async function importAllFirestoreBackup(
     }
     try {
       const ref = doc(db, 'users', cleanUser.id);
-      const existingSnap = await getDoc(ref);
+      const existingSnap = await trackedGetDoc(ref);
       if (existingSnap.exists()) {
         if (mode === 'skip_existing') {
           summary.users.skipped += 1;
@@ -1224,10 +1708,10 @@ export async function importAllFirestoreBackup(
         }
         const existingData = existingSnap.data();
         const canonicalId = String(existingData?.id || cleanUser.id);
-        await setDoc(ref, { ...cleanUser, id: canonicalId }, { merge: true });
+        await trackedSetDoc(ref, { ...cleanUser, id: canonicalId }, { merge: true });
         summary.users.updated += 1;
       } else {
-        await setDoc(ref, cleanUser);
+        await trackedSetDoc(ref, cleanUser);
         summary.users.created += 1;
       }
     } catch (_) {
@@ -1247,13 +1731,13 @@ export async function importAllFirestoreBackup(
     try {
       const ref = doc(db, 'users', cleanUserId, 'settings', cleanSettingId);
       if (mode === 'skip_existing') {
-        const snap = await getDoc(ref);
+        const snap = await trackedGetDoc(ref);
         if (snap.exists()) {
           summary.userSettings.skipped += 1;
           continue;
         }
       }
-      await setDoc(
+      await trackedSetDoc(
         ref,
         {
           id: cleanSettingId.slice(0, 50),
@@ -1285,12 +1769,12 @@ export async function importAllFirestoreBackup(
         const sanitized = sanitizeMasterlogPayload(rawLog || {});
         try {
           const ref = doc(db, 'masterlogs', sanitized.id);
-          const snap = await getDoc(ref);
+          const snap = await trackedGetDoc(ref);
           if (snap.exists()) {
             summary.masterlogs.skipped += 1;
             return;
           }
-          await setDoc(ref, sanitized);
+          await trackedSetDoc(ref, sanitized);
           summary.masterlogs.created += 1;
         } catch (_) {
           summary.masterlogs.failed += 1;
@@ -1312,7 +1796,7 @@ export async function importAllFirestoreBackup(
     }
     try {
       const ref = doc(db, 'app_notifications', cleanId);
-      const snap = await getDoc(ref);
+      const snap = await trackedGetDoc(ref);
       if (snap.exists()) {
         summary.appNotifications.skippedExisting += 1;
         continue;
@@ -1323,13 +1807,14 @@ export async function importAllFirestoreBackup(
         continue;
       }
       const payloadNotif = sanitizeAppNotificationPayload({ ...rawNotif, id: cleanId });
-      await setDoc(ref, payloadNotif);
+      await trackedSetDoc(ref, payloadNotif);
       summary.appNotifications.created += 1;
     } catch (_) {
       summary.appNotifications.failed += 1;
     }
   }
 
+  invalidateFirestoreStorageCache();
   return summary;
 }
 
@@ -1343,14 +1828,14 @@ export async function previewOldFirestoreData(cutoffMs: number): Promise<{
   }
   try {
     const [mlogsSnap, notifSnap] = await Promise.all([
-      getCountFromServer(
+      trackedGetCountFromServer(
         query(
           collection(db, 'masterlogs'),
           where('createdAtMs', '>=', 1700000000000),
           where('createdAtMs', '<', safeCutoff)
         )
       ),
-      getCountFromServer(
+      trackedGetCountFromServer(
         query(
           collection(db, 'app_notifications'),
           where('createdAtMs', '>=', 1700000000000),
@@ -1395,7 +1880,7 @@ export async function deleteOldFirestoreData(
       where('createdAtMs', '<', safeCutoff),
       limit(150)
     );
-    const snap: QuerySnapshot<DocumentData> = await getDocs(q);
+    const snap: QuerySnapshot<DocumentData> = await trackedGetDocs(q, 'masterlogs');
     if (snap.empty) break;
 
     let deletedInRound = 0;
@@ -1405,7 +1890,7 @@ export async function deleteOldFirestoreData(
       await Promise.all(
         slice.map(async (docSnap) => {
           try {
-            await deleteDoc(doc(db, 'masterlogs', docSnap.id));
+            await trackedDeleteDoc(doc(db, 'masterlogs', docSnap.id));
             masterlogsDeleted += 1;
             deletedInRound += 1;
           } catch (_) {
@@ -1426,7 +1911,7 @@ export async function deleteOldFirestoreData(
       where('createdAtMs', '<', safeCutoff),
       limit(100)
     );
-    const snap: QuerySnapshot<DocumentData> = await getDocs(q);
+    const snap: QuerySnapshot<DocumentData> = await trackedGetDocs(q, 'app_notifications');
     if (snap.empty) break;
 
     let deletedInRound = 0;
@@ -1436,7 +1921,7 @@ export async function deleteOldFirestoreData(
       await Promise.all(
         slice.map(async (docSnap) => {
           try {
-            await deleteDoc(doc(db, 'app_notifications', docSnap.id));
+            await trackedDeleteDoc(doc(db, 'app_notifications', docSnap.id));
             appNotificationsDeleted += 1;
             deletedInRound += 1;
           } catch (_) {
@@ -1449,5 +1934,278 @@ export async function deleteOldFirestoreData(
     if (deletedInRound === 0 || docsList.length < 100) break;
   }
 
+  invalidateFirestoreStorageCache();
   return { masterlogsDeleted, appNotificationsDeleted, failed };
+}
+
+export interface FirestoreStorageBreakdown {
+  totalBytes: number;
+  docBytes: number;
+  indexBytes: number;
+  limitBytes: number;
+  freeBytes: number;
+  usedPct: number;
+  collections: {
+    users: { count: number; sampled: number; bytes: number };
+    userSettings: { estimatedCount: number; sampled: number; bytes: number };
+    masterlogs: { count: number; sampled: number; bytes: number };
+    appNotifications: { count: number; sampled: number; bytes: number };
+    quotaMetrics: { count: number; sampled: number; bytes: number };
+  };
+  sampledAtMs: number;
+}
+
+export interface FirestoreQuotaSummary {
+  ok: boolean;
+  dateKeyPT: string;
+  sourceMode: 'shared_all_devices' | 'browser_local_fallback';
+  readUnitsToday: number;
+  readLimitDay: number;
+  readFreeDay: number;
+  readPct: number;
+  writeUnitsToday: number;
+  deleteUnitsToday: number;
+  writeTotalToday: number;
+  writeLimitDay: number;
+  writeFreeDay: number;
+  writePct: number;
+  browserReadUnitsToday: number;
+  browserWriteUnitsToday: number;
+  egressBytesToday: number;
+  storage: FirestoreStorageBreakdown;
+  consoleUsageUrl: string;
+}
+
+const STORAGE_CACHE_KEY = 'g4s_fs_storage_cache_v1';
+const STORAGE_PERSIST_TTL_MS = 300000;
+let cachedStorageBreakdown: FirestoreStorageBreakdown | null = null;
+
+export function invalidateFirestoreStorageCache() {
+  cachedStorageBreakdown = null;
+  if (typeof window !== 'undefined' && window.localStorage) {
+    try {
+      window.localStorage.removeItem(STORAGE_CACHE_KEY);
+    } catch (_) {
+      // Ignore storage error
+    }
+  }
+}
+
+export async function measureFirestoreStorageSummary(forceRefresh = false): Promise<FirestoreStorageBreakdown> {
+  const now = Date.now();
+  if (!forceRefresh && cachedStorageBreakdown && now - cachedStorageBreakdown.sampledAtMs < STORAGE_PERSIST_TTL_MS) {
+    return cachedStorageBreakdown;
+  }
+  if (!forceRefresh && !cachedStorageBreakdown && typeof window !== 'undefined' && window.localStorage) {
+    try {
+      const raw = window.localStorage.getItem(STORAGE_CACHE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as FirestoreStorageBreakdown;
+        if (parsed && parsed.sampledAtMs && now - parsed.sampledAtMs < STORAGE_PERSIST_TTL_MS) {
+          cachedStorageBreakdown = parsed;
+          return parsed;
+        }
+      }
+    } catch (_) {
+      // Ignore corrupt cache
+    }
+  }
+
+  const [usersCountSnap, mlogsCountSnap, notifCountSnap, quotaCountSnap, usersSampleSnap, mlogsSampleSnap, notifSampleSnap, quotaSampleSnap] =
+    await Promise.all([
+      trackedGetCountFromServer(query(collection(db, 'users'), where('role', 'in', ['admin', 'officer']))),
+      trackedGetCountFromServer(query(collection(db, 'masterlogs'), where('createdAtMs', '>=', 1700000000000))),
+      trackedGetCountFromServer(query(collection(db, 'app_notifications'), where('createdAtMs', '>=', 1700000000000))),
+      trackedGetCountFromServer(query(collection(db, 'quota_metrics'), where('updatedAtMs', '>=', 1700000000000))).catch(() => null),
+      trackedGetDocs(query(collection(db, 'users'), where('role', 'in', ['admin', 'officer']), limit(100)), 'users'),
+      trackedGetDocs(
+        query(collection(db, 'masterlogs'), where('createdAtMs', '>=', 1700000000000), orderBy('createdAtMs', 'desc'), limit(40)),
+        'masterlogs'
+      ),
+      trackedGetDocs(
+        query(collection(db, 'app_notifications'), where('createdAtMs', '>=', 1700000000000), orderBy('createdAtMs', 'desc'), limit(25)),
+        'app_notifications'
+      ),
+      trackedGetDocs(
+        query(collection(db, 'quota_metrics'), where('updatedAtMs', '>=', 1700000000000), limit(10)),
+        'quota_metrics'
+      ).catch(() => null)
+    ]);
+
+  const calcSampleAvg = (snap: QuerySnapshot<DocumentData> | null, col: string) => {
+    if (!snap || snap.empty) return { sampled: 0, docAvg: 0, idxAvg: 0, sampleTotalDoc: 0, sampleTotalIdx: 0 };
+    let docSum = 0;
+    let idxSum = 0;
+    snap.forEach((d) => {
+      const m = estimateFirestoreDocStorageBytes(`${col}/${d.id}`, d.data() as Record<string, unknown>);
+      docSum += m.docBytes;
+      idxSum += m.indexBytes;
+    });
+    return {
+      sampled: snap.size,
+      docAvg: docSum / snap.size,
+      idxAvg: idxSum / snap.size,
+      sampleTotalDoc: docSum,
+      sampleTotalIdx: idxSum
+    };
+  };
+
+  const usersCount = usersCountSnap.data().count || 0;
+  const uStats = calcSampleAvg(usersSampleSnap, 'users');
+  const usersDocBytes = usersCount <= uStats.sampled ? uStats.sampleTotalDoc : Math.round(uStats.docAvg * usersCount);
+  const usersIdxBytes = usersCount <= uStats.sampled ? uStats.sampleTotalIdx : Math.round(uStats.idxAvg * usersCount);
+
+  // Sample up to 20 user settings subdocs (allow list is false in rules, so direct doc gets are used)
+  let settingsSampled = 0;
+  let settingsPresent = 0;
+  let settingsDocSum = 0;
+  let settingsIdxSum = 0;
+  const settingsCandidates = usersSampleSnap.docs.slice(0, 20);
+  if (settingsCandidates.length > 0) {
+    const settled = await Promise.all(
+      settingsCandidates.map(async (uDoc) => {
+        const cleanId = sanitizeFirebaseUserDocId(uDoc.id);
+        if (!cleanId) return null;
+        try {
+          const sSnap = await trackedGetDoc(doc(db, 'users', cleanId, 'settings', 'email'));
+          settingsSampled += 1;
+          if (!sSnap.exists()) return null;
+          return estimateFirestoreDocStorageBytes(`users/${cleanId}/settings/email`, sSnap.data() as Record<string, unknown>);
+        } catch (_) {
+          return null;
+        }
+      })
+    );
+    for (const item of settled) {
+      if (item) {
+        settingsPresent += 1;
+        settingsDocSum += item.docBytes;
+        settingsIdxSum += item.indexBytes;
+      }
+    }
+  }
+  const settingsRatio = settingsSampled > 0 ? settingsPresent / settingsSampled : 0;
+  const estimatedSettingsCount = Math.round(usersCount * settingsRatio);
+  const settingsDocBytes = settingsPresent > 0 ? Math.round((settingsDocSum / settingsPresent) * estimatedSettingsCount) : 0;
+  const settingsIdxBytes = settingsPresent > 0 ? Math.round((settingsIdxSum / settingsPresent) * estimatedSettingsCount) : 0;
+
+  const mlogsCount = mlogsCountSnap.data().count || 0;
+  const mStats = calcSampleAvg(mlogsSampleSnap, 'masterlogs');
+  const mlogsDocBytes = mlogsCount <= mStats.sampled ? mStats.sampleTotalDoc : Math.round(mStats.docAvg * mlogsCount);
+  const mlogsIdxBytes = mlogsCount <= mStats.sampled ? mStats.sampleTotalIdx : Math.round(mStats.idxAvg * mlogsCount);
+
+  const notifCount = notifCountSnap.data().count || 0;
+  const nStats = calcSampleAvg(notifSampleSnap, 'app_notifications');
+  const notifDocBytes = notifCount <= nStats.sampled ? nStats.sampleTotalDoc : Math.round(nStats.docAvg * notifCount);
+  const notifIdxBytes = notifCount <= nStats.sampled ? nStats.sampleTotalIdx : Math.round(nStats.idxAvg * notifCount);
+
+  const quotaCount = quotaCountSnap ? quotaCountSnap.data().count || 0 : 0;
+  const qStats = calcSampleAvg(quotaSampleSnap, 'quota_metrics');
+  const quotaDocBytes = quotaCount <= qStats.sampled ? qStats.sampleTotalDoc : Math.round(qStats.docAvg * quotaCount);
+  const quotaIdxBytes = quotaCount <= qStats.sampled ? qStats.sampleTotalIdx : Math.round(qStats.idxAvg * quotaCount);
+
+  const docBytes = usersDocBytes + settingsDocBytes + mlogsDocBytes + notifDocBytes + quotaDocBytes;
+  const indexBytes = usersIdxBytes + settingsIdxBytes + mlogsIdxBytes + notifIdxBytes + quotaIdxBytes;
+  const totalBytes = docBytes + indexBytes;
+  const limitBytes = FIRESTORE_FREE_STORAGE_BYTES;
+  const freeBytes = Math.max(0, limitBytes - totalBytes);
+  const usedPct = Math.min(100, Math.round((totalBytes / limitBytes) * 10000) / 100);
+
+  cachedStorageBreakdown = {
+    totalBytes,
+    docBytes,
+    indexBytes,
+    limitBytes,
+    freeBytes,
+    usedPct,
+    collections: {
+      users: { count: usersCount, sampled: uStats.sampled, bytes: usersDocBytes + usersIdxBytes },
+      userSettings: { estimatedCount: estimatedSettingsCount, sampled: settingsSampled, bytes: settingsDocBytes + settingsIdxBytes },
+      masterlogs: { count: mlogsCount, sampled: mStats.sampled, bytes: mlogsDocBytes + mlogsIdxBytes },
+      appNotifications: { count: notifCount, sampled: nStats.sampled, bytes: notifDocBytes + notifIdxBytes },
+      quotaMetrics: { count: quotaCount, sampled: qStats.sampled, bytes: quotaDocBytes + quotaIdxBytes }
+    },
+    sampledAtMs: Date.now()
+  };
+
+  if (typeof window !== 'undefined' && window.localStorage) {
+    try {
+      window.localStorage.setItem(STORAGE_CACHE_KEY, JSON.stringify(cachedStorageBreakdown));
+    } catch (_) {
+      // Ignore storage errors
+    }
+  }
+
+  return cachedStorageBreakdown;
+}
+
+export async function getFirestoreQuotaSummary(options: { forceRefresh?: boolean } = {}): Promise<FirestoreQuotaSummary> {
+  ensureQuotaDayCurrent();
+  await flushFirestoreQuotaMetrics();
+
+  const dateKeyPT = quotaState.dateKey;
+  let sourceMode: 'shared_all_devices' | 'browser_local_fallback' = 'browser_local_fallback';
+  let sharedReadUnits = 0;
+  let sharedWriteUnits = 0;
+  let sharedDeleteUnits = 0;
+  let sharedEgressBytes = 0;
+
+  try {
+    const snap = await trackedGetDoc(doc(db, 'quota_metrics', dateKeyPT));
+    if (snap.exists()) {
+      const data = snap.data();
+      sharedReadUnits = Math.max(0, Number(data?.readUnits) || 0);
+      sharedWriteUnits = Math.max(0, Number(data?.writeUnits) || 0);
+      sharedDeleteUnits = Math.max(0, Number(data?.deleteUnits) || 0);
+      sharedEgressBytes = Math.max(0, Number(data?.egressBytes) || 0);
+      sourceMode = 'shared_all_devices';
+    }
+  } catch (_) {
+    sourceMode = 'browser_local_fallback';
+  }
+
+  const storage = await measureFirestoreStorageSummary(Boolean(options.forceRefresh));
+
+  const readUnitsToday =
+    sourceMode === 'shared_all_devices'
+      ? Math.max(quotaState.localTotal.readUnits, sharedReadUnits + quotaState.pending.readUnits)
+      : quotaState.localTotal.readUnits;
+  const writeUnitsToday =
+    sourceMode === 'shared_all_devices'
+      ? Math.max(quotaState.localTotal.writeUnits, sharedWriteUnits + quotaState.pending.writeUnits)
+      : quotaState.localTotal.writeUnits;
+  const deleteUnitsToday =
+    sourceMode === 'shared_all_devices'
+      ? Math.max(quotaState.localTotal.deleteUnits, sharedDeleteUnits + quotaState.pending.deleteUnits)
+      : quotaState.localTotal.deleteUnits;
+  const writeTotalToday = writeUnitsToday + deleteUnitsToday;
+
+  const readFreeDay = Math.max(0, FIRESTORE_FREE_READ_UNITS_DAY - readUnitsToday);
+  const writeFreeDay = Math.max(0, FIRESTORE_FREE_WRITE_UNITS_DAY - writeTotalToday);
+  const readPct = Math.min(100, Math.round((readUnitsToday / FIRESTORE_FREE_READ_UNITS_DAY) * 1000) / 10);
+  const writePct = Math.min(100, Math.round((writeTotalToday / FIRESTORE_FREE_WRITE_UNITS_DAY) * 1000) / 10);
+
+  return {
+    ok: true,
+    dateKeyPT,
+    sourceMode,
+    readUnitsToday,
+    readLimitDay: FIRESTORE_FREE_READ_UNITS_DAY,
+    readFreeDay,
+    readPct,
+    writeUnitsToday,
+    deleteUnitsToday,
+    writeTotalToday,
+    writeLimitDay: FIRESTORE_FREE_WRITE_UNITS_DAY,
+    writeFreeDay,
+    writePct,
+    browserReadUnitsToday: quotaState.localTotal.readUnits,
+    browserWriteUnitsToday: quotaState.localTotal.writeUnits + quotaState.localTotal.deleteUnits,
+    egressBytesToday:
+      sourceMode === 'shared_all_devices'
+        ? Math.max(quotaState.localTotal.egressBytes, sharedEgressBytes + quotaState.pending.egressBytes)
+        : quotaState.localTotal.egressBytes,
+    storage,
+    consoleUsageUrl: FIRESTORE_CONSOLE_USAGE_URL
+  };
 }

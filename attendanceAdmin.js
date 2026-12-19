@@ -22,7 +22,8 @@ import {
   parseFirestoreBackupPayload,
   importAllFirestoreBackup,
   previewOldFirestoreData,
-  deleteOldFirestoreData
+  deleteOldFirestoreData,
+  getFirestoreQuotaSummary
 } from './src/firebaseClient.ts';
 import {
   savePersistentSession,
@@ -5426,6 +5427,24 @@ export function initAttendanceAdminModule(portalRef) {
   ataEls.backupCountUsers = $('ata-backup-count-users');
   ataEls.backupCountMasterlogs = $('ata-backup-count-masterlogs');
   ataEls.backupCountNotifs = $('ata-backup-count-notifs');
+  ataEls.fbPtDay = $('ata-fb-pt-day');
+  ataEls.fbReadsVal = $('ata-fb-reads-val');
+  ataEls.fbReadsFree = $('ata-fb-reads-free');
+  ataEls.fbReadsPct = $('ata-fb-reads-pct');
+  ataEls.fbReadsTrack = $('ata-fb-reads-track');
+  ataEls.fbReadsBar = $('ata-fb-reads-bar');
+  ataEls.fbWritesVal = $('ata-fb-writes-val');
+  ataEls.fbWritesFree = $('ata-fb-writes-free');
+  ataEls.fbWritesPct = $('ata-fb-writes-pct');
+  ataEls.fbWritesTrack = $('ata-fb-writes-track');
+  ataEls.fbWritesBar = $('ata-fb-writes-bar');
+  ataEls.fbStorageVal = $('ata-fb-storage-val');
+  ataEls.fbStorageFree = $('ata-fb-storage-free');
+  ataEls.fbStoragePct = $('ata-fb-storage-pct');
+  ataEls.fbStorageTrack = $('ata-fb-storage-track');
+  ataEls.fbStorageBar = $('ata-fb-storage-bar');
+  ataEls.fbQuotaStatus = $('ata-fb-quota-status');
+  ataEls.fbConsoleBtn = $('ata-fb-console-btn');
   ataEls.backupExportBtn = $('ata-backup-export-btn');
   ataEls.backupExportLbl = $('ata-backup-export-lbl');
   ataEls.backupFileInput = $('ata-backup-file-input');
@@ -5669,12 +5688,102 @@ export function initAttendanceAdminModule(portalRef) {
     }
   };
 
+  const formatGiBBytes = (rawBytes) => {
+    const bytes = Math.max(0, Number(rawBytes) || 0);
+    const GiB = 1024 * 1024 * 1024;
+    const MiB = 1024 * 1024;
+    const KiB = 1024;
+    if (bytes >= GiB) return `${(bytes / GiB).toFixed(2)} GiB`;
+    if (bytes >= MiB) return `${(bytes / MiB).toFixed(2)} MiB`;
+    if (bytes >= KiB) return `${(bytes / KiB).toFixed(1)} KiB`;
+    return `${Math.round(bytes)} B`;
+  };
+
+  const setQuotaMeterRow = (valEl, freeEl, pctEl, trackEl, barEl, valText, freeText, pctNum) => {
+    const safePct = Math.max(0, Math.min(100, Number(pctNum) || 0));
+    if (valEl) valEl.textContent = valText;
+    if (freeEl) freeEl.textContent = `Free: ${freeText}`;
+    if (pctEl) {
+      pctEl.textContent = `${safePct < 1 && safePct > 0 ? safePct.toFixed(2) : safePct.toFixed(1)}%`;
+      pctEl.classList.toggle('is-warn', safePct >= 75 && safePct < 90);
+      pctEl.classList.toggle('is-danger', safePct >= 90);
+    }
+    if (barEl) {
+      barEl.style.setProperty('--drive-pct', `${safePct}%`);
+      barEl.classList.toggle('is-warn', safePct >= 75 && safePct < 90);
+      barEl.classList.toggle('is-danger', safePct >= 90);
+    }
+    if (trackEl) {
+      trackEl.setAttribute('aria-valuenow', String(Math.round(safePct)));
+    }
+  };
+
+  const refreshFirestoreQuotaUi = async (forceRefresh = false) => {
+    if (!isAttendanceAdminLoggedIn() || !ataEls.fbQuotaStatus) return;
+    try {
+      const q = await getFirestoreQuotaSummary({ forceRefresh });
+      if (!q || !q.ok) return;
+      if (ataEls.fbPtDay) ataEls.fbPtDay.textContent = `${q.dateKeyPT} PT`;
+
+      setQuotaMeterRow(
+        ataEls.fbReadsVal,
+        ataEls.fbReadsFree,
+        ataEls.fbReadsPct,
+        ataEls.fbReadsTrack,
+        ataEls.fbReadsBar,
+        `${q.readUnitsToday.toLocaleString()} / ${q.readLimitDay.toLocaleString()}`,
+        q.readFreeDay.toLocaleString(),
+        q.readPct
+      );
+
+      setQuotaMeterRow(
+        ataEls.fbWritesVal,
+        ataEls.fbWritesFree,
+        ataEls.fbWritesPct,
+        ataEls.fbWritesTrack,
+        ataEls.fbWritesBar,
+        `${q.writeTotalToday.toLocaleString()} / ${q.writeLimitDay.toLocaleString()}`,
+        q.writeFreeDay.toLocaleString(),
+        q.writePct
+      );
+
+      const st = q.storage;
+      setQuotaMeterRow(
+        ataEls.fbStorageVal,
+        ataEls.fbStorageFree,
+        ataEls.fbStoragePct,
+        ataEls.fbStorageTrack,
+        ataEls.fbStorageBar,
+        `${formatGiBBytes(st.totalBytes)} / 1.00 GiB`,
+        formatGiBBytes(st.freeBytes),
+        st.usedPct
+      );
+
+      const scopeLbl = q.sourceMode === 'shared_all_devices' ? 'All-device synced' : 'This browser';
+      ataEls.fbQuotaStatus.textContent =
+        `${scopeLbl} (this browser: ${q.browserReadUnitsToday.toLocaleString()}R / ${q.browserWriteUnitsToday.toLocaleString()}W) • Storage: ${formatGiBBytes(st.docBytes)} docs + ${formatGiBBytes(st.indexBytes)} indexes • Egress today: ${formatGiBBytes(q.egressBytesToday)}`;
+    } catch (_) {
+      // Keep prior UI values on transient failure
+    }
+  };
+
+  if (ataEls.fbConsoleBtn) {
+    ataEls.fbConsoleBtn.addEventListener('click', () => {
+      showAtaBanner(
+        'To view official Firebase Console charts, ensure you are logged into your Google account in this browser. Database: ai-studio-g4sprovidentfund-c78fda62-b32a-414a-9a7f-f4e839f3ee2f (Project: second-karma-rc43l).',
+        false,
+        { toast: true, autoDismissMs: 6500 }
+      );
+    });
+  }
+
   window.addEventListener('g4s:open-backup', () => {
     hideAtaBanner();
     renderAdminAuthGate();
     syncCleanupCutoffUi();
     if (isAttendanceAdminLoggedIn()) {
       refreshBackupCloudCounts();
+      refreshFirestoreQuotaUi(false);
       refreshDriveStorageQuota();
     }
   });
@@ -5682,6 +5791,7 @@ export function initAttendanceAdminModule(portalRef) {
   if (ataEls.backupRefreshBtn) {
     ataEls.backupRefreshBtn.addEventListener('click', () => {
       refreshBackupCloudCounts();
+      refreshFirestoreQuotaUi(true);
     });
   }
 
@@ -5733,6 +5843,7 @@ export function initAttendanceAdminModule(portalRef) {
         });
         showAtaBanner(`Backup downloaded (${fileName}).`, false, { toast: true, autoDismissMs: 3600 });
         refreshBackupCloudCounts();
+        refreshFirestoreQuotaUi(false);
       } catch (err) {
         showAtaBanner(`Export failed: ${err?.message || 'Unable to read Firestore backup.'}`, true);
       } finally {
@@ -5843,7 +5954,8 @@ export function initAttendanceAdminModule(portalRef) {
         await Promise.all([
           loadAndRenderUsersDirectory(),
           syncEmailDraftFromActiveUser(),
-          refreshBackupCloudCounts()
+          refreshBackupCloudCounts(),
+          refreshFirestoreQuotaUi(true)
         ]);
         window.g4sMasterlogsApi?.syncLogs?.({ forceCloud: true }).catch(() => {});
         showAtaBanner('Backup restore completed.', false, { toast: true, autoDismissMs: 3600 });
@@ -5909,28 +6021,34 @@ export function initAttendanceAdminModule(portalRef) {
 
   const applyDriveStorageSummary = (storage) => {
     if (!storage || !storage.ok) return false;
-    const limitBytes = Number(storage.limitBytes) || 15 * 1024 * 1024 * 1024;
+    const rawLimit = Number(storage.limitBytes);
+    const isUnlimited = Boolean(storage.unlimited) || !Number.isFinite(rawLimit) || rawLimit <= 0;
+    const limitBytes = isUnlimited ? 0 : rawLimit;
     const usedBytes = Math.max(0, Number(storage.usedBytes) || 0);
-    const freeBytes = Number.isFinite(Number(storage.freeBytes))
-      ? Math.max(0, Number(storage.freeBytes))
-      : Math.max(0, limitBytes - usedBytes);
-    const usedPct = Math.max(
-      0,
-      Math.min(100, Number.isFinite(Number(storage.usedPct)) ? Number(storage.usedPct) : (usedBytes / limitBytes) * 100)
-    );
+    const freeBytes = isUnlimited
+      ? 0
+      : Number.isFinite(Number(storage.freeBytes))
+        ? Math.max(0, Number(storage.freeBytes))
+        : Math.max(0, limitBytes - usedBytes);
+    const usedPct = isUnlimited
+      ? 0
+      : Math.max(
+          0,
+          Math.min(100, Number.isFinite(Number(storage.usedPct)) ? Number(storage.usedPct) : (usedBytes / limitBytes) * 100)
+        );
 
     if (ataEls.driveUsed) ataEls.driveUsed.textContent = formatDriveBytes(usedBytes);
-    if (ataEls.driveFree) ataEls.driveFree.textContent = formatDriveBytes(freeBytes);
-    if (ataEls.driveLimit) ataEls.driveLimit.textContent = formatDriveBytes(limitBytes);
+    if (ataEls.driveFree) ataEls.driveFree.textContent = isUnlimited ? 'Unlimited' : formatDriveBytes(freeBytes);
+    if (ataEls.driveLimit) ataEls.driveLimit.textContent = isUnlimited ? 'Unlimited' : formatDriveBytes(limitBytes);
     if (ataEls.drivePct) {
-      ataEls.drivePct.textContent = `${usedPct.toFixed(1)}%`;
-      ataEls.drivePct.classList.toggle('is-warn', usedPct >= 75 && usedPct < 90);
-      ataEls.drivePct.classList.toggle('is-danger', usedPct >= 90);
+      ataEls.drivePct.textContent = isUnlimited ? 'Unlimited' : `${usedPct.toFixed(1)}%`;
+      ataEls.drivePct.classList.toggle('is-warn', !isUnlimited && usedPct >= 75 && usedPct < 90);
+      ataEls.drivePct.classList.toggle('is-danger', !isUnlimited && usedPct >= 90);
     }
     if (ataEls.driveBarFill) {
       ataEls.driveBarFill.style.setProperty('--drive-pct', `${usedPct}%`);
-      ataEls.driveBarFill.classList.toggle('is-warn', usedPct >= 75 && usedPct < 90);
-      ataEls.driveBarFill.classList.toggle('is-danger', usedPct >= 90);
+      ataEls.driveBarFill.classList.toggle('is-warn', !isUnlimited && usedPct >= 75 && usedPct < 90);
+      ataEls.driveBarFill.classList.toggle('is-danger', !isUnlimited && usedPct >= 90);
     }
     if (ataEls.driveProgressbar) {
       ataEls.driveProgressbar.setAttribute('aria-valuenow', String(Math.round(usedPct)));
@@ -5938,7 +6056,9 @@ export function initAttendanceAdminModule(portalRef) {
     if (ataEls.driveStatus) {
       const folderPart = storage.folderName ? `Selfie folder: ${storage.folderName} • ` : '';
       const timeLabel = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      ataEls.driveStatus.textContent = `${folderPart}${formatDriveBytes(usedBytes)} used, ${formatDriveBytes(freeBytes)} available of 15.00 GB free pool (checked ${timeLabel}).`;
+      ataEls.driveStatus.textContent = isUnlimited
+        ? `${folderPart}${formatDriveBytes(usedBytes)} used (Unlimited Google Drive plan, checked ${timeLabel}).`
+        : `${folderPart}${formatDriveBytes(usedBytes)} used, ${formatDriveBytes(freeBytes)} available of ${formatDriveBytes(limitBytes)} (checked ${timeLabel}).`;
       ataEls.driveStatus.dataset.loadedOnce = '1';
     }
     return true;
@@ -5973,7 +6093,7 @@ export function initAttendanceAdminModule(portalRef) {
       ataEls.driveRefreshBtn.classList.add('is-spinning');
     }
     if (ataEls.driveStatus && !ataEls.driveStatus.dataset.loadedOnce) {
-      ataEls.driveStatus.textContent = 'Checking live 15 GB Drive storage...';
+      ataEls.driveStatus.textContent = 'Checking live Google Drive storage...';
     }
     try {
       const res = await callSheetCleanupEndpoint('drivestorage', {});
@@ -5982,7 +6102,7 @@ export function initAttendanceAdminModule(portalRef) {
       } else if (ataEls.driveStatus) {
         ataEls.driveStatus.textContent =
           res?.code === 'UNKNOWN_ACTION'
-            ? 'Redeploy AttendanceCode.gs once as a new Web App version to view live 15 GB Drive usage.'
+            ? 'Redeploy AttendanceCode.gs once as a new Web App version to view live Drive usage.'
             : `Drive storage unavailable (${res?.message || 'check Apps Script URL'}).`;
       }
     } catch (err) {
@@ -6170,7 +6290,7 @@ export function initAttendanceAdminModule(portalRef) {
           details: lines.join(' | ')
         });
 
-        await Promise.all([refreshBackupCloudCounts(), pullSheetAttendanceData()]);
+        await Promise.all([refreshBackupCloudCounts(), pullSheetAttendanceData(), refreshFirestoreQuotaUi(true)]);
         renderAllViews();
         window.g4sMasterlogsApi?.syncLogs?.({ forceCloud: true }).catch(() => {});
         showAtaBanner(`Old data before ${cutoff.cutoffDateKey} cleaned up.`, false, { toast: true, autoDismissMs: 3800 });

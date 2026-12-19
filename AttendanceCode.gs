@@ -1834,14 +1834,15 @@ function pruneEmptyPhotoSubfolders_() {
 }
 
 function getDriveStorageSummary_() {
-  const FREE_15GB_BYTES = 15 * 1024 * 1024 * 1024;
   let usedBytes = 0;
-  let accountLimitBytes = FREE_15GB_BYTES;
+  let limitBytes = 0;
   let folderName = '';
   try {
     usedBytes = Math.max(0, Number(DriveApp.getStorageUsed()) || 0);
-    const rawLimit = Number(DriveApp.getStorageLimit()) || 0;
-    if (rawLimit > 0) accountLimitBytes = rawLimit;
+    limitBytes = Number(DriveApp.getStorageLimit());
+    if (!Number.isFinite(limitBytes) || limitBytes < 0) {
+      limitBytes = 0;
+    }
   } catch (err) {
     return {
       ok: false,
@@ -1856,17 +1857,21 @@ function getDriveStorageSummary_() {
     folderName = '';
   }
 
-  const limitBytes = FREE_15GB_BYTES;
-  const freeBytes = Math.max(0, limitBytes - usedBytes);
-  const usedPct = limitBytes > 0 ? Math.min(100, Math.round((usedBytes / limitBytes) * 1000) / 10) : 0;
+  // Some unlimited Google Workspace domains return 0 or sentinel > 100 PB; handle cleanly
+  const isUnlimited = limitBytes <= 0 || limitBytes > 1e17;
+  const effectiveLimitBytes = isUnlimited ? 0 : limitBytes;
+  const freeBytes = isUnlimited ? 0 : Math.max(0, effectiveLimitBytes - usedBytes);
+  const usedPct = effectiveLimitBytes > 0
+    ? Math.min(100, Math.round((usedBytes / effectiveLimitBytes) * 1000) / 10)
+    : 0;
 
   return {
     ok: true,
     usedBytes: usedBytes,
-    limitBytes: limitBytes,
+    limitBytes: effectiveLimitBytes,
     freeBytes: freeBytes,
     usedPct: usedPct,
-    accountLimitBytes: accountLimitBytes,
+    unlimited: isUnlimited,
     folderName: folderName
   };
 }

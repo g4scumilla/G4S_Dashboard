@@ -106,6 +106,24 @@
         "createdAtMs": { "type": "integer" }
       },
       "required": ["id", "title", "message", "category", "actionType", "createdBy", "createdAt", "createdAtMs"]
+    },
+    "QuotaMetric": {
+      "title": "Quota Metric",
+      "description": "Shared daily Pacific-Time Firestore usage counters across all portal browsers and Android APK devices",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "dateKey": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "readUnits": { "type": "integer" },
+        "writeUnits": { "type": "integer" },
+        "deleteUnits": { "type": "integer" },
+        "readOps": { "type": "integer" },
+        "writeOps": { "type": "integer" },
+        "deleteOps": { "type": "integer" },
+        "egressBytes": { "type": "integer" },
+        "updatedAtMs": { "type": "integer" }
+      },
+      "required": ["id", "dateKey", "readUnits", "writeUnits", "deleteUnits", "readOps", "writeOps", "deleteOps", "egressBytes", "updatedAtMs"]
     }
   },
   "firestore": {
@@ -124,6 +142,10 @@
     "/app_notifications/{notifId}": {
       "schema": "AppNotification",
       "description": "Admin-pushed Android app and portal update notifications"
+    },
+    "/quota_metrics/{dateKey}": {
+      "schema": "QuotaMetric",
+      "description": "Monotonic cross-device daily read/write/delete billing unit counters (Pacific Time day)"
     }
   }
 }

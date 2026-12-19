@@ -20889,4 +20889,99 @@ html.dark .ata-drive-stat.is-free .ata-drive-stat-val {
   color: var(--text-muted, #64748b);
 }
 
+.ata-fb-icon {
+  color: #ea580c;
+}
+
+html.dark .ata-fb-icon {
+  color: #fb923c;
+}
+
+.ata-fb-pt-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(241, 245, 249, 0.8);
+  color: var(--text-secondary, #475569);
+  font-family: var(--font-mono);
+  font-size: 0.67rem;
+  font-weight: 700;
+}
+
+html.dark .ata-fb-pt-badge {
+  background: rgba(30, 41, 59, 0.72);
+  border-color: rgba(148, 163, 184, 0.25);
+  color: #cbd5e1;
+}
+
+.ata-fb-console-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(13, 148, 136, 0.32);
+  background: rgba(240, 253, 250, 0.75);
+  color: #0f766e;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.ata-fb-console-link:hover {
+  background: rgba(204, 251, 241, 0.85);
+}
+
+html.dark .ata-fb-console-link {
+  background: rgba(13, 148, 136, 0.16);
+  border-color: rgba(45, 212, 191, 0.32);
+  color: #5eead4;
+}
+
+.ata-fb-meters-grid {
+  display: grid;
+  gap: 8px;
+}
+
+.ata-fb-meter-row {
+  display: grid;
+  gap: 4px;
+}
+
+.ata-fb-meter-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ata-fb-meter-lbl {
+  font-size: 0.73rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.ata-fb-meter-nums {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--text-primary);
+}
+
+.ata-fb-meter-free {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #047857;
+}
+
+html.dark .ata-fb-meter-free {
+  color: #6ee7b7;
+}
+
+
 

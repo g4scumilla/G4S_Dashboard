@@ -11,6 +11,14 @@ service cloud.firestore {
       return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
+    function isValidDateKey(val) {
+      return val is string && val.size() == 10 && val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidNonNegInt(val, maxVal) {
+      return val is int && val >= 0 && val <= maxVal;
+    }
+
     function incoming() {
       return request.resource.data;
     }
@@ -132,6 +140,22 @@ service cloud.firestore {
              data.createdAtMs is int && data.createdAtMs >= 1700000000000 && data.createdAtMs <= 4102444800000;
     }
 
+    function isValidQuotaMetric(data) {
+      return data.keys().hasAll(['id', 'dateKey', 'readUnits', 'writeUnits', 'deleteUnits', 'readOps', 'writeOps', 'deleteOps', 'egressBytes', 'updatedAtMs']) &&
+             data.keys().hasOnly(['id', 'dateKey', 'readUnits', 'writeUnits', 'deleteUnits', 'readOps', 'writeOps', 'deleteOps', 'egressBytes', 'updatedAtMs']) &&
+             isValidDateKey(data.id) &&
+             isValidDateKey(data.dateKey) &&
+             data.dateKey == data.id &&
+             isValidNonNegInt(data.readUnits, 100000000) &&
+             isValidNonNegInt(data.writeUnits, 100000000) &&
+             isValidNonNegInt(data.deleteUnits, 100000000) &&
+             isValidNonNegInt(data.readOps, 100000000) &&
+             isValidNonNegInt(data.writeOps, 100000000) &&
+             isValidNonNegInt(data.deleteOps, 100000000) &&
+             isValidNonNegInt(data.egressBytes, 100000000000) &&
+             data.updatedAtMs is int && data.updatedAtMs >= 1700000000000 && data.updatedAtMs <= 4102444800000;
+    }
+
     match /users/{userId} {
       allow get: if isValidId(userId);
       allow list: if resource.data.role in ['admin', 'officer'];
@@ -161,6 +185,25 @@ service cloud.firestore {
       allow create: if isValidId(notifId) && notifId.size() >= 3 && isValidAppNotification(incoming()) && incoming().id == notifId && isRecentNotificationTime(incoming().createdAtMs);
       allow update: if false;
       allow delete: if isValidId(notifId) && notifId.size() >= 3;
+    }
+
+    match /quota_metrics/{dateKey} {
+      allow get: if isValidDateKey(dateKey);
+      allow list: if resource.data.updatedAtMs >= 1700000000000;
+      allow create: if isValidDateKey(dateKey) && isValidQuotaMetric(incoming()) && incoming().id == dateKey;
+      allow update: if isValidDateKey(dateKey) &&
+                    isValidQuotaMetric(incoming()) &&
+                    incoming().id == existing().id &&
+                    incoming().dateKey == existing().dateKey &&
+                    incoming().diff(existing()).affectedKeys().hasOnly(['readUnits', 'writeUnits', 'deleteUnits', 'readOps', 'writeOps', 'deleteOps', 'egressBytes', 'updatedAtMs']) &&
+                    incoming().readUnits >= existing().readUnits &&
+                    incoming().writeUnits >= existing().writeUnits &&
+                    incoming().deleteUnits >= existing().deleteUnits &&
+                    incoming().readOps >= existing().readOps &&
+                    incoming().writeOps >= existing().writeOps &&
+                    incoming().deleteOps >= existing().deleteOps &&
+                    incoming().egressBytes >= existing().egressBytes;
+      allow delete: if false;
     }
   }
 }
