@@ -75,6 +75,9 @@ function doGet(e) {
     if (action === 'sync' || action === 'adminlist' || action === 'list') {
       return attJsonResponse_(handleSync_());
     }
+    if (action === 'drivestorage') {
+      return attJsonResponse_(getDriveStorageSummary_());
+    }
 
     return attJsonResponse_({
       ok: false,
@@ -121,6 +124,9 @@ function doPost(e) {
     }
     if (action === 'cleanupolddata') {
       return attJsonResponse_(handleCleanupOldData_(payload));
+    }
+    if (action === 'drivestorage') {
+      return attJsonResponse_(getDriveStorageSummary_());
     }
 
     return attJsonResponse_({
@@ -1827,6 +1833,44 @@ function pruneEmptyPhotoSubfolders_() {
   return removed;
 }
 
+function getDriveStorageSummary_() {
+  const FREE_15GB_BYTES = 15 * 1024 * 1024 * 1024;
+  let usedBytes = 0;
+  let accountLimitBytes = FREE_15GB_BYTES;
+  let folderName = '';
+  try {
+    usedBytes = Math.max(0, Number(DriveApp.getStorageUsed()) || 0);
+    const rawLimit = Number(DriveApp.getStorageLimit()) || 0;
+    if (rawLimit > 0) accountLimitBytes = rawLimit;
+  } catch (err) {
+    return {
+      ok: false,
+      message: 'Unable to read Drive quota: ' + (err && err.message ? err.message : err)
+    };
+  }
+  try {
+    if (ATT_CONFIG.PHOTO_FOLDER_ID) {
+      folderName = DriveApp.getFolderById(ATT_CONFIG.PHOTO_FOLDER_ID).getName();
+    }
+  } catch (_) {
+    folderName = '';
+  }
+
+  const limitBytes = FREE_15GB_BYTES;
+  const freeBytes = Math.max(0, limitBytes - usedBytes);
+  const usedPct = limitBytes > 0 ? Math.min(100, Math.round((usedBytes / limitBytes) * 1000) / 10) : 0;
+
+  return {
+    ok: true,
+    usedBytes: usedBytes,
+    limitBytes: limitBytes,
+    freeBytes: freeBytes,
+    usedPct: usedPct,
+    accountLimitBytes: accountLimitBytes,
+    folderName: folderName
+  };
+}
+
 function handlePreviewOldData_(payload) {
   const cutoff = resolveRetentionCutoff_(payload);
   const tabs = getOrCreateSheets_();
@@ -1840,7 +1884,8 @@ function handlePreviewOldData_(payload) {
     cutoffMs: cutoff.cutoffMs,
     attendanceRows: oldAtt.rowNums.length,
     mailLogRows: oldMailRows.length,
-    driveFiles: Object.keys(oldDriveMap).length
+    driveFiles: Object.keys(oldDriveMap).length,
+    driveStorage: getDriveStorageSummary_()
   };
 }
 
@@ -1888,7 +1933,8 @@ function handleCleanupOldData_(payload) {
       deletedAttendanceRows: oldAtt.rowNums.length,
       deletedMailLogRows: oldMailRows.length,
       trashedDriveFiles: trashedDriveFiles,
-      removedEmptyFolders: removedEmptyFolders
+      removedEmptyFolders: removedEmptyFolders,
+      driveStorage: getDriveStorageSummary_()
     };
   } finally {
     lock.releaseLock();

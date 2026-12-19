@@ -919,6 +919,11 @@ const EN = {
   'backup.cleanup.deleteBtn': 'Delete Old Data',
   'backup.cleanup.confirmBtn': 'Yes, Delete Permanently',
   'backup.cleanup.cancelBtn': 'Cancel',
+  'backup.drive.title': 'Google Drive (15 GB Free)',
+  'backup.drive.used': 'Used',
+  'backup.drive.free': 'Available',
+  'backup.drive.limit': 'Free Limit',
+  'backup.drive.hint': 'Free account 15 GB pool (Drive + Gmail + Photos). Click refresh or scan to check live space.',
 
   'lim.badge.admin': 'Admin Only',
   'lim.badge.free': '100% Free-Tier Stack',
@@ -1996,6 +2001,11 @@ const BN = {
   'backup.cleanup.deleteBtn': 'পুরনো ডেটা ডিলিট করুন',
   'backup.cleanup.confirmBtn': 'হ্যাঁ, স্থায়ীভাবে ডিলিট করুন',
   'backup.cleanup.cancelBtn': 'বাতিল',
+  'backup.drive.title': 'Google Drive (১৫ জিবি ফ্রি)',
+  'backup.drive.used': 'ব্যবহৃত',
+  'backup.drive.free': 'খালি আছে',
+  'backup.drive.limit': 'ফ্রি সীমা',
+  'backup.drive.hint': 'ফ্রি অ্যাকাউন্টের ১৫ জিবি শেয়ার্ড স্পেস (Drive + Gmail + Photos)। রিফ্রেশ বা স্ক্যান করে লাইভ হিসাব দেখুন।',
 
   'lim.badge.admin': 'শুধু অ্যাডমিন',
   'lim.badge.free': '১০০% ফ্রি-টিয়ার স্ট্যাক',

@@ -2635,6 +2635,43 @@
                   <span id="ata-cleanup-cutoff-badge" class="ata-cleanup-cutoff-badge">Before --</span>
                 </div>
 
+                <!-- Google Drive Free Account (15 GB) Storage Meter -->
+                <div id="ata-drive-quota-box" class="ata-drive-quota-box" aria-label="Google Drive 15 GB Storage">
+                  <div class="ata-drive-quota-head">
+                    <div class="ata-drive-quota-title-wrap">
+                      <svg class="ata-drive-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3 3.5 17.5h5L17 3h-5z"/><path d="M15.5 9.5 20.5 17.5h-9l-2.5-4.2"/><path d="M3.5 17.5 6 21h12l2.5-3.5"/></svg>
+                      <span class="ata-drive-quota-title" data-i18n="backup.drive.title">Google Drive (15 GB Free)</span>
+                    </div>
+                    <div class="ata-drive-quota-actions">
+                      <span id="ata-drive-pct" class="ata-drive-pct-badge">--%</span>
+                      <button type="button" id="ata-drive-refresh-btn" class="btn btn-secondary btn-compact ata-touch-btn" title="Check Google Drive storage" aria-label="Check Google Drive storage">
+                        <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="ata-drive-bar-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="ata-drive-progressbar">
+                    <div id="ata-drive-bar-fill" class="ata-drive-bar-fill"></div>
+                  </div>
+
+                  <div class="ata-drive-stats-row">
+                    <div class="ata-drive-stat">
+                      <span class="ata-drive-stat-lbl" data-i18n="backup.drive.used">Used</span>
+                      <strong id="ata-drive-used" class="ata-drive-stat-val">--</strong>
+                    </div>
+                    <div class="ata-drive-stat is-free">
+                      <span class="ata-drive-stat-lbl" data-i18n="backup.drive.free">Available</span>
+                      <strong id="ata-drive-free" class="ata-drive-stat-val">--</strong>
+                    </div>
+                    <div class="ata-drive-stat">
+                      <span class="ata-drive-stat-lbl" data-i18n="backup.drive.limit">Free Limit</span>
+                      <strong id="ata-drive-limit" class="ata-drive-stat-val">15.00 GB</strong>
+                    </div>
+                  </div>
+
+                  <p id="ata-drive-status" class="ata-drive-status" data-i18n="backup.drive.hint">Free account 15 GB pool (Drive + Gmail + Photos). Click refresh or scan to check live space.</p>
+                </div>
+
                 <div class="ata-cleanup-controls">
                   <label class="ata-field">
                     <span class="ata-field-lbl" data-i18n="backup.cleanup.timelineLbl">Delete Data Older Than (Same Across All Storage)</span>

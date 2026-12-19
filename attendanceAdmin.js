@@ -5459,6 +5459,15 @@ export function initAttendanceAdminModule(portalRef) {
   ataEls.cleanupConfirmLbl = $('ata-cleanup-confirm-lbl');
   ataEls.cleanupCancelBtn = $('ata-cleanup-cancel-btn');
   ataEls.cleanupResult = $('ata-cleanup-result');
+  ataEls.driveQuotaBox = $('ata-drive-quota-box');
+  ataEls.driveRefreshBtn = $('ata-drive-refresh-btn');
+  ataEls.driveProgressbar = $('ata-drive-progressbar');
+  ataEls.driveBarFill = $('ata-drive-bar-fill');
+  ataEls.drivePct = $('ata-drive-pct');
+  ataEls.driveUsed = $('ata-drive-used');
+  ataEls.driveFree = $('ata-drive-free');
+  ataEls.driveLimit = $('ata-drive-limit');
+  ataEls.driveStatus = $('ata-drive-status');
 
   // Admin User Management elements
   ataEls.umRoleTabs = $('ata-um-role-tabs');
@@ -5666,6 +5675,7 @@ export function initAttendanceAdminModule(portalRef) {
     syncCleanupCutoffUi();
     if (isAttendanceAdminLoggedIn()) {
       refreshBackupCloudCounts();
+      refreshDriveStorageQuota();
     }
   });
 
@@ -5881,7 +5891,60 @@ export function initAttendanceAdminModule(portalRef) {
     }
   };
 
-  const callSheetCleanupEndpoint = async (action, cutoff) => {
+  const formatDriveBytes = (rawBytes) => {
+    const bytes = Math.max(0, Number(rawBytes) || 0);
+    const GB = 1024 * 1024 * 1024;
+    const MB = 1024 * 1024;
+    if (bytes >= GB) {
+      return `${(bytes / GB).toFixed(2)} GB`;
+    }
+    if (bytes >= MB) {
+      return `${(bytes / MB).toFixed(1)} MB`;
+    }
+    if (bytes >= 1024) {
+      return `${(bytes / 1024).toFixed(0)} KB`;
+    }
+    return `${Math.round(bytes)} B`;
+  };
+
+  const applyDriveStorageSummary = (storage) => {
+    if (!storage || !storage.ok) return false;
+    const limitBytes = Number(storage.limitBytes) || 15 * 1024 * 1024 * 1024;
+    const usedBytes = Math.max(0, Number(storage.usedBytes) || 0);
+    const freeBytes = Number.isFinite(Number(storage.freeBytes))
+      ? Math.max(0, Number(storage.freeBytes))
+      : Math.max(0, limitBytes - usedBytes);
+    const usedPct = Math.max(
+      0,
+      Math.min(100, Number.isFinite(Number(storage.usedPct)) ? Number(storage.usedPct) : (usedBytes / limitBytes) * 100)
+    );
+
+    if (ataEls.driveUsed) ataEls.driveUsed.textContent = formatDriveBytes(usedBytes);
+    if (ataEls.driveFree) ataEls.driveFree.textContent = formatDriveBytes(freeBytes);
+    if (ataEls.driveLimit) ataEls.driveLimit.textContent = formatDriveBytes(limitBytes);
+    if (ataEls.drivePct) {
+      ataEls.drivePct.textContent = `${usedPct.toFixed(1)}%`;
+      ataEls.drivePct.classList.toggle('is-warn', usedPct >= 75 && usedPct < 90);
+      ataEls.drivePct.classList.toggle('is-danger', usedPct >= 90);
+    }
+    if (ataEls.driveBarFill) {
+      ataEls.driveBarFill.style.setProperty('--drive-pct', `${usedPct}%`);
+      ataEls.driveBarFill.classList.toggle('is-warn', usedPct >= 75 && usedPct < 90);
+      ataEls.driveBarFill.classList.toggle('is-danger', usedPct >= 90);
+    }
+    if (ataEls.driveProgressbar) {
+      ataEls.driveProgressbar.setAttribute('aria-valuenow', String(Math.round(usedPct)));
+    }
+    if (ataEls.driveStatus) {
+      const folderPart = storage.folderName ? `Selfie folder: ${storage.folderName} • ` : '';
+      const timeLabel = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      ataEls.driveStatus.textContent = `${folderPart}${formatDriveBytes(usedBytes)} used, ${formatDriveBytes(freeBytes)} available of 15.00 GB free pool (checked ${timeLabel}).`;
+      ataEls.driveStatus.dataset.loadedOnce = '1';
+    }
+    return true;
+  };
+
+  const callSheetCleanupEndpoint = async (action, cutoff = {}) => {
     const scriptUrl = getAttScriptUrl();
     if (!scriptUrl) {
       return { ok: false, missingScript: true, message: 'Google Sheet Web App URL is not configured.' };
@@ -5902,6 +5965,43 @@ export function initAttendanceAdminModule(portalRef) {
     const data = await res.json();
     return data && typeof data === 'object' ? data : { ok: false, message: 'Invalid Apps Script response.' };
   };
+
+  const refreshDriveStorageQuota = async () => {
+    if (!isAttendanceAdminLoggedIn() || !ataEls.driveQuotaBox) return;
+    if (ataEls.driveRefreshBtn) {
+      ataEls.driveRefreshBtn.disabled = true;
+      ataEls.driveRefreshBtn.classList.add('is-spinning');
+    }
+    if (ataEls.driveStatus && !ataEls.driveStatus.dataset.loadedOnce) {
+      ataEls.driveStatus.textContent = 'Checking live 15 GB Drive storage...';
+    }
+    try {
+      const res = await callSheetCleanupEndpoint('drivestorage', {});
+      if (applyDriveStorageSummary(res)) {
+        if (ataEls.driveStatus) ataEls.driveStatus.dataset.loadedOnce = '1';
+      } else if (ataEls.driveStatus) {
+        ataEls.driveStatus.textContent =
+          res?.code === 'UNKNOWN_ACTION'
+            ? 'Redeploy AttendanceCode.gs once as a new Web App version to view live 15 GB Drive usage.'
+            : `Drive storage unavailable (${res?.message || 'check Apps Script URL'}).`;
+      }
+    } catch (err) {
+      if (ataEls.driveStatus) {
+        ataEls.driveStatus.textContent = `Drive storage check failed (${err?.message || 'network error'}).`;
+      }
+    } finally {
+      if (ataEls.driveRefreshBtn) {
+        ataEls.driveRefreshBtn.disabled = false;
+        ataEls.driveRefreshBtn.classList.remove('is-spinning');
+      }
+    }
+  };
+
+  if (ataEls.driveRefreshBtn) {
+    ataEls.driveRefreshBtn.addEventListener('click', () => {
+      refreshDriveStorageQuota();
+    });
+  }
 
   syncCleanupCutoffUi();
 
@@ -5952,6 +6052,9 @@ export function initAttendanceAdminModule(portalRef) {
           const sheetTotal = (Number(sheetPreview.attendanceRows) || 0) + (Number(sheetPreview.mailLogRows) || 0);
           if (ataEls.cleanupPrevSheet) ataEls.cleanupPrevSheet.textContent = String(sheetTotal);
           if (ataEls.cleanupPrevDrive) ataEls.cleanupPrevDrive.textContent = String(Number(sheetPreview.driveFiles) || 0);
+          if (sheetPreview.driveStorage) {
+            applyDriveStorageSummary(sheetPreview.driveStorage);
+          }
           if (ataEls.cleanupSheetNote) {
             ataEls.cleanupSheetNote.classList.add('hidden');
             ataEls.cleanupSheetNote.textContent = '';
@@ -6036,6 +6139,11 @@ export function initAttendanceAdminModule(portalRef) {
           lines.push(
             `Google Drive: ${sheetRes.trashedDriveFiles || 0} selfie files moved to Trash (${sheetRes.removedEmptyFolders || 0} empty folders removed)`
           );
+          if (sheetRes.driveStorage) {
+            applyDriveStorageSummary(sheetRes.driveStorage);
+          } else {
+            refreshDriveStorageQuota();
+          }
         } else {
           lines.push(
             `Google Sheet & Drive: skipped (${sheetRes?.code === 'UNKNOWN_ACTION' ? 'update & redeploy AttendanceCode.gs first' : (sheetRes?.message || 'unavailable')})`
