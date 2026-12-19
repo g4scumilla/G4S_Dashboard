@@ -187,6 +187,9 @@ function doPost(e) {
     if (action === 'nominalrolldelete') {
       return attJsonResponse_(handleNominalRollDelete_(payload));
     }
+    if (action === 'upsertguardsmaster') {
+      return attJsonResponse_(handleUpsertGuardsMaster_(payload));
+    }
 
     return attJsonResponse_({
       ok: false,
@@ -4678,5 +4681,116 @@ function handleNominalRollDelete_(payload) {
     try { lock.releaseLock(); } catch (_) {}
   }
 }
+
+function handleUpsertGuardsMaster_(payload) {
+  const inputEntries = Array.isArray(payload && payload.entries) ? payload.entries : [];
+  if (inputEntries.length === 0) {
+    return { ok: false, code: 'EMPTY_ENTRIES', message: 'Provide at least one guard entry.' };
+  }
+
+  const cleanEntries = [];
+  for (let i = 0; i < inputEntries.length; i++) {
+    const item = inputEntries[i] || {};
+    const clock = normalizeClockInput_(item.clock);
+    const name = nrSafeCellText_(item.name);
+    const rank = nrSafeCellText_(item.rank);
+    if (!clock) continue;
+    cleanEntries.push({ clock: clock, name: name, rank: rank });
+  }
+  if (cleanEntries.length === 0) {
+    return { ok: false, code: 'NO_VALID_CLOCKS', message: 'No valid Clock Numbers provided.' };
+  }
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+
+  try {
+    const ss = getPfSpreadsheet_();
+    let gmSheet = ss.getSheetByName('GuardsMaster');
+    if (!gmSheet || gmSheet.getLastRow() < 2) {
+      buildGuardsMasterTab_({});
+      gmSheet = ss.getSheetByName('GuardsMaster');
+    }
+    if (!gmSheet) {
+      return { ok: false, code: 'GM_MISSING', message: 'GuardsMaster tab could not be found.' };
+    }
+
+    const info = getGuardsMasterHeaderIndexMap_(gmSheet);
+    const hMap = info.map;
+    const slCol = hMap['sl'] || 1;
+    const clockCol = hMap['clock number'] || 2;
+    const nameCol = hMap['name'] || 3;
+    const rankCol = hMap['rank'] || 4;
+    const sourcesCol = hMap['sources'] || 0;
+    const totalCols = Math.max(info.lastCol, clockCol, nameCol, rankCol, sourcesCol);
+
+    const lastRow = gmSheet.getLastRow();
+    const rowByClock = {};
+    const rowByStripped = {};
+    let maxSl = 0;
+
+    if (lastRow >= 3) {
+      const scanCols = Math.max(slCol, clockCol);
+      const existingVals = gmSheet.getRange(3, 1, lastRow - 2, scanCols).getDisplayValues();
+      for (let i = 0; i < existingVals.length; i++) {
+        const rowNum = 3 + i;
+        const slNum = parseInt(String(existingVals[i][slCol - 1] || '').trim(), 10);
+        if (!isNaN(slNum) && slNum > maxSl) maxSl = slNum;
+
+        const clk = normalizeClockInput_(existingVals[i][clockCol - 1]);
+        if (!clk) continue;
+        if (!rowByClock[clk]) rowByClock[clk] = rowNum;
+        if (/^\d+$/.test(clk)) {
+          const stripped = clk.replace(/^0+/, '') || '0';
+          if (!rowByStripped[stripped]) rowByStripped[stripped] = rowNum;
+        }
+      }
+    }
+
+    let updatedCount = 0;
+    let addedCount = 0;
+    let nextRow = Math.max(lastRow, 2) + 1;
+
+    for (let j = 0; j < cleanEntries.length; j++) {
+      const e = cleanEntries[j];
+      const stripped = /^\d+$/.test(e.clock) ? (e.clock.replace(/^0+/, '') || '0') : '';
+      const existingRow = rowByClock[e.clock] || (stripped ? rowByStripped[stripped] : 0);
+
+      if (existingRow) {
+        if (e.name) gmSheet.getRange(existingRow, nameCol).setValue(e.name);
+        if (e.rank) gmSheet.getRange(existingRow, rankCol).setValue(e.rank);
+        updatedCount++;
+      } else {
+        const rowVals = new Array(totalCols).fill('');
+        rowVals[slCol - 1] = ++maxSl;
+        rowVals[clockCol - 1] = e.clock;
+        rowVals[nameCol - 1] = e.name;
+        rowVals[rankCol - 1] = e.rank;
+        if (sourcesCol) rowVals[sourcesCol - 1] = 'Nominal Roll';
+
+        if (gmSheet.getMaxRows() < nextRow) {
+          gmSheet.insertRowAfter(gmSheet.getMaxRows());
+        }
+        gmSheet.getRange(nextRow, clockCol).setNumberFormat('@');
+        gmSheet.getRange(nextRow, 1, 1, totalCols).setValues([rowVals]);
+        rowByClock[e.clock] = nextRow;
+        if (stripped) rowByStripped[stripped] = nextRow;
+        nextRow++;
+        addedCount++;
+      }
+    }
+
+    return {
+      ok: true,
+      added: addedCount,
+      updated: updatedCount,
+      total: cleanEntries.length,
+      message: 'GuardsMaster updated: ' + addedCount + ' added, ' + updatedCount + ' updated.'
+    };
+  } finally {
+    try { lock.releaseLock(); } catch (_) {}
+  }
+}
+
 
 
