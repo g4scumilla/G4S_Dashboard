@@ -21585,3 +21585,78 @@ html.dark #ata-backup-header-icon.is-cleanup {
   background: rgba(248, 113, 113, 0.16);
   color: #fca5a5;
 }
+
+/* Full-width compact Daily Mail Quota meter inside Storage & Quota and Set Email */
+#tools-backup-view .ata-mail-quota-box {
+  grid-column: 1 / -1;
+}
+
+#ata-email-mail-quota-box {
+  margin-bottom: 10px;
+  gap: 6px;
+  padding: 8px 9px;
+  border-radius: 9px;
+  border: 1px solid var(--border-hairline, rgba(148, 163, 184, 0.24));
+  background: var(--bg-subtle, rgba(248, 250, 252, 0.8));
+}
+
+html.dark #ata-email-mail-quota-box {
+  border-color: rgba(148, 163, 184, 0.16);
+  background: rgba(15, 23, 42, 0.42);
+}
+
+#ata-email-mail-quota-box .ata-drive-quota-title {
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+#ata-email-mail-quota-box .ata-drive-bar-track {
+  height: 6px;
+}
+
+#ata-email-mail-quota-box .ata-drive-pct-badge {
+  padding: 1px 6px;
+  font-size: 0.62rem;
+}
+
+#ata-email-mail-quota-box .ata-drive-stats-row {
+  gap: 5px;
+}
+
+#ata-email-mail-quota-box .ata-drive-stat {
+  padding: 5px 6px;
+  border-radius: 7px;
+  text-align: center;
+}
+
+#ata-email-mail-quota-box .ata-drive-stat-lbl {
+  font-size: 0.59rem;
+}
+
+#ata-email-mail-quota-box .ata-drive-stat-val {
+  font-size: 0.8rem;
+}
+
+#ata-email-mail-quota-box .ata-drive-status {
+  font-size: 0.65rem;
+  line-height: 1.32;
+}
+
+#ata-email-mail-quota-box .ata-backup-icon-btn {
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  border-radius: 7px;
+  border-width: 1px;
+  box-shadow: none;
+}
+
+.ata-mail-icon {
+  color: #7c3aed;
+}
+
+html.dark .ata-mail-icon {
+  color: #c4b5fd;
+}

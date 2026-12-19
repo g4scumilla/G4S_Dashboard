@@ -1993,6 +1993,40 @@
                   </div>
                 </div>
 
+                <!-- Live Daily Mail Quota -->
+                <div id="ata-email-mail-quota-box" class="ata-drive-quota-box ata-email-mail-quota-box" data-mail-quota-box aria-label="Daily Mail Quota">
+                  <div class="ata-drive-quota-head">
+                    <div class="ata-drive-quota-title-wrap">
+                      <svg class="ata-drive-icon ata-mail-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+                      <span class="ata-drive-quota-title" data-i18n="backup.mail.title">Daily Mail Quota</span>
+                    </div>
+                    <div class="ata-drive-quota-actions">
+                      <span class="ata-drive-pct-badge" data-mail-pct>--% used</span>
+                      <button type="button" class="btn btn-secondary btn-compact ata-touch-btn ata-backup-icon-btn" data-mail-refresh-btn title="Check daily mail quota" aria-label="Check daily mail quota">
+                        <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+                      </button>
+                    </div>
+                  </div>
+                  <div class="ata-drive-bar-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" data-mail-progressbar>
+                    <div class="ata-drive-bar-fill" data-mail-bar-fill></div>
+                  </div>
+                  <div class="ata-drive-stats-row">
+                    <div class="ata-drive-stat">
+                      <span class="ata-drive-stat-lbl" data-i18n="backup.mail.used">Used</span>
+                      <strong class="ata-drive-stat-val" data-mail-used>--</strong>
+                    </div>
+                    <div class="ata-drive-stat is-free">
+                      <span class="ata-drive-stat-lbl" data-i18n="backup.mail.left">Left</span>
+                      <strong class="ata-drive-stat-val" data-mail-free>--</strong>
+                    </div>
+                    <div class="ata-drive-stat">
+                      <span class="ata-drive-stat-lbl" data-i18n="backup.mail.limit">Limit</span>
+                      <strong class="ata-drive-stat-val" data-mail-limit>--</strong>
+                    </div>
+                  </div>
+                  <p class="ata-drive-status" data-mail-status data-i18n="backup.mail.hint">Live from MailApp (free Gmail: 100/day, resets daily).</p>
+                </div>
+
                 <!-- To: Field -->
                 <div class="ata-email-group">
                   <div class="ata-email-group-head">
@@ -2680,6 +2714,43 @@
                     </div>
 
                     <p id="ata-drive-status" class="ata-drive-status" data-i18n="backup.drive.hint">Total account quota (Drive + Gmail + Photos).</p>
+                  </div>
+
+                  <!-- Daily Apps Script Mail Quota -->
+                  <div id="ata-mail-quota-box" class="ata-drive-quota-box ata-mail-quota-box" data-mail-quota-box aria-label="Daily Mail Quota">
+                    <div class="ata-drive-quota-head">
+                      <div class="ata-drive-quota-title-wrap">
+                        <svg class="ata-drive-icon ata-mail-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+                        <span class="ata-drive-quota-title" data-i18n="backup.mail.title">Daily Mail Quota</span>
+                      </div>
+                      <div class="ata-drive-quota-actions">
+                        <span id="ata-mail-pct" class="ata-drive-pct-badge" data-mail-pct>--% used</span>
+                        <button type="button" id="ata-mail-refresh-btn" class="btn btn-secondary btn-compact ata-touch-btn ata-backup-icon-btn" data-mail-refresh-btn title="Check daily mail quota" aria-label="Check daily mail quota">
+                          <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+                        </button>
+                      </div>
+                    </div>
+
+                    <div class="ata-drive-bar-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="ata-mail-progressbar" data-mail-progressbar>
+                      <div id="ata-mail-bar-fill" class="ata-drive-bar-fill" data-mail-bar-fill></div>
+                    </div>
+
+                    <div class="ata-drive-stats-row">
+                      <div class="ata-drive-stat">
+                        <span class="ata-drive-stat-lbl" data-i18n="backup.mail.used">Used</span>
+                        <strong id="ata-mail-used" class="ata-drive-stat-val" data-mail-used>--</strong>
+                      </div>
+                      <div class="ata-drive-stat is-free">
+                        <span class="ata-drive-stat-lbl" data-i18n="backup.mail.left">Left</span>
+                        <strong id="ata-mail-free" class="ata-drive-stat-val" data-mail-free>--</strong>
+                      </div>
+                      <div class="ata-drive-stat">
+                        <span class="ata-drive-stat-lbl" data-i18n="backup.mail.limit">Limit</span>
+                        <strong id="ata-mail-limit" class="ata-drive-stat-val" data-mail-limit>--</strong>
+                      </div>
+                    </div>
+
+                    <p id="ata-mail-status" class="ata-drive-status" data-mail-status data-i18n="backup.mail.hint">Live from MailApp (free Gmail: 100/day, resets daily).</p>
                   </div>
                 </div>
               </section>

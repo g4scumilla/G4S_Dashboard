@@ -36,7 +36,7 @@ const STORAGE_ATT_DATA_KEY = 'g4s_cumilla_patrol_user_v2';
 const STORAGE_ATT_URL_KEY = 'g4s_att_apps_script_url';
 
 // Optional: paste your deployed AttendanceCode.gs Web App /exec URL here
-const ATTENDANCE_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwzrdpA4jKURQ3Ug3ikug3mdhLv1y4J6ZWgMdF4nOb5W6OnjCyKXKgJOI-GC_wqZGmDYA/exec';
+const ATTENDANCE_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwBMnDoMwWe6hfbB-pCsxMgfk-TZDI1yXfxovpT9VSoF4gteW5HxNx0j_T30m7pxtisKA/exec';
 
 const STORAGE_ATA_USERS_KEY = 'g4s_ata_admin_users_v1';
 const STORAGE_ATA_ACTIVE_USER_KEY = 'g4s_ata_active_user_v1';
@@ -1238,6 +1238,106 @@ function closeAuthModal({ restoreFocus = false } = {}) {
   }
 }
 
+function getMailQuotaBoxes() {
+  return Array.from(document.querySelectorAll('[data-mail-quota-box]'));
+}
+
+function applyMailQuotaSummary(health) {
+  if (!health || typeof health !== 'object') return false;
+  const rawRem = health.remainingMailQuota;
+  const remaining = Number(rawRem);
+  if (rawRem === null || rawRem === undefined || !Number.isFinite(remaining) || remaining < 0) {
+    return false;
+  }
+  const dailyLimit = remaining > 100 ? 1500 : 100;
+  const usedCount = Math.max(0, dailyLimit - remaining);
+  const usedPct = Math.max(0, Math.min(100, (usedCount / dailyLimit) * 100));
+  const usedLbl = String(t('backup.drive.used') || 'used').toLowerCase();
+  const timeLabel = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const planLabel = dailyLimit === 1500 ? 'Workspace: 1,500/day' : 'Free Gmail: 100/day';
+  const statusText = `Live from MailApp (${usedCount} sent, ${remaining} left · ${planLabel}) • ${timeLabel}`;
+
+  getMailQuotaBoxes().forEach((box) => {
+    const usedEl = box.querySelector('[data-mail-used]');
+    const freeEl = box.querySelector('[data-mail-free]');
+    const limitEl = box.querySelector('[data-mail-limit]');
+    const pctEl = box.querySelector('[data-mail-pct]');
+    const fillEl = box.querySelector('[data-mail-bar-fill]');
+    const barEl = box.querySelector('[data-mail-progressbar]');
+    const statusEl = box.querySelector('[data-mail-status]');
+
+    if (usedEl) usedEl.textContent = String(usedCount);
+    if (freeEl) freeEl.textContent = String(remaining);
+    if (limitEl) limitEl.textContent = String(dailyLimit);
+    if (pctEl) {
+      pctEl.textContent = `${usedPct.toFixed(0)}% ${usedLbl}`;
+      pctEl.classList.toggle('is-warn', usedPct >= 75 && usedPct < 90);
+      pctEl.classList.toggle('is-danger', usedPct >= 90);
+    }
+    if (fillEl) {
+      fillEl.style.setProperty('--drive-pct', `${usedPct}%`);
+      fillEl.classList.toggle('is-warn', usedPct >= 75 && usedPct < 90);
+      fillEl.classList.toggle('is-danger', usedPct >= 90);
+    }
+    if (barEl) {
+      barEl.setAttribute('aria-valuenow', String(Math.round(usedPct)));
+    }
+    if (statusEl) {
+      statusEl.textContent = statusText;
+      statusEl.dataset.loadedOnce = '1';
+    }
+  });
+  return true;
+}
+
+async function refreshMailQuota() {
+  if (!isAttendanceAdminLoggedIn()) return;
+  const boxes = getMailQuotaBoxes();
+  if (!boxes.length) return;
+  const scriptUrl = getAttScriptUrl();
+  if (!scriptUrl) {
+    boxes.forEach((box) => {
+      const statusEl = box.querySelector('[data-mail-status]');
+      if (statusEl) statusEl.textContent = 'Apps Script URL is not configured.';
+    });
+    return;
+  }
+  const btns = Array.from(document.querySelectorAll('[data-mail-refresh-btn]'));
+  btns.forEach((btn) => {
+    btn.disabled = true;
+    btn.classList.add('is-spinning');
+  });
+  boxes.forEach((box) => {
+    const statusEl = box.querySelector('[data-mail-status]');
+    if (statusEl && !statusEl.dataset.loadedOnce) {
+      statusEl.textContent = 'Checking live daily mail quota...';
+    }
+  });
+  try {
+    const sep = scriptUrl.includes('?') ? '&' : '?';
+    const res = await fetch(`${scriptUrl}${sep}action=health`, { method: 'GET', cache: 'no-store' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    if (!applyMailQuotaSummary(data)) {
+      boxes.forEach((box) => {
+        const statusEl = box.querySelector('[data-mail-status]');
+        if (statusEl) statusEl.textContent = 'Mail quota unavailable from Apps Script.';
+      });
+    }
+  } catch (err) {
+    const msg = `Mail quota check failed (${err?.message || 'network error'}).`;
+    boxes.forEach((box) => {
+      const statusEl = box.querySelector('[data-mail-status]');
+      if (statusEl) statusEl.textContent = msg;
+    });
+  } finally {
+    btns.forEach((btn) => {
+      btn.disabled = false;
+      btn.classList.remove('is-spinning');
+    });
+  }
+}
+
 function switchSettingsTab(tabName) {
   const validTab =
     tabName === 'reports' ||
@@ -1295,6 +1395,7 @@ function switchSettingsTab(tabName) {
   hideAtaBanner();
   if (validTab === 'email') {
     renderSetEmailSection();
+    refreshMailQuota();
   }
 }
 
@@ -5493,6 +5594,15 @@ export function initAttendanceAdminModule(portalRef) {
   ataEls.driveFree = $('ata-drive-free');
   ataEls.driveLimit = $('ata-drive-limit');
   ataEls.driveStatus = $('ata-drive-status');
+  ataEls.mailQuotaBox = $('ata-mail-quota-box');
+  ataEls.mailRefreshBtn = $('ata-mail-refresh-btn');
+  ataEls.mailProgressbar = $('ata-mail-progressbar');
+  ataEls.mailBarFill = $('ata-mail-bar-fill');
+  ataEls.mailPct = $('ata-mail-pct');
+  ataEls.mailUsed = $('ata-mail-used');
+  ataEls.mailFree = $('ata-mail-free');
+  ataEls.mailLimit = $('ata-mail-limit');
+  ataEls.mailStatus = $('ata-mail-status');
 
   // Admin User Management elements
   ataEls.umRoleTabs = $('ata-um-role-tabs');
@@ -5906,6 +6016,7 @@ export function initAttendanceAdminModule(portalRef) {
     if (panel === 'quota') {
       refreshFirestoreQuotaUi(false);
       refreshDriveStorageQuota();
+      refreshMailQuota();
     } else if (panel === 'export') {
       refreshBackupCloudCounts();
       refreshFirestoreQuotaUi(false);
@@ -6259,6 +6370,12 @@ export function initAttendanceAdminModule(portalRef) {
       refreshDriveStorageQuota();
     });
   }
+
+  document.querySelectorAll('[data-mail-refresh-btn]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      refreshMailQuota();
+    });
+  });
 
   syncCleanupCutoffUi();
 
