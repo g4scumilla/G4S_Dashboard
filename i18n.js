@@ -967,6 +967,7 @@ const EN = {
   'srun.copied': 'Result copied.',
   'srun.copyFailed': 'Could not copy result.',
   'srun.keyCleared': 'Saved key cleared from this device.',
+  'srun.extraSheetLabel': 'Extra Guards Sheet URL / ID (optional, private)',
 
   'backup.quota.title': 'Storage & Quota',
   'backup.quota.sub': 'Free-tier usage across Firestore & Google Drive.',
@@ -2147,6 +2148,7 @@ const BN = {
   'srun.copied': 'রেজাল্ট কপি হয়েছে।',
   'srun.copyFailed': 'কপি করা যায়নি।',
   'srun.keyCleared': 'সেভ করা কী মুছে ফেলা হয়েছে।',
+  'srun.extraSheetLabel': 'অতিরিক্ত গার্ড শিট লিংক / ID (ঐচ্ছিক, প্রাইভেট)',
 
   'backup.quota.title': 'স্টোরেজ ও কোটা',
   'backup.quota.sub': 'Firestore ও Google Drive ফ্রি ব্যবহার।',

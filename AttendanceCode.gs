@@ -2344,10 +2344,10 @@ const ADMIN_TASK_REGISTRY_ = [
   {
     id: 'build_guards_master',
     title: 'Build Guards Master Tab',
-    description: 'Creates/refreshes "GuardsMaster" combining guard info from Data, PFactivated, List, Logs & Attendance (never touches existing tabs).',
+    description: 'Creates/refreshes "GuardsMaster" combining Data, PFactivated, List, Logs, Attendance + optional Extra Guards Sheet (EN & BN).',
     risk: 'write',
-    run: function () {
-      return buildGuardsMasterTab_();
+    run: function (payload) {
+      return buildGuardsMasterTab_(payload);
     }
   },
   {
@@ -2440,7 +2440,7 @@ function handleRunAdminTask_(payload) {
   }
 
   const startedAt = new Date();
-  const result = matched.run();
+  const result = matched.run(payload || {});
   return {
     ok: true,
     taskId: matched.id,
@@ -2479,13 +2479,82 @@ function listWorkbookTabsSummary_() {
   };
 }
 
+function extractSpreadsheetId_(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  const m = s.match(/\/spreadsheets\/d\/([a-zA-Z0-9_-]{20,})/);
+  if (m && m[1]) return m[1];
+  if (/^[a-zA-Z0-9_-]{20,}$/.test(s)) return s;
+  return '';
+}
+
+function normalizeHeaderKey_(raw) {
+  return String(raw || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[\u2018\u2019'`]/g, '')
+    .replace(/\s+/g, ' ');
+}
+
+const EXTRA_GUARD_FIELDS_ = [
+  // Personal & Contact (group: personal)
+  { header: "Father's Name", aliases: ["father's name", 'fathers name', 'father name'], group: 'personal', width: 165, align: 'left' },
+  { header: "Mother's Name", aliases: ["mother's name", 'mothers name', 'mother name'], group: 'personal', width: 165, align: 'left' },
+  { header: 'Date of Birth', aliases: ['date of birth', 'dob', 'birth date'], group: 'personal', width: 105, align: 'center' },
+  { header: 'Age', aliases: ['age'], group: 'personal', width: 58, align: 'center' },
+  { header: 'Mobile No', aliases: ['mobile no', 'mobile', 'phone', 'phone no', 'contact'], group: 'personal', width: 118, align: 'center', isText: true },
+  { header: 'E-Mail', aliases: ['e-mail', 'email', 'mail'], group: 'personal', width: 175, align: 'left' },
+  { header: 'Blood Group', aliases: ['blood group', 'blood'], group: 'personal', width: 88, align: 'center' },
+  { header: 'Marital Status', aliases: ['marital status'], group: 'personal', width: 96, align: 'center' },
+  { header: 'Education', aliases: ['education', 'qualification'], group: 'personal', width: 110, align: 'center' },
+  { header: 'Height (Feet)', aliases: ['height (feet)', 'height feet', 'feet'], group: 'personal', width: 82, align: 'center' },
+  { header: 'Height (Inch)', aliases: ['height (inch)', 'height inch', 'inch'], group: 'personal', width: 82, align: 'center' },
+  { header: 'NID Number', aliases: ['nid number', 'nid', 'nid no'], group: 'personal', width: 140, align: 'center', isText: true },
+  { header: 'BC Number', aliases: ['bc number', 'bc no', 'birth certificate', 'bc'], group: 'personal', width: 140, align: 'center', isText: true },
+  { header: 'District', aliases: ['district'], group: 'personal', width: 110, align: 'center' },
+  { header: 'Home Address', aliases: ['home address', 'address', 'permanent address'], group: 'personal', width: 220, align: 'left' },
+  // Training, Posting & Referee (group: ops)
+  { header: 'Batch No', aliases: ['batch no', 'batch'], group: 'ops', width: 88, align: 'center' },
+  { header: 'Trg Id', aliases: ['trg id', 'training id', 'trg no'], group: 'ops', width: 96, align: 'center', isText: true },
+  { header: 'Posting Zone', aliases: ['posting zone', 'zone', 'posting'], group: 'ops', width: 120, align: 'center' },
+  { header: 'Referee Zone', aliases: ['referee zone'], group: 'ops', width: 120, align: 'center' },
+  { header: 'Referee Clock', aliases: ['referee clock'], group: 'ops', width: 100, align: 'center', isText: true },
+  { header: 'Referee Name', aliases: ['referee name'], group: 'ops', width: 155, align: 'left' },
+  { header: 'Referee Rank', aliases: ['referee rank'], group: 'ops', width: 115, align: 'center' },
+  { header: 'Ex-G4S / Old Clock', aliases: ['ex-g4s / old clock', 'old clock', 'ex-g4s', 'ex g4s / old clock'], group: 'ops', width: 125, align: 'center', isText: true },
+  { header: 'Remarks', aliases: ['remarks', 'remark', 'note', 'notes'], group: 'ops', width: 180, align: 'left' },
+  // Bangla Information (group: bn)
+  { header: 'নাম', aliases: ['নাম'], group: 'bn', width: 165, align: 'left' },
+  { header: 'পিতার নাম', aliases: ['পিতার নাম'], group: 'bn', width: 165, align: 'left' },
+  { header: 'মাতার নাম', aliases: ['মাতার নাম'], group: 'bn', width: 165, align: 'left' },
+  { header: 'স্থায়ী জেলা', aliases: ['স্থায়ী জেলা', 'স্থায়ী জেলা'], group: 'bn', width: 115, align: 'center' },
+  { header: 'স্থায়ী ঠিকানা', aliases: ['স্থায়ী ঠিকানা', 'স্থায়ী ঠিকানা'], group: 'bn', width: 220, align: 'left' }
+];
+
+function pickBetterMergedText_(existing, incoming) {
+  const a = cleanFieldValue_(existing);
+  const b = cleanFieldValue_(incoming);
+  if (!a) return b;
+  if (!b) return a;
+  const aNorm = a.replace(/[^a-z0-9]/gi, '').toLowerCase();
+  const bNorm = b.replace(/[^a-z0-9]/gi, '').toLowerCase();
+  if (aNorm === bNorm) {
+    return b.length > a.length ? b : a;
+  }
+  if (aNorm && bNorm.indexOf(aNorm) !== -1 && b.length > a.length) {
+    return b;
+  }
+  return a;
+}
+
 /**
  * Creates or refreshes a clean, styled "GuardsMaster" tab combining every guard's
- * non-sensitive information from Data, PFactivated, List, _SubmissionLogs & Attendance.
+ * info from Data, PFactivated, List, _SubmissionLogs, Attendance, plus an optional
+ * external Google Sheet (ID passed via payload or GUARDS_INFO_SHEET_ID Script Property).
  * - NEVER modifies or deletes any existing tab.
  * - NEVER reads sensitive email/password columns in Data rows 296+.
  */
-function buildGuardsMasterTab_() {
+function buildGuardsMasterTab_(payload) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   if (!ss) {
     throw new Error('No bound Google Spreadsheet found.');
@@ -2515,6 +2584,7 @@ function buildGuardsMasterTab_() {
         latestDutyPost: '',
         attendanceCount: 0,
         lastCheckInDate: '',
+        extra: {},
         sources: {}
       };
       order.push(clock);
@@ -2683,13 +2753,176 @@ function buildGuardsMasterTab_() {
     }
   }
 
+  // 6) Optional External Guards Info Sheet (passed securely via payload or Script Property)
+  let rawExtraRef = String((payload && (payload.extraSheetUrl || payload.extraSheetId)) || '').trim();
+  if (!rawExtraRef) {
+    try {
+      rawExtraRef = String(PropertiesService.getScriptProperties().getProperty('GUARDS_INFO_SHEET_ID') || '').trim();
+    } catch (_) {}
+  }
+  const extraSheetId = extractSpreadsheetId_(rawExtraRef);
+  const extraStats = {
+    configured: Boolean(extraSheetId),
+    sourceName: '',
+    tabsScanned: [],
+    scannedRows: 0,
+    matchedGuards: 0,
+    unmatchedRows: 0,
+    detectedColumns: 0,
+    fieldsPopulated: 0,
+    error: ''
+  };
+
+  if (extraSheetId) {
+    try {
+      const extSs = SpreadsheetApp.openById(extraSheetId);
+      extraStats.sourceName = extSs.getName();
+      const extSheets = extSs.getSheets();
+      const clockAliases = ['clock no', 'clock', 'clock number', 'clockno', 'employee clock'];
+
+      // Build unpadded numeric lookup index so "01234" also matches "1234" if formatting differs
+      const unpaddedClockIndex = {};
+      for (let i = 0; i < order.length; i++) {
+        const k = order[i];
+        if (/^\d+$/.test(k)) {
+          const stripped = k.replace(/^0+/, '') || '0';
+          if (!unpaddedClockIndex[stripped]) unpaddedClockIndex[stripped] = k;
+        }
+      }
+
+      const detectedColSet = {};
+      const matchedSet = {};
+
+      for (let s = 0; s < extSheets.length; s++) {
+        const sh = extSheets[s];
+        const lr = sh.getLastRow();
+        const lc = sh.getLastColumn();
+        if (lr < 2 || lc < 2) continue;
+
+        const scanRows = Math.min(lr, 8);
+        const scanCols = Math.min(lc, 60);
+        const topVals = sh.getRange(1, 1, scanRows, scanCols).getDisplayValues();
+        let headerRowIdx = -1;
+        let headerRowDisp = [];
+        let extClockCol = -1;
+
+        for (let r = 0; r < topVals.length; r++) {
+          for (let c = 0; c < topVals[r].length; c++) {
+            const key = normalizeHeaderKey_(topVals[r][c]);
+            if (clockAliases.indexOf(key) !== -1) {
+              headerRowIdx = r;
+              headerRowDisp = topVals[r];
+              extClockCol = c;
+              break;
+            }
+          }
+          if (headerRowIdx !== -1) break;
+        }
+
+        if (headerRowIdx === -1) continue;
+        const tabLabel = sh.getName();
+        extraStats.tabsScanned.push(tabLabel);
+
+        const headerIndexMap = {};
+        for (let c = 0; c < headerRowDisp.length; c++) {
+          const hk = normalizeHeaderKey_(headerRowDisp[c]);
+          if (hk && headerIndexMap[hk] === undefined) {
+            headerIndexMap[hk] = c;
+          }
+        }
+
+        const fieldColMap = [];
+        for (let f = 0; f < EXTRA_GUARD_FIELDS_.length; f++) {
+          const def = EXTRA_GUARD_FIELDS_[f];
+          let foundIdx = -1;
+          for (let a = 0; a < def.aliases.length; a++) {
+            const ak = normalizeHeaderKey_(def.aliases[a]);
+            if (headerIndexMap[ak] !== undefined) {
+              foundIdx = headerIndexMap[ak];
+              break;
+            }
+          }
+          fieldColMap.push(foundIdx);
+          if (foundIdx >= 0) detectedColSet[f] = true;
+        }
+
+        const extNameCol = headerIndexMap['name'] !== undefined ? headerIndexMap['name'] : -1;
+        const extRankCol = headerIndexMap['rank'] !== undefined
+          ? headerIndexMap['rank']
+          : (headerIndexMap['designation'] !== undefined ? headerIndexMap['designation'] : -1);
+
+        const dataStartRow = headerRowIdx + 2; // 1-based
+        if (lr < dataStartRow) continue;
+
+        const readCols = Math.min(lc, 60);
+        const extRows = sh.getRange(dataStartRow, 1, lr - dataStartRow + 1, readCols).getDisplayValues();
+        for (let i = 0; i < extRows.length; i++) {
+          const row = extRows[i];
+          const clk = normalizeClockInput_(row[extClockCol]);
+          if (!clk) continue;
+          extraStats.scannedRows++;
+
+          let g = map[clk];
+          if (!g && /^\d+$/.test(clk)) {
+            const stripped = clk.replace(/^0+/, '') || '0';
+            if (unpaddedClockIndex[stripped]) {
+              g = map[unpaddedClockIndex[stripped]];
+            }
+          }
+          if (!g) {
+            extraStats.unmatchedRows++;
+            continue;
+          }
+
+          if (!matchedSet[g.clock]) {
+            matchedSet[g.clock] = true;
+            extraStats.matchedGuards++;
+          }
+
+          // Smart-merge overlapping columns (English Name & Rank) into the single main columns
+          if (extNameCol >= 0) {
+            const mergedNm = pickBetterMergedText_(g.name, row[extNameCol]);
+            if (mergedNm) g.name = mergedNm;
+          }
+          if (extRankCol >= 0) {
+            const mergedRk = pickBetterMergedText_(g.rank, row[extRankCol]);
+            if (mergedRk) g.rank = mergedRk;
+          }
+
+          for (let f = 0; f < EXTRA_GUARD_FIELDS_.length; f++) {
+            const colIdx = fieldColMap[f];
+            if (colIdx < 0) continue;
+            const val = String(row[colIdx] || '').trim();
+            if (val && !g.extra[f]) {
+              g.extra[f] = val;
+              extraStats.fieldsPopulated++;
+            }
+          }
+          g.sources[tabLabel || 'ExtraSheet'] = true;
+        }
+      }
+
+      extraStats.detectedColumns = Object.keys(detectedColSet).length;
+      if (extraStats.tabsScanned.length === 0) {
+        extraStats.error = 'No tab with a "Clock No" header column was found in the extra sheet.';
+      }
+    } catch (extErr) {
+      extraStats.error = String((extErr && extErr.message) || extErr);
+    }
+  }
+
   // Build rows & summary counters
-  const headers = [
+  const baseHeaders = [
     'SL', 'Clock Number', 'Employee Name', 'Designation / Rank',
     'Joining Date', 'Service Length', 'PF Status', 'PF Activated',
     'List Submitted', 'List SL', 'Submission ID', 'Submitted At',
     'Latest Duty Post', 'Attendance Logs', 'Sources'
   ];
+  const includeExtraCols = extraStats.configured && !extraStats.error;
+  const extraHeaders = includeExtraCols
+    ? EXTRA_GUARD_FIELDS_.map(function (f) { return f.header; })
+    : [];
+  const headers = baseHeaders.concat(extraHeaders);
 
   const stats = {
     totalGuards: order.length,
@@ -2697,7 +2930,8 @@ function buildGuardsMasterTab_() {
     listSubmittedCount: 0,
     eligibleNotSubmittedCount: 0,
     belowOneYearCount: 0,
-    missingJoiningCount: 0
+    missingJoiningCount: 0,
+    extraSheet: extraStats
   };
 
   const outRows = [];
@@ -2730,7 +2964,7 @@ function buildGuardsMasterTab_() {
       stats.belowOneYearCount++;
     }
 
-    outRows.push([
+    const row = [
       i + 1,
       g.clock,
       g.name,
@@ -2746,7 +2980,13 @@ function buildGuardsMasterTab_() {
       g.latestDutyPost,
       g.attendanceCount || '',
       Object.keys(g.sources).join(', ')
-    ]);
+    ];
+    if (includeExtraCols) {
+      for (let f = 0; f < EXTRA_GUARD_FIELDS_.length; f++) {
+        row.push(g.extra[f] || '');
+      }
+    }
+    outRows.push(row);
     statusBgColors.push([statusBg]);
   }
 
@@ -2770,22 +3010,39 @@ function buildGuardsMasterTab_() {
     .setVerticalAlignment('center');
   targetSheet.setRowHeight(1, 30);
 
-  // Row 2: Column Headers
+  // Row 2: Grouped Color-Coded Column Headers
+  const headerBgs = baseHeaders.map(function () { return '#065f46'; });
+  if (includeExtraCols) {
+    EXTRA_GUARD_FIELDS_.forEach(function (f) {
+      if (f.group === 'personal') headerBgs.push('#1e3a8a');
+      else if (f.group === 'ops') headerBgs.push('#4c1d95');
+      else if (f.group === 'bn') headerBgs.push('#7c2d12');
+      else headerBgs.push('#065f46');
+    });
+  }
   targetSheet.getRange(2, 1, 1, colCount)
     .setValues([headers])
-    .setBackground('#065f46')
+    .setBackgrounds([headerBgs])
     .setFontColor('#ffffff')
     .setFontWeight('bold')
-    .setFontSize(10)
+    .setFontSize(9.5)
     .setHorizontalAlignment('center')
     .setVerticalAlignment('center')
     .setWrap(true);
-  targetSheet.setRowHeight(2, 26);
+  targetSheet.setRowHeight(2, 28);
 
   // Rows 3+: Data
   if (outRows.length > 0) {
-    // Force Clock Number column (Col B) as plain text so leading zeros stay safe
+    // Force Clock Number & ID/Phone/NID/BC columns as plain text so leading zeros & long digits stay safe
     targetSheet.getRange(3, 2, outRows.length, 1).setNumberFormat('@');
+    if (includeExtraCols) {
+      for (let f = 0; f < EXTRA_GUARD_FIELDS_.length; f++) {
+        if (EXTRA_GUARD_FIELDS_[f].isText) {
+          targetSheet.getRange(3, baseHeaders.length + f + 1, outRows.length, 1).setNumberFormat('@');
+        }
+      }
+    }
+
     const dataRange = targetSheet.getRange(3, 1, outRows.length, colCount);
     dataRange.setValues(outRows)
       .setFontSize(9.5)
@@ -2810,14 +3067,24 @@ function buildGuardsMasterTab_() {
     targetSheet.getRange(3, 5, outRows.length, 2).setHorizontalAlignment('center');
     targetSheet.getRange(3, 8, outRows.length, 3).setHorizontalAlignment('center');
     targetSheet.getRange(3, 14, outRows.length, 1).setHorizontalAlignment('center');
+    if (includeExtraCols) {
+      for (let f = 0; f < EXTRA_GUARD_FIELDS_.length; f++) {
+        const align = EXTRA_GUARD_FIELDS_[f].align || 'left';
+        targetSheet.getRange(3, baseHeaders.length + f + 1, outRows.length, 1).setHorizontalAlignment(align);
+      }
+    }
   }
 
   targetSheet.setFrozenRows(2);
+  targetSheet.setFrozenColumns(3);
   try {
     targetSheet.getRange(2, 1, Math.max(outRows.length + 1, 1), colCount).createFilter();
   } catch (_) {}
 
   const widths = [52, 95, 195, 155, 105, 130, 145, 92, 96, 66, 135, 150, 140, 96, 195];
+  if (includeExtraCols) {
+    EXTRA_GUARD_FIELDS_.forEach(function (f) { widths.push(f.width || 130); });
+  }
   for (let c = 0; c < widths.length; c++) {
     targetSheet.setColumnWidth(c + 1, widths[c]);
   }
@@ -2828,6 +3095,7 @@ function buildGuardsMasterTab_() {
     ok: true,
     tabName: TAB_NAME,
     sheetId: targetSheet.getSheetId(),
+    totalColumns: colCount,
     summary: stats,
     updatedAt: Utilities.formatDate(new Date(), ATT_CONFIG.TIMEZONE, 'dd-MMM-yyyy, hh:mm:ss a')
   };

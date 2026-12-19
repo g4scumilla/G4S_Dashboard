@@ -8,6 +8,7 @@
 const SCRIPT_RUNNER_URL =
   'https://script.google.com/macros/s/AKfycbwBMnDoMwWe6hfbB-pCsxMgfk-TZDI1yXfxovpT9VSoF4gteW5HxNx0j_T30m7pxtisKA/exec';
 const SCRIPT_RUNNER_KEY_STORAGE = 'g4s_script_runner_key_v1';
+const SCRIPT_RUNNER_EXTRA_SHEET_STORAGE = 'g4s_script_runner_extra_sheet_v1';
 
 const state = {
   tasks: [],
@@ -285,6 +286,12 @@ async function runTask(task) {
   showBanner('info', `${tr('srun.running', 'Running...')} ${task.title}`);
 
   try {
+    const extraSheetUrl = String(state.els.extraSheetInput?.value || '').trim();
+    try {
+      if (extraSheetUrl) localStorage.setItem(SCRIPT_RUNNER_EXTRA_SHEET_STORAGE, extraSheetUrl);
+      else localStorage.removeItem(SCRIPT_RUNNER_EXTRA_SHEET_STORAGE);
+    } catch (_) {}
+
     // Use text/plain to avoid CORS preflight OPTIONS on Google Apps Script Web Apps
     const resp = await fetch(SCRIPT_RUNNER_URL, {
       method: 'POST',
@@ -292,7 +299,8 @@ async function runTask(task) {
       body: JSON.stringify({
         action: 'runadmintask',
         taskId: task.id,
-        runnerKey
+        runnerKey,
+        extraSheetUrl: task.id === 'build_guards_master' ? extraSheetUrl : ''
       })
     });
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
@@ -364,6 +372,7 @@ export function initScriptRunnerModule(deps) {
     keyToggle: $('srun-key-toggle'),
     rememberKey: $('srun-remember-key'),
     clearKeyBtn: $('srun-clear-key-btn'),
+    extraSheetInput: $('srun-extra-sheet-input'),
     keyStatus: $('srun-key-status'),
     refreshBtn: $('srun-refresh-btn'),
     taskList: $('srun-task-list'),
@@ -379,6 +388,12 @@ export function initScriptRunnerModule(deps) {
     state.els.keyInput.value = saved;
     if (state.els.rememberKey) state.els.rememberKey.checked = true;
   }
+  try {
+    const savedSheet = localStorage.getItem(SCRIPT_RUNNER_EXTRA_SHEET_STORAGE) || '';
+    if (savedSheet && state.els.extraSheetInput) {
+      state.els.extraSheetInput.value = savedSheet;
+    }
+  } catch (_) {}
 
   if (state.els.keyToggle && state.els.keyInput) {
     state.els.keyToggle.addEventListener('click', () => {
