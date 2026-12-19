@@ -91,6 +91,9 @@ function doGet(e) {
       const incEmpty = String(params.includeEmpty || '').toLowerCase() === 'true' || params.includeEmpty === '1';
       return attJsonResponse_(handleExportPfList_({ includeEmpty: incEmpty }));
     }
+    if (action === 'pfdirectory') {
+      return attJsonResponse_(handleGetPfDirectory_());
+    }
     if (action === 'listadmintasks') {
       return attJsonResponse_(handleListAdminTasks_());
     }
@@ -153,6 +156,9 @@ function doPost(e) {
     if (action === 'pfexportlist') {
       const incEmpty = Boolean(payload.includeEmpty);
       return attJsonResponse_(handleExportPfList_({ includeEmpty: incEmpty }));
+    }
+    if (action === 'pfdirectory') {
+      return attJsonResponse_(handleGetPfDirectory_());
     }
     if (action === 'listadmintasks') {
       return attJsonResponse_(handleListAdminTasks_());
@@ -1913,12 +1919,20 @@ const CONFIG = {
   TIMEZONE: 'Asia/Dhaka'
 };
 
+function getGuardsMasterSheet_(ss) {
+  if (!ss) return null;
+  const sh = ss.getSheetByName('GuardsMaster');
+  if (!sh || sh.getLastRow() < 3 || sh.getLastColumn() < 8) return null;
+  return sh;
+}
+
 function hasMergedPfTabs_(ss) {
   if (!ss) return false;
+  if (!ss.getSheetByName(CONFIG.DEST_SHEET_NAME)) return false;
+  if (getGuardsMasterSheet_(ss)) return true;
   return Boolean(
     ss.getSheetByName(CONFIG.SOURCE_SHEET_NAME) &&
-    ss.getSheetByName(CONFIG.PF_ACTIVATED_SHEET_NAME) &&
-    ss.getSheetByName(CONFIG.DEST_SHEET_NAME)
+    ss.getSheetByName(CONFIG.PF_ACTIVATED_SHEET_NAME)
   );
 }
 
@@ -1928,6 +1942,83 @@ function getPfSpreadsheet_() {
     return activeSs;
   }
   return SpreadsheetApp.openById(CONFIG.SPREADSHEET_ID);
+}
+
+function handleGetPfDirectory_() {
+  const ss = getPfSpreadsheet_();
+  const endOfMonth = getEndOfCurrentMonth_();
+  const serviceEndDate = formatDisplayDate_(endOfMonth);
+  const entries = [];
+
+  const gmSheet = getGuardsMasterSheet_(ss);
+  if (gmSheet) {
+    const rowCount = gmSheet.getLastRow() - 2;
+    const gmRange = gmSheet.getRange(3, 2, rowCount, 7); // B:H
+    const disp = gmRange.getDisplayValues();
+    const raw = gmRange.getValues();
+    for (let i = 0; i < disp.length; i++) {
+      const clock = normalizeClockInput_(disp[i][0]);
+      if (!clock) continue;
+      const name = cleanFieldValue_(disp[i][1]);
+      const rank = cleanFieldValue_(disp[i][2]);
+      const jDateObj = parseSheetDate_(raw[i][3], disp[i][3]);
+      const joiningDate = jDateObj ? formatDisplayDate_(jDateObj) : String(disp[i][3] || '').trim();
+      const pfActivated = String(disp[i][6] || '').trim().toLowerCase() === 'yes';
+      entries.push({
+        clock: clock,
+        name: name,
+        rank: rank,
+        joiningDate: joiningDate,
+        pfActivated: pfActivated
+      });
+    }
+    return {
+      ok: true,
+      source: 'GuardsMaster',
+      serviceEndDate: serviceEndDate,
+      entries: entries
+    };
+  }
+
+  // Fallback to Data + PFactivated if GuardsMaster has not been built yet
+  const pfSet = {};
+  const pfSheet = ss.getSheetByName(CONFIG.PF_ACTIVATED_SHEET_NAME);
+  if (pfSheet && pfSheet.getLastRow() >= 4) {
+    const pfVals = pfSheet.getRange(4, 2, pfSheet.getLastRow() - 3, 1).getDisplayValues();
+    for (let i = 0; i < pfVals.length; i++) {
+      const pc = normalizeClockInput_(pfVals[i][0]);
+      if (pc) pfSet[pc] = true;
+    }
+  }
+  const dataSheet = ss.getSheetByName(CONFIG.SOURCE_SHEET_NAME);
+  if (dataSheet && dataSheet.getLastRow() >= 2) {
+    const lastRow = Math.min(dataSheet.getLastRow(), 280);
+    const pRange = dataSheet.getRange(2, 2, lastRow - 1, 4);
+    const pDisp = pRange.getDisplayValues();
+    const pRaw = pRange.getValues();
+    for (let i = 0; i < pDisp.length; i++) {
+      const clock = normalizeClockInput_(pDisp[i][0]);
+      const rank = cleanFieldValue_(pDisp[i][2]);
+      if (!clock) {
+        if (rank === 'Grand Total') break;
+        continue;
+      }
+      const jDateObj = parseSheetDate_(pRaw[i][3], pDisp[i][3]);
+      entries.push({
+        clock: clock,
+        name: cleanFieldValue_(pDisp[i][1]),
+        rank: rank,
+        joiningDate: jDateObj ? formatDisplayDate_(jDateObj) : '',
+        pfActivated: Boolean(pfSet[clock])
+      });
+    }
+  }
+  return {
+    ok: true,
+    source: 'Data',
+    serviceEndDate: serviceEndDate,
+    entries: entries
+  };
 }
 
 function handleExportPfList_(options) {
@@ -2171,15 +2262,71 @@ function listWorkbookTabsSummary_() {
     return {
       name: sh.getName(),
       sheetId: sh.getSheetId(),
+      hidden: sh.isSheetHidden(),
       rows: lastRow,
       cols: lastCol,
       row1Preview: sampleHeaders
     };
   });
+
+  let listFormulaCheck = null;
+  const listSh = ss.getSheetByName(CONFIG.DEST_SHEET_NAME);
+  if (listSh && listSh.getLastRow() >= 1 && listSh.getLastColumn() >= 1) {
+    const lr = listSh.getLastRow();
+    const lc = listSh.getLastColumn();
+    const formulas = listSh.getRange(1, 1, lr, lc).getFormulas();
+    let totalFormulas = 0;
+    let refsData = 0;
+    let refsPfActivated = 0;
+    let refsGuardsMaster = 0;
+    const sampleRow4 = {};
+    const sampleDataFormulas = [];
+    const samplePfFormulas = [];
+    const headersRow3 = lr >= 3
+      ? listSh.getRange(3, 1, 1, lc).getDisplayValues()[0].map(function (v) { return String(v || '').trim(); })
+      : [];
+
+    for (let r = 0; r < lr; r++) {
+      for (let c = 0; c < lc; c++) {
+        const f = String(formulas[r][c] || '').trim();
+        if (!f) continue;
+        totalFormulas++;
+        const colLetter = String.fromCharCode(65 + c);
+        const cellAddr = colLetter + (r + 1);
+        if (r === 3) sampleRow4[cellAddr] = f;
+        if (/(^|[^A-Za-z0-9_])'?Data'?!/.test(f)) {
+          refsData++;
+          if (sampleDataFormulas.length < 7) sampleDataFormulas.push(cellAddr + ': ' + f);
+        }
+        if (/(^|[^A-Za-z0-9_])'?PFactivated'?!/.test(f)) {
+          refsPfActivated++;
+          if (samplePfFormulas.length < 7) samplePfFormulas.push(cellAddr + ': ' + f);
+        }
+        if (/(^|[^A-Za-z0-9_])'?GuardsMaster'?!/.test(f)) {
+          refsGuardsMaster++;
+        }
+      }
+    }
+
+    listFormulaCheck = {
+      row3Headers: headersRow3,
+      totalFormulas: totalFormulas,
+      referencesDataTab: refsData,
+      referencesPfActivatedTab: refsPfActivated,
+      referencesGuardsMasterTab: refsGuardsMaster,
+      sampleRow4Formulas: sampleRow4,
+      sampleDataFormulas: sampleDataFormulas,
+      samplePfActivatedFormulas: samplePfFormulas,
+      safeToDeleteDataTab: refsData === 0,
+      safeToDeletePfActivatedTab: refsPfActivated === 0
+    };
+  }
+
   return {
     spreadsheetName: ss.getName(),
     tabCount: tabs.length,
-    tabs: tabs
+    tabs: tabs,
+    listFormulaCheck: listFormulaCheck
   };
 }
 
@@ -2297,6 +2444,28 @@ function buildGuardsMasterTab_(payload) {
     return map[clock];
   }
 
+  // 0) Snapshot existing GuardsMaster base/PF state so data is preserved even if Data/PFactivated are absent
+  const prevMasterSheet = ss.getSheetByName(TAB_NAME);
+  const prevMasterByClock = {};
+  const prevMasterOrder = [];
+  if (prevMasterSheet && prevMasterSheet.getLastRow() >= 3 && prevMasterSheet.getLastColumn() >= 8) {
+    const pmRange = prevMasterSheet.getRange(3, 2, prevMasterSheet.getLastRow() - 2, 7); // B:H
+    const pmDisp = pmRange.getDisplayValues();
+    const pmRaw = pmRange.getValues();
+    for (let i = 0; i < pmDisp.length; i++) {
+      const clk = normalizeClockInput_(pmDisp[i][0]);
+      if (!clk || prevMasterByClock[clk]) continue;
+      prevMasterByClock[clk] = {
+        name: cleanFieldValue_(pmDisp[i][1]),
+        rank: cleanFieldValue_(pmDisp[i][2]),
+        joiningDateObj: parseSheetDate_(pmRaw[i][3], pmDisp[i][3]),
+        pfActivated: String(pmDisp[i][6] || '').trim().toLowerCase() === 'yes',
+        isNewFromExtra: String(pmDisp[i][5] || '').trim().toLowerCase().indexOf('new (extra sheet)') !== -1
+      };
+      prevMasterOrder.push(clk);
+    }
+  }
+
   // 1) Master "Data" tab — primary table B2:E{<=280}, stops at "Grand Total"
   const dataSheet = ss.getSheetByName(CONFIG.SOURCE_SHEET_NAME);
   const fallbackJoiningMap = {};
@@ -2349,6 +2518,26 @@ function buildGuardsMasterTab_(payload) {
         g.sources['Data'] = true;
       }
     }
+  } else if (prevMasterOrder.length > 0) {
+    // Preserve previous GuardsMaster roster if Data tab was removed
+    for (let i = 0; i < prevMasterOrder.length; i++) {
+      const prevClk = prevMasterOrder[i];
+      const prev = prevMasterByClock[prevClk];
+      const g = ensureGuard(prevClk);
+      if (!g || !prev) continue;
+      if (prev.name && !g.name) g.name = prev.name;
+      if (prev.rank && !g.rank) g.rank = prev.rank;
+      if (prev.joiningDateObj) {
+        g.joiningDate = formatDisplayDate_(prev.joiningDateObj);
+        const diff = calculateDatedifParts_(prev.joiningDateObj, endOfMonth);
+        if (diff) {
+          g.serviceYears = diff.years;
+          g.serviceLength = diff.formatted;
+        }
+      }
+      if (prev.isNewFromExtra) g.isNewFromExtra = true;
+      g.sources['GuardsMaster'] = true;
+    }
   }
 
   // 2) "PFactivated" tab (auto-detect Clock column & Name/Rank columns if present)
@@ -2395,6 +2584,19 @@ function buildGuardsMasterTab_(payload) {
         }
         g.sources['PFactivated'] = true;
       }
+    }
+  } else if (prevMasterOrder.length > 0) {
+    // Preserve PF Activated flags from previous GuardsMaster if PFactivated tab was removed
+    for (let i = 0; i < prevMasterOrder.length; i++) {
+      const prevClk = prevMasterOrder[i];
+      const prev = prevMasterByClock[prevClk];
+      if (!prev || !prev.pfActivated) continue;
+      const g = ensureGuard(prevClk);
+      if (!g) continue;
+      g.pfActivated = true;
+      if (prev.name && !g.name) g.name = prev.name;
+      if (prev.rank && !g.rank) g.rank = prev.rank;
+      g.sources['GuardsMaster'] = true;
     }
   }
 
@@ -2918,7 +3120,7 @@ function handleSubmit_(rawClock) {
       return {
         ok: false,
         code: 'NOT_FOUND',
-        message: 'Clock Number "' + clock + '" was not found in the master Data sheet.'
+        message: 'Clock Number "' + clock + '" was not found in the Guards directory.'
       };
     }
 
@@ -3075,11 +3277,32 @@ function evaluateEligibility_(ss, employee) {
 }
 
 /**
- * Checks the "PFactivated" tab for an active PF member Clock Number.
- * Finds the "Clock" header column automatically (Column B in current sheet)
- * and scans all rows below it.
+ * Checks "GuardsMaster" (preferred) or falls back to "PFactivated" for an active PF member Clock Number.
  */
 function findInPfActivated_(ss, clock) {
+  const gmSheet = getGuardsMasterSheet_(ss);
+  if (gmSheet) {
+    const rowCount = gmSheet.getLastRow() - 2;
+    const gmVals = gmSheet.getRange(3, 2, rowCount, 7).getDisplayValues(); // B:H
+    const normTarget = normalizeClockInput_(clock);
+    const strippedTarget = /^\d+$/.test(normTarget) ? (normTarget.replace(/^0+/, '') || '0') : '';
+    let fallbackHit = null;
+    for (let i = 0; i < gmVals.length; i++) {
+      const rowClock = normalizeClockInput_(gmVals[i][0]);
+      if (!rowClock) continue;
+      if (String(gmVals[i][6] || '').trim().toLowerCase() !== 'yes') continue;
+      if (rowClock === normTarget) {
+        return { row: 3 + i, clock: rowClock };
+      }
+      if (!fallbackHit && strippedTarget && /^\d+$/.test(rowClock)) {
+        if ((rowClock.replace(/^0+/, '') || '0') === strippedTarget) {
+          fallbackHit = { row: 3 + i, clock: rowClock };
+        }
+      }
+    }
+    return fallbackHit;
+  }
+
   const pfSheet = ss.getSheetByName(CONFIG.PF_ACTIVATED_SHEET_NAME);
   if (!pfSheet) {
     return null;
@@ -3130,13 +3353,63 @@ function findInPfActivated_(ss, clock) {
 }
 
 /**
- * Searches the Data sheet primary table (rows 2..272) for an exact Clock match.
- * Never reads or exposes sensitive email/password columns in rows 296+.
+ * Searches "GuardsMaster" (preferred) or falls back to "Data" for a matching Clock Number.
+ * Never reads or exposes sensitive email/password columns in Data rows 296+.
  */
 function findEmployeeByClock_(ss, clock) {
+  const gmSheet = getGuardsMasterSheet_(ss);
+  if (gmSheet) {
+    const rowCount = gmSheet.getLastRow() - 2;
+    const gmRange = gmSheet.getRange(3, 2, rowCount, 4); // B:E (Clock, Name, Rank, Joining Date)
+    const disp = gmRange.getDisplayValues();
+    const raw = gmRange.getValues();
+    const normTarget = normalizeClockInput_(clock);
+    const strippedTarget = /^\d+$/.test(normTarget) ? (normTarget.replace(/^0+/, '') || '0') : '';
+
+    let matchedIdx = -1;
+    let fallbackIdx = -1;
+    for (let i = 0; i < disp.length; i++) {
+      const c = normalizeClockInput_(disp[i][0]);
+      if (!c) continue;
+      if (c === normTarget) {
+        matchedIdx = i;
+        break;
+      }
+      if (fallbackIdx === -1 && strippedTarget && /^\d+$/.test(c)) {
+        if ((c.replace(/^0+/, '') || '0') === strippedTarget) {
+          fallbackIdx = i;
+        }
+      }
+    }
+    if (matchedIdx === -1) matchedIdx = fallbackIdx;
+    if (matchedIdx === -1) return null;
+
+    const rawClockVal = raw[matchedIdx][0];
+    const displayClock = String(disp[matchedIdx][0] || '').trim();
+    const name = cleanFieldValue_(disp[matchedIdx][1]);
+    const rank = cleanFieldValue_(disp[matchedIdx][2]);
+    const effectiveDate = (name !== '' && rank !== '') ? CONFIG.EFFECTIVE_DATE_LABEL : '';
+    const joiningDateObj = parseSheetDate_(raw[matchedIdx][3], disp[matchedIdx][3]);
+    const joiningDate = joiningDateObj ? formatDisplayDate_(joiningDateObj) : '';
+    const endOfMonth = getEndOfCurrentMonth_();
+    const serviceDiff = joiningDateObj ? calculateDatedifParts_(joiningDateObj, endOfMonth) : null;
+
+    return {
+      clock: displayClock,
+      isTextClock: typeof rawClockVal === 'string',
+      name: name,
+      rank: rank,
+      effectiveDate: effectiveDate,
+      joiningDate: joiningDate,
+      hasJoiningDate: Boolean(joiningDateObj),
+      serviceYears: serviceDiff ? serviceDiff.years : -1,
+      serviceLength: serviceDiff ? serviceDiff.formatted : ''
+    };
+  }
+
   const dataSheet = ss.getSheetByName(CONFIG.SOURCE_SHEET_NAME);
   if (!dataSheet) {
-    throw new Error('Source sheet "' + CONFIG.SOURCE_SHEET_NAME + '" was not found.');
+    throw new Error('Neither "GuardsMaster" nor "' + CONFIG.SOURCE_SHEET_NAME + '" tab was found.');
   }
 
   const lastRow = Math.min(dataSheet.getLastRow(), 280);

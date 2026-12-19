@@ -919,6 +919,67 @@ function positionClockSuggestions() {
 }
 
 async function loadSheetReferenceData() {
+  const apiUrl = getConfiguredUrl();
+  if (apiUrl) {
+    try {
+      const sep = apiUrl.indexOf('?') === -1 ? '?' : '&';
+      const resp = await fetch(`${apiUrl}${sep}action=pfdirectory&_=${Date.now()}`, {
+        method: 'GET',
+        redirect: 'follow'
+      });
+      if (resp.ok) {
+        const json = await resp.json();
+        if (json && json.ok && Array.isArray(json.entries) && json.entries.length > 0) {
+          const entries = [];
+          const byClock = new Map();
+          const pfSet = new Set();
+
+          for (const item of json.entries) {
+            const clock = String(item?.clock || '').trim();
+            if (!clock) continue;
+            const name = String(item?.name || '').trim();
+            const rank = String(item?.rank || '').trim();
+            const joiningDateBangla = formatDateToBanglaIdFormat(String(item?.joiningDate || '').trim());
+            const entry = {
+              clock: clock,
+              name: name,
+              rank: rank,
+              rankBangla: formatRankToBangla(rank),
+              joiningDateBangla: joiningDateBangla,
+              clockLower: clock.toLowerCase(),
+              nameLower: name.toLowerCase()
+            };
+            entries.push(entry);
+            byClock.set(clock, entry);
+            const stripped = clock.replace(/^0+/, '');
+            if (stripped && !byClock.has(stripped)) {
+              byClock.set(stripped, entry);
+            }
+            if (item?.pfActivated) {
+              pfSet.add(clock);
+              if (stripped) pfSet.add(stripped);
+            }
+          }
+
+          state.directory = entries;
+          state.directoryByClock = byClock;
+          state.directoryLoaded = true;
+          state.pfActivatedSet = pfSet;
+          state.pfActivatedLoaded = true;
+          if (json.serviceEndDate) {
+            state.serviceEndDate = String(json.serviceEndDate).trim();
+          }
+          if (document.activeElement === els.clockInput && els.clockInput.value.trim()) {
+            updateClockSuggestions();
+          }
+          return;
+        }
+      }
+    } catch (_) {
+      // Fallback to gviz reference lookup below
+    }
+  }
+
   const dataUrl =
     'https://docs.google.com/spreadsheets/d/' +
     SPREADSHEET_ID +
