@@ -2623,7 +2623,9 @@ html.dark .btn-scan-cam.has-queued-photo {
 }
 
 .idcard-review-card[data-gm-locked="1"] .idcard-edit-input[readonly],
-.idcard-review-card[data-gm-locked="1"] .idcard-edit-input:disabled {
+.idcard-review-card[data-gm-locked="1"] .idcard-edit-input:disabled,
+.idcard-edit-input[data-fixed-field="1"]:disabled,
+.idcard-edit-input[data-fixed-field="1"][readonly] {
   background-color: var(--bg-subtle, var(--bg-surface));
   border-style: dashed;
   color: var(--text-muted);
@@ -2632,9 +2634,30 @@ html.dark .btn-scan-cam.has-queued-photo {
 }
 
 .idcard-review-card[data-gm-locked="1"] .idcard-edit-input[readonly]:focus,
-.idcard-review-card[data-gm-locked="1"] .idcard-edit-input:disabled:focus {
+.idcard-review-card[data-gm-locked="1"] .idcard-edit-input:disabled:focus,
+.idcard-edit-input[data-fixed-field="1"]:disabled:focus,
+.idcard-edit-input[data-fixed-field="1"][readonly]:focus {
   outline: none;
   box-shadow: none;
+}
+
+#idcard-review-error {
+  margin-top: 12px;
+}
+
+.idcard-edit-input.is-not-found,
+.idcard-review-card[data-gm-locked="1"] .idcard-edit-input.is-not-found[readonly],
+.idcard-edit-input[data-fixed-field="1"].is-not-found[readonly] {
+  border-color: var(--error-border);
+  background-color: var(--error-bg);
+  color: var(--error-text);
+  border-style: solid;
+}
+
+.idcard-edit-input.is-not-found::placeholder {
+  color: var(--error-text);
+  opacity: 1;
+  font-weight: 700;
 }
 
 .idcard-field-hint {

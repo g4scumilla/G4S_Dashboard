@@ -5559,7 +5559,7 @@ Best regards,</textarea>
                       <svg class="idcard-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><circle cx="12" cy="8" r="5"/><path d="M8.5 13 7 21l5-2.5L17 21l-1.5-8"/></svg>
                       <span data-i18n="idcard.f.rank">2. Rank</span>
                     </label>
-                    <select id="idcard-edit-p1-rank" class="text-input idcard-edit-input">
+                    <select id="idcard-edit-p1-rank" class="text-input idcard-edit-input" disabled aria-readonly="true" data-fixed-field="1">
                       <option value="" data-i18n="idcard.f.rankSelect">Select</option>
                       <option value="Security Guard">Security Guard</option>
                       <option value="Lady Security Guard">Lady Security Guard</option>
@@ -5581,7 +5581,7 @@ Best regards,</textarea>
                       <svg class="idcard-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4"/><path d="M16 2v4"/><path d="M3 10h18"/></svg>
                       <span data-i18n="idcard.f.joining">4. Joining Date</span>
                     </label>
-                    <input id="idcard-edit-p1-joining" type="text" class="text-input idcard-edit-input" data-i18n-placeholder="idcard.f.joiningPh" placeholder="DD-Month-YYYY" />
+                    <input id="idcard-edit-p1-joining" type="text" class="text-input idcard-edit-input" readonly aria-readonly="true" data-fixed-field="1" data-i18n-placeholder="idcard.f.joiningSheetPh" placeholder="Auto-filled from sheet" />
                   </div>
                   <div class="idcard-edit-field">
                     <label for="idcard-edit-p1-phone" class="idcard-edit-label">
@@ -5648,14 +5648,18 @@ Best regards,</textarea>
                       <svg class="idcard-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>
                       <span data-i18n="idcard.f.type">9. Job Type</span>
                     </label>
-                    <input id="idcard-edit-p1-type" type="text" class="text-input idcard-edit-input" value="স্থায়ী" data-i18n-placeholder="idcard.f.typePh" placeholder="e.g. Permanent" />
+                    <select id="idcard-edit-p1-type" class="text-input idcard-edit-input" disabled aria-readonly="true" data-fixed-field="1">
+                      <option value="স্থায়ী" selected>Permanent</option>
+                    </select>
                   </div>
                   <div class="idcard-edit-field">
                     <label for="idcard-edit-p1-division" class="idcard-edit-label">
                       <svg class="idcard-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 12h6"/></svg>
                       <span data-i18n="idcard.f.division">10. Division</span>
                     </label>
-                    <input id="idcard-edit-p1-division" type="text" class="text-input idcard-edit-input" value="সার্ভিস অপারেশনস" data-i18n-placeholder="idcard.f.divisionPh" placeholder="Enter division" />
+                    <select id="idcard-edit-p1-division" class="text-input idcard-edit-input" disabled aria-readonly="true" data-fixed-field="1">
+                      <option value="সার্ভিস অপারেশনস" selected>Service Operations</option>
+                    </select>
                   </div>
                 </div>
               </section>
@@ -5755,7 +5759,7 @@ Best regards,</textarea>
                       <svg class="idcard-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><circle cx="12" cy="8" r="5"/><path d="M8.5 13 7 21l5-2.5L17 21l-1.5-8"/></svg>
                       <span data-i18n="idcard.f.rank">2. Rank</span>
                     </label>
-                    <select id="idcard-edit-p2-rank" class="text-input idcard-edit-input">
+                    <select id="idcard-edit-p2-rank" class="text-input idcard-edit-input" disabled aria-readonly="true" data-fixed-field="1">
                       <option value="" data-i18n="idcard.f.rankSelect">Select</option>
                       <option value="Security Guard">Security Guard</option>
                       <option value="Lady Security Guard">Lady Security Guard</option>
@@ -5777,7 +5781,7 @@ Best regards,</textarea>
                       <svg class="idcard-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4"/><path d="M16 2v4"/><path d="M3 10h18"/></svg>
                       <span data-i18n="idcard.f.joining">4. Joining Date</span>
                     </label>
-                    <input id="idcard-edit-p2-joining" type="text" class="text-input idcard-edit-input" data-i18n-placeholder="idcard.f.joiningPh" placeholder="DD-Month-YYYY" />
+                    <input id="idcard-edit-p2-joining" type="text" class="text-input idcard-edit-input" readonly aria-readonly="true" data-fixed-field="1" data-i18n-placeholder="idcard.f.joiningSheetPh" placeholder="Auto-filled from sheet" />
                   </div>
                   <div class="idcard-edit-field">
                     <label for="idcard-edit-p2-phone" class="idcard-edit-label">
@@ -5844,17 +5848,30 @@ Best regards,</textarea>
                       <svg class="idcard-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>
                       <span data-i18n="idcard.f.type">9. Job Type</span>
                     </label>
-                    <input id="idcard-edit-p2-type" type="text" class="text-input idcard-edit-input" value="স্থায়ী" data-i18n-placeholder="idcard.f.typePh" placeholder="e.g. Permanent" />
+                    <select id="idcard-edit-p2-type" class="text-input idcard-edit-input" disabled aria-readonly="true" data-fixed-field="1">
+                      <option value="স্থায়ী" selected>Permanent</option>
+                    </select>
                   </div>
                   <div class="idcard-edit-field">
                     <label for="idcard-edit-p2-division" class="idcard-edit-label">
                       <svg class="idcard-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 12h6"/></svg>
                       <span data-i18n="idcard.f.division">10. Division</span>
                     </label>
-                    <input id="idcard-edit-p2-division" type="text" class="text-input idcard-edit-input" value="সার্ভিস অপারেশনস" data-i18n-placeholder="idcard.f.divisionPh" placeholder="Enter division" />
+                    <select id="idcard-edit-p2-division" class="text-input idcard-edit-input" disabled aria-readonly="true" data-fixed-field="1">
+                      <option value="সার্ভিস অপারেশনস" selected>Service Operations</option>
+                    </select>
                   </div>
                 </div>
               </section>
+            </div>
+
+            <div id="idcard-review-error" class="status-box status-error hidden" role="alert" aria-live="assertive">
+              <svg class="status-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"></circle>
+                <path d="M12 8v4"></path>
+                <path d="M12 16h.01"></path>
+              </svg>
+              <span id="idcard-review-error-text"></span>
             </div>
 
             <div class="action-bar action-bar-split idcard-review-actions">
