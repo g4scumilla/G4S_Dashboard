@@ -30,7 +30,7 @@ const STORAGE_ATT_ACTIVE_USER_KEY = 'g4s_att_active_user_v1';
 const STORAGE_ATA_USERS_KEY = 'g4s_ata_admin_users_v1';
 
 // Optional: paste your deployed AttendanceCode.gs Web App /exec URL later
-const ATTENDANCE_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbx2ar1xqWRxEk0e5HtP_6UjKUA0zhCNtrGwdQ-XPkRmQ0RONVrm9-Qi7bi4JCNGpqt8eA/exec';
+const ATTENDANCE_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwzrdpA4jKURQ3Ug3ikug3mdhLv1y4J6ZWgMdF4nOb5W6OnjCyKXKgJOI-GC_wqZGmDYA/exec';
 
 const DEFAULT_USER_PROFILE = {
   id: '',

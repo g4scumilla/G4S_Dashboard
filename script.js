@@ -1301,10 +1301,22 @@ function initToolsMenu() {
   if (els.toolsBackupBackBtn) {
     els.toolsBackupBackBtn.addEventListener('click', (event) => {
       event.preventDefault();
-      navigateToHash('#tools');
+      const currentHash = String(window.location.hash || '').toLowerCase();
+      const panel = getBackupPanelFromHash(currentHash);
+      navigateToHash(panel && panel !== 'menu' ? '#tools-backup' : '#tools');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     });
   }
+
+  document.querySelectorAll('#ata-backup-menu a[href^="#tools-backup-"]').forEach((link) => {
+    link.addEventListener('click', (event) => {
+      const targetHash = link.getAttribute('href');
+      if (!targetHash) return;
+      event.preventDefault();
+      navigateToHash(targetHash);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  });
 
   if (els.toolsFaqLink) {
     els.toolsFaqLink.addEventListener('click', (event) => {
@@ -3510,7 +3522,7 @@ function canGoBackInPortal() {
     hash === '#tools-training' ||
     hash === '#tools-masterlogs' ||
     hash === '#tools-limitations' ||
-    hash === '#tools-backup' ||
+    isBackupRouteHash(hash) ||
     hash === '#tools-faq' ||
     hash === '#tools-privacy' ||
     hash === '#tools-terms' ||
@@ -3520,6 +3532,20 @@ function canGoBackInPortal() {
     return true;
   }
   return false;
+}
+
+function getBackupPanelFromHash(hash) {
+  const normalized = String(hash || '').toLowerCase();
+  if (normalized === '#tools-backup') return 'menu';
+  if (normalized === '#tools-backup-quota') return 'quota';
+  if (normalized === '#tools-backup-export') return 'export';
+  if (normalized === '#tools-backup-import') return 'import';
+  if (normalized === '#tools-backup-cleanup') return 'cleanup';
+  return null;
+}
+
+function isBackupRouteHash(hash) {
+  return getBackupPanelFromHash(hash) !== null;
 }
 
 function handleNavBack() {
@@ -3582,6 +3608,11 @@ function handleNavBack() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
     return;
   }
+  if (isBackupRouteHash(hash)) {
+    navigateToHash('#tools-backup');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    return;
+  }
   if (hash === '#tools') {
     navigateToHash('#portal');
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -3636,7 +3667,7 @@ function syncMobileBottomNav(hash) {
     normalized === '#tools-training' ||
     normalized === '#tools-masterlogs' ||
     normalized === '#tools-limitations' ||
-    normalized === '#tools-backup' ||
+    isBackupRouteHash(normalized) ||
     normalized === '#tools-faq' ||
     normalized === '#tools-privacy' ||
     normalized === '#tools-terms' ||
@@ -4135,7 +4166,7 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
       hash === '#tools-notifications' ||
       hash === '#tools-masterlogs' ||
       hash === '#tools-limitations' ||
-      hash === '#tools-backup')
+      isBackupRouteHash(hash))
   ) {
     try {
       history.replaceState(null, '', '#tools');
@@ -4166,7 +4197,7 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
     hash === '#tools-training' ||
     hash === '#tools-masterlogs' ||
     hash === '#tools-limitations' ||
-    hash === '#tools-backup' ||
+    isBackupRouteHash(hash) ||
     hash === '#tools-faq' ||
     hash === '#tools-privacy' ||
     hash === '#tools-terms' ||
@@ -4204,7 +4235,7 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
       isPushNotifRoute ||
       hash === '#tools-training' ||
       hash === '#tools-masterlogs' ||
-      hash === '#tools-backup' ||
+      isBackupRouteHash(hash) ||
       hash === '#tools-id-card'
     ) {
       hideElement(toolsPageHeader);
@@ -4300,11 +4331,12 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>';
     activeViewEl = els.toolsLimitationsView;
     activeRouteKey = `limitations:${adminOn ? 'in' : 'guest'}`;
-  } else if (hash === '#tools-backup') {
+  } else if (isBackupRouteHash(hash)) {
+    const backupPanel = getBackupPanelFromHash(hash) || 'menu';
     showElement(els.toolsBackupView);
-    window.dispatchEvent(new CustomEvent('g4s:open-backup'));
+    window.dispatchEvent(new CustomEvent('g4s:open-backup', { detail: { panel: backupPanel } }));
     activeViewEl = els.toolsBackupView;
-    activeRouteKey = `backup:${adminOn ? 'in' : 'guest'}`;
+    activeRouteKey = `backup:${backupPanel}:${adminOn ? 'in' : 'guest'}`;
   } else if (hash === '#tools-id-card') {
     showElement(els.toolsIdCardView);
     menuTitleKey = 'idcard.title';

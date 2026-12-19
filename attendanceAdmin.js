@@ -36,7 +36,7 @@ const STORAGE_ATT_DATA_KEY = 'g4s_cumilla_patrol_user_v2';
 const STORAGE_ATT_URL_KEY = 'g4s_att_apps_script_url';
 
 // Optional: paste your deployed AttendanceCode.gs Web App /exec URL here
-const ATTENDANCE_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbx2ar1xqWRxEk0e5HtP_6UjKUA0zhCNtrGwdQ-XPkRmQ0RONVrm9-Qi7bi4JCNGpqt8eA/exec';
+const ATTENDANCE_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwzrdpA4jKURQ3Ug3ikug3mdhLv1y4J6ZWgMdF4nOb5W6OnjCyKXKgJOI-GC_wqZGmDYA/exec';
 
 const STORAGE_ATA_USERS_KEY = 'g4s_ata_admin_users_v1';
 const STORAGE_ATA_ACTIVE_USER_KEY = 'g4s_ata_active_user_v1';
@@ -5829,14 +5829,88 @@ export function initAttendanceAdminModule(portalRef) {
     });
   }
 
-  window.addEventListener('g4s:open-backup', () => {
+  const BACKUP_PANEL_META = {
+    menu: {
+      titleKey: 'tools.backup.title',
+      subKey: 'tools.backup.viewSub',
+      iconClass: 'tools-icon-backup',
+      svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M3 5v14a9 3 0 0 0 18 0V5"></path><path d="M3 12a9 3 0 0 0 18 0"></path></svg>'
+    },
+    quota: {
+      titleKey: 'backup.quota.title',
+      subKey: 'backup.quota.sub',
+      iconClass: 'is-quota',
+      svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/></svg>'
+    },
+    export: {
+      titleKey: 'backup.export.title',
+      subKey: 'backup.export.sub',
+      iconClass: 'is-export',
+      svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>'
+    },
+    import: {
+      titleKey: 'backup.import.title',
+      subKey: 'backup.import.sub',
+      iconClass: 'is-import',
+      svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>'
+    },
+    cleanup: {
+      titleKey: 'backup.cleanup.title',
+      subKey: 'backup.cleanup.sub',
+      iconClass: 'is-cleanup',
+      svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>'
+    }
+  };
+
+  const applyBackupPanelView = (rawPanel) => {
+    const panel = BACKUP_PANEL_META[rawPanel] ? rawPanel : 'menu';
+    const meta = BACKUP_PANEL_META[panel];
+    const menuEl = $('ata-backup-menu');
+    const backBtn = $('ata-backup-back-btn');
+    const headerTitle = $('ata-backup-header-title');
+    const headerSub = $('ata-backup-header-sub');
+    const headerIcon = $('ata-backup-header-icon');
+
+    if (menuEl) {
+      menuEl.classList.toggle('hidden', panel !== 'menu');
+    }
+    if (ataEls.backupView) {
+      ataEls.backupView.querySelectorAll('[data-backup-panel]').forEach((el) => {
+        el.classList.toggle('hidden', el.getAttribute('data-backup-panel') !== panel);
+      });
+    }
+    if (backBtn) {
+      backBtn.setAttribute('href', panel === 'menu' ? '#tools' : '#tools-backup');
+    }
+    if (headerTitle) {
+      headerTitle.setAttribute('data-i18n', meta.titleKey);
+      headerTitle.textContent = t(meta.titleKey);
+    }
+    if (headerSub) {
+      headerSub.setAttribute('data-i18n', meta.subKey);
+      headerSub.textContent = t(meta.subKey);
+    }
+    if (headerIcon) {
+      headerIcon.className = `menu-mod-icon ${meta.iconClass}`;
+      headerIcon.innerHTML = meta.svg;
+    }
+    return panel;
+  };
+
+  window.addEventListener('g4s:open-backup', (ev) => {
     hideAtaBanner();
     renderAdminAuthGate();
-    syncCleanupCutoffUi();
-    if (isAttendanceAdminLoggedIn()) {
-      refreshBackupCloudCounts();
+    const requestedPanel = ev && ev.detail && ev.detail.panel ? ev.detail.panel : 'menu';
+    const panel = applyBackupPanelView(requestedPanel);
+    if (!isAttendanceAdminLoggedIn()) return;
+    if (panel === 'quota') {
       refreshFirestoreQuotaUi(false);
       refreshDriveStorageQuota();
+    } else if (panel === 'export') {
+      refreshBackupCloudCounts();
+      refreshFirestoreQuotaUi(false);
+    } else if (panel === 'cleanup') {
+      syncCleanupCutoffUi();
     }
   });
 
@@ -6093,7 +6167,8 @@ export function initAttendanceAdminModule(portalRef) {
     if (ataEls.driveFree) ataEls.driveFree.textContent = isUnlimited ? 'Unlimited' : formatDriveBytes(freeBytes);
     if (ataEls.driveLimit) ataEls.driveLimit.textContent = isUnlimited ? 'Unlimited' : formatDriveBytes(limitBytes);
     if (ataEls.drivePct) {
-      ataEls.drivePct.textContent = isUnlimited ? 'Unlimited' : `${usedPct.toFixed(1)}%`;
+      const usedLbl = String(t('backup.drive.used') || 'used').toLowerCase();
+      ataEls.drivePct.textContent = isUnlimited ? 'Unlimited' : `${usedPct.toFixed(1)}% ${usedLbl}`;
       ataEls.drivePct.classList.toggle('is-warn', !isUnlimited && usedPct >= 75 && usedPct < 90);
       ataEls.drivePct.classList.toggle('is-danger', !isUnlimited && usedPct >= 90);
     }
@@ -6106,11 +6181,21 @@ export function initAttendanceAdminModule(portalRef) {
       ataEls.driveProgressbar.setAttribute('aria-valuenow', String(Math.round(usedPct)));
     }
     if (ataEls.driveStatus) {
-      const folderPart = storage.folderName ? `Selfie folder: ${storage.folderName} • ` : '';
       const timeLabel = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      ataEls.driveStatus.textContent = isUnlimited
-        ? `${folderPart}${formatDriveBytes(usedBytes)} used (Unlimited Google Drive plan, checked ${timeLabel}).`
-        : `${folderPart}${formatDriveBytes(usedBytes)} used, ${formatDriveBytes(freeBytes)} available of ${formatDriveBytes(limitBytes)} (checked ${timeLabel}).`;
+      const isTotal = storage.scope === 'account_total';
+      if (isTotal) {
+        const drivePart = formatDriveBytes(storage.usageInDriveBytes || 0);
+        const otherPart = formatDriveBytes(storage.gmailPhotosBytes || 0);
+        const trashBytes = Number(storage.usageInTrashBytes) || 0;
+        const trashPart = trashBytes > 0 ? `, Trash ${formatDriveBytes(trashBytes)}` : '';
+        ataEls.driveStatus.textContent = isUnlimited
+          ? `Total account: ${formatDriveBytes(usedBytes)} (Drive ${drivePart}, Gmail/Photos ${otherPart}${trashPart}) • Unlimited • ${timeLabel}`
+          : `Total account (Drive ${drivePart}, Gmail/Photos ${otherPart}${trashPart}) • Checked ${timeLabel}`;
+      } else {
+        ataEls.driveStatus.textContent = isUnlimited
+          ? `Drive files only (excludes Gmail & Photos) • Enable Drive API in Apps Script for full total • ${timeLabel}`
+          : `Drive files only (excludes Gmail & Photos) • Enable Drive API in Apps Script for full account total • ${timeLabel}`;
+      }
       ataEls.driveStatus.dataset.loadedOnce = '1';
     }
     return true;

@@ -21074,3 +21074,514 @@ html.dark .ata-inapp-q-title {
   font-size: 0.75rem;
   color: var(--text-primary);
 }
+
+/* ============================================================================
+   Compact, Minimal, Iconed & Bordered Backup & Restore (#tools-backup-view)
+   ============================================================================ */
+#tools-backup-view .ata-backup-stack {
+  display: grid;
+  gap: 9px;
+}
+
+#tools-backup-view .ata-backup-card {
+  gap: 8px;
+  padding: 10px 11px;
+  border: 1px solid var(--border-hairline, rgba(148, 163, 184, 0.3));
+  border-left-width: 3px;
+  border-radius: 11px;
+  background: var(--bg-surface);
+  box-shadow: none;
+}
+
+html.dark #tools-backup-view .ata-backup-card {
+  border-color: rgba(148, 163, 184, 0.2);
+}
+
+#tools-backup-view .ata-backup-card.is-quota {
+  border-left-color: #64748b;
+}
+
+#tools-backup-view .ata-backup-card.is-export {
+  border-left-color: #0284c7;
+}
+
+#tools-backup-view .ata-backup-card.is-import {
+  border-left-color: #0d9488;
+}
+
+#tools-backup-view .ata-backup-card.is-cleanup {
+  border-color: rgba(239, 68, 68, 0.26);
+  border-left-color: #dc2626;
+}
+
+html.dark #tools-backup-view .ata-backup-card.is-cleanup {
+  border-color: rgba(248, 113, 113, 0.26);
+  border-left-color: #ef4444;
+}
+
+#tools-backup-view .ata-backup-card-head {
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 7px;
+  border-bottom: 1px solid var(--border-hairline, rgba(148, 163, 184, 0.22));
+}
+
+html.dark #tools-backup-view .ata-backup-card-head {
+  border-bottom-color: rgba(148, 163, 184, 0.14);
+}
+
+#tools-backup-view .ata-backup-head-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+#tools-backup-view .ata-backup-fn-icon {
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+}
+
+#tools-backup-view .ata-backup-fn-icon svg {
+  width: 15px;
+  height: 15px;
+}
+
+#tools-backup-view .ata-backup-fn-icon.is-quota {
+  background: rgba(100, 116, 139, 0.12);
+  border-color: rgba(100, 116, 139, 0.25);
+  color: #475569;
+}
+
+#tools-backup-view .ata-backup-fn-icon.is-export {
+  background: rgba(2, 132, 199, 0.11);
+  border-color: rgba(2, 132, 199, 0.25);
+  color: #0369a1;
+}
+
+#tools-backup-view .ata-backup-fn-icon.is-import {
+  background: rgba(13, 148, 136, 0.11);
+  border-color: rgba(13, 148, 136, 0.25);
+  color: #0f766e;
+}
+
+#tools-backup-view .ata-backup-fn-icon.is-cleanup {
+  background: rgba(220, 38, 38, 0.1);
+  border-color: rgba(220, 38, 38, 0.25);
+  color: #b91c1c;
+}
+
+html.dark #tools-backup-view .ata-backup-fn-icon.is-quota {
+  background: rgba(148, 163, 184, 0.14);
+  border-color: rgba(148, 163, 184, 0.22);
+  color: #cbd5e1;
+}
+
+html.dark #tools-backup-view .ata-backup-fn-icon.is-export {
+  background: rgba(56, 189, 248, 0.14);
+  border-color: rgba(56, 189, 248, 0.26);
+  color: #7dd3fc;
+}
+
+html.dark #tools-backup-view .ata-backup-fn-icon.is-import {
+  background: rgba(45, 212, 191, 0.14);
+  border-color: rgba(45, 212, 191, 0.26);
+  color: #5eead4;
+}
+
+html.dark #tools-backup-view .ata-backup-fn-icon.is-cleanup {
+  background: rgba(248, 113, 113, 0.14);
+  border-color: rgba(248, 113, 113, 0.26);
+  color: #fca5a5;
+}
+
+#tools-backup-view .ata-backup-head-copy {
+  min-width: 0;
+  display: grid;
+  gap: 1px;
+}
+
+#tools-backup-view .ata-card-title {
+  margin: 0;
+  font-size: 0.84rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+#tools-backup-view .ata-card-meta {
+  margin: 0;
+  font-size: 0.69rem;
+  line-height: 1.28;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#tools-backup-view .ata-backup-icon-btn {
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
+  min-height: 30px;
+  padding: 0;
+  border-radius: 7px;
+  border-width: 1px;
+  box-shadow: none;
+}
+
+/* Quota Grid */
+#tools-backup-view .ata-backup-quota-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+#tools-backup-view .ata-drive-quota-box {
+  gap: 6px;
+  padding: 8px 9px;
+  border-radius: 9px;
+  border: 1px solid var(--border-hairline, rgba(148, 163, 184, 0.24));
+  background: var(--bg-subtle, rgba(248, 250, 252, 0.8));
+}
+
+html.dark #tools-backup-view .ata-drive-quota-box {
+  border-color: rgba(148, 163, 184, 0.16);
+  background: rgba(15, 23, 42, 0.42);
+}
+
+#tools-backup-view .ata-drive-quota-title {
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+#tools-backup-view .ata-drive-bar-track {
+  height: 6px;
+}
+
+#tools-backup-view .ata-fb-meters-grid {
+  gap: 6px;
+}
+
+#tools-backup-view .ata-fb-meter-lbl {
+  font-size: 0.68rem;
+}
+
+#tools-backup-view .ata-fb-meter-nums {
+  font-size: 0.66rem;
+  gap: 5px;
+}
+
+#tools-backup-view .ata-fb-meter-free {
+  font-size: 0.63rem;
+}
+
+#tools-backup-view .ata-drive-pct-badge,
+#tools-backup-view .ata-fb-pt-badge {
+  padding: 1px 6px;
+  font-size: 0.62rem;
+}
+
+#tools-backup-view .ata-drive-stats-row {
+  gap: 5px;
+}
+
+#tools-backup-view .ata-drive-stat {
+  padding: 5px 6px;
+  border-radius: 7px;
+  text-align: center;
+}
+
+#tools-backup-view .ata-drive-stat-lbl {
+  font-size: 0.59rem;
+}
+
+#tools-backup-view .ata-drive-stat-val {
+  font-size: 0.8rem;
+}
+
+#tools-backup-view .ata-drive-status {
+  font-size: 0.65rem;
+  line-height: 1.32;
+}
+
+/* Compact Record Stat Strips */
+#tools-backup-view .ata-backup-stats-grid {
+  gap: 6px;
+}
+
+#tools-backup-view .ata-backup-stats-grid.is-cloud-counts {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+#tools-backup-view .ata-backup-stat {
+  padding: 6px 8px;
+  border-radius: 8px;
+  text-align: center;
+  gap: 1px;
+}
+
+#tools-backup-view .ata-backup-stat-lbl {
+  font-size: 0.6rem;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#tools-backup-view .ata-backup-stat-val {
+  font-size: 0.94rem;
+}
+
+/* Buttons & Controls */
+#tools-backup-view .ata-backup-actions-row .btn,
+#tools-backup-view #ata-cleanup-scan-btn,
+#tools-backup-view #ata-backup-clear-btn {
+  min-height: 35px;
+  height: 35px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  box-shadow: none;
+}
+
+#tools-backup-view .ata-backup-file-picker {
+  flex: 1 1 auto;
+  min-height: 36px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border-width: 1px;
+  font-size: 0.75rem;
+}
+
+#tools-backup-view .ata-backup-note {
+  font-size: 0.67rem;
+  line-height: 1.35;
+}
+
+#tools-backup-view .ata-backup-preview {
+  gap: 8px;
+  padding: 9px;
+  border-radius: 9px;
+}
+
+#tools-backup-view .ata-cleanup-cutoff-badge {
+  padding: 2px 7px;
+  font-size: 0.64rem;
+  border-radius: 6px;
+}
+
+#tools-backup-view .ata-cleanup-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 7px;
+}
+
+#tools-backup-view .ata-cleanup-controls .ata-field {
+  margin: 0;
+  min-width: 0;
+}
+
+#tools-backup-view .ata-field-lbl {
+  font-size: 0.66rem;
+}
+
+#tools-backup-view .ata-select {
+  min-height: 35px;
+  height: 35px;
+  padding: 0 8px;
+  border-radius: 8px;
+  font-size: 0.75rem;
+}
+
+#tools-backup-view .ata-backup-result {
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 0.72rem;
+}
+
+@media (max-width: 720px) {
+  #tools-backup-view .ata-backup-quota-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 560px) {
+  #tools-backup-view .ata-backup-card {
+    padding: 9px;
+    border-radius: 10px;
+  }
+
+  #tools-backup-view .ata-backup-stats-grid.is-cloud-counts {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  #tools-backup-view .ata-backup-stats-grid.is-preview {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  #tools-backup-view .ata-cleanup-controls {
+    grid-template-columns: 1fr;
+  }
+
+  #tools-backup-view .ata-cleanup-controls #ata-cleanup-scan-btn {
+    width: 100%;
+  }
+}
+
+/* Separate Backup & Restore Menu Hub */
+#tools-backup-view .ata-backup-menu {
+  display: grid;
+  gap: 8px;
+}
+
+#tools-backup-view .ata-backup-menu.hidden,
+#tools-backup-view [data-backup-panel].hidden {
+  display: none !important;
+}
+
+#tools-backup-view .ata-backup-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 12px;
+  border: 1px solid var(--border-hairline, rgba(148, 163, 184, 0.3));
+  border-left-width: 3px;
+  border-radius: 11px;
+  background: var(--bg-surface);
+  color: inherit;
+  text-decoration: none;
+  transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#tools-backup-view .ata-backup-menu-item:hover {
+  background: var(--bg-subtle, rgba(241, 245, 249, 0.85));
+}
+
+#tools-backup-view .ata-backup-menu-item:active {
+  transform: scale(0.99);
+}
+
+#tools-backup-view .ata-backup-menu-item.is-quota {
+  border-left-color: #64748b;
+}
+
+#tools-backup-view .ata-backup-menu-item.is-export {
+  border-left-color: #0284c7;
+}
+
+#tools-backup-view .ata-backup-menu-item.is-import {
+  border-left-color: #0d9488;
+}
+
+#tools-backup-view .ata-backup-menu-item.is-cleanup {
+  border-color: rgba(239, 68, 68, 0.26);
+  border-left-color: #dc2626;
+}
+
+html.dark #tools-backup-view .ata-backup-menu-item {
+  border-color: rgba(148, 163, 184, 0.2);
+}
+
+html.dark #tools-backup-view .ata-backup-menu-item:hover {
+  background: rgba(30, 41, 59, 0.72);
+}
+
+html.dark #tools-backup-view .ata-backup-menu-item.is-cleanup {
+  border-color: rgba(248, 113, 113, 0.26);
+  border-left-color: #ef4444;
+}
+
+#tools-backup-view .ata-backup-menu-item .ata-backup-fn-icon {
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  border-radius: 9px;
+}
+
+#tools-backup-view .ata-backup-menu-item .ata-backup-fn-icon svg {
+  width: 17px;
+  height: 17px;
+}
+
+#tools-backup-view .ata-backup-menu-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+#tools-backup-view .ata-backup-menu-title {
+  font-size: 0.86rem;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--text-primary);
+}
+
+#tools-backup-view .ata-backup-menu-sub {
+  font-size: 0.7rem;
+  line-height: 1.28;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#tools-backup-view .ata-backup-menu-chevron {
+  width: 16px;
+  height: 16px;
+  min-width: 16px;
+  color: var(--text-muted);
+  opacity: 0.7;
+}
+
+/* Header icon tint per independent Backup & Restore menu */
+#ata-backup-header-icon.is-quota {
+  background: rgba(100, 116, 139, 0.14);
+  color: #475569;
+}
+
+#ata-backup-header-icon.is-export {
+  background: rgba(2, 132, 199, 0.13);
+  color: #0369a1;
+}
+
+#ata-backup-header-icon.is-import {
+  background: rgba(13, 148, 136, 0.13);
+  color: #0f766e;
+}
+
+#ata-backup-header-icon.is-cleanup {
+  background: rgba(220, 38, 38, 0.12);
+  color: #b91c1c;
+}
+
+html.dark #ata-backup-header-icon.is-quota {
+  background: rgba(148, 163, 184, 0.18);
+  color: #cbd5e1;
+}
+
+html.dark #ata-backup-header-icon.is-export {
+  background: rgba(56, 189, 248, 0.16);
+  color: #7dd3fc;
+}
+
+html.dark #ata-backup-header-icon.is-import {
+  background: rgba(45, 212, 191, 0.16);
+  color: #5eead4;
+}
+
+html.dark #ata-backup-header-icon.is-cleanup {
+  background: rgba(248, 113, 113, 0.16);
+  color: #fca5a5;
+}

@@ -2490,7 +2490,7 @@
                 <a href="#tools" id="ata-backup-back-btn" class="ata-back-btn" data-i18n-aria-label="tools.backToMenuAria" aria-label="Back to Menu">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
                 </a>
-                <div class="menu-mod-icon tools-icon-backup" aria-hidden="true">
+                <div id="ata-backup-header-icon" class="menu-mod-icon tools-icon-backup" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
                     <path d="M3 5v14a9 3 0 0 0 18 0V5"></path>
@@ -2498,9 +2498,9 @@
                   </svg>
                 </div>
                 <div class="ata-header-copy">
-                  <span class="menu-mod-eyebrow" data-i18n="menuHeader.eyebrow.backup">Admin · Cloud Backup</span>
-                  <h2 class="ata-header-title" data-i18n="tools.backup.title">Backup &amp; Restore</h2>
-                  <p class="ata-header-sub" data-i18n="tools.backup.viewSub">Export or restore Users, Email Configs, Masterlogs &amp; Push Notices as JSON</p>
+                  <span id="ata-backup-header-eyebrow" class="menu-mod-eyebrow" data-i18n="menuHeader.eyebrow.backup">Admin · Cloud Backup</span>
+                  <h2 id="ata-backup-header-title" class="ata-header-title" data-i18n="tools.backup.title">Backup &amp; Restore</h2>
+                  <p id="ata-backup-header-sub" class="ata-header-sub" data-i18n="tools.backup.viewSub">Export or restore Users, Email Configs, Masterlogs &amp; Push Notices as JSON</p>
                 </div>
               </div>
             </header>
@@ -2524,21 +2524,186 @@
             </section>
 
             <div id="ata-backup-authenticated-content" class="ata-auth-content-wrap ata-backup-stack">
-              <!-- Card 1: Export Cloud Backup -->
-              <section class="ata-card ata-settings-card ata-backup-card" aria-label="Export JSON Backup">
+              <!-- Separate Backup & Restore Menu Hub -->
+              <nav id="ata-backup-menu" class="ata-backup-menu" aria-label="Backup and Restore Menus">
+                <a href="#tools-backup-quota" class="ata-backup-menu-item is-quota" data-backup-nav="quota">
+                  <span class="ata-backup-fn-icon is-quota" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/></svg>
+                  </span>
+                  <span class="ata-backup-menu-copy">
+                    <strong class="ata-backup-menu-title" data-i18n="backup.quota.title">Storage &amp; Quota</strong>
+                    <span class="ata-backup-menu-sub" data-i18n="backup.quota.sub">Free-tier usage across Firestore &amp; Google Drive.</span>
+                  </span>
+                  <svg class="ata-backup-menu-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+                </a>
+
+                <a href="#tools-backup-export" class="ata-backup-menu-item is-export" data-backup-nav="export">
+                  <span class="ata-backup-fn-icon is-export" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                  </span>
+                  <span class="ata-backup-menu-copy">
+                    <strong class="ata-backup-menu-title" data-i18n="backup.export.title">Export Backup</strong>
+                    <span class="ata-backup-menu-sub" data-i18n="backup.export.sub">Download Firestore data into one JSON file.</span>
+                  </span>
+                  <svg class="ata-backup-menu-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+                </a>
+
+                <a href="#tools-backup-import" class="ata-backup-menu-item is-import" data-backup-nav="import">
+                  <span class="ata-backup-fn-icon is-import" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                  </span>
+                  <span class="ata-backup-menu-copy">
+                    <strong class="ata-backup-menu-title" data-i18n="backup.import.title">Restore Backup</strong>
+                    <span class="ata-backup-menu-sub" data-i18n="backup.import.sub">Import a saved JSON backup back into Firestore.</span>
+                  </span>
+                  <svg class="ata-backup-menu-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+                </a>
+
+                <a href="#tools-backup-cleanup" class="ata-backup-menu-item is-cleanup" data-backup-nav="cleanup">
+                  <span class="ata-backup-fn-icon is-cleanup" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                  </span>
+                  <span class="ata-backup-menu-copy">
+                    <strong class="ata-backup-menu-title" data-i18n="backup.cleanup.title">Old Data Cleanup</strong>
+                    <span class="ata-backup-menu-sub" data-i18n="backup.cleanup.sub">Delete old logs, sheet rows &amp; Drive photos.</span>
+                  </span>
+                  <svg class="ata-backup-menu-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+                </a>
+              </nav>
+
+              <!-- 1. Storage & Quota Monitor (Read-only overview) -->
+              <section class="ata-card ata-settings-card ata-backup-card is-quota hidden" data-backup-panel="quota" aria-label="Storage and Quota Monitor">
                 <div class="ata-backup-card-head">
-                  <div>
-                    <h3 class="ata-card-title" data-i18n="backup.export.title">Export Full Cloud Backup</h3>
-                    <p class="ata-card-meta" data-i18n="backup.export.sub">Downloads all Firestore users, PIN hashes, email configs, masterlogs &amp; push notices into one portable JSON file.</p>
+                  <div class="ata-backup-head-main">
+                    <span class="ata-backup-fn-icon is-quota" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/></svg>
+                    </span>
+                    <div class="ata-backup-head-copy">
+                      <h3 class="ata-card-title" data-i18n="backup.quota.title">Storage &amp; Quota</h3>
+                      <p class="ata-card-meta" data-i18n="backup.quota.sub">Free-tier usage across Firestore &amp; Google Drive.</p>
+                    </div>
                   </div>
-                  <button type="button" id="ata-backup-refresh-btn" class="btn btn-secondary btn-compact ata-touch-btn" title="Refresh cloud counts" aria-label="Refresh cloud counts">
+                </div>
+
+                <div class="ata-backup-quota-grid">
+                  <!-- Firestore Free Quota -->
+                  <div id="ata-fb-quota-box" class="ata-drive-quota-box ata-fb-quota-box" aria-label="Firestore Free Quota Monitor">
+                    <div class="ata-drive-quota-head">
+                      <div class="ata-drive-quota-title-wrap">
+                        <svg class="ata-drive-icon ata-fb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="M12 15l-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/></svg>
+                        <span class="ata-drive-quota-title" data-i18n="backup.fbQuota.title">Firestore Free Quota</span>
+                      </div>
+                      <div class="ata-drive-quota-actions">
+                        <span id="ata-fb-pt-day" class="ata-fb-pt-badge">-- PT</span>
+                      </div>
+                    </div>
+
+                    <div class="ata-fb-meters-grid">
+                      <div class="ata-fb-meter-row">
+                        <div class="ata-fb-meter-head">
+                          <span class="ata-fb-meter-lbl" data-i18n="backup.fbQuota.reads">Reads Today</span>
+                          <span class="ata-fb-meter-nums">
+                            <strong id="ata-fb-reads-val">-- / 50,000</strong>
+                            <span id="ata-fb-reads-free" class="ata-fb-meter-free">Free: --</span>
+                            <span id="ata-fb-reads-pct" class="ata-drive-pct-badge">--%</span>
+                          </span>
+                        </div>
+                        <div class="ata-drive-bar-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="ata-fb-reads-track">
+                          <div id="ata-fb-reads-bar" class="ata-drive-bar-fill"></div>
+                        </div>
+                      </div>
+
+                      <div class="ata-fb-meter-row">
+                        <div class="ata-fb-meter-head">
+                          <span class="ata-fb-meter-lbl" data-i18n="backup.fbQuota.writes">Writes + Deletes</span>
+                          <span class="ata-fb-meter-nums">
+                            <strong id="ata-fb-writes-val">-- / 40,000</strong>
+                            <span id="ata-fb-writes-free" class="ata-fb-meter-free">Free: --</span>
+                            <span id="ata-fb-writes-pct" class="ata-drive-pct-badge">--%</span>
+                          </span>
+                        </div>
+                        <div class="ata-drive-bar-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="ata-fb-writes-track">
+                          <div id="ata-fb-writes-bar" class="ata-drive-bar-fill"></div>
+                        </div>
+                      </div>
+
+                      <div class="ata-fb-meter-row">
+                        <div class="ata-fb-meter-head">
+                          <span class="ata-fb-meter-lbl" data-i18n="backup.fbQuota.storage">Storage (1 GiB)</span>
+                          <span class="ata-fb-meter-nums">
+                            <strong id="ata-fb-storage-val">-- / 1.00 GiB</strong>
+                            <span id="ata-fb-storage-free" class="ata-fb-meter-free">Free: --</span>
+                            <span id="ata-fb-storage-pct" class="ata-drive-pct-badge">--%</span>
+                          </span>
+                        </div>
+                        <div class="ata-drive-bar-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="ata-fb-storage-track">
+                          <div id="ata-fb-storage-bar" class="ata-drive-bar-fill"></div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <p id="ata-fb-quota-status" class="ata-drive-status" data-i18n="backup.fbQuota.hint">All-device units &amp; doc/index size (resets midnight PT).</p>
+                  </div>
+
+                  <!-- Google Drive Account Storage -->
+                  <div id="ata-drive-quota-box" class="ata-drive-quota-box" aria-label="Google Drive Storage">
+                    <div class="ata-drive-quota-head">
+                      <div class="ata-drive-quota-title-wrap">
+                        <svg class="ata-drive-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3 3.5 17.5h5L17 3h-5z"/><path d="M15.5 9.5 20.5 17.5h-9l-2.5-4.2"/><path d="M3.5 17.5 6 21h12l2.5-3.5"/></svg>
+                        <span class="ata-drive-quota-title" data-i18n="backup.drive.title">Google Account Storage</span>
+                      </div>
+                      <div class="ata-drive-quota-actions">
+                        <span id="ata-drive-pct" class="ata-drive-pct-badge">--% used</span>
+                        <button type="button" id="ata-drive-refresh-btn" class="btn btn-secondary btn-compact ata-touch-btn ata-backup-icon-btn" title="Check Google Drive storage" aria-label="Check Google Drive storage">
+                          <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+                        </button>
+                      </div>
+                    </div>
+
+                    <div class="ata-drive-bar-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="ata-drive-progressbar">
+                      <div id="ata-drive-bar-fill" class="ata-drive-bar-fill"></div>
+                    </div>
+
+                    <div class="ata-drive-stats-row">
+                      <div class="ata-drive-stat">
+                        <span class="ata-drive-stat-lbl" data-i18n="backup.drive.used">Used</span>
+                        <strong id="ata-drive-used" class="ata-drive-stat-val">--</strong>
+                      </div>
+                      <div class="ata-drive-stat is-free">
+                        <span class="ata-drive-stat-lbl" data-i18n="backup.drive.free">Free</span>
+                        <strong id="ata-drive-free" class="ata-drive-stat-val">--</strong>
+                      </div>
+                      <div class="ata-drive-stat">
+                        <span class="ata-drive-stat-lbl" data-i18n="backup.drive.limit">Limit</span>
+                        <strong id="ata-drive-limit" class="ata-drive-stat-val">--</strong>
+                      </div>
+                    </div>
+
+                    <p id="ata-drive-status" class="ata-drive-status" data-i18n="backup.drive.hint">Total account quota (Drive + Gmail + Photos).</p>
+                  </div>
+                </div>
+              </section>
+
+              <!-- 2. Export Backup (Download JSON) -->
+              <section class="ata-card ata-settings-card ata-backup-card is-export hidden" data-backup-panel="export" aria-label="Export JSON Backup">
+                <div class="ata-backup-card-head">
+                  <div class="ata-backup-head-main">
+                    <span class="ata-backup-fn-icon is-export" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                    </span>
+                    <div class="ata-backup-head-copy">
+                      <h3 class="ata-card-title" data-i18n="backup.export.title">Export Backup</h3>
+                      <p class="ata-card-meta" data-i18n="backup.export.sub">Download Firestore data into one JSON file.</p>
+                    </div>
+                  </div>
+                  <button type="button" id="ata-backup-refresh-btn" class="btn btn-secondary btn-compact ata-touch-btn ata-backup-icon-btn" title="Refresh cloud counts" aria-label="Refresh cloud counts">
                     <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
                   </button>
                 </div>
 
-                <div class="ata-backup-stats-grid">
+                <div class="ata-backup-stats-grid is-cloud-counts">
                   <div class="ata-backup-stat">
-                    <span class="ata-backup-stat-lbl" data-i18n="backup.stat.users">Users &amp; Admins</span>
+                    <span class="ata-backup-stat-lbl" data-i18n="backup.stat.users">Users</span>
                     <strong id="ata-backup-count-users" class="ata-backup-stat-val">--</strong>
                   </div>
                   <div class="ata-backup-stat">
@@ -2546,68 +2711,9 @@
                     <strong id="ata-backup-count-masterlogs" class="ata-backup-stat-val">--</strong>
                   </div>
                   <div class="ata-backup-stat">
-                    <span class="ata-backup-stat-lbl" data-i18n="backup.stat.notifs">Push Notices</span>
+                    <span class="ata-backup-stat-lbl" data-i18n="backup.stat.notifs">Notices</span>
                     <strong id="ata-backup-count-notifs" class="ata-backup-stat-val">--</strong>
                   </div>
-                </div>
-
-                <!-- Live Firestore Quota Meter (Reads / Writes / 1 GiB Storage) -->
-                <div id="ata-fb-quota-box" class="ata-drive-quota-box ata-fb-quota-box" aria-label="Firestore Free Quota Monitor">
-                  <div class="ata-drive-quota-head">
-                    <div class="ata-drive-quota-title-wrap">
-                      <svg class="ata-drive-icon ata-fb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="M12 15l-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/></svg>
-                      <span class="ata-drive-quota-title" data-i18n="backup.fbQuota.title">Firestore Free Quota</span>
-                    </div>
-                    <div class="ata-drive-quota-actions">
-                      <span id="ata-fb-pt-day" class="ata-fb-pt-badge">-- PT</span>
-                    </div>
-                  </div>
-
-                  <div class="ata-fb-meters-grid">
-                    <div class="ata-fb-meter-row">
-                      <div class="ata-fb-meter-head">
-                        <span class="ata-fb-meter-lbl" data-i18n="backup.fbQuota.reads">Read Units Today</span>
-                        <span class="ata-fb-meter-nums">
-                          <strong id="ata-fb-reads-val">-- / 50,000</strong>
-                          <span id="ata-fb-reads-free" class="ata-fb-meter-free">Free: --</span>
-                          <span id="ata-fb-reads-pct" class="ata-drive-pct-badge">--%</span>
-                        </span>
-                      </div>
-                      <div class="ata-drive-bar-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="ata-fb-reads-track">
-                        <div id="ata-fb-reads-bar" class="ata-drive-bar-fill"></div>
-                      </div>
-                    </div>
-
-                    <div class="ata-fb-meter-row">
-                      <div class="ata-fb-meter-head">
-                        <span class="ata-fb-meter-lbl" data-i18n="backup.fbQuota.writes">Write + Delete Units Today</span>
-                        <span class="ata-fb-meter-nums">
-                          <strong id="ata-fb-writes-val">-- / 40,000</strong>
-                          <span id="ata-fb-writes-free" class="ata-fb-meter-free">Free: --</span>
-                          <span id="ata-fb-writes-pct" class="ata-drive-pct-badge">--%</span>
-                        </span>
-                      </div>
-                      <div class="ata-drive-bar-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="ata-fb-writes-track">
-                        <div id="ata-fb-writes-bar" class="ata-drive-bar-fill"></div>
-                      </div>
-                    </div>
-
-                    <div class="ata-fb-meter-row">
-                      <div class="ata-fb-meter-head">
-                        <span class="ata-fb-meter-lbl" data-i18n="backup.fbQuota.storage">Firestore Storage (1 GiB)</span>
-                        <span class="ata-fb-meter-nums">
-                          <strong id="ata-fb-storage-val">-- / 1.00 GiB</strong>
-                          <span id="ata-fb-storage-free" class="ata-fb-meter-free">Free: --</span>
-                          <span id="ata-fb-storage-pct" class="ata-drive-pct-badge">--%</span>
-                        </span>
-                      </div>
-                      <div class="ata-drive-bar-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="ata-fb-storage-track">
-                        <div id="ata-fb-storage-bar" class="ata-drive-bar-fill"></div>
-                      </div>
-                    </div>
-                  </div>
-
-                  <p id="ata-fb-quota-status" class="ata-drive-status" data-i18n="backup.fbQuota.hint">Tracks all-device billing units + official Firestore doc/index byte storage formula (resets midnight Pacific Time).</p>
                 </div>
 
                 <div class="ata-backup-actions-row">
@@ -2616,21 +2722,26 @@
                     <span id="ata-backup-export-lbl" data-i18n="backup.export.btn">Download JSON Backup</span>
                   </button>
                 </div>
-                <p class="ata-backup-note" data-i18n="backup.export.note">Note: Google Sheets &amp; Drive data (PF records, attendance punches &amp; verification photos) are stored separately and exported directly from Google Sheets.</p>
+                <p class="ata-backup-note" data-i18n="backup.export.note">Google Sheets &amp; Drive data (PF, attendance &amp; photos) export separately from Google Sheets.</p>
               </section>
 
-              <!-- Card 2: Restore / Import Backup -->
-              <section class="ata-card ata-settings-card ata-backup-card" aria-label="Import JSON Backup">
+              <!-- 3. Restore Backup (Import JSON) -->
+              <section class="ata-card ata-settings-card ata-backup-card is-import hidden" data-backup-panel="import" aria-label="Import JSON Backup">
                 <div class="ata-backup-card-head">
-                  <div>
-                    <h3 class="ata-card-title" data-i18n="backup.import.title">Import / Restore from JSON</h3>
-                    <p class="ata-card-meta" data-i18n="backup.import.sub">Select a previously exported G4S Cumilla backup .json file to restore missing or updated records into Firestore.</p>
+                  <div class="ata-backup-head-main">
+                    <span class="ata-backup-fn-icon is-import" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                    </span>
+                    <div class="ata-backup-head-copy">
+                      <h3 class="ata-card-title" data-i18n="backup.import.title">Restore Backup</h3>
+                      <p class="ata-card-meta" data-i18n="backup.import.sub">Import a saved JSON backup back into Firestore.</p>
+                    </div>
                   </div>
                 </div>
 
                 <div class="ata-backup-file-row">
                   <label for="ata-backup-file-input" class="ata-backup-file-picker">
-                    <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                    <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
                     <span data-i18n="backup.import.pickFile">Choose Backup .json File</span>
                     <input id="ata-backup-file-input" type="file" accept=".json,application/json" class="ata-backup-file-hidden" />
                   </label>
@@ -2650,15 +2761,15 @@
                       <strong id="ata-backup-prev-users" class="ata-backup-stat-val">0</strong>
                     </div>
                     <div class="ata-backup-stat">
-                      <span class="ata-backup-stat-lbl">Email Configs</span>
+                      <span class="ata-backup-stat-lbl">Configs</span>
                       <strong id="ata-backup-prev-settings" class="ata-backup-stat-val">0</strong>
                     </div>
                     <div class="ata-backup-stat">
-                      <span class="ata-backup-stat-lbl">Masterlogs</span>
+                      <span class="ata-backup-stat-lbl">Logs</span>
                       <strong id="ata-backup-prev-masterlogs" class="ata-backup-stat-val">0</strong>
                     </div>
                     <div class="ata-backup-stat">
-                      <span class="ata-backup-stat-lbl">Push Notices</span>
+                      <span class="ata-backup-stat-lbl">Notices</span>
                       <strong id="ata-backup-prev-notifs" class="ata-backup-stat-val">0</strong>
                     </div>
                   </div>
@@ -2684,56 +2795,24 @@
                 <div id="ata-backup-result" class="ata-backup-result hidden" aria-live="polite"></div>
               </section>
 
-              <!-- Card 3: Old Data Cleanup (Unified Timeline across Firebase, Google Sheet & Drive) -->
-              <section id="ata-cleanup-card" class="ata-card ata-settings-card ata-backup-card ata-cleanup-card" aria-label="Old Data Cleanup">
+              <!-- 4. Old Data Cleanup (Separate Danger Zone) -->
+              <section id="ata-cleanup-card" class="ata-card ata-settings-card ata-backup-card ata-cleanup-card is-cleanup hidden" data-backup-panel="cleanup" aria-label="Old Data Cleanup">
                 <div class="ata-backup-card-head">
-                  <div>
-                    <h3 class="ata-card-title" data-i18n="backup.cleanup.title">Old Data Cleanup</h3>
-                    <p class="ata-card-meta" data-i18n="backup.cleanup.sub">Deletes old records before the same cutoff date across Firebase, Google Sheet &amp; Google Drive. User accounts, PINs &amp; PF directory stay protected.</p>
+                  <div class="ata-backup-head-main">
+                    <span class="ata-backup-fn-icon is-cleanup" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                    </span>
+                    <div class="ata-backup-head-copy">
+                      <h3 class="ata-card-title" data-i18n="backup.cleanup.title">Old Data Cleanup</h3>
+                      <p class="ata-card-meta" data-i18n="backup.cleanup.sub">Delete old logs, sheet rows &amp; Drive photos.</p>
+                    </div>
                   </div>
                   <span id="ata-cleanup-cutoff-badge" class="ata-cleanup-cutoff-badge">Before --</span>
                 </div>
 
-                <!-- Google Drive Account Storage Meter (live quota from DriveApp) -->
-                <div id="ata-drive-quota-box" class="ata-drive-quota-box" aria-label="Google Drive Storage">
-                  <div class="ata-drive-quota-head">
-                    <div class="ata-drive-quota-title-wrap">
-                      <svg class="ata-drive-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3 3.5 17.5h5L17 3h-5z"/><path d="M15.5 9.5 20.5 17.5h-9l-2.5-4.2"/><path d="M3.5 17.5 6 21h12l2.5-3.5"/></svg>
-                      <span class="ata-drive-quota-title" data-i18n="backup.drive.title">Google Drive Storage</span>
-                    </div>
-                    <div class="ata-drive-quota-actions">
-                      <span id="ata-drive-pct" class="ata-drive-pct-badge">--%</span>
-                      <button type="button" id="ata-drive-refresh-btn" class="btn btn-secondary btn-compact ata-touch-btn" title="Check Google Drive storage" aria-label="Check Google Drive storage">
-                        <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
-                      </button>
-                    </div>
-                  </div>
-
-                  <div class="ata-drive-bar-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="ata-drive-progressbar">
-                    <div id="ata-drive-bar-fill" class="ata-drive-bar-fill"></div>
-                  </div>
-
-                  <div class="ata-drive-stats-row">
-                    <div class="ata-drive-stat">
-                      <span class="ata-drive-stat-lbl" data-i18n="backup.drive.used">Used</span>
-                      <strong id="ata-drive-used" class="ata-drive-stat-val">--</strong>
-                    </div>
-                    <div class="ata-drive-stat is-free">
-                      <span class="ata-drive-stat-lbl" data-i18n="backup.drive.free">Available</span>
-                      <strong id="ata-drive-free" class="ata-drive-stat-val">--</strong>
-                    </div>
-                    <div class="ata-drive-stat">
-                      <span class="ata-drive-stat-lbl" data-i18n="backup.drive.limit">Account Limit</span>
-                      <strong id="ata-drive-limit" class="ata-drive-stat-val">--</strong>
-                    </div>
-                  </div>
-
-                  <p id="ata-drive-status" class="ata-drive-status" data-i18n="backup.drive.hint">Live storage usage &amp; quota read directly from Google Drive (Drive + Gmail + Photos).</p>
-                </div>
-
                 <div class="ata-cleanup-controls">
                   <label class="ata-field">
-                    <span class="ata-field-lbl" data-i18n="backup.cleanup.timelineLbl">Delete Data Older Than (Same Across All Storage)</span>
+                    <span class="ata-field-lbl" data-i18n="backup.cleanup.timelineLbl">Delete Older Than</span>
                     <select id="ata-cleanup-months" class="ata-select">
                       <option value="6">6 Months</option>
                       <option value="12" selected>12 Months (1 Year)</option>
@@ -2751,7 +2830,7 @@
                 <div id="ata-cleanup-preview" class="ata-backup-preview ata-cleanup-preview hidden">
                   <div class="ata-backup-stats-grid is-preview">
                     <div class="ata-backup-stat">
-                      <span class="ata-backup-stat-lbl">Firebase Logs</span>
+                      <span class="ata-backup-stat-lbl">FB Logs</span>
                       <strong id="ata-cleanup-prev-fb" class="ata-backup-stat-val">0</strong>
                     </div>
                     <div class="ata-backup-stat">
@@ -2759,11 +2838,11 @@
                       <strong id="ata-cleanup-prev-sheet" class="ata-backup-stat-val">0</strong>
                     </div>
                     <div class="ata-backup-stat">
-                      <span class="ata-backup-stat-lbl">Drive Selfies</span>
+                      <span class="ata-backup-stat-lbl">Selfies</span>
                       <strong id="ata-cleanup-prev-drive" class="ata-backup-stat-val">0</strong>
                     </div>
                     <div class="ata-backup-stat is-safe">
-                      <span class="ata-backup-stat-lbl">Users &amp; Emails</span>
+                      <span class="ata-backup-stat-lbl">Users</span>
                       <strong id="ata-cleanup-prev-safe" class="ata-backup-stat-val">Protected</strong>
                     </div>
                   </div>

@@ -1836,19 +1836,62 @@ function pruneEmptyPhotoSubfolders_() {
 function getDriveStorageSummary_() {
   let usedBytes = 0;
   let limitBytes = 0;
+  let usageInDriveBytes = 0;
+  let usageInTrashBytes = 0;
+  let scope = 'drive_only';
   let folderName = '';
+
+  // Try Advanced Drive Service first for TRUE total Google Account quota (Drive + Gmail + Photos)
   try {
-    usedBytes = Math.max(0, Number(DriveApp.getStorageUsed()) || 0);
-    limitBytes = Number(DriveApp.getStorageLimit());
-    if (!Number.isFinite(limitBytes) || limitBytes < 0) {
-      limitBytes = 0;
+    if (typeof Drive !== 'undefined' && Drive && Drive.About && typeof Drive.About.get === 'function') {
+      let about = null;
+      try {
+        // Drive API v3 (default when adding Drive API in Apps Script)
+        about = Drive.About.get({ fields: 'storageQuota' });
+      } catch (_) {
+        // Fallback for Drive API v2
+        about = Drive.About.get();
+      }
+      if (about && about.storageQuota) {
+        const sq = about.storageQuota;
+        usedBytes = Math.max(0, Number(sq.usage) || 0);
+        limitBytes = Number(sq.limit);
+        usageInDriveBytes = Math.max(0, Number(sq.usageInDrive) || 0);
+        usageInTrashBytes = Math.max(0, Number(sq.usageInDriveTrash) || 0);
+        scope = 'account_total';
+      } else if (about && (about.quotaBytesUsedAggregate !== undefined || about.quotaBytesTotal !== undefined)) {
+        usedBytes = Math.max(0, Number(about.quotaBytesUsedAggregate || about.quotaBytesUsed) || 0);
+        limitBytes = Number(about.quotaBytesTotal);
+        usageInDriveBytes = Math.max(0, Number(about.quotaBytesUsed) || 0);
+        usageInTrashBytes = Math.max(0, Number(about.quotaBytesUsedInTrash) || 0);
+        scope = 'account_total';
+      }
     }
-  } catch (err) {
-    return {
-      ok: false,
-      message: 'Unable to read Drive quota: ' + (err && err.message ? err.message : err)
-    };
+  } catch (_) {
+    scope = 'drive_only';
   }
+
+  // Fallback to built-in DriveApp (Drive files only — excludes Gmail & Google Photos)
+  if (scope !== 'account_total') {
+    try {
+      usedBytes = Math.max(0, Number(DriveApp.getStorageUsed()) || 0);
+      limitBytes = Number(DriveApp.getStorageLimit());
+      usageInDriveBytes = usedBytes;
+      if (!Number.isFinite(limitBytes) || limitBytes < 0) {
+        limitBytes = 0;
+      }
+    } catch (err) {
+      return {
+        ok: false,
+        message: 'Unable to read Google account quota: ' + (err && err.message ? err.message : err)
+      };
+    }
+  }
+
+  if (!Number.isFinite(limitBytes) || limitBytes < 0) {
+    limitBytes = 0;
+  }
+
   try {
     if (ATT_CONFIG.PHOTO_FOLDER_ID) {
       folderName = DriveApp.getFolderById(ATT_CONFIG.PHOTO_FOLDER_ID).getName();
@@ -1861,15 +1904,20 @@ function getDriveStorageSummary_() {
   const isUnlimited = limitBytes <= 0 || limitBytes > 1e17;
   const effectiveLimitBytes = isUnlimited ? 0 : limitBytes;
   const freeBytes = isUnlimited ? 0 : Math.max(0, effectiveLimitBytes - usedBytes);
+  const otherBytes = scope === 'account_total' ? Math.max(0, usedBytes - usageInDriveBytes - usageInTrashBytes) : 0;
   const usedPct = effectiveLimitBytes > 0
     ? Math.min(100, Math.round((usedBytes / effectiveLimitBytes) * 1000) / 10)
     : 0;
 
   return {
     ok: true,
+    scope: scope,
     usedBytes: usedBytes,
     limitBytes: effectiveLimitBytes,
     freeBytes: freeBytes,
+    usageInDriveBytes: usageInDriveBytes,
+    usageInTrashBytes: usageInTrashBytes,
+    gmailPhotosBytes: otherBytes,
     usedPct: usedPct,
     unlimited: isUnlimited,
     folderName: folderName
