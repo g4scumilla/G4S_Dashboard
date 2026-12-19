@@ -62,6 +62,7 @@ function doGet(e) {
 
     if (action === 'health') {
       const ss = SpreadsheetApp.getActiveSpreadsheet();
+      const mergedTabs = hasMergedPfTabs_(ss);
       let pfEndDate = '';
       try {
         pfEndDate = formatDisplayDate_(getEndOfCurrentMonth_());
@@ -73,6 +74,8 @@ function doGet(e) {
         service: 'G4S Cumilla Patrol Officers Attendance, Admin & PF API',
         status: 'ready',
         pfMerged: true,
+        pfTabsMerged: mergedTabs,
+        pfSource: mergedTabs ? 'merged_workbook' : 'separate_pf_sheet',
         serviceEndDate: pfEndDate,
         spreadsheetName: ss ? ss.getName() : 'Active Spreadsheet',
         remainingMailQuota: getSafeRemainingMailQuota_(),
@@ -270,6 +273,17 @@ function removeUnnecessaryTabs_(ss, deleteAllOtherTabs) {
   const keepSet = {};
   keepSet[ATT_CONFIG.SHEETS.ATTENDANCE.toLowerCase()] = true;
   keepSet[ATT_CONFIG.SHEETS.MAIL_LOGS.toLowerCase()] = true;
+  // Preserve merged PF tabs so cleanup/authorization never deletes PF data
+  if (typeof CONFIG !== 'undefined' && CONFIG) {
+    [
+      CONFIG.SOURCE_SHEET_NAME,
+      CONFIG.PF_ACTIVATED_SHEET_NAME,
+      CONFIG.DEST_SHEET_NAME,
+      CONFIG.LOG_SHEET_NAME
+    ].forEach(function (tabName) {
+      if (tabName) keepSet[String(tabName).trim().toLowerCase()] = true;
+    });
+  }
 
   const legacySet = {};
   for (let i = 0; i < ATT_CONFIG.LEGACY_TABS.length; i++) {
@@ -2046,7 +2060,8 @@ function cleanupOldAttendanceAndDriveByMonths(months) {
 
 // ============================================================================
 // Merged Provident Fund (PF) Inclusion Portal Backend (from Code.gs)
-// Opens PF Sheet explicitly by CONFIG.SPREADSHEET_ID
+// Automatically uses Attendance_Data_Web once PF tabs are merged; otherwise
+// falls back safely to CONFIG.SPREADSHEET_ID (zero downtime before/after merge).
 // ============================================================================
 
 const CONFIG = {
@@ -2062,6 +2077,119 @@ const CONFIG = {
   TIMEZONE: 'Asia/Dhaka'
 };
 
+function hasMergedPfTabs_(ss) {
+  if (!ss) return false;
+  return Boolean(
+    ss.getSheetByName(CONFIG.SOURCE_SHEET_NAME) &&
+    ss.getSheetByName(CONFIG.PF_ACTIVATED_SHEET_NAME) &&
+    ss.getSheetByName(CONFIG.DEST_SHEET_NAME)
+  );
+}
+
+function getPfSpreadsheet_() {
+  const activeSs = SpreadsheetApp.getActiveSpreadsheet();
+  if (hasMergedPfTabs_(activeSs)) {
+    return activeSs;
+  }
+  return SpreadsheetApp.openById(CONFIG.SPREADSHEET_ID);
+}
+
+/**
+ * One-tap SAFE merge helper:
+ * Copies every tab from the separate PF spreadsheet into Attendance_Data_Web
+ * preserving all values, formulas, formatting, colors, widths, and validation.
+ * - Never deletes or modifies the old PF spreadsheet (kept as backup).
+ * - Never overwrites tabs that already exist in Attendance_Data_Web.
+ * - Once copied, lookup/submit automatically switch to Attendance_Data_Web.
+ */
+function mergePfTabsIntoAttendanceWorkbook() {
+  const targetSs = SpreadsheetApp.getActiveSpreadsheet();
+  if (!targetSs) {
+    throw new Error('No bound Google Spreadsheet found. Open Apps Script from inside Attendance_Data_Web.');
+  }
+
+  const sourceSs = SpreadsheetApp.openById(CONFIG.SPREADSHEET_ID);
+  if (sourceSs.getId() === targetSs.getId()) {
+    const already = { ok: true, message: 'PF and Attendance are already the same spreadsheet.', copied: [], skipped: [] };
+    Logger.log(JSON.stringify(already, null, 2));
+    return already;
+  }
+
+  const sourceSheets = sourceSs.getSheets();
+  // Copy base data tabs first so cross-sheet formulas in List resolve cleanly
+  const priority = {};
+  priority[CONFIG.SOURCE_SHEET_NAME.toLowerCase()] = 1;
+  priority[CONFIG.PF_ACTIVATED_SHEET_NAME.toLowerCase()] = 2;
+  priority[CONFIG.DEST_SHEET_NAME.toLowerCase()] = 3;
+  priority[CONFIG.LOG_SHEET_NAME.toLowerCase()] = 4;
+
+  const orderedSheets = sourceSheets.slice().sort(function (a, b) {
+    const pa = priority[a.getName().trim().toLowerCase()] || 10;
+    const pb = priority[b.getName().trim().toLowerCase()] || 10;
+    return pa - pb;
+  });
+
+  const copied = [];
+  const skipped = [];
+  const errors = [];
+
+  for (let i = 0; i < orderedSheets.length; i++) {
+    const src = orderedSheets[i];
+    const name = src.getName();
+    if (targetSs.getSheetByName(name)) {
+      skipped.push({ name: name, reason: 'Already exists in target workbook' });
+      continue;
+    }
+    try {
+      const dst = src.copyTo(targetSs);
+      dst.setName(name);
+      // Preserve any cross-sheet formulas (e.g. referencing Data/PFactivated) that copyTo() may turn into #REF!
+      let restoredFormulas = 0;
+      const lastRow = src.getLastRow();
+      const lastCol = src.getLastColumn();
+      if (lastRow > 0 && lastCol > 0) {
+        const srcFormulas = src.getRange(1, 1, lastRow, lastCol).getFormulas();
+        const dstRange = dst.getRange(1, 1, lastRow, lastCol);
+        const dstFormulas = dstRange.getFormulas();
+        const dstDisplay = dstRange.getDisplayValues();
+        for (let rr = 0; rr < lastRow; rr++) {
+          for (let cc = 0; cc < lastCol; cc++) {
+            const f = srcFormulas[rr][cc];
+            if (f && (dstFormulas[rr][cc] !== f || String(dstDisplay[rr][cc]).indexOf('#REF!') !== -1)) {
+              dst.getRange(rr + 1, cc + 1).setFormula(f);
+              restoredFormulas++;
+            }
+          }
+        }
+      }
+      copied.push({
+        name: name,
+        sourceRows: lastRow,
+        copiedRows: dst.getLastRow(),
+        sourceCols: lastCol,
+        copiedCols: dst.getLastColumn(),
+        restoredFormulas: restoredFormulas
+      });
+    } catch (err) {
+      errors.push({ name: name, error: String(err && err.message ? err.message : err) });
+    }
+  }
+
+  SpreadsheetApp.flush();
+
+  const summary = {
+    ok: errors.length === 0,
+    targetWorkbook: targetSs.getName(),
+    sourceWorkbook: sourceSs.getName(),
+    pfTabsReadyInMergedWorkbook: hasMergedPfTabs_(targetSs),
+    copied: copied,
+    skipped: skipped,
+    errors: errors
+  };
+  Logger.log('PF Merge Summary:\n' + JSON.stringify(summary, null, 2));
+  return summary;
+}
+
 function handleLookup_(rawClock) {
   const clock = normalizeClockInput_(rawClock);
   if (!clock) {
@@ -2072,7 +2200,7 @@ function handleLookup_(rawClock) {
     };
   }
 
-  const ss = SpreadsheetApp.openById(CONFIG.SPREADSHEET_ID);
+  const ss = getPfSpreadsheet_();
   const employee = findEmployeeByClock_(ss, clock);
 
   if (!employee) {
@@ -2122,7 +2250,7 @@ function handleSubmit_(rawClock) {
   lock.waitLock(15000);
 
   try {
-    const ss = SpreadsheetApp.openById(CONFIG.SPREADSHEET_ID);
+    const ss = getPfSpreadsheet_();
     const employee = findEmployeeByClock_(ss, clock);
 
     if (!employee) {
