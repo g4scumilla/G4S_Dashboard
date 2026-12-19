@@ -1320,6 +1320,12 @@ html.dark #tools-menu-view .tools-prefs-merged-bar .tools-choice-btn.is-active {
   color: #065f46;
 }
 
+.tools-icon-script-runner {
+  background: linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%);
+  border-color: #fdba74;
+  color: #c2410c;
+}
+
 .tools-icon-theme {
   background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
   border-color: #fcd34d;
@@ -5623,6 +5629,236 @@ html.dark .pfexp-table tbody td {
 
 html.dark .pfexp-table tbody tr:nth-child(even) {
   background: rgba(30, 41, 59, 0.45);
+}
+
+html.dark .tools-icon-script-runner {
+  background: rgba(249, 115, 22, 0.18);
+  border-color: rgba(253, 186, 116, 0.42);
+  color: #fdba74;
+}
+
+/* ===== Admin Script Runner ===== */
+.srun-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.srun-card {
+  padding: 10px;
+}
+
+.srun-key-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.srun-key-lbl {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #334155;
+}
+
+.srun-key-status {
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: #64748b;
+  white-space: nowrap;
+}
+
+.srun-key-status.is-ok {
+  color: #047857;
+}
+
+.srun-key-status.is-warn {
+  color: #b45309;
+}
+
+.srun-key-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 6px;
+}
+
+.srun-key-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.srun-key-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.srun-mini-btn {
+  height: 30px;
+  padding: 0 9px;
+  font-size: 0.72rem;
+  white-space: nowrap;
+}
+
+.srun-task-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.srun-task-card {
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+
+.srun-task-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.srun-task-copy {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.srun-task-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 2px;
+}
+
+.srun-task-title {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.srun-risk-badge {
+  font-size: 0.6rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 5px;
+  border: 1px solid #cbd5e1;
+  color: #334155;
+  background: #ffffff;
+}
+
+.srun-risk-badge.is-safe {
+  border-color: #6ee7b7;
+  color: #047857;
+  background: #ecfdf5;
+}
+
+.srun-risk-badge.is-write {
+  border-color: #93c5fd;
+  color: #1d4ed8;
+  background: #eff6ff;
+}
+
+.srun-risk-badge.is-high {
+  border-color: #fca5a5;
+  color: #b91c1c;
+  background: #fef2f2;
+}
+
+.srun-task-desc {
+  margin: 0;
+  font-size: 0.7rem;
+  line-height: 1.25;
+  color: #64748b;
+}
+
+.srun-task-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.srun-run-btn {
+  min-height: 30px;
+  padding: 0 10px;
+  font-size: 0.73rem;
+  white-space: nowrap;
+}
+
+.srun-result-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.srun-result-meta {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #334155;
+}
+
+.srun-result-meta.is-ok {
+  color: #047857;
+}
+
+.srun-result-meta.is-err {
+  color: #b91c1c;
+}
+
+.srun-result-pre {
+  margin: 0;
+  padding: 8px;
+  background: #0f172a;
+  color: #e2e8f0;
+  border-radius: 7px;
+  font-size: 0.68rem;
+  line-height: 1.35;
+  max-height: 280px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+html.dark .srun-key-lbl,
+html.dark .srun-task-title,
+html.dark .srun-result-meta {
+  color: #f1f5f9;
+}
+
+html.dark .srun-task-card {
+  background: rgba(30, 41, 59, 0.65);
+  border-color: rgba(148, 163, 184, 0.25);
+}
+
+html.dark .srun-task-desc {
+  color: #94a3b8;
+}
+
+html.dark .srun-risk-badge.is-safe {
+  background: rgba(16, 185, 129, 0.16);
+  border-color: rgba(52, 211, 153, 0.4);
+  color: #6ee7b7;
+}
+
+html.dark .srun-risk-badge.is-write {
+  background: rgba(59, 130, 246, 0.16);
+  border-color: rgba(147, 197, 253, 0.4);
+  color: #93c5fd;
+}
+
+html.dark .srun-risk-badge.is-high {
+  background: rgba(239, 68, 68, 0.16);
+  border-color: rgba(252, 165, 165, 0.4);
+  color: #fca5a5;
 }
 
 html.dark .tools-icon-push-notif {

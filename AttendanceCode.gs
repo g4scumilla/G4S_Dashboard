@@ -96,6 +96,9 @@ function doGet(e) {
       const incEmpty = String(params.includeEmpty || '').toLowerCase() === 'true' || params.includeEmpty === '1';
       return attJsonResponse_(handleExportPfList_({ includeEmpty: incEmpty }));
     }
+    if (action === 'listadmintasks') {
+      return attJsonResponse_(handleListAdminTasks_());
+    }
 
     return attJsonResponse_({
       ok: false,
@@ -155,6 +158,12 @@ function doPost(e) {
     if (action === 'pfexportlist') {
       const incEmpty = Boolean(payload.includeEmpty);
       return attJsonResponse_(handleExportPfList_({ includeEmpty: incEmpty }));
+    }
+    if (action === 'listadmintasks') {
+      return attJsonResponse_(handleListAdminTasks_());
+    }
+    if (action === 'runadmintask') {
+      return attJsonResponse_(handleRunAdminTask_(payload));
     }
 
     return attJsonResponse_({
@@ -2294,6 +2303,169 @@ function handleExportPfList_(options) {
     serviceEndDate: serviceEndDate,
     exportedAt: Utilities.formatDate(now, CONFIG.TIMEZONE, 'dd-MMM-yyyy, hh:mm:ss a'),
     exportedIso: now.toISOString()
+  };
+}
+
+// ============================================================================
+// Secure Admin Script Runner (run allowlisted tasks directly from the app)
+// Requires one-time secret: Apps Script -> Project Settings -> Script Properties
+// Add property: SCRIPT_RUNNER_KEY = <your private passcode>
+// ============================================================================
+
+const ADMIN_TASK_REGISTRY_ = [
+  {
+    id: 'list_tabs',
+    title: 'Inspect Workbook Tabs',
+    description: 'Lists every tab name, row count, column count & headers (read-only).',
+    risk: 'safe',
+    run: function () {
+      return listWorkbookTabsSummary_();
+    }
+  },
+  {
+    id: 'health_summary',
+    title: 'Workbook & Quota Summary',
+    description: 'Checks merged PF status, remaining daily mail quota & Drive storage.',
+    risk: 'safe',
+    run: function () {
+      const ss = SpreadsheetApp.getActiveSpreadsheet();
+      const merged = hasMergedPfTabs_(ss);
+      return {
+        ok: true,
+        spreadsheetName: ss ? ss.getName() : 'N/A',
+        pfTabsMerged: merged,
+        pfSource: merged ? 'merged_workbook' : 'separate_pf_sheet',
+        remainingMailQuota: getSafeRemainingMailQuota_(),
+        driveStorage: getDriveStorageSummary_()
+      };
+    }
+  },
+  {
+    id: 'merge_pf_tabs',
+    title: 'Merge PF Tabs',
+    description: 'Safely copies any missing PF tabs into this workbook (never deletes old sheet).',
+    risk: 'write',
+    run: function () {
+      return mergePfTabsIntoAttendanceWorkbook();
+    }
+  },
+  {
+    id: 'cleanup_tabs',
+    title: 'Cleanup Demo Rows & Legacy Tabs',
+    description: 'Cleans demo/old mail rows & unused tabs while keeping Attendance, MailLogs & PF tabs.',
+    risk: 'high',
+    run: function () {
+      return cleanupSheetDataAndTabs();
+    }
+  }
+];
+
+function constantTimeEqual_(a, b) {
+  const s1 = String(a || '');
+  const s2 = String(b || '');
+  let diff = s1.length ^ s2.length;
+  const maxLen = Math.max(s1.length, s2.length);
+  for (let i = 0; i < maxLen; i++) {
+    diff |= (s1.charCodeAt(i) || 0) ^ (s2.charCodeAt(i) || 0);
+  }
+  return diff === 0;
+}
+
+function getConfiguredRunnerKey_() {
+  try {
+    return String(PropertiesService.getScriptProperties().getProperty('SCRIPT_RUNNER_KEY') || '').trim();
+  } catch (_) {
+    return '';
+  }
+}
+
+function handleListAdminTasks_() {
+  return {
+    ok: true,
+    keyConfigured: Boolean(getConfiguredRunnerKey_()),
+    tasks: ADMIN_TASK_REGISTRY_.map(function (t) {
+      return {
+        id: t.id,
+        title: t.title,
+        description: t.description,
+        risk: t.risk
+      };
+    })
+  };
+}
+
+function handleRunAdminTask_(payload) {
+  const configuredKey = getConfiguredRunnerKey_();
+  if (!configuredKey) {
+    return {
+      ok: false,
+      code: 'KEY_NOT_SET',
+      message: 'Set SCRIPT_RUNNER_KEY in Apps Script -> Project Settings -> Script Properties first (one-time setup).'
+    };
+  }
+
+  const providedKey = String((payload && payload.runnerKey) || '').trim();
+  if (!providedKey || !constantTimeEqual_(providedKey, configuredKey)) {
+    return {
+      ok: false,
+      code: 'UNAUTHORIZED',
+      message: 'Invalid Runner Key. Check your SCRIPT_RUNNER_KEY and try again.'
+    };
+  }
+
+  const taskId = String((payload && payload.taskId) || '').trim();
+  let matched = null;
+  for (let i = 0; i < ADMIN_TASK_REGISTRY_.length; i++) {
+    if (ADMIN_TASK_REGISTRY_[i].id === taskId) {
+      matched = ADMIN_TASK_REGISTRY_[i];
+      break;
+    }
+  }
+  if (!matched) {
+    return {
+      ok: false,
+      code: 'TASK_NOT_FOUND',
+      message: 'Unknown task "' + taskId + '". Refresh task list and try again.'
+    };
+  }
+
+  const startedAt = new Date();
+  const result = matched.run();
+  return {
+    ok: true,
+    taskId: matched.id,
+    taskTitle: matched.title,
+    executedAt: Utilities.formatDate(startedAt, ATT_CONFIG.TIMEZONE, 'dd-MMM-yyyy, hh:mm:ss a'),
+    result: result
+  };
+}
+
+function listWorkbookTabsSummary_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (!ss) {
+    throw new Error('No bound Google Spreadsheet found.');
+  }
+  const tabs = ss.getSheets().map(function (sh) {
+    const lastRow = sh.getLastRow();
+    const lastCol = sh.getLastColumn();
+    let sampleHeaders = [];
+    if (lastRow > 0 && lastCol > 0) {
+      sampleHeaders = sh.getRange(1, 1, 1, Math.min(lastCol, 15))
+        .getDisplayValues()[0]
+        .map(function (v) { return String(v || '').trim(); });
+    }
+    return {
+      name: sh.getName(),
+      sheetId: sh.getSheetId(),
+      rows: lastRow,
+      cols: lastCol,
+      row1Preview: sampleHeaders
+    };
+  });
+  return {
+    spreadsheetName: ss.getName(),
+    tabCount: tabs.length,
+    tabs: tabs
   };
 }
 

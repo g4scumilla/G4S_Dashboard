@@ -46,6 +46,10 @@ import {
   refreshPfExportLanguage
 } from './pfExport.js';
 import {
+  initScriptRunnerModule,
+  refreshScriptRunnerLanguage
+} from './scriptRunner.js';
+import {
   initTrainingModule,
   refreshTrainingLanguage
 } from './training.js';
@@ -131,6 +135,9 @@ const els = {
   toolsPfExportLink: document.getElementById('tools-pf-export-link'),
   toolsPfExportView: document.getElementById('tools-pf-export-view'),
   toolsPfExportBackBtn: document.getElementById('pfexp-back-btn'),
+  toolsScriptRunnerLink: document.getElementById('tools-script-runner-link'),
+  toolsScriptRunnerView: document.getElementById('tools-script-runner-view'),
+  toolsScriptRunnerBackBtn: document.getElementById('srun-back-btn'),
   toolsFaqLink: document.getElementById('tools-faq-link'),
   toolsFaqView: document.getElementById('tools-faq-view'),
   toolsFaqBackBtn: document.getElementById('tools-faq-back-btn'),
@@ -434,6 +441,10 @@ function init() {
     isAdminLoggedIn: isAttendanceAdminLoggedIn,
     t,
     getLang: getCurrentLang
+  });
+  initScriptRunnerModule({
+    isAdminLoggedIn: isAttendanceAdminLoggedIn,
+    t
   });
   lastAuthLoggedInState = isAnyUserLoggedIn();
   const handleAuthLifecycleUpdate = () => {
@@ -1330,6 +1341,22 @@ function initToolsMenu() {
 
   if (els.toolsPfExportBackBtn) {
     els.toolsPfExportBackBtn.addEventListener('click', (event) => {
+      event.preventDefault();
+      navigateToHash('#tools');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  if (els.toolsScriptRunnerLink) {
+    els.toolsScriptRunnerLink.addEventListener('click', (event) => {
+      event.preventDefault();
+      navigateToHash('#tools-script-runner');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  if (els.toolsScriptRunnerBackBtn) {
+    els.toolsScriptRunnerBackBtn.addEventListener('click', (event) => {
       event.preventDefault();
       navigateToHash('#tools');
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -3447,6 +3474,7 @@ function applyLanguage(lang) {
   refreshAttendanceLanguage();
   refreshAttendanceAdminLanguage();
   refreshPfExportLanguage();
+  refreshScriptRunnerLanguage();
   refreshTrainingLanguage();
   refreshMasterlogsLanguage();
 
@@ -3552,6 +3580,7 @@ function canGoBackInPortal() {
     hash === '#tools-masterlogs' ||
     hash === '#tools-limitations' ||
     hash === '#tools-pf-export' ||
+    hash === '#tools-script-runner' ||
     isBackupRouteHash(hash) ||
     hash === '#tools-faq' ||
     hash === '#tools-privacy' ||
@@ -3628,6 +3657,7 @@ function handleNavBack() {
     hash === '#tools-masterlogs' ||
     hash === '#tools-limitations' ||
     hash === '#tools-pf-export' ||
+    hash === '#tools-script-runner' ||
     hash === '#tools-backup' ||
     hash === '#tools-faq' ||
     hash === '#tools-privacy' ||
@@ -3699,6 +3729,7 @@ function syncMobileBottomNav(hash) {
     normalized === '#tools-masterlogs' ||
     normalized === '#tools-limitations' ||
     normalized === '#tools-pf-export' ||
+    normalized === '#tools-script-runner' ||
     isBackupRouteHash(normalized) ||
     normalized === '#tools-faq' ||
     normalized === '#tools-privacy' ||
@@ -4199,6 +4230,7 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
       hash === '#tools-masterlogs' ||
       hash === '#tools-limitations' ||
       hash === '#tools-pf-export' ||
+      hash === '#tools-script-runner' ||
       isBackupRouteHash(hash))
   ) {
     try {
@@ -4231,6 +4263,7 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
     hash === '#tools-masterlogs' ||
     hash === '#tools-limitations' ||
     hash === '#tools-pf-export' ||
+    hash === '#tools-script-runner' ||
     isBackupRouteHash(hash) ||
     hash === '#tools-faq' ||
     hash === '#tools-privacy' ||
@@ -4270,6 +4303,7 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
       hash === '#tools-training' ||
       hash === '#tools-masterlogs' ||
       hash === '#tools-pf-export' ||
+      hash === '#tools-script-runner' ||
       isBackupRouteHash(hash) ||
       hash === '#tools-id-card'
     ) {
@@ -4292,6 +4326,7 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
   hideElement(els.toolsLimitationsView);
   hideElement(els.toolsBackupView);
   hideElement(els.toolsPfExportView);
+  hideElement(els.toolsScriptRunnerView);
   hideElement(els.toolsIdCardView);
   hideElement(els.toolsFaqView);
   hideElement(els.toolsPrivacyView);
@@ -4378,6 +4413,11 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
     window.dispatchEvent(new CustomEvent('g4s:open-pf-export'));
     activeViewEl = els.toolsPfExportView;
     activeRouteKey = `pf-export:${adminOn ? 'in' : 'guest'}`;
+  } else if (hash === '#tools-script-runner') {
+    showElement(els.toolsScriptRunnerView);
+    window.dispatchEvent(new CustomEvent('g4s:open-script-runner'));
+    activeViewEl = els.toolsScriptRunnerView;
+    activeRouteKey = `script-runner:${adminOn ? 'in' : 'guest'}`;
   } else if (hash === '#tools-id-card') {
     showElement(els.toolsIdCardView);
     menuTitleKey = 'idcard.title';

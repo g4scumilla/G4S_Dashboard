@@ -1,0 +1,433 @@
+/**
+ * Admin Apps Script Runner Module (scriptRunner.js)
+ * Lets signed-in Admins run allowlisted Apps Script tasks directly inside
+ * Admin Controls — protected by a secret SCRIPT_RUNNER_KEY stored in Apps Script
+ * Script Properties (never hardcoded in source code).
+ */
+
+const SCRIPT_RUNNER_URL =
+  'https://script.google.com/macros/s/AKfycbwBMnDoMwWe6hfbB-pCsxMgfk-TZDI1yXfxovpT9VSoF4gteW5HxNx0j_T30m7pxtisKA/exec';
+const SCRIPT_RUNNER_KEY_STORAGE = 'g4s_script_runner_key_v1';
+
+const state = {
+  tasks: [],
+  keyConfigured: null,
+  loadingTasks: false,
+  runningTaskId: '',
+  pendingConfirmTaskId: '',
+  lastResult: null,
+  deps: {
+    isAdminLoggedIn: () => false,
+    t: (key) => key
+  },
+  els: {}
+};
+
+function $(id) {
+  return document.getElementById(id);
+}
+
+function tr(key, fallback) {
+  const fn = state.deps && state.deps.t;
+  if (typeof fn === 'function') {
+    const val = fn(key);
+    if (val && val !== key) return val;
+  }
+  return fallback;
+}
+
+function showBanner(kind, message) {
+  const banner = state.els.banner;
+  const textEl = state.els.bannerText;
+  if (!banner || !textEl) return;
+  if (!message) {
+    banner.classList.add('hidden');
+    textEl.textContent = '';
+    return;
+  }
+  banner.classList.remove('hidden', 'is-error', 'is-success', 'is-info');
+  if (kind === 'error') banner.classList.add('is-error');
+  else if (kind === 'success') banner.classList.add('is-success');
+  else banner.classList.add('is-info');
+  textEl.textContent = message;
+}
+
+function syncGate() {
+  const isAdmin = Boolean(state.deps.isAdminLoggedIn && state.deps.isAdminLoggedIn());
+  if (state.els.gate) state.els.gate.classList.toggle('hidden', isAdmin);
+  if (state.els.authContent) state.els.authContent.classList.toggle('hidden', !isAdmin);
+  return isAdmin;
+}
+
+function loadSavedKey() {
+  try {
+    return localStorage.getItem(SCRIPT_RUNNER_KEY_STORAGE) || '';
+  } catch (_) {
+    return '';
+  }
+}
+
+function saveKeyIfChecked() {
+  const input = state.els.keyInput;
+  const remember = state.els.rememberKey;
+  if (!input || !remember) return;
+  try {
+    if (remember.checked && input.value.trim()) {
+      localStorage.setItem(SCRIPT_RUNNER_KEY_STORAGE, input.value.trim());
+    } else if (!remember.checked) {
+      localStorage.removeItem(SCRIPT_RUNNER_KEY_STORAGE);
+    }
+  } catch (_) {}
+}
+
+function renderKeyStatus() {
+  const pill = state.els.keyStatus;
+  if (!pill) return;
+  pill.classList.remove('is-ok', 'is-warn');
+  if (state.keyConfigured === true) {
+    pill.textContent = tr('srun.keyReady', 'Key configured');
+    pill.classList.add('is-ok');
+  } else if (state.keyConfigured === false) {
+    pill.textContent = tr('srun.keyMissing', 'Key not set in Apps Script');
+    pill.classList.add('is-warn');
+  } else {
+    pill.textContent = tr('srun.keyUnknown', 'Checking...');
+  }
+}
+
+function renderResult() {
+  const card = state.els.resultCard;
+  const meta = state.els.resultMeta;
+  const pre = state.els.resultPre;
+  if (!card || !meta || !pre) return;
+  if (!state.lastResult) {
+    card.classList.add('hidden');
+    return;
+  }
+  card.classList.remove('hidden');
+  const { ok, taskTitle, timestamp, body } = state.lastResult;
+  meta.textContent = `${ok ? 'OK' : 'ERROR'} · ${taskTitle} · ${timestamp}`;
+  meta.classList.toggle('is-err', !ok);
+  meta.classList.toggle('is-ok', Boolean(ok));
+  pre.textContent = typeof body === 'string' ? body : JSON.stringify(body, null, 2);
+}
+
+function renderTasks() {
+  const listEl = state.els.taskList;
+  const emptyEl = state.els.emptyNote;
+  if (!listEl) return;
+
+  listEl.innerHTML = '';
+  if (!state.tasks || state.tasks.length === 0) {
+    if (emptyEl) {
+      emptyEl.textContent = state.loadingTasks
+        ? tr('srun.loadingTasks', 'Loading available script tasks...')
+        : tr('srun.noTasks', 'No tasks loaded yet. Push to GitHub to deploy, then tap Refresh.');
+      emptyEl.classList.remove('hidden');
+    }
+    return;
+  }
+
+  if (emptyEl) emptyEl.classList.add('hidden');
+
+  state.tasks.forEach((task) => {
+    const row = document.createElement('div');
+    row.className = 'srun-task-card';
+
+    const top = document.createElement('div');
+    top.className = 'srun-task-top';
+
+    const copy = document.createElement('div');
+    copy.className = 'srun-task-copy';
+
+    const titleRow = document.createElement('div');
+    titleRow.className = 'srun-task-title-row';
+
+    const title = document.createElement('strong');
+    title.className = 'srun-task-title';
+    title.textContent = String(task.title || task.id);
+
+    const badge = document.createElement('span');
+    const risk = String(task.risk || 'safe').toLowerCase();
+    badge.className = `srun-risk-badge is-${risk}`;
+    badge.textContent =
+      risk === 'high'
+        ? tr('srun.riskHigh', 'Cleanup')
+        : risk === 'write'
+          ? tr('srun.riskWrite', 'Creates/Copies')
+          : tr('srun.riskSafe', 'Read-Only');
+
+    titleRow.appendChild(title);
+    titleRow.appendChild(badge);
+
+    const desc = document.createElement('p');
+    desc.className = 'srun-task-desc';
+    desc.textContent = String(task.description || '');
+
+    copy.appendChild(titleRow);
+    copy.appendChild(desc);
+
+    const actions = document.createElement('div');
+    actions.className = 'srun-task-actions';
+
+    const isRunning = state.runningTaskId === task.id;
+    const isBusy = Boolean(state.runningTaskId);
+    const needsConfirm = risk === 'high';
+    const isConfirming = state.pendingConfirmTaskId === task.id;
+
+    if (needsConfirm && isConfirming) {
+      const confirmBtn = document.createElement('button');
+      confirmBtn.type = 'button';
+      confirmBtn.className = 'btn btn-danger btn-compact srun-run-btn';
+      confirmBtn.textContent = tr('srun.confirmRun', 'Confirm Run');
+      confirmBtn.disabled = isBusy;
+      confirmBtn.addEventListener('click', () => runTask(task));
+
+      const cancelBtn = document.createElement('button');
+      cancelBtn.type = 'button';
+      cancelBtn.className = 'btn btn-secondary btn-compact srun-run-btn';
+      cancelBtn.textContent = tr('srun.cancel', 'Cancel');
+      cancelBtn.disabled = isBusy;
+      cancelBtn.addEventListener('click', () => {
+        state.pendingConfirmTaskId = '';
+        renderTasks();
+      });
+
+      actions.appendChild(confirmBtn);
+      actions.appendChild(cancelBtn);
+    } else {
+      const runBtn = document.createElement('button');
+      runBtn.type = 'button';
+      runBtn.className = risk === 'high'
+        ? 'btn btn-secondary btn-compact srun-run-btn'
+        : 'btn btn-primary btn-compact srun-run-btn';
+      runBtn.disabled = isBusy;
+      runBtn.textContent = isRunning
+        ? tr('srun.running', 'Running...')
+        : tr('srun.runBtn', 'Run');
+      runBtn.addEventListener('click', () => {
+        if (needsConfirm) {
+          state.pendingConfirmTaskId = task.id;
+          renderTasks();
+          return;
+        }
+        runTask(task);
+      });
+      actions.appendChild(runBtn);
+    }
+
+    top.appendChild(copy);
+    top.appendChild(actions);
+    row.appendChild(top);
+    listEl.appendChild(row);
+  });
+}
+
+async function fetchTasks() {
+  if (state.loadingTasks) return;
+  state.loadingTasks = true;
+  if (state.els.refreshBtn) state.els.refreshBtn.disabled = true;
+  renderTasks();
+
+  try {
+    const resp = await fetch(`${SCRIPT_RUNNER_URL}?action=listadmintasks&_=${Date.now()}`, {
+      method: 'GET',
+      cache: 'no-store'
+    });
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const payload = await resp.json();
+    if (!payload || !payload.ok) {
+      throw new Error(payload?.message || 'Could not load script tasks.');
+    }
+    state.tasks = Array.isArray(payload.tasks) ? payload.tasks : [];
+    state.keyConfigured = Boolean(payload.keyConfigured);
+    renderKeyStatus();
+    if (!payload.keyConfigured) {
+      showBanner(
+        'info',
+        tr(
+          'srun.setupHint',
+          'One-time security setup: add SCRIPT_RUNNER_KEY in Apps Script → Project Settings → Script Properties.'
+        )
+      );
+    } else {
+      showBanner('', '');
+    }
+  } catch (err) {
+    state.keyConfigured = null;
+    renderKeyStatus();
+    const rawMsg = String((err && err.message) || err || '');
+    const msg = /UNKNOWN_ACTION/i.test(rawMsg)
+      ? tr('srun.deployHint', 'Push this update to GitHub so Apps Script auto-deploys, then tap Refresh.')
+      : rawMsg;
+    showBanner('error', msg);
+  } finally {
+    state.loadingTasks = false;
+    if (state.els.refreshBtn) state.els.refreshBtn.disabled = false;
+    renderTasks();
+  }
+}
+
+async function runTask(task) {
+  if (!syncGate() || state.runningTaskId) return;
+
+  const runnerKey = String(state.els.keyInput?.value || '').trim();
+  if (!runnerKey) {
+    showBanner('error', tr('srun.enterKey', 'Enter your SCRIPT_RUNNER_KEY first to run tasks safely.'));
+    state.els.keyInput?.focus();
+    return;
+  }
+
+  saveKeyIfChecked();
+  state.pendingConfirmTaskId = '';
+  state.runningTaskId = task.id;
+  renderTasks();
+  showBanner('info', `${tr('srun.running', 'Running...')} ${task.title}`);
+
+  try {
+    // Use text/plain to avoid CORS preflight OPTIONS on Google Apps Script Web Apps
+    const resp = await fetch(SCRIPT_RUNNER_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: 'runadmintask',
+        taskId: task.id,
+        runnerKey
+      })
+    });
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const payload = await resp.json();
+    const ts = new Date().toLocaleTimeString('en-GB');
+    state.lastResult = {
+      ok: Boolean(payload && payload.ok),
+      taskTitle: task.title || task.id,
+      timestamp: ts,
+      body: payload
+    };
+    renderResult();
+
+    if (payload && payload.ok) {
+      showBanner('success', `${tr('srun.runSuccess', 'Completed')}: ${task.title}`);
+    } else {
+      showBanner('error', payload?.message || tr('srun.runFailed', 'Task failed.'));
+    }
+  } catch (err) {
+    const ts = new Date().toLocaleTimeString('en-GB');
+    const msg = String((err && err.message) || err || 'Network error');
+    state.lastResult = {
+      ok: false,
+      taskTitle: task.title || task.id,
+      timestamp: ts,
+      body: { ok: false, message: msg }
+    };
+    renderResult();
+    showBanner('error', msg);
+  } finally {
+    state.runningTaskId = '';
+    renderTasks();
+  }
+}
+
+async function copyLastResult() {
+  if (!state.lastResult) return;
+  const text = JSON.stringify(state.lastResult.body, null, 2);
+  try {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      await navigator.clipboard.writeText(text);
+    } else {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
+    showBanner('success', tr('srun.copied', 'Result copied.'));
+  } catch (_) {
+    showBanner('error', tr('srun.copyFailed', 'Could not copy result.'));
+  }
+}
+
+export function initScriptRunnerModule(deps) {
+  if (deps) {
+    state.deps = { ...state.deps, ...deps };
+  }
+
+  state.els = {
+    banner: $('srun-banner'),
+    bannerText: $('srun-banner-text'),
+    gate: $('srun-gate'),
+    authContent: $('srun-auth-content'),
+    keyInput: $('srun-key-input'),
+    keyToggle: $('srun-key-toggle'),
+    rememberKey: $('srun-remember-key'),
+    clearKeyBtn: $('srun-clear-key-btn'),
+    keyStatus: $('srun-key-status'),
+    refreshBtn: $('srun-refresh-btn'),
+    taskList: $('srun-task-list'),
+    emptyNote: $('srun-empty-note'),
+    resultCard: $('srun-result-card'),
+    resultMeta: $('srun-result-meta'),
+    resultPre: $('srun-result-pre'),
+    copyBtn: $('srun-copy-result-btn')
+  };
+
+  const saved = loadSavedKey();
+  if (saved && state.els.keyInput) {
+    state.els.keyInput.value = saved;
+    if (state.els.rememberKey) state.els.rememberKey.checked = true;
+  }
+
+  if (state.els.keyToggle && state.els.keyInput) {
+    state.els.keyToggle.addEventListener('click', () => {
+      const hidden = state.els.keyInput.type === 'password';
+      state.els.keyInput.type = hidden ? 'text' : 'password';
+      state.els.keyToggle.textContent = hidden
+        ? tr('srun.hide', 'Hide')
+        : tr('srun.show', 'Show');
+    });
+  }
+
+  if (state.els.rememberKey) {
+    state.els.rememberKey.addEventListener('change', saveKeyIfChecked);
+  }
+
+  if (state.els.clearKeyBtn && state.els.keyInput) {
+    state.els.clearKeyBtn.addEventListener('click', () => {
+      state.els.keyInput.value = '';
+      if (state.els.rememberKey) state.els.rememberKey.checked = false;
+      try { localStorage.removeItem(SCRIPT_RUNNER_KEY_STORAGE); } catch (_) {}
+      showBanner('info', tr('srun.keyCleared', 'Saved key cleared from this device.'));
+    });
+  }
+
+  if (state.els.refreshBtn) {
+    state.els.refreshBtn.addEventListener('click', () => {
+      if (!syncGate()) return;
+      fetchTasks();
+    });
+  }
+
+  if (state.els.copyBtn) {
+    state.els.copyBtn.addEventListener('click', copyLastResult);
+  }
+
+  window.addEventListener('g4s:open-script-runner', () => {
+    openScriptRunnerView();
+  });
+}
+
+export function openScriptRunnerView() {
+  if (!syncGate()) return;
+  renderKeyStatus();
+  renderResult();
+  fetchTasks();
+}
+
+export function refreshScriptRunnerLanguage() {
+  renderKeyStatus();
+  renderTasks();
+  renderResult();
+}

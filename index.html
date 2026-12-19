@@ -778,6 +778,24 @@
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg>
                 </span>
               </a>
+
+              <!-- Admin Menu 8: Script Runner -->
+              <a href="#tools-script-runner" id="tools-script-runner-link" class="tools-menu-card" data-search-keywords="script runner apps script run command task automate tabs merge extract স্ক্রিপ্ট রানার অ্যাপস স্ক্রিপ্ট রান টাস্ক">
+                <div class="tools-card-icon-wrap tools-icon-script-runner" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polygon points="6 4 20 12 6 20 6 4"></polygon>
+                  </svg>
+                </div>
+                <div class="tools-card-heading-group">
+                  <div class="tools-card-title-row">
+                    <h3 class="tools-card-title" data-i18n="tools.scriptRunner.title">Script Runner</h3>
+                  </div>
+                  <p class="tools-card-sub" data-i18n="tools.scriptRunner.sub">Run Apps Script tasks from here.</p>
+                </div>
+                <span class="tools-chevron-tile" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg>
+                </span>
+              </a>
             </div>
           </section>
 
@@ -3151,6 +3169,83 @@
                 </div>
                 <p id="pfexp-empty-note" class="pfexp-empty-note">Loading List tab from Google Sheet...</p>
                 <div id="pfexp-table-wrap" class="pfexp-table-wrap" role="region" aria-label="PF List Preview Table"></div>
+              </section>
+            </div>
+          </div>
+        </div>
+
+        <!-- Standalone Admin Script Runner Subview -->
+        <div id="tools-script-runner-view" class="tools-subview hidden ata-nonprint" aria-label="Script Runner">
+          <div class="ata-shell">
+            <header class="ata-header menu-mod-header">
+              <div class="ata-header-left">
+                <a href="#tools" id="srun-back-btn" class="ata-back-btn" data-i18n-aria-label="tools.backToMenuAria" aria-label="Back to Menu">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+                </a>
+                <div class="menu-mod-icon tools-icon-script-runner" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polygon points="6 4 20 12 6 20 6 4"></polygon>
+                  </svg>
+                </div>
+                <div class="ata-header-copy">
+                  <span class="menu-mod-eyebrow" data-i18n="menuHeader.eyebrow.scriptRunner">Admin · Automation</span>
+                  <h2 class="ata-header-title" data-i18n="tools.scriptRunner.title">Script Runner</h2>
+                  <p class="ata-header-sub" data-i18n="tools.scriptRunner.viewSub">Run safe Apps Script tasks right inside Admin Controls.</p>
+                </div>
+              </div>
+            </header>
+
+            <div id="srun-banner" class="ata-banner hidden" role="status" aria-live="polite">
+              <span id="srun-banner-text"></span>
+            </div>
+
+            <section id="srun-gate" class="ata-card ata-settings-card ata-nonprint hidden" aria-label="Admin Login Required">
+              <div class="ata-gate-inner">
+                <div class="ata-gate-copy">
+                  <h3 class="ata-card-title" data-i18n="srun.gateTitle">Admin Login Required</h3>
+                  <p class="ata-card-meta" data-i18n="srun.gateSub">Sign in with your Admin credentials to run Apps Script tasks.</p>
+                </div>
+                <div class="att-gate-mode-switch">
+                  <a href="#tools-attendance-admin-settings" class="btn btn-primary btn-compact ata-touch-btn">
+                    <span data-i18n="srun.gateBtn">Open Admin Sign In</span>
+                  </a>
+                </div>
+              </div>
+            </section>
+
+            <div id="srun-auth-content" class="srun-stack">
+              <section class="ata-card srun-card">
+                <div class="srun-key-head">
+                  <span class="srun-key-lbl" data-i18n="srun.keyLabel">Runner Key (SCRIPT_RUNNER_KEY)</span>
+                  <span id="srun-key-status" class="srun-key-status">Checking...</span>
+                </div>
+                <div class="srun-key-row">
+                  <input type="password" id="srun-key-input" class="pfexp-input srun-key-input" autocomplete="off" placeholder="Enter your Apps Script Runner Key" />
+                  <button type="button" id="srun-key-toggle" class="btn btn-secondary btn-compact srun-mini-btn" data-i18n="srun.show">Show</button>
+                  <button type="button" id="srun-clear-key-btn" class="btn btn-secondary btn-compact srun-mini-btn" data-i18n="srun.clear">Clear</button>
+                </div>
+                <div class="srun-key-foot">
+                  <label class="pfexp-checkbox-wrap" for="srun-remember-key">
+                    <input type="checkbox" id="srun-remember-key" />
+                    <span data-i18n="srun.rememberKey">Save key on this device</span>
+                  </label>
+                  <button type="button" id="srun-refresh-btn" class="btn btn-secondary btn-compact srun-mini-btn">
+                    <span data-i18n="srun.refresh">Refresh Tasks</span>
+                  </button>
+                </div>
+              </section>
+
+              <section class="ata-card srun-card">
+                <p id="srun-empty-note" class="pfexp-empty-note">Loading available script tasks...</p>
+                <div id="srun-task-list" class="srun-task-list"></div>
+              </section>
+
+              <section id="srun-result-card" class="ata-card srun-card hidden">
+                <div class="srun-result-head">
+                  <span id="srun-result-meta" class="srun-result-meta">--</span>
+                  <button type="button" id="srun-copy-result-btn" class="btn btn-secondary btn-compact srun-mini-btn" data-i18n="srun.copy">Copy</button>
+                </div>
+                <pre id="srun-result-pre" class="srun-result-pre"></pre>
               </section>
             </div>
           </div>
