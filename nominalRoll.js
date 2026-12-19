@@ -1973,6 +1973,41 @@ function setExportFormat(format) {
   }
 }
 
+async function saveSheetOnExport(mode, clientName, clientAddress, updateDate, rowsSnapshot) {
+  const backend = getBackendConfig();
+  if (!clientName || !rowsSnapshot.length || !backend) {
+    return { skipped: true };
+  }
+
+  try {
+    const res = await backend.callApi(backend.url, {
+      action: 'nominalrollsave',
+      clientName,
+      clientAddress,
+      updateDate,
+      rows: rowsSnapshot
+    });
+    if (res && res.ok) {
+      if (res.sheetName) nrState.selectedSheetName = res.sheetName;
+      await loadSavedClients(true);
+      if (typeof nrState.deps.recordMasterlog === 'function') {
+        nrState.deps.recordMasterlog({
+          category: 'nominal_roll',
+          module: 'Nominal Roll',
+          action: 'Save Nominal Roll to Sheet',
+          status: 'success',
+          target: clientName,
+          details: `Auto-saved ${res.sheetName || clientName} (${rowsSnapshot.length} rows) on ${mode}.`
+        });
+      }
+      return { ok: true, res };
+    }
+    return { ok: false, message: (res && res.message) || '' };
+  } catch (err) {
+    return { ok: false, message: (err && err.message) || '' };
+  }
+}
+
 async function handleExport(mode) {
   if (nrState.rows.length === 0) {
     showBanner('error', tr('nr.emptyErr', 'Add at least one guard before creating the file.'));
@@ -1983,6 +2018,28 @@ async function handleExport(mode) {
   renderRows();
   const format = nrState.exportFormat === 'excel' ? 'excel' : 'pdf';
   const mimeType = format === 'excel' ? XLSX_MIME : PDF_MIME;
+
+  const clientName = nrState.clientName.trim();
+  const backend = getBackendConfig();
+  if (nrState.syncDebounceTimer) {
+    clearTimeout(nrState.syncDebounceTimer);
+    nrState.syncDebounceTimer = null;
+  }
+  nrState.syncQueuedMsg = null;
+
+  // Start Google Sheet save immediately in parallel so Download & Share always save automatically
+  // without delaying navigator.share() user-gesture activation on Android.
+  const sheetSavePromise =
+    clientName && backend
+      ? saveSheetOnExport(
+          mode,
+          clientName,
+          nrState.clientAddress.trim(),
+          ensureTodayDate(),
+          nrState.rows.map((r) => ({ ...r }))
+        )
+      : null;
+
   setBusy(true);
   showBanner(
     'info',
@@ -1990,6 +2047,21 @@ async function handleExport(mode) {
       ? tr('nr.generating', 'Generating Nominal Roll Excel...')
       : tr('nr.generatingPdf', 'Generating Nominal Roll PDF...')
   );
+
+  const reportFinalBanner = async (actionMsg) => {
+    if (!sheetSavePromise) {
+      showBanner('success', actionMsg);
+      return;
+    }
+    const saveOutcome = await sheetSavePromise;
+    if (saveOutcome && saveOutcome.ok) {
+      showBanner('success', tr('nr.exportAndSavedOk', '{actionMsg} & saved to Google Sheet.', { actionMsg }));
+    } else if (saveOutcome && saveOutcome.skipped) {
+      showBanner('success', actionMsg);
+    } else {
+      showBanner('error', tr('nr.exportSheetFail', '{actionMsg} (could not save to Google Sheet).', { actionMsg }));
+    }
+  };
 
   try {
     const blob = format === 'excel' ? await generateExcelBlob() : await buildPdfWithJsPdf();
@@ -2003,28 +2075,39 @@ async function handleExport(mode) {
           await navigator.share({
             files: [file],
             title: 'Nominal Roll',
-            text: `Nominal Roll — ${nrState.clientName.trim() || 'G4S'}`
+            text: `Nominal Roll — ${clientName || 'G4S'}`
           });
-          showBanner(
-            'success',
+          const sharedMsg =
             format === 'excel'
               ? tr('nr.sharedOk', 'Shared Excel: {file}', { file: fileName })
-              : tr('nr.sharedPdfOk', 'Shared PDF: {file}', { file: fileName })
-          );
+              : tr('nr.sharedPdfOk', 'Shared PDF: {file}', { file: fileName });
+          await reportFinalBanner(sharedMsg);
           if (typeof nrState.deps.recordMasterlog === 'function') {
             nrState.deps.recordMasterlog({
               category: 'nominal_roll',
               module: 'Nominal Roll',
               action: format === 'excel' ? 'Share Nominal Roll Excel' : 'Share Nominal Roll PDF',
               status: 'success',
-              target: nrState.clientName.trim() || fileName,
+              target: clientName || fileName,
               details: `Shared Nominal Roll (${nrState.rows.length} rows) as ${fileName}.`
             });
           }
           return;
         } catch (err) {
           if (err && err.name === 'AbortError') {
-            showBanner('', '');
+            if (sheetSavePromise) {
+              const saveOutcome = await sheetSavePromise;
+              if (saveOutcome && saveOutcome.ok) {
+                showBanner(
+                  'success',
+                  tr('nr.savedSheetOk', 'Saved Nominal Roll to Google Sheet: {client}', { client: clientName })
+                );
+              } else {
+                showBanner('', '');
+              }
+            } else {
+              showBanner('', '');
+            }
             return;
           }
         }
@@ -2032,12 +2115,11 @@ async function handleExport(mode) {
     }
 
     downloadBlob(blob, fileName, mimeType);
-    showBanner(
-      'success',
+    const downloadedMsg =
       format === 'excel'
         ? tr('nr.downloadedOk', 'Downloaded Excel: {file}', { file: fileName })
-        : tr('nr.downloadedPdfOk', 'Downloaded PDF: {file}', { file: fileName })
-    );
+        : tr('nr.downloadedPdfOk', 'Downloaded PDF: {file}', { file: fileName });
+    await reportFinalBanner(downloadedMsg);
     if (typeof nrState.deps.recordMasterlog === 'function') {
       nrState.deps.recordMasterlog({
         category: 'nominal_roll',
@@ -2051,11 +2133,12 @@ async function handleExport(mode) {
               ? 'Share Nominal Roll PDF'
               : 'Download Nominal Roll PDF',
         status: 'success',
-        target: nrState.clientName.trim() || fileName,
+        target: clientName || fileName,
         details: `Exported Nominal Roll (${nrState.rows.length} rows) as ${fileName}.`
       });
     }
   } catch (err) {
+    if (sheetSavePromise) await sheetSavePromise;
     showBanner(
       'error',
       (err && err.message) ||
@@ -2065,6 +2148,9 @@ async function handleExport(mode) {
     );
   } finally {
     setBusy(false);
+    if (nrState.syncQueuedMsg) {
+      void flushRealtimeSheetSync();
+    }
   }
 }
 
