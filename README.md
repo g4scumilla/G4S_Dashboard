@@ -1,87 +1,90 @@
-# Provident Fund Inclusion Portal — G4S Cumilla Branch
+# G4S Cumilla Branch — Operations & PF Inclusion Portal
 
-Mobile-first web portal for **G4S Provident Fund Inclusion (G4S Cumilla Branch)**, hosted on **GitHub Pages** and backed by **Google Apps Script + Google Sheets**.
-
-## Project Files
-
-- `index.html` — Portal interface (mobile-first, responsive)
-- `style.css` — Clean white/light styling with accessible blue action buttons
-- `script.js` — Frontend lookup, read-only preview, and confirmation logic
-- `Code.gs` — Google Apps Script backend (keep inside Google Apps Script, not on GitHub Pages)
-- `README.md` — Step-by-step setup and deployment guide
+Mobile-first bilingual (**English / বাংলা**) web and Android WebView portal for **G4S Cumilla Branch**, powered by **Google Apps Script + Google Sheets + Firebase Firestore**, with free-tier hosting (**Vercel / Cloudflare / Vite + Express**) and automated **GitHub Actions** workflows for Apps Script deployment and Android APK releases.
 
 ---
 
-## Step 1: Copy `Code.gs` into Google Apps Script
+## Core Modules & Features
 
-1. Open your Google Spreadsheet:
-   `https://docs.google.com/spreadsheets/d/1FhK4ToZEr7UXfFcK4k-vszPcmw01ix3yuAzCL0s25ns/edit`
-2. In the spreadsheet menu, tap **Extensions → Apps Script** (on Android Chrome, switch to **Desktop site** mode in the browser menu if needed).
-3. Delete any existing code in `Code.gs`.
-4. Copy the entire contents of `Code.gs` from this project and paste it into the Apps Script editor.
-5. Tap the **Save** icon (or press `Ctrl+S`).
+### 1. Provident Fund (PF) Inclusion & Reports
+- **PF Clock Lookup (`script.js`)**: Searches personnel from `GuardsMaster` (with fallback to `Data`), verifies active PF status (`PFactivated`), validates joining date and 1-year service eligibility, and appends verified Clock Numbers into the `List` tab while logging submissions.
+- **PF List Export (`pfExport.js`)**: Admin export of submitted PF inclusion reports in **Excel (`.xlsx`)**, **CSV**, and **PDF**.
+- **ID Card Form (`index.html`, `script.js`)**: Clock lookup, NID scanning/entry, and saving guard ID card fields back to `GuardsMaster`.
 
----
+### 2. Nominal Roll Builder (`nominalRoll.js`)
+- **Saved Clients (`NR - <Client Name>` tabs)**: Opens directly on **Client’s List For Nominal Roll**, with client add/edit/delete and a compact collapsible client header (`Client Name`, `Client Address`, `Update Date`).
+- **Auto-Rank & Clock Sorting**: Automatically arranges personnel as **DAO → AAO → Inspector → Supervisor → Lady Security Guard → Guards**, ordered by older (smaller numeric) clock numbers first.
+- **Master + User Saved Guards**:
+  - Searches **Master Clocks** (`GuardsMaster`) alongside custom **User Saved Guards** stored in a dedicated **`User Saved Guards`** Google Sheet tab (used exclusively for Nominal Roll).
+  - Clicking **Add New Guards** opens a modal with Clock, Name, and a **Rank** dropdown (`Select Dropdown` default, `Security Guard`, `Lady Security Guard`, `Supervisor`, `Inspector`).
+  - Whenever `GuardsMaster` updates, matching clock numbers are automatically removed from `User Saved Guards`.
+- **Compact List & Real-Time Sheet Sync**: Clicking any row opens quick actions to add/edit Remarks, edit/reorder, or delete—with real-time syncing to Google Sheets.
+- **PDF & Excel Export + Share**:
+  - **PDF** (selected by default) and **Excel (`.xlsx`)** format selector, with **Download** and **Share** side-by-side and **Save to Sheet** on its own bordered row.
+  - PDF repeats the full Client Header (`Client Name`, `Client Address`, `Update Date`), top-right **G4S logo**, **NOMINAL ROLL** banner, and table headers on **every page**.
+  - Excel exports and Google Sheet tabs are cleanly bounded to strictly **1 extra blank row & 1 extra blank column**, with print area locked to the data table (`A1:E`).
+  - Clicking **Download** or **Share** automatically saves the current Nominal Roll to Google Sheets in parallel.
 
-## Step 2: Deploy as a Web App & Configure Permissions
-
-1. In the Apps Script editor, tap **Deploy → New deployment**.
-2. Tap the gear icon next to **Select type** and choose **Web app**.
-3. Set these exact options:
-   - **Description**: `G4S Cumilla PF Portal`
-   - **Execute as**: **Me** (your Google account)
-   - **Who has access**: **Anyone**
-4. Tap **Deploy**.
-5. Google will ask for permission (**Authorize access**):
-   - Choose your Google account.
-   - If you see *"Google hasn't verified this app"*, tap **Advanced → Go to [project name] (unsafe)**.
-   - Tap **Allow** so the script can read `Data`, add Clock Numbers to `List`, and write to the hidden `_SubmissionLogs` tab.
-6. Copy the **Web app URL** shown on screen (it ends with `/exec`).
-
----
-
-## Step 3: Connect the Web App URL to the Frontend
-
-1. Open `script.js`.
-2. Find line 9 at the top:
-   ```js
-   const APPS_SCRIPT_URL = 'PASTE_YOUR_APPS_SCRIPT_WEB_APP_URL_HERE';
-   ```
-3. Replace `'PASTE_YOUR_APPS_SCRIPT_WEB_APP_URL_HERE'` with your copied `/exec` URL inside quotes.
-4. Save `script.js`.
-
-*(Tip: Before editing `script.js`, you can also test your Web App URL directly in the portal's "Connect Google Apps Script Backend" box in your browser.)*
+### 3. Attendance, Training & Admin Tools
+- **Officer Attendance & Admin Console (`attendance.js`, `attendanceAdmin.js`)**: Officer check-in/check-out, on-duty dashboard, recent & audit logs, email report alerts, user/PIN management, backup/restore, and old data cleanup.
+- **Training Roster (`training.js`, `trainingData.js`)**: Branch training records, guard directory, Drive pictures, and G4S reports.
+- **Master Audit Logs & Script Runner (`masterlogs.js`, `scriptRunner.js`)**: Branch audit trail and admin Google Apps Script maintenance tasks (`GuardsMaster` build/sync, sheet tools).
 
 ---
 
-## Step 4: Upload Frontend Files to GitHub
+## Project Structure
 
-1. Create a new public GitHub repository (for example: `g4s-cumilla-pf-portal`).
-2. Upload these frontend files to the repository root:
-   - `index.html`
-   - `style.css`
-   - `script.js`
-   - `README.md`
-   - `assets/aistudio/images__1__44af763e.png` (keep the same folder path so the header logo displays)
-   *(You do not need to upload `Code.gs` for GitHub Pages to run, though keeping it in the repo does not hurt.)*
-3. Commit the files to the `main` branch.
-
----
-
-## Step 5: Enable GitHub Pages
-
-1. Open your GitHub repository → **Settings → Pages**.
-2. Under **Build and deployment → Source**, choose **Deploy from a branch**.
-3. Select Branch: **`main`** and Folder: **`/ (root)`**, then tap **Save**.
-4. Wait 1–2 minutes and refresh the page to see your live GitHub Pages URL (`https://<your-username>.github.io/<repo-name>/`).
+- `index.html`, `style.css`, `i18n.js` — Responsive portal UI and English/Bangla translations
+- `script.js` — Main portal shell, PF eligibility lookup, ID card tools, and module wiring
+- `nominalRoll.js` — Nominal Roll builder, Google Sheet sync, PDF (`jsPDF`), and Excel (`ExcelJS` / `xlsx-js-style`) export
+- `pfExport.js` — PF Inclusion Excel/CSV/PDF report exporter
+- `attendance.js`, `attendanceAdmin.js` — Attendance check-in/out and admin management
+- `training.js`, `trainingData.js` — Branch training records and reporting
+- `masterlogs.js`, `scriptRunner.js` — Audit logs and admin Apps Script task runner
+- `src/firebaseClient.ts`, `firestore.rules` — Firebase Firestore client and security rules
+- `AttendanceCode.gs`, `appsscript-attendance.json` — Google Apps Script backend (deploy to Google Apps Script; not served to browser)
+- `android-webview/` — Android WebView wrapper project for APK builds
+- `.github/workflows/deploy-attendance-script.yml` — Automated Apps Script deployment via `clasp`
+- `.github/workflows/release-apk.yml` — Automated Android APK build and GitHub Release publishing
+- `server.ts`, `vite.config.ts`, `vercel.json`, `wrangler.jsonc` — Build and hosting configurations
 
 ---
 
-## How Eligibility & Spreadsheet Formulas Work
+## Setup & Deployment
 
-- **Lookup** reads only `Data!B2:E272` (and joining-date fallback `Data!C297:E528`). Email and password columns in `Data` are never read or sent to the browser.
-- **Active PF Member Check** checks the `PFactivated` tab (`Clock` column). Existing PF members see their status and cannot submit again.
-- **Eligibility Check** verifies a valid Joining Date and at least **1 year of service** (counted up to the last day of the current month). Missing joining dates or service under 1 year display available info only with the Submit button disabled.
-- **Confirm & Save** writes **only** the Clock Number into the first empty cell of `List!B4:B150`. All existing formulas in `List` Columns `C:G` (`Name`, `Rank`, `Effective Date`, `Joining Date`, `Service till 31-Dec-2026`) calculate automatically without being modified.
-- **Duplicate Prevention** checks `List!B4:B150` on the server before saving.
-- **Submission Log** automatically records `Submission ID`, `Clock Number`, `SL`, `List Row`, and exact server timestamp inside a hidden `_SubmissionLogs` sheet.
+### 1. Deploy Google Apps Script (`AttendanceCode.gs`)
+
+#### Option A: Automated via GitHub Actions (Recommended)
+Pushing changes to `AttendanceCode.gs` or `appsscript-attendance.json` on `main`/`master` triggers `.github/workflows/deploy-attendance-script.yml` (syntax-checked via Node.js). Configure these GitHub Repository Secrets:
+- `CLASP_RC_JSON`
+- `ATTENDANCE_SCRIPT_ID`
+
+#### Option B: Manual Update from Browser (Android / Desktop)
+1. Open the target Google Spreadsheet and go to **Extensions → Apps Script** (enable **Desktop site** on Android Chrome if needed).
+2. Replace the script editor contents with `AttendanceCode.gs` and save (`Ctrl+S`).
+3. Click **Deploy → Manage deployments** (or **New deployment → Web app**):
+   - **Execute as**: `Me`
+   - **Who has access**: `Anyone`
+4. Authorize requested Google Sheets / Drive / Gmail permissions if prompted, then copy the `/exec` Web App URL.
+5. Update `APPS_SCRIPT_URL` in `script.js` (or connect it inside the portal's backend settings).
+
+> **Important:** Whenever `AttendanceCode.gs` is modified (for example, new Nominal Roll or `User Saved Guards` endpoints), redeploy the Apps Script Web App so live API requests use the latest version.
+
+---
+
+### 2. Local Development & Web Hosting
+
+```bash
+npm install
+npm run dev      # Starts Vite + Express dev server on port 3000
+npm run build    # Builds production bundle into dist/
+npm run lint     # Runs TypeScript type checking (tsc --noEmit)
+```
+
+Configured for free-tier deployment on **Vercel** (`vercel.json`), **Cloudflare** (`wrangler.jsonc`), or **Node/Express** (`npm start`).
+
+---
+
+### 3. Android APK Builds (`release-apk.yml`)
+
+Changes under `android-webview/**` (or manual `workflow_dispatch`) run `.github/workflows/release-apk.yml` to compile an installable Android APK wrapping the live portal URL (`https://g4scumilla.vercel.app` by default) and publish it directly to **GitHub Releases**.
