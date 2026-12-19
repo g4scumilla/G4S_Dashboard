@@ -301,6 +301,7 @@ function removeUnnecessaryTabs_(ss, deleteAllOtherTabs) {
       if (tabName) keepSet[String(tabName).trim().toLowerCase()] = true;
     });
   }
+  keepSet['guardsmaster'] = true;
 
   const legacySet = {};
   for (let i = 0; i < ATT_CONFIG.LEGACY_TABS.length; i++) {
@@ -2341,6 +2342,15 @@ const ADMIN_TASK_REGISTRY_ = [
     }
   },
   {
+    id: 'build_guards_master',
+    title: 'Build Guards Master Tab',
+    description: 'Creates/refreshes "GuardsMaster" combining guard info from Data, PFactivated, List, Logs & Attendance (never touches existing tabs).',
+    risk: 'write',
+    run: function () {
+      return buildGuardsMasterTab_();
+    }
+  },
+  {
     id: 'merge_pf_tabs',
     title: 'Merge PF Tabs',
     description: 'Safely copies any missing PF tabs into this workbook (never deletes old sheet).',
@@ -2466,6 +2476,360 @@ function listWorkbookTabsSummary_() {
     spreadsheetName: ss.getName(),
     tabCount: tabs.length,
     tabs: tabs
+  };
+}
+
+/**
+ * Creates or refreshes a clean, styled "GuardsMaster" tab combining every guard's
+ * non-sensitive information from Data, PFactivated, List, _SubmissionLogs & Attendance.
+ * - NEVER modifies or deletes any existing tab.
+ * - NEVER reads sensitive email/password columns in Data rows 296+.
+ */
+function buildGuardsMasterTab_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (!ss) {
+    throw new Error('No bound Google Spreadsheet found.');
+  }
+
+  const TAB_NAME = 'GuardsMaster';
+  const endOfMonth = getEndOfCurrentMonth_();
+  const map = {}; // key: normalized clock -> merged record
+  const order = []; // preserves natural order (Data first, then extras)
+
+  function ensureGuard(rawClock) {
+    const clock = normalizeClockInput_(rawClock);
+    if (!clock) return null;
+    if (!map[clock]) {
+      map[clock] = {
+        clock: clock,
+        name: '',
+        rank: '',
+        joiningDate: '',
+        serviceYears: -1,
+        serviceLength: '',
+        pfActivated: false,
+        listSubmitted: false,
+        listSl: '',
+        submissionId: '',
+        submittedAt: '',
+        latestDutyPost: '',
+        attendanceCount: 0,
+        lastCheckInDate: '',
+        sources: {}
+      };
+      order.push(clock);
+    }
+    return map[clock];
+  }
+
+  // 1) Master "Data" tab — primary table B2:E{<=280}, stops at "Grand Total"
+  const dataSheet = ss.getSheetByName(CONFIG.SOURCE_SHEET_NAME);
+  const fallbackJoiningMap = {};
+  if (dataSheet) {
+    const maxDataRow = dataSheet.getLastRow();
+    // Safe fallback joining dates only from C297:E{<=550} (NEVER reads F..L sensitive cols)
+    if (maxDataRow >= 297) {
+      const fbEnd = Math.min(maxDataRow, 550);
+      const fbRange = dataSheet.getRange(297, 3, fbEnd - 296, 3);
+      const fbDisp = fbRange.getDisplayValues();
+      const fbRaw = fbRange.getValues();
+      for (let i = 0; i < fbDisp.length; i++) {
+        const fbClock = normalizeClockInput_(fbDisp[i][0]);
+        if (!fbClock || fallbackJoiningMap[fbClock]) continue;
+        const dt = parseSheetDate_(fbRaw[i][2], fbDisp[i][2]);
+        if (dt) fallbackJoiningMap[fbClock] = dt;
+      }
+    }
+
+    const primEnd = Math.min(maxDataRow, 280);
+    if (primEnd >= 2) {
+      const pRange = dataSheet.getRange(2, 2, primEnd - 1, 4); // B2:E
+      const pDisp = pRange.getDisplayValues();
+      const pRaw = pRange.getValues();
+      for (let i = 0; i < pDisp.length; i++) {
+        const rawClk = String(pDisp[i][0] || '').trim();
+        const marker = String(pDisp[i][2] || '').trim();
+        if (!rawClk) {
+          if (marker === 'Grand Total') break;
+          continue;
+        }
+        const g = ensureGuard(rawClk);
+        if (!g) continue;
+        const name = cleanFieldValue_(pDisp[i][1]);
+        const rank = cleanFieldValue_(pDisp[i][2]);
+        if (name && !g.name) g.name = name;
+        if (rank && !g.rank) g.rank = rank;
+        let jDate = parseSheetDate_(pRaw[i][3], pDisp[i][3]);
+        if (!jDate && fallbackJoiningMap[g.clock]) {
+          jDate = fallbackJoiningMap[g.clock];
+        }
+        if (jDate) {
+          g.joiningDate = formatDisplayDate_(jDate);
+          const diff = calculateDatedifParts_(jDate, endOfMonth);
+          if (diff) {
+            g.serviceYears = diff.years;
+            g.serviceLength = diff.formatted;
+          }
+        }
+        g.sources['Data'] = true;
+      }
+    }
+  }
+
+  // 2) "PFactivated" tab (auto-detect Clock column & Name/Rank columns if present)
+  const pfSheet = ss.getSheetByName(CONFIG.PF_ACTIVATED_SHEET_NAME);
+  if (pfSheet && pfSheet.getLastRow() >= 1) {
+    const lastRow = pfSheet.getLastRow();
+    const lastCol = Math.min(Math.max(pfSheet.getLastColumn(), 2), 10);
+    const sampleRows = Math.min(lastRow, 10);
+    const sample = pfSheet.getRange(1, 1, sampleRows, lastCol).getDisplayValues();
+    let clockCol = 1; // 0-based default Col B
+    let nameCol = -1;
+    let rankCol = -1;
+    let startRow = 4; // 1-based default
+
+    for (let r = 0; r < sample.length; r++) {
+      let foundClk = false;
+      for (let c = 0; c < sample[r].length; c++) {
+        const lbl = String(sample[r][c] || '').trim().toLowerCase();
+        if (lbl === 'clock' || lbl === 'clock number' || lbl === 'employee numbers') {
+          clockCol = c;
+          startRow = r + 2;
+          foundClk = true;
+        } else if (foundClk || lbl.indexOf('name') !== -1) {
+          if (lbl.indexOf('name') !== -1 && nameCol === -1) nameCol = c;
+          if ((lbl.indexOf('rank') !== -1 || lbl.indexOf('designation') !== -1) && rankCol === -1) rankCol = c;
+        }
+      }
+      if (foundClk) break;
+    }
+
+    if (lastRow >= startRow) {
+      const pfVals = pfSheet.getRange(startRow, 1, lastRow - startRow + 1, lastCol).getDisplayValues();
+      for (let i = 0; i < pfVals.length; i++) {
+        const g = ensureGuard(pfVals[i][clockCol]);
+        if (!g) continue;
+        g.pfActivated = true;
+        if (nameCol >= 0) {
+          const nm = cleanFieldValue_(pfVals[i][nameCol]);
+          if (nm && !g.name) g.name = nm;
+        }
+        if (rankCol >= 0) {
+          const rk = cleanFieldValue_(pfVals[i][rankCol]);
+          if (rk && !g.rank) g.rank = rk;
+        }
+        g.sources['PFactivated'] = true;
+      }
+    }
+  }
+
+  // 3) "List" tab (SL 1..147, rows 4..150)
+  const listSheet = ss.getSheetByName(CONFIG.DEST_SHEET_NAME);
+  if (listSheet && listSheet.getLastRow() >= CONFIG.DEST_START_ROW) {
+    const readCols = Math.min(Math.max(listSheet.getLastColumn(), 4), 7);
+    const numRows = Math.min(listSheet.getLastRow(), CONFIG.DEST_END_ROW) - CONFIG.DEST_START_ROW + 1;
+    if (numRows > 0) {
+      const listVals = listSheet.getRange(CONFIG.DEST_START_ROW, 1, numRows, readCols).getDisplayValues();
+      for (let i = 0; i < listVals.length; i++) {
+        const g = ensureGuard(listVals[i][1]);
+        if (!g) continue;
+        g.listSubmitted = true;
+        g.listSl = String(listVals[i][0] || '').trim() || String(i + 1);
+        const nm = cleanFieldValue_(listVals[i][2]);
+        const rk = cleanFieldValue_(listVals[i][3]);
+        if (nm && !g.name) g.name = nm;
+        if (rk && !g.rank) g.rank = rk;
+        g.sources['List'] = true;
+      }
+    }
+  }
+
+  // 4) "_SubmissionLogs" tab (latest submission ID & timestamp per Clock)
+  const logSheet = ss.getSheetByName(CONFIG.LOG_SHEET_NAME);
+  if (logSheet && logSheet.getLastRow() >= 2) {
+    const logCols = Math.min(Math.max(logSheet.getLastColumn(), 7), 7);
+    const logVals = logSheet.getRange(2, 1, logSheet.getLastRow() - 1, logCols).getDisplayValues();
+    for (let i = 0; i < logVals.length; i++) {
+      const g = ensureGuard(logVals[i][1]);
+      if (!g) continue;
+      const subId = String(logVals[i][0] || '').trim();
+      const subName = cleanFieldValue_(logVals[i][2]);
+      const subSl = String(logVals[i][3] || '').trim();
+      const subLocal = String(logVals[i][6] || logVals[i][5] || '').trim();
+      if (subId) g.submissionId = subId;
+      if (subLocal) g.submittedAt = subLocal;
+      if (subSl && !g.listSl) g.listSl = subSl;
+      if (subName && !g.name) g.name = subName;
+      g.sources['_SubmissionLogs'] = true;
+    }
+  }
+
+  // 5) "Attendance" tab (match Personnel Code -> Duty Post & attendance count)
+  const attSheet = ss.getSheetByName(ATT_CONFIG.SHEETS.ATTENDANCE);
+  if (attSheet && attSheet.getLastRow() >= 2) {
+    const attVals = attSheet.getRange(2, 1, attSheet.getLastRow() - 1, 6).getDisplayValues();
+    for (let i = 0; i < attVals.length; i++) {
+      const code = normalizeClockInput_(attVals[i][2]);
+      if (!code || !map[code]) continue; // Only enrich existing guards/personnel
+      const g = map[code];
+      const dutyPost = String(attVals[i][4] || '').trim();
+      const dateKey = String(attVals[i][5] || '').trim();
+      g.attendanceCount++;
+      if (!g.lastCheckInDate || dateKey >= g.lastCheckInDate) {
+        g.lastCheckInDate = dateKey;
+        if (dutyPost) g.latestDutyPost = dutyPost;
+      }
+      g.sources['Attendance'] = true;
+    }
+  }
+
+  // Build rows & summary counters
+  const headers = [
+    'SL', 'Clock Number', 'Employee Name', 'Designation / Rank',
+    'Joining Date', 'Service Length', 'PF Status', 'PF Activated',
+    'List Submitted', 'List SL', 'Submission ID', 'Submitted At',
+    'Latest Duty Post', 'Attendance Logs', 'Sources'
+  ];
+
+  const stats = {
+    totalGuards: order.length,
+    pfActivatedCount: 0,
+    listSubmittedCount: 0,
+    eligibleNotSubmittedCount: 0,
+    belowOneYearCount: 0,
+    missingJoiningCount: 0
+  };
+
+  const outRows = [];
+  const statusBgColors = [];
+
+  for (let i = 0; i < order.length; i++) {
+    const g = map[order[i]];
+    let statusLabel = '';
+    let statusBg = '#ffffff';
+
+    if (g.pfActivated) {
+      statusLabel = 'Active PF Member';
+      statusBg = '#d1fae5';
+      stats.pfActivatedCount++;
+    } else if (g.listSubmitted) {
+      statusLabel = 'Submitted (Pending)';
+      statusBg = '#dbeafe';
+      stats.listSubmittedCount++;
+    } else if (!g.joiningDate) {
+      statusLabel = g.sources['Data'] ? 'Missing Joining Date' : 'PF/List Only';
+      statusBg = '#f1f5f9';
+      stats.missingJoiningCount++;
+    } else if (g.serviceYears >= CONFIG.MIN_SERVICE_YEARS) {
+      statusLabel = 'Eligible';
+      statusBg = '#fef3c7';
+      stats.eligibleNotSubmittedCount++;
+    } else {
+      statusLabel = 'Not Eligible (< 1 yr)';
+      statusBg = '#fee2e2';
+      stats.belowOneYearCount++;
+    }
+
+    outRows.push([
+      i + 1,
+      g.clock,
+      g.name,
+      g.rank,
+      g.joiningDate,
+      g.serviceLength,
+      statusLabel,
+      g.pfActivated ? 'Yes' : 'No',
+      g.listSubmitted ? 'Yes' : 'No',
+      g.listSl,
+      g.submissionId,
+      g.submittedAt,
+      g.latestDutyPost,
+      g.attendanceCount || '',
+      Object.keys(g.sources).join(', ')
+    ]);
+    statusBgColors.push([statusBg]);
+  }
+
+  // Create or cleanly refresh "GuardsMaster" tab ONLY
+  let targetSheet = ss.getSheetByName(TAB_NAME);
+  if (!targetSheet) {
+    targetSheet = ss.insertSheet(TAB_NAME);
+  } else {
+    targetSheet.clear();
+  }
+
+  const colCount = headers.length;
+  // Row 1: Single Top Banner
+  targetSheet.getRange(1, 1, 1, colCount).merge()
+    .setValue('Guards Master Directory - Cumilla Branch (' + order.length + ' Guards)')
+    .setBackground('#0f172a')
+    .setFontColor('#ffffff')
+    .setFontWeight('bold')
+    .setFontSize(13)
+    .setHorizontalAlignment('center')
+    .setVerticalAlignment('center');
+  targetSheet.setRowHeight(1, 30);
+
+  // Row 2: Column Headers
+  targetSheet.getRange(2, 1, 1, colCount)
+    .setValues([headers])
+    .setBackground('#065f46')
+    .setFontColor('#ffffff')
+    .setFontWeight('bold')
+    .setFontSize(10)
+    .setHorizontalAlignment('center')
+    .setVerticalAlignment('center')
+    .setWrap(true);
+  targetSheet.setRowHeight(2, 26);
+
+  // Rows 3+: Data
+  if (outRows.length > 0) {
+    // Force Clock Number column (Col B) as plain text so leading zeros stay safe
+    targetSheet.getRange(3, 2, outRows.length, 1).setNumberFormat('@');
+    const dataRange = targetSheet.getRange(3, 1, outRows.length, colCount);
+    dataRange.setValues(outRows)
+      .setFontSize(9.5)
+      .setVerticalAlignment('middle')
+      .setBorder(true, true, true, true, true, true, '#cbd5e1', SpreadsheetApp.BorderStyle.SOLID);
+
+    // Subtle zebra striping
+    const bgMatrix = outRows.map(function (_, idx) {
+      const c = idx % 2 === 1 ? '#f8fafc' : '#ffffff';
+      return new Array(colCount).fill(c);
+    });
+    dataRange.setBackgrounds(bgMatrix);
+
+    // Color-code PF Status column (Col G = col 7)
+    targetSheet.getRange(3, 7, outRows.length, 1)
+      .setBackgrounds(statusBgColors)
+      .setFontWeight('bold')
+      .setHorizontalAlignment('center');
+
+    // Smart alignments
+    targetSheet.getRange(3, 1, outRows.length, 2).setHorizontalAlignment('center');
+    targetSheet.getRange(3, 5, outRows.length, 2).setHorizontalAlignment('center');
+    targetSheet.getRange(3, 8, outRows.length, 3).setHorizontalAlignment('center');
+    targetSheet.getRange(3, 14, outRows.length, 1).setHorizontalAlignment('center');
+  }
+
+  targetSheet.setFrozenRows(2);
+  try {
+    targetSheet.getRange(2, 1, Math.max(outRows.length + 1, 1), colCount).createFilter();
+  } catch (_) {}
+
+  const widths = [52, 95, 195, 155, 105, 130, 145, 92, 96, 66, 135, 150, 140, 96, 195];
+  for (let c = 0; c < widths.length; c++) {
+    targetSheet.setColumnWidth(c + 1, widths[c]);
+  }
+
+  SpreadsheetApp.flush();
+
+  return {
+    ok: true,
+    tabName: TAB_NAME,
+    sheetId: targetSheet.getSheetId(),
+    summary: stats,
+    updatedAt: Utilities.formatDate(new Date(), ATT_CONFIG.TIMEZONE, 'dd-MMM-yyyy, hh:mm:ss a')
   };
 }
 
