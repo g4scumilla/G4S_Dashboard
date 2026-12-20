@@ -9,6 +9,7 @@
 
 const CC_DRAFT_KEY = 'g4s_clearance_cert_draft_v1';
 const CC_MAX_SUGGESTIONS = 8;
+const CC_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 const CC_TICK_SVG =
   '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.8 8.4l3.3 3.3 7.1-7.4"/></svg>';
@@ -86,12 +87,22 @@ function tr(key, fallback, vars) {
   return text;
 }
 
+function getTodayIso() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
 function formatDateDMY(iso) {
   const s = cleanVal(iso);
   if (!s) return '';
   const m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if (!m) return s;
-  return `${m[3]}/${m[2]}/${m[1]}`;
+  const monIdx = Number(m[2]) - 1;
+  const mon = CC_MONTHS[monIdx] || m[2];
+  return `${m[3]}-${mon}-${m[1]}`;
 }
 
 function showBanner(kind, message, { autoMs = 0 } = {}) {
@@ -410,7 +421,7 @@ function resetForm() {
     designation: '',
     region: 'Cumilla',
     bankName: '',
-    resignSubDate: '',
+    resignSubDate: getTodayIso(),
     lastDutyDate: '',
     reason: '',
     writtenNotice: '',
@@ -586,6 +597,8 @@ export function initClearanceCertModule(deps = {}) {
   if (!ccState.els.view) return;
   ccState.initialized = true;
   loadDraft();
+  // Always auto-select today's date on load (remains freely editable in the form)
+  ccState.draft.resignSubDate = getTodayIso();
   syncFormFromDraft();
   renderA4Sheet();
 
@@ -662,6 +675,10 @@ export function initClearanceCertModule(deps = {}) {
 
   window.addEventListener('g4s:open-clearance-cert', () => {
     showBanner('', '');
+    if (!cleanVal(ccState.draft.resignSubDate)) {
+      ccState.draft.resignSubDate = getTodayIso();
+      syncFormFromDraft();
+    }
     renderA4Sheet();
     if (!getLocalDirectoryEntries().length && typeof ccState.deps.loadDirectory === 'function') {
       ccState.deps.loadDirectory().catch(() => {});
