@@ -581,6 +581,73 @@ export function getActiveAdminUser() {
   return ataState.activeUser ? { ...ataState.activeUser } : null;
 }
 
+export function getGuardLocalSnapshot(rawClock) {
+  const clean = String(rawClock || '').trim();
+  if (!clean) return { portalUser: null, attendance: null };
+  const stripped = /^\d+$/.test(clean) ? clean.replace(/^0+/, '') || '0' : '';
+  const matchClock = (candidate) => {
+    const c = String(candidate || '').trim();
+    if (!c) return false;
+    if (c.toLowerCase() === clean.toLowerCase()) return true;
+    if (stripped && /^\d+$/.test(c)) {
+      return (c.replace(/^0+/, '') || '0') === stripped;
+    }
+    return false;
+  };
+
+  let portalUser = null;
+  if (Array.isArray(ataState.usersDirectory)) {
+    const u = ataState.usersDirectory.find((item) => matchClock(item.personnelCode));
+    if (u) {
+      portalUser = {
+        personnelCode: u.personnelCode || '',
+        fullName: u.fullName || '',
+        role: u.role === 'admin' ? 'admin' : 'officer',
+        designation: u.designation || '',
+        dutyPost: u.dutyPost || '',
+        branchUnit: u.branchUnit || '',
+        phone: u.phone || '',
+        email: u.email || ''
+      };
+    }
+  }
+
+  let attendance = null;
+  try {
+    const matched = getAllRecords()
+      .filter((r) => matchClock(r.personnelCode))
+      .sort((a, b) => Number(b.checkInMs || 0) - Number(a.checkInMs || 0));
+    if (matched.length > 0) {
+      const formatTime = (ms) => {
+        if (!ms) return '';
+        try {
+          return new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: true });
+        } catch (_) {
+          return '';
+        }
+      };
+      const recentLogs = matched.slice(0, 5).map((r) => {
+        const cls = classifyAttendanceRecord(r);
+        return {
+          dateKey: r.dateKey || '',
+          dutyPost: r.dutyPost || '',
+          checkInLabel: r.checkInMs ? `In ${formatTime(r.checkInMs)}` : '',
+          checkOutLabel: r.checkOutMs ? `Out ${formatTime(r.checkOutMs)}` : (r.status === 'active' ? 'On Duty' : ''),
+          remark: cls.remarkText || ''
+        };
+      });
+      attendance = {
+        totalLogs: matched.length,
+        activeNow: matched.some((r) => r.status === 'active'),
+        latestDuty: recentLogs[0] || null,
+        recentLogs
+      };
+    }
+  } catch (_) {}
+
+  return { portalUser, attendance };
+}
+
 export async function authenticateAdminUser(rawUser, pin) {
   const usernameKey = normalizeUsernameKey(rawUser);
   const cleanPin = String(pin || '').trim();

@@ -34,7 +34,8 @@ import {
   waitForAdminSessionRestore,
   refreshAdminToolsProfileView,
   changeAdminPin,
-  signOutAttendanceAdmin
+  signOutAttendanceAdmin,
+  getGuardLocalSnapshot
 } from './attendanceAdmin.js';
 import {
   seedAdminUserInFirestore,
@@ -50,10 +51,6 @@ import {
   refreshRecruitmentBillLanguage
 } from './recruitmentBill.js';
 import {
-  initRecruitmentBillModule,
-  refreshRecruitmentBillLanguage
-} from './recruitmentBill.js';
-import {
   initNominalRollModule,
   refreshNominalRollLanguage
 } from './nominalRoll.js';
@@ -61,6 +58,10 @@ import {
   initScriptRunnerModule,
   refreshScriptRunnerLanguage
 } from './scriptRunner.js';
+import {
+  initGuardInfoModule,
+  refreshGuardInfoLanguage
+} from './guardInfo.js';
 import {
   initTrainingModule,
   refreshTrainingLanguage
@@ -159,6 +160,9 @@ const els = {
   toolsScriptRunnerLink: document.getElementById('tools-script-runner-link'),
   toolsScriptRunnerView: document.getElementById('tools-script-runner-view'),
   toolsScriptRunnerBackBtn: document.getElementById('srun-back-btn'),
+  toolsGuardInfoLink: document.getElementById('tools-guard-info-link'),
+  toolsGuardInfoView: document.getElementById('tools-guard-info-view'),
+  toolsGuardInfoBackBtn: document.getElementById('gi-back-btn'),
   toolsFaqLink: document.getElementById('tools-faq-link'),
   toolsFaqView: document.getElementById('tools-faq-view'),
   toolsFaqBackBtn: document.getElementById('tools-faq-back-btn'),
@@ -474,17 +478,6 @@ function init() {
     getLang: getCurrentLang,
     recordMasterlog
   });
-  initRecruitmentBillModule({
-    appState: state,
-    isAdminLoggedIn: isAttendanceAdminLoggedIn,
-    loadDirectory: loadSheetReferenceData,
-    loadLogoDataUrl: loadIdCardLogoDataUrl,
-    getApiUrl: getConfiguredUrl,
-    callApi: callAppsScript,
-    t,
-    getLang: getCurrentLang,
-    recordMasterlog
-  });
   initNominalRollModule({
     appState: state,
     loadDirectory: loadSheetReferenceData,
@@ -498,6 +491,16 @@ function init() {
   initScriptRunnerModule({
     isAdminLoggedIn: isAttendanceAdminLoggedIn,
     t
+  });
+  initGuardInfoModule({
+    appState: state,
+    isAdminLoggedIn: isAttendanceAdminLoggedIn,
+    getApiUrl: getConfiguredUrl,
+    loadDirectory: loadSheetReferenceData,
+    getGuardLocalSnapshot,
+    t,
+    getLang: getCurrentLang,
+    recordMasterlog
   });
   lastAuthLoggedInState = isAnyUserLoggedIn();
   const handleAuthLifecycleUpdate = () => {
@@ -1519,6 +1522,22 @@ function initToolsMenu() {
 
   if (els.toolsScriptRunnerBackBtn) {
     els.toolsScriptRunnerBackBtn.addEventListener('click', (event) => {
+      event.preventDefault();
+      navigateToHash('#tools');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  if (els.toolsGuardInfoLink) {
+    els.toolsGuardInfoLink.addEventListener('click', (event) => {
+      event.preventDefault();
+      navigateToHash('#tools-guard-info');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  if (els.toolsGuardInfoBackBtn) {
+    els.toolsGuardInfoBackBtn.addEventListener('click', (event) => {
       event.preventDefault();
       navigateToHash('#tools');
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -4178,6 +4197,7 @@ function applyLanguage(lang) {
   refreshScriptRunnerLanguage();
   refreshTrainingLanguage();
   refreshMasterlogsLanguage();
+  refreshGuardInfoLanguage();
 
   if (state.portalStage === 'preview' && state.currentRecord) {
     const lookupPayload = state.lastLookupData || {
@@ -4284,6 +4304,7 @@ function canGoBackInPortal() {
     hash === '#tools-recruitment-bill' ||
     hash === '#tools-nominal-roll' ||
     hash === '#tools-script-runner' ||
+    hash === '#tools-guard-info' ||
     isBackupRouteHash(hash) ||
     hash === '#tools-faq' ||
     hash === '#tools-privacy' ||
@@ -4363,6 +4384,7 @@ function handleNavBack() {
     hash === '#tools-recruitment-bill' ||
     hash === '#tools-nominal-roll' ||
     hash === '#tools-script-runner' ||
+    hash === '#tools-guard-info' ||
     hash === '#tools-backup' ||
     hash === '#tools-faq' ||
     hash === '#tools-privacy' ||
@@ -4437,6 +4459,7 @@ function syncMobileBottomNav(hash) {
     normalized === '#tools-recruitment-bill' ||
     normalized === '#tools-nominal-roll' ||
     normalized === '#tools-script-runner' ||
+    normalized === '#tools-guard-info' ||
     isBackupRouteHash(normalized) ||
     normalized === '#tools-faq' ||
     normalized === '#tools-privacy' ||
@@ -4611,6 +4634,9 @@ function syncAppAuthChrome(anyLoggedIn) {
   }
   if (els.toolsAttendanceAdminLink) {
     els.toolsAttendanceAdminLink.classList.toggle('hidden', officerOnly);
+  }
+  if (els.toolsGuardInfoLink) {
+    els.toolsGuardInfoLink.classList.toggle('hidden', officerOnly);
   }
   const toolsFilterAdminTab = document.getElementById('tools-filter-admin-tab');
   if (toolsFilterAdminTab) {
@@ -4939,6 +4965,7 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
       hash === '#tools-pf-export' ||
       hash === '#tools-recruitment-bill' ||
       hash === '#tools-script-runner' ||
+      hash === '#tools-guard-info' ||
       isBackupRouteHash(hash))
   ) {
     try {
@@ -4974,6 +5001,7 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
     hash === '#tools-recruitment-bill' ||
     hash === '#tools-nominal-roll' ||
     hash === '#tools-script-runner' ||
+    hash === '#tools-guard-info' ||
     isBackupRouteHash(hash) ||
     hash === '#tools-faq' ||
     hash === '#tools-privacy' ||
@@ -5016,6 +5044,7 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
       hash === '#tools-recruitment-bill' ||
       hash === '#tools-nominal-roll' ||
       hash === '#tools-script-runner' ||
+      hash === '#tools-guard-info' ||
       isBackupRouteHash(hash) ||
       hash === '#tools-id-card'
     ) {
@@ -5041,6 +5070,7 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
   hideElement(els.toolsRecruitmentBillView);
   hideElement(els.toolsNominalRollView);
   hideElement(els.toolsScriptRunnerView);
+  hideElement(els.toolsGuardInfoView);
   hideElement(els.toolsIdCardView);
   hideElement(els.toolsFaqView);
   hideElement(els.toolsPrivacyView);
@@ -5142,6 +5172,11 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
     window.dispatchEvent(new CustomEvent('g4s:open-script-runner'));
     activeViewEl = els.toolsScriptRunnerView;
     activeRouteKey = `script-runner:${adminOn ? 'in' : 'guest'}`;
+  } else if (hash === '#tools-guard-info') {
+    showElement(els.toolsGuardInfoView);
+    window.dispatchEvent(new CustomEvent('g4s:open-guard-info'));
+    activeViewEl = els.toolsGuardInfoView;
+    activeRouteKey = `guard-info:${adminOn ? 'in' : 'guest'}`;
   } else if (hash === '#tools-id-card') {
     showElement(els.toolsIdCardView);
     menuTitleKey = 'idcard.title';

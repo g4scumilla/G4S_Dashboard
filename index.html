@@ -700,6 +700,28 @@
                 </span>
               </a>
 
+              <!-- Admin Menu: Guard Info Lookup -->
+              <a href="#tools-guard-info" id="tools-guard-info-link" class="tools-menu-card" data-search-keywords="guard info lookup clock number details profile nid blood phone bank address pf zone গার্ড তথ্য ক্লক নম্বর বিবরণ প্রোফাইল">
+                <div class="tools-card-icon-wrap tools-icon-guard-info" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+                    <circle cx="9" cy="10" r="2.2"></circle>
+                    <path d="M5.5 16.5c.6-1.8 2-2.8 3.5-2.8s2.9 1 3.5 2.8"></path>
+                    <line x1="15" y1="9" x2="18.5" y2="9"></line>
+                    <line x1="15" y1="13" x2="18.5" y2="13"></line>
+                  </svg>
+                </div>
+                <div class="tools-card-heading-group">
+                  <div class="tools-card-title-row">
+                    <h3 class="tools-card-title" data-i18n="tools.guardInfo.title">Guard Info</h3>
+                  </div>
+                  <p class="tools-card-sub" data-i18n="tools.guardInfo.sub">All guard details by Clock Number.</p>
+                </div>
+                <span class="tools-chevron-tile" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg>
+                </span>
+              </a>
+
               <!-- Admin Menu 3: Push Notification -->
               <a href="#tools-push-notifications" id="tools-push-notifications-link" class="tools-menu-card" data-search-keywords="push notification notifications alert apk update notice broadcast message পুশ নোটিফিকেশন বার্তা আপডেট">
                 <div class="tools-card-icon-wrap tools-icon-push-notif" aria-hidden="true">
@@ -3296,6 +3318,98 @@
                 </div>
                 <pre id="srun-result-pre" class="srun-result-pre"></pre>
               </section>
+            </div>
+          </div>
+        </div>
+
+        <!-- Admin Subview: Guard Info Lookup -->
+        <div id="tools-guard-info-view" class="tools-subview hidden" aria-label="Guard Info">
+          <div class="ata-shell">
+            <header class="ata-header menu-mod-header gi-nonprint">
+              <div class="ata-header-left">
+                <a href="#tools" id="gi-back-btn" class="ata-back-btn" data-i18n-aria-label="tools.backToMenuAria" aria-label="Back to Menu">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+                </a>
+                <div class="menu-mod-icon tools-icon-guard-info" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+                    <circle cx="9" cy="10" r="2.2"></circle>
+                    <path d="M5.5 16.5c.6-1.8 2-2.8 3.5-2.8s2.9 1 3.5 2.8"></path>
+                    <line x1="15" y1="9" x2="18.5" y2="9"></line>
+                    <line x1="15" y1="13" x2="18.5" y2="13"></line>
+                  </svg>
+                </div>
+                <div class="ata-header-copy">
+                  <span class="menu-mod-eyebrow" data-i18n="menuHeader.eyebrow.guardInfo">Admin · Directory</span>
+                  <h2 class="ata-header-title" data-i18n="tools.guardInfo.title">Guard Info</h2>
+                  <p class="ata-header-sub" data-i18n="tools.guardInfo.viewSub">View complete guard records, PF, bank, ID card &amp; duty logs by Clock Number.</p>
+                </div>
+              </div>
+            </header>
+
+            <div id="gi-banner" class="ata-banner hidden gi-nonprint" role="status" aria-live="polite">
+              <span id="gi-banner-text"></span>
+            </div>
+
+            <section id="gi-gate" class="ata-card ata-settings-card gi-nonprint hidden" aria-label="Admin Login Required">
+              <div class="ata-gate-inner">
+                <div class="ata-gate-copy">
+                  <h3 class="ata-card-title" data-i18n="gi.gateTitle">Admin Login Required</h3>
+                  <p class="ata-card-meta" data-i18n="gi.gateSub">Sign in with your Admin credentials to view full guard records.</p>
+                </div>
+                <div class="att-gate-mode-switch">
+                  <a href="#tools-attendance-admin-settings" class="btn btn-primary btn-compact ata-touch-btn">
+                    <span data-i18n="gi.gateBtn">Open Admin Sign In</span>
+                  </a>
+                </div>
+              </div>
+            </section>
+
+            <div id="gi-auth-content" class="gi-stack">
+              <section class="ata-card gi-search-card gi-nonprint" aria-label="Search Guard">
+                <form id="gi-search-form" class="gi-search-form" novalidate autocomplete="off">
+                  <div class="gi-search-field">
+                    <svg class="gi-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <circle cx="11" cy="11" r="8"></circle>
+                      <path d="m21 21-4.3-4.3"></path>
+                    </svg>
+                    <input
+                      id="gi-clock-input"
+                      type="text"
+                      class="gi-search-input"
+                      inputmode="text"
+                      autocomplete="off"
+                      autocorrect="off"
+                      spellcheck="false"
+                      data-i18n-placeholder="gi.placeholder"
+                      placeholder="Enter Clock Number or guard name..."
+                      aria-label="Clock Number or Guard Name"
+                      aria-autocomplete="list"
+                      aria-controls="gi-suggestions"
+                    />
+                    <button type="button" id="gi-clear-btn" class="gi-clear-btn hidden" aria-label="Clear search" title="Clear">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                      </svg>
+                    </button>
+                    <div id="gi-suggestions" class="gi-suggestions hidden" role="listbox" aria-label="Matching guards"></div>
+                  </div>
+                  <button type="submit" id="gi-search-btn" class="btn btn-primary btn-compact gi-search-btn">
+                    <span data-i18n="gi.searchBtn">Search</span>
+                  </button>
+                </form>
+
+                <div id="gi-recent-wrap" class="gi-recent-wrap hidden">
+                  <div class="gi-recent-head">
+                    <span class="gi-recent-lbl" data-i18n="gi.recent">Recent</span>
+                    <button type="button" id="gi-recent-clear-btn" class="gi-inline-link" data-i18n="gi.clearRecent">Clear</button>
+                  </div>
+                  <div id="gi-recent-list" class="gi-recent-list"></div>
+                </div>
+              </section>
+
+              <div id="gi-result-wrap" class="gi-result-wrap"></div>
             </div>
           </div>
         </div>

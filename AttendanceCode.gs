@@ -97,6 +97,9 @@ function doGet(e) {
     if (action === 'idcardlookup') {
       return attJsonResponse_(handleIdCardLookup_(params.clock));
     }
+    if (action === 'guardinfo') {
+      return attJsonResponse_(handleGuardInfoLookup_(params.clock));
+    }
     if (action === 'listadmintasks') {
       return attJsonResponse_(handleListAdminTasks_());
     }
@@ -174,6 +177,9 @@ function doPost(e) {
     }
     if (action === 'idcardlookup') {
       return attJsonResponse_(handleIdCardLookup_(payload.clock));
+    }
+    if (action === 'guardinfo') {
+      return attJsonResponse_(handleGuardInfoLookup_(payload.clock));
     }
     if (action === 'saveidcardinput') {
       return attJsonResponse_(handleSaveIdCardInput_(payload));
@@ -3573,6 +3579,142 @@ function handleIdCardLookup_(rawClock) {
       bnAddress: readByCol(bnAddrCol)
     },
     userInput: userInput
+  };
+}
+
+function handleGuardInfoLookup_(rawClock) {
+  const clock = normalizeClockInput_(rawClock);
+  if (!clock) {
+    return {
+      ok: false,
+      code: 'INVALID_INPUT',
+      message: 'Please enter a valid Clock Number.'
+    };
+  }
+
+  const ss = getPfSpreadsheet_();
+  const gmSheet = getGuardsMasterSheet_(ss);
+  const strippedTarget = /^\d+$/.test(clock) ? (clock.replace(/^0+/, '') || '0') : '';
+
+  const fields = [];
+  const rawMap = {};
+  let source = '';
+  let resolvedClock = clock;
+  let found = false;
+
+  if (gmSheet && gmSheet.getLastRow() >= 3) {
+    const hdr = getGuardsMasterHeaderIndexMap_(gmSheet);
+    const hMap = hdr.map;
+    const clockCol = hMap['clock number'] || 2;
+    const rowCount = gmSheet.getLastRow() - 2;
+    const clockDisp = gmSheet.getRange(3, clockCol, rowCount, 1).getDisplayValues();
+    let matchedRow = -1;
+    let fallbackRow = -1;
+    for (let i = 0; i < clockDisp.length; i++) {
+      const c = normalizeClockInput_(clockDisp[i][0]);
+      if (!c) continue;
+      if (c === clock) {
+        matchedRow = 3 + i;
+        break;
+      }
+      if (fallbackRow === -1 && strippedTarget && /^\d+$/.test(c)) {
+        if ((c.replace(/^0+/, '') || '0') === strippedTarget) {
+          fallbackRow = 3 + i;
+        }
+      }
+    }
+    if (matchedRow === -1) matchedRow = fallbackRow;
+
+    if (matchedRow !== -1) {
+      found = true;
+      source = 'GuardsMaster';
+      const headerDisp = gmSheet.getRange(2, 1, 1, hdr.lastCol).getDisplayValues()[0];
+      const rowRange = gmSheet.getRange(matchedRow, 1, 1, hdr.lastCol);
+      const rowDisp = rowRange.getDisplayValues()[0];
+      const rowRaw = rowRange.getValues()[0];
+      resolvedClock = normalizeClockInput_(rowDisp[clockCol - 1]) || clock;
+
+      const dateKeys = { 'joining date': true, 'date of birth': true, 'submitted at': true };
+      for (let c = 0; c < hdr.lastCol; c++) {
+        const label = cleanFieldValue_(headerDisp[c]);
+        if (!label || /^column\s*\d+$/i.test(label)) continue;
+        const norm = normalizeHeaderKey_(label);
+        let value = cleanFieldValue_(rowDisp[c]);
+        if (dateKeys[norm] && rowRaw[c] instanceof Date && !isNaN(rowRaw[c].getTime())) {
+          value = formatDisplayDate_(rowRaw[c]);
+        }
+        if (norm.indexOf('[user input]') === 0) {
+          fields.push({ key: norm, label: label.replace(/^\[User Input\]\s*/i, ''), value: value, group: 'userInput' });
+        } else if (norm === 'clock number' || norm === 'employee name' || norm === 'designation / rank' || norm === 'joining date' || norm === 'service length' || norm === 'sl') {
+          fields.push({ key: norm, label: label, value: value, group: 'core' });
+        } else if (norm.indexOf('pf ') === 0 || norm.indexOf('list ') === 0 || norm === 'submission id' || norm === 'submitted at') {
+          fields.push({ key: norm, label: label, value: value, group: 'pf' });
+        } else if (/bank|account|a\/c|dbbl|bkash|nagad|routing|branch/.test(norm)) {
+          fields.push({ key: norm, label: label, value: value, group: 'bank' });
+        } else if (/[\u0980-\u09FF]/.test(label)) {
+          fields.push({ key: norm, label: label, value: value, group: 'bn' });
+        } else if (/father|mother|birth|dob|age|mobile|phone|mail|blood|marital|education|height|nid|bc |district|address/.test(norm)) {
+          fields.push({ key: norm, label: label, value: value, group: 'personal' });
+        } else if (/batch|trg|zone|posting|referee|ex-g4s|old clock|duty|attendance|source|remark/.test(norm)) {
+          fields.push({ key: norm, label: label, value: value, group: 'ops' });
+        } else {
+          fields.push({ key: norm, label: label, value: value, group: 'extra' });
+        }
+        if (value) rawMap[norm] = value;
+      }
+    }
+  }
+
+  // Enrich with live PF lookup evaluation when available
+  let pfLookup = null;
+  try {
+    const lk = handleLookup_(resolvedClock);
+    if (lk && lk.ok && lk.found) {
+      pfLookup = lk;
+      if (!found) {
+        found = true;
+        source = 'Data';
+        resolvedClock = (lk.record && lk.record.clock) || resolvedClock;
+      }
+    }
+  } catch (_) {}
+
+  // Also check User Saved Guards sheet for guards not yet merged into GuardsMaster
+  if (!found) {
+    try {
+      const nrRes = handleNrUserGuardsList_();
+      const list = nrRes && Array.isArray(nrRes.entries) ? nrRes.entries : [];
+      const match = list.find(function (e) {
+        const ec = normalizeClockInput_(e.clock);
+        if (!ec) return false;
+        if (ec === clock) return true;
+        return Boolean(strippedTarget && /^\d+$/.test(ec) && (ec.replace(/^0+/, '') || '0') === strippedTarget);
+      });
+      if (match) {
+        found = true;
+        source = 'NominalRoll User Guards';
+        resolvedClock = match.clock || clock;
+        if (match.name) rawMap['employee name'] = match.name;
+        if (match.rank) rawMap['designation / rank'] = match.rank;
+        if (match.postingZone) rawMap['posting zone'] = match.postingZone;
+        if (match.phone) rawMap['mobile no'] = match.phone;
+        fields.push({ key: 'clock number', label: 'Clock Number', value: resolvedClock, group: 'core' });
+        fields.push({ key: 'employee name', label: 'Employee Name', value: match.name || '', group: 'core' });
+        fields.push({ key: 'designation / rank', label: 'Designation / Rank', value: match.rank || '', group: 'core' });
+        if (match.postingZone) fields.push({ key: 'posting zone', label: 'Posting Zone', value: match.postingZone, group: 'ops' });
+        if (match.phone) fields.push({ key: 'mobile no', label: 'Mobile No', value: match.phone, group: 'personal' });
+      }
+    } catch (_) {}
+  }
+
+  return {
+    ok: true,
+    found: found,
+    source: source,
+    clock: resolvedClock,
+    fields: fields,
+    rawMap: rawMap,
+    pfLookup: pfLookup
   };
 }
 
