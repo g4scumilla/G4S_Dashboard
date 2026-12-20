@@ -14,6 +14,20 @@ const CC_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep'
 const CC_TICK_SVG =
   '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.8 8.4l3.3 3.3 7.1-7.4"/></svg>';
 
+const CC_BRANCH_ITEMS = [
+  { key: 'qtyShirt', label: 'Shirt', unit: 'pcs', id: 'cc-qty-shirt' },
+  { key: 'qtyTrouser', label: 'Trouser', unit: 'pcs', id: 'cc-qty-trouser' },
+  { key: 'qtyBoot', label: 'Boot', unit: 'pair', id: 'cc-qty-boot' },
+  { key: 'qtyCap', label: 'Cap', unit: 'pcs', id: 'cc-qty-cap' },
+  { key: 'qtyLanyard', label: 'Lanyard', unit: 'pcs', id: 'cc-qty-lanyard' },
+  { key: 'qtyWhistle', label: 'Whistle', unit: 'pcs', id: 'cc-qty-whistle' },
+  { key: 'qtyJacket', label: 'Jacket', unit: 'pcs', id: 'cc-qty-jacket' },
+  { key: 'qtySafetyVest', label: 'Safety Vest', unit: 'pcs', id: 'cc-qty-safety-vest' },
+  { key: 'qtyGpSim', label: 'GP SIM', unit: 'pcs', id: 'cc-qty-gp-sim' }
+];
+
+const CC_ITEM_LETTERS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'];
+
 const ccState = {
   initialized: false,
   lookupBusy: false,
@@ -32,11 +46,15 @@ const ccState = {
     reason: '', // 'resignation' | 'retirement' | 'termination' | 'dismissal' | ''
     writtenNotice: '', // 'yes' | 'no' | ''
     comment: '',
-    bItemA: '',
-    bItemB: '',
-    bItemC: '',
-    bItemD: '',
-    bItemE: ''
+    qtyShirt: '',
+    qtyTrouser: '',
+    qtyBoot: '',
+    qtyCap: '',
+    qtyLanyard: '',
+    qtyWhistle: '',
+    qtyJacket: '',
+    qtySafetyVest: '',
+    qtyGpSim: ''
   },
   deps: {
     appState: null,
@@ -168,11 +186,10 @@ function syncFormFromDraft() {
   if (e.resignSubDate) e.resignSubDate.value = d.resignSubDate;
   if (e.lastDutyDate) e.lastDutyDate.value = d.lastDutyDate;
   if (e.comment) e.comment.value = d.comment;
-  if (e.bItemA) e.bItemA.value = d.bItemA;
-  if (e.bItemB) e.bItemB.value = d.bItemB;
-  if (e.bItemC) e.bItemC.value = d.bItemC;
-  if (e.bItemD) e.bItemD.value = d.bItemD;
-  if (e.bItemE) e.bItemE.value = d.bItemE;
+  CC_BRANCH_ITEMS.forEach((item) => {
+    const input = e.branchInputs && e.branchInputs[item.key];
+    if (input) input.value = d[item.key] || '';
+  });
 
   if (Array.isArray(e.reasonBtns)) {
     e.reasonBtns.forEach((btn) => {
@@ -219,11 +236,7 @@ function renderA4Sheet() {
   if (e.pLastDutyDate) e.pLastDutyDate.textContent = formatDateDMY(d.lastDutyDate);
   if (e.pComment) e.pComment.textContent = cleanVal(d.comment);
 
-  if (e.p2ItemA) e.p2ItemA.textContent = cleanVal(d.bItemA);
-  if (e.p2ItemB) e.p2ItemB.textContent = cleanVal(d.bItemB);
-  if (e.p2ItemC) e.p2ItemC.textContent = cleanVal(d.bItemC);
-  if (e.p2ItemD) e.p2ItemD.textContent = cleanVal(d.bItemD);
-  if (e.p2ItemE) e.p2ItemE.textContent = cleanVal(d.bItemE);
+  renderBranchItemsP2();
 
   setTickBox(e.tResignation, d.reason === 'resignation');
   setTickBox(e.tRetirement, d.reason === 'retirement');
@@ -232,6 +245,44 @@ function renderA4Sheet() {
 
   setTickBox(e.tNoticeYes, d.writtenNotice === 'yes');
   setTickBox(e.tNoticeNo, d.writtenNotice === 'no');
+}
+
+function renderBranchItemsP2() {
+  const container = ccState.els.p2BranchItems;
+  const group = ccState.els.p2BranchGroup;
+  if (!container) return;
+
+  const active = [];
+  CC_BRANCH_ITEMS.forEach((item) => {
+    const raw = cleanVal(ccState.draft[item.key]);
+    if (!raw) return;
+    const num = Number(raw);
+    if (!Number.isFinite(num) || num <= 0) return;
+    const qtyText = Number.isInteger(num) ? String(num) : String(num);
+    active.push(`${item.label} - ${qtyText} ${item.unit}`);
+  });
+
+  const rowCount = Math.max(5, active.length);
+  if (group) {
+    group.classList.toggle('cc-p2-group-compact', rowCount > 5);
+  }
+
+  container.replaceChildren();
+  for (let i = 0; i < rowCount; i++) {
+    const row = document.createElement('div');
+    row.className = 'cc-p2-item';
+
+    const letter = document.createElement('span');
+    letter.className = 'cc-p2-letter';
+    letter.textContent = `${CC_ITEM_LETTERS[i] || i + 1})`;
+
+    const val = document.createElement('span');
+    val.className = 'cc-p2-item-val';
+    val.textContent = active[i] || '';
+
+    row.append(letter, val);
+    container.appendChild(row);
+  }
 }
 
 function readFieldChange(key, value) {
@@ -437,11 +488,15 @@ function resetForm() {
     reason: '',
     writtenNotice: '',
     comment: '',
-    bItemA: '',
-    bItemB: '',
-    bItemC: '',
-    bItemD: '',
-    bItemE: ''
+    qtyShirt: '',
+    qtyTrouser: '',
+    qtyBoot: '',
+    qtyCap: '',
+    qtyLanyard: '',
+    qtyWhistle: '',
+    qtyJacket: '',
+    qtySafetyVest: '',
+    qtyGpSim: ''
   };
   saveDraft();
   syncFormFromDraft();
@@ -609,11 +664,10 @@ export function initClearanceCertModule(deps = {}) {
     resignSubDate: $('cc-resign-date-input'),
     lastDutyDate: $('cc-last-duty-input'),
     comment: $('cc-comment-input'),
-    bItemA: $('cc-bitem-a'),
-    bItemB: $('cc-bitem-b'),
-    bItemC: $('cc-bitem-c'),
-    bItemD: $('cc-bitem-d'),
-    bItemE: $('cc-bitem-e'),
+    branchInputs: CC_BRANCH_ITEMS.reduce((acc, item) => {
+      acc[item.key] = $(item.id);
+      return acc;
+    }, {}),
     noticeGroup: $('cc-notice-group'),
     reasonBtns: Array.from(document.querySelectorAll('[data-cc-reason]')),
     noticeBtns: Array.from(document.querySelectorAll('[data-cc-notice]')),
@@ -632,11 +686,8 @@ export function initClearanceCertModule(deps = {}) {
     pResignSubDate: $('cc-p-resign-date'),
     pLastDutyDate: $('cc-p-last-duty'),
     pComment: $('cc-p-comment'),
-    p2ItemA: $('cc-p2-item-a'),
-    p2ItemB: $('cc-p2-item-b'),
-    p2ItemC: $('cc-p2-item-c'),
-    p2ItemD: $('cc-p2-item-d'),
-    p2ItemE: $('cc-p2-item-e'),
+    p2BranchGroup: $('cc-p2-branch-group'),
+    p2BranchItems: $('cc-p2-branch-items'),
     tResignation: $('cc-t-resignation'),
     tRetirement: $('cc-t-retirement'),
     tTermination: $('cc-t-termination'),
@@ -664,11 +715,7 @@ export function initClearanceCertModule(deps = {}) {
     ['resignSubDate', ccState.els.resignSubDate],
     ['lastDutyDate', ccState.els.lastDutyDate],
     ['comment', ccState.els.comment],
-    ['bItemA', ccState.els.bItemA],
-    ['bItemB', ccState.els.bItemB],
-    ['bItemC', ccState.els.bItemC],
-    ['bItemD', ccState.els.bItemD],
-    ['bItemE', ccState.els.bItemE]
+    ...CC_BRANCH_ITEMS.map((item) => [item.key, ccState.els.branchInputs[item.key]])
   ];
   bindings.forEach(([key, input]) => {
     if (!input) return;

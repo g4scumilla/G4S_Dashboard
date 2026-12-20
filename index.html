@@ -7108,28 +7108,44 @@ Best regards,</textarea>
                 <div class="cc-bitem-section">
                   <div class="cc-bitem-head">
                     <span class="cc-label" data-i18n="cc.p2Title">Page 2 · Branch Issued Items</span>
-                    <span class="cc-bitem-sub" data-i18n="cc.p2Sub">Optional. Other Page 2 sections remain blank.</span>
+                    <span class="cc-bitem-sub" data-i18n="cc.p2SubQty">Enter quantities (empty or 0 is excluded). Boot uses pair; others use pcs.</span>
                   </div>
-                  <div class="cc-bitem-list">
-                    <div class="cc-bitem-row">
-                      <label for="cc-bitem-a" class="cc-bitem-tag">a)</label>
-                      <input id="cc-bitem-a" type="text" class="cc-input cc-bitem-input" placeholder="Item name / qty" data-i18n-placeholder="cc.ph.branchItem" />
+                  <div class="cc-bitem-grid">
+                    <div class="cc-bitem-cell">
+                      <label for="cc-qty-shirt" class="cc-bitem-name">Shirt <span class="cc-bitem-unit">(pcs)</span></label>
+                      <input id="cc-qty-shirt" type="number" min="0" step="1" inputmode="numeric" class="cc-input cc-bitem-input" placeholder="0" data-cc-item="shirt" />
                     </div>
-                    <div class="cc-bitem-row">
-                      <label for="cc-bitem-b" class="cc-bitem-tag">b)</label>
-                      <input id="cc-bitem-b" type="text" class="cc-input cc-bitem-input" placeholder="Item name / qty" data-i18n-placeholder="cc.ph.branchItem" />
+                    <div class="cc-bitem-cell">
+                      <label for="cc-qty-trouser" class="cc-bitem-name">Trouser <span class="cc-bitem-unit">(pcs)</span></label>
+                      <input id="cc-qty-trouser" type="number" min="0" step="1" inputmode="numeric" class="cc-input cc-bitem-input" placeholder="0" data-cc-item="trouser" />
                     </div>
-                    <div class="cc-bitem-row">
-                      <label for="cc-bitem-c" class="cc-bitem-tag">c)</label>
-                      <input id="cc-bitem-c" type="text" class="cc-input cc-bitem-input" placeholder="Item name / qty" data-i18n-placeholder="cc.ph.branchItem" />
+                    <div class="cc-bitem-cell">
+                      <label for="cc-qty-boot" class="cc-bitem-name">Boot <span class="cc-bitem-unit">(pair)</span></label>
+                      <input id="cc-qty-boot" type="number" min="0" step="1" inputmode="numeric" class="cc-input cc-bitem-input" placeholder="0" data-cc-item="boot" />
                     </div>
-                    <div class="cc-bitem-row">
-                      <label for="cc-bitem-d" class="cc-bitem-tag">d)</label>
-                      <input id="cc-bitem-d" type="text" class="cc-input cc-bitem-input" placeholder="Item name / qty" data-i18n-placeholder="cc.ph.branchItem" />
+                    <div class="cc-bitem-cell">
+                      <label for="cc-qty-cap" class="cc-bitem-name">Cap <span class="cc-bitem-unit">(pcs)</span></label>
+                      <input id="cc-qty-cap" type="number" min="0" step="1" inputmode="numeric" class="cc-input cc-bitem-input" placeholder="0" data-cc-item="cap" />
                     </div>
-                    <div class="cc-bitem-row">
-                      <label for="cc-bitem-e" class="cc-bitem-tag">e)</label>
-                      <input id="cc-bitem-e" type="text" class="cc-input cc-bitem-input" placeholder="Item name / qty" data-i18n-placeholder="cc.ph.branchItem" />
+                    <div class="cc-bitem-cell">
+                      <label for="cc-qty-lanyard" class="cc-bitem-name">Lanyard <span class="cc-bitem-unit">(pcs)</span></label>
+                      <input id="cc-qty-lanyard" type="number" min="0" step="1" inputmode="numeric" class="cc-input cc-bitem-input" placeholder="0" data-cc-item="lanyard" />
+                    </div>
+                    <div class="cc-bitem-cell">
+                      <label for="cc-qty-whistle" class="cc-bitem-name">Whistle <span class="cc-bitem-unit">(pcs)</span></label>
+                      <input id="cc-qty-whistle" type="number" min="0" step="1" inputmode="numeric" class="cc-input cc-bitem-input" placeholder="0" data-cc-item="whistle" />
+                    </div>
+                    <div class="cc-bitem-cell">
+                      <label for="cc-qty-jacket" class="cc-bitem-name">Jacket <span class="cc-bitem-unit">(pcs)</span></label>
+                      <input id="cc-qty-jacket" type="number" min="0" step="1" inputmode="numeric" class="cc-input cc-bitem-input" placeholder="0" data-cc-item="jacket" />
+                    </div>
+                    <div class="cc-bitem-cell">
+                      <label for="cc-qty-safety-vest" class="cc-bitem-name">Safety Vest <span class="cc-bitem-unit">(pcs)</span></label>
+                      <input id="cc-qty-safety-vest" type="number" min="0" step="1" inputmode="numeric" class="cc-input cc-bitem-input" placeholder="0" data-cc-item="safetyVest" />
+                    </div>
+                    <div class="cc-bitem-cell">
+                      <label for="cc-qty-gp-sim" class="cc-bitem-name">GP SIM <span class="cc-bitem-unit">(pcs)</span></label>
+                      <input id="cc-qty-gp-sim" type="number" min="0" step="1" inputmode="numeric" class="cc-input cc-bitem-input" placeholder="0" data-cc-item="gpSim" />
                     </div>
                   </div>
                 </div>
@@ -7425,13 +7441,15 @@ Best regards,</textarea>
                     <div class="cc-p2-banner">Deposited List of Items</div>
 
                     <div class="cc-p2-body">
-                      <div class="cc-p2-group">
+                      <div id="cc-p2-branch-group" class="cc-p2-group">
                         <div class="cc-p2-group-title">1. Branch Issued Items:</div>
-                        <div class="cc-p2-item"><span class="cc-p2-letter">a)</span><span id="cc-p2-item-a" class="cc-p2-item-val"></span></div>
-                        <div class="cc-p2-item"><span class="cc-p2-letter">b)</span><span id="cc-p2-item-b" class="cc-p2-item-val"></span></div>
-                        <div class="cc-p2-item"><span class="cc-p2-letter">c)</span><span id="cc-p2-item-c" class="cc-p2-item-val"></span></div>
-                        <div class="cc-p2-item"><span class="cc-p2-letter">d)</span><span id="cc-p2-item-d" class="cc-p2-item-val"></span></div>
-                        <div class="cc-p2-item"><span class="cc-p2-letter">e)</span><span id="cc-p2-item-e" class="cc-p2-item-val"></span></div>
+                        <div id="cc-p2-branch-items">
+                          <div class="cc-p2-item"><span class="cc-p2-letter">a)</span><span class="cc-p2-item-val"></span></div>
+                          <div class="cc-p2-item"><span class="cc-p2-letter">b)</span><span class="cc-p2-item-val"></span></div>
+                          <div class="cc-p2-item"><span class="cc-p2-letter">c)</span><span class="cc-p2-item-val"></span></div>
+                          <div class="cc-p2-item"><span class="cc-p2-letter">d)</span><span class="cc-p2-item-val"></span></div>
+                          <div class="cc-p2-item"><span class="cc-p2-letter">e)</span><span class="cc-p2-item-val"></span></div>
+                        </div>
                       </div>
 
                       <div class="cc-p2-group">
