@@ -2389,6 +2389,17 @@ const ADMIN_TASK_REGISTRY_ = [
     run: function (payload) {
       return compareGuardsWithSheet_(payload);
     }
+  },
+  {
+    id: 'clear_38075_idcard_test',
+    title: 'Clear 38075 ID Card Test Data',
+    description: 'One-time cleanup: clears only the [User Input] ID Card test columns & tag on clock 38075 (Abul Kashem Miah). Keeps core, PF, Attendance, Posting & Bank data 100% intact.',
+    risk: 'write',
+    category: 'utility',
+    permanent: false,
+    run: function () {
+      return clearIdCardUserInputFor38075_();
+    }
   }
 ];
 
@@ -5192,6 +5203,7 @@ function compareGuardsWithSheet_(payload) {
   const otherSheets = otherSs.getSheets();
   const tabLimit = Math.min(otherSheets.length, 100);
   const tabsScanned = [];
+  const otherSheetHeadersByTab = {};
   const otherMatchesByKey = {}; // normalized clock key -> [{ tab, rowNumber, values, canonical }]
   const allFoundKeys = [];
   const seenFoundKeys = {};
@@ -5272,6 +5284,7 @@ function compareGuardsWithSheet_(payload) {
 
     if (clkMatch.headerRowIdx >= 0 && clkMatch.clockCol >= 0) {
       const mergedHeaders = buildMergedHeaderRow_(grid, clkMatch.headerRowIdx, clkMatch.clockCol);
+      otherSheetHeadersByTab[tabName] = mergedHeaders.map(cleanFieldValue_).filter(function (h) { return Boolean(h); });
       for (let r = clkMatch.headerRowIdx + 1; r < grid.length; r++) {
         const rawClk = normalizeClockInput_(grid[r][clkMatch.clockCol]);
         if (!rawClk || /^(total|grand\s*total|sub\s*total|sl|clock|clock\s*no|clock\s*number)$/i.test(rawClk)) continue;
@@ -5280,6 +5293,7 @@ function compareGuardsWithSheet_(payload) {
         recordMatch(matchedKey, tabName, r + 1, mergedHeaders, grid[r]);
       }
     } else if (filterByClocks) {
+      otherSheetHeadersByTab[tabName] = ['(no standard Clock header row detected)'];
       // Headerless fallback: ONLY when user gave specific clock numbers to find
       for (let r = 0; r < grid.length; r++) {
         for (let c = 0; c < grid[r].length; c++) {
@@ -5291,37 +5305,39 @@ function compareGuardsWithSheet_(payload) {
           }
         }
       }
+    } else {
+      otherSheetHeadersByTab[tabName] = ['(no standard Clock header row detected)'];
     }
   }
 
-  // Build comparison report
-  const clocksToReport = filterByClocks ? targetClockList : allFoundKeys.slice(0, 50);
+  // Evaluate ALL clocks (allFoundKeys when no filter, or targetClockList when filtered)
+  const clocksToEvaluate = filterByClocks ? targetClockList : allFoundKeys;
   const comparisons = [];
+  const rowsWithDifferences = [];
+  const onlyInOtherSheetClocks = [];
+  const matchedGmStripped = {};
   let bothFoundCount = 0;
   let onlyGuardsMasterCount = 0;
   let onlyOtherSheetCount = 0;
   let neitherFoundCount = 0;
   let diffFieldTotal = 0;
 
-  for (let i = 0; i < clocksToReport.length; i++) {
-    const clk = clocksToReport[i];
+  for (let i = 0; i < clocksToEvaluate.length; i++) {
+    const clk = clocksToEvaluate[i];
     const gmRec = lookupGm(clk);
     const otherRows = otherMatchesByKey[clk] || [];
 
+    if (gmRec) {
+      matchedGmStripped[/^\d+$/.test(gmRec.clock) ? (gmRec.clock.replace(/^0+/, '') || '0') : gmRec.clock] = true;
+    }
+
     if (gmRec && otherRows.length > 0) bothFoundCount++;
     else if (gmRec) onlyGuardsMasterCount++;
-    else if (otherRows.length > 0) onlyOtherSheetCount++;
-    else neitherFoundCount++;
-
-    const gmSummary = {};
-    if (gmRec) {
-      for (let c = 0; c < gmHeaders.length; c++) {
-        const h = gmHeaders[c];
-        const v = cleanFieldValue_(gmRec.row[c]);
-        if (h && v && !/^column\s*\d+$/i.test(h)) {
-          gmSummary[h] = v;
-        }
-      }
+    else if (otherRows.length > 0) {
+      onlyOtherSheetCount++;
+      onlyInOtherSheetClocks.push(clk);
+    } else {
+      neitherFoundCount++;
     }
 
     const fieldDiffs = [];
@@ -5343,17 +5359,54 @@ function compareGuardsWithSheet_(payload) {
       }
     }
 
-    comparisons.push({
-      clock: clk,
-      inGuardsMaster: Boolean(gmRec),
-      inOtherSheet: otherRows.length > 0,
-      otherSheetMatchCount: otherRows.length,
-      guardsMaster: gmSummary,
-      otherSheetRows: otherRows.map(function (o) {
-        return { tab: o.tab, rowNumber: o.rowNumber, values: o.values };
-      }),
-      differences: fieldDiffs
-    });
+    const needsFullRecord = filterByClocks || !gmRec || fieldDiffs.length > 0;
+    if (needsFullRecord) {
+      const gmSummary = {};
+      if (gmRec) {
+        for (let c = 0; c < gmHeaders.length; c++) {
+          const h = gmHeaders[c];
+          const v = cleanFieldValue_(gmRec.row[c]);
+          if (h && v && !/^column\s*\d+$/i.test(h)) {
+            gmSummary[h] = v;
+          }
+        }
+      }
+      const entryObj = {
+        clock: clk,
+        inGuardsMaster: Boolean(gmRec),
+        inOtherSheet: otherRows.length > 0,
+        otherSheetMatchCount: otherRows.length,
+        guardsMaster: gmSummary,
+        otherSheetRows: otherRows.map(function (o) {
+          return { tab: o.tab, rowNumber: o.rowNumber, values: o.values };
+        }),
+        differences: fieldDiffs
+      };
+      if (filterByClocks) {
+        comparisons.push(entryObj);
+      } else if (rowsWithDifferences.length < 100) {
+        rowsWithDifferences.push(entryObj);
+      }
+    }
+  }
+
+  // When no clock filter was supplied, also show which GuardsMaster clocks are absent from the other sheet
+  const missingFromOtherSheet = [];
+  if (!filterByClocks) {
+    const gmKeys = Object.keys(gmByClock);
+    for (let i = 0; i < gmKeys.length; i++) {
+      const gk = gmKeys[i];
+      const stripped = /^\d+$/.test(gk) ? (gk.replace(/^0+/, '') || '0') : gk;
+      if (!matchedGmStripped[stripped]) {
+        const gmRow = gmByClock[gk];
+        const gmNameCol = gmHeaderMap['employee name'];
+        missingFromOtherSheet.push({
+          clock: gk,
+          name: gmNameCol !== undefined ? cleanFieldValue_(gmRow[gmNameCol]) : ''
+        });
+      }
+    }
+    onlyGuardsMasterCount = missingFromOtherSheet.length;
   }
 
   return {
@@ -5362,18 +5415,97 @@ function compareGuardsWithSheet_(payload) {
     guardsMasterTotalRows: gmData.length,
     otherSheetName: otherSs.getName(),
     otherSheetTabsScanned: tabsScanned,
+    otherSheetHeadersByTab: otherSheetHeadersByTab,
     filterClocksUsed: filterByClocks ? targetClockList : null,
     summary: {
-      totalReported: comparisons.length,
-      totalOtherMatchesFound: allFoundKeys.length,
-      truncatedTo50: !filterByClocks && allFoundKeys.length > 50,
+      totalEvaluatedFromOtherSheet: allFoundKeys.length,
       foundInBoth: bothFoundCount,
-      onlyInGuardsMaster: onlyGuardsMasterCount,
-      onlyInOtherSheet: onlyOtherSheetCount,
-      notFoundInEither: neitherFoundCount,
+      onlyInGuardsMasterCount: onlyGuardsMasterCount,
+      onlyInOtherSheetCount: onlyOtherSheetCount,
+      notFoundInEitherCount: neitherFoundCount,
+      rowsWithDifferencesCount: filterByClocks ? comparisons.filter(function (c) { return c.differences.length > 0; }).length : rowsWithDifferences.length,
       totalDifferences: diffFieldTotal
     },
-    comparisons: comparisons
+    onlyInOtherSheetClocks: onlyInOtherSheetClocks.slice(0, 100),
+    missingFromOtherSheetSample: !filterByClocks ? missingFromOtherSheet.slice(0, 100) : undefined,
+    comparisons: filterByClocks ? comparisons : rowsWithDifferences
+  };
+}
+
+/**
+ * Temporary one-time cleanup: clears ONLY USER_INPUT_IDCARD_FIELDS_ ("[User Input] ID Card ...")
+ * on clock 38075 (Abul Kashem Miah) and strips "ID Card Form" from its Sources column.
+ */
+function clearIdCardUserInputFor38075_() {
+  const TARGET_CLOCK = '38075';
+  const ss = getPfSpreadsheet_();
+  const gmSheet = getGuardsMasterSheet_(ss);
+  if (!gmSheet || gmSheet.getLastRow() < 3) {
+    return { ok: false, message: 'GuardsMaster tab was not found.' };
+  }
+  const hdr = getGuardsMasterHeaderIndexMap_(gmSheet);
+  const hMap = hdr.map;
+  const clockCol = hMap['clock number'] || 2;
+  const nameCol = hMap['employee name'] || 3;
+  const sourcesCol = hMap['sources'] || -1;
+  const rowCount = gmSheet.getLastRow() - 2;
+  const clockVals = gmSheet.getRange(3, clockCol, rowCount, 1).getDisplayValues();
+  const nameVals = gmSheet.getRange(3, nameCol, rowCount, 1).getDisplayValues();
+
+  const userInputCols = [];
+  for (let u = 0; u < USER_INPUT_IDCARD_FIELDS_.length; u++) {
+    const colNum = hMap[normalizeHeaderKey_(USER_INPUT_IDCARD_FIELDS_[u].header)];
+    if (colNum && colNum >= 1) {
+      userInputCols.push({ colNum: colNum, header: USER_INPUT_IDCARD_FIELDS_[u].header });
+    }
+  }
+
+  let clearedFieldsCount = 0;
+  let clearedHeaders = [];
+  let matchedRow = -1;
+  let guardName = '';
+
+  for (let i = 0; i < rowCount; i++) {
+    const clk = normalizeClockInput_(clockVals[i][0]);
+    if (clk !== TARGET_CLOCK) continue;
+    matchedRow = 3 + i;
+    guardName = cleanFieldValue_(nameVals[i][0]);
+    const rowDisp = gmSheet.getRange(matchedRow, 1, 1, hdr.lastCol).getDisplayValues()[0];
+    const rowBg = (matchedRow - 3) % 2 === 1 ? '#f8fafc' : '#ffffff';
+
+    for (let k = 0; k < userInputCols.length; k++) {
+      const colNum = userInputCols[k].colNum;
+      const cell = gmSheet.getRange(matchedRow, colNum);
+      if (String(rowDisp[colNum - 1] || '').trim() !== '') {
+        cell.clearContent();
+        clearedFieldsCount++;
+        clearedHeaders.push(userInputCols[k].header);
+      }
+      cell.setBackground(rowBg);
+    }
+
+    if (sourcesCol >= 1) {
+      const curSrc = String(rowDisp[sourcesCol - 1] || '').trim();
+      if (curSrc) {
+        const filtered = curSrc
+          .split(',')
+          .map(function (s) { return s.trim(); })
+          .filter(function (s) { return s && s.toLowerCase() !== 'id card form'; });
+        gmSheet.getRange(matchedRow, sourcesCol).setValue(filtered.join(', '));
+      }
+    }
+    break;
+  }
+
+  SpreadsheetApp.flush();
+  return {
+    ok: true,
+    found: matchedRow !== -1,
+    clock: TARGET_CLOCK,
+    name: guardName,
+    sheetRow: matchedRow,
+    clearedFieldsCount: clearedFieldsCount,
+    clearedHeaders: clearedHeaders
   };
 }
 

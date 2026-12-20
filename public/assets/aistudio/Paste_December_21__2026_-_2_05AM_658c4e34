@@ -1,0 +1,1649 @@
+{
+  "ok": true,
+  "taskId": "compare_guards_sheets",
+  "taskTitle": "Compare GuardsMaster vs Sheet",
+  "executedAt": "21-Dec-2026, 02:03:21 AM",
+  "result": {
+    "ok": true,
+    "readOnly": true,
+    "guardsMasterTotalRows": 561,
+    "otherSheetName": "DOC-20261219-WA0127",
+    "otherSheetTabsScanned": [
+      "Sheet1"
+    ],
+    "filterClocksUsed": null,
+    "summary": {
+      "totalReported": 50,
+      "totalOtherMatchesFound": 270,
+      "truncatedTo50": true,
+      "foundInBoth": 50,
+      "onlyInGuardsMaster": 0,
+      "onlyInOtherSheet": 0,
+      "notFoundInEither": 0,
+      "totalDifferences": 0
+    },
+    "comparisons": [
+      {
+        "clock": "7147",
+        "inGuardsMaster": true,
+        "inOtherSheet": true,
+        "otherSheetMatchCount": 1,
+        "guardsMaster": {
+          "SL": "1",
+          "Clock Number": "7147",
+          "Employee Name": "Abdul Hakim",
+          "Designation / Rank": "DAO",
+          "Joining Date": "29-Jul-2003",
+          "Service Length": "23 Y, 5 M & 2 D",
+          "PF Status": "Active PF Member",
+          "PF Activated": "Yes",
+          "List Submitted": "No",
+          "List SL": "1",
+          "Submission ID": "PF-20261202-143738-66654B",
+          "Submitted At": "02-Dec-2026, 2:37:38 PM",
+          "Sources": "GuardsMaster, _SubmissionLogs",
+          "Bank Name": "Dutch Bangla Bank Limited",
+          "Bank Account Number": "165.103.0588582"
+        },
+        "otherSheetRows": [
+          {
+            "tab": "Sheet1",
+            "rowNumber": 2,
+            "values": {
+              "Sl. No.": "1",
+              "Clock No": "7147"
+            }
+          }
+        ],
+        "differences": []
+      },
+      {
+        "clock": "18036",
+        "inGuardsMaster": true,
+        "inOtherSheet": true,
+        "otherSheetMatchCount": 1,
+        "guardsMaster": {
+          "SL": "2",
+          "Clock Number": "18036",
+          "Employee Name": "Md. Ismail Hossain",
+          "Designation / Rank": "Supervisor",
+          "Joining Date": "24-Nov-2006",
+          "Service Length": "20 Y, 1 M & 7 D",
+          "PF Status": "Active PF Member",
+          "PF Activated": "Yes",
+          "List Submitted": "No",
+          "Sources": "GuardsMaster",
+          "Posting Zone": "Lima -4",
+          "Bank Name": "Dutch Bangla Bank Limited",
+          "Bank Account Number": "194.103.0286695"
+        },
+        "otherSheetRows": [
+          {
+            "tab": "Sheet1",
+            "rowNumber": 3,
+            "values": {
+              "Sl. No.": "2",
+              "Clock No": "18036"
+            }
+          }
+        ],
+        "differences": []
+      },
+      {
+        "clock": "19280",
+        "inGuardsMaster": true,
+        "inOtherSheet": true,
+        "otherSheetMatchCount": 1,
+        "guardsMaster": {
+          "SL": "3",
+          "Clock Number": "19280",
+          "Employee Name": "Md. Lalan Miah",
+          "Designation / Rank": "AAO",
+          "Joining Date": "08-Feb-2007",
+          "Service Length": "19 Y, 10 M & 23 D",
+          "PF Status": "Active PF Member",
+          "PF Activated": "Yes",
+          "List Submitted": "No",
+          "List SL": "3",
+          "Submission ID": "PF-20261202-140312-EA5AFF",
+          "Submitted At": "02-Dec-2026, 2:03:12 PM",
+          "Latest Duty Post": "Lima -5",
+          "Attendance Logs": "15",
+          "Sources": "GuardsMaster, _SubmissionLogs, Attendance",
+          "Bank Name": "Dutch Bangla Bank Limited",
+          "Bank Account Number": "165.103.0588605"
+        },
+        "otherSheetRows": [
+          {
+            "tab": "Sheet1",
+            "rowNumber": 4,
+            "values": {
+              "Sl. No.": "3",
+              "Clock No": "19280"
+            }
+          }
+        ],
+        "differences": []
+      },
+      {
+        "clock": "20714",
+        "inGuardsMaster": true,
+        "inOtherSheet": true,
+        "otherSheetMatchCount": 1,
+        "guardsMaster": {
+          "SL": "4",
+          "Clock Number": "20714",
+          "Employee Name": "Mr. Md. Rafiqul Islam",
+          "Designation / Rank": "Security Guard",
+          "Joining Date": "05-Apr-2007",
+          "Service Length": "19 Y, 8 M & 26 D",
+          "PF Status": "Active PF Member",
+          "PF Activated": "Yes",
+          "List Submitted": "No",
+          "Sources": "GuardsMaster",
+          "Posting Zone": "Lima -5",
+          "Bank Name": "Dutch Bangla Bank Limited",
+          "Bank Account Number": "165.103.0588610"
+        },
+        "otherSheetRows": [
+          {
+            "tab": "Sheet1",
+            "rowNumber": 5,
+            "values": {
+              "Sl. No.": "4",
+              "Clock No": "20714"
+            }
+          }
+        ],
+        "differences": []
+      },
+      {
+        "clock": "22083",
+        "inGuardsMaster": true,
+        "inOtherSheet": true,
+        "otherSheetMatchCount": 1,
+        "guardsMaster": {
+          "SL": "5",
+          "Clock Number": "22083",
+          "Employee Name": "Md. Kamruzzaman",
+          "Designation / Rank": "Security Guard",
+          "Joining Date": "21-Jun-2007",
+          "Service Length": "19 Y, 6 M & 10 D",
+          "PF Status": "Active PF Member",
+          "PF Activated": "Yes",
+          "List Submitted": "No",
+          "Sources": "GuardsMaster",
+          "Posting Zone": "Lima -4",
+          "Bank Name": "Dutch Bangla Bank Limited",
+          "Bank Account Number": "194.103.0288434"
+        },
+        "otherSheetRows": [
+          {
+            "tab": "Sheet1",
+            "rowNumber": 6,
+            "values": {
+              "Sl. No.": "5",
+              "Clock No": "22083"
+            }
+          }
+        ],
+        "differences": []
+      },
+      {
+        "clock": "35590",
+        "inGuardsMaster": true,
+        "inOtherSheet": true,
+        "otherSheetMatchCount": 1,
+        "guardsMaster": {
+          "SL": "6",
+          "Clock Number": "35590",
+          "Employee Name": "Mr. Safir Uddin",
+          "Designation / Rank": "Security Guard",
+          "Joining Date": "10-Sep-2009",
+          "Service Length": "17 Y, 3 M & 21 D",
+          "PF Status": "Active PF Member",
+          "PF Activated": "Yes",
+          "List Submitted": "No",
+          "Sources": "GuardsMaster",
+          "Posting Zone": "Lima -6",
+          "Bank Name": "Dutch Bangla Bank Limited",
+          "Bank Account Number": "165.103.0588652"
+        },
+        "otherSheetRows": [
+          {
+            "tab": "Sheet1",
+            "rowNumber": 7,
+            "values": {
+              "Sl. No.": "6",
+              "Clock No": "35590"
+            }
+          }
+        ],
+        "differences": []
+      },
+      {
+        "clock": "38075",
+        "inGuardsMaster": true,
+        "inOtherSheet": true,
+        "otherSheetMatchCount": 1,
+        "guardsMaster": {
+          "SL": "7",
+          "Clock Number": "38075",
+          "Employee Name": "Abul Kashem Miah",
+          "Designation / Rank": "AAO",
+          "Joining Date": "22-Apr-2010",
+          "Service Length": "16 Y, 8 M & 9 D",
+          "PF Status": "Active PF Member",
+          "PF Activated": "Yes",
+          "List Submitted": "No",
+          "Latest Duty Post": "Lima -4",
+          "Attendance Logs": "8",
+          "Sources": "GuardsMaster, ID Card Form, Attendance",
+          "Posting Zone": "Lima -4",
+          "[User Input] ID Card Name": "মোঃ রুহুল আমিন",
+          "[User Input] ID Card Rank": "এ.এ.ও",
+          "[User Input] ID Card Joining Date": "২২-এপ্রিল-২০১০",
+          "[User Input] ID Card Mobile": "01313209289",
+          "[User Input] ID Card Blood Group": "এবি পজিটিভ",
+          "[User Input] ID Card NID": "3268483744",
+          "[User Input] ID Card Address": "বাসা/হোস্টিং: ৩৬, গ্রাম/রাস্তা: রোড নং-২, ধানমন্ডি আবাসিক এলাকা, ডাকঘর: জিগাতলা - ১২০৯, ধানমন্ডি, ঢাকা দক্ষিণ সিটি কর্পোরেশন, ঢাকা",
+          "[User Input] ID Card Type": "স্থায়ী",
+          "[User Input] ID Card Division": "সার্ভিস অপারেশনস",
+          "[User Input] ID Card Updated At": "20-Dec-2026, 06:40:50 PM",
+          "Bank Name": "Dutch Bangla Bank Limited",
+          "Bank Account Number": "147.103.0625119"
+        },
+        "otherSheetRows": [
+          {
+            "tab": "Sheet1",
+            "rowNumber": 8,
+            "values": {
+              "Sl. No.": "7",
+              "Clock No": "38075"
+            }
+          }
+        ],
+        "differences": []
+      },
+      {
+        "clock": "46425",
+        "inGuardsMaster": true,
+        "inOtherSheet": true,
+        "otherSheetMatchCount": 1,
+        "guardsMaster": {
+          "SL": "8",
+          "Clock Number": "46425",
+          "Employee Name": "Md. Shafiqur Rahman",
+          "Designation / Rank": "Security Guard",
+          "Joining Date": "24-Nov-2011",
+          "Service Length": "15 Y, 1 M & 7 D",
+          "PF Status": "Active PF Member",
+          "PF Activated": "Yes",
+          "List Submitted": "No",
+          "Sources": "GuardsMaster",
+          "Posting Zone": "Lima -5",
+          "Bank Name": "Dutch Bangla Bank Limited",
+          "Bank Account Number": "194.103.0289426"
+        },
+        "otherSheetRows": [
+          {
+            "tab": "Sheet1",
+            "rowNumber": 9,
+            "values": {
+              "Sl. No.": "8",
+              "Clock No": "46425"
+            }
+          }
+        ],
+        "differences": []
+      },
+      {
+        "clock": "53163",
+        "inGuardsMaster": true,
+        "inOtherSheet": true,
+        "otherSheetMatchCount": 1,
+        "guardsMaster": {
+          "SL": "9",
+          "Clock Number": "53163",
+          "Employee Name": "Md. Dulal Hossain",
+          "Designation / Rank": "Security Guard",
+          "Joining Date": "13-Dec-2012",
+          "Service Length": "14 Y, 0 M & 18 D",
+          "PF Status": "Active PF Member",
+          "PF Activated": "Yes",
+          "List Submitted": "No",
+          "Sources": "GuardsMaster",
+          "Posting Zone": "Lima -5",
+          "Bank Name": "Dutch Bangla Bank Limited",
+          "Bank Account Number": "165.103.0588673"
+        },
+        "otherSheetRows": [
+          {
+            "tab": "Sheet1",
+            "rowNumber": 10,
+            "values": {
+              "Sl. No.": "9",
+              "Clock No": "53163"
+            }
+          }
+        ],
+        "differences": []
+      },
+      {
+        "clock": "60407",
+        "inGuardsMaster": true,
+        "inOtherSheet": true,
+        "otherSheetMatchCount": 1,
+        "guardsMaster": {
+          "SL": "10",
+          "Clock Number": "60407",
+          "Employee Name": "Md. Mizanur Rahman",
+          "Designation / Rank": "Security Guard",
+          "Joining Date": "28-Nov-2013",
+          "Service Length": "13 Y, 1 M & 3 D",
+          "PF Status": "Active PF Member",
+          "PF Activated": "Yes",
+          "List Submitted": "No",
+          "Sources": "GuardsMaster",
+          "Posting Zone": "Lima -4",
+          "Bank Name": "Dutch Bangla Bank Limited",
+          "Bank Account Number": "194.103.0286702"
+        },
+        "otherSheetRows": [
+          {
+            "tab": "Sheet1",
+            "rowNumber": 11,
+            "values": {
+              "Sl. No.": "10",
+              "Clock No": "60407"
+            }
+          }
+        ],
+        "differences": []
+      },
+      {
+        "clock": "75857",
+        "inGuardsMaster": true,
+        "inOtherSheet": true,
+        "otherSheetMatchCount": 1,
+        "guardsMaster": {
+          "SL": "11",
+          "Clock Number": "75857",
+          "Employee Name": "Abdul Mozid",
+          "Designation / Rank": "Security Guard",
+          "Joining Date": "08-Oct-2015",
+          "Service Length": "11 Y, 2 M & 23 D",
+          "PF Status": "Active PF Member",
+          "PF Activated": "Yes",
+          "List Submitted": "No",
+          "Sources": "GuardsMaster",
+          "Posting Zone": "Lima -4",
+          "Bank Name": "Dutch Bangla Bank Limited",
+          "Bank Account Number": "194.103.0064082"
+        },
+        "otherSheetRows": [
+          {
+            "tab": "Sheet1",
+            "rowNumber": 12,
+            "values": {
+              "Sl. No.": "11",
+              "Clock No": "75857"
+            }
+          }
+        ],
+        "differences": []
+      },
+      {
+        "clock": "76794",
+        "inGuardsMaster": true,
+        "inOtherSheet": true,
+        "otherSheetMatchCount": 1,
+        "guardsMaster": {
+          "SL": "12",
+          "Clock Number": "76794",
+          "Employee Name": "Md. Billal Hosen",
+          "Designation / Rank": "Security Guard",
+          "Joining Date": "12-Nov-2015",
+          "Service Length": "11 Y, 1 M & 19 D",
+          "PF Status": "Active PF Member",
+          "PF Activated": "Yes",
+          "List Submitted": "No",
+          "Sources": "GuardsMaster",
+          "Posting Zone": "Lima -5",
+          "Bank Name": "Dutch Bangla Bank Limited",
+          "Bank Account Number": "194.103.0289244"
+        },
+        "otherSheetRows": [
+          {
+            "tab": "Sheet1",
+            "rowNumber": 13,
+            "values": {
+              "Sl. No.": "12",
+              "Clock No": "76794"
+            }
+          }
+        ],
+        "differences": []
+      },
+      {
+        "clock": "78358",
+        "inGuardsMaster": true,
+        "inOtherSheet": true,
+        "otherSheetMatchCount": 1,
+        "guardsMaster": {
+          "SL": "13",
+          "Clock Number": "78358",
+          "Employee Name": "Md. Shah Alam",
+          "Designation / Rank": "Security Guard",
+          "Joining Date": "21-Jan-2016",
+          "Service Length": "10 Y, 11 M & 10 D",
+          "PF Status": "Active PF Member",
+          "PF Activated": "Yes",
+          "List Submitted": "No",
+          "Sources": "GuardsMaster",
+          "Posting Zone": "Lima -3",
+          "Bank Name": "Dutch Bangla Bank Limited",
+          "Bank Account Number": "194.103.0064014"
+        },
+        "otherSheetRows": [
+          {
+            "tab": "Sheet1",
+            "rowNumber": 14,
+            "values": {
+              "Sl. No.": "13",
+              "Clock No": "78358"
+            }
+          }
+        ],
+        "differences": []
+      },
+      {
+        "clock": "78685",
+        "inGuardsMaster": true,
+        "inOtherSheet": true,
+        "otherSheetMatchCount": 1,
+        "guardsMaster": {
+          "SL": "14",
+          "Clock Number": "78685",
+          "Employee Name": "Ms. Kohinoor Akter",
+          "Designation / Rank": "Lady Security Guard",
+          "Joining Date": "04-Feb-2016",
+          "Service Length": "10 Y, 10 M & 27 D",
+          "PF Status": "Active PF Member",
+          "PF Activated": "Yes",
+          "List Submitted": "No",
+          "Sources": "GuardsMaster",
+          "Posting Zone": "Lima -5",
+          "Bank Name": "Dutch Bangla Bank Limited",
+          "Bank Account Number": "194.103.0063550"
+        },
+        "otherSheetRows": [
+          {
+            "tab": "Sheet1",
+            "rowNumber": 15,
+            "values": {
+              "Sl. No.": "14",
+              "Clock No": "78685"
+            }
+          }
+        ],
+        "differences": []
+      },
+      {
+        "clock": "79147",
+        "inGuardsMaster": true,
+        "inOtherSheet": true,
+        "otherSheetMatchCount": 1,
+        "guardsMaster": {
+          "SL": "15",
+          "Clock Number": "79147",
+          "Employee Name": "Md. Mozaffor Hossain Bhuiyan",
+          "Designation / Rank": "Security Guard",
+          "Joining Date": "25-Feb-2016",
+          "Service Length": "10 Y, 10 M & 6 D",
+          "PF Status": "Active PF Member",
+          "PF Activated": "Yes",
+          "List Submitted": "No",
+          "Sources": "GuardsMaster",
+          "Posting Zone": "Lima -6",
+          "Bank Name": "Dutch Bangla Bank Limited",
+          "Bank Account Number": "194.103.0062740"
+        },
+        "otherSheetRows": [
+          {
+            "tab": "Sheet1",
+            "rowNumber": 16,
+            "values": {
+              "Sl. No.": "15",
+              "Clock No": "79147"
+            }
+          }
+        ],
+        "differences": []
+      },
+      {
+        "clock": "82730",
+        "inGuardsMaster": true,
+        "inOtherSheet": true,
+        "otherSheetMatchCount": 1,
+        "guardsMaster": {
+          "SL": "16",
+          "Clock Number": "82730",
+          "Employee Name": "Parvez Mia",
+          "Designation / Rank": "Security Guard",
+          "Joining Date": "29-Dec-2016",
+          "Service Length": "10 Y, 0 M & 2 D",
+          "PF Status": "Active PF Member",
+          "PF Activated": "Yes",
+          "List Submitted": "No",
+          "Sources": "GuardsMaster",
+          "Posting Zone": "Lima -6",
+          "Bank Name": "Dutch Bangla Bank Limited",
+          "Bank Account Number": "165.103.0212446"
+        },
+        "otherSheetRows": [
+          {
+            "tab": "Sheet1",
+            "rowNumber": 17,
+            "values": {
+              "Sl. No.": "16",
+              "Clock No": "82730"
+            }
+          }
+        ],
+        "differences": []
+      },
+      {
+        "clock": "83371",
+        "inGuardsMaster": true,
+        "inOtherSheet": true,
+        "otherSheetMatchCount": 1,
+        "guardsMaster": {
+          "SL": "17",
+          "Clock Number": "83371",
+          "Employee Name": "Md. Morad Hossain Khandaker",
+          "Designation / Rank": "Security Guard",
+          "Joining Date": "09-Feb-2017",
+          "Service Length": "9 Y, 10 M & 22 D",
+          "PF Status": "Active PF Member",
+          "PF Activated": "Yes",
+          "List Submitted": "No",
+          "Sources": "GuardsMaster",
+          "Posting Zone": "Lima -6",
+          "Bank Name": "Dutch Bangla Bank Limited",
+          "Bank Account Number": "165.103.0225969"
+        },
+        "otherSheetRows": [
+          {
+            "tab": "Sheet1",
+            "rowNumber": 18,
+            "values": {
+              "Sl. No.": "17",
+              "Clock No": "83371"
+            }
+          }
+        ],
+        "differences": []
+      },
+      {
+        "clock": "84085",
+        "inGuardsMaster": true,
+        "inOtherSheet": true,
+        "otherSheetMatchCount": 1,
+        "guardsMaster": {
+          "SL": "18",
+          "Clock Number": "84085",
+          "Employee Name": "Abdul Karim",
+          "Designation / Rank": "Security Guard",
+          "Joining Date": "23-Mar-2017",
+          "Service Length": "9 Y, 9 M & 8 D",
+          "PF Status": "Active PF Member",
+          "PF Activated": "Yes",
+          "List Submitted": "No",
+          "Sources": "GuardsMaster",
+          "Posting Zone": "Lima -3",
+          "Bank Name": "Dutch Bangla Bank Limited",
+          "Bank Account Number": "165.103.0240147"
+        },
+        "otherSheetRows": [
+          {
+            "tab": "Sheet1",
+            "rowNumber": 19,
+            "values": {
+              "Sl. No.": "18",
+              "Clock No": "84085"
+            }
+          }
+        ],
+        "differences": []
+      },
+      {
+        "clock": "84086",
+        "inGuardsMaster": true,
+        "inOtherSheet": true,
+        "otherSheetMatchCount": 1,
+        "guardsMaster": {
+          "SL": "19",
+          "Clock Number": "84086",
+          "Employee Name": "Maruful Islam",
+          "Designation / Rank": "Security Guard",
+          "Joining Date": "23-Mar-2017",
+          "Service Length": "9 Y, 9 M & 8 D",
+          "PF Status": "Active PF Member",
+          "PF Activated": "Yes",
+          "List Submitted": "No",
+          "Sources": "GuardsMaster",
+          "Posting Zone": "Lima -5",
+          "Bank Name": "Dutch Bangla Bank Limited",
+          "Bank Account Number": "165.103.0240131"
+        },
+        "otherSheetRows": [
+          {
+            "tab": "Sheet1",
+            "rowNumber": 20,
+            "values": {
+              "Sl. No.": "19",
+              "Clock No": "84086"
+            }
+          }
+        ],
+        "differences": []
+      },
+      {
+        "clock": "84342",
+        "inGuardsMaster": true,
+        "inOtherSheet": true,
+        "otherSheetMatchCount": 1,
+        "guardsMaster": {
+          "SL": "20",
+          "Clock Number": "84342",
+          "Employee Name": "Md. Mansur Helal Khandakar",
+          "Designation / Rank": "Security Guard",
+          "Joining Date": "06-Apr-2017",
+          "Service Length": "9 Y, 8 M & 25 D",
+          "PF Status": "Active PF Member",
+          "PF Activated": "Yes",
+          "List Submitted": "No",
+          "Sources": "GuardsMaster",
+          "Posting Zone": "Lima -5",
+          "Bank Name": "Dutch Bangla Bank Limited",
+          "Bank Account Number": "165.103.0243626"
+        },
+        "otherSheetRows": [
+          {
+            "tab": "Sheet1",
+            "rowNumber": 21,
+            "values": {
+              "Sl. No.": "20",
+              "Clock No": "84342"
+            }
+          }
+        ],
+        "differences": []
+      },
+      {
+        "clock": "87534",
+        "inGuardsMaster": true,
+        "inOtherSheet": true,
+        "otherSheetMatchCount": 1,
+        "guardsMaster": {
+          "SL": "23",
+          "Clock Number": "87534",
+          "Employee Name": "Akter Hossen",
+          "Designation / Rank": "Security Guard",
+          "Joining Date": "05-Oct-2017",
+          "Service Length": "9 Y, 2 M & 26 D",
+          "PF Status": "Active PF Member",
+          "PF Activated": "Yes",
+          "List Submitted": "No",
+          "Sources": "GuardsMaster",
+          "Posting Zone": "Lima -3",
+          "Bank Name": "Dutch Bangla Bank Limited",
+          "Bank Account Number": "165.103.0295389"
+        },
+        "otherSheetRows": [
+          {
+            "tab": "Sheet1",
+            "rowNumber": 22,
+            "values": {
+              "Sl. No.": "21",
+              "Clock No": "87534"
+            }
+          }
+        ],
+        "differences": []
+      },
+      {
+        "clock": "90299",
+        "inGuardsMaster": true,
+        "inOtherSheet": true,
+        "otherSheetMatchCount": 1,
+        "guardsMaster": {
+          "SL": "24",
+          "Clock Number": "90299",
+          "Employee Name": "Md. Kuddus Ali Fakir",
+          "Designation / Rank": "Security Guard",
+          "Joining Date": "01-Jan-2018",
+          "Service Length": "8 Y, 11 M & 30 D",
+          "PF Status": "Active PF Member",
+          "PF Activated": "Yes",
+          "List Submitted": "No",
+          "Sources": "GuardsMaster",
+          "Posting Zone": "Lima -5",
+          "Bank Name": "Dutch Bangla Bank Limited",
+          "Bank Account Number": "194.103.0131230"
+        },
+        "otherSheetRows": [
+          {
+            "tab": "Sheet1",
+            "rowNumber": 23,
+            "values": {
+              "Sl. No.": "22",
+              "Clock No": "90299"
+            }
+          }
+        ],
+        "differences": []
+      },
+      {
+        "clock": "91835",
+        "inGuardsMaster": true,
+        "inOtherSheet": true,
+        "otherSheetMatchCount": 1,
+        "guardsMaster": {
+          "SL": "25",
+          "Clock Number": "91835",
+          "Employee Name": "Abul Kashem",
+          "Designation / Rank": "Inspector",
+          "Joining Date": "01-Feb-2018",
+          "Service Length": "8 Y, 10 M & 30 D",
+          "PF Status": "Active PF Member",
+          "PF Activated": "Yes",
+          "List Submitted": "No",
+          "Sources": "GuardsMaster",
+          "Posting Zone": "Lima -4",
+          "Bank Name": "Dutch Bangla Bank Limited",
+          "Bank Account Number": "194.103.0154148"
+        },
+        "otherSheetRows": [
+          {
+            "tab": "Sheet1",
+            "rowNumber": 24,
+            "values": {
+              "Sl. No.": "23",
+              "Clock No": "91835"
+            }
+          }
+        ],
+        "differences": []
+      },
+      {
+        "clock": "91863",
+        "inGuardsMaster": true,
+        "inOtherSheet": true,
+        "otherSheetMatchCount": 1,
+        "guardsMaster": {
+          "SL": "26",
+          "Clock Number": "91863",
+          "Employee Name": "Rajan Chandra Das",
+          "Designation / Rank": "Security Guard",
+          "Joining Date": "1-Feb-2018",
+          "Service Length": "8 Y, 10 M & 30 D",
+          "PF Status": "Active PF Member",
+          "PF Activated": "Yes",
+          "List Submitted": "No",
+          "Sources": "GuardsMaster",
+          "Posting Zone": "Lima -4",
+          "Bank Name": "Dutch Bangla Bank Limited",
+          "Bank Account Number": "194.103.0144571"
+        },
+        "otherSheetRows": [
+          {
+            "tab": "Sheet1",
+            "rowNumber": 25,
+            "values": {
+              "Sl. No.": "24",
+              "Clock No": "91863"
+            }
+          }
+        ],
+        "differences": []
+      },
+      {
+        "clock": "94824",
+        "inGuardsMaster": true,
+        "inOtherSheet": true,
+        "otherSheetMatchCount": 1,
+        "guardsMaster": {
+          "SL": "27",
+          "Clock Number": "94824",
+          "Employee Name": "Md. Salah Uddin Ahamed",
+          "Designation / Rank": "Security Guard",
+          "Joining Date": "19-Jul-2018",
+          "Service Length": "8 Y, 5 M & 12 D",
+          "PF Status": "Active PF Member",
+          "PF Activated": "Yes",
+          "List Submitted": "No",
+          "Sources": "GuardsMaster",
+          "Posting Zone": "Lima -6",
+          "Bank Name": "Dutch Bangla Bank Limited",
+          "Bank Account Number": "165.103.0364477"
+        },
+        "otherSheetRows": [
+          {
+            "tab": "Sheet1",
+            "rowNumber": 26,
+            "values": {
+              "Sl. No.": "25",
+              "Clock No": "94824"
+            }
+          }
+        ],
+        "differences": []
+      },
+      {
+        "clock": "96694",
+        "inGuardsMaster": true,
+        "inOtherSheet": true,
+        "otherSheetMatchCount": 1,
+        "guardsMaster": {
+          "SL": "28",
+          "Clock Number": "96694",
+          "Employee Name": "Md. Kamruzzaman",
+          "Designation / Rank": "Security Guard",
+          "Joining Date": "20-Sep-2018",
+          "Service Length": "8 Y, 3 M & 11 D",
+          "PF Status": "Active PF Member",
+          "PF Activated": "Yes",
+          "List Submitted": "No",
+          "Sources": "GuardsMaster",
+          "Posting Zone": "Lima -3",
+          "Bank Name": "Dutch Bangla Bank Limited",
+          "Bank Account Number": "194.103.0183150"
+        },
+        "otherSheetRows": [
+          {
+            "tab": "Sheet1",
+            "rowNumber": 27,
+            "values": {
+              "Sl. No.": "26",
+              "Clock No": "96694"
+            }
+          }
+        ],
+        "differences": []
+      },
+      {
+        "clock": "98450",
+        "inGuardsMaster": true,
+        "inOtherSheet": true,
+        "otherSheetMatchCount": 1,
+        "guardsMaster": {
+          "SL": "29",
+          "Clock Number": "98450",
+          "Employee Name": "Md. Habibur Rahman",
+          "Designation / Rank": "Security Guard",
+          "Joining Date": "29-Nov-2018",
+          "Service Length": "8 Y, 1 M & 2 D",
+          "PF Status": "Active PF Member",
+          "PF Activated": "Yes",
+          "List Submitted": "No",
+          "Sources": "GuardsMaster",
+          "Posting Zone": "Lima -5",
+          "Bank Name": "Dutch Bangla Bank Limited",
+          "Bank Account Number": "165.103.0409517"
+        },
+        "otherSheetRows": [
+          {
+            "tab": "Sheet1",
+            "rowNumber": 28,
+            "values": {
+              "Sl. No.": "27",
+              "Clock No": "98450"
+            }
+          }
+        ],
+        "differences": []
+      },
+      {
+        "clock": "98987",
+        "inGuardsMaster": true,
+        "inOtherSheet": true,
+        "otherSheetMatchCount": 1,
+        "guardsMaster": {
+          "SL": "30",
+          "Clock Number": "98987",
+          "Employee Name": "Md. Liton Miah",
+          "Designation / Rank": "Supervisor",
+          "Joining Date": "20-Dec-2018",
+          "Service Length": "8 Y, 0 M & 11 D",
+          "PF Status": "Active PF Member",
+          "PF Activated": "Yes",
+          "List Submitted": "No",
+          "Sources": "GuardsMaster",
+          "Posting Zone": "Lima -4",
+          "Bank Name": "Dutch Bangla Bank Limited",
+          "Bank Account Number": "165.103.0417708"
+        },
+        "otherSheetRows": [
+          {
+            "tab": "Sheet1",
+            "rowNumber": 29,
+            "values": {
+              "Sl. No.": "28",
+              "Clock No": "98987"
+            }
+          }
+        ],
+        "differences": []
+      },
+      {
+        "clock": "99053",
+        "inGuardsMaster": true,
+        "inOtherSheet": true,
+        "otherSheetMatchCount": 1,
+        "guardsMaster": {
+          "SL": "31",
+          "Clock Number": "99053",
+          "Employee Name": "Bidhan Chandra Das",
+          "Designation / Rank": "Security Guard",
+          "Joining Date": "27-Dec-2018",
+          "Service Length": "8 Y, 0 M & 4 D",
+          "PF Status": "Active PF Member",
+          "PF Activated": "Yes",
+          "List Submitted": "No",
+          "Sources": "GuardsMaster",
+          "Posting Zone": "Lima -3",
+          "Bank Name": "Dutch Bangla Bank Limited",
+          "Bank Account Number": "165.103.0421723"
+        },
+        "otherSheetRows": [
+          {
+            "tab": "Sheet1",
+            "rowNumber": 30,
+            "values": {
+              "Sl. No.": "29",
+              "Clock No": "99053"
+            }
+          }
+        ],
+        "differences": []
+      },
+      {
+        "clock": "99730",
+        "inGuardsMaster": true,
+        "inOtherSheet": true,
+        "otherSheetMatchCount": 1,
+        "guardsMaster": {
+          "SL": "33",
+          "Clock Number": "99730",
+          "Employee Name": "Motiur Rahman",
+          "Designation / Rank": "Security Guard",
+          "Joining Date": "4-Feb-2019",
+          "Service Length": "7 Y, 10 M & 27 D",
+          "PF Status": "Active PF Member",
+          "PF Activated": "Yes",
+          "List Submitted": "No",
+          "Sources": "GuardsMaster",
+          "Posting Zone": "Lima -6",
+          "Bank Name": "Dutch Bangla Bank Limited",
+          "Bank Account Number": "165.103.0427961"
+        },
+        "otherSheetRows": [
+          {
+            "tab": "Sheet1",
+            "rowNumber": 31,
+            "values": {
+              "Sl. No.": "30",
+              "Clock No": "99730"
+            }
+          }
+        ],
+        "differences": []
+      },
+      {
+        "clock": "99741",
+        "inGuardsMaster": true,
+        "inOtherSheet": true,
+        "otherSheetMatchCount": 1,
+        "guardsMaster": {
+          "SL": "34",
+          "Clock Number": "99741",
+          "Employee Name": "Amena Khatun Moni",
+          "Designation / Rank": "Lady Security Guard",
+          "Joining Date": "4-Feb-2019",
+          "Service Length": "7 Y, 10 M & 27 D",
+          "PF Status": "Active PF Member",
+          "PF Activated": "Yes",
+          "List Submitted": "No",
+          "Sources": "GuardsMaster",
+          "Posting Zone": "Lima -4",
+          "Bank Name": "Dutch Bangla Bank Limited",
+          "Bank Account Number": "165.103.0429139"
+        },
+        "otherSheetRows": [
+          {
+            "tab": "Sheet1",
+            "rowNumber": 32,
+            "values": {
+              "Sl. No.": "31",
+              "Clock No": "99741"
+            }
+          }
+        ],
+        "differences": []
+      },
+      {
+        "clock": "100655",
+        "inGuardsMaster": true,
+        "inOtherSheet": true,
+        "otherSheetMatchCount": 1,
+        "guardsMaster": {
+          "SL": "35",
+          "Clock Number": "100655",
+          "Employee Name": "Md. Amzad Hossain",
+          "Designation / Rank": "Security Guard",
+          "Joining Date": "21-Mar-2019",
+          "Service Length": "7 Y, 9 M & 10 D",
+          "PF Status": "Active PF Member",
+          "PF Activated": "Yes",
+          "List Submitted": "No",
+          "Sources": "GuardsMaster",
+          "Posting Zone": "Lima -6",
+          "Bank Name": "Dutch Bangla Bank Limited",
+          "Bank Account Number": "165.103.0437800"
+        },
+        "otherSheetRows": [
+          {
+            "tab": "Sheet1",
+            "rowNumber": 33,
+            "values": {
+              "Sl. No.": "32",
+              "Clock No": "100655"
+            }
+          }
+        ],
+        "differences": []
+      },
+      {
+        "clock": "100708",
+        "inGuardsMaster": true,
+        "inOtherSheet": true,
+        "otherSheetMatchCount": 1,
+        "guardsMaster": {
+          "SL": "36",
+          "Clock Number": "100708",
+          "Employee Name": "Harunor Roshid Hira",
+          "Designation / Rank": "Security Guard",
+          "Joining Date": "21-Mar-2019",
+          "Service Length": "7 Y, 9 M & 10 D",
+          "PF Status": "Active PF Member",
+          "PF Activated": "Yes",
+          "List Submitted": "No",
+          "Sources": "GuardsMaster",
+          "Posting Zone": "Lima -4",
+          "Bank Name": "Dutch Bangla Bank Limited",
+          "Bank Account Number": "165.103.0436588"
+        },
+        "otherSheetRows": [
+          {
+            "tab": "Sheet1",
+            "rowNumber": 34,
+            "values": {
+              "Sl. No.": "33",
+              "Clock No": "100708"
+            }
+          }
+        ],
+        "differences": []
+      },
+      {
+        "clock": "100710",
+        "inGuardsMaster": true,
+        "inOtherSheet": true,
+        "otherSheetMatchCount": 1,
+        "guardsMaster": {
+          "SL": "37",
+          "Clock Number": "100710",
+          "Employee Name": "Md. Abul Hossen",
+          "Designation / Rank": "Security Guard",
+          "Joining Date": "21-Mar-2019",
+          "Service Length": "7 Y, 9 M & 10 D",
+          "PF Status": "Active PF Member",
+          "PF Activated": "Yes",
+          "List Submitted": "No",
+          "Sources": "GuardsMaster",
+          "Posting Zone": "Lima -5",
+          "Bank Name": "Dutch Bangla Bank Limited",
+          "Bank Account Number": "165.103.0308162"
+        },
+        "otherSheetRows": [
+          {
+            "tab": "Sheet1",
+            "rowNumber": 35,
+            "values": {
+              "Sl. No.": "34",
+              "Clock No": "100710"
+            }
+          }
+        ],
+        "differences": []
+      },
+      {
+        "clock": "101015",
+        "inGuardsMaster": true,
+        "inOtherSheet": true,
+        "otherSheetMatchCount": 1,
+        "guardsMaster": {
+          "SL": "38",
+          "Clock Number": "101015",
+          "Employee Name": "Ajoy Paul",
+          "Designation / Rank": "Security Guard",
+          "Joining Date": "14-Mar-2019",
+          "Service Length": "7 Y, 9 M & 17 D",
+          "PF Status": "Active PF Member",
+          "PF Activated": "Yes",
+          "List Submitted": "No",
+          "Sources": "GuardsMaster",
+          "Posting Zone": "Lima -3",
+          "Bank Name": "Dutch Bangla Bank Limited",
+          "Bank Account Number": "194.103.0217237"
+        },
+        "otherSheetRows": [
+          {
+            "tab": "Sheet1",
+            "rowNumber": 36,
+            "values": {
+              "Sl. No.": "35",
+              "Clock No": "101015"
+            }
+          }
+        ],
+        "differences": []
+      },
+      {
+        "clock": "102749",
+        "inGuardsMaster": true,
+        "inOtherSheet": true,
+        "otherSheetMatchCount": 1,
+        "guardsMaster": {
+          "SL": "39",
+          "Clock Number": "102749",
+          "Employee Name": "Asmat Ali",
+          "Designation / Rank": "Security Guard",
+          "Joining Date": "01-Jun-2019",
+          "Service Length": "7 Y, 6 M & 30 D",
+          "PF Status": "Active PF Member",
+          "PF Activated": "Yes",
+          "List Submitted": "No",
+          "Sources": "GuardsMaster",
+          "Posting Zone": "Lima -6",
+          "Bank Name": "Dutch Bangla Bank Limited",
+          "Bank Account Number": "173.103.0008413"
+        },
+        "otherSheetRows": [
+          {
+            "tab": "Sheet1",
+            "rowNumber": 37,
+            "values": {
+              "Sl. No.": "36",
+              "Clock No": "102749"
+            }
+          }
+        ],
+        "differences": []
+      },
+      {
+        "clock": "103909",
+        "inGuardsMaster": true,
+        "inOtherSheet": true,
+        "otherSheetMatchCount": 1,
+        "guardsMaster": {
+          "SL": "40",
+          "Clock Number": "103909",
+          "Employee Name": "Md. Mijanur Rahman",
+          "Designation / Rank": "Security Guard",
+          "Joining Date": "8-Aug-2019",
+          "Service Length": "7 Y, 4 M & 23 D",
+          "PF Status": "Active PF Member",
+          "PF Activated": "Yes",
+          "List Submitted": "No",
+          "Sources": "GuardsMaster",
+          "Posting Zone": "Lima -4",
+          "Bank Name": "Dutch Bangla Bank Limited",
+          "Bank Account Number": "165.103.0469579"
+        },
+        "otherSheetRows": [
+          {
+            "tab": "Sheet1",
+            "rowNumber": 38,
+            "values": {
+              "Sl. No.": "37",
+              "Clock No": "103909"
+            }
+          }
+        ],
+        "differences": []
+      },
+      {
+        "clock": "107412",
+        "inGuardsMaster": true,
+        "inOtherSheet": true,
+        "otherSheetMatchCount": 1,
+        "guardsMaster": {
+          "SL": "41",
+          "Clock Number": "107412",
+          "Employee Name": "Md. Delowar Hossen",
+          "Designation / Rank": "Security Guard",
+          "Joining Date": "09-Jan-2020",
+          "Service Length": "6 Y, 11 M & 22 D",
+          "PF Status": "Active PF Member",
+          "PF Activated": "Yes",
+          "List Submitted": "No",
+          "Sources": "GuardsMaster",
+          "Posting Zone": "Lima -4",
+          "Bank Name": "Dutch Bangla Bank Limited",
+          "Bank Account Number": "165.103.0501245"
+        },
+        "otherSheetRows": [
+          {
+            "tab": "Sheet1",
+            "rowNumber": 39,
+            "values": {
+              "Sl. No.": "38",
+              "Clock No": "107412"
+            }
+          }
+        ],
+        "differences": []
+      },
+      {
+        "clock": "112670",
+        "inGuardsMaster": true,
+        "inOtherSheet": true,
+        "otherSheetMatchCount": 1,
+        "guardsMaster": {
+          "SL": "43",
+          "Clock Number": "112670",
+          "Employee Name": "Saddam Hosen",
+          "Designation / Rank": "Security Guard",
+          "Joining Date": "24-Sep-2020",
+          "Service Length": "6 Y, 3 M & 7 D",
+          "PF Status": "Active PF Member",
+          "PF Activated": "Yes",
+          "List Submitted": "No",
+          "Sources": "GuardsMaster",
+          "Posting Zone": "Lima -5",
+          "Bank Name": "Dutch Bangla Bank Limited",
+          "Bank Account Number": "147.103.0580448"
+        },
+        "otherSheetRows": [
+          {
+            "tab": "Sheet1",
+            "rowNumber": 40,
+            "values": {
+              "Sl. No.": "39",
+              "Clock No": "112670"
+            }
+          }
+        ],
+        "differences": []
+      },
+      {
+        "clock": "113689",
+        "inGuardsMaster": true,
+        "inOtherSheet": true,
+        "otherSheetMatchCount": 1,
+        "guardsMaster": {
+          "SL": "44",
+          "Clock Number": "113689",
+          "Employee Name": "Md. Jakir Hossan",
+          "Designation / Rank": "Security Guard",
+          "Joining Date": "5-Nov-2020",
+          "Service Length": "6 Y, 1 M & 26 D",
+          "PF Status": "Active PF Member",
+          "PF Activated": "Yes",
+          "List Submitted": "No",
+          "Sources": "GuardsMaster",
+          "Posting Zone": "Lima -4",
+          "Bank Name": "Dutch Bangla Bank Limited",
+          "Bank Account Number": "165.103.0571562"
+        },
+        "otherSheetRows": [
+          {
+            "tab": "Sheet1",
+            "rowNumber": 41,
+            "values": {
+              "Sl. No.": "40",
+              "Clock No": "113689"
+            }
+          }
+        ],
+        "differences": []
+      },
+      {
+        "clock": "114558",
+        "inGuardsMaster": true,
+        "inOtherSheet": true,
+        "otherSheetMatchCount": 1,
+        "guardsMaster": {
+          "SL": "45",
+          "Clock Number": "114558",
+          "Employee Name": "Md. Shofiullah",
+          "Designation / Rank": "Security Guard",
+          "Joining Date": "17-Dec-2020",
+          "Service Length": "6 Y, 0 M & 14 D",
+          "PF Status": "Active PF Member",
+          "PF Activated": "Yes",
+          "List Submitted": "No",
+          "Sources": "GuardsMaster",
+          "Posting Zone": "Lima -4",
+          "Bank Name": "Dutch Bangla Bank Limited",
+          "Bank Account Number": "165.103.0583885"
+        },
+        "otherSheetRows": [
+          {
+            "tab": "Sheet1",
+            "rowNumber": 42,
+            "values": {
+              "Sl. No.": "41",
+              "Clock No": "114558"
+            }
+          }
+        ],
+        "differences": []
+      },
+      {
+        "clock": "116066",
+        "inGuardsMaster": true,
+        "inOtherSheet": true,
+        "otherSheetMatchCount": 1,
+        "guardsMaster": {
+          "SL": "47",
+          "Clock Number": "116066",
+          "Employee Name": "Md. Mojibur Rahman",
+          "Designation / Rank": "Security Guard",
+          "Joining Date": "25-February-2021",
+          "Service Length": "5 Y, 10 M & 6 D",
+          "PF Status": "Active PF Member",
+          "PF Activated": "Yes",
+          "List Submitted": "No",
+          "Sources": "GuardsMaster",
+          "Posting Zone": "Lima -5",
+          "Bank Name": "Dutch Bangla Bank Limited",
+          "Bank Account Number": "165.103.0602514"
+        },
+        "otherSheetRows": [
+          {
+            "tab": "Sheet1",
+            "rowNumber": 43,
+            "values": {
+              "Sl. No.": "42",
+              "Clock No": "116066"
+            }
+          }
+        ],
+        "differences": []
+      },
+      {
+        "clock": "117440",
+        "inGuardsMaster": true,
+        "inOtherSheet": true,
+        "otherSheetMatchCount": 1,
+        "guardsMaster": {
+          "SL": "48",
+          "Clock Number": "117440",
+          "Employee Name": "Md. Nasir Uddin",
+          "Designation / Rank": "Security Guard",
+          "Joining Date": "22-Apr-2021",
+          "Service Length": "5 Y, 8 M & 9 D",
+          "PF Status": "Active PF Member",
+          "PF Activated": "Yes",
+          "List Submitted": "No",
+          "Sources": "GuardsMaster",
+          "Posting Zone": "Lima -3",
+          "Bank Name": "Dutch Bangla Bank Limited",
+          "Bank Account Number": "165.103.0617977"
+        },
+        "otherSheetRows": [
+          {
+            "tab": "Sheet1",
+            "rowNumber": 44,
+            "values": {
+              "Sl. No.": "43",
+              "Clock No": "117440"
+            }
+          }
+        ],
+        "differences": []
+      },
+      {
+        "clock": "117633",
+        "inGuardsMaster": true,
+        "inOtherSheet": true,
+        "otherSheetMatchCount": 1,
+        "guardsMaster": {
+          "SL": "49",
+          "Clock Number": "117633",
+          "Employee Name": "Md. Shohidul Islam",
+          "Designation / Rank": "AAO",
+          "Joining Date": "12-May-2021",
+          "Service Length": "5 Y, 7 M & 19 D",
+          "PF Status": "Active PF Member",
+          "PF Activated": "Yes",
+          "List Submitted": "No",
+          "List SL": "4",
+          "Submission ID": "PF-20261202-152417-E464EF",
+          "Submitted At": "02-Dec-2026, 3:24:17 PM",
+          "Sources": "GuardsMaster, _SubmissionLogs",
+          "Posting Zone": "Lima -3",
+          "Bank Name": "Dutch Bangla Bank Limited",
+          "Bank Account Number": "165.103.0621693"
+        },
+        "otherSheetRows": [
+          {
+            "tab": "Sheet1",
+            "rowNumber": 45,
+            "values": {
+              "Sl. No.": "44",
+              "Clock No": "117633"
+            }
+          }
+        ],
+        "differences": []
+      },
+      {
+        "clock": "117696",
+        "inGuardsMaster": true,
+        "inOtherSheet": true,
+        "otherSheetMatchCount": 1,
+        "guardsMaster": {
+          "SL": "50",
+          "Clock Number": "117696",
+          "Employee Name": "Somon Sothra Dar",
+          "Designation / Rank": "Security Guard",
+          "Joining Date": "27-May-2021",
+          "Service Length": "5 Y, 7 M & 4 D",
+          "PF Status": "Active PF Member",
+          "PF Activated": "Yes",
+          "List Submitted": "No",
+          "Sources": "GuardsMaster",
+          "Posting Zone": "Lima -4",
+          "Bank Name": "Dutch Bangla Bank Limited",
+          "Bank Account Number": "165.103.0624702"
+        },
+        "otherSheetRows": [
+          {
+            "tab": "Sheet1",
+            "rowNumber": 46,
+            "values": {
+              "Sl. No.": "45",
+              "Clock No": "117696"
+            }
+          }
+        ],
+        "differences": []
+      },
+      {
+        "clock": "117927",
+        "inGuardsMaster": true,
+        "inOtherSheet": true,
+        "otherSheetMatchCount": 1,
+        "guardsMaster": {
+          "SL": "51",
+          "Clock Number": "117927",
+          "Employee Name": "Ashraful Hoque Patwary",
+          "Designation / Rank": "Security Guard",
+          "Joining Date": "3-Jun-2021",
+          "Service Length": "5 Y, 6 M & 28 D",
+          "PF Status": "Active PF Member",
+          "PF Activated": "Yes",
+          "List Submitted": "No",
+          "Sources": "GuardsMaster",
+          "Posting Zone": "Lima -3",
+          "Bank Name": "Dutch Bangla Bank Limited",
+          "Bank Account Number": "165.103.0626322"
+        },
+        "otherSheetRows": [
+          {
+            "tab": "Sheet1",
+            "rowNumber": 47,
+            "values": {
+              "Sl. No.": "46",
+              "Clock No": "117927"
+            }
+          }
+        ],
+        "differences": []
+      },
+      {
+        "clock": "119430",
+        "inGuardsMaster": true,
+        "inOtherSheet": true,
+        "otherSheetMatchCount": 1,
+        "guardsMaster": {
+          "SL": "52",
+          "Clock Number": "119430",
+          "Employee Name": "Md. Jahangir Alam",
+          "Designation / Rank": "Security Guard",
+          "Joining Date": "19-Aug-2021",
+          "Service Length": "5 Y, 4 M & 12 D",
+          "PF Status": "Active PF Member",
+          "PF Activated": "Yes",
+          "List Submitted": "No",
+          "Sources": "GuardsMaster",
+          "Posting Zone": "Lima -3",
+          "Bank Name": "Dutch Bangla Bank Limited",
+          "Bank Account Number": "165.103.0645909"
+        },
+        "otherSheetRows": [
+          {
+            "tab": "Sheet1",
+            "rowNumber": 48,
+            "values": {
+              "Sl. No.": "47",
+              "Clock No": "119430"
+            }
+          }
+        ],
+        "differences": []
+      },
+      {
+        "clock": "119769",
+        "inGuardsMaster": true,
+        "inOtherSheet": true,
+        "otherSheetMatchCount": 1,
+        "guardsMaster": {
+          "SL": "53",
+          "Clock Number": "119769",
+          "Employee Name": "Abdul Hye Roton",
+          "Designation / Rank": "Security Guard",
+          "Joining Date": "26-Aug-2021",
+          "Service Length": "5 Y, 4 M & 5 D",
+          "PF Status": "Active PF Member",
+          "PF Activated": "Yes",
+          "List Submitted": "No",
+          "Sources": "GuardsMaster",
+          "Posting Zone": "Lima -5",
+          "Bank Name": "Dutch Bangla Bank Limited",
+          "Bank Account Number": "165.103.0649300"
+        },
+        "otherSheetRows": [
+          {
+            "tab": "Sheet1",
+            "rowNumber": 49,
+            "values": {
+              "Sl. No.": "48",
+              "Clock No": "119769"
+            }
+          }
+        ],
+        "differences": []
+      },
+      {
+        "clock": "122158",
+        "inGuardsMaster": true,
+        "inOtherSheet": true,
+        "otherSheetMatchCount": 1,
+        "guardsMaster": {
+          "SL": "54",
+          "Clock Number": "122158",
+          "Employee Name": "Khurshida Begum",
+          "Designation / Rank": "Lady Security Guard",
+          "Joining Date": "11-Nov-2021",
+          "Service Length": "5 Y, 1 M & 20 D",
+          "PF Status": "Active PF Member",
+          "PF Activated": "Yes",
+          "List Submitted": "No",
+          "Sources": "GuardsMaster",
+          "Posting Zone": "Lima -5",
+          "Bank Name": "Dutch Bangla Bank Limited",
+          "Bank Account Number": "147.103.0725331"
+        },
+        "otherSheetRows": [
+          {
+            "tab": "Sheet1",
+            "rowNumber": 50,
+            "values": {
+              "Sl. No.": "49",
+              "Clock No": "122158"
+            }
+          }
+        ],
+        "differences": []
+      },
+      {
+        "clock": "122702",
+        "inGuardsMaster": true,
+        "inOtherSheet": true,
+        "otherSheetMatchCount": 1,
+        "guardsMaster": {
+          "SL": "55",
+          "Clock Number": "122702",
+          "Employee Name": "Md. Obeadullah Sarkar",
+          "Designation / Rank": "Security Guard",
+          "Joining Date": "9-Dec-2021",
+          "Service Length": "5 Y, 0 M & 22 D",
+          "PF Status": "Active PF Member",
+          "PF Activated": "Yes",
+          "List Submitted": "No",
+          "Sources": "GuardsMaster",
+          "Posting Zone": "Lima -6",
+          "Bank Name": "Dutch Bangla Bank Limited",
+          "Bank Account Number": "165.103.0688597"
+        },
+        "otherSheetRows": [
+          {
+            "tab": "Sheet1",
+            "rowNumber": 51,
+            "values": {
+              "Sl. No.": "50",
+              "Clock No": "122702"
+            }
+          }
+        ],
+        "differences": []
+      }
+    ]
+  }
+}
