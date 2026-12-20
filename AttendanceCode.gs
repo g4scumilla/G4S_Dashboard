@@ -2711,17 +2711,6 @@ const EXTRA_GUARD_FIELDS_ = [
     isText: true
   },
   {
-    header: 'Trg Id',
-    aliases: [
-      'trg id', 'training id', 'trg no', 'trg no.', 'trg number',
-      'training no', 'training no.', 'training number', 'trg code', 'training code'
-    ],
-    group: 'ops',
-    width: 96,
-    align: 'center',
-    isText: true
-  },
-  {
     header: 'Passing Out Date',
     aliases: [
       'passing out date', 'passing out', 'pass out date', 'pass out',
@@ -2737,8 +2726,6 @@ const EXTRA_GUARD_FIELDS_ = [
     align: 'center',
     isText: true
   },
-  { header: 'Posting Zone', aliases: ['posting zone', 'zone', 'posting'], group: 'ops', width: 120, align: 'center' },
-  { header: 'Referee Zone', aliases: ['referee zone'], group: 'ops', width: 120, align: 'center' },
   { header: 'Referee Clock', aliases: ['referee clock'], group: 'ops', width: 100, align: 'center', isText: true },
   { header: 'Referee Name', aliases: ['referee name'], group: 'ops', width: 155, align: 'left' },
   { header: 'Referee Rank', aliases: ['referee rank'], group: 'ops', width: 115, align: 'center' },
@@ -2871,7 +2858,8 @@ function buildGuardsMasterTab_(payload) {
     'sl', 'clock number', 'employee name', 'designation / rank',
     'joining date', 'service length', 'pf status', 'pf activated',
     'list submitted', 'list sl', 'submission id', 'submitted at',
-    'latest duty post', 'attendance logs', 'sources'
+    'latest duty post', 'attendance logs', 'trg id', 'posting zone',
+    'referee zone', 'sources'
   ].forEach(function (k) { knownHeaderKeys[k] = true; });
   EXTRA_GUARD_FIELDS_.forEach(function (f) { knownHeaderKeys[normalizeHeaderKey_(f.header)] = true; });
   USER_INPUT_IDCARD_FIELDS_.forEach(function (f) { knownHeaderKeys[normalizeHeaderKey_(f.header)] = true; });
@@ -3425,21 +3413,6 @@ function buildGuardsMasterTab_(payload) {
               }
             }
           }
-          // Fuzzy Trg Id fallback
-          if (def.header === 'Trg Id') {
-            for (let c = 0; c < headerRowDisp.length; c++) {
-              if (seenCols[c]) continue;
-              const rawC = String(headerRowDisp[c] || '').trim();
-              const chFlat = headerColKeys[c] || '';
-              if (!chFlat && !rawC) continue;
-              if (/(referee|\bref\b|emergency|nominee|guarantor|parent|father|mother|wife|husband|relative|witness|\bbatch\b)/.test(chFlat)) {
-                continue;
-              }
-              if (/\b(trg|training)\s*(id|no|number|code)\b/.test(chFlat) || /(ট্রেনিং|প্রশিক্ষণ)\s*(আইডি|নং|নম্বর)/.test(rawC)) {
-                addCol(c);
-              }
-            }
-          }
           // Fuzzy Passing Out Date fallback
           if (def.header === 'Passing Out Date') {
             for (let c = 0; c < headerRowDisp.length; c++) {
@@ -3793,7 +3766,7 @@ function buildGuardsMasterTab_(payload) {
             const isBloodField = hdrName === 'Blood Group';
             const isBatchField = hdrName === 'Batch No';
             const isPassingOutField = hdrName === 'Passing Out Date';
-            const isNumericIdField = isMobileField || isBatchField || hdrName === 'Trg Id' || hdrName === 'NID Number' || hdrName === 'BC Number';
+            const isNumericIdField = isMobileField || isBatchField || hdrName === 'NID Number' || hdrName === 'BC Number';
             if (existingVal && !isPlaceholderFieldValue_(existingVal, isNumericIdField)) continue;
 
             let populatedThisField = false;
@@ -3881,7 +3854,7 @@ function buildGuardsMasterTab_(payload) {
       if (!g || !prev || !prev.extra) continue;
       for (let f = 0; f < EXTRA_GUARD_FIELDS_.length; f++) {
         const hdrName = EXTRA_GUARD_FIELDS_[f].header;
-        const isNumericIdField = hdrName === 'Mobile No' || hdrName === 'Batch No' || hdrName === 'Trg Id' || hdrName === 'NID Number' || hdrName === 'BC Number';
+        const isNumericIdField = hdrName === 'Mobile No' || hdrName === 'Batch No' || hdrName === 'NID Number' || hdrName === 'BC Number';
         if (prev.extra[f] && !isPlaceholderFieldValue_(prev.extra[f], isNumericIdField)) {
           if (!g.extra[f] || isPlaceholderFieldValue_(g.extra[f], isNumericIdField)) {
             g.extra[f] = prev.extra[f];
