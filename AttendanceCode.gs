@@ -5040,9 +5040,13 @@ function classifyEmailAttachment_(subject, fileName, tabs) {
   const info = inspectTabsForCumillaAndBank_(tabs);
 
   // Explicit subject keywords always win if unambiguous
-  const subjForcesType1 = /\b(type\s*1|all\s*branch|all\s*zone|new\s*guard|new\s*guards|master\s*data)\b/.test(subj);
-  const subjForcesType2 = /\b(type\s*2|bank|a\/c|account|dbbl|wage\s*sum|recruitment\s*bill)\b/.test(subj);
+  const isWageSummary = /\b(wage\s*sum|wage\s*summary)\b/.test(subj) || /\b(wage\s*sum|wage\s*summary)\b/.test(fname);
+  const subjForcesType1 = /\b(type\s*1|all\s*branch|all\s*zone|new\s*guard|new\s*guards|master\s*data|posting\s*state|cts|dts)\b/.test(subj);
+  const subjForcesType2 = /\b(type\s*2|bank|bank\s*account|a\/c|account|dbbl|wage\s*sum|wage\s*summary|recruitment\s*bill)\b/.test(subj);
 
+  if (isWageSummary) {
+    return { type: 'type2_bank_and_guards', reason: 'Wage Summary (always Cumilla Branch: adds missing guards, fills missing details & Bank A/C)', info: info };
+  }
   if (subjForcesType1 && !subjForcesType2) {
     return { type: 'type1_guards_cumilla', reason: 'Subject matched Type 1 (New Guards)', info: info };
   }
@@ -5127,10 +5131,10 @@ function processEmailGuardsSync_(options) {
     allowedSet[cfg.allowedSenders[i]] = true;
   }
 
-  // Scope Gmail search narrowly to spreadsheet attachments not yet marked synced
+  // Scope Gmail search narrowly to emails with attachments not yet marked synced
+  // (file extension allowlist .xlsx/.xls/.csv/.ods is enforced strictly in code below)
   const searchParts = [
     'has:attachment',
-    '(filename:xlsx OR filename:xls OR filename:csv OR filename:ods)',
     '-label:' + EMAIL_SYNC_LABEL_DONE_,
     '-in:trash',
     '-in:spam'
@@ -5144,9 +5148,14 @@ function processEmailGuardsSync_(options) {
       'subject:GUARD',
       'subject:GUARDS',
       'subject:BANK',
+      'subject:"BANK ACCOUNT"',
       'subject:CUMILLA',
       'subject:COMILLA',
+      'subject:"POSTING STATE"',
+      'subject:"WAGE SUMMARY"',
       'subject:"WAGE SUM"',
+      'subject:CTS',
+      'subject:DTS',
       'subject:"RECRUITMENT BILL"'
     ];
     for (let i = 0; i < cfg.allowedSenders.length; i++) {
@@ -5317,6 +5326,7 @@ function processEmailGuardsSync_(options) {
             } else {
               item.result = {
                 newGuardsAdded: bkRes.newGuardsAdded || 0,
+                detailsFilledOnExisting: (bkRes.missingGuardsSync && bkRes.missingGuardsSync.fieldsPopulated) || 0,
                 updatedAccountCount: bkRes.updatedAccountCount || 0,
                 updatedBankNameCount: bkRes.updatedBankNameCount || 0,
                 totalWithAccountNow: bkRes.totalWithAccountNow || 0,
@@ -5324,6 +5334,7 @@ function processEmailGuardsSync_(options) {
               };
               item.summaryText =
                 'Type 2 done: ' + item.result.newGuardsAdded + ' new guards added, ' +
+                item.result.detailsFilledOnExisting + ' missing details filled, ' +
                 item.result.updatedAccountCount + ' bank A/C updated (' +
                 item.result.totalWithAccountNow + ' filled, ' +
                 item.result.stillMissingAccount + ' missing).';
@@ -5387,6 +5398,37 @@ function processEmailGuardsSync_(options) {
       report.hint = 'No matching email found. Save your work email under Approved sender email(s) (or forward with GUARDS / BANK in the subject).';
     } else {
       report.hint = 'No new .xlsx/.xls/.csv email found yet from your approved sender(s) or with label ' + EMAIL_SYNC_LABEL_PENDING_ + '. Make sure it is not in Spam/Trash.';
+    }
+  }
+
+  if (previewOnly && report.messagesChecked === 0 && cfg.allowedSenders.length > 0) {
+    try {
+      const fromQuery = '(' + cfg.allowedSenders.map(function (e) { return 'from:' + e; }).join(' OR ') + ')';
+      const diagThreads = GmailApp.search('in:anywhere ' + fromQuery, 0, 5);
+      const recentSamples = [];
+      for (let dt = 0; dt < diagThreads.length; dt++) {
+        const dMsgs = diagThreads[dt].getMessages();
+        const lastMsg = dMsgs[dMsgs.length - 1];
+        if (!lastMsg) continue;
+        const dAtts = lastMsg.getAttachments({ includeInlineImages: false, includeAttachments: true }) || [];
+        recentSamples.push({
+          date: Utilities.formatDate(lastMsg.getDate(), ATT_CONFIG.TIMEZONE, 'dd-MMM-yyyy hh:mm a'),
+          inSpam: diagThreads[dt].isInSpam(),
+          inTrash: diagThreads[dt].isInTrash(),
+          subject: sanitizeSheetTextValue_(lastMsg.getSubject() || '(No Subject)').slice(0, 80),
+          attachmentNames: dAtts.map(function (a) { return String(a.getName() || ''); }).slice(0, 5)
+        });
+      }
+      report.previewDiagnostics = {
+        inboxOwnerEmail: ownerEmail,
+        threadsFromApprovedSendersAnywhere: diagThreads.length,
+        recentSamples: recentSamples
+      };
+    } catch (diagErr) {
+      report.previewDiagnostics = {
+        inboxOwnerEmail: ownerEmail,
+        error: String((diagErr && diagErr.message) || diagErr)
+      };
     }
   }
 
