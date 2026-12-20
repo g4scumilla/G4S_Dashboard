@@ -2378,6 +2378,17 @@ const ADMIN_TASK_REGISTRY_ = [
         driveStorage: getDriveStorageSummary_()
       };
     }
+  },
+  {
+    id: 'audit_mismatched_guards',
+    title: 'Check Mixed / Referee-Matched Guards',
+    description: 'Read-only check: lists any guard whose Referee Name matches their own name, or whose Date of Birth year conflicts with BC Number year.',
+    risk: 'safe',
+    category: 'utility',
+    permanent: false,
+    run: function () {
+      return auditMismatchedGuards_();
+    }
   }
 ];
 
@@ -3124,6 +3135,8 @@ function buildGuardsMasterTab_(payload) {
     skippedTabsNoZone: [],
     scannedRows: 0,
     skippedNonCumillaRows: 0,
+    skippedNameMismatchRows: 0,
+    nameMismatchSamples: [],
     matchedGuards: 0,
     newGuardsAdded: 0,
     detectedColumns: 0,
@@ -3206,35 +3219,11 @@ function buildGuardsMasterTab_(payload) {
           topVals = sh.getRange(1, 1, scanRows, scanCols).getDisplayValues();
         }
 
-        let headerRowIdx = -1;
-        let headerRowDisp = [];
-        let extClockCol = -1;
-
-        for (let r = 0; r < topVals.length; r++) {
-          let fallbackClockCol = -1;
-          for (let c = 0; c < topVals[r].length; c++) {
-            const key = normalizeHeaderKey_(topVals[r][c]).replace(/\.$/, '').trim();
-            if (preferNewClock && newClockAliases.indexOf(key) !== -1) {
-              headerRowIdx = r;
-              headerRowDisp = topVals[r];
-              extClockCol = c;
-              break;
-            }
-            if (fallbackClockCol === -1 && clockAliases.indexOf(key) !== -1) {
-              fallbackClockCol = c;
-            }
-          }
-          if (headerRowIdx !== -1) break;
-          if (fallbackClockCol !== -1) {
-            headerRowIdx = r;
-            headerRowDisp = topVals[r];
-            extClockCol = fallbackClockCol;
-            break;
-          }
-        }
-
-        if (headerRowIdx === -1) continue;
-        headerRowDisp = buildMergedHeaderRow_(topVals, headerRowIdx, extClockCol);
+        const clkMatch = findGuardClockColumnInGrid_(topVals, preferNewClock, 35);
+        const headerRowIdx = clkMatch.headerRowIdx;
+        const extClockCol = clkMatch.clockCol;
+        if (headerRowIdx === -1 || extClockCol === -1) continue;
+        let headerRowDisp = buildMergedHeaderRow_(topVals, headerRowIdx, extClockCol);
         const tabLabel = entry.name;
         extraStats.tabsScanned.push(tabLabel);
 
@@ -3323,6 +3312,22 @@ function buildGuardsMasterTab_(payload) {
               g = map[unpaddedClockIndex[stripped]];
             }
           }
+
+          // Safety guard: never merge a completely different person's row onto an existing guard
+          const incomingName = extNameCol >= 0 ? sanitizeSheetTextValue_(row[extNameCol]) : '';
+          if (g && g.name && incomingName && namesClearlyMismatch_(g.name, incomingName)) {
+            extraStats.skippedNameMismatchRows++;
+            if (extraStats.nameMismatchSamples.length < 15) {
+              extraStats.nameMismatchSamples.push({
+                clock: clk,
+                existingName: g.name,
+                incomingName: incomingName,
+                tab: tabLabel
+              });
+            }
+            continue;
+          }
+
           if (!g) {
             g = ensureGuard(clk);
             if (!g) continue;
@@ -3341,7 +3346,7 @@ function buildGuardsMasterTab_(payload) {
 
           // Smart-merge core columns (English Name, Rank & Joining Date) into the single main columns
           if (extNameCol >= 0) {
-            const mergedNm = pickBetterMergedText_(g.name, sanitizeSheetTextValue_(row[extNameCol]));
+            const mergedNm = pickBetterMergedText_(g.name, incomingName);
             if (mergedNm) g.name = mergedNm;
           }
           if (extRankCol >= 0) {
@@ -4455,21 +4460,10 @@ function extractBankAccountsFromSheet_(payload) {
       }
     }
 
-    // Step A: Find Clock column via header row (rows 1..20)
-    let headerRowIdx = -1;
-    let extClockCol = -1;
-    const scanHeaderLimit = Math.min(20, grid.length);
-    for (let r = 0; r < scanHeaderLimit; r++) {
-      for (let c = 0; c < grid[r].length; c++) {
-        const hk = normalizeHeaderKey_(grid[r][c]).replace(/\.$/, '').trim();
-        if (clockAliases.indexOf(hk) !== -1) {
-          headerRowIdx = r;
-          extClockCol = c;
-          break;
-        }
-      }
-      if (headerRowIdx !== -1) break;
-    }
+    // Step A: Find guard's Clock column via header row (rows 1..25), skipping Referee/Old Clock columns
+    const clkHeaderMatch = findGuardClockColumnInGrid_(grid, Boolean(payload && payload.preferNewClock), 25);
+    let headerRowIdx = clkHeaderMatch.headerRowIdx;
+    let extClockCol = clkHeaderMatch.clockCol;
 
     // Fallback: headerless sheet -> pick column with the most matching GuardsMaster clock numbers
     if (extClockCol === -1) {
@@ -4890,6 +4884,274 @@ function compareClockNumbersAsc_(a, b) {
 }
 
 /**
+ * Returns true if the given column in a header row belongs to a Referee or Old Clock section
+ * (either directly in the cell header, via adjacent "Referee ..." labels, or via a merged
+ * group banner row above it). Prevents Referee Clock from being mistaken as the guard's Clock No.
+ */
+function isRefereeOrOldClockColumn_(grid, headerRowIdx, colIdx) {
+  if (!Array.isArray(grid) || headerRowIdx < 0 || headerRowIdx >= grid.length) return false;
+  const row = grid[headerRowIdx] || [];
+  const rawCell = normalizeHeaderKey_(row[colIdx]).replace(/\.$/, '').trim();
+  if (/(referee|\bref\b|old\s*clock|prev\w*\s*clock|ex[\s\-]*g4s)/.test(rawCell)) {
+    return true;
+  }
+
+  // If this cell is a bare "clock"/"clk" label, check nearby sibling headers on the same row
+  if (/^(clock|clk|clock\s*no|clock\s*number|clock\s*id|#)$/.test(rawCell)) {
+    const neighborIdxs = [colIdx - 1, colIdx + 1, colIdx - 2, colIdx + 2];
+    for (let n = 0; n < neighborIdxs.length; n++) {
+      const nc = neighborIdxs[n];
+      if (nc < 0 || nc >= row.length) continue;
+      const nh = normalizeHeaderKey_(row[nc]).replace(/\.$/, '').trim();
+      if (!nh) continue;
+      // Only treat as a referee group if a direct neighbor (±1) is explicitly a referee column
+      if (Math.abs(nc - colIdx) === 1 && /\breferee\b/.test(nh)) {
+        return true;
+      }
+    }
+  }
+
+  // Check up to 2 rows above for a merged group banner like "Referee Information"
+  for (let back = 1; back <= 2; back++) {
+    const ar = headerRowIdx - back;
+    if (ar < 0) break;
+    const above = grid[ar];
+    if (!Array.isArray(above) || colIdx >= above.length) continue;
+    const directAbove = normalizeHeaderKey_(above[colIdx]).replace(/\.$/, '').trim();
+    if (directAbove) {
+      if (/(referee|\bref\b\s*(info|details?|zone|clock|name|rank)?)/.test(directAbove)) return true;
+      // If another clear non-referee section header sits directly above, this column is NOT referee
+      if (/(guard|employee|emp|candidate|trainee|personal|posting|joining|bank|salary|nominal)/.test(directAbove)) {
+        return false;
+      }
+    } else {
+      // Walk left across blank cells of a merged Excel group header (max 6 columns)
+      for (let left = colIdx - 1; left >= Math.max(0, colIdx - 6); left--) {
+        const lh = normalizeHeaderKey_(above[left]).replace(/\.$/, '').trim();
+        if (!lh) continue;
+        if (/(referee|\bref\b\s*(info|details?))/.test(lh)) {
+          return true;
+        }
+        // Stop at the nearest non-empty banner cell (merged span belongs to that label)
+        break;
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * Finds the guard's own Clock column in a top header grid (rows 0..maxScanRows).
+ * Strictly skips Referee Clock / Old Clock columns and prefers explicit labels
+ * ("New Clock", "Clock No", "Clock Number") over bare "Clock".
+ */
+function findGuardClockColumnInGrid_(grid, preferNewClock, maxScanRows) {
+  const result = { headerRowIdx: -1, clockCol: -1, isNewClock: false };
+  if (!Array.isArray(grid) || grid.length === 0) return result;
+
+  const newClockAliases = [
+    'new clock', 'new clock no', 'new clock number', 'new clk', 'new clk no',
+    'rehire clock', 'rehire clock no'
+  ];
+  const explicitClockAliases = [
+    'clock no', 'clock number', 'clockno', 'clock #', 'clk no',
+    'employee clock', 'emp code', 'emp id', 'emp no', 'employee code',
+    'employee id', 'employee no', 'staff id', 'guard id', 'id no', 'service no', 'badge no'
+  ];
+  const bareClockAliases = ['clock', 'clk'];
+  const limit = Math.min(grid.length, maxScanRows || 35);
+
+  for (let r = 0; r < limit; r++) {
+    const row = grid[r];
+    if (!Array.isArray(row)) continue;
+    let newCol = -1;
+    let explicitCol = -1;
+    let bareCol = -1;
+    let fallbackNewCol = -1;
+
+    for (let c = 0; c < row.length; c++) {
+      const key = normalizeHeaderKey_(row[c]).replace(/\.$/, '').trim();
+      if (!key) continue;
+
+      if (newClockAliases.indexOf(key) !== -1) {
+        if (preferNewClock) {
+          if (newCol === -1) newCol = c;
+        } else if (fallbackNewCol === -1) {
+          fallbackNewCol = c;
+        }
+        continue;
+      }
+
+      if (isRefereeOrOldClockColumn_(grid, r, c)) continue;
+
+      if (explicitCol === -1 && explicitClockAliases.indexOf(key) !== -1) {
+        explicitCol = c;
+      } else if (bareCol === -1 && bareClockAliases.indexOf(key) !== -1) {
+        bareCol = c;
+      }
+    }
+
+    if (preferNewClock && newCol !== -1) {
+      return { headerRowIdx: r, clockCol: newCol, isNewClock: true };
+    }
+    if (explicitCol !== -1) {
+      return { headerRowIdx: r, clockCol: explicitCol, isNewClock: false };
+    }
+    if (bareCol !== -1) {
+      return { headerRowIdx: r, clockCol: bareCol, isNewClock: false };
+    }
+    if (fallbackNewCol !== -1) {
+      return { headerRowIdx: r, clockCol: fallbackNewCol, isNewClock: true };
+    }
+  }
+  return result;
+}
+
+/**
+ * Extracts normalized meaningful English name tokens (ignoring prefixes like Md./Mst./Sk.).
+ */
+function getComparableNameTokens_(raw) {
+  const stopWords = {
+    md: 1, mst: 1, mohammad: 1, mohammed: 1, muhammad: 1, mhd: 1,
+    sk: 1, sheikh: 1, mr: 1, mrs: 1, miss: 1, ms: 1, late: 1, al: 1, bin: 1
+  };
+  const cleaned = String(raw || '')
+    .toLowerCase()
+    .replace(/[^a-z\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!cleaned) return [];
+  return cleaned.split(' ').filter(function (w) {
+    return w.length >= 3 && !stopWords[w];
+  });
+}
+
+/**
+ * Returns true ONLY when two non-empty English names clearly belong to completely
+ * different people (zero shared/prefix tokens). Safe against minor spelling variants.
+ */
+function namesClearlyMismatch_(existingName, incomingName) {
+  const aTokens = getComparableNameTokens_(existingName);
+  const bTokens = getComparableNameTokens_(incomingName);
+  if (aTokens.length === 0 || bTokens.length === 0) return false;
+
+  const aCompact = aTokens.join('');
+  const bCompact = bTokens.join('');
+  if (aCompact.indexOf(bCompact) !== -1 || bCompact.indexOf(aCompact) !== -1) {
+    return false;
+  }
+
+  for (let i = 0; i < aTokens.length; i++) {
+    const at = aTokens[i];
+    for (let j = 0; j < bTokens.length; j++) {
+      const bt = bTokens[j];
+      if (at === bt) return false;
+      if (at.length >= 4 && bt.length >= 4 && (at.indexOf(bt) === 0 || bt.indexOf(at) === 0)) {
+        return false;
+      }
+      // Allow 1-char spelling difference on longer tokens (e.g. Hossain/Hossain, Rahim/Rahim)
+      if (at.length >= 5 && bt.length >= 5 && Math.abs(at.length - bt.length) <= 1) {
+        let samePrefix = 0;
+        const minLen = Math.min(at.length, bt.length);
+        for (let k = 0; k < minLen; k++) {
+          if (at.charAt(k) === bt.charAt(k)) samePrefix++;
+          else break;
+        }
+        if (samePrefix >= 4) return false;
+      }
+    }
+  }
+  return true;
+}
+
+/**
+ * Temporary read-only audit: scans GuardsMaster for rows that look mixed with a
+ * referred guard (e.g., Referee Name equals Employee Name, Referee Clock equals
+ * Clock Number, or Date of Birth year conflicts with BC Number birth year).
+ */
+function auditMismatchedGuards_() {
+  const ss = getPfSpreadsheet_();
+  const gmSheet = getGuardsMasterSheet_(ss);
+  if (!gmSheet || gmSheet.getLastRow() < 3) {
+    return { ok: false, message: 'GuardsMaster tab was not found.' };
+  }
+  const hdr = getGuardsMasterHeaderIndexMap_(gmSheet);
+  const hMap = hdr.map;
+  const rowCount = gmSheet.getLastRow() - 2;
+  const disp = gmSheet.getRange(3, 1, rowCount, hdr.lastCol).getDisplayValues();
+
+  const colOf = function (label) {
+    const idx = hMap[normalizeHeaderKey_(label)];
+    return idx ? idx - 1 : -1;
+  };
+  const cClock = colOf('Clock Number');
+  const cName = colOf('Employee Name');
+  const cDob = colOf('Date of Birth');
+  const cBc = colOf('BC Number');
+  const cFather = colOf("Father's Name");
+  const cRefClock = colOf('Referee Clock');
+  const cRefName = colOf('Referee Name');
+  const cBnName = colOf('নাম');
+  const cSources = colOf('Sources');
+
+  const flagged = [];
+  for (let i = 0; i < disp.length; i++) {
+    const row = disp[i];
+    const clk = cClock >= 0 ? normalizeClockInput_(row[cClock]) : '';
+    const name = cName >= 0 ? cleanFieldValue_(row[cName]) : '';
+    if (!clk) continue;
+
+    const dob = cDob >= 0 ? cleanFieldValue_(row[cDob]) : '';
+    const bc = cBc >= 0 ? digitsOnly_(row[cBc]) : '';
+    const father = cFather >= 0 ? cleanFieldValue_(row[cFather]) : '';
+    const refClk = cRefClock >= 0 ? normalizeClockInput_(row[cRefClock]) : '';
+    const refName = cRefName >= 0 ? cleanFieldValue_(row[cRefName]) : '';
+    const bnName = cBnName >= 0 ? cleanFieldValue_(row[cBnName]) : '';
+    const sources = cSources >= 0 ? cleanFieldValue_(row[cSources]) : '';
+
+    const reasons = [];
+    if (refClk && refClk === clk) {
+      reasons.push('referee_clock_equals_guard_clock');
+    }
+    if (name && refName && !namesClearlyMismatch_(name, refName)) {
+      reasons.push('referee_name_matches_guard_name');
+    }
+    if (dob && bc.length >= 13 && /^(19|20)\d{2}/.test(bc)) {
+      const dobDt = parseSheetDate_(null, dob);
+      if (dobDt) {
+        const dobYear = dobDt.getFullYear();
+        const bcYear = parseInt(bc.slice(0, 4), 10);
+        if (Math.abs(dobYear - bcYear) >= 2) {
+          reasons.push('dob_year_' + dobYear + '_vs_bc_year_' + bcYear);
+        }
+      }
+    }
+
+    if (reasons.length > 0) {
+      flagged.push({
+        clock: clk,
+        name: name,
+        reasons: reasons,
+        father: father,
+        dob: dob,
+        bcNumber: cBc >= 0 ? cleanFieldValue_(row[cBc]) : '',
+        refereeClock: refClk,
+        refereeName: refName,
+        bnName: bnName,
+        sources: sources
+      });
+    }
+  }
+
+  return {
+    ok: true,
+    totalChecked: disp.length,
+    flaggedCount: flagged.length,
+    flagged: flagged
+  };
+}
+
+/**
  * Combines vertically merged multi-row Excel header bands (e.g., rows 8–10 where
  * "Posting Zone" sits in row 8 while "Clock No" or "Height / Feet / Inch" sit in rows 9–10).
  * Never merges single-cell title banners or data rows containing numeric clock numbers.
@@ -5257,31 +5519,11 @@ function inspectTabsForCumillaAndBank_(tabs) {
       }
     }
 
-    let headerRowIdx = -1;
-    let clockCol = -1;
-    const scanRows = Math.min(35, grid.length);
-    for (let r = 0; r < scanRows; r++) {
-      let fallbackClockCol = -1;
-      for (let c = 0; c < grid[r].length; c++) {
-        const hk = normalizeHeaderKey_(grid[r][c]).replace(/\.$/, '').trim();
-        if (newClockAliases.indexOf(hk) !== -1) {
-          headerRowIdx = r;
-          clockCol = c;
-          stats.hasNewClockCol = true;
-          break;
-        }
-        if (fallbackClockCol === -1 && clockAliases.indexOf(hk) !== -1) {
-          fallbackClockCol = c;
-        }
-      }
-      if (headerRowIdx !== -1) break;
-      if (fallbackClockCol !== -1) {
-        headerRowIdx = r;
-        clockCol = fallbackClockCol;
-        break;
-      }
-    }
-    if (headerRowIdx === -1) continue;
+    const clkMatch = findGuardClockColumnInGrid_(grid, true, 35);
+    const headerRowIdx = clkMatch.headerRowIdx;
+    const clockCol = clkMatch.clockCol;
+    if (headerRowIdx === -1 || clockCol === -1) continue;
+    if (clkMatch.isNewClock) stats.hasNewClockCol = true;
     stats.tabsWithClock++;
 
     const headerRow = buildMergedHeaderRow_(grid, headerRowIdx, clockCol);
