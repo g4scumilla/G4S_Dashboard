@@ -684,6 +684,26 @@
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg>
                 </span>
               </a>
+
+              <!-- Tool 8: Finance Hub (Recruitment Bill, Imprest Requisition, Expense Claim) -->
+              <a href="#tools-finance" id="tools-finance-link" class="tools-menu-card" data-search-keywords="finance bill imprest requisition expense claim recruitment dbbl bank account conveyance voucher ফিন্যান্স ইমপ্রেস্ট রিকুইজিশন এক্সপেন্স ক্লেইম খরচ দাবি রিক্রুটমেন্ট বিল">
+                <div class="tools-card-icon-wrap tools-icon-finance" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="2" y="6" width="20" height="12" rx="2"></rect>
+                    <circle cx="12" cy="12" r="2.5"></circle>
+                    <path d="M6 12h.01M18 12h.01"></path>
+                  </svg>
+                </div>
+                <div class="tools-card-heading-group">
+                  <div class="tools-card-title-row">
+                    <h3 class="tools-card-title" data-i18n="tools.finance.title">Finance</h3>
+                  </div>
+                  <p class="tools-card-sub" data-i18n="tools.finance.sub">Imprest requisition, expense claim &amp; recruitment bill.</p>
+                </div>
+                <span class="tools-chevron-tile" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg>
+                </span>
+              </a>
             </div>
           </section>
 
@@ -858,27 +878,6 @@
                     <h3 class="tools-card-title" data-i18n="tools.pfExport.title">PF List Export</h3>
                   </div>
                   <p class="tools-card-sub" data-i18n="tools.pfExport.sub">Export List tab (Excel, CSV, PDF).</p>
-                </div>
-                <span class="tools-chevron-tile" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg>
-                </span>
-              </a>
-
-              <!-- Admin Menu 8: Recruitment Bill (GuardsMaster + Conveyance Statement) -->
-              <a href="#tools-recruitment-bill" id="tools-recruitment-bill-link" class="tools-menu-card" data-search-keywords="recruitment bill dbbl bank account conveyance statement guards master excel pdf রিক্রুটমেন্ট বিল ব্যাংক কনভেয়েন্স">
-                <div class="tools-card-icon-wrap tools-icon-recruitment-bill" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <rect x="2" y="5" width="20" height="14" rx="2"></rect>
-                    <line x1="2" y1="10" x2="22" y2="10"></line>
-                    <line x1="6" y1="15" x2="10" y2="15"></line>
-                    <line x1="14" y1="15" x2="18" y2="15"></line>
-                  </svg>
-                </div>
-                <div class="tools-card-heading-group">
-                  <div class="tools-card-title-row">
-                    <h3 class="tools-card-title" data-i18n="tools.recruitmentBill.title">Recruitment Bill</h3>
-                  </div>
-                  <p class="tools-card-sub" data-i18n="tools.recruitmentBill.sub">Monthly bill from Guards Master (Excel &amp; PDF).</p>
                 </div>
                 <span class="tools-chevron-tile" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg>
@@ -3566,7 +3565,7 @@
           <div class="ata-shell">
             <header class="ata-header menu-mod-header">
               <div class="ata-header-left">
-                <a href="#tools" id="rb-back-btn" class="ata-back-btn" data-i18n-aria-label="tools.backToMenuAria" aria-label="Back to Menu">
+                <a href="#tools-finance" id="rb-back-btn" class="ata-back-btn" data-i18n-aria-label="tools.backToMenuAria" aria-label="Back to Finance">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
                 </a>
                 <div class="menu-mod-icon tools-icon-recruitment-bill" aria-hidden="true">
@@ -3578,7 +3577,7 @@
                   </svg>
                 </div>
                 <div class="ata-header-copy">
-                  <span class="menu-mod-eyebrow" data-i18n="menuHeader.eyebrow.recruitmentBill">Admin · Finance Bill</span>
+                  <span class="menu-mod-eyebrow" data-i18n="menuHeader.eyebrow.recruitmentBill">Finance · Monthly Bill</span>
                   <h2 class="ata-header-title" data-i18n="tools.recruitmentBill.title">Recruitment Bill</h2>
                   <p class="ata-header-sub" data-i18n="tools.recruitmentBill.viewSub">Prepare monthly recruitment conveyance statements from GuardsMaster (Excel &amp; PDF).</p>
                 </div>
@@ -6763,6 +6762,18 @@ Best regards,</textarea>
                       <span class="nr-field-lbl" data-i18n="nr.clientAddress">Client Address</span>
                       <input type="text" id="nr-client-address" class="nr-input" data-i18n-placeholder="nr.clientAddressPh" placeholder="Enter client address" />
                     </label>
+                    <div id="nr-columns-box" class="nr-field-wide nr-cols-box" aria-label="Nominal Roll Columns">
+                      <div class="nr-cols-head">
+                        <div class="nr-cols-head-copy">
+                          <span class="nr-field-lbl" data-i18n="nr.columnsTitle">Columns</span>
+                          <span id="nr-cols-status" class="nr-cols-status"></span>
+                        </div>
+                        <button type="button" id="nr-cols-reset-btn" class="nr-link-btn nr-cols-reset-btn" data-i18n="nr.columnsResetBtn">Reset Default</button>
+                      </div>
+                      <p class="nr-cols-hint" data-i18n="nr.columnsHint">Sl, Clock, Name &amp; Rank are mandatory. Tap optional fields to add or remove columns (shown in table, PDF, Excel &amp; Sheet).</p>
+                      <div id="nr-cols-mandatory" class="nr-cols-grid nr-cols-mandatory" role="group" aria-label="Mandatory Columns"></div>
+                      <div id="nr-cols-optional" class="nr-cols-grid nr-cols-optional" role="group" aria-label="Optional Available Data Columns"></div>
+                    </div>
                   </div>
                 </section>
 
@@ -6834,7 +6845,7 @@ Best regards,</textarea>
 
                   <div id="nr-table-wrap" class="nr-table-wrap hidden">
                     <table class="nr-table" aria-label="Nominal Roll Guards Table">
-                      <thead>
+                      <thead id="nr-table-head">
                         <tr>
                           <th class="nr-col-sl" data-i18n="nr.thSl">Sl</th>
                           <th class="nr-col-clock" data-i18n="nr.thClock">Clock</th>
@@ -7493,7 +7504,7 @@ Best regards,</textarea>
                   <div class="tools-card-title-row">
                     <h3 class="tools-card-title" data-i18n="apps.rejoin.title">Rejoin Application - Missing Guard</h3>
                   </div>
-                  <p class="tools-card-sub" data-i18n="apps.rejoin.sub">Rejoin request for a previously missing guard.</p>
+                  <p class="tools-card-sub" data-i18n="apps.rejoin.sub">Rejoin &amp; last salary request for a missing guard (Bangla A4).</p>
                 </div>
                 <span class="tools-chevron-tile" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg>
@@ -7579,6 +7590,10 @@ Best regards,</textarea>
                       <label for="app-reg-effective-date-input" class="cc-label" data-i18n="apps.adv.lbl.effectiveDate">Resign Effective Date (+2 Months)</label>
                       <input id="app-reg-effective-date-input" type="date" class="cc-input" />
                     </div>
+                    <div id="app-reg-missing-month-wrap" class="cc-field hidden">
+                      <label for="app-reg-missing-month-input" class="cc-label" data-i18n="apps.rejoin.lbl.missingMonth">Missing List Month</label>
+                      <input id="app-reg-missing-month-input" type="month" class="cc-input" />
+                    </div>
                   </div>
 
                   <!-- Quick Reason Presets + Editable Reason -->
@@ -7593,6 +7608,18 @@ Best regards,</textarea>
                       <button type="button" class="cc-tick-btn app-reg-preset-btn" data-reg-reason-preset="বিদেশগমনের কারণে" aria-pressed="false">বিদেশগমন</button>
                       <button type="button" class="cc-tick-btn app-reg-preset-btn" data-reg-reason-preset="ভালো চাকুরির সুযোগ পাওয়ায়" aria-pressed="false">ভালো চাকুরির সুযোগ</button>
                       <button type="button" class="cc-tick-btn app-reg-preset-btn" data-reg-reason-preset="অন্যত্র কর্মসংস্থানের কারণে" aria-pressed="false">অন্যত্র কর্মসংস্থান</button>
+                    </div>
+                  </div>
+
+                  <div id="app-reg-rejoin-reason-presets-wrap" class="cc-tick-group hidden">
+                    <span class="cc-label" data-i18n="apps.reg.lbl.reasonPresets">Reason Preset (or type custom below)</span>
+                    <div class="cc-tick-row app-reg-preset-row" role="group" aria-label="Rejoin missing reason presets">
+                      <button type="button" class="cc-tick-btn app-reg-preset-btn" data-rejoin-reason-preset="পারিবারিক সমস্যার কারণে" aria-pressed="false">পারিবারিক সমস্যা</button>
+                      <button type="button" class="cc-tick-btn app-reg-preset-btn" data-rejoin-reason-preset="শারীরিক অসুস্থতার কারণে" aria-pressed="false">শারীরিক অসুস্থতা</button>
+                      <button type="button" class="cc-tick-btn app-reg-preset-btn" data-rejoin-reason-preset="পারিবারিক জরুরি প্রয়োজনের কারণে" aria-pressed="false">পারিবারিক জরুরি কাজ</button>
+                      <button type="button" class="cc-tick-btn app-reg-preset-btn" data-rejoin-reason-preset="মোবাইল ফোন নষ্ট/হারিয়ে যাওয়ার কারণে" aria-pressed="false">মোবাইল নষ্ট/হারানো</button>
+                      <button type="button" class="cc-tick-btn app-reg-preset-btn" data-rejoin-reason-preset="যোগাযোগ/নেটওয়ার্ক সমস্যার কারণে" aria-pressed="false">যোগাযোগ সমস্যা</button>
+                      <button type="button" class="cc-tick-btn app-reg-preset-btn" data-rejoin-reason-preset="ব্যক্তিগত কারণে" aria-pressed="false">ব্যক্তিগত কারণ</button>
                     </div>
                   </div>
 
@@ -7703,6 +7730,292 @@ Best regards,</textarea>
                 <button type="button" id="apps-detail-back-btn" class="btn btn-mint-outline btn-compact" data-i18n="apps.backToApps">Back to Applications</button>
               </div>
             </section>
+          </div>
+        </div>
+
+        <!-- Tools: Finance Hub (Imprest Requisition, Expense Claim, Recruitment Bill) -->
+        <div id="tools-finance-view" class="tools-subview hidden" aria-label="Finance">
+          <div class="ata-shell fin-shell">
+            <header class="ata-header menu-mod-header">
+              <div class="ata-header-left">
+                <a href="#tools" id="fin-back-btn" class="ata-back-btn" data-i18n-aria-label="tools.backToMenuAria" aria-label="Back to Menu">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+                </a>
+                <div class="menu-mod-icon tools-icon-finance" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="2" y="6" width="20" height="12" rx="2"></rect>
+                    <circle cx="12" cy="12" r="2.5"></circle>
+                    <path d="M6 12h.01M18 12h.01"></path>
+                  </svg>
+                </div>
+                <div class="ata-header-copy">
+                  <span class="menu-mod-eyebrow" data-i18n="menuHeader.eyebrow.finance">Operations · Finance</span>
+                  <h2 id="fin-header-title" class="ata-header-title" data-i18n="tools.finance.title">Finance</h2>
+                  <p id="fin-header-sub" class="ata-header-sub" data-i18n="tools.finance.viewSub">Requisitions, expense claims &amp; branch billing tools.</p>
+                </div>
+              </div>
+            </header>
+
+            <!-- Finance Sub-Menu Grid -->
+            <div id="fin-menu-grid" class="tools-menu-grid">
+              <!-- 1. Imprest Requisition -->
+              <a href="#tools-finance-imprest" class="tools-menu-card" data-fin-open="imprest">
+                <div class="tools-card-icon-wrap fin-icon-imprest" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"></path>
+                    <path d="M3 5v14a2 2 0 0 0 2 2h16v-5"></path>
+                    <path d="M18 12a2 2 0 0 0 0 4h4v-4z"></path>
+                  </svg>
+                </div>
+                <div class="tools-card-heading-group">
+                  <div class="tools-card-title-row">
+                    <h3 class="tools-card-title" data-i18n="fin.imprest.title">Imprest Requisition</h3>
+                  </div>
+                  <p class="tools-card-sub" data-i18n="fin.imprest.sub">Request branch imprest cash with itemized A4 sheet &amp; PDF.</p>
+                </div>
+                <span class="tools-chevron-tile" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg>
+                </span>
+              </a>
+
+              <!-- 2. Expense Claim -->
+              <a href="#tools-finance-expense-claim" class="tools-menu-card" data-fin-open="expense-claim">
+                <div class="tools-card-icon-wrap fin-icon-expense" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                    <polyline points="14 2 14 8 20 8"></polyline>
+                    <line x1="8" y1="13" x2="16" y2="13"></line>
+                    <line x1="8" y1="17" x2="13" y2="17"></line>
+                  </svg>
+                </div>
+                <div class="tools-card-heading-group">
+                  <div class="tools-card-title-row">
+                    <h3 class="tools-card-title" data-i18n="fin.expense.title">Expense Claim</h3>
+                  </div>
+                  <p class="tools-card-sub" data-i18n="fin.expense.sub">Submit itemized expenses, adjust advance &amp; export A4 PDF.</p>
+                </div>
+                <span class="tools-chevron-tile" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg>
+                </span>
+              </a>
+
+              <!-- 3. Recruitment Bill (moved from Admin Controls into Finance) -->
+              <a href="#tools-recruitment-bill" id="tools-finance-recruitment-link" class="tools-menu-card" data-search-keywords="recruitment bill dbbl bank account conveyance statement guards master excel pdf রিক্রুটমেন্ট বিল ব্যাংক কনভেয়েন্স">
+                <div class="tools-card-icon-wrap tools-icon-recruitment-bill" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="2" y="5" width="20" height="14" rx="2"></rect>
+                    <line x1="2" y1="10" x2="22" y2="10"></line>
+                    <line x1="6" y1="15" x2="10" y2="15"></line>
+                    <line x1="14" y1="15" x2="18" y2="15"></line>
+                  </svg>
+                </div>
+                <div class="tools-card-heading-group">
+                  <div class="tools-card-title-row">
+                    <h3 class="tools-card-title" data-i18n="tools.recruitmentBill.title">Recruitment Bill</h3>
+                  </div>
+                  <p class="tools-card-sub" data-i18n="tools.recruitmentBill.sub">Monthly bill from Guards Master (Excel &amp; PDF).</p>
+                </div>
+                <span class="tools-chevron-tile" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg>
+                </span>
+              </a>
+            </div>
+
+            <!-- Finance Document Workspace (Imprest Requisition & Expense Claim A4) -->
+            <div id="fin-doc-panel" class="hidden">
+              <div id="fin-banner" class="ata-banner cc-nonprint hidden" role="status" aria-live="polite">
+                <span id="fin-banner-text"></span>
+              </div>
+
+              <div class="cc-workspace">
+                <section class="ata-card cc-form-card cc-nonprint" aria-label="Finance Form">
+                  <div class="cc-card-head">
+                    <div>
+                      <h3 id="fin-form-title" class="cc-card-title" data-i18n="fin.imprest.formTitle">Imprest Requisition (A4)</h3>
+                      <p id="fin-form-sub" class="cc-card-sub" data-i18n="fin.imprest.formSub">Request branch imprest funds with itemized breakdown and export A4 PDF.</p>
+                    </div>
+                    <div class="fin-form-top-actions">
+                      <button type="button" id="fin-use-profile-btn" class="btn btn-mint-outline btn-compact cc-clear-btn" data-i18n="fin.useProfileBtn">Use My Profile</button>
+                      <button type="button" id="fin-clear-btn" class="btn btn-mint-outline btn-compact cc-clear-btn" data-i18n="cc.clearBtn">Clear</button>
+                    </div>
+                  </div>
+
+                  <div class="cc-form-grid">
+                    <div class="cc-field">
+                      <label id="fin-ref-label" for="fin-ref-input" class="cc-label" data-i18n="fin.imprest.lbl.refNo">Requisition No.</label>
+                      <input id="fin-ref-input" type="text" class="cc-input" placeholder="e.g. IR-2026-001" />
+                    </div>
+                    <div class="cc-field">
+                      <label for="fin-date-input" class="cc-label" data-i18n="fin.lbl.date">Date</label>
+                      <input id="fin-date-input" type="date" class="cc-input" />
+                    </div>
+                    <div id="fin-period-wrap" class="cc-field hidden">
+                      <label for="fin-period-input" class="cc-label" data-i18n="fin.expense.lbl.period">Claim Month / Period</label>
+                      <input id="fin-period-input" type="month" class="cc-input" />
+                    </div>
+                    <div class="cc-field">
+                      <label id="fin-name-label" for="fin-name-input" class="cc-label" data-i18n="fin.imprest.lbl.name">Applicant Name</label>
+                      <input id="fin-name-input" type="text" class="cc-input" placeholder="Full Name" />
+                    </div>
+                    <div class="cc-field">
+                      <label for="fin-clock-input" class="cc-label" data-i18n="fin.lbl.clock">Clock / ID No.</label>
+                      <input id="fin-clock-input" type="text" class="cc-input" placeholder="e.g. 29123" />
+                    </div>
+                    <div class="cc-field">
+                      <label for="fin-desig-input" class="cc-label" data-i18n="fin.lbl.designation">Designation</label>
+                      <input id="fin-desig-input" type="text" class="cc-input" placeholder="e.g. Area Supervisor" />
+                    </div>
+                    <div class="cc-field">
+                      <label for="fin-mobile-input" class="cc-label" data-i18n="cc.lbl.mobile">Mobile</label>
+                      <input id="fin-mobile-input" type="tel" class="cc-input" placeholder="01XXXXXXXXX" />
+                    </div>
+                    <div class="cc-field">
+                      <label for="fin-dept-input" class="cc-label" data-i18n="fin.lbl.dept">Department / Zone</label>
+                      <input id="fin-dept-input" type="text" class="cc-input" value="Cumilla Branch" placeholder="Cumilla Branch" />
+                    </div>
+                    <div class="cc-field">
+                      <label for="fin-payment-mode" class="cc-label" data-i18n="fin.lbl.paymentMode">Payment Mode</label>
+                      <select id="fin-payment-mode" class="cc-input">
+                        <option value="Cash">Cash</option>
+                        <option value="Bank Transfer">Bank Transfer</option>
+                        <option value="bKash">bKash</option>
+                        <option value="Nagad">Nagad</option>
+                      </select>
+                    </div>
+                    <div id="fin-advance-wrap" class="cc-field hidden">
+                      <label for="fin-advance-input" class="cc-label" data-i18n="fin.expense.lbl.advance">Advance / Imprest Taken (BDT)</label>
+                      <input id="fin-advance-input" type="number" inputmode="decimal" step="any" min="0" class="cc-input" placeholder="0" />
+                    </div>
+                    <div class="cc-field cc-field-full">
+                      <label id="fin-purpose-label" for="fin-purpose-input" class="cc-label" data-i18n="fin.imprest.lbl.purpose">Purpose of Imprest</label>
+                      <input id="fin-purpose-input" type="text" class="cc-input" placeholder="Reason funds are required (e.g. urgent site conveyance, stationery)" />
+                    </div>
+                  </div>
+
+                  <!-- Dynamic Line Items -->
+                  <div class="fin-items-section">
+                    <div class="fin-items-head">
+                      <span id="fin-items-heading" class="cc-label" data-i18n="fin.imprest.lbl.items">Requisition Items</span>
+                      <button type="button" id="fin-add-row-btn" class="btn btn-mint-outline btn-compact cc-clear-btn" data-i18n="fin.addRowBtn">+ Add Row</button>
+                    </div>
+                    <div id="fin-items-list" class="fin-items-list"></div>
+                  </div>
+
+                  <div class="fin-live-total-bar">
+                    <span id="fin-live-total-lbl" class="fin-live-total-lbl">Total Requisition</span>
+                    <strong id="fin-live-total-val" class="fin-live-total-val">৳ 0</strong>
+                  </div>
+
+                  <div class="cc-actions-bar">
+                    <button type="button" id="fin-pdf-btn" class="btn btn-primary btn-compact cc-action-btn">
+                      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                      <span data-i18n="cc.pdfBtn">Download A4 PDF</span>
+                    </button>
+                    <button type="button" id="fin-print-btn" class="btn btn-mint-outline btn-compact cc-action-btn">
+                      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+                      <span data-i18n="cc.printBtn">Print A4</span>
+                    </button>
+                  </div>
+                </section>
+
+                <!-- Live A4 Corporate Finance Sheet -->
+                <section class="cc-preview-panel" aria-label="Finance Document A4 Preview">
+                  <div class="cc-preview-head cc-nonprint">
+                    <span class="cc-preview-label" data-i18n="cc.previewLabel">Live A4 Paper Preview</span>
+                    <span class="cc-preview-hint" data-i18n="cc.previewHint">Swipe horizontally on small screens</span>
+                  </div>
+                  <div class="cc-a4-scroll">
+                    <div id="fin-a4-sheet" class="fin-a4-sheet">
+                      <div class="fin-sheet-header">
+                        <div class="fin-sheet-brand">
+                          <img src="./assets/aistudio/images__1__44af763e.png" alt="G4S Logo" class="fin-sheet-logo" referrerpolicy="no-referrer" />
+                          <div>
+                            <h3 class="fin-sheet-company">G4S Secure Solutions Bangladesh (Pvt.) Ltd.</h3>
+                            <p class="fin-sheet-branch">Cumilla Branch · 44/A, Judge Court Road, Cumilla - 3500</p>
+                          </div>
+                        </div>
+                        <div id="fin-p-title" class="fin-sheet-doc-badge">IMPREST REQUISITION</div>
+                      </div>
+
+                      <div class="fin-sheet-meta-grid">
+                        <div class="fin-meta-line"><span id="fin-p-ref-lbl" class="fin-meta-k">Req. No:</span><span id="fin-p-ref-no" class="fin-meta-v">—</span></div>
+                        <div class="fin-meta-line"><span class="fin-meta-k">Date:</span><span id="fin-p-date" class="fin-meta-v">—</span></div>
+                        <div id="fin-p-period-row" class="fin-meta-line hidden"><span class="fin-meta-k">Claim Month:</span><span id="fin-p-period" class="fin-meta-v">—</span></div>
+                        <div class="fin-meta-line"><span id="fin-p-name-lbl" class="fin-meta-k">Applicant Name:</span><span id="fin-p-name" class="fin-meta-v">—</span></div>
+                        <div class="fin-meta-line"><span class="fin-meta-k">Clock / ID No:</span><span id="fin-p-clock" class="fin-meta-v">—</span></div>
+                        <div class="fin-meta-line"><span class="fin-meta-k">Designation:</span><span id="fin-p-desig" class="fin-meta-v">—</span></div>
+                        <div class="fin-meta-line"><span class="fin-meta-k">Mobile:</span><span id="fin-p-mobile" class="fin-meta-v">—</span></div>
+                        <div class="fin-meta-line"><span class="fin-meta-k">Dept / Zone:</span><span id="fin-p-dept" class="fin-meta-v">Cumilla Branch</span></div>
+                        <div class="fin-meta-line"><span class="fin-meta-k">Payment Mode:</span><span id="fin-p-pay-mode" class="fin-meta-v">Cash</span></div>
+                      </div>
+
+                      <div class="fin-purpose-box">
+                        <span id="fin-p-purpose-lbl" class="fin-purpose-k">Purpose of Imprest:</span>
+                        <span id="fin-p-purpose" class="fin-purpose-v">—</span>
+                      </div>
+
+                      <table class="fin-table">
+                        <thead>
+                          <tr>
+                            <th class="fin-col-sl">Sl</th>
+                            <th id="fin-p-th-date" class="fin-col-date hidden">Date</th>
+                            <th class="fin-col-desc">Particulars / Description</th>
+                            <th id="fin-p-th-ref" class="fin-col-ref">Qty / Note</th>
+                            <th class="fin-col-amt">Amount (BDT)</th>
+                          </tr>
+                        </thead>
+                        <tbody id="fin-p-tbody"></tbody>
+                        <tfoot>
+                          <tr>
+                            <td id="fin-p-total-lbl-td" colspan="3" class="fin-tfoot-lbl">Total Amount</td>
+                            <td id="fin-p-total-amt" class="fin-tfoot-val">৳ 0</td>
+                          </tr>
+                          <tr id="fin-p-adv-row" class="hidden">
+                            <td id="fin-p-adv-lbl-td" colspan="4" class="fin-tfoot-lbl">Less: Advance / Imprest Taken</td>
+                            <td id="fin-p-adv-amt" class="fin-tfoot-val">৳ 0</td>
+                          </tr>
+                          <tr id="fin-p-net-row" class="fin-net-row hidden">
+                            <td id="fin-p-net-lbl-td" colspan="4" class="fin-tfoot-lbl"><span id="fin-p-net-lbl">Net Payable Amount</span></td>
+                            <td id="fin-p-net-amt" class="fin-tfoot-val">৳ 0</td>
+                          </tr>
+                        </tfoot>
+                      </table>
+
+                      <div class="fin-words-box">
+                        <strong>In Words:</strong> <span id="fin-p-words">Taka Zero Only</span>
+                      </div>
+
+                      <div class="fin-sig-grid">
+                        <div class="fin-sig-col">
+                          <span id="fin-p-sig1-name" class="fin-sig-name"></span>
+                          <div class="fin-sig-line"></div>
+                          <span id="fin-p-sig1-role" class="fin-sig-role">Requested By</span>
+                          <span class="fin-sig-sub">Applicant</span>
+                        </div>
+                        <div class="fin-sig-col">
+                          <span class="fin-sig-name"></span>
+                          <div class="fin-sig-line"></div>
+                          <span id="fin-p-sig2-role" class="fin-sig-role">Checked By</span>
+                          <span id="fin-p-sig2-sub" class="fin-sig-sub">Branch In-Charge</span>
+                        </div>
+                        <div class="fin-sig-col">
+                          <span class="fin-sig-name"></span>
+                          <div class="fin-sig-line"></div>
+                          <span id="fin-p-sig3-role" class="fin-sig-role">Recommended By</span>
+                          <span id="fin-p-sig3-sub" class="fin-sig-sub">Regional Manager</span>
+                        </div>
+                        <div class="fin-sig-col">
+                          <span class="fin-sig-name"></span>
+                          <div class="fin-sig-line"></div>
+                          <span id="fin-p-sig4-role" class="fin-sig-role">Approved By</span>
+                          <span id="fin-p-sig4-sub" class="fin-sig-sub">Finance Dept.</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </section>
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -8690,6 +9003,7 @@ Best regards,</textarea>
               <span class="nr-field-lbl" data-i18n="nr.thName">Name</span>
               <input type="text" id="nr-row-edit-name" class="nr-input" />
             </label>
+            <div id="nr-row-extra-fields" class="nr-row-extra-fields"></div>
             <div class="nr-row-edit-btns">
               <button type="button" id="nr-row-up-btn" class="btn btn-secondary btn-compact ata-touch-btn" data-i18n="nr.moveUp">Move up</button>
               <button type="button" id="nr-row-down-btn" class="btn btn-secondary btn-compact ata-touch-btn" data-i18n="nr.moveDown">Move down</button>

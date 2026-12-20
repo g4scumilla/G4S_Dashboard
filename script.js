@@ -71,6 +71,10 @@ import {
   refreshApplicationsLanguage
 } from './applications.js';
 import {
+  initFinanceModule,
+  refreshFinanceLanguage
+} from './finance.js';
+import {
   initTrainingModule,
   refreshTrainingLanguage
 } from './training.js';
@@ -174,6 +178,10 @@ const els = {
   toolsApplicationsLink: document.getElementById('tools-applications-link'),
   toolsApplicationsView: document.getElementById('tools-applications-view'),
   toolsApplicationsBackBtn: document.getElementById('apps-back-btn'),
+  toolsFinanceLink: document.getElementById('tools-finance-link'),
+  toolsFinanceView: document.getElementById('tools-finance-view'),
+  toolsFinanceBackBtn: document.getElementById('fin-back-btn'),
+  toolsFinanceRecruitmentLink: document.getElementById('tools-finance-recruitment-link'),
   toolsFaqLink: document.getElementById('tools-faq-link'),
   toolsFaqView: document.getElementById('tools-faq-view'),
   toolsFaqBackBtn: document.getElementById('tools-faq-back-btn'),
@@ -525,6 +533,34 @@ function init() {
     appState: state,
     getApiUrl: getConfiguredUrl,
     loadDirectory: loadSheetReferenceData,
+    t,
+    getLang: getCurrentLang,
+    recordMasterlog
+  });
+  initFinanceModule({
+    getCurrentProfile: () => {
+      const officer = isOfficerLoggedIn() ? getActiveOfficerUser() : null;
+      if (officer) {
+        return {
+          name: String(officer.fullName || '').trim(),
+          clock: String(officer.personnelCode || '').trim(),
+          designation: String(officer.rank || officer.designation || '').trim(),
+          mobile: String(officer.phone || officer.mobile || '').trim(),
+          department: String(officer.zone || officer.post || 'Cumilla Branch').trim()
+        };
+      }
+      const admin = isAttendanceAdminLoggedIn() ? getActiveAdminUser() : null;
+      if (admin) {
+        return {
+          name: String(admin.displayName || admin.username || '').trim(),
+          clock: String(admin.personnelCode || admin.username || '').trim(),
+          designation: String(admin.rank || 'Branch Admin').trim(),
+          mobile: String(admin.phone || '').trim(),
+          department: String(admin.unit || 'Cumilla Branch').trim()
+        };
+      }
+      return null;
+    },
     t,
     getLang: getCurrentLang,
     recordMasterlog
@@ -1402,6 +1438,40 @@ function initToolsMenu() {
     });
   }
 
+  if (els.toolsFinanceLink) {
+    els.toolsFinanceLink.addEventListener('click', (event) => {
+      event.preventDefault();
+      navigateToHash('#tools-finance');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  if (els.toolsFinanceBackBtn) {
+    els.toolsFinanceBackBtn.addEventListener('click', (event) => {
+      event.preventDefault();
+      const curHash = String(window.location.hash || '').toLowerCase();
+      navigateToHash(curHash.startsWith('#tools-finance-') ? '#tools-finance' : '#tools');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  document.querySelectorAll('[data-fin-open]').forEach((card) => {
+    card.addEventListener('click', (event) => {
+      event.preventDefault();
+      const slug = card.getAttribute('data-fin-open') || '';
+      navigateToHash(slug ? `#tools-finance-${slug}` : '#tools-finance');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  });
+
+  if (els.toolsFinanceRecruitmentLink) {
+    els.toolsFinanceRecruitmentLink.addEventListener('click', (event) => {
+      event.preventDefault();
+      navigateToHash('#tools-recruitment-bill');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
   const appsShortcutClearance = document.getElementById('apps-shortcut-clearance');
   if (appsShortcutClearance) {
     appsShortcutClearance.addEventListener('click', (event) => {
@@ -1577,7 +1647,7 @@ function initToolsMenu() {
   if (els.toolsRecruitmentBillBackBtn) {
     els.toolsRecruitmentBillBackBtn.addEventListener('click', (event) => {
       event.preventDefault();
-      navigateToHash('#tools');
+      navigateToHash('#tools-finance');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     });
   }
@@ -4270,8 +4340,12 @@ function applyLanguage(lang) {
   refreshGuardInfoLanguage();
   refreshClearanceCertLanguage();
   refreshApplicationsLanguage();
+  refreshFinanceLanguage();
   if (isApplicationsRouteHash(window.location.hash)) {
     syncApplicationsView(window.location.hash);
+  }
+  if (isFinanceRouteHash(window.location.hash)) {
+    syncFinanceView(window.location.hash);
   }
 
   if (state.portalStage === 'preview' && state.currentRecord) {
@@ -4380,6 +4454,7 @@ function canGoBackInPortal() {
     hash === '#tools-nominal-roll' ||
     hash === '#tools-clearance-cert' ||
     isApplicationsRouteHash(hash) ||
+    isFinanceRouteHash(hash) ||
     hash === '#tools-script-runner' ||
     hash === '#tools-guard-info' ||
     isBackupRouteHash(hash) ||
@@ -4474,6 +4549,60 @@ function isApplicationsRouteHash(hash) {
   return getApplicationSlugFromHash(hash) !== null;
 }
 
+const FINANCE_TYPES = {
+  imprest: {
+    titleKey: 'fin.imprest.title',
+    subKey: 'fin.imprest.sub',
+    fallbackTitle: 'Imprest Requisition',
+    fallbackSub: 'Request branch imprest cash with itemized A4 sheet & PDF.'
+  },
+  'expense-claim': {
+    titleKey: 'fin.expense.title',
+    subKey: 'fin.expense.sub',
+    fallbackTitle: 'Expense Claim',
+    fallbackSub: 'Submit itemized expenses, adjust advance & export A4 PDF.'
+  }
+};
+
+function getFinanceSlugFromHash(hash) {
+  const normalized = String(hash || '').toLowerCase();
+  if (normalized === '#tools-finance') return '';
+  if (normalized.startsWith('#tools-finance-')) {
+    const slug = normalized.slice('#tools-finance-'.length);
+    return FINANCE_TYPES[slug] ? slug : '';
+  }
+  return null;
+}
+
+function isFinanceRouteHash(hash) {
+  return getFinanceSlugFromHash(hash) !== null;
+}
+
+function syncFinanceView(hash) {
+  const slug = getFinanceSlugFromHash(hash) || '';
+  const grid = document.getElementById('fin-menu-grid');
+  const docPanel = document.getElementById('fin-doc-panel');
+  const headTitle = document.getElementById('fin-header-title');
+  const headSub = document.getElementById('fin-header-sub');
+  const cfg = slug ? FINANCE_TYPES[slug] : null;
+
+  if (!cfg) {
+    if (grid) grid.classList.remove('hidden');
+    if (docPanel) docPanel.classList.add('hidden');
+    if (headTitle) headTitle.textContent = t('tools.finance.title') || 'Finance';
+    if (headSub) headSub.textContent = t('tools.finance.viewSub') || 'Requisitions, expense claims & branch billing tools.';
+    return;
+  }
+
+  if (grid) grid.classList.add('hidden');
+  if (docPanel) docPanel.classList.remove('hidden');
+  if (headTitle) headTitle.textContent = t(cfg.titleKey) || cfg.fallbackTitle;
+  if (headSub) headSub.textContent = t(cfg.subKey) || cfg.fallbackSub;
+
+  const mode = slug === 'expense-claim' ? 'expense' : 'imprest';
+  window.dispatchEvent(new CustomEvent('g4s:open-finance-doc', { detail: { mode } }));
+}
+
 function syncApplicationsView(hash) {
   const slug = getApplicationSlugFromHash(hash) || '';
   const grid = document.getElementById('apps-menu-grid');
@@ -4498,7 +4627,13 @@ function syncApplicationsView(hash) {
   if (headTitle) headTitle.textContent = title;
   if (headSub) headSub.textContent = sub;
 
-  if (slug === 'regular-resign' || slug === 'advance-resign' || slug === 'missing-guard-resign' || slug === 'rankdown') {
+  if (
+    slug === 'regular-resign' ||
+    slug === 'advance-resign' ||
+    slug === 'missing-guard-resign' ||
+    slug === 'rankdown' ||
+    slug === 'rejoin-missing-guard'
+  ) {
     if (regPanel) regPanel.classList.remove('hidden');
     if (detail) detail.classList.add('hidden');
     const mode =
@@ -4508,7 +4643,9 @@ function syncApplicationsView(hash) {
           ? 'missing'
           : slug === 'rankdown'
             ? 'rankdown'
-            : 'regular';
+            : slug === 'rejoin-missing-guard'
+              ? 'rejoin'
+              : 'regular';
     window.dispatchEvent(
       new CustomEvent('g4s:open-resign-app', {
         detail: { mode }
@@ -4586,10 +4723,10 @@ function handleNavBack() {
     hash === '#tools-masterlogs' ||
     hash === '#tools-limitations' ||
     hash === '#tools-pf-export' ||
-    hash === '#tools-recruitment-bill' ||
     hash === '#tools-nominal-roll' ||
     hash === '#tools-clearance-cert' ||
     hash === '#tools-applications' ||
+    hash === '#tools-finance' ||
     hash === '#tools-script-runner' ||
     hash === '#tools-guard-info' ||
     hash === '#tools-backup' ||
@@ -4600,6 +4737,16 @@ function handleNavBack() {
     hash === '#tools-contact'
   ) {
     navigateToHash('#tools');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    return;
+  }
+  if (hash === '#tools-recruitment-bill') {
+    navigateToHash('#tools-finance');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    return;
+  }
+  if (isFinanceRouteHash(hash)) {
+    navigateToHash('#tools-finance');
     window.scrollTo({ top: 0, behavior: 'smooth' });
     return;
   }
@@ -4672,6 +4819,7 @@ function syncMobileBottomNav(hash) {
     normalized === '#tools-nominal-roll' ||
     normalized === '#tools-clearance-cert' ||
     isApplicationsRouteHash(normalized) ||
+    isFinanceRouteHash(normalized) ||
     normalized === '#tools-script-runner' ||
     normalized === '#tools-guard-info' ||
     isBackupRouteHash(normalized) ||
@@ -4851,6 +4999,9 @@ function syncAppAuthChrome(anyLoggedIn) {
   }
   if (els.toolsGuardInfoLink) {
     els.toolsGuardInfoLink.classList.toggle('hidden', officerOnly);
+  }
+  if (els.toolsFinanceRecruitmentLink) {
+    els.toolsFinanceRecruitmentLink.classList.toggle('hidden', officerOnly);
   }
   const toolsFilterAdminTab = document.getElementById('tools-filter-admin-tab');
   if (toolsFilterAdminTab) {
@@ -5216,6 +5367,7 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
     hash === '#tools-nominal-roll' ||
     hash === '#tools-clearance-cert' ||
     isApplicationsRouteHash(hash) ||
+    isFinanceRouteHash(hash) ||
     hash === '#tools-script-runner' ||
     hash === '#tools-guard-info' ||
     isBackupRouteHash(hash) ||
@@ -5261,6 +5413,7 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
       hash === '#tools-nominal-roll' ||
       hash === '#tools-clearance-cert' ||
       isApplicationsRouteHash(hash) ||
+      isFinanceRouteHash(hash) ||
       hash === '#tools-script-runner' ||
       hash === '#tools-guard-info' ||
       isBackupRouteHash(hash) ||
@@ -5289,6 +5442,7 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
   hideElement(els.toolsNominalRollView);
   hideElement(els.toolsClearanceCertView);
   hideElement(els.toolsApplicationsView);
+  hideElement(els.toolsFinanceView);
   hideElement(els.toolsScriptRunnerView);
   hideElement(els.toolsGuardInfoView);
   hideElement(els.toolsIdCardView);
@@ -5398,6 +5552,12 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
     syncApplicationsView(hash);
     activeViewEl = els.toolsApplicationsView;
     activeRouteKey = `applications:${appSlug}:${anyLoggedIn ? 'in' : 'guest'}`;
+  } else if (isFinanceRouteHash(hash)) {
+    const finSlug = getFinanceSlugFromHash(hash) || 'menu';
+    showElement(els.toolsFinanceView);
+    syncFinanceView(hash);
+    activeViewEl = els.toolsFinanceView;
+    activeRouteKey = `finance:${finSlug}:${anyLoggedIn ? 'in' : 'guest'}`;
   } else if (hash === '#tools-script-runner') {
     showElement(els.toolsScriptRunnerView);
     window.dispatchEvent(new CustomEvent('g4s:open-script-runner'));

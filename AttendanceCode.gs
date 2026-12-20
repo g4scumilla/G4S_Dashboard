@@ -106,6 +106,10 @@ function doGet(e) {
     if (action === 'nruserguardslist') {
       return attJsonResponse_(handleNrUserGuardsList_());
     }
+    if (action === 'nrguardfields') {
+      const clocksParam = String(params.clocks || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+      return attJsonResponse_(handleNrGuardFields_({ clocks: clocksParam }));
+    }
     if (action === 'recruitmentguardslist') {
       return attJsonResponse_(handleRecruitmentGuardsList_());
     }
@@ -210,6 +214,9 @@ function doPost(e) {
     }
     if (action === 'nruserguardssave') {
       return attJsonResponse_(handleNrUserGuardsSave_(payload));
+    }
+    if (action === 'nrguardfields') {
+      return attJsonResponse_(handleNrGuardFields_(payload));
     }
     if (action === 'recruitmentguardslist') {
       return attJsonResponse_(handleRecruitmentGuardsList_());
@@ -8069,6 +8076,138 @@ function handleNominalRollList_() {
   return { ok: true, clients: clients };
 }
 
+function nrIsTextColumn_(label, key) {
+  const s = String(label || '') + ' ' + String(key || '');
+  return /clock|mobile|phone|contact|nid|bc |bcnumber|account|a\/c|code|id/i.test(s);
+}
+
+function nrDefaultWidthForColumn_(label, key) {
+  const k = String(key || '').toLowerCase();
+  if (k === 'sl') return 48;
+  if (k === 'clock') return 110;
+  if (k === 'name') return 240;
+  if (k === 'rank') return 165;
+  if (k === 'remarks') return 190;
+  if (k === 'mobile') return 128;
+  if (k === 'dob') return 112;
+  if (/address/i.test(label)) return 230;
+  if (/name|email/i.test(label)) return 175;
+  if (/nid|bc |account/i.test(label)) return 145;
+  return Math.min(200, Math.max(105, String(label || '').length * 9 + 28));
+}
+
+function nrMapHeaderToKey_(rawHeader) {
+  const h = String(rawHeader || '').trim().toLowerCase().replace(/[\u2018\u2019'`]/g, '').replace(/\s+/g, ' ');
+  if (h === 'sl' || h === 'sl.' || h === 'serial') return 'sl';
+  if (h === 'clock' || h === 'clock no' || h === 'clock number') return 'clock';
+  if (h === 'name' || h === 'employee name') return 'name';
+  if (h === 'rank' || h === 'designation' || h === 'designation / rank') return 'rank';
+  if (h === 'remarks' || h === 'remark' || h === 'note' || h === 'notes') return 'remarks';
+  if (h === 'mobile#' || h === 'mobile no' || h === 'mobile number' || h === 'mobile' || h === 'phone') return 'mobile';
+  if (h === 'dob' || h === 'date of birth' || h === 'birth date') return 'dob';
+  if (h === 'joining date' || h === 'id card joining date') return 'joiningDate';
+  if (h === 'blood group' || h === 'blood' || h === 'id card blood group') return 'bloodGroup';
+  if (h === 'nid number' || h === 'nid' || h === 'id card nid') return 'nidNumber';
+  if (h === 'home address' || h === 'address' || h === 'id card address') return 'homeAddress';
+  return String(rawHeader || '').trim();
+}
+
+function handleNrGuardFields_(payload) {
+  const rawClocks = Array.isArray(payload && payload.clocks) ? payload.clocks : [];
+  const wantedExact = {};
+  const wantedStripped = {};
+  const hasFilter = rawClocks.length > 0;
+  for (let i = 0; i < rawClocks.length; i++) {
+    const v = nrClockVariants_(rawClocks[i]);
+    if (!v.exact) continue;
+    wantedExact[v.exact] = true;
+    wantedStripped[v.stripped] = true;
+  }
+
+  const ss = getPfSpreadsheet_();
+  const gmSheet = getGuardsMasterSheet_(ss);
+  const guards = {};
+  const colSet = {};
+  const availableColumns = [];
+  const skipNorms = {
+    'sl': true, 'sl.': true, 'clock number': true, 'clock no': true, 'clock': true,
+    'employee name': true, 'name': true, 'designation / rank': true, 'designation': true, 'rank': true,
+    'passing out date': true, 'submission id': true, 'submitted at': true,
+    'id card name': true, 'id card rank': true, 'id card updated at': true
+  };
+
+  function registerAvailable_(key, label) {
+    const cleanLbl = String(label || key || '').replace(/^\[User Input\]\s*/i, '').trim();
+    const norm = normalizeHeaderKey_(cleanLbl);
+    if (!cleanLbl || skipNorms[norm] || colSet[norm] || /^column\s*\d+$/i.test(cleanLbl)) return;
+    colSet[norm] = true;
+    availableColumns.push({ key: key || cleanLbl, label: cleanLbl });
+  }
+
+  const tabUserMap = readIdUserDataByClock_(ss);
+
+  if (gmSheet && gmSheet.getLastRow() >= 3) {
+    const hdr = getGuardsMasterHeaderIndexMap_(gmSheet);
+    const headerDisp = gmSheet.getRange(2, 1, 1, hdr.lastCol).getDisplayValues()[0];
+    const clockCol = hdr.map['clock number'] || 2;
+    const rowCount = gmSheet.getLastRow() - 2;
+    const allDisp = gmSheet.getRange(3, 1, rowCount, hdr.lastCol).getDisplayValues();
+    const allRaw = gmSheet.getRange(3, 1, rowCount, hdr.lastCol).getValues();
+    const dateKeys = { 'joining date': true, 'date of birth': true };
+
+    const activeMeta = [];
+    for (let c = 0; c < hdr.lastCol; c++) {
+      const label = cleanFieldValue_(headerDisp[c]);
+      if (!label || /^column\s*\d+$/i.test(label)) continue;
+      const norm = normalizeHeaderKey_(label);
+      if (skipNorms[norm]) continue;
+      const cleanLbl = label.replace(/^\[User Input\]\s*/i, '').trim();
+      registerAvailable_(norm, cleanLbl);
+      activeMeta.push({ colIdx: c, norm: norm, label: cleanLbl });
+    }
+
+    for (let r = 0; r < rowCount; r++) {
+      const v = nrClockVariants_(allDisp[r][clockCol - 1]);
+      if (!v.exact) continue;
+      if (hasFilter && !wantedExact[v.exact] && !wantedStripped[v.stripped]) continue;
+
+      const fields = [];
+      for (let m = 0; m < activeMeta.length; m++) {
+        const meta = activeMeta[m];
+        let val = cleanFieldValue_(allDisp[r][meta.colIdx]);
+        if (dateKeys[meta.norm] && allRaw[r][meta.colIdx] instanceof Date && !isNaN(allRaw[r][meta.colIdx].getTime())) {
+          val = formatDisplayDate_(allRaw[r][meta.colIdx]);
+        }
+        if (val) {
+          fields.push({ key: meta.norm, label: meta.label, value: val });
+        }
+      }
+
+      const tabRec = lookupIdUserDataInMap_(tabUserMap, v.clock);
+      if (tabRec && tabRec.userInput) {
+        for (let u = 0; u < USER_INPUT_IDCARD_FIELDS_.length; u++) {
+          const uf = USER_INPUT_IDCARD_FIELDS_[u];
+          const normU = normalizeHeaderKey_(uf.tabHeader);
+          if (skipNorms[normU]) continue;
+          const valU = cleanFieldValue_(tabRec.userInput[uf.key]);
+          if (valU) {
+            registerAvailable_(normU, uf.tabHeader);
+            fields.push({ key: normU, label: uf.tabHeader, value: valU });
+          }
+        }
+      }
+
+      guards[v.clock] = { fields: fields };
+    }
+  }
+
+  return {
+    ok: true,
+    availableColumns: availableColumns,
+    guards: guards
+  };
+}
+
 function handleNominalRollGet_(payload) {
   const rawSheet = String((payload && payload.sheetName) || '').trim();
   const rawClient = nrSanitizeClientName_((payload && payload.clientName) || '');
@@ -8091,6 +8230,7 @@ function handleNominalRollGet_(payload) {
   const rows = [];
 
   const lastRow = sh.getLastRow();
+  const lastCol = Math.max(NR_DATA_COLS_, sh.getLastColumn());
   if (lastRow >= 3) {
     const metaVals = sh.getRange(1, 1, 3, 1).getDisplayValues();
     const cName = nrParsePrefixedLine_(metaVals[0][0], 'Client Name:');
@@ -8101,20 +8241,52 @@ function handleNominalRollGet_(payload) {
     if (uDate && uDate !== '—') updateDate = uDate;
   }
 
+  // Dynamically read Row 5 headers (ignore trailing blank columns)
+  const columns = [];
+  if (lastRow >= NR_HEADER_ROWS_) {
+    const hdrVals = sh.getRange(NR_HEADER_ROWS_, 1, 1, lastCol).getDisplayValues()[0];
+    let effectiveCols = 0;
+    for (let c = 0; c < hdrVals.length; c++) {
+      const h = nrStripLeadingQuote_(hdrVals[c]);
+      if (h) effectiveCols = c + 1;
+    }
+    if (effectiveCols < 4) effectiveCols = NR_DATA_COLS_;
+    for (let c = 0; c < effectiveCols; c++) {
+      const lbl = nrStripLeadingQuote_(hdrVals[c]) || (c === 0 ? 'Sl' : c === 1 ? 'Clock' : c === 2 ? 'Name' : c === 3 ? 'Rank' : 'Col ' + (c + 1));
+      columns.push({ key: nrMapHeaderToKey_(lbl), label: lbl });
+    }
+  } else {
+    columns.push(
+      { key: 'sl', label: 'Sl' },
+      { key: 'clock', label: 'Clock' },
+      { key: 'name', label: 'Name' },
+      { key: 'rank', label: 'Rank' },
+      { key: 'remarks', label: 'Remarks' }
+    );
+  }
+
   if (lastRow >= NR_HEADER_ROWS_ + 1) {
-    const dataVals = sh.getRange(NR_HEADER_ROWS_ + 1, 1, lastRow - NR_HEADER_ROWS_, NR_DATA_COLS_).getDisplayValues();
+    const colCount = columns.length;
+    const dataVals = sh.getRange(NR_HEADER_ROWS_ + 1, 1, lastRow - NR_HEADER_ROWS_, colCount).getDisplayValues();
     for (let r = 0; r < dataVals.length; r++) {
-      const clock = nrStripLeadingQuote_(dataVals[r][1]);
-      const name = nrStripLeadingQuote_(dataVals[r][2]);
-      const rank = nrStripLeadingQuote_(dataVals[r][3]);
-      const remarks = nrStripLeadingQuote_(dataVals[r][4]);
-      if (!clock && !name && !rank && !remarks) continue;
-      rows.push({
-        clock: clock,
-        name: name,
-        rank: rank,
-        remarks: remarks
-      });
+      let hasAny = false;
+      const obj = { clock: '', name: '', rank: '', remarks: '', extra: {} };
+      for (let c = 0; c < colCount; c++) {
+        const col = columns[c];
+        const val = nrStripLeadingQuote_(dataVals[r][c]);
+        if (val && col.key !== 'sl') hasAny = true;
+        if (col.key === 'sl') continue;
+        if (col.key === 'clock') obj.clock = val;
+        else if (col.key === 'name') obj.name = val;
+        else if (col.key === 'rank') obj.rank = val;
+        else if (col.key === 'remarks') obj.remarks = val;
+        else if (val) {
+          obj.extra[col.key] = val;
+          obj.extra[col.label] = val;
+        }
+      }
+      if (!hasAny) continue;
+      rows.push(obj);
     }
   }
 
@@ -8125,6 +8297,7 @@ function handleNominalRollGet_(payload) {
       clientName: clientName,
       clientAddress: clientAddress,
       updateDate: updateDate,
+      columns: columns,
       rows: rows
     }
   };
@@ -8140,16 +8313,55 @@ function handleNominalRollSave_(payload) {
   const updateDateRaw = String((payload && payload.updateDate) || '').trim();
   const updateDateDisplay = nrFormatDisplayDate_(updateDateRaw) || Utilities.formatDate(new Date(), CONFIG.TIMEZONE, 'dd-MMM-yyyy');
 
+  // Resolve columns dynamically (default to classic 5-col layout if omitted)
+  const rawCols = Array.isArray(payload && payload.columns) ? payload.columns : [];
+  const activeCols = [];
+  if (rawCols.length >= 4) {
+    for (let c = 0; c < rawCols.length; c++) {
+      const col = rawCols[c] || {};
+      const key = String(col.key || '').trim();
+      const label = nrSafeCellText_(col.label || key);
+      if (!key && !label) continue;
+      activeCols.push({ key: key || nrMapHeaderToKey_(label), label: label || key });
+    }
+  }
+  if (activeCols.length < 4) {
+    activeCols.length = 0;
+    activeCols.push(
+      { key: 'sl', label: 'Sl' },
+      { key: 'clock', label: 'Clock' },
+      { key: 'name', label: 'Name' },
+      { key: 'rank', label: 'Rank' },
+      { key: 'remarks', label: 'Remarks' }
+    );
+  }
+  const dataCols = activeCols.length;
+
   const inputRows = Array.isArray(payload && payload.rows) ? payload.rows : [];
   const cleanRows = [];
   for (let i = 0; i < inputRows.length; i++) {
     const r = inputRows[i] || {};
+    const extraObj = (r.extra && typeof r.extra === 'object') ? r.extra : {};
     const clock = nrStripLeadingQuote_(r.clock).replace(/[\r\n\t]+/g, ' ').trim();
     const name = nrSafeCellText_(r.name);
     const rank = nrSafeCellText_(r.rank);
     const remarks = nrSafeCellText_(r.remarks);
     if (!clock && !name && !rank && !remarks) continue;
-    cleanRows.push([cleanRows.length + 1, clock, name, rank, remarks]);
+
+    const rowArr = [];
+    for (let c = 0; c < dataCols; c++) {
+      const col = activeCols[c];
+      if (col.key === 'sl') rowArr.push(cleanRows.length + 1);
+      else if (col.key === 'clock') rowArr.push(clock);
+      else if (col.key === 'name') rowArr.push(name);
+      else if (col.key === 'rank') rowArr.push(rank);
+      else if (col.key === 'remarks') rowArr.push(remarks);
+      else {
+        const rawVal = r[col.key] !== undefined ? r[col.key] : (extraObj[col.key] !== undefined ? extraObj[col.key] : extraObj[col.label]);
+        rowArr.push(nrSafeCellText_(rawVal));
+      }
+    }
+    cleanRows.push(rowArr);
   }
 
   if (cleanRows.length === 0) {
@@ -8179,38 +8391,36 @@ function handleNominalRollSave_(payload) {
     }
 
     const usedRows = NR_HEADER_ROWS_ + cleanRows.length;
-    const targetRows = usedRows + 1;       // Strictly 1 extra row
-    const targetCols = NR_DATA_COLS_ + 1;  // Strictly 1 extra column (Col F)
+    const targetRows = usedRows + 1;   // Strictly 1 extra row
+    const targetCols = dataCols + 1;   // Strictly 1 extra column
     nrTrimSheetToSize_(sheet, targetRows, targetCols);
 
-    // Ensure top-left formatting cleanly resets grid
     sheet.setFrozenRows(NR_HEADER_ROWS_);
 
-    // Set exact column widths for A:E (+ compact blank extra col F)
-    sheet.setColumnWidth(1, 48);   // Sl
-    sheet.setColumnWidth(2, 110);  // Clock
-    sheet.setColumnWidth(3, 240);  // Name
-    sheet.setColumnWidth(4, 165);  // Rank
-    sheet.setColumnWidth(5, 190);  // Remarks
-    sheet.setColumnWidth(6, 28);   // 1 extra column
+    // Dynamic column widths (+ compact blank extra col)
+    for (let c = 0; c < dataCols; c++) {
+      sheet.setColumnWidth(c + 1, nrDefaultWidthForColumn_(activeCols[c].label, activeCols[c].key));
+    }
+    sheet.setColumnWidth(targetCols, 28);
 
-    // Header block (Rows 1-3): left-aligned client info in A:D, top-right G4S mark in E1:E3
-    sheet.getRange('A1:D1').merge().setValue('Client Name: ' + nrSafeCellText_(clientName));
-    sheet.getRange('A2:D2').merge().setValue('Client Address: ' + (clientAddress || '—'));
-    sheet.getRange('A3:D3').merge().setValue('Update Date: ' + nrSafeCellText_(updateDateDisplay));
-    sheet.getRange('E1:E3').merge().setValue('G4S');
+    // Header block (Rows 1-3): left-aligned client info across A..(last-1), top-right G4S mark in last data col
+    const metaCols = Math.max(1, dataCols - 1);
+    sheet.getRange(1, 1, 1, metaCols).merge().setValue('Client Name: ' + nrSafeCellText_(clientName));
+    sheet.getRange(2, 1, 1, metaCols).merge().setValue('Client Address: ' + (clientAddress || '—'));
+    sheet.getRange(3, 1, 1, metaCols).merge().setValue('Update Date: ' + nrSafeCellText_(updateDateDisplay));
+    sheet.getRange(1, dataCols, 3, 1).merge().setValue('G4S');
 
-    sheet.getRange('A1:D3')
+    sheet.getRange(1, 1, 3, metaCols)
       .setFontFamily('Calibri')
       .setFontColor('#0F172A')
       .setBackground('#FFFFFF')
       .setHorizontalAlignment('left')
       .setVerticalAlignment('middle')
       .setWrap(true);
-    sheet.getRange('A1').setFontSize(12).setFontWeight('bold');
-    sheet.getRange('A2:A3').setFontSize(10.5).setFontWeight('normal');
+    sheet.getRange(1, 1).setFontSize(12).setFontWeight('bold');
+    sheet.getRange(2, 1, 2, 1).setFontSize(10.5).setFontWeight('normal');
 
-    sheet.getRange('E1:E3')
+    sheet.getRange(1, dataCols, 3, 1)
       .setFontFamily('Calibri')
       .setFontSize(16)
       .setFontWeight('bold')
@@ -8224,7 +8434,7 @@ function handleNominalRollSave_(payload) {
     sheet.setRowHeight(3, 24);
 
     // Row 4: Title banner (left-aligned)
-    sheet.getRange('A4:E4').merge().setValue('NOMINAL ROLL')
+    sheet.getRange(4, 1, 1, dataCols).merge().setValue('NOMINAL ROLL')
       .setFontFamily('Calibri')
       .setFontSize(12.5)
       .setFontWeight('bold')
@@ -8236,8 +8446,8 @@ function handleNominalRollSave_(payload) {
     sheet.setRowHeight(4, 26);
 
     // Row 5: Table column headers (ALL left-aligned)
-    const headerRange = sheet.getRange(5, 1, 1, NR_DATA_COLS_);
-    headerRange.setValues([['Sl', 'Clock', 'Name', 'Rank', 'Remarks']])
+    const headerRange = sheet.getRange(5, 1, 1, dataCols);
+    headerRange.setValues([activeCols.map(function (c) { return c.label; })])
       .setFontFamily('Calibri')
       .setFontSize(10.5)
       .setFontWeight('bold')
@@ -8245,12 +8455,18 @@ function handleNominalRollSave_(payload) {
       .setBackground('#0F172A')
       .setHorizontalAlignment('left')
       .setVerticalAlignment('middle')
+      .setWrap(true)
       .setBorder(true, true, true, true, true, false, '#0F172A', SpreadsheetApp.BorderStyle.SOLID);
     sheet.setRowHeight(5, 26);
 
-    // Data rows (ALL left-aligned, Clock forced to literal text '@')
-    const dataRange = sheet.getRange(6, 1, cleanRows.length, NR_DATA_COLS_);
-    sheet.getRange(6, 2, cleanRows.length, 1).setNumberFormat('@');
+    // Force text format '@' on numeric-looking text columns (Clock, Mobile#, NID, BC, Account No, etc.)
+    for (let c = 0; c < dataCols; c++) {
+      if (nrIsTextColumn_(activeCols[c].label, activeCols[c].key)) {
+        sheet.getRange(6, c + 1, cleanRows.length, 1).setNumberFormat('@');
+      }
+    }
+
+    const dataRange = sheet.getRange(6, 1, cleanRows.length, dataCols);
     dataRange.setValues(cleanRows);
     dataRange
       .setFontFamily('Calibri')
@@ -8264,7 +8480,9 @@ function handleNominalRollSave_(payload) {
     const rowBgs = [];
     for (let i = 0; i < cleanRows.length; i++) {
       const bg = i % 2 === 1 ? '#F8FAFC' : '#FFFFFF';
-      rowBgs.push([bg, bg, bg, bg, bg]);
+      const bgRow = [];
+      for (let c = 0; c < dataCols; c++) bgRow.push(bg);
+      rowBgs.push(bgRow);
     }
     dataRange.setBackgrounds(rowBgs);
     sheet.getRange(6, 1, cleanRows.length, 1).setFontWeight('bold');
@@ -8272,7 +8490,7 @@ function handleNominalRollSave_(payload) {
 
     // Cleanly keep the 1 extra row & 1 extra column completely blank and compact
     sheet.setRowHeight(targetRows, 20);
-    sheet.getRange(5, 1, 1, NR_DATA_COLS_).createFilter();
+    sheet.getRange(5, 1, 1, dataCols).createFilter();
 
     return {
       ok: true,
@@ -8280,6 +8498,7 @@ function handleNominalRollSave_(payload) {
       sheetName: sheetName,
       clientName: clientName,
       updateDate: updateDateDisplay,
+      columnCount: dataCols,
       rowCount: cleanRows.length,
       totalRows: targetRows,
       totalCols: targetCols,

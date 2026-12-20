@@ -17,6 +17,232 @@ const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.s
 const PDF_MIME = 'application/pdf';
 const NR_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
+const NR_MANDATORY_KEYS = ['sl', 'clock', 'name', 'rank'];
+const NR_DEFAULT_OPTIONAL_KEYS = ['remarks'];
+
+const NR_MANDATORY_DEFS = [
+  { key: 'sl', label: 'Sl', mandatory: true, pdfWidth: 28, excelWidth: 6, cls: 'nr-col-sl' },
+  { key: 'clock', label: 'Clock', mandatory: true, pdfWidth: 64, excelWidth: 14, isText: true, cls: 'nr-col-clock' },
+  { key: 'name', label: 'Name', mandatory: true, pdfWidth: 142, excelWidth: 28, cls: 'nr-col-name' },
+  { key: 'rank', label: 'Rank', mandatory: true, pdfWidth: 96, excelWidth: 20, cls: 'nr-col-rank' }
+];
+
+const NR_OPTIONAL_CATALOG = [
+  // Primary requested options immediately after mandatory columns
+  {
+    key: 'mobile',
+    label: 'Mobile#',
+    primary: true,
+    aliases: [
+      'mobile#', 'mobile no', 'mobile no.', 'mobile number', 'mobile', 'mobile #',
+      'mob no', 'mob', 'phone no', 'phone number', 'phone', 'contact no',
+      'contact number', 'cell no', 'cell', 'id card mobile', 'personal mobile'
+    ],
+    pdfWidth: 82,
+    excelWidth: 16,
+    isText: true,
+    cls: 'nr-col-mobile'
+  },
+  {
+    key: 'dob',
+    label: 'DOB',
+    primary: true,
+    aliases: ['dob', 'date of birth', 'birth date', 'date of birth (dob)'],
+    pdfWidth: 72,
+    excelWidth: 14,
+    isText: true,
+    cls: 'nr-col-dob'
+  },
+  // All other available fields (Remarks enabled by default for backward compatibility)
+  {
+    key: 'remarks',
+    label: 'Remarks',
+    defaultOn: true,
+    aliases: ['remarks', 'remark', 'note', 'notes'],
+    pdfWidth: 98,
+    excelWidth: 22,
+    cls: 'nr-col-remarks'
+  },
+  {
+    key: 'joiningDate',
+    label: 'Joining Date',
+    aliases: ['joining date', 'join date', 'date of joining', 'id card joining date'],
+    pdfWidth: 76,
+    excelWidth: 15,
+    isText: true
+  },
+  {
+    key: 'bloodGroup',
+    label: 'Blood Group',
+    aliases: ['blood group', 'blood', 'blood gr', 'blood grp', 'blood type', 'id card blood group'],
+    pdfWidth: 56,
+    excelWidth: 12
+  },
+  {
+    key: 'nidNumber',
+    label: 'NID Number',
+    aliases: ['nid number', 'nid', 'nid no', 'national id', 'id card nid'],
+    pdfWidth: 92,
+    excelWidth: 18,
+    isText: true
+  },
+  {
+    key: 'homeAddress',
+    label: 'Home Address',
+    aliases: ['home address', 'address', 'permanent address', 'id card address'],
+    pdfWidth: 132,
+    excelWidth: 28
+  },
+  {
+    key: 'district',
+    label: 'District',
+    aliases: ['district', 'home district'],
+    pdfWidth: 72,
+    excelWidth: 15
+  },
+  {
+    key: 'fathersName',
+    label: "Father's Name",
+    aliases: ["father's name", 'fathers name', 'father name'],
+    pdfWidth: 108,
+    excelWidth: 22
+  },
+  {
+    key: 'mothersName',
+    label: "Mother's Name",
+    aliases: ["mother's name", 'mothers name', 'mother name'],
+    pdfWidth: 108,
+    excelWidth: 22
+  },
+  {
+    key: 'serviceLength',
+    label: 'Service Length',
+    aliases: ['service length'],
+    pdfWidth: 78,
+    excelWidth: 16
+  },
+  {
+    key: 'age',
+    label: 'Age',
+    aliases: ['age'],
+    pdfWidth: 40,
+    excelWidth: 8
+  },
+  {
+    key: 'email',
+    label: 'E-Mail',
+    aliases: ['e-mail', 'email', 'mail'],
+    pdfWidth: 112,
+    excelWidth: 24
+  },
+  {
+    key: 'maritalStatus',
+    label: 'Marital Status',
+    aliases: ['marital status'],
+    pdfWidth: 70,
+    excelWidth: 14
+  },
+  {
+    key: 'education',
+    label: 'Education',
+    aliases: ['education', 'qualification'],
+    pdfWidth: 74,
+    excelWidth: 15
+  },
+  {
+    key: 'heightFeet',
+    label: 'Height (Feet)',
+    aliases: ['height (feet)', 'height feet', 'feet'],
+    pdfWidth: 56,
+    excelWidth: 12
+  },
+  {
+    key: 'heightInch',
+    label: 'Height (Inch)',
+    aliases: ['height (inch)', 'height inch', 'inch'],
+    pdfWidth: 56,
+    excelWidth: 12
+  },
+  {
+    key: 'bcNumber',
+    label: 'BC Number',
+    aliases: ['bc number', 'bc no', 'birth certificate', 'bc'],
+    pdfWidth: 92,
+    excelWidth: 18,
+    isText: true
+  },
+  {
+    key: 'batchNo',
+    label: 'Batch No',
+    aliases: ['batch no', 'batch no.', 'batch number', 'batch', 'trg batch'],
+    pdfWidth: 60,
+    excelWidth: 12,
+    isText: true
+  },
+  {
+    key: 'refereeClock',
+    label: 'Referee Clock',
+    aliases: ['referee clock'],
+    pdfWidth: 68,
+    excelWidth: 14,
+    isText: true
+  },
+  {
+    key: 'refereeName',
+    label: 'Referee Name',
+    aliases: ['referee name'],
+    pdfWidth: 102,
+    excelWidth: 20
+  },
+  {
+    key: 'refereeRank',
+    label: 'Referee Rank',
+    aliases: ['referee rank'],
+    pdfWidth: 78,
+    excelWidth: 16
+  },
+  {
+    key: 'exG4sOldClock',
+    label: 'Ex-G4S / Old Clock',
+    aliases: ['ex-g4s / old clock', 'old clock', 'old clock no', 'ex-g4s clock'],
+    pdfWidth: 74,
+    excelWidth: 15,
+    isText: true
+  },
+  {
+    key: 'bankName',
+    label: 'Bank Name',
+    aliases: ['bank name', 'bank', 'name of bank'],
+    pdfWidth: 108,
+    excelWidth: 22
+  },
+  {
+    key: 'accountNumber',
+    label: 'Account No',
+    aliases: [
+      'bank account number', 'bank account no', 'account number', 'account no',
+      'a/c number', 'a/c no', 'ac number', 'account no', 'dbbl a/c', 'salary a/c'
+    ],
+    pdfWidth: 102,
+    excelWidth: 20,
+    isText: true
+  },
+  {
+    key: 'pfActivated',
+    label: 'PF Status',
+    aliases: ['pf activated', 'pf status'],
+    pdfWidth: 58,
+    excelWidth: 12
+  }
+];
+
+const NR_SKIP_FIELD_NORMS = new Set([
+  'sl', 'sl.', 'serial', 'serial no', 'clock', 'clock no', 'clock number',
+  'name', 'employee name', 'designation', 'rank', 'designation / rank',
+  'passing out date', 'submission id', 'submitted at', 'id card name',
+  'id card rank', 'id card updated at'
+]);
+
 const nrState = {
   step: 'picker', // 'picker' | 'editor'
   exportFormat: 'pdf', // 'pdf' | 'excel' (automatically selected PDF)
@@ -24,6 +250,12 @@ const nrState = {
   clientAddress: '',
   updateDate: '',
   rows: [],
+  selectedOptionalCols: [...NR_DEFAULT_OPTIONAL_KEYS], // Ordered list of active optional column keys
+  dynamicColumns: [], // Extra columns discovered from backend [{ key, label, pdfWidth, excelWidth, isText }]
+  discoveredKeys: new Set(), // Optional keys confirmed present in backend schema/data
+  guardFieldsCache: new Map(), // stripped/exact clock -> { [colKey]: value }
+  fetchingFields: false,
+  nrFieldsUnsupported: false,
   userSavedGuards: [],
   savedClients: [],
   selectedSheetName: '',
@@ -52,6 +284,200 @@ const nrState = {
   },
   els: {}
 };
+
+function normFieldKey(raw) {
+  return String(raw || '')
+    .normalize('NFC')
+    .trim()
+    .toLowerCase()
+    .replace(/[\u2018\u2019'`]/g, '')
+    .replace(/\s+/g, ' ');
+}
+
+function getAllOptionalDefs() {
+  return NR_OPTIONAL_CATALOG.concat(nrState.dynamicColumns || []);
+}
+
+function findOptionalDefByKey(key) {
+  const k = String(key || '').trim();
+  if (!k) return null;
+  return getAllOptionalDefs().find((d) => d.key === k) || null;
+}
+
+function matchColumnDefByHeaderOrKey(rawHeaderOrKey, rawLabel = '') {
+  const k = String(rawHeaderOrKey || '').trim();
+  if (!k && !rawLabel) return null;
+
+  const lowK = normFieldKey(k);
+  const lowLbl = normFieldKey(rawLabel);
+
+  // Check mandatory
+  for (const m of NR_MANDATORY_DEFS) {
+    if (m.key === k || normFieldKey(m.label) === lowK || (lowLbl && normFieldKey(m.label) === lowLbl)) {
+      return m;
+    }
+  }
+  if (lowK === 'clock number' || lowK === 'clock no') return NR_MANDATORY_DEFS[1];
+  if (lowK === 'employee name') return NR_MANDATORY_DEFS[2];
+  if (lowK === 'designation / rank' || lowK === 'designation') return NR_MANDATORY_DEFS[3];
+
+  // Check catalog
+  for (const def of NR_OPTIONAL_CATALOG) {
+    if (def.key === k) return def;
+    if (normFieldKey(def.label) === lowK || (lowLbl && normFieldKey(def.label) === lowLbl)) return def;
+    if (Array.isArray(def.aliases)) {
+      if (def.aliases.includes(lowK) || (lowLbl && def.aliases.includes(lowLbl))) {
+        return def;
+      }
+    }
+  }
+
+  // Check already-added dynamic cols
+  for (const d of nrState.dynamicColumns) {
+    if (d.key === k || normFieldKey(d.label) === lowK || (lowLbl && normFieldKey(d.label) === lowLbl)) {
+      return d;
+    }
+  }
+
+  return null;
+}
+
+function ensureDynamicColumn(rawKey, rawLabel) {
+  const existing = matchColumnDefByHeaderOrKey(rawKey, rawLabel);
+  if (existing) return existing;
+
+  const label = String(rawLabel || rawKey || '').replace(/^\[User Input\]\s*/i, '').trim();
+  const norm = normFieldKey(label);
+  if (!label || NR_SKIP_FIELD_NORMS.has(norm) || /^column\s*\d+$/i.test(label)) return null;
+
+  const safeKey =
+    'dyn_' +
+    (norm
+      .replace(/[^a-z0-9\u0980-\u09ff]+/g, '_')
+      .replace(/^_+|_+$/g, '') || Math.random().toString(36).slice(2, 8));
+
+  const dup = nrState.dynamicColumns.find((d) => d.key === safeKey || normFieldKey(d.label) === norm);
+  if (dup) return dup;
+
+  const def = {
+    key: safeKey,
+    label,
+    dynamic: true,
+    pdfWidth: Math.min(115, Math.max(66, label.length * 6.2)),
+    excelWidth: Math.min(26, Math.max(14, label.length + 4)),
+    isText: /phone|mobile|nid|bc|account|a\/c|clock|code|id/i.test(label),
+    cls: 'nr-col-dynamic'
+  };
+  nrState.dynamicColumns.push(def);
+  return def;
+}
+
+function getActiveColumnDefs() {
+  const cols = [...NR_MANDATORY_DEFS];
+  const seen = new Set(NR_MANDATORY_KEYS);
+  (nrState.selectedOptionalCols || []).forEach((k) => {
+    if (!k || seen.has(k)) return;
+    const def = findOptionalDefByKey(k);
+    if (!def || def.mandatory) return;
+    seen.add(def.key);
+    cols.push(def);
+  });
+  return cols;
+}
+
+function getOrderedOptionalSelection(keysList) {
+  const set = new Set((Array.isArray(keysList) ? keysList : []).filter((k) => k && !NR_MANDATORY_KEYS.includes(k)));
+  const ordered = [];
+  // Keep primary columns (Mobile#, DOB) first, then remaining optional columns, then Remarks last if present
+  getAllOptionalDefs().forEach((def) => {
+    if (def.key === 'remarks') return;
+    if (set.has(def.key)) {
+      ordered.push(def.key);
+      set.delete(def.key);
+    }
+  });
+  if (set.has('remarks')) {
+    ordered.push('remarks');
+    set.delete('remarks');
+  }
+  set.forEach((k) => ordered.push(k));
+  return ordered;
+}
+
+function normalizeRowObject(r) {
+  const extra = {};
+  if (r && r.extra && typeof r.extra === 'object') {
+    Object.keys(r.extra).forEach((k) => {
+      const v = String(r.extra[k] == null ? '' : r.extra[k]).trim();
+      if (v) extra[k] = v;
+    });
+  }
+  // Also absorb any flat optional keys passed directly on row (e.g. from Sheet get)
+  if (r && typeof r === 'object') {
+    Object.keys(r).forEach((k) => {
+      if (k === 'clock' || k === 'name' || k === 'rank' || k === 'remarks' || k === 'extra' || k === 'sl') return;
+      const v = String(r[k] == null ? '' : r[k]).trim();
+      if (v && !extra[k]) extra[k] = v;
+    });
+  }
+  return {
+    clock: String(r?.clock || '').trim(),
+    name: String(r?.name || '').trim(),
+    rank: String(r?.rank || '').trim(),
+    remarks: String(r?.remarks || ''),
+    extra
+  };
+}
+
+function getRowCellValue(row, colKey, rowIndex = 0) {
+  if (!row) return '';
+  if (colKey === 'sl') return String(rowIndex + 1);
+  if (colKey === 'clock') return String(row.clock || '').trim();
+  if (colKey === 'name') return String(row.name || '').trim();
+  if (colKey === 'rank') return String(row.rank || '').trim();
+  if (colKey === 'remarks') return String(row.remarks || '').trim();
+  if (row.extra && row.extra[colKey] != null) return String(row.extra[colKey]).trim();
+  return '';
+}
+
+function setRowCellValue(row, colKey, value) {
+  if (!row) return;
+  const val = String(value == null ? '' : value).trim();
+  if (colKey === 'clock') { row.clock = val; return; }
+  if (colKey === 'name') { row.name = val; return; }
+  if (colKey === 'rank') { row.rank = val; return; }
+  if (colKey === 'remarks') { row.remarks = String(value == null ? '' : value); return; }
+  if (!row.extra || typeof row.extra !== 'object') row.extra = {};
+  if (val) row.extra[colKey] = val;
+  else delete row.extra[colKey];
+}
+
+function buildRowsPayload() {
+  const activeCols = getActiveColumnDefs();
+  return nrState.rows.map((r) => {
+    const out = {
+      clock: String(r.clock || '').trim(),
+      name: String(r.name || '').trim(),
+      rank: String(r.rank || '').trim(),
+      remarks: String(r.remarks || ''),
+      extra: { ...(r.extra || {}) }
+    };
+    activeCols.forEach((col) => {
+      if (col.mandatory || col.key === 'remarks') return;
+      const v = getRowCellValue(r, col.key);
+      out[col.key] = v;
+      if (v) out.extra[col.key] = v;
+    });
+    return out;
+  });
+}
+
+function buildColumnsPayload() {
+  return getActiveColumnDefs().map((c) => ({
+    key: c.key,
+    label: c.label
+  }));
+}
 
 function $(id) {
   return document.getElementById(id);
@@ -132,6 +558,8 @@ function saveDraft() {
         clientName: nrState.clientName,
         clientAddress: nrState.clientAddress,
         updateDate: ensureTodayDate(),
+        selectedOptionalCols: nrState.selectedOptionalCols,
+        dynamicColumns: nrState.dynamicColumns,
         rows: nrState.rows
       })
     );
@@ -202,14 +630,20 @@ function loadDraft() {
     if (parsed && typeof parsed === 'object') {
       nrState.clientName = String(parsed.clientName || '');
       nrState.clientAddress = String(parsed.clientAddress || '');
+      if (Array.isArray(parsed.dynamicColumns)) {
+        nrState.dynamicColumns = [];
+        parsed.dynamicColumns.forEach((d) => {
+          if (d && d.label) ensureDynamicColumn(d.key, d.label);
+        });
+      }
+      if (Array.isArray(parsed.selectedOptionalCols)) {
+        nrState.selectedOptionalCols = getOrderedOptionalSelection(parsed.selectedOptionalCols);
+      } else {
+        nrState.selectedOptionalCols = [...NR_DEFAULT_OPTIONAL_KEYS];
+      }
       ensureTodayDate();
       nrState.rows = Array.isArray(parsed.rows)
-        ? parsed.rows.map((r) => ({
-            clock: String(r?.clock || '').trim(),
-            name: String(r?.name || '').trim(),
-            rank: String(r?.rank || '').trim(),
-            remarks: String(r?.remarks || '')
-          }))
+        ? parsed.rows.map((r) => normalizeRowObject(r))
         : [];
       arrangeNominalRollRows();
     }
@@ -264,8 +698,10 @@ function startNewClient() {
   nrState.clientAddress = '';
   ensureTodayDate();
   nrState.rows = [];
+  nrState.selectedOptionalCols = [...NR_DEFAULT_OPTIONAL_KEYS];
   syncHeaderInputs();
   saveDraft();
+  renderColumnsPicker();
   renderRows();
   renderPreviewHeader();
   showBanner('', '');
@@ -478,20 +914,24 @@ function renderSuggestions(query) {
         showBanner('info', tr('nr.dupWarn', 'Clock {clock} is already in the list.', { clock: clk }));
         return;
       }
-      nrState.rows.push({
+      const newRow = normalizeRowObject({
         clock: clk,
         name: name,
         rank: rank,
-        remarks: ''
+        remarks: '',
+        extra: getSeededExtraFieldsForClock(clk, item)
       });
+      nrState.rows.push(newRow);
       arrangeNominalRollRows();
       if (nrState.els.clockSearch) {
         nrState.els.clockSearch.value = '';
       }
       hideSuggestions();
       saveDraft();
+      renderColumnsPicker();
       renderRows();
       renderPreviewHeader();
+      void ensureRichFieldsLoaded([clk], true);
       const addedLocalMsg = tr('nr.addedGuard', 'Added {clock} — {name}', { clock: clk, name: name || rank || '' });
       showBanner('success', addedLocalMsg);
       queueRealtimeSheetSync(
@@ -634,14 +1074,16 @@ async function handleNewGuardSave() {
       clock: savedGuard.clock,
       name: savedGuard.name,
       rank: savedGuard.rank,
-      remarks: nrState.rows[existingIdx].remarks || ''
+      remarks: nrState.rows[existingIdx].remarks || '',
+      extra: { ...(nrState.rows[existingIdx].extra || {}) }
     };
   } else {
     nrState.rows.push({
       clock: savedGuard.clock,
       name: savedGuard.name,
       rank: savedGuard.rank,
-      remarks: ''
+      remarks: '',
+      extra: {}
     });
   }
 
@@ -721,6 +1163,29 @@ function openRowModal(index) {
   if (nrState.els.rowEditName) nrState.els.rowEditName.value = row.name || '';
   if (nrState.els.rowEditRank) nrState.els.rowEditRank.value = row.rank || '';
   if (nrState.els.rowEditRemarks) nrState.els.rowEditRemarks.value = row.remarks || '';
+
+  // Dynamically render inputs for active optional columns (other than remarks)
+  if (nrState.els.rowExtraFields) {
+    nrState.els.rowExtraFields.innerHTML = '';
+    const extraCols = getActiveColumnDefs().filter((c) => !c.mandatory && c.key !== 'remarks');
+    extraCols.forEach((col) => {
+      const lbl = document.createElement('label');
+      lbl.className = 'nr-field';
+      const span = document.createElement('span');
+      span.className = 'nr-field-lbl';
+      span.textContent = col.label;
+      const inp = document.createElement('input');
+      inp.type = 'text';
+      inp.className = 'nr-input' + (col.isText ? ' mono-input' : '');
+      inp.setAttribute('data-nr-extra-key', col.key);
+      inp.value = getRowCellValue(row, col.key, index);
+      inp.placeholder = col.label;
+      lbl.appendChild(span);
+      lbl.appendChild(inp);
+      nrState.els.rowExtraFields.appendChild(lbl);
+    });
+  }
+
   if (nrState.els.rowUpBtn) nrState.els.rowUpBtn.disabled = index === 0;
   if (nrState.els.rowDownBtn) nrState.els.rowDownBtn.disabled = index >= nrState.rows.length - 1;
   if (nrState.els.rowEditDetails) nrState.els.rowEditDetails.open = false;
@@ -760,14 +1225,24 @@ function handleRowSaveEdit() {
     closeRowModal();
     return;
   }
-  nrState.rows[idx] = {
+  const prev = nrState.rows[idx];
+  const updated = {
     clock: String(nrState.els.rowEditClock ? nrState.els.rowEditClock.value : '').trim(),
     name: String(nrState.els.rowEditName ? nrState.els.rowEditName.value : '').trim(),
     rank: String(nrState.els.rowEditRank ? nrState.els.rowEditRank.value : '').trim(),
-    remarks: String(nrState.els.rowEditRemarks ? nrState.els.rowEditRemarks.value : '')
+    remarks: String(nrState.els.rowEditRemarks ? nrState.els.rowEditRemarks.value : ''),
+    extra: { ...(prev && prev.extra ? prev.extra : {}) }
   };
+  if (nrState.els.rowExtraFields) {
+    nrState.els.rowExtraFields.querySelectorAll('[data-nr-extra-key]').forEach((inp) => {
+      const k = inp.getAttribute('data-nr-extra-key');
+      if (k) setRowCellValue(updated, k, inp.value);
+    });
+  }
+  nrState.rows[idx] = updated;
   arrangeNominalRollRows();
   saveDraft();
+  renderColumnsPicker();
   renderRows();
   closeRowModal();
   showBanner('success', tr('nr.rowUpdatedOk', 'Updated row #{sl}.', { sl: idx + 1 }));
@@ -1132,11 +1607,359 @@ function renderPreviewHeader() {
   renderSavedList();
 }
 
+function getSeededExtraFieldsForClock(rawClock, itemOverride = null) {
+  const p = normalizeClockKeyPair(rawClock);
+  const out = {};
+  const cached = (p.exact && nrState.guardFieldsCache.get(p.exact)) || (p.stripped && nrState.guardFieldsCache.get(p.stripped));
+  if (cached && typeof cached === 'object') {
+    Object.assign(out, cached);
+  }
+
+  let dirItem = itemOverride;
+  if (!dirItem && p.exact) {
+    const appState = nrState.deps.appState;
+    if (appState && appState.directoryByClock instanceof Map) {
+      dirItem = appState.directoryByClock.get(p.exact) || appState.directoryByClock.get(p.stripped) || null;
+    }
+    if (!dirItem) {
+      dirItem = getMasterEntries().find((e) => {
+        const ep = normalizeClockKeyPair(e && e.clock);
+        return ep.exact && (ep.exact === p.exact || ep.stripped === p.stripped);
+      }) || null;
+    }
+  }
+  if (dirItem) {
+    if (dirItem.joiningDate && !out.joiningDate) out.joiningDate = String(dirItem.joiningDate).trim();
+    if (typeof dirItem.pfActivated === 'boolean' && !out.pfActivated) {
+      out.pfActivated = dirItem.pfActivated ? 'Yes' : 'No';
+    }
+    const appState = nrState.deps.appState;
+    if (!out.pfActivated && appState && appState.pfActivatedSet instanceof Set) {
+      if (appState.pfActivatedSet.has(rawClock) || (p.stripped && appState.pfActivatedSet.has(p.stripped))) {
+        out.pfActivated = 'Yes';
+      }
+    }
+  }
+  return out;
+}
+
+function absorbGuardFieldEntries(rawClock, fieldPairs) {
+  const p = normalizeClockKeyPair(rawClock);
+  if (!p.exact || !Array.isArray(fieldPairs)) return;
+  const map = { ...(nrState.guardFieldsCache.get(p.exact) || {}) };
+
+  fieldPairs.forEach((fp) => {
+    if (!fp) return;
+    const val = String(fp.value == null ? '' : fp.value).trim();
+    const def = ensureDynamicColumn(fp.key || fp.label, fp.label || fp.key);
+    if (!def || def.mandatory) return;
+    if (val) {
+      nrState.discoveredKeys.add(def.key);
+      if (!map[def.key] || fp.prefer) {
+        map[def.key] = val;
+      }
+    }
+  });
+
+  nrState.guardFieldsCache.set(p.exact, map);
+  if (p.stripped) nrState.guardFieldsCache.set(p.stripped, map);
+
+  // Apply non-destructively to matching rows
+  nrState.rows.forEach((row) => {
+    const rp = normalizeClockKeyPair(row.clock);
+    if (!rp.exact || (rp.exact !== p.exact && rp.stripped !== p.stripped)) return;
+    if (!row.extra || typeof row.extra !== 'object') row.extra = {};
+    Object.keys(map).forEach((k) => {
+      if (k === 'remarks') {
+        if (!String(row.remarks || '').trim() && map[k]) row.remarks = map[k];
+      } else if (!String(row.extra[k] || '').trim() && map[k]) {
+        row.extra[k] = map[k];
+      }
+    });
+  });
+}
+
+async function fetchJsonGetUrl(apiUrl, params) {
+  const url = new URL(apiUrl);
+  Object.keys(params || {}).forEach((k) => {
+    const v = params[k];
+    if (v !== undefined && v !== null && String(v) !== '') {
+      url.searchParams.set(k, String(v));
+    }
+  });
+  const res = await fetch(url.toString(), { method: 'GET', cache: 'no-store' });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return await res.json();
+}
+
+async function ensureRichFieldsLoaded(targetClocks = null, silent = true) {
+  const backend = getBackendConfig();
+  if (!backend) return;
+
+  const list = Array.isArray(targetClocks)
+    ? targetClocks
+    : nrState.rows.map((r) => String(r.clock || '').trim()).filter(Boolean);
+
+  // Also seed directory fields immediately (joiningDate, pfActivated)
+  nrState.rows.forEach((row) => {
+    const seeded = getSeededExtraFieldsForClock(row.clock);
+    if (!row.extra || typeof row.extra !== 'object') row.extra = {};
+    Object.keys(seeded).forEach((k) => {
+      if (seeded[k]) nrState.discoveredKeys.add(k);
+      if (!row.extra[k] && seeded[k]) row.extra[k] = seeded[k];
+    });
+  });
+
+  const uniqueClocks = [];
+  const seen = new Set();
+  list.forEach((c) => {
+    const p = normalizeClockKeyPair(c);
+    if (!p.exact || seen.has(p.exact) || nrState.guardFieldsCache.has(p.exact)) return;
+    seen.add(p.exact);
+    uniqueClocks.push(c);
+  });
+
+  if (uniqueClocks.length === 0) {
+    renderColumnsPicker();
+    return;
+  }
+
+  nrState.fetchingFields = true;
+  renderColumnsPicker();
+
+  try {
+    let handled = false;
+    if (!nrState.nrFieldsUnsupported) {
+      try {
+        const res = await backend.callApi(backend.url, {
+          action: 'nrguardfields',
+          clocks: uniqueClocks
+        });
+        if (res && res.ok && res.guards && typeof res.guards === 'object') {
+          if (Array.isArray(res.availableColumns)) {
+            res.availableColumns.forEach((col) => {
+              const def = ensureDynamicColumn(col.key || col.label, col.label || col.key);
+              if (def && !def.mandatory) nrState.discoveredKeys.add(def.key);
+            });
+          }
+          Object.keys(res.guards).forEach((clk) => {
+            const gObj = res.guards[clk];
+            if (gObj && Array.isArray(gObj.fields)) {
+              absorbGuardFieldEntries(clk, gObj.fields);
+            } else if (gObj && typeof gObj === 'object') {
+              const pairs = Object.keys(gObj).map((k) => ({ key: k, label: k, value: gObj[k] }));
+              absorbGuardFieldEntries(clk, pairs);
+            }
+          });
+          handled = true;
+        } else if (res && res.code === 'UNKNOWN_ACTION') {
+          nrState.nrFieldsUnsupported = true;
+        }
+      } catch (_) {
+        // Fallback below
+      }
+    }
+
+    // Fallback to already-deployed `guardinfo` endpoint in small concurrent batches
+    if (!handled) {
+      const BATCH_SIZE = 4;
+      for (let i = 0; i < uniqueClocks.length; i += BATCH_SIZE) {
+        const slice = uniqueClocks.slice(i, i + BATCH_SIZE);
+        await Promise.allSettled(
+          slice.map(async (clk) => {
+            try {
+              const info = await fetchJsonGetUrl(backend.url, { action: 'guardinfo', clock: clk });
+              if (info && info.ok && Array.isArray(info.fields)) {
+                absorbGuardFieldEntries(info.clock || clk, info.fields);
+              }
+            } catch (_) {
+              // Mark empty cache so we don't retry endlessly in same session
+              const p = normalizeClockKeyPair(clk);
+              if (p.exact && !nrState.guardFieldsCache.has(p.exact)) {
+                nrState.guardFieldsCache.set(p.exact, {});
+              }
+            }
+          })
+        );
+      }
+    }
+
+    saveDraft();
+    renderRows();
+    if (!silent) {
+      showBanner('success', tr('nr.colsReady', '{count} optional fields available', { count: getColumnAvailabilityCount() }));
+    }
+  } finally {
+    nrState.fetchingFields = false;
+    renderColumnsPicker();
+  }
+}
+
+function getColumnDataCount(colKey) {
+  let count = 0;
+  nrState.rows.forEach((row, idx) => {
+    const val = getRowCellValue(row, colKey, idx);
+    if (val) count++;
+  });
+  return count;
+}
+
+function getColumnAvailabilityCount() {
+  const allDefs = getAllOptionalDefs();
+  let count = 0;
+  allDefs.forEach((d) => {
+    if (d.primary || d.defaultOn || nrState.discoveredKeys.has(d.key) || getColumnDataCount(d.key) > 0) {
+      count++;
+    }
+  });
+  return count;
+}
+
+function toggleOptionalColumn(colKey) {
+  const def = findOptionalDefByKey(colKey);
+  if (!def || def.mandatory) return;
+  const active = new Set(nrState.selectedOptionalCols || []);
+  const turningOn = !active.has(def.key);
+  if (turningOn) active.add(def.key);
+  else active.delete(def.key);
+
+  nrState.selectedOptionalCols = getOrderedOptionalSelection(Array.from(active));
+  saveDraft();
+  renderColumnsPicker();
+  renderRows();
+  if (turningOn) {
+    void ensureRichFieldsLoaded(null, true);
+  }
+  showBanner('success', tr('nr.colsUpdatedOk', 'Column updated: {label}', { label: def.label }));
+  if (nrState.rows.length > 0 && nrState.clientName.trim()) {
+    queueRealtimeSheetSync(tr('nr.colsSyncedOk', 'Updated columns & saved to Google Sheet.'), false);
+  }
+}
+
+function resetColumnsToDefault() {
+  nrState.selectedOptionalCols = [...NR_DEFAULT_OPTIONAL_KEYS];
+  saveDraft();
+  renderColumnsPicker();
+  renderRows();
+  showBanner('info', tr('nr.colsResetOk', 'Reset columns to default (Sl, Clock, Name, Rank, Remarks).'));
+  if (nrState.rows.length > 0 && nrState.clientName.trim()) {
+    queueRealtimeSheetSync(tr('nr.colsSyncedOk', 'Updated columns & saved to Google Sheet.'), false);
+  }
+}
+
+function renderColumnsPicker() {
+  const mandBox = nrState.els.colsMandatory;
+  const optBox = nrState.els.colsOptional;
+  const statusEl = nrState.els.colsStatus;
+  if (!mandBox || !optBox) return;
+
+  mandBox.innerHTML = '';
+  NR_MANDATORY_DEFS.forEach((def) => {
+    const chip = document.createElement('span');
+    chip.className = 'nr-col-chip is-mandatory';
+    chip.innerHTML =
+      '<span class="nr-col-chip-icon" aria-hidden="true">' +
+      '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>' +
+      '</span>';
+    const txt = document.createElement('span');
+    txt.textContent = def.label;
+    chip.appendChild(txt);
+    mandBox.appendChild(chip);
+  });
+
+  const activeSet = new Set(nrState.selectedOptionalCols || []);
+  const totalRows = nrState.rows.length;
+
+  // Order: Primary (Mobile#, DOB) first, then fields with data / active / defaultOn, then remaining discovered/catalog fields
+  const allDefs = getAllOptionalDefs();
+  const primaryDefs = allDefs.filter((d) => d.primary);
+  const restDefs = allDefs.filter((d) => !d.primary);
+
+  const restSorted = restDefs
+    .map((def, idx) => {
+      const dataCount = totalRows > 0 ? getColumnDataCount(def.key) : 0;
+      const isSelected = activeSet.has(def.key);
+      const isDiscovered = nrState.discoveredKeys.has(def.key);
+      const tier = isSelected ? 0 : dataCount > 0 ? 1 : isDiscovered ? 2 : def.defaultOn ? 2 : 3;
+      return { def, idx, dataCount, isSelected, isDiscovered, tier };
+    })
+    .sort((a, b) => {
+      if (a.tier !== b.tier) return a.tier - b.tier;
+      if (a.dataCount !== b.dataCount) return b.dataCount - a.dataCount;
+      return a.idx - b.idx;
+    });
+
+  optBox.innerHTML = '';
+  const appendOptChip = (def, dataCount, isSelected, isDiscovered) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className =
+      'nr-col-chip' +
+      (def.primary ? ' is-primary' : '') +
+      (isSelected ? ' is-active' : '') +
+      (totalRows > 0 && !isSelected && dataCount === 0 && !def.primary && !def.defaultOn && !isDiscovered ? ' is-empty' : '');
+    btn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+    btn.innerHTML =
+      '<span class="nr-col-chip-icon" aria-hidden="true">' +
+      (isSelected
+        ? '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.7"><path d="m5 12 5 5L20 7"/></svg>'
+        : '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>') +
+      '</span>';
+    const lbl = document.createElement('span');
+    lbl.textContent = def.label;
+    btn.appendChild(lbl);
+
+    if (totalRows > 0 && dataCount > 0) {
+      const cnt = document.createElement('span');
+      cnt.className = 'nr-col-chip-count';
+      cnt.textContent = `${dataCount}/${totalRows}`;
+      btn.appendChild(cnt);
+    }
+
+    btn.addEventListener('click', () => toggleOptionalColumn(def.key));
+    optBox.appendChild(btn);
+  };
+
+  primaryDefs.forEach((def) => {
+    const dataCount = totalRows > 0 ? getColumnDataCount(def.key) : 0;
+    appendOptChip(def, dataCount, activeSet.has(def.key), nrState.discoveredKeys.has(def.key));
+  });
+  restSorted.forEach((entry) => {
+    appendOptChip(entry.def, entry.dataCount, entry.isSelected, entry.isDiscovered);
+  });
+
+  if (statusEl) {
+    if (nrState.fetchingFields) {
+      statusEl.textContent = tr('nr.colsLoading', 'Checking available data...');
+      statusEl.classList.add('is-loading');
+    } else {
+      const avail = getColumnAvailabilityCount();
+      statusEl.textContent = tr('nr.colsReady', '{count} optional fields available', { count: avail });
+      statusEl.classList.remove('is-loading');
+    }
+  }
+}
+
 function renderRows() {
+  const thead = nrState.els.tableHead;
   const tbody = nrState.els.tableBody;
   const emptyNote = nrState.els.emptyNote;
   const tableWrap = nrState.els.tableWrap;
   if (!tbody) return;
+
+  const activeCols = getActiveColumnDefs();
+
+  if (thead) {
+    thead.innerHTML = '';
+    const headTr = document.createElement('tr');
+    activeCols.forEach((col) => {
+      const th = document.createElement('th');
+      th.className = col.cls || 'nr-col-dynamic';
+      th.textContent = col.label;
+      headTr.appendChild(th);
+    });
+    thead.appendChild(headTr);
+  }
 
   tbody.innerHTML = '';
   if (nrState.rows.length === 0) {
@@ -1157,18 +1980,12 @@ function renderRows() {
       `${idx + 1} ${row.clock || ''} ${row.name || ''}`.trim()
     );
 
-    const makeTextCell = (cls, text) => {
+    activeCols.forEach((col) => {
       const td = document.createElement('td');
-      td.className = cls;
-      td.textContent = text;
-      return td;
-    };
-
-    trEl.appendChild(makeTextCell('nr-col-sl', String(idx + 1)));
-    trEl.appendChild(makeTextCell('nr-col-clock', String(row.clock || '').trim()));
-    trEl.appendChild(makeTextCell('nr-col-name', String(row.name || '').trim()));
-    trEl.appendChild(makeTextCell('nr-col-rank', String(row.rank || '').trim()));
-    trEl.appendChild(makeTextCell('nr-col-remarks', String(row.remarks || '').trim()));
+      td.className = col.cls || 'nr-col-dynamic';
+      td.textContent = getRowCellValue(row, col.key, idx);
+      trEl.appendChild(td);
+    });
 
     trEl.addEventListener('click', () => openRowModal(idx));
     trEl.addEventListener('keydown', (evt) => {
@@ -1267,22 +2084,54 @@ async function openSavedClient(sheetName) {
     nrState.clientAddress = String(rec.clientAddress || '');
     // Update Date is always today's date
     ensureTodayDate();
+
+    // Restore columns from saved sheet header if present
+    if (Array.isArray(rec.columns) && rec.columns.length > 0) {
+      const restoredOpt = [];
+      rec.columns.forEach((col) => {
+        const keyOrLabel = typeof col === 'string' ? col : (col.key || col.label || '');
+        const lbl = typeof col === 'string' ? col : (col.label || col.key || '');
+        const def = ensureDynamicColumn(keyOrLabel, lbl);
+        if (def && !def.mandatory && !restoredOpt.includes(def.key)) {
+          restoredOpt.push(def.key);
+          nrState.discoveredKeys.add(def.key);
+        }
+      });
+      nrState.selectedOptionalCols = getOrderedOptionalSelection(restoredOpt);
+    } else {
+      nrState.selectedOptionalCols = [...NR_DEFAULT_OPTIONAL_KEYS];
+    }
+
     nrState.rows = Array.isArray(rec.rows)
-      ? rec.rows.map((r) => ({
-          clock: String(r?.clock || '').trim(),
-          name: String(r?.name || '').trim(),
-          rank: String(r?.rank || '').trim(),
-          remarks: String(r?.remarks || '')
-        }))
+      ? rec.rows.map((r) => {
+          const rowObj = normalizeRowObject(r);
+          // Remap any sheet-header keys in extra to canonical keys
+          const mappedExtra = {};
+          Object.keys(rowObj.extra || {}).forEach((k) => {
+            const def = ensureDynamicColumn(k, k);
+            if (def && !def.mandatory && def.key !== 'remarks') {
+              mappedExtra[def.key] = rowObj.extra[k];
+              nrState.discoveredKeys.add(def.key);
+            } else if (def && def.key === 'remarks' && !rowObj.remarks) {
+              rowObj.remarks = rowObj.extra[k];
+            } else {
+              mappedExtra[k] = rowObj.extra[k];
+            }
+          });
+          rowObj.extra = mappedExtra;
+          return rowObj;
+        })
       : [];
     arrangeNominalRollRows();
 
     syncHeaderInputs();
     saveDraft();
+    renderColumnsPicker();
     renderRows();
     setHeaderFieldsOpen(false);
     setStep('editor');
     showBanner('success', tr('nr.loadedClientOk', 'Loaded Nominal Roll for {client}.', { client: nrState.clientName }));
+    void ensureRichFieldsLoaded(null, true);
   } catch (err) {
     showBanner('error', (err && err.message) || tr('nr.loadClientErr', 'Failed to load saved client Nominal Roll.'));
   } finally {
@@ -1314,7 +2163,8 @@ async function flushRealtimeSheetSync() {
       clientName,
       clientAddress: nrState.clientAddress.trim(),
       updateDate: ensureTodayDate(),
-      rows: nrState.rows
+      columns: buildColumnsPayload(),
+      rows: buildRowsPayload()
     });
 
     if (res && res.ok) {
@@ -1404,7 +2254,8 @@ async function handleSaveToSheet() {
       clientName,
       clientAddress: nrState.clientAddress.trim(),
       updateDate: ensureTodayDate(),
-      rows: nrState.rows
+      columns: buildColumnsPayload(),
+      rows: buildRowsPayload()
     });
     if (!res || !res.ok) {
       showBanner('error', (res && res.message) || tr('nr.saveSheetErr', 'Could not save Nominal Roll to Google Sheet.'));
@@ -1506,11 +2357,29 @@ function getLogoExt(dataUrl) {
   return raw === 'jpg' ? 'jpeg' : raw;
 }
 
+function nrColIndexToLetter(colIdx1Based) {
+  let n = colIdx1Based;
+  let s = '';
+  while (n > 0) {
+    const rem = (n - 1) % 26;
+    s = String.fromCharCode(65 + rem) + s;
+    n = Math.floor((n - 1) / 26);
+  }
+  return s || 'A';
+}
+
 async function buildExcelWithExcelJs() {
   const ExcelJS = await loadExcelJs();
   const wb = new ExcelJS.Workbook();
   wb.creator = 'G4S Cumilla Portal';
   wb.created = new Date();
+
+  const activeCols = getActiveColumnDefs();
+  const dataColCount = activeCols.length;
+  const lastDataColLetter = nrColIndexToLetter(dataColCount);
+  const metaEndColLetter = nrColIndexToLetter(Math.max(1, dataColCount - 1));
+  const extraColLetter = nrColIndexToLetter(dataColCount + 1);
+  const isLandscape = dataColCount > 6;
 
   const usedRows = 5 + nrState.rows.length;
   const extraRowIdx = usedRows + 1; // Strictly 1 extra row
@@ -1519,24 +2388,19 @@ async function buildExcelWithExcelJs() {
     views: [{ state: 'frozen', ySplit: 5, activeCell: 'A6' }],
     pageSetup: {
       paperSize: 9,
-      orientation: 'portrait',
+      orientation: isLandscape ? 'landscape' : 'portrait',
       fitToPage: true,
       fitToWidth: 1,
       fitToHeight: 0,
-      printArea: `A1:E${usedRows}`,
+      printArea: `A1:${lastDataColLetter}${usedRows}`,
       margins: { left: 0.35, right: 0.35, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 }
     }
   });
 
-  // 5 data columns (A:E) + strictly 1 extra compact column (Col F)
-  ws.columns = [
-    { key: 'sl', width: 7 },
-    { key: 'clock', width: 15 },
-    { key: 'name', width: 32 },
-    { key: 'rank', width: 22 },
-    { key: 'remarks', width: 24 },
-    { key: 'extra', width: 4 }
-  ];
+  // Dynamic data columns + strictly 1 extra compact column
+  ws.columns = activeCols
+    .map((c) => ({ key: c.key, width: c.excelWidth || 16 }))
+    .concat([{ key: 'extra', width: 4 }]);
 
   const clientName = nrState.clientName.trim() || '—';
   const clientAddress = nrState.clientAddress.trim() || '—';
@@ -1549,10 +2413,10 @@ async function buildExcelWithExcelJs() {
     right: { style: 'thin', color: { argb: 'FF94A3B8' } }
   };
 
-  ws.mergeCells('A1:D1');
-  ws.mergeCells('A2:D2');
-  ws.mergeCells('A3:D3');
-  ws.mergeCells('E1:E3');
+  ws.mergeCells(`A1:${metaEndColLetter}1`);
+  ws.mergeCells(`A2:${metaEndColLetter}2`);
+  ws.mergeCells(`A3:${metaEndColLetter}3`);
+  ws.mergeCells(`${lastDataColLetter}1:${lastDataColLetter}3`);
 
   ws.getCell('A1').value = `Client Name: ${clientName}`;
   ws.getCell('A2').value = `Client Address: ${clientAddress}`;
@@ -1566,7 +2430,7 @@ async function buildExcelWithExcelJs() {
     ws.getRow(r).height = r === 2 ? 22 : 19;
   });
 
-  const logoCell = ws.getCell('E1');
+  const logoCell = ws.getCell(`${lastDataColLetter}1`);
   logoCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFFFF' } };
   logoCell.alignment = { horizontal: 'right', vertical: 'middle' };
 
@@ -1587,7 +2451,7 @@ async function buildExcelWithExcelJs() {
         extension: getLogoExt(logoDataUrl)
       });
       ws.addImage(imageId, {
-        tl: { col: 4.18, row: 0.22 },
+        tl: { col: Math.max(0, dataColCount - 0.85), row: 0.22 },
         ext: { width: dims.width, height: dims.height },
         editAs: 'oneCell'
       });
@@ -1600,7 +2464,7 @@ async function buildExcelWithExcelJs() {
     logoCell.font = { name: 'Calibri', size: 16, bold: true, color: { argb: 'FFD91B24' } };
   }
 
-  ws.mergeCells('A4:E4');
+  ws.mergeCells(`A4:${lastDataColLetter}4`);
   const titleCell = ws.getCell('A4');
   titleCell.value = 'NOMINAL ROLL';
   titleCell.font = { name: 'Calibri', size: 13, bold: true, color: { argb: 'FF0F172A' } };
@@ -1614,14 +2478,13 @@ async function buildExcelWithExcelJs() {
   };
   ws.getRow(4).height = 24;
 
-  const headers = ['Sl', 'Clock', 'Name', 'Rank', 'Remarks'];
   const headerRow = ws.getRow(5);
-  headers.forEach((h, i) => {
+  activeCols.forEach((col, i) => {
     const cell = headerRow.getCell(i + 1);
-    cell.value = h;
+    cell.value = col.label;
     cell.font = { name: 'Calibri', size: 10.5, bold: true, color: { argb: 'FFFFFFFF' } };
     cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F172A' } };
-    cell.alignment = { horizontal: 'left', vertical: 'middle' };
+    cell.alignment = { horizontal: 'left', vertical: 'middle', wrapText: true };
     cell.border = {
       top: { style: 'thin', color: { argb: 'FF0F172A' } },
       left: { style: 'thin', color: { argb: 'FF334155' } },
@@ -1634,17 +2497,10 @@ async function buildExcelWithExcelJs() {
   nrState.rows.forEach((r, idx) => {
     const row = ws.getRow(6 + idx);
     const fillHex = idx % 2 === 1 ? 'FFF8FAFC' : 'FFFFFFFF';
-    const values = [
-      idx + 1,
-      String(r.clock || '').trim(),
-      String(r.name || '').trim(),
-      String(r.rank || '').trim(),
-      String(r.remarks || '').trim()
-    ];
-    values.forEach((val, c) => {
+    activeCols.forEach((col, c) => {
       const cell = row.getCell(c + 1);
-      cell.value = val;
-      if (c === 1) cell.numFmt = '@';
+      cell.value = col.key === 'sl' ? idx + 1 : getRowCellValue(r, col.key, idx);
+      if (col.isText) cell.numFmt = '@';
       cell.font = { name: 'Calibri', size: 10, bold: c === 0, color: { argb: 'FF0F172A' } };
       cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: fillHex } };
       cell.alignment = {
@@ -1657,9 +2513,10 @@ async function buildExcelWithExcelJs() {
     row.height = 20;
   });
 
-  // Keep strictly 1 extra compact blank row (no extra rows/cols beyond A1:F{usedRows+1})
+  // Keep strictly 1 extra compact blank row (no extra rows/cols beyond A1:{extraCol}{usedRows+1})
   ws.getRow(extraRowIdx).height = 20;
-  ws.autoFilter = 'A5:E5';
+  ws.autoFilter = `A5:${lastDataColLetter}5`;
+  void extraColLetter;
 
   const buffer = await wb.xlsx.writeBuffer();
   return new Blob([buffer], { type: XLSX_MIME });
@@ -1671,47 +2528,52 @@ function buildExcelFallbackWithSheetJs() {
     throw new Error(tr('nr.libMissing', 'Excel export library is not loaded yet. Please retry in a moment.'));
   }
 
+  const activeCols = getActiveColumnDefs();
+  const dataColCount = activeCols.length;
+  const lastDataColLetter = nrColIndexToLetter(dataColCount);
+  const extraColLetter = nrColIndexToLetter(dataColCount + 1);
+
   const clientName = nrState.clientName.trim() || '—';
   const clientAddress = nrState.clientAddress.trim() || '—';
   const updateDate = formatDisplayDate(ensureTodayDate());
 
-  const aoa = [
-    [`Client Name: ${clientName}`, '', '', '', 'G4S'],
-    [`Client Address: ${clientAddress}`, '', '', '', ''],
-    [`Update Date: ${updateDate}`, '', '', '', ''],
-    ['NOMINAL ROLL', '', '', '', ''],
-    ['Sl', 'Clock', 'Name', 'Rank', 'Remarks']
-  ];
+  const makeBlankRow = (n) => Array.from({ length: n }, () => '');
+  const r1 = makeBlankRow(dataColCount);
+  r1[0] = `Client Name: ${clientName}`;
+  r1[dataColCount - 1] = 'G4S';
+  const r2 = makeBlankRow(dataColCount);
+  r2[0] = `Client Address: ${clientAddress}`;
+  const r3 = makeBlankRow(dataColCount);
+  r3[0] = `Update Date: ${updateDate}`;
+  const r4 = makeBlankRow(dataColCount);
+  r4[0] = 'NOMINAL ROLL';
+  const r5 = activeCols.map((c) => c.label);
+
+  const aoa = [r1, r2, r3, r4, r5];
 
   nrState.rows.forEach((r, idx) => {
-    aoa.push([
-      idx + 1,
-      String(r.clock || '').trim(),
-      String(r.name || '').trim(),
-      String(r.rank || '').trim(),
-      String(r.remarks || '').trim()
-    ]);
+    aoa.push(activeCols.map((col) => (col.key === 'sl' ? idx + 1 : getRowCellValue(r, col.key, idx))));
   });
 
   const usedRows = aoa.length;
   const extraRowIdx = usedRows + 1; // Strictly 1 extra row
-  aoa.push(['', '', '', '', '', '']); // Strictly 1 extra row & 1 extra column (Col F)
+  aoa.push(makeBlankRow(dataColCount + 1)); // Strictly 1 extra row & 1 extra column
 
   const ws = XLSX.utils.aoa_to_sheet(aoa);
-  ws['!ref'] = `A1:F${extraRowIdx}`;
+  ws['!ref'] = `A1:${extraColLetter}${extraRowIdx}`;
   ws['!merges'] = [
-    { s: { r: 0, c: 0 }, e: { r: 0, c: 3 } },
-    { s: { r: 1, c: 0 }, e: { r: 1, c: 3 } },
-    { s: { r: 2, c: 0 }, e: { r: 2, c: 3 } },
-    { s: { r: 0, c: 4 }, e: { r: 2, c: 4 } },
-    { s: { r: 3, c: 0 }, e: { r: 3, c: 4 } }
+    { s: { r: 0, c: 0 }, e: { r: 0, c: Math.max(0, dataColCount - 2) } },
+    { s: { r: 1, c: 0 }, e: { r: 1, c: Math.max(0, dataColCount - 2) } },
+    { s: { r: 2, c: 0 }, e: { r: 2, c: Math.max(0, dataColCount - 2) } },
+    { s: { r: 0, c: dataColCount - 1 }, e: { r: 2, c: dataColCount - 1 } },
+    { s: { r: 3, c: 0 }, e: { r: 3, c: dataColCount - 1 } }
   ];
-  ws['!cols'] = [{ wch: 7 }, { wch: 15 }, { wch: 32 }, { wch: 22 }, { wch: 24 }, { wch: 4 }];
+  ws['!cols'] = activeCols.map((c) => ({ wch: c.excelWidth || 16 })).concat([{ wch: 4 }]);
   const rowMeta = [{ hpt: 20 }, { hpt: 22 }, { hpt: 20 }, { hpt: 24 }, { hpt: 24 }];
   for (let i = 0; i < nrState.rows.length; i++) rowMeta.push({ hpt: 20 });
   rowMeta.push({ hpt: 20 });
   ws['!rows'] = rowMeta;
-  ws['!autofilter'] = { ref: 'A5:E5' };
+  ws['!autofilter'] = { ref: `A5:${lastDataColLetter}5` };
   ws['!views'] = [{ state: 'frozen', ySplit: 5, activeCell: 'A6' }];
 
   const wb = XLSX.utils.book_new();
@@ -1768,11 +2630,18 @@ async function buildPdfWithJsPdf() {
     throw new Error(tr('nr.pdfLibMissing', 'PDF export library is still loading. Please retry in a moment.'));
   }
 
+  const activeCols = getActiveColumnDefs();
+  const isLandscape = activeCols.length > 6;
+
   const { jsPDF } = window.jspdf;
-  const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
+  const doc = new jsPDF({
+    orientation: isLandscape ? 'landscape' : 'portrait',
+    unit: 'pt',
+    format: 'a4'
+  });
   const pageW = doc.internal.pageSize.getWidth();
   const pageH = doc.internal.pageSize.getHeight();
-  const marginX = 30;
+  const marginX = 28;
   const usableW = pageW - marginX * 2;
   const bottomLimit = pageH - 36;
 
@@ -1799,19 +2668,23 @@ async function buildPdfWithJsPdf() {
     };
   }
 
-  // Strictly 5 columns (left-aligned, matching preview & Excel)
-  const colWidths = [30, 72, 180, 124, usableW - 406];
-  const headers = ['Sl', 'Clock', 'Name', 'Rank', 'Remarks'];
+  // Dynamic column widths scaled proportionally to fit usable page width
+  const rawWidths = activeCols.map((c) => c.pdfWidth || 80);
+  const rawTotal = rawWidths.reduce((s, w) => s + w, 0) || 1;
+  const colWidths = rawWidths.map((w) => (w / rawTotal) * usableW);
+  const headers = activeCols.map((c) => c.label);
+  const headerFontSize = activeCols.length >= 9 ? 7.2 : activeCols.length >= 7 ? 7.8 : 8.6;
+  const bodyFontSize = activeCols.length >= 9 ? 6.8 : activeCols.length >= 7 ? 7.5 : 8.3;
 
   const drawTableHeader = (y) => {
-    const headH = 21;
+    const headH = 22;
     doc.setFillColor(15, 23, 42);
     doc.rect(marginX, y, usableW, headH, 'F');
     doc.setDrawColor(15, 23, 42);
     doc.setLineWidth(0.5);
     doc.rect(marginX, y, usableW, headH, 'S');
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8.8);
+    doc.setFontSize(headerFontSize);
     doc.setTextColor(255, 255, 255);
 
     let x = marginX;
@@ -1820,7 +2693,8 @@ async function buildPdfWithJsPdf() {
         doc.setDrawColor(51, 65, 85);
         doc.line(x, y, x, y + headH);
       }
-      doc.text(h, x + 5, y + 14);
+      const lines = doc.splitTextToSize(String(h), Math.max(colWidths[i] - 6, 12));
+      doc.text(lines[0] || String(h), x + 4, y + 14);
       x += colWidths[i];
     });
     return y + headH;
@@ -1893,24 +2767,18 @@ async function buildPdfWithJsPdf() {
   let y = drawPageTop();
 
   nrState.rows.forEach((r, idx) => {
-    const cellValues = [
-      String(idx + 1),
-      String(r.clock || '').trim(),
-      String(r.name || '').trim(),
-      String(r.rank || '').trim(),
-      String(r.remarks || '').trim()
-    ];
+    const cellValues = activeCols.map((col) => getRowCellValue(r, col.key, idx));
 
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8.5);
+    doc.setFontSize(bodyFontSize);
     const wrappedCols = cellValues.map((val, c) => {
       if (!val) return [''];
-      return doc.splitTextToSize(val, Math.max(colWidths[c] - 9, 14));
+      return doc.splitTextToSize(val, Math.max(colWidths[c] - 7, 12));
     });
 
     const maxLines = wrappedCols.reduce((m, lines) => Math.max(m, lines.length), 1);
-    const lineH = 11;
-    const rowH = Math.max(18, maxLines * lineH + 7);
+    const lineH = Math.max(9.5, bodyFontSize + 2.4);
+    const rowH = Math.max(17, maxLines * lineH + 6);
 
     if (y + rowH > bottomLimit) {
       doc.addPage();
@@ -1933,10 +2801,10 @@ async function buildPdfWithJsPdf() {
         doc.line(x, y, x, y + rowH);
       }
       doc.setFont('helvetica', c === 0 ? 'bold' : 'normal');
-      doc.setFontSize(8.5);
+      doc.setFontSize(bodyFontSize);
       doc.setTextColor(15, 23, 42);
       lines.forEach((line, li) => {
-        doc.text(String(line), x + 5, y + 12 + li * lineH);
+        doc.text(String(line), x + 4, y + 11 + li * lineH);
       });
       x += colWidths[c];
     });
@@ -1987,6 +2855,7 @@ async function saveSheetOnExport(mode, clientName, clientAddress, updateDate, ro
       clientName,
       clientAddress,
       updateDate,
+      columns: buildColumnsPayload(),
       rows: rowsSnapshot
     });
     if (res && res.ok) {
@@ -2038,7 +2907,7 @@ async function handleExport(mode) {
           clientName,
           nrState.clientAddress.trim(),
           ensureTodayDate(),
-          nrState.rows.map((r) => ({ ...r }))
+          buildRowsPayload()
         )
       : null;
 
@@ -2172,6 +3041,7 @@ async function ensureMasterClocksLoaded() {
 export function refreshNominalRollLanguage() {
   if (!nrState.els.root) return;
   updateMasterStatus();
+  renderColumnsPicker();
   renderRows();
   renderSavedList();
   updateEditingLabel();
@@ -2216,7 +3086,12 @@ export function initNominalRollModule(deps = {}) {
     previewDate: $('nr-preview-date'),
     headerToggleBtn: $('nr-header-toggle-btn'),
     headerFields: $('nr-header-fields'),
+    colsMandatory: $('nr-cols-mandatory'),
+    colsOptional: $('nr-cols-optional'),
+    colsStatus: $('nr-cols-status'),
+    colsResetBtn: $('nr-cols-reset-btn'),
     tableWrap: $('nr-table-wrap'),
+    tableHead: $('nr-table-head'),
     tableBody: $('nr-table-body'),
     emptyNote: $('nr-empty-note'),
     saveSheetBtn: $('nr-save-sheet-btn'),
@@ -2233,6 +3108,7 @@ export function initNominalRollModule(deps = {}) {
     rowEditName: $('nr-row-edit-name'),
     rowEditRank: $('nr-row-edit-rank'),
     rowEditRemarks: $('nr-row-edit-remarks'),
+    rowExtraFields: $('nr-row-extra-fields'),
     rowUpBtn: $('nr-row-up-btn'),
     rowDownBtn: $('nr-row-down-btn'),
     rowSaveBtn: $('nr-row-save-btn'),
@@ -2265,8 +3141,15 @@ export function initNominalRollModule(deps = {}) {
     nrState.els.headerToggleBtn.addEventListener('click', () => {
       const nextOpen = nrState.els.headerFields.classList.contains('hidden');
       setHeaderFieldsOpen(nextOpen);
-      if (nextOpen && nrState.els.clientName) nrState.els.clientName.focus();
+      if (nextOpen) {
+        renderColumnsPicker();
+        void ensureRichFieldsLoaded(null, true);
+        if (nrState.els.clientName) nrState.els.clientName.focus();
+      }
     });
+  }
+  if (nrState.els.colsResetBtn) {
+    nrState.els.colsResetBtn.addEventListener('click', resetColumnsToDefault);
   }
 
   if (nrState.els.refreshSavedBtn) {
@@ -2429,6 +3312,7 @@ export function initNominalRollModule(deps = {}) {
 
   setExportFormat('pdf');
   setStep('picker');
+  renderColumnsPicker();
   renderRows();
   renderPreviewHeader();
   updateMasterStatus();

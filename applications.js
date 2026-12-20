@@ -1,7 +1,8 @@
 /**
  * Officer Applications Module (applications.js)
  * Handles:
- * - Regular Resign, Advance Resign (2 months notice), Missing Guard Resign, and RankDown Application:
+ * - Regular Resign, Advance Resign (2 months notice), Missing Guard Resign, RankDown Application,
+ *   and Rejoin Application - Missing Guard:
  *   Formal Bangla Applications rendered on an A4 sheet with Clock No auto-fill,
  *   live A4 preview, single-page A4 Print, and A4 PDF download.
  */
@@ -10,6 +11,7 @@ const APP_REG_DRAFT_KEY = 'g4s_app_regular_resign_draft_v1';
 const APP_ADV_DRAFT_KEY = 'g4s_app_advance_resign_draft_v1';
 const APP_MISSING_DRAFT_KEY = 'g4s_app_missing_guard_resign_draft_v1';
 const APP_RANKDOWN_DRAFT_KEY = 'g4s_app_rankdown_draft_v1';
+const APP_REJOIN_DRAFT_KEY = 'g4s_app_rejoin_missing_guard_draft_v1';
 const APP_REG_MAX_SUGGESTIONS = 8;
 
 const BN_DIGITS = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
@@ -867,7 +869,7 @@ const BN_NAME_DICT = {
 
 const appRegState = {
   initialized: false,
-  mode: 'regular', // 'regular' | 'advance' | 'missing' | 'rankdown'
+  mode: 'regular', // 'regular' | 'advance' | 'missing' | 'rankdown' | 'rejoin'
   lookupBusy: false,
   pdfBusy: false,
   endpointUnsupported: false,
@@ -886,6 +888,7 @@ const appRegState = {
     mobile: '',
     applicationDate: '',
     effectiveDate: '',
+    missingMonth: '',
     reason: 'ব্যক্তিগত ও পারিবারিক সমস্যার কারণে'
   },
   deps: {
@@ -1228,6 +1231,27 @@ function addTwoMonthsIso(iso) {
   return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
 
+function getPrevMonthYm() {
+  const now = new Date();
+  let y = now.getFullYear();
+  let m = now.getMonth(); // 0-indexed current month = 1-indexed previous month
+  if (m === 0) {
+    y -= 1;
+    m = 12;
+  }
+  return `${y}-${String(m).padStart(2, '0')}`;
+}
+
+function formatMonthBangla(ym) {
+  const s = cleanVal(ym);
+  if (!s) return '..................';
+  const m = s.match(/^(\d{4})-(\d{2})$/);
+  if (!m) return toBanglaDigits(s);
+  const mon = BN_MONTHS[Number(m[2]) - 1] || toBanglaDigits(m[2]);
+  const year = toBanglaDigits(m[1]);
+  return `${mon}, ${year}`;
+}
+
 function formatDateBanglaLong(iso) {
   const s = cleanVal(iso);
   if (!s) return '';
@@ -1276,12 +1300,14 @@ function getActiveDraftKey() {
   if (appRegState.mode === 'advance') return APP_ADV_DRAFT_KEY;
   if (appRegState.mode === 'missing') return APP_MISSING_DRAFT_KEY;
   if (appRegState.mode === 'rankdown') return APP_RANKDOWN_DRAFT_KEY;
+  if (appRegState.mode === 'rejoin') return APP_REJOIN_DRAFT_KEY;
   return APP_REG_DRAFT_KEY;
 }
 
 function createEmptyDraft() {
   const today = getTodayIso();
   const isRankDown = appRegState.mode === 'rankdown';
+  const isRejoin = appRegState.mode === 'rejoin';
   return {
     clock: '',
     name: '',
@@ -1290,7 +1316,12 @@ function createEmptyDraft() {
     mobile: '',
     applicationDate: today,
     effectiveDate: addTwoMonthsIso(today),
-    reason: isRankDown ? 'অতিরিক্ত দায়িত্ব পালনে অসুবিধার কারণে' : 'ব্যক্তিগত ও পারিবারিক সমস্যার কারণে'
+    missingMonth: getPrevMonthYm(),
+    reason: isRankDown
+      ? 'অতিরিক্ত দায়িত্ব পালনে অসুবিধার কারণে'
+      : isRejoin
+        ? 'পারিবারিক সমস্যার কারণে'
+        : 'ব্যক্তিগত ও পারিবারিক সমস্যার কারণে'
   };
 }
 
@@ -1310,6 +1341,9 @@ function loadDraft() {
     });
     if (!cleanVal(appRegState.draft.applicationDate)) {
       appRegState.draft.applicationDate = getTodayIso();
+    }
+    if (!cleanVal(appRegState.draft.missingMonth)) {
+      appRegState.draft.missingMonth = getPrevMonthYm();
     }
     const autoEff = addTwoMonthsIso(appRegState.draft.applicationDate);
     if (!cleanVal(appRegState.draft.effectiveDate)) {
@@ -1393,6 +1427,7 @@ function syncModeChrome() {
   const isAdv = mode === 'advance';
   const isMissing = mode === 'missing';
   const isRankDown = mode === 'rankdown';
+  const isRejoin = mode === 'rejoin';
   if (e.formTitle) {
     e.formTitle.textContent = isAdv
       ? tr('apps.adv.formTitle', 'Advance Resign — 2 Months Notice (Bangla A4)')
@@ -1400,7 +1435,9 @@ function syncModeChrome() {
         ? tr('apps.missing.formTitle', 'Missing Guard Resign (Bangla A4)')
         : isRankDown
           ? tr('apps.rankdown.formTitle', 'RankDown Application (Bangla A4)')
-          : tr('apps.reg.formTitle', 'Regular Resign (Bangla A4)');
+          : isRejoin
+            ? tr('apps.rejoin.formTitle', 'Rejoin Application — Missing Guard (Bangla A4)')
+            : tr('apps.reg.formTitle', 'Regular Resign (Bangla A4)');
   }
   if (e.formSub) {
     e.formSub.textContent = isAdv
@@ -1409,7 +1446,9 @@ function syncModeChrome() {
         ? tr('apps.missing.formSub', 'Resignation & dues settlement application for an absent/missing guard.')
         : isRankDown
           ? tr('apps.rankdown.formSub', 'Voluntary rank-down application with Present Rank & Wanted Rank.')
-          : tr('apps.reg.formSub', 'Auto-fill by Clock No or type in Bangla/English. Generates an A4 Bangla PDF.');
+          : isRejoin
+            ? tr('apps.rejoin.formSub', 'Rejoin & last salary request for a guard included in the missing list.')
+            : tr('apps.reg.formSub', 'Auto-fill by Clock No or type in Bangla/English. Generates an A4 Bangla PDF.');
   }
   if (e.designationLabel) {
     e.designationLabel.textContent = isRankDown
@@ -1422,20 +1461,30 @@ function syncModeChrome() {
   if (e.effectiveDateWrap) {
     e.effectiveDateWrap.classList.toggle('hidden', !isAdv);
   }
+  if (e.missingMonthWrap) {
+    e.missingMonthWrap.classList.toggle('hidden', !isRejoin);
+  }
   if (e.applicationDateWrap) {
-    e.applicationDateWrap.classList.toggle('cc-field-full', !isAdv && !isRankDown);
+    e.applicationDateWrap.classList.toggle('cc-field-full', !isAdv && !isRankDown && !isRejoin);
   }
   if (e.reasonPresetsWrap) {
-    e.reasonPresetsWrap.classList.toggle('hidden', isRankDown);
+    e.reasonPresetsWrap.classList.toggle('hidden', isRankDown || isRejoin);
+  }
+  if (e.rejoinReasonPresetsWrap) {
+    e.rejoinReasonPresetsWrap.classList.toggle('hidden', !isRejoin);
   }
   if (e.reasonWrap) {
     e.reasonWrap.classList.toggle('hidden', isRankDown);
   }
   if (e.reasonLabel) {
-    e.reasonLabel.textContent = tr('apps.reg.lbl.reason', 'Reason (in Bangla)');
+    e.reasonLabel.textContent = isRejoin
+      ? tr('apps.rejoin.lbl.reason', 'Reason for Absence / Missing (in Bangla)')
+      : tr('apps.reg.lbl.reason', 'Reason (in Bangla)');
   }
   if (e.reason) {
-    e.reason.placeholder = tr('apps.reg.ph.reason', 'চাকরি ছাড়ার কারণ বাংলায় লিখুন');
+    e.reason.placeholder = isRejoin
+      ? tr('apps.rejoin.ph.reason', 'যেমন: শারীরিক অসুস্থতার কারণে')
+      : tr('apps.reg.ph.reason', 'চাকরি ছাড়ার কারণ বাংলায় লিখুন');
   }
   if (e.rankDownOfficialBtn) {
     e.rankDownOfficialBtn.classList.toggle('hidden', !isRankDown);
@@ -1452,14 +1501,23 @@ function syncFormFromDraft() {
   if (e.mobile) e.mobile.value = d.mobile;
   if (e.applicationDate) e.applicationDate.value = d.applicationDate;
   if (e.effectiveDate) e.effectiveDate.value = d.effectiveDate || addTwoMonthsIso(d.applicationDate);
+  if (e.missingMonth) e.missingMonth.value = d.missingMonth || getPrevMonthYm();
   if (e.reason) e.reason.value = d.reason;
 
   syncNameControls();
 
+  const curReason = cleanVal(d.reason);
   if (Array.isArray(e.reasonPresets)) {
-    const curReason = cleanVal(d.reason);
     e.reasonPresets.forEach((btn) => {
       const val = cleanVal(btn.getAttribute('data-reg-reason-preset'));
+      const active = Boolean(val && val === curReason);
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+  }
+  if (Array.isArray(e.rejoinReasonPresets)) {
+    e.rejoinReasonPresets.forEach((btn) => {
+      const val = cleanVal(btn.getAttribute('data-rejoin-reason-preset'));
       const active = Boolean(val && val === curReason);
       btn.classList.toggle('is-active', active);
       btn.setAttribute('aria-pressed', active ? 'true' : 'false');
@@ -1470,9 +1528,9 @@ function syncFormFromDraft() {
 function normalizeBanglaReasonPhrase(rawReason, mode) {
   const r = cleanVal(rawReason);
   if (!r) {
-    return mode === 'rankdown'
-      ? 'অতিরিক্ত দায়িত্ব পালনে অসুবিধার কারণে'
-      : 'ব্যক্তিগত ও পারিবারিক সমস্যার কারণে';
+    if (mode === 'rankdown') return 'অতিরিক্ত দায়িত্ব পালনে অসুবিধার কারণে';
+    if (mode === 'rejoin') return 'পারিবারিক সমস্যার কারণে';
+    return 'ব্যক্তিগত ও পারিবারিক সমস্যার কারণে';
   }
   return r.replace(/[।.]+$/g, '');
 }
@@ -1484,11 +1542,13 @@ function renderSheet() {
   const isAdv = mode === 'advance';
   const isMissing = mode === 'missing';
   const isRankDown = mode === 'rankdown';
+  const isRejoin = mode === 'rejoin';
 
   const appIso = cleanVal(d.applicationDate) || getTodayIso();
   const effIso = cleanVal(d.effectiveDate) || addTwoMonthsIso(appIso);
   const appDateText = formatDateBanglaLong(appIso);
   const effDateText = formatDateBanglaLong(effIso);
+  const missingMonthText = formatMonthBangla(d.missingMonth || getPrevMonthYm());
   const guardName = cleanVal(d.name) || '................................................';
   const guardClock = cleanVal(d.clock) ? toBanglaDigits(cleanVal(d.clock)) : '..................';
   const guardDesig = cleanVal(d.designation) || (isRankDown ? 'সিনিয়র সিকিউরিটি গার্ড' : 'সিকিউরিটি গার্ড');
@@ -1503,7 +1563,9 @@ function renderSheet() {
       ? 'বিষয়ঃ চাকরি হতে অব্যাহতি চেয়ে অগ্রিম আবেদন।'
       : isRankDown
         ? 'বিষয়ঃ পদাবনতির জন্য আবেদন।'
-        : 'বিষয়ঃ চাকরি হতে অব্যাহতি প্রদানের আবেদন।';
+        : isRejoin
+          ? 'বিষয়ঃ পুনরায় চাকরিতে যোগদান ও সর্বশেষ বেতন প্রদানের আবেদন।'
+          : 'বিষয়ঃ চাকরি হতে অব্যাহতি প্রদানের আবেদন।';
   }
 
   if (e.pBody1) {
@@ -1524,6 +1586,12 @@ function renderSheet() {
         `বিনীত নিবেদন এই যে, আমি ${guardName}, ক্লক নং- ${guardClock}, বর্তমান পদবি- ${guardDesig}, ` +
         'জি৪এস সিকিউর সলিউশনস বাংলাদেশ (প্রাঃ) লিঃ-এর কুমিল্লা ব্রাঞ্চ-এর অধীনে নিষ্ঠার সাথে দায়িত্ব পালন করে আসছি। ' +
         `আমি স্বেচ্ছায় আমার বর্তমান ${guardDesig} পদ হতে ${wantedRank} পদে পদাবনতির জন্য আবেদন করছি।`;
+    } else if (isRejoin) {
+      e.pBody1.textContent =
+        `বিনীত নিবেদন এই যে, আমি ${guardName}, ক্লক নং- ${guardClock}, পদবি- ${guardDesig}, ` +
+        'জি৪এস সিকিউর সলিউশনস বাংলাদেশ (প্রাঃ) লিঃ-এর কুমিল্লা ব্রাঞ্চ-এর অধীনে দায়িত্ব পালন করে আসছিলাম। ' +
+        `আমি ${reasonPhrase} আমার লাইন সুপারভাইজারের সাথে যোগাযোগ রাখতে ব্যর্থ হই এবং আমাকে ${missingMonthText} মাসের মিসিং লিস্টে অন্তর্ভুক্ত করা হয়। ` +
+        'আমি পুনরায় চাকরি করতে ইচ্ছুক এবং আমার সর্বশেষ বেতন প্রদান করার জন্য বিনীত অনুরোধ করছি।';
     } else {
       e.pBody1.textContent =
         `বিনীত নিবেদন এই যে, আমি ${guardName}, ক্লক নং- ${guardClock}, পদবি- ${guardDesig}, ` +
@@ -1540,7 +1608,9 @@ function renderSheet() {
         ? 'অতএব, উপরোক্ত বিষয়টি সদয় বিবেচনা করে দেনা-পাওনা হিসাব নিষ্পত্তি সহ আমার আবেদনটি গ্রহণ পূর্বক রিজাইন প্রদানে জনাবের মর্জি হয়।'
         : isRankDown
           ? `অতএব, উপরোক্ত বিষয়টি সদয় বিবেচনা করে আমার আবেদনটি গ্রহণ পূর্বক ${wantedRank} পদে পদাবনতি প্রদানে জনাবের মর্জি হয়।`
-          : 'অতএব, উপরোক্ত বিষয়টি সদয় বিবেচনা করে আমার আবেদনটি গ্রহণ পূর্বক রিজাইন প্রদানে জনাবের মর্জি হয়।';
+          : isRejoin
+            ? 'অতএব, উপরোক্ত বিষয়টি সদয় বিবেচনা করে আমাকে পুনরায় চাকরিতে যোগদানের সুযোগ প্রদান সহ আমার সর্বশেষ বেতন প্রদানে জনাবের মর্জি হয়।'
+            : 'অতএব, উপরোক্ত বিষয়টি সদয় বিবেচনা করে আমার আবেদনটি গ্রহণ পূর্বক রিজাইন প্রদানে জনাবের মর্জি হয়।';
   }
 
   if (e.pSigName) e.pSigName.textContent = cleanVal(d.name) || '........................................';
@@ -1927,7 +1997,9 @@ function triggerPrint() {
             ? 'Applications · Missing Guard Resign'
             : mode === 'rankdown'
               ? 'Applications · RankDown'
-              : 'Applications · Regular Resign',
+              : mode === 'rejoin'
+                ? 'Applications · Rejoin Missing Guard'
+                : 'Applications · Regular Resign',
       action: 'Print A4',
       status: 'info',
       target: appRegState.draft.clock ? `CL# ${appRegState.draft.clock}` : appRegState.draft.name || 'Direct Staff',
@@ -1938,7 +2010,9 @@ function triggerPrint() {
             ? 'Printed Bangla Missing Guard Resign Application (A4)'
             : mode === 'rankdown'
               ? 'Printed Bangla RankDown Application (A4)'
-              : 'Printed Bangla Regular Resign Application (A4)'
+              : mode === 'rejoin'
+                ? 'Printed Bangla Rejoin Application - Missing Guard (A4)'
+                : 'Printed Bangla Regular Resign Application (A4)'
     });
   }
 }
@@ -1956,7 +2030,9 @@ function buildPdfFileName() {
         ? 'G4S_Missing_Guard_Resign'
         : appRegState.mode === 'rankdown'
           ? 'G4S_RankDown_Application'
-          : 'G4S_Regular_Resign';
+          : appRegState.mode === 'rejoin'
+            ? 'G4S_Rejoin_Missing_Guard'
+            : 'G4S_Regular_Resign';
   return `${prefix}_${slug}.pdf`;
 }
 
@@ -2036,7 +2112,9 @@ async function downloadPdf() {
               ? 'Applications · Missing Guard Resign'
               : mode === 'rankdown'
                 ? 'Applications · RankDown'
-                : 'Applications · Regular Resign',
+                : mode === 'rejoin'
+                  ? 'Applications · Rejoin Missing Guard'
+                  : 'Applications · Regular Resign',
         action: 'Download A4 PDF',
         status: 'success',
         target: appRegState.draft.clock ? `CL# ${appRegState.draft.clock}` : appRegState.draft.name || 'Direct Staff',
@@ -2060,7 +2138,7 @@ export function refreshApplicationsLanguage() {
 }
 
 function normalizeResignMode(rawMode) {
-  if (rawMode === 'advance' || rawMode === 'missing' || rawMode === 'rankdown') return rawMode;
+  if (rawMode === 'advance' || rawMode === 'missing' || rawMode === 'rankdown' || rawMode === 'rejoin') return rawMode;
   return 'regular';
 }
 
@@ -2081,6 +2159,9 @@ function openResignMode(nextMode) {
     }
     if (!cleanVal(appRegState.draft.effectiveDate)) {
       appRegState.draft.effectiveDate = addTwoMonthsIso(appRegState.draft.applicationDate);
+    }
+    if (!cleanVal(appRegState.draft.missingMonth)) {
+      appRegState.draft.missingMonth = getPrevMonthYm();
     }
   }
 
@@ -2121,11 +2202,15 @@ export function initApplicationsModule(deps = {}) {
     applicationDate: $('app-reg-date-input'),
     effectiveDateWrap: $('app-reg-effective-date-wrap'),
     effectiveDate: $('app-reg-effective-date-input'),
+    missingMonthWrap: $('app-reg-missing-month-wrap'),
+    missingMonth: $('app-reg-missing-month-input'),
     reasonPresetsWrap: $('app-reg-reason-presets-wrap'),
+    rejoinReasonPresetsWrap: $('app-reg-rejoin-reason-presets-wrap'),
     reasonWrap: $('app-reg-reason-wrap'),
     reasonLabel: $('app-reg-reason-label'),
     reason: $('app-reg-reason-input'),
     reasonPresets: Array.from(document.querySelectorAll('[data-reg-reason-preset]')),
+    rejoinReasonPresets: Array.from(document.querySelectorAll('[data-rejoin-reason-preset]')),
     clearBtn: $('app-reg-clear-btn'),
     pdfBtn: $('app-reg-pdf-btn'),
     printBtn: $('app-reg-print-btn'),
@@ -2151,6 +2236,8 @@ export function initApplicationsModule(deps = {}) {
     appRegState.mode = 'missing';
   } else if (initHash === '#tools-applications-rankdown') {
     appRegState.mode = 'rankdown';
+  } else if (initHash === '#tools-applications-rejoin-missing-guard') {
+    appRegState.mode = 'rejoin';
   }
 
   loadDraft();
@@ -2166,6 +2253,7 @@ export function initApplicationsModule(deps = {}) {
     ['mobile', appRegState.els.mobile],
     ['applicationDate', appRegState.els.applicationDate],
     ['effectiveDate', appRegState.els.effectiveDate],
+    ['missingMonth', appRegState.els.missingMonth],
     ['reason', appRegState.els.reason]
   ];
   bindings.forEach(([key, input]) => {
@@ -2266,6 +2354,17 @@ export function initApplicationsModule(deps = {}) {
   appRegState.els.reasonPresets.forEach((btn) => {
     btn.addEventListener('click', () => {
       const val = cleanVal(btn.getAttribute('data-reg-reason-preset'));
+      if (!val) return;
+      appRegState.draft.reason = val;
+      saveDraft();
+      syncFormFromDraft();
+      renderSheet();
+    });
+  });
+
+  appRegState.els.rejoinReasonPresets.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const val = cleanVal(btn.getAttribute('data-rejoin-reason-preset'));
       if (!val) return;
       appRegState.draft.reason = val;
       saveDraft();

@@ -24017,6 +24017,187 @@ html.dark .nr-table thead th {
   border-bottom-color: #334155;
 }
 
+/* Nominal Roll Dynamic Column Selector */
+.nr-cols-box {
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.nr-cols-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.nr-cols-head-copy {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.nr-cols-status {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--accent-emerald);
+}
+
+.nr-cols-status.is-loading {
+  color: var(--text-muted);
+}
+
+.nr-cols-reset-btn {
+  font-size: 0.71rem;
+  padding: 2px 0;
+  white-space: nowrap;
+}
+
+.nr-cols-hint {
+  margin: 0;
+  font-size: 0.7rem;
+  line-height: 1.35;
+  color: var(--text-muted);
+}
+
+.nr-cols-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.nr-col-chip {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 4px 9px;
+  border-radius: 7px;
+  border: 1.5px solid var(--border-strong);
+  background: var(--surface-card, #ffffff);
+  color: var(--text-primary);
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: border-color 0.12s ease, background 0.12s ease, color 0.12s ease;
+}
+
+.nr-col-chip:hover:not(:disabled) {
+  border-color: var(--accent-emerald);
+  background: var(--accent-emerald-soft);
+}
+
+.nr-col-chip:focus-visible {
+  outline: 2px solid var(--accent-emerald);
+  outline-offset: 1px;
+}
+
+.nr-col-chip.is-mandatory {
+  cursor: default;
+  border-color: rgba(15, 23, 42, 0.25);
+  background: rgba(15, 23, 42, 0.06);
+  color: var(--text-primary);
+}
+
+.nr-col-chip.is-active {
+  border-color: var(--accent-emerald);
+  background: var(--accent-emerald-soft);
+  color: #065f46;
+}
+
+.nr-col-chip.is-primary:not(.is-active) {
+  border-color: rgba(14, 165, 233, 0.55);
+}
+
+.nr-col-chip-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+  opacity: 0.8;
+}
+
+.nr-col-chip-count {
+  font-size: 0.62rem;
+  font-weight: 700;
+  font-family: var(--font-mono);
+  color: var(--text-muted);
+  margin-left: 1px;
+}
+
+.nr-col-chip.is-active .nr-col-chip-count {
+  color: #047857;
+}
+
+.nr-col-chip.is-empty {
+  opacity: 0.7;
+}
+
+.nr-col-dynamic {
+  min-width: 78px;
+  white-space: nowrap;
+}
+
+.nr-col-mobile {
+  min-width: 88px;
+  font-family: var(--font-mono);
+  white-space: nowrap;
+}
+
+.nr-col-dob {
+  min-width: 78px;
+  white-space: nowrap;
+}
+
+.nr-row-extra-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.nr-row-extra-fields:empty {
+  display: none;
+}
+
+@media (max-width: 540px) {
+  .nr-row-extra-fields {
+    grid-template-columns: 1fr;
+  }
+}
+
+html.dark .nr-col-chip {
+  background: rgba(15, 23, 42, 0.65);
+  border-color: rgba(148, 163, 184, 0.3);
+  color: #e2e8f0;
+}
+
+html.dark .nr-col-chip.is-mandatory {
+  background: rgba(148, 163, 184, 0.14);
+  border-color: rgba(148, 163, 184, 0.35);
+  color: #f1f5f9;
+}
+
+html.dark .nr-col-chip.is-active {
+  background: rgba(16, 185, 129, 0.18);
+  border-color: #10b981;
+  color: #6ee7b7;
+}
+
+html.dark .nr-col-chip.is-active .nr-col-chip-count {
+  color: #a7f3d0;
+}
+
+
 /* ============================================================================
    Guard Info Admin Lookup View (#tools-guard-info-view)
    Compact, single-elevation hairline dossier — Light, Dark, Mobile & Print
@@ -27172,6 +27353,7 @@ html.dark #tools-clearance-cert-view .cc-form-card {
   }
 
   #apps-regular-resign-panel input[type="date"].cc-input,
+  #apps-regular-resign-panel input[type="month"].cc-input,
   #tools-clearance-cert-view input[type="date"].cc-input {
     font-size: 0.76rem;
     padding: 4px 6px;
@@ -27379,3 +27561,461 @@ html.dark #tools-clearance-cert-view .cc-form-card {
 }
 
 
+
+/* ============================================================================
+   Tools: Finance Hub (#tools-finance-view) — Imprest Requisition & Expense Claim
+   ============================================================================ */
+.tools-icon-finance {
+  background: linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%);
+  color: #047857;
+  border-color: rgba(4, 120, 87, 0.24);
+}
+
+html.dark .tools-icon-finance {
+  background: rgba(16, 185, 129, 0.16);
+  color: #6ee7b7;
+  border-color: rgba(52, 211, 153, 0.3);
+}
+
+.fin-icon-imprest {
+  background: linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%);
+  color: #1d4ed8;
+  border-color: rgba(29, 78, 216, 0.22);
+}
+
+html.dark .fin-icon-imprest {
+  background: rgba(59, 130, 246, 0.18);
+  color: #93c5fd;
+  border-color: rgba(96, 165, 250, 0.3);
+}
+
+.fin-icon-expense {
+  background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+  color: #b45309;
+  border-color: rgba(180, 83, 9, 0.22);
+}
+
+html.dark .fin-icon-expense {
+  background: rgba(245, 158, 11, 0.18);
+  color: #fcd34d;
+  border-color: rgba(251, 191, 36, 0.3);
+}
+
+.fin-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fin-form-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.fin-items-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border-hairline, rgba(148, 163, 184, 0.35));
+}
+
+.fin-items-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.fin-items-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.fin-item-row {
+  border: 1px solid var(--border-hairline, #e2e8f0);
+  border-radius: 10px;
+  padding: 7px 8px;
+  background: var(--bg-surface-subtle, rgba(248, 250, 252, 0.8));
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+html.dark .fin-item-row {
+  border-color: rgba(148, 163, 184, 0.2);
+  background: rgba(15, 23, 42, 0.45);
+}
+
+.fin-item-row-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.fin-item-idx {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--text-muted, #64748b);
+}
+
+.fin-item-remove-btn {
+  width: 22px;
+  height: 22px;
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  border-radius: 6px;
+  background: rgba(254, 226, 226, 0.7);
+  color: #b91c1c;
+  font-size: 14px;
+  line-height: 1;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+html.dark .fin-item-remove-btn {
+  background: rgba(239, 68, 68, 0.18);
+  color: #fca5a5;
+}
+
+.fin-item-fields {
+  display: grid;
+  grid-template-columns: 1.8fr 1fr 0.9fr;
+  gap: 6px;
+}
+
+.fin-item-row.is-expense .fin-item-fields {
+  grid-template-columns: 1.05fr 1.6fr 0.95fr 0.9fr;
+}
+
+@media (max-width: 640px) {
+  .fin-item-fields,
+  .fin-item-row.is-expense .fin-item-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .fin-item-desc {
+    grid-column: 1 / -1;
+  }
+}
+
+.fin-live-total-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(5, 150, 105, 0.28);
+  background: rgba(236, 253, 245, 0.85);
+}
+
+html.dark .fin-live-total-bar {
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(52, 211, 153, 0.3);
+}
+
+.fin-live-total-lbl {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #065f46;
+}
+
+html.dark .fin-live-total-lbl {
+  color: #a7f3d0;
+}
+
+.fin-live-total-val {
+  font-family: var(--font-mono);
+  font-size: 1rem;
+  font-weight: 800;
+  color: #047857;
+}
+
+html.dark .fin-live-total-val {
+  color: #6ee7b7;
+}
+
+/* Printable A4 Finance Sheet */
+.fin-a4-sheet {
+  width: 760px;
+  min-height: 1040px;
+  margin: 0 auto;
+  padding: 40px 44px 44px;
+  background: #ffffff;
+  color: #0f172a;
+  font-family: 'Plus Jakarta Sans', 'Noto Sans Bengali', sans-serif;
+  font-size: 12.5px;
+  line-height: 1.45;
+  box-shadow: 0 8px 26px rgba(15, 23, 42, 0.18);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+}
+
+.fin-sheet-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 12px;
+  border-bottom: 2px solid #0f172a;
+}
+
+.fin-sheet-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.fin-sheet-logo {
+  width: 52px;
+  height: 52px;
+  object-fit: contain;
+}
+
+.fin-sheet-company {
+  margin: 0;
+  font-size: 15.5px;
+  font-weight: 800;
+  color: #0f172a;
+  line-height: 1.2;
+}
+
+.fin-sheet-branch {
+  margin: 2px 0 0;
+  font-size: 11px;
+  color: #475569;
+}
+
+.fin-sheet-doc-badge {
+  border: 1.5px solid #0f172a;
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  background: #f8fafc;
+}
+
+.fin-sheet-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 18px;
+  margin-top: 14px;
+  padding: 10px 12px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+}
+
+.fin-meta-line {
+  display: flex;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.fin-meta-k {
+  font-weight: 700;
+  color: #334155;
+  min-width: 112px;
+  flex-shrink: 0;
+}
+
+.fin-meta-v {
+  color: #0f172a;
+  font-weight: 600;
+  border-bottom: 1px dotted #94a3b8;
+  flex: 1;
+  min-width: 0;
+  word-break: break-word;
+}
+
+.fin-purpose-box {
+  margin-top: 10px;
+  padding: 8px 12px;
+  border: 1px solid #cbd5e1;
+  font-size: 12px;
+  display: flex;
+  gap: 8px;
+}
+
+.fin-purpose-k {
+  font-weight: 700;
+  color: #334155;
+  white-space: nowrap;
+}
+
+.fin-purpose-v {
+  color: #0f172a;
+  flex: 1;
+}
+
+.fin-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 14px;
+  font-size: 12px;
+}
+
+.fin-table th,
+.fin-table td {
+  border: 1px solid #334155;
+  padding: 7px 8px;
+  vertical-align: top;
+}
+
+.fin-table thead th {
+  background: #e2e8f0;
+  color: #0f172a;
+  font-weight: 800;
+  text-transform: uppercase;
+  font-size: 10.5px;
+  letter-spacing: 0.03em;
+}
+
+.fin-table tbody tr {
+  height: 30px;
+}
+
+.fin-col-sl {
+  width: 38px;
+  text-align: center;
+}
+
+.fin-col-date {
+  width: 96px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.fin-col-desc {
+  text-align: left;
+}
+
+.fin-col-ref {
+  width: 130px;
+  text-align: left;
+}
+
+.fin-col-amt {
+  width: 118px;
+  text-align: right;
+  font-family: 'JetBrains Mono', monospace;
+  white-space: nowrap;
+}
+
+.fin-tfoot-lbl {
+  text-align: right;
+  font-weight: 700;
+  background: #f8fafc;
+}
+
+.fin-tfoot-val {
+  text-align: right;
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 800;
+  background: #f8fafc;
+  white-space: nowrap;
+}
+
+.fin-net-row td {
+  background: #ecfdf5;
+  font-size: 13px;
+}
+
+.fin-words-box {
+  margin-top: 10px;
+  padding: 8px 12px;
+  border: 1px solid #334155;
+  font-size: 12px;
+  background: #f8fafc;
+}
+
+.fin-words-box strong {
+  color: #0f172a;
+}
+
+.fin-sig-grid {
+  margin-top: auto;
+  padding-top: 58px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  text-align: center;
+}
+
+.fin-sig-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.fin-sig-name {
+  min-height: 16px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.fin-sig-line {
+  width: 100%;
+  border-top: 1px solid #0f172a;
+  margin-bottom: 4px;
+}
+
+.fin-sig-role {
+  font-size: 11px;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.fin-sig-sub {
+  font-size: 10px;
+  color: #475569;
+}
+
+.fin-a4-capture {
+  box-shadow: none !important;
+  margin: 0 !important;
+}
+
+@media print {
+  body.print-finance-doc > header,
+  body.print-finance-doc > footer,
+  body.print-finance-doc .mobile-bottom-nav,
+  body.print-finance-doc #app-update-banner,
+  body.print-finance-doc #portal-push-banner,
+  body.print-finance-doc #tools-finance-view .cc-nonprint,
+  body.print-finance-doc #tools-finance-view .menu-mod-header {
+    display: none !important;
+  }
+
+  body.print-finance-doc,
+  body.print-finance-doc .main-shell,
+  body.print-finance-doc .container,
+  body.print-finance-doc #tools-page,
+  body.print-finance-doc #tools-finance-view {
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+    max-width: none !important;
+    width: 100% !important;
+  }
+
+  body.print-finance-doc #fin-a4-sheet {
+    width: 100% !important;
+    min-height: 270mm !important;
+    padding: 8mm 10mm !important;
+    box-shadow: none !important;
+    margin: 0 !important;
+  }
+}
