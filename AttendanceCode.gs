@@ -2351,7 +2351,7 @@ const ADMIN_TASK_REGISTRY_ = [
   {
     id: 'email_sync_resync',
     title: 'Re-sync Last Email Attachments',
-    description: 'One-time fast re-scan of the newest matching Gmail Excel attachments to fill missing Blood Groups and guard details without duplicating rows.',
+    description: 'One-time fast re-scan of the newest matching Gmail Excel attachments to fill missing Batch No, Blood Group & guard details without duplicating rows.',
     risk: 'write',
     category: 'utility',
     permanent: false,
@@ -2692,8 +2692,35 @@ const EXTRA_GUARD_FIELDS_ = [
   { header: 'District', aliases: ['district'], group: 'personal', width: 110, align: 'center' },
   { header: 'Home Address', aliases: ['home address', 'address', 'permanent address'], group: 'personal', width: 220, align: 'left' },
   // Training, Posting & Referee (group: ops)
-  { header: 'Batch No', aliases: ['batch no', 'batch'], group: 'ops', width: 88, align: 'center' },
-  { header: 'Trg Id', aliases: ['trg id', 'training id', 'trg no'], group: 'ops', width: 96, align: 'center', isText: true },
+  {
+    header: 'Batch No',
+    aliases: [
+      'batch no', 'batch no.', 'batch number', 'batch', 'batchno', 'batch #',
+      'batch id', 'batch code', 'batch sl', 'batch name',
+      'trg batch', 'trg batch no', 'trg batch no.', 'trg batch number',
+      'training batch', 'training batch no', 'training batch no.', 'training batch number',
+      'basic batch', 'basic batch no', 'induction batch', 'induction batch no',
+      'cts batch', 'cts batch no', 'dts batch', 'dts batch no',
+      'recruit batch', 'joining batch', 'course no', 'course batch',
+      'b no', 'b.no', 'b/no',
+      'ব্যাচ নং', 'ব্যাচ নম্বর', 'ব্যাচ'
+    ],
+    group: 'ops',
+    width: 88,
+    align: 'center',
+    isText: true
+  },
+  {
+    header: 'Trg Id',
+    aliases: [
+      'trg id', 'training id', 'trg no', 'trg no.', 'trg number',
+      'training no', 'training no.', 'training number', 'trg code', 'training code'
+    ],
+    group: 'ops',
+    width: 96,
+    align: 'center',
+    isText: true
+  },
   { header: 'Posting Zone', aliases: ['posting zone', 'zone', 'posting'], group: 'ops', width: 120, align: 'center' },
   { header: 'Referee Zone', aliases: ['referee zone'], group: 'ops', width: 120, align: 'center' },
   { header: 'Referee Clock', aliases: ['referee clock'], group: 'ops', width: 100, align: 'center', isText: true },
@@ -3321,6 +3348,36 @@ function buildGuardsMasterTab_(payload) {
               }
             }
           }
+          // Fuzzy Batch No fallback (never picks referee/emergency/nominee columns)
+          if (def.header === 'Batch No') {
+            for (let c = 0; c < headerRowDisp.length; c++) {
+              if (seenCols[c]) continue;
+              const rawC = String(headerRowDisp[c] || '').trim();
+              const chFlat = headerColKeys[c] || '';
+              if (!chFlat && !rawC) continue;
+              if (/(referee|\bref\b|emergency|nominee|guarantor|parent|father|mother|wife|husband|relative|witness)/.test(chFlat)) {
+                continue;
+              }
+              if (/\bbatch\b/.test(chFlat) || /ব্যাচ/.test(rawC)) {
+                addCol(c);
+              }
+            }
+          }
+          // Fuzzy Trg Id fallback
+          if (def.header === 'Trg Id') {
+            for (let c = 0; c < headerRowDisp.length; c++) {
+              if (seenCols[c]) continue;
+              const rawC = String(headerRowDisp[c] || '').trim();
+              const chFlat = headerColKeys[c] || '';
+              if (!chFlat && !rawC) continue;
+              if (/(referee|\bref\b|emergency|nominee|guarantor|parent|father|mother|wife|husband|relative|witness|\bbatch\b)/.test(chFlat)) {
+                continue;
+              }
+              if (/\b(trg|training)\s*(id|no|number|code)\b/.test(chFlat) || /(ট্রেনিং|প্রশিক্ষণ)\s*(আইডি|নং|নম্বর)/.test(rawC)) {
+                addCol(c);
+              }
+            }
+          }
           return cols;
         };
 
@@ -3361,7 +3418,51 @@ function buildGuardsMasterTab_(payload) {
           const readCols = Math.min(lc, 80);
           const extRange = sh.getRange(dataStartRow, 1, lr - dataStartRow + 1, readCols);
           extRows = extRange.getDisplayValues();
+          try {
+            const mergedRanges = extRange.getMergedRanges();
+            for (let m = 0; m < mergedRanges.length; m++) {
+              const mr = mergedRanges[m];
+              if (mr.getNumRows() > 1 && mr.getNumColumns() === 1) {
+                const c0 = mr.getColumn() - 1;
+                if (c0 < 0 || c0 >= readCols) continue;
+                const firstSheetRow = mr.getRow();
+                const lastSheetRow = firstSheetRow + mr.getNumRows() - 1;
+                const topIdx = firstSheetRow - dataStartRow;
+                let topVal = '';
+                if (topIdx >= 0 && topIdx < extRows.length) {
+                  topVal = extRows[topIdx][c0];
+                } else if (firstSheetRow >= 1 && firstSheetRow - 1 < topVals.length && c0 < topVals[firstSheetRow - 1].length) {
+                  topVal = topVals[firstSheetRow - 1][c0];
+                }
+                if (String(topVal || '').trim() !== '') {
+                  const rStart = Math.max(0, topIdx);
+                  const rEnd = Math.min(extRows.length, lastSheetRow - dataStartRow + 1);
+                  for (let rr = rStart; rr < rEnd; rr++) {
+                    if (!String(extRows[rr][c0] || '').trim()) {
+                      extRows[rr][c0] = topVal;
+                    }
+                  }
+                }
+              }
+            }
+          } catch (_) {}
           extRawRows = extJoiningCol >= 0 ? extRange.getValues() : null;
+        }
+
+        // Fallback Batch No from tab name or top banner only if the tab has no Batch No column at all
+        const batchFieldIdx = EXTRA_GUARD_FIELDS_.findIndex(function (d) { return d.header === 'Batch No'; });
+        let tabBannerBatchNo = '';
+        if (batchFieldIdx >= 0 && (!fieldColLists[batchFieldIdx] || fieldColLists[batchFieldIdx].length === 0)) {
+          tabBannerBatchNo = extractBatchNoFromTitleText_(tabLabel);
+          if (!tabBannerBatchNo && headerRowIdx > 0) {
+            for (let br = 0; br < headerRowIdx && !tabBannerBatchNo; br++) {
+              const rowJoined = Array.isArray(topVals[br]) ? topVals[br].join(' ') : '';
+              tabBannerBatchNo = extractBatchNoFromTitleText_(rowJoined);
+            }
+          }
+          if (tabBannerBatchNo) {
+            detectedColSet[batchFieldIdx] = true;
+          }
         }
 
         // Content-based Mobile No auto-detection: find any column holding 11-digit numbers starting with 01
@@ -3590,28 +3691,35 @@ function buildGuardsMasterTab_(payload) {
 
           for (let f = 0; f < EXTRA_GUARD_FIELDS_.length; f++) {
             const colsList = fieldColLists[f];
-            if (!colsList || colsList.length === 0) continue;
             const existingVal = g.extra[f];
             const hdrName = EXTRA_GUARD_FIELDS_[f].header;
             const isMobileField = hdrName === 'Mobile No';
             const isBloodField = hdrName === 'Blood Group';
-            const isNumericIdField = isMobileField || hdrName === 'NID Number' || hdrName === 'BC Number';
+            const isBatchField = hdrName === 'Batch No';
+            const isNumericIdField = isMobileField || isBatchField || hdrName === 'Trg Id' || hdrName === 'NID Number' || hdrName === 'BC Number';
             if (existingVal && !isPlaceholderFieldValue_(existingVal, isNumericIdField)) continue;
 
-            for (let ci = 0; ci < colsList.length; ci++) {
-              const colIdx = colsList[ci];
-              let val = '';
-              if (isMobileField) {
-                val = normalizeMobileFieldValue_(row[colIdx]);
-              } else if (isBloodField) {
-                val = normalizeBloodGroupFieldValue_(row[colIdx]);
-              } else {
-                val = sanitizeSheetTextValue_(row[colIdx]);
+            if (colsList && colsList.length > 0) {
+              for (let ci = 0; ci < colsList.length; ci++) {
+                const colIdx = colsList[ci];
+                let val = '';
+                if (isMobileField) {
+                  val = normalizeMobileFieldValue_(row[colIdx]);
+                } else if (isBloodField) {
+                  val = normalizeBloodGroupFieldValue_(row[colIdx]);
+                } else if (isBatchField) {
+                  val = normalizeBatchNoFieldValue_(row[colIdx]);
+                } else {
+                  val = sanitizeSheetTextValue_(row[colIdx]);
+                }
+                if (!val || isPlaceholderFieldValue_(val, isNumericIdField)) continue;
+                g.extra[f] = val;
+                extraStats.fieldsPopulated++;
+                break;
               }
-              if (!val || isPlaceholderFieldValue_(val, isNumericIdField)) continue;
-              g.extra[f] = val;
+            } else if (isBatchField && tabBannerBatchNo) {
+              g.extra[f] = tabBannerBatchNo;
               extraStats.fieldsPopulated++;
-              break;
             }
           }
 
@@ -3663,7 +3771,7 @@ function buildGuardsMasterTab_(payload) {
       if (!g || !prev || !prev.extra) continue;
       for (let f = 0; f < EXTRA_GUARD_FIELDS_.length; f++) {
         const hdrName = EXTRA_GUARD_FIELDS_[f].header;
-        const isNumericIdField = hdrName === 'Mobile No' || hdrName === 'NID Number' || hdrName === 'BC Number';
+        const isNumericIdField = hdrName === 'Mobile No' || hdrName === 'Batch No' || hdrName === 'Trg Id' || hdrName === 'NID Number' || hdrName === 'BC Number';
         if (prev.extra[f] && !isPlaceholderFieldValue_(prev.extra[f], isNumericIdField)) {
           if (!g.extra[f] || isPlaceholderFieldValue_(g.extra[f], isNumericIdField)) {
             g.extra[f] = prev.extra[f];
@@ -5188,7 +5296,7 @@ function buildMergedHeaderRow_(grid, headerRowIdx, clockCol) {
     if (r === headerRowIdx + 2) {
       // Only treat row +2 as a sub-header if it explicitly contains sub-header labels (never a data row)
       const joinedSub = row.join(' ');
-      if (clkCell || !/\b(feet|ft|inch|in|zone|branch|name|clock|nid|mobile|date|remarks?)\b/i.test(joinedSub)) {
+      if (clkCell || !/\b(feet|ft|inch|in|zone|branch|name|clock|nid|mobile|date|blood|group|batch|trg|training|remarks?)\b/i.test(joinedSub)) {
         continue;
       }
     }
@@ -5213,8 +5321,8 @@ function buildMergedHeaderRow_(grid, headerRowIdx, clockCol) {
         r > headerRowIdx &&
         (
           (/^height$/i.test(merged[c]) && /^(feet|ft\.?|inch|inches|in\.?)$/i.test(val)) ||
-          (/^(guard|guards|personal|self|own|present|permanent|home|mobile|phone|contact|cell|blood|nid|bc|bank|account|a\/c|ex[\s\-]*g4s|referee|father|mother|joining|birth)$/i.test(merged[c]) &&
-            /^(mobile|phone|contact|no|no\.|number|#|name|date|address|account|a\/c|clock|zone|rank|group|grp|grp\.|gr|gr\.|type|blood|feet|ft|inch|in)$/i.test(val))
+          (/^(guard|guards|personal|self|own|present|permanent|home|mobile|phone|contact|cell|blood|nid|bc|bank|account|a\/c|ex[\s\-]*g4s|referee|father|mother|joining|birth|batch|trg|training|basic|induction|cts|dts)$/i.test(merged[c]) &&
+            /^(mobile|phone|contact|no|no\.|number|#|name|date|address|account|a\/c|clock|zone|rank|group|grp|grp\.|gr|gr\.|type|blood|batch|id|code|feet|ft|inch|in)$/i.test(val))
         )
       ) {
         merged[c] = merged[c] + ' ' + val.replace(/\.$/, '');
@@ -5298,6 +5406,28 @@ function normalizeBloodGroupFieldValue_(raw) {
   const parsed = parseStandardBloodGroup_(raw);
   if (parsed) return parsed;
   return sanitizeSheetTextValue_(raw);
+}
+
+function normalizeBatchNoFieldValue_(raw) {
+  let s = sanitizeSheetTextValue_(raw);
+  if (!s) return '';
+  s = s.replace(/[০-৯]/g, function (ch) {
+    return String(ch.charCodeAt(0) - 0x09E6);
+  });
+  if (/^\d+\.0+$/.test(s)) {
+    s = s.replace(/\.0+$/, '');
+  }
+  return s;
+}
+
+function extractBatchNoFromTitleText_(text) {
+  const s = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!s) return '';
+  const m = s.match(/\b(?:cts|dts|trg|training|basic|induction|recruit)?\s*batch\s*(?:no\.?|number|#|id|code)?\s*[:\-–#]?\s*([A-Za-z0-9][A-Za-z0-9\-\/]{0,16})\b/i);
+  if (!m || !m[1]) return '';
+  const candidate = m[1].trim();
+  if (!/\d/.test(candidate)) return '';
+  return candidate;
 }
 
 function extractEmailAddress_(rawFrom) {
@@ -5524,9 +5654,34 @@ function convertSpreadsheetAttachmentToTabs_(attachment) {
       const lr = Math.min(sh.getLastRow(), 5000);
       const lc = Math.min(sh.getLastColumn(), 80);
       if (lr < 1 || lc < 2) continue;
+      const rng = sh.getRange(1, 1, lr, lc);
+      const grid = rng.getDisplayValues();
+      try {
+        const mergedRanges = rng.getMergedRanges();
+        for (let m = 0; m < mergedRanges.length; m++) {
+          const mr = mergedRanges[m];
+          const numRows = mr.getNumRows();
+          const numCols = mr.getNumColumns();
+          if (numRows > 1 && numCols === 1) {
+            const r0 = mr.getRow() - 1;
+            const c0 = mr.getColumn() - 1;
+            if (r0 >= 0 && r0 < grid.length && c0 >= 0 && c0 < lc) {
+              const topVal = grid[r0][c0];
+              if (String(topVal || '').trim() !== '') {
+                const rEnd = Math.min(r0 + numRows, grid.length);
+                for (let rr = r0 + 1; rr < rEnd; rr++) {
+                  if (!String(grid[rr][c0] || '').trim()) {
+                    grid[rr][c0] = topVal;
+                  }
+                }
+              }
+            }
+          }
+        }
+      } catch (_) {}
       rawTabs.push({
         name: sh.getName(),
-        rows: sh.getRange(1, 1, lr, lc).getDisplayValues()
+        rows: grid
       });
     }
     const norm = normalizeUploadedSheets_({ uploadedSheets: rawTabs });
