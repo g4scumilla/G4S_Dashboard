@@ -412,6 +412,120 @@ async function startServer() {
     }
   });
 
+  app.post('/api/transliterate-name', async (req, res) => {
+    try {
+      const sourceName = String(req.body?.name || '').replace(/\s+/g, ' ').trim().slice(0, 140);
+      if (!sourceName) {
+        return res.status(400).json({ ok: false, error: 'Name is required.' });
+      }
+      if (!/[a-zA-Z]/.test(sourceName)) {
+        return res.json({ ok: true, provider: 'passthrough', banglaName: sourceName });
+      }
+
+      const systemPrompt =
+        'You transliterate Bangladeshi person names from English/Latin script into natural, standard Bangladeshi Bengali script (বাংলা). ' +
+        'Convert "Md."/"Md" -> "মোঃ", "Mst."/"Mst" -> "মোছাঃ", "Sk."/"Sheikh" -> "শেখ". ' +
+        'Return ONLY valid JSON: {"banglaName":"..."} with no English words or explanations.';
+      const payload = {
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: `Convert this Bangladeshi person name to standard Bengali script: "${sourceName}"` }
+        ],
+        max_tokens: 80,
+        temperature: 0
+      };
+
+      const sanitizeOut = (raw: unknown): string => {
+        if (!raw) return '';
+        let txt = '';
+        if (typeof raw === 'object' && !Array.isArray(raw)) {
+          const obj = raw as Record<string, unknown>;
+          txt = String(obj.banglaName ?? obj.bangla_name ?? obj.name ?? obj.response ?? '');
+        } else {
+          txt = String(raw);
+        }
+        txt = txt.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+        try {
+          const parsed = JSON.parse(txt) as Record<string, unknown>;
+          txt = String(parsed.banglaName ?? parsed.bangla_name ?? parsed.name ?? txt);
+        } catch {
+          const m = txt.match(/\{[\s\S]*\}/);
+          if (m) {
+            try {
+              const parsed = JSON.parse(m[0]) as Record<string, unknown>;
+              txt = String(parsed.banglaName ?? parsed.bangla_name ?? parsed.name ?? txt);
+            } catch {
+              // keep txt
+            }
+          }
+        }
+        const cleaned = txt
+          .replace(/^(?:নাম|banglaName|bangla|name)\s*[:ঃ=-]?\s*/iu, '')
+          .replace(/^["'`“”‘’]+|["'`“”‘’]+$/g, '')
+          .replace(/\s+/g, ' ')
+          .trim();
+        if (!cleaned || !/[\u0980-\u09FF]/.test(cleaned) || /[a-zA-Z]/.test(cleaned)) return '';
+        return cleaned;
+      };
+
+      const cfAccountId = (process.env.CLOUDFLARE_ACCOUNT_ID || '').trim();
+      const cfApiToken = (process.env.CLOUDFLARE_API_TOKEN || '').trim();
+      const rawReq = req as unknown as { raw?: { env?: { AI?: { run: (model: string, input: unknown) => Promise<unknown> } } } };
+      const cfAi = rawReq.raw?.env?.AI;
+      const models = [
+        '@cf/meta/llama-4-scout-17b-16e-instruct',
+        '@cf/mistralai/mistral-small-3.1-24b-instruct',
+        '@cf/meta/llama-3.1-8b-instruct-fast'
+      ];
+
+      if (cfAi && typeof cfAi.run === 'function') {
+        for (const model of models) {
+          try {
+            const out = sanitizeOut(await cfAi.run(model, payload));
+            if (out) return res.json({ ok: true, provider: 'cloudflare-workers-ai', banglaName: out });
+          } catch {
+            // Try next model
+          }
+        }
+      }
+
+      if (cfAccountId && cfApiToken) {
+        for (const model of models) {
+          try {
+            const resp = await fetch(
+              `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(cfAccountId)}/ai/run/${model}`,
+              {
+                method: 'POST',
+                headers: {
+                  Authorization: `Bearer ${cfApiToken}`,
+                  'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(payload)
+              }
+            );
+            const json = (await resp.json().catch(() => null)) as { success?: boolean; result?: unknown } | null;
+            if (resp.ok && json && json.success !== false) {
+              const out = sanitizeOut(json.result ?? json);
+              if (out) return res.json({ ok: true, provider: 'cloudflare-workers-ai-rest', banglaName: out });
+            }
+          } catch {
+            // Try next model
+          }
+        }
+      }
+
+      return res.status(503).json({
+        ok: false,
+        error: 'Workers AI is not configured in this local runtime.'
+      });
+    } catch (err: unknown) {
+      return res.status(500).json({
+        ok: false,
+        error: String((err as { message?: string })?.message || 'Failed to convert name.')
+      });
+    }
+  });
+
   app.get('/api/health', (_req, res) => {
     res.json({
       ok: true

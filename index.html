@@ -7684,9 +7684,13 @@ Best regards,</textarea>
                   </div>
 
                   <div class="cc-form-grid">
-                    <div class="cc-field">
+                    <div class="cc-field cc-field-full">
                       <label for="app-reg-name-input" class="cc-label" data-i18n="apps.reg.lbl.name">Name (Bangla preferred)</label>
-                      <input id="app-reg-name-input" type="text" lang="bn" class="cc-input" placeholder="নাম (বাংলায় লিখুন)" data-i18n-placeholder="apps.reg.ph.name" />
+                      <div class="cc-lookup-row">
+                        <input id="app-reg-name-input" type="text" lang="bn" class="cc-input" placeholder="নাম (বাংলায় লিখুন)" data-i18n-placeholder="apps.reg.ph.name" />
+                        <button type="button" id="app-reg-convert-name-btn" class="btn btn-mint-outline btn-compact cc-lookup-btn hidden" data-i18n="apps.reg.convertNameBtn">En → বাংলা</button>
+                      </div>
+                      <div id="app-reg-name-hint" class="app-reg-field-hint hidden"></div>
                     </div>
                     <div class="cc-field">
                       <label for="app-reg-designation-input" class="cc-label" data-i18n="apps.reg.lbl.designation">Designation</label>
@@ -7763,7 +7767,6 @@ Best regards,</textarea>
                       <div class="app-reg-salutation">জনাব,</div>
 
                       <p id="app-reg-p-body-1" class="app-reg-para"></p>
-                      <p id="app-reg-p-body-2" class="app-reg-para"></p>
 
                       <p class="app-reg-para app-reg-closing-para">
                         অতএব, মহোদয় সমীপে বিনীত নিবেদন এই যে, উপরোক্ত বিষয়টি সদয় বিবেচনা করে আমাকে চাকরি হতে অব্যাহতি প্রদান পূর্বক বাধিত করিবেন।
@@ -7773,12 +7776,11 @@ Best regards,</textarea>
                         <div class="app-reg-sig-block">
                           <div class="app-reg-sig-heading">বিনীত নিবেদক,</div>
                           <div class="app-reg-sig-space"></div>
-                          <div class="app-reg-sig-line">স্বাক্ষরঃ ........................................</div>
-                          <div class="app-reg-sig-meta">নামঃ <span id="app-reg-p-sig-name"></span></div>
-                          <div class="app-reg-sig-meta">পদবিঃ <span id="app-reg-p-sig-desig"></span></div>
-                          <div class="app-reg-sig-meta">ক্লক নংঃ <span id="app-reg-p-sig-clock"></span></div>
-                          <div class="app-reg-sig-meta">মোবাইল নংঃ <span id="app-reg-p-sig-mobile"></span></div>
-                          <div class="app-reg-sig-meta">তারিখঃ <span id="app-reg-p-sig-date"></span></div>
+                          <div class="app-reg-sig-meta app-reg-strong"><span id="app-reg-p-sig-name"></span></div>
+                          <div class="app-reg-sig-meta"><span id="app-reg-p-sig-desig"></span></div>
+                          <div class="app-reg-sig-meta">ক্লক- <span id="app-reg-p-sig-clock"></span></div>
+                          <div class="app-reg-sig-meta">জি ফোর এস কুমিল্লা ব্রাঞ্চ</div>
+                          <div class="app-reg-sig-meta"><span id="app-reg-p-sig-mobile"></span></div>
                         </div>
                       </div>
                     </div>

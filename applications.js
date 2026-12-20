@@ -41,12 +41,826 @@ const BN_RANK_MAP = {
   'd.a.o': 'ডি এ ও'
 };
 
+const BN_SINGLE_LETTER_MAP = {
+  a: 'এ',
+  b: 'বি',
+  c: 'সি',
+  d: 'ডি',
+  e: 'ই',
+  f: 'এফ',
+  g: 'জি',
+  h: 'এইচ',
+  i: 'আই',
+  j: 'জে',
+  k: 'কে',
+  l: 'এল',
+  m: 'এম',
+  n: 'এন',
+  o: 'ও',
+  p: 'পি',
+  q: 'কিউ',
+  r: 'আর',
+  s: 'এস',
+  t: 'টি',
+  u: 'ইউ',
+  v: 'ভি',
+  w: 'ডব্লিউ',
+  x: 'এক্স',
+  y: 'ওয়াই',
+  z: 'জেড'
+};
+
+const BN_NAME_DICT = {
+  md: 'মোঃ',
+  mohd: 'মোঃ',
+  mohammad: 'মোহাম্মদ',
+  mohammed: 'মোহাম্মদ',
+  muhammad: 'মুহাম্মদ',
+  muhammed: 'মুহাম্মদ',
+  mst: 'মোছাঃ',
+  most: 'মোছাঃ',
+  musammat: 'মোসাম্মৎ',
+  sk: 'শেখ',
+  sheikh: 'শেখ',
+  shaikh: 'শেখ',
+  shek: 'শেখ',
+  shri: 'শ্রী',
+  sri: 'শ্রী',
+  shree: 'শ্রী',
+  sree: 'শ্রী',
+  mir: 'মীর',
+  syed: 'সৈয়দ',
+  kazi: 'কাজী',
+  qazi: 'কাজী',
+  gazi: 'গাজী',
+  gazy: 'গাজী',
+  haji: 'হাজী',
+  hazi: 'হাজী',
+  dr: 'ডাঃ',
+  abdul: 'আব্দুল',
+  abdur: 'আব্দুর',
+  abdus: 'আব্দুস',
+  abdu: 'আব্দু',
+  abdullah: 'আবদুল্লাহ',
+  abbas: 'আব্বাস',
+  abed: 'আবেদ',
+  abedin: 'আবেদীন',
+  abid: 'আবিদ',
+  abir: 'আবীর',
+  abu: 'আবু',
+  abul: 'আবুল',
+  adel: 'আদেল',
+  adil: 'আদিল',
+  adnan: 'আদনান',
+  afjal: 'আফজাল',
+  afzal: 'আফজাল',
+  afsar: 'আফসার',
+  ahad: 'আহাদ',
+  ahmad: 'আহমদ',
+  ahamed: 'আহমেদ',
+  ahammed: 'আহমেদ',
+  ahmed: 'আহমেদ',
+  ahsan: 'আহসান',
+  ajgar: 'আজগর',
+  ajit: 'অজিত',
+  ajmal: 'আজমল',
+  akanda: 'আকন্দ',
+  akbar: 'আকবর',
+  akbor: 'আকবর',
+  akhtar: 'আখতার',
+  akhter: 'আক্তার',
+  akond: 'আকন্দ',
+  akonda: 'আকন্দ',
+  akram: 'আকরাম',
+  aktar: 'আক্তার',
+  akter: 'আক্তার',
+  akther: 'আক্তার',
+  al: 'আল',
+  alam: 'আলম',
+  alamgir: 'আলমগীর',
+  ali: 'আলী',
+  alif: 'আলিফ',
+  alim: 'আলিম',
+  alom: 'আলম',
+  alomgir: 'আলমগীর',
+  altab: 'আলতাব',
+  altaf: 'আলতাফ',
+  amal: 'অমল',
+  aman: 'আমান',
+  amanullah: 'আমানুল্লাহ',
+  amin: 'আমিন',
+  aminul: 'আমিনুল',
+  amir: 'আমির',
+  amirul: 'আমিরুল',
+  amjad: 'আমজাদ',
+  amzad: 'আমজাদ',
+  ananda: 'আনন্দ',
+  anirban: 'অনির্বাণ',
+  anis: 'আনিস',
+  anisur: 'আনিসুর',
+  anjuman: 'আঞ্জুমান',
+  anowar: 'আনোয়ার',
+  anwar: 'আনোয়ার',
+  apu: 'অপু',
+  arafat: 'আরাফাত',
+  aref: 'আরেফ',
+  arefin: 'আরেফিন',
+  arif: 'আরিফ',
+  ariful: 'আরিফুল',
+  arman: 'আরমান',
+  ashik: 'আশিক',
+  ashiq: 'আশিক',
+  ashiqur: 'আশিকুর',
+  ashis: 'আশিষ',
+  ashish: 'আশিষ',
+  ashraf: 'আশরাফ',
+  ashraful: 'আশরাফুল',
+  asif: 'আসিফ',
+  aslam: 'আসলাম',
+  asraful: 'আশরাফুল',
+  ataur: 'আতাউর',
+  atiqu: 'আতিক',
+  atique: 'আতিক',
+  atiq: 'আতিক',
+  atiqul: 'আতিকুল',
+  atiqur: 'আতিকুর',
+  aulad: 'আওলাদ',
+  awal: 'আওয়াল',
+  ayub: 'আইয়ুব',
+  azad: 'আজাদ',
+  azam: 'আজম',
+  azhar: 'আজহার',
+  azharul: 'আজহারুল',
+  azim: 'আজিম',
+  aziz: 'আজিজ',
+  azizul: 'আজিজুল',
+  azizur: 'আজিজুর',
+  babul: 'বাবুল',
+  bachchu: 'বাচ্চু',
+  badal: 'বাদল',
+  badol: 'বাদল',
+  badsha: 'বাদশা',
+  bahar: 'বাহার',
+  bakul: 'বকুল',
+  banerjee: 'ব্যানার্জী',
+  bappi: 'বাপ্পি',
+  barik: 'বারিক',
+  barkat: 'বরকত',
+  barman: 'বর্মণ',
+  barua: 'বড়ুয়া',
+  baset: 'বাসেত',
+  bashar: 'বাশার',
+  bashir: 'বশির',
+  basir: 'বশির',
+  baten: 'বাতেন',
+  bazlu: 'বজলু',
+  bazlur: 'বজলুর',
+  begum: 'বেগম',
+  belal: 'বেলাল',
+  belayet: 'বেলায়েত',
+  bepari: 'বেপারী',
+  bepary: 'বেপারী',
+  bhabesh: 'ভবেশ',
+  bhajan: 'ভজন',
+  bhattacharjee: 'ভট্টাচার্য',
+  bhuiyan: 'ভূঁইয়া',
+  bhuyan: 'ভূঁইয়া',
+  bilal: 'বিলাল',
+  billal: 'বিল্লাল',
+  bimal: 'বিমল',
+  biplab: 'বিপ্লব',
+  biplob: 'বিপ্লব',
+  bipul: 'বিপুল',
+  bishnu: 'বিষ্ণু',
+  bishwajit: 'বিশ্বজিৎ',
+  biswajit: 'বিশ্বজিৎ',
+  biswas: 'বিশ্বাস',
+  borhan: 'বোরহান',
+  bulbul: 'বুলবুল',
+  burhan: 'বুরহান',
+  chakraborty: 'চক্রবর্তী',
+  chandan: 'চন্দন',
+  chandra: 'চন্দ্র',
+  chatterjee: 'চ্যাটার্জী',
+  choton: 'ছোটন',
+  chowdhury: 'চৌধুরী',
+  chowdury: 'চৌধুরী',
+  chunu: 'চুনু',
+  dabir: 'দবির',
+  dalim: 'ডালিম',
+  danesh: 'দানেছ',
+  das: 'দাস',
+  debashis: 'দেবাশীষ',
+  debashish: 'দেবাশীষ',
+  debnath: 'দেবনাথ',
+  delowar: 'দেলোয়ার',
+  delwar: 'দেলোয়ার',
+  dey: 'দে',
+  didar: 'দিদার',
+  didarul: 'দিদারুল',
+  dipak: 'দীপক',
+  dipankar: 'দীপঙ্কর',
+  dipok: 'দীপক',
+  dipu: 'দীপু',
+  dulal: 'দুলাল',
+  dulu: 'দুলু',
+  ebrahim: 'ইব্রাহিম',
+  ekram: 'একরাম',
+  ekramul: 'একরামুল',
+  elias: 'ইলিয়াস',
+  eliyas: 'ইলিয়াস',
+  emdad: 'এমদাদ',
+  emdadul: 'এমদাদুল',
+  emran: 'এমরান',
+  enam: 'এনাম',
+  enamul: 'এনামুল',
+  erfan: 'এরফান',
+  ershad: 'এরশাদ',
+  eshak: 'ইসহাক',
+  esrail: 'ইসরাইল',
+  eyasin: 'ইয়াসিন',
+  fahim: 'ফাহিম',
+  faisal: 'ফয়সাল',
+  fakhrul: 'ফখরুল',
+  fakir: 'ফকির',
+  farhad: 'ফরহাদ',
+  farid: 'ফরিদ',
+  faridul: 'ফরিদুল',
+  faruk: 'ফারুক',
+  faruque: 'ফারুক',
+  fatema: 'ফাতেমা',
+  fazal: 'ফজল',
+  fazle: 'ফজলে',
+  fazlu: 'ফজলু',
+  fazlul: 'ফজলুল',
+  fazlur: 'ফজলুর',
+  ferdaus: 'ফেরদৌস',
+  ferdous: 'ফেরদৌস',
+  firoj: 'ফিরোজ',
+  firoz: 'ফিরোজ',
+  forhad: 'ফরহাদ',
+  forid: 'ফরিদ',
+  foysal: 'ফয়সাল',
+  fozlor: 'ফজলুর',
+  fozlur: 'ফজলুর',
+  ful: 'ফুল',
+  gaffar: 'গাফফার',
+  gafur: 'গফুর',
+  ganesh: 'গণেশ',
+  ghosh: 'ঘোষ',
+  ghulam: 'গোলাম',
+  gias: 'গিয়াস',
+  giasuddin: 'গিয়াসউদ্দিন',
+  giyas: 'গিয়াস',
+  gobinda: 'গোবিন্দ',
+  golam: 'গোলাম',
+  gopal: 'গোপাল',
+  gouranga: 'গৌরাঙ্গ',
+  habib: 'হাবিব',
+  habibur: 'হাবিবুর',
+  hadi: 'হাদী',
+  hafez: 'হাফেজ',
+  hafiz: 'হাফিজ',
+  hafizur: 'হাফিজুর',
+  haider: 'হায়দার',
+  hakim: 'হাকিম',
+  halim: 'হালিম',
+  hamid: 'হামিদ',
+  hamidul: 'হামিদুল',
+  hamidur: 'হামিদুর',
+  hanif: 'হানিফ',
+  hannan: 'হান্নান',
+  haque: 'হক',
+  haradhan: 'হারাধন',
+  harez: 'হারেজ',
+  haris: 'হারিস',
+  harun: 'হারুন',
+  harunur: 'হারুনুর',
+  hasan: 'হাসান',
+  hasanul: 'হাসানুল',
+  hashem: 'হাশেম',
+  hasib: 'হাসিব',
+  hasibul: 'হাসিবুল',
+  hasina: 'হাসিনা',
+  hasmat: 'হাসমত',
+  hassan: 'হাসান',
+  hayat: 'হায়াত',
+  hazrat: 'হজরত',
+  helal: 'হেলাল',
+  hemanta: 'হেমন্ত',
+  hira: 'হীরা',
+  hoque: 'হক',
+  hossain: 'হোসেন',
+  hossein: 'হোসেন',
+  hossen: 'হোসেন',
+  howlader: 'হাওলাদার',
+  humayun: 'হুমায়ুন',
+  hussain: 'হোসেন',
+  ibrahim: 'ইব্রাহিম',
+  idris: 'ইদ্রিস',
+  idrish: 'ইদ্রিস',
+  ikbal: 'ইকবাল',
+  ikram: 'ইকরাম',
+  ilias: 'ইলিয়াস',
+  ilious: 'ইলিয়াস',
+  imam: 'ইমাম',
+  imdadul: 'ইমদাদুল',
+  imran: 'ইমরান',
+  imtiaj: 'ইমতিয়াজ',
+  imtiaz: 'ইমতিয়াজ',
+  injamul: 'ইনজামুল',
+  iqbal: 'ইকবাল',
+  irfan: 'ইরফান',
+  ishak: 'ইসহাক',
+  ishaq: 'ইসহাক',
+  islam: 'ইসলাম',
+  ismail: 'ইসমাইল',
+  israfil: 'ইসরাফিল',
+  israil: 'ইসরাইল',
+  jabbar: 'জব্বার',
+  jafar: 'জাফর',
+  jafor: 'জাফর',
+  jagadish: 'জগদীশ',
+  jahangir: 'জাহাঙ্গীর',
+  jahid: 'জাহিদ',
+  jahidul: 'জাহিদুল',
+  jahir: 'জহির',
+  jahirul: 'জহিরুল',
+  jalal: 'জালাল',
+  jalil: 'জলিল',
+  jamal: 'জামাল',
+  jamil: 'জামিল',
+  jashim: 'জসিম',
+  jasim: 'জসিম',
+  jawad: 'জাওয়াদ',
+  jewel: 'জুয়েল',
+  jibon: 'জীবন',
+  jillur: 'জিল্লুর',
+  johir: 'জহির',
+  johirul: 'জহিরুল',
+  joynal: 'জয়নাল',
+  jubayer: 'জুবায়ের',
+  juel: 'জুয়েল',
+  julfikar: 'জুলফিকার',
+  junayed: 'জুনায়েদ',
+  kabir: 'কবির',
+  kader: 'কাদের',
+  kafil: 'কফিল',
+  kaiser: 'কায়সার',
+  kalam: 'কালাম',
+  kalim: 'কলিম',
+  kalipada: 'কালিপদ',
+  kallol: 'কল্লোল',
+  kamal: 'কামাল',
+  kamrul: 'কামরুল',
+  kamruzzaman: 'কামরুজ্জামান',
+  kanai: 'কানাই',
+  karim: 'করিম',
+  kartik: 'কার্তিক',
+  kashem: 'কাশেম',
+  kawsar: 'কাওসার',
+  kawser: 'কাওসার',
+  kayum: 'কাইয়ুম',
+  khairul: 'খাইরুল',
+  khaled: 'খালেদ',
+  khalek: 'খালেক',
+  khaleque: 'খালেক',
+  khalid: 'খালিদ',
+  khalil: 'খলিল',
+  khalilur: 'খলিলুর',
+  khan: 'খান',
+  khandaker: 'খন্দকার',
+  khandokar: 'খন্দকার',
+  khatun: 'খাতুন',
+  khayer: 'খায়ের',
+  khokon: 'খোকন',
+  khorshed: 'খোরশেদ',
+  kibria: 'কিবরিয়া',
+  kobir: 'কবির',
+  koddus: 'কুদ্দুস',
+  komol: 'কমল',
+  korban: 'কোরবান',
+  krishna: 'কৃষ্ণ',
+  kuddus: 'কুদ্দুস',
+  kumar: 'কুমার',
+  lablu: 'লাবলু',
+  latif: 'লতিফ',
+  limon: 'লিমন',
+  lipon: 'লিপন',
+  liton: 'লিটন',
+  lokman: 'লোকমান',
+  lutfar: 'লুৎফর',
+  lutfor: 'লুৎফর',
+  lutfur: 'লুৎফর',
+  madhu: 'মধু',
+  mahabub: 'মাহবুব',
+  mahabubur: 'মাহবুবুর',
+  mahbub: 'মাহবুব',
+  mahbubur: 'মাহবুবুর',
+  mahfuz: 'মাহফুজ',
+  mahfuzur: 'মাহফুজুর',
+  mahmodul: 'মাহমুদুল',
+  mahmud: 'মাহমুদ',
+  mahmudul: 'মাহমুদুল',
+  mainuddin: 'মাইনুদ্দিন',
+  majed: 'মাজেদ',
+  majedur: 'মাজেদুর',
+  majharul: 'মাজহারুল',
+  majibar: 'মজিবর',
+  majibur: 'মজিবুর',
+  majumder: 'মজুমদার',
+  maksud: 'মাকসুদ',
+  malek: 'মালেক',
+  mamun: 'মামুন',
+  mandal: 'মন্ডল',
+  manik: 'মানিক',
+  manjur: 'মঞ্জুর',
+  manjurul: 'মঞ্জুরুল',
+  mannan: 'মান্নান',
+  manowar: 'মনোয়ার',
+  mansur: 'মনসুর',
+  maruf: 'মারুফ',
+  masud: 'মাসুদ',
+  masudul: 'মাসুদুল',
+  masum: 'মাসুম',
+  matiar: 'মতিয়ার',
+  matin: 'মতিন',
+  matiur: 'মতিউর',
+  mazharul: 'মাজহারুল',
+  mazumder: 'মজুমদার',
+  mehedi: 'মেহেদী',
+  meher: 'মেহের',
+  mesbah: 'মেসবাহ',
+  mia: 'মিয়া',
+  miah: 'মিয়া',
+  milan: 'মিলন',
+  milon: 'মিলন',
+  minhaz: 'মিনহাজ',
+  mintu: 'মিন্টু',
+  miraj: 'মিরাজ',
+  mirdha: 'মৃধা',
+  mizan: 'মিজান',
+  mizanur: 'মিজানুর',
+  moazzem: 'মোয়াজ্জেম',
+  mofiz: 'মফিজ',
+  mofizul: 'মফিজুল',
+  mofizur: 'মফিজুর',
+  mohiuddin: 'মহিউদ্দিন',
+  mohsin: 'মহসিন',
+  moin: 'মঈন',
+  moinul: 'মঈনুল',
+  mojib: 'মজিব',
+  mojibur: 'মজিবুর',
+  mojumder: 'মজুমদার',
+  mokbul: 'মকবুল',
+  mokhlesur: 'মোখলেছুর',
+  moktar: 'মোক্তার',
+  mokter: 'মোক্তার',
+  molla: 'মোল্লা',
+  mollah: 'মোল্লা',
+  momin: 'মমিন',
+  mominul: 'মমিনুল',
+  mondal: 'মন্ডল',
+  monir: 'মনির',
+  monirul: 'মনিরুল',
+  moniruzzaman: 'মনিরুজ্জামান',
+  monjur: 'মঞ্জুর',
+  monjurul: 'মঞ্জুরুল',
+  monowar: 'মনোয়ার',
+  monsur: 'মনসুর',
+  monu: 'মনু',
+  morshed: 'মোরশেদ',
+  mosharaf: 'মোশারফ',
+  mosharof: 'মোশারফ',
+  mosharraf: 'মোশাররফ',
+  moslem: 'মোসলেম',
+  mostafa: 'মোস্তফা',
+  mostafiz: 'মোস্তাফিজ',
+  mostafizur: 'মোস্তাফিজুর',
+  motaleb: 'মোতালেব',
+  motiar: 'মতিয়ার',
+  motiur: 'মতিউর',
+  mozammel: 'মোজাম্মেল',
+  mridha: 'মৃধা',
+  mujib: 'মুজিব',
+  mujibur: 'মুজিবুর',
+  mukherjee: 'মুখার্জী',
+  muktar: 'মুক্তার',
+  mukul: 'মুকুল',
+  munshi: 'মুন্সী',
+  munsi: 'মুন্সী',
+  murad: 'মুরাদ',
+  murshed: 'মুরশেদ',
+  musa: 'মুসা',
+  muslem: 'মুসলেম',
+  muslim: 'মুসলিম',
+  mustafa: 'মুস্তাফা',
+  mustafizur: 'মুস্তাফিজুর',
+  nabab: 'নবাব',
+  nahid: 'নাহিদ',
+  naim: 'নাইম',
+  najmul: 'নাজমুল',
+  najrul: 'নজরুল',
+  nannu: 'নান্নু',
+  narayan: 'নারায়ণ',
+  nasir: 'নাসির',
+  nasiruddin: 'নাসিরউদ্দিন',
+  nasrin: 'নাসরিন',
+  nath: 'নাথ',
+  nawab: 'নওয়াব',
+  nayeem: 'নাঈম',
+  nayem: 'নায়েম',
+  nayon: 'নয়ন',
+  nazim: 'নাজিম',
+  nazmul: 'নাজমুল',
+  nazrul: 'নজরুল',
+  nejam: 'নিজাম',
+  neyamat: 'নেয়ামত',
+  nitai: 'নিতাই',
+  nizam: 'নিজাম',
+  nobab: 'নবাব',
+  noor: 'নূর',
+  noorul: 'নূরুল',
+  noyon: 'নয়ন',
+  nur: 'নূর',
+  nurul: 'নূরুল',
+  nuruzzaman: 'নুরুজ্জামান',
+  obaidul: 'ওবায়দুল',
+  obaydul: 'ওবায়দুল',
+  ohab: 'ওহাব',
+  ohid: 'ওহিদ',
+  ohidul: 'অহিদুল',
+  omar: 'ওমর',
+  omor: 'ওমর',
+  osman: 'ওসমান',
+  palash: 'পলাশ',
+  pankaj: 'পঙ্কজ',
+  partha: 'পার্থ',
+  parveen: 'পারভীন',
+  parvej: 'পারভেজ',
+  parvez: 'পারভেজ',
+  parvin: 'পারভীন',
+  patowary: 'পাটোয়ারী',
+  patwary: 'পাটোয়ারী',
+  paul: 'পাল',
+  pavel: 'পাভেল',
+  piyas: 'পিয়াস',
+  polash: 'পলাশ',
+  pradip: 'প্রদীপ',
+  pranab: 'প্রণব',
+  prashanta: 'প্রশান্ত',
+  prodeep: 'প্রদীপ',
+  prodhan: 'প্রধান',
+  prodip: 'প্রদীপ',
+  qamar: 'কামর',
+  quddus: 'কুদ্দুস',
+  rabbi: 'রাব্বি',
+  rabi: 'রবি',
+  rabiul: 'রবিউল',
+  rafiq: 'রফিক',
+  rafique: 'রফিক',
+  rafiqul: 'রফিকুল',
+  rahaman: 'রহমান',
+  rahan: 'রায়হান',
+  rahim: 'রহিম',
+  rahman: 'রহমান',
+  raihan: 'রায়হান',
+  raisul: 'রাইসুল',
+  rajab: 'রজব',
+  rajib: 'রাজীব',
+  rajjak: 'রাজ্জাক',
+  raju: 'রাজু',
+  rakib: 'রাকিব',
+  rakibul: 'রাকিবুল',
+  ramjan: 'রমজান',
+  rana: 'রানা',
+  ranjit: 'রঞ্জিত',
+  rasel: 'রাসেল',
+  rashed: 'রাশেদ',
+  rashedul: 'রাশেদুল',
+  rashid: 'রশিদ',
+  rashidul: 'রশিদুল',
+  ratan: 'রতন',
+  raton: 'রতন',
+  ray: 'রায়',
+  rayhan: 'রায়হান',
+  razzak: 'রাজ্জাক',
+  razzaq: 'রাজ্জাক',
+  rehan: 'রেহান',
+  reza: 'রেজা',
+  rezaul: 'রেজাউল',
+  riaz: 'রিয়াজ',
+  riazuddin: 'রিয়াজউদ্দিন',
+  ripon: 'রিপন',
+  riyad: 'রিয়াদ',
+  rob: 'রব',
+  robel: 'রুবেল',
+  robi: 'রবি',
+  robiul: 'রবিউল',
+  rofiq: 'রফিক',
+  rofiqul: 'রফিকুল',
+  rohim: 'রহিম',
+  rohman: 'রহমান',
+  rois: 'রইস',
+  rokib: 'রকিব',
+  rokibul: 'রকিবুল',
+  romjan: 'রমজান',
+  roni: 'রনি',
+  rony: 'রনি',
+  roy: 'রায়',
+  rubel: 'রুবেল',
+  ruhul: 'রুহুল',
+  rupom: 'রূপম',
+  rustam: 'রুস্তম',
+  saad: 'সাদ',
+  sabbir: 'সাব্বির',
+  sabuj: 'সবুজ',
+  sadek: 'সাদেক',
+  sadeq: 'সাদেক',
+  sadik: 'সাদিক',
+  sadiq: 'সাদিক',
+  sagar: 'সাগর',
+  sagor: 'সাগর',
+  saha: 'সাহা',
+  sahab: 'সাহাব',
+  sahabuddin: 'শাহাবুদ্দিন',
+  sahadat: 'শাহাদাত',
+  sahid: 'শহীদ',
+  sahidul: 'শহীদুল',
+  sahin: 'শাহীন',
+  saif: 'সাইফ',
+  saifuddin: 'সাইফুদ্দিন',
+  saiful: 'সাইফুল',
+  sajib: 'সজীব',
+  sajid: 'সাজিদ',
+  sajjad: 'সাজ্জাদ',
+  sakib: 'সাকিব',
+  sakil: 'শাকিল',
+  sakhawat: 'সাখাওয়াত',
+  salah: 'সালাহ',
+  salahuddin: 'সালাহউদ্দিন',
+  salam: 'সালাম',
+  saleh: 'সালেহ',
+  salim: 'সেলিম',
+  samad: 'সামাদ',
+  samim: 'শামীম',
+  samir: 'সমীর',
+  samsul: 'শামসুল',
+  sanjit: 'সঞ্জিত',
+  sanowar: 'সানোয়ার',
+  santu: 'সন্টু',
+  sarkar: 'সরকার',
+  sarker: 'সরকার',
+  sarowar: 'সারোয়ার',
+  sarwar: 'সারোয়ার',
+  selim: 'সেলিম',
+  sen: 'সেন',
+  shabuddin: 'শাহাবুদ্দিন',
+  shafiq: 'শফিক',
+  shafique: 'শফিক',
+  shafiqul: 'শফিকুল',
+  shah: 'শাহ',
+  shaha: 'সাহা',
+  shahabuddin: 'শাহাবুদ্দিন',
+  shahadat: 'শাহাদাত',
+  shahalam: 'শাহ আলম',
+  shahan: 'শাহান',
+  shaheen: 'শাহীন',
+  shahid: 'শহীদ',
+  shahidul: 'শহীদুল',
+  shahidullah: 'শহীদুল্লাহ',
+  shahin: 'শাহীন',
+  shahinur: 'শাহিনুর',
+  shahjahan: 'শাহজাহান',
+  shahjalal: 'শাহজালাল',
+  shahriar: 'শাহরিয়ার',
+  shajahan: 'শাজাহান',
+  shakhawat: 'শাখাওয়াত',
+  shakil: 'শাকিল',
+  shamim: 'শামীম',
+  shamsu: 'শামসু',
+  shamsuddin: 'শামসুদ্দিন',
+  shamsul: 'শামসুল',
+  shankar: 'শংকর',
+  shanto: 'শান্ত',
+  sharif: 'শরিফ',
+  shariful: 'শরিফুল',
+  sharma: 'শর্মা',
+  shibli: 'শিবলী',
+  shibly: 'শিবলী',
+  shikder: 'শিকদার',
+  shil: 'শীল',
+  shimul: 'শিমুল',
+  shohag: 'সোহাগ',
+  shohel: 'সোহেল',
+  shohid: 'শহীদ',
+  shohidul: 'শহীদুল',
+  shorif: 'শরিফ',
+  shoriful: 'শরিফুল',
+  shuvo: 'শুভ',
+  siddik: 'সিদ্দিক',
+  siddiq: 'সিদ্দিক',
+  siddique: 'সিদ্দিক',
+  siddiqur: 'সিদ্দিকুর',
+  sikdar: 'সিকদার',
+  sikder: 'সিকদার',
+  siraj: 'সিরাজ',
+  sirajul: 'সিরাজুল',
+  sofik: 'শফিক',
+  sofiqul: 'শফিকুল',
+  sohag: 'সোহাগ',
+  sohel: 'সোহেল',
+  sohid: 'শহীদ',
+  sohidul: 'শহীদুল',
+  solaiman: 'সোলাইমান',
+  subhash: 'সুভাষ',
+  subrata: 'সুব্রত',
+  sudip: 'সুদীপ',
+  sufian: 'সুফিয়ান',
+  sujan: 'সুজন',
+  sujon: 'সুজন',
+  sukumar: 'সুকুমার',
+  sultan: 'সুলতান',
+  sultana: 'সুলতানা',
+  suman: 'সুমন',
+  sumon: 'সুমন',
+  sunil: 'সুনীল',
+  supriyo: 'সুপ্রিয়',
+  swapan: 'স্বপন',
+  tahir: 'তাহের',
+  tajul: 'তাজুল',
+  taleb: 'তালেব',
+  talukdar: 'তালুকদার',
+  talukder: 'তালুকদার',
+  tanvir: 'তানভীর',
+  tapan: 'তপন',
+  tapon: 'তপন',
+  taposh: 'তাপস',
+  tarafdar: 'তরফদার',
+  tarafder: 'তরফদার',
+  tarek: 'তারেক',
+  tareq: 'তারেক',
+  tarik: 'তারিক',
+  tarikul: 'তারিকুল',
+  tariq: 'তারিক',
+  tarique: 'তারিক',
+  tariqul: 'তারিকুল',
+  taslim: 'তাসলিম',
+  tauhid: 'তৌহিদ',
+  tipu: 'টিপু',
+  tofazzal: 'তোফাজ্জল',
+  tohid: 'তৌহিদ',
+  torikul: 'তরিকুল',
+  tota: 'তোতা',
+  towhid: 'তৌহিদ',
+  tuhin: 'তুহিন',
+  tutul: 'টুটুল',
+  ubaid: 'উবায়েদ',
+  uddin: 'উদ্দিন',
+  ujjal: 'উজ্জ্বল',
+  ullah: 'উল্লাহ',
+  usman: 'উসমান',
+  uttam: 'উত্তম',
+  wahid: 'ওয়াহিদ',
+  wahidul: 'ওয়াহিদুল',
+  wajed: 'ওয়াজেদ',
+  wali: 'অলি',
+  waliullah: 'অলিউল্লাহ',
+  wasim: 'ওয়াসিম',
+  yakub: 'ইয়াকুব',
+  yasin: 'ইয়াসিন',
+  yeasin: 'ইয়াসিন',
+  younus: 'ইউনুস',
+  yunus: 'ইউনুস',
+  yusuf: 'ইউসুফ',
+  zahid: 'জাহিদ',
+  zahidul: 'জাহিদুল',
+  zahir: 'জহির',
+  zahirul: 'জহিরুল',
+  zahurul: 'জহুরুল',
+  zainal: 'জয়নাল',
+  zakaria: 'জাকারিয়া',
+  zakir: 'জাকির',
+  zamal: 'জামাল',
+  zaman: 'জামান',
+  zia: 'জিয়া',
+  ziaul: 'জিয়াউল',
+  ziaur: 'জিয়াউর',
+  zillur: 'জিল্লুর',
+  zobayer: 'জুবায়ের',
+  zubair: 'জুবায়ের'
+};
+
 const appRegState = {
   initialized: false,
   lookupBusy: false,
   pdfBusy: false,
   endpointUnsupported: false,
   recruitmentCache: null,
+  convertedFromEn: '',
+  convertedViaAi: false,
+  nameLookupSeq: 0,
+  userEditedName: false,
   draft: {
     clock: '',
     name: '',
@@ -98,6 +912,251 @@ function toBanglaDigits(raw) {
   return String(raw === null || raw === undefined ? '' : raw).replace(/[0-9]/g, (d) => BN_DIGITS[Number(d)] || d);
 }
 
+function hasBanglaScript(raw) {
+  return /[\u0980-\u09FF]/.test(String(raw || ''));
+}
+
+function hasLatinLetters(raw) {
+  return /[a-zA-Z]/.test(String(raw || ''));
+}
+
+function phoneticWordToBangla(rawWord) {
+  let w = cleanVal(rawWord).toLowerCase().replace(/[^a-z]/g, '');
+  if (!w) return '';
+
+  // Handle common English-spelled endings like "-que" -> "k" (Siddique, Rafique)
+  w = w.replace(/que$/, 'k');
+
+  const initVowels = [
+    ['aa', 'আ'],
+    ['ai', 'আই'],
+    ['ay', 'আই'],
+    ['au', 'আউ'],
+    ['aw', 'আও'],
+    ['ei', 'এই'],
+    ['ey', 'এই'],
+    ['ee', 'ই'],
+    ['ea', 'ই'],
+    ['oo', 'উ'],
+    ['ou', 'ও'],
+    ['ow', 'ও'],
+    ['a', 'আ'],
+    ['e', 'এ'],
+    ['i', 'ই'],
+    ['o', 'ও'],
+    ['u', 'উ'],
+    ['y', 'ই']
+  ];
+
+  const medVowels = [
+    ['aa', 'া'],
+    ['ah', 'া'],
+    ['ai', 'াই'],
+    ['ay', 'ায়'],
+    ['au', 'াউ'],
+    ['aw', 'াও'],
+    ['ee', 'ী'],
+    ['ea', 'ী'],
+    ['ei', 'েই'],
+    ['ey', 'েয়'],
+    ['oi', 'ৈ'],
+    ['oy', 'য়'],
+    ['oo', 'ু'],
+    ['ou', 'ৌ'],
+    ['ow', 'োয়'],
+    ['a', 'া'],
+    ['e', 'ে'],
+    ['i', 'ি'],
+    ['o', 'ো'],
+    ['u', 'ু'],
+    ['y', 'ি']
+  ];
+
+  const consRules = [
+    ['shch', 'শ্চ'],
+    ['chh', 'ছ'],
+    ['sh', 'শ'],
+    ['ch', 'চ'],
+    ['kh', 'খ'],
+    ['gh', 'ঘ'],
+    ['bh', 'ভ'],
+    ['ph', 'ফ'],
+    ['th', 'থ'],
+    ['dh', 'ধ'],
+    ['jh', 'ঝ'],
+    ['bb', 'ব্ব'],
+    ['dd', 'দ্দ'],
+    ['kk', 'ক্ক'],
+    ['ll', 'ল্ল'],
+    ['mm', 'ম্ম'],
+    ['nn', 'ন্ন'],
+    ['pp', 'প্প'],
+    ['rr', 'র্র'],
+    ['ss', 'স'],
+    ['tt', 'ত্ত'],
+    ['zz', 'জ্জ'],
+    ['tr', 'ত্র'],
+    ['pr', 'প্র'],
+    ['kr', 'ক্র'],
+    ['br', 'ব্র'],
+    ['dr', 'দ্র'],
+    ['gr', 'গ্র'],
+    ['sr', 'স্র'],
+    ['qu', 'ক'],
+    ['b', 'ব'],
+    ['d', 'দ'],
+    ['f', 'ফ'],
+    ['g', 'গ'],
+    ['h', 'হ'],
+    ['j', 'জ'],
+    ['k', 'ক'],
+    ['l', 'ল'],
+    ['m', 'ম'],
+    ['n', 'ন'],
+    ['p', 'প'],
+    ['q', 'ক'],
+    ['r', 'র'],
+    ['s', 'স'],
+    ['t', 'ত'],
+    ['v', 'ভ'],
+    ['w', 'ওয়'],
+    ['x', 'ক্স'],
+    ['z', 'জ']
+  ];
+
+  let out = '';
+  let i = 0;
+  let afterConsonant = false;
+
+  while (i < w.length) {
+    // Pass through non-ASCII chars if any
+    if (w.charCodeAt(i) > 127) {
+      out += w[i];
+      i += 1;
+      afterConsonant = false;
+      continue;
+    }
+
+    // Special handling for 'ng': 'ঙ্গ' before vowel, 'ং' before consonant/end
+    if (w.startsWith('ng', i)) {
+      const nextCh = w[i + 2] || '';
+      if (nextCh && /[aeiouy]/.test(nextCh)) {
+        out += 'ঙ্গ';
+        afterConsonant = true;
+      } else {
+        out += 'ং';
+        afterConsonant = false;
+      }
+      i += 2;
+      continue;
+    }
+
+    // Special handling for 'y' at word start before vowel
+    if (i === 0 && w[i] === 'y' && w[i + 1] && /[aeiou]/.test(w[i + 1])) {
+      out += 'ইয়';
+      i += 1;
+      afterConsonant = true;
+      continue;
+    }
+
+    // Vowel check
+    if (/[aeiou]/.test(w[i]) || (w[i] === 'y' && afterConsonant)) {
+      const table = afterConsonant ? medVowels : initVowels;
+      let matchedV = null;
+      for (const [pat, rep] of table) {
+        if (!w.startsWith(pat, i)) continue;
+        // Do not swallow trailing 'w' or 'y' of a vowel digraph when followed by another vowel (e.g., Shakhawat, Rayan)
+        if ((pat.endsWith('w') || pat.endsWith('y')) && /[aeiou]/.test(w[i + pat.length] || '')) {
+          continue;
+        }
+        matchedV = [pat, rep];
+        break;
+      }
+      if (matchedV) {
+        out += matchedV[1];
+        i += matchedV[0].length;
+        afterConsonant = matchedV[1].endsWith('য়');
+        continue;
+      }
+    }
+
+    // Soft/hard 'c'
+    if (w[i] === 'c' && !w.startsWith('ch', i)) {
+      const nextCh = w[i + 1] || '';
+      out += /[eiy]/.test(nextCh) ? 'স' : 'ক';
+      i += 1;
+      afterConsonant = true;
+      continue;
+    }
+
+    if (w[i] === 'y') {
+      out += 'য়';
+      i += 1;
+      afterConsonant = true;
+      continue;
+    }
+
+    let matchedC = null;
+    for (const [pat, rep] of consRules) {
+      if (w.startsWith(pat, i)) {
+        matchedC = [pat, rep];
+        break;
+      }
+    }
+    if (matchedC) {
+      out += matchedC[1];
+      i += matchedC[0].length;
+      afterConsonant = true;
+      continue;
+    }
+
+    i += 1;
+    afterConsonant = false;
+  }
+
+  return out;
+}
+
+function convertTokenToBangla(token) {
+  const raw = cleanVal(token);
+  if (!raw || !hasLatinLetters(raw)) return raw;
+
+  if (raw.includes('-')) {
+    const cleanWhole = raw.toLowerCase().replace(/\.+$/g, '');
+    if (Object.prototype.hasOwnProperty.call(BN_NAME_DICT, cleanWhole)) {
+      return BN_NAME_DICT[cleanWhole];
+    }
+    return raw
+      .split('-')
+      .map((part) => convertTokenToBangla(part))
+      .join('-');
+  }
+
+  const hadDot = /\.$/.test(raw);
+  const key = raw.toLowerCase().replace(/[^a-z]/g, '');
+  if (!key) return raw;
+
+  if (Object.prototype.hasOwnProperty.call(BN_NAME_DICT, key)) {
+    return BN_NAME_DICT[key];
+  }
+
+  if (key.length === 1 && Object.prototype.hasOwnProperty.call(BN_SINGLE_LETTER_MAP, key)) {
+    return BN_SINGLE_LETTER_MAP[key] + (hadDot ? '.' : '');
+  }
+
+  return phoneticWordToBangla(key);
+}
+
+function convertEnglishNameToBangla(rawName) {
+  const src = cleanVal(rawName);
+  if (!src) return '';
+  return src
+    .split(/\s+/)
+    .map((part) => convertTokenToBangla(part))
+    .filter(Boolean)
+    .join(' ');
+}
+
 function formatBanglaRank(rawRank) {
   const raw = cleanVal(rawRank);
   if (!raw) return 'সিকিউরিটি গার্ড';
@@ -143,7 +1202,7 @@ function formatDateBanglaLong(iso) {
   const day = toBanglaDigits(String(Number(m[3])));
   const mon = BN_MONTHS[Number(m[2]) - 1] || toBanglaDigits(m[2]);
   const year = toBanglaDigits(m[1]);
-  return `${day} ${mon}, ${year} খ্রিঃ`;
+  return `${day} ${mon}, ${year}`;
 }
 
 function formatDateBanglaNumeric(iso) {
@@ -199,6 +1258,63 @@ function saveDraft() {
   } catch (_) {}
 }
 
+function syncNameControls() {
+  const e = appRegState.els;
+  const val = cleanVal(appRegState.draft.name);
+  if (e.convertNameBtn) {
+    e.convertNameBtn.classList.toggle('hidden', !hasLatinLetters(val));
+  }
+  if (e.nameHint) {
+    const srcEn = cleanVal(appRegState.convertedFromEn);
+    if (srcEn) {
+      e.nameHint.textContent = appRegState.convertedViaAi
+        ? tr('apps.reg.convertedAiHint', 'EN: {name} · Converted via Workers AI (editable)', {
+            name: srcEn
+          })
+        : tr('apps.reg.convertedHint', 'EN: {name} · Auto-converted to Bangla (editable)', {
+            name: srcEn
+          });
+      e.nameHint.classList.remove('hidden');
+    } else {
+      e.nameHint.textContent = '';
+      e.nameHint.classList.add('hidden');
+    }
+  }
+}
+
+async function refineEnglishNameWithWorkersAi(englishName, requestSeq) {
+  const src = cleanVal(englishName);
+  if (!src || !hasLatinLetters(src)) return;
+
+  const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), 7000) : null;
+  try {
+    const resp = await fetch('/api/transliterate-name', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: src }),
+      ...(ctrl ? { signal: ctrl.signal } : {})
+    });
+    if (!resp.ok) return;
+    const json = await resp.json().catch(() => null);
+    const aiName = cleanVal(json && json.ok ? json.banglaName : '');
+    if (!aiName || !hasBanglaScript(aiName) || hasLatinLetters(aiName)) return;
+
+    if (requestSeq !== appRegState.nameLookupSeq || appRegState.userEditedName) return;
+
+    appRegState.convertedFromEn = src;
+    appRegState.convertedViaAi = true;
+    appRegState.draft.name = aiName;
+    saveDraft();
+    syncFormFromDraft();
+    renderSheet();
+  } catch (_) {
+    // Silent fallback: local Bangladeshi name converter already populated the editable input
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 function syncFormFromDraft() {
   const d = appRegState.draft;
   const e = appRegState.els;
@@ -208,6 +1324,8 @@ function syncFormFromDraft() {
   if (e.mobile) e.mobile.value = d.mobile;
   if (e.applicationDate) e.applicationDate.value = d.applicationDate;
   if (e.reason) e.reason.value = d.reason;
+
+  syncNameControls();
 
   if (Array.isArray(e.reasonPresets)) {
     const curReason = cleanVal(d.reason);
@@ -231,7 +1349,6 @@ function renderSheet() {
   const e = appRegState.els;
 
   const appDateText = formatDateBanglaLong(d.applicationDate || getTodayIso());
-  const appDateShort = formatDateBanglaNumeric(d.applicationDate || getTodayIso());
   const guardName = cleanVal(d.name) || '................................................';
   const guardClock = cleanVal(d.clock) ? toBanglaDigits(cleanVal(d.clock)) : '..................';
   const guardDesig = cleanVal(d.designation) || 'সিকিউরিটি গার্ড';
@@ -248,18 +1365,10 @@ function renderSheet() {
       'আমি উক্ত পদ হতে স্বেচ্ছায় অব্যাহতি (পদত্যাগ) গ্রহণ করতে ইচ্ছুক।';
   }
 
-  if (e.pBody2) {
-    e.pBody2.textContent =
-      'এমতাবস্থায়, কোম্পানির নিয়ম অনুযায়ী ব্রাঞ্চ হতে প্রদত্ত সকল ইউনিফর্ম, আইডি কার্ড ও অন্যান্য সরঞ্জামাদি ' +
-      'যথাযথভাবে জমা প্রদান সাপেক্ষে আমার পদত্যাগপত্রটি গ্রহণ করে চাকরির যাবতীয় পাওনাদি চূড়ান্ত নিষ্পত্তির ' +
-      'বিনীত অনুরোধ জানাচ্ছি।';
-  }
-
   if (e.pSigName) e.pSigName.textContent = cleanVal(d.name) || '........................................';
   if (e.pSigDesignation) e.pSigDesignation.textContent = guardDesig;
   if (e.pSigClock) e.pSigClock.textContent = guardClock;
   if (e.pSigMobile) e.pSigMobile.textContent = guardMobile;
-  if (e.pSigDate) e.pSigDate.textContent = appDateShort;
 }
 
 function readFieldChange(key, value) {
@@ -376,7 +1485,7 @@ async function runAutoFill(rawClock) {
 
   const apiUrl = (appRegState.deps.getApiUrl && appRegState.deps.getApiUrl()) || '';
   let found = false;
-  const fill = { clock, name: '', designation: '', mobile: '' };
+  const fill = { clock, name: '', bnName: '', enName: '', designation: '', mobile: '' };
 
   try {
     // 1. Unified guardinfo endpoint (if redeployed)
@@ -386,9 +1495,13 @@ async function runAutoFill(rawClock) {
         if (res && res.ok && res.found && Array.isArray(res.fields)) {
           found = true;
           fill.clock = cleanVal(res.clock) || clock;
-          const bnName = findFieldValue(res.fields, ['নাম', 'ui_name']);
-          const enName = findFieldValue(res.fields, ['employee name']);
-          fill.name = bnName || enName;
+          const rawBn = findFieldValue(res.fields, ['নাম', 'ui_name']);
+          const rawEn = findFieldValue(res.fields, ['employee name']);
+          if (rawBn && hasBanglaScript(rawBn)) {
+            fill.bnName = rawBn;
+          } else {
+            fill.enName = rawEn || rawBn;
+          }
           const rawRank = findFieldValue(res.fields, ['designation / rank', 'ui_rank']);
           fill.designation = rawRank ? formatBanglaRank(rawRank) : '';
           fill.mobile = findFieldValue(res.fields, ['mobile no', 'phone', 'ui_phone']);
@@ -425,7 +1538,11 @@ async function runAutoFill(rawClock) {
       if ((idCard && idCard.found) || (pf && pf.found) || recMatch || dirItem) {
         found = true;
         fill.clock = cleanVal(idCard?.clock || pfRec?.clock || recMatch?.clock || dirItem?.clock || clock);
-        fill.name = cleanVal(ui.name || off.bnName || off.name || pfRec.name || recMatch?.name || dirItem?.name);
+        const candidates = [ui.name, off.bnName, off.name, pfRec.name, recMatch?.name, dirItem?.name]
+          .map(cleanVal)
+          .filter(Boolean);
+        fill.bnName = candidates.find((c) => hasBanglaScript(c)) || '';
+        fill.enName = candidates.find((c) => hasLatinLetters(c)) || candidates[0] || '';
         const rawRank = cleanVal(ui.rank || off.rank || pfRec.rank || recMatch?.rank || dirItem?.rank);
         fill.designation = rawRank ? formatBanglaRank(rawRank) : '';
         fill.mobile = cleanVal(ui.phone || off.phone || recMatch?.phone);
@@ -433,6 +1550,23 @@ async function runAutoFill(rawClock) {
     }
 
     if (found) {
+      let wasConverted = false;
+      appRegState.nameLookupSeq += 1;
+      const reqSeq = appRegState.nameLookupSeq;
+      appRegState.userEditedName = false;
+      appRegState.convertedViaAi = false;
+
+      if (fill.bnName) {
+        fill.name = fill.bnName;
+        appRegState.convertedFromEn = '';
+      } else if (fill.enName) {
+        fill.name = convertEnglishNameToBangla(fill.enName);
+        wasConverted = hasLatinLetters(fill.enName) && Boolean(fill.name);
+        appRegState.convertedFromEn = wasConverted ? fill.enName : '';
+      } else {
+        appRegState.convertedFromEn = '';
+      }
+
       appRegState.draft.clock = fill.clock;
       if (fill.name) appRegState.draft.name = fill.name;
       if (fill.designation) appRegState.draft.designation = fill.designation;
@@ -440,9 +1574,21 @@ async function runAutoFill(rawClock) {
       saveDraft();
       syncFormFromDraft();
       renderSheet();
-      showBanner('success', tr('cc.autoFilled', 'Filled guard details for CL# {clock}.', { clock: fill.clock }), {
-        autoMs: 3000
-      });
+      showBanner(
+        'success',
+        wasConverted
+          ? tr(
+              'apps.reg.convertedBanner',
+              'Filled CL# {clock} (English name converted to Bangla — check/edit if needed).',
+              { clock: fill.clock }
+            )
+          : tr('cc.autoFilled', 'Filled guard details for CL# {clock}.', { clock: fill.clock }),
+        { autoMs: 3600 }
+      );
+
+      if (wasConverted && fill.enName) {
+        void refineEnglishNameWithWorkersAi(fill.enName, reqSeq);
+      }
     } else {
       showBanner('error', tr('cc.notFound', 'No guard found for CL# {clock}. You can still type details manually.', { clock }), {
         autoMs: 4000
@@ -459,6 +1605,10 @@ async function runAutoFill(rawClock) {
 }
 
 function resetForm() {
+  appRegState.nameLookupSeq += 1;
+  appRegState.userEditedName = false;
+  appRegState.convertedFromEn = '';
+  appRegState.convertedViaAi = false;
   appRegState.draft = {
     clock: '',
     name: '',
@@ -606,6 +1756,8 @@ export function initApplicationsModule(deps = {}) {
     lookupBtn: $('app-reg-lookup-btn'),
     suggestions: $('app-reg-suggestions'),
     name: $('app-reg-name-input'),
+    convertNameBtn: $('app-reg-convert-name-btn'),
+    nameHint: $('app-reg-name-hint'),
     designation: $('app-reg-designation-input'),
     mobile: $('app-reg-mobile-input'),
     applicationDate: $('app-reg-date-input'),
@@ -618,12 +1770,10 @@ export function initApplicationsModule(deps = {}) {
     // Preview slots
     pDate: $('app-reg-p-date'),
     pBody1: $('app-reg-p-body-1'),
-    pBody2: $('app-reg-p-body-2'),
     pSigName: $('app-reg-p-sig-name'),
     pSigDesignation: $('app-reg-p-sig-desig'),
     pSigClock: $('app-reg-p-sig-clock'),
-    pSigMobile: $('app-reg-p-sig-mobile'),
-    pSigDate: $('app-reg-p-sig-date')
+    pSigMobile: $('app-reg-p-sig-mobile')
   };
 
   if (!appRegState.els.panel) return;
@@ -649,13 +1799,46 @@ export function initApplicationsModule(deps = {}) {
     input.addEventListener('input', () => {
       readFieldChange(key, input.value);
       if (key === 'clock') updateSuggestions();
+      if (key === 'name') {
+        appRegState.userEditedName = true;
+        appRegState.convertedViaAi = false;
+        if (!cleanVal(input.value)) appRegState.convertedFromEn = '';
+        syncNameControls();
+      }
       if (key === 'reason') syncFormFromDraft();
     });
     input.addEventListener('change', () => {
       readFieldChange(key, input.value);
+      if (key === 'name') {
+        appRegState.userEditedName = true;
+        appRegState.convertedViaAi = false;
+        if (!cleanVal(input.value)) appRegState.convertedFromEn = '';
+        syncNameControls();
+      }
       if (key === 'reason') syncFormFromDraft();
     });
   });
+
+  if (appRegState.els.convertNameBtn) {
+    appRegState.els.convertNameBtn.addEventListener('click', () => {
+      const current = cleanVal(appRegState.draft.name || appRegState.els.name?.value);
+      if (!current || !hasLatinLetters(current)) return;
+      appRegState.nameLookupSeq += 1;
+      const reqSeq = appRegState.nameLookupSeq;
+      appRegState.userEditedName = false;
+      appRegState.convertedViaAi = false;
+
+      const converted = convertEnglishNameToBangla(current);
+      if (converted) {
+        appRegState.convertedFromEn = current;
+        appRegState.draft.name = converted;
+        saveDraft();
+        syncFormFromDraft();
+        renderSheet();
+      }
+      void refineEnglishNameWithWorkersAi(current, reqSeq);
+    });
+  }
 
   if (appRegState.els.clock) {
     appRegState.els.clock.addEventListener('focus', () => {
