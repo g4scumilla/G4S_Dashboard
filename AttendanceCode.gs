@@ -2360,6 +2360,17 @@ const ADMIN_TASK_REGISTRY_ = [
     }
   },
   {
+    id: 'sort_guards_master',
+    title: 'Sort GuardsMaster (Old → New Clocks)',
+    description: 'Rearranges GuardsMaster numerically by Clock Number (older/smaller clocks first, newer clocks last) and renumbers SL 1..N while keeping all data & colors intact.',
+    risk: 'write',
+    category: 'utility',
+    permanent: false,
+    run: function () {
+      return sortGuardsMasterByClock_();
+    }
+  },
+  {
     id: 'health_summary',
     title: 'Workbook & Quota Summary',
     description: 'Checks merged PF status, remaining daily mail quota & Drive storage.',
@@ -3466,6 +3477,9 @@ function buildGuardsMasterTab_(payload) {
     bankAccountCount: 0,
     extraSheet: extraStats
   };
+
+  // Sort permanently oldest-to-newest (numeric Clock Number ascending; non-numeric after numeric)
+  order.sort(compareClockNumbersAsc_);
 
   const outRows = [];
   const statusBgColors = [];
@@ -4851,6 +4865,110 @@ function findPostingZoneColIndex_(headerRowDisp) {
     }
   }
   return -1;
+}
+
+/**
+ * Comparator sorting Clock Numbers oldest-to-newest (numeric ascending).
+ * e.g. 7147 -> 38075 -> 162787 -> 163346 -> 170538. Non-numeric clocks sort last.
+ */
+function compareClockNumbersAsc_(a, b) {
+  const sa = normalizeClockInput_(a);
+  const sb = normalizeClockInput_(b);
+  const aIsNum = /^\d+$/.test(sa);
+  const bIsNum = /^\d+$/.test(sb);
+  if (aIsNum && bIsNum) {
+    const na = Number(sa.replace(/^0+/, '') || '0');
+    const nb = Number(sb.replace(/^0+/, '') || '0');
+    if (na !== nb) return na - nb;
+    return sa.length - sb.length;
+  }
+  if (aIsNum) return -1;
+  if (bIsNum) return 1;
+  return sa.localeCompare(sb);
+}
+
+/**
+ * Rearranges the existing GuardsMaster tab in-place numerically by Clock Number (older -> newer),
+ * renumbering SL 1..N while preserving all cell values, formats, dates, backgrounds & font colors.
+ */
+function sortGuardsMasterByClock_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet() || getPfSpreadsheet_();
+  const gmSheet = getGuardsMasterSheet_(ss);
+  if (!gmSheet || gmSheet.getLastRow() < 3) {
+    return { ok: false, code: 'NO_GUARDS_MASTER', message: 'GuardsMaster tab was not found or has no guard rows.' };
+  }
+  const info = getGuardsMasterHeaderIndexMap_(gmSheet);
+  const hMap = info.map;
+  const slCol = hMap['sl'] || 1;
+  const clockCol = hMap['clock number'] || 2;
+  const rowCount = gmSheet.getLastRow() - 2;
+  const colCount = Math.max(info.lastCol, clockCol);
+
+  const range = gmSheet.getRange(3, 1, rowCount, colCount);
+  const values = range.getValues();
+  const displays = range.getDisplayValues();
+  const formats = range.getNumberFormats();
+  const bgs = range.getBackgrounds();
+  const fontColors = range.getFontColors();
+  const fontWeights = range.getFontWeights();
+
+  const records = new Array(rowCount);
+  for (let i = 0; i < rowCount; i++) {
+    records[i] = {
+      clock: normalizeClockInput_(displays[i][clockCol - 1]),
+      values: values[i],
+      formats: formats[i],
+      bgs: bgs[i],
+      fontColors: fontColors[i],
+      fontWeights: fontWeights[i]
+    };
+  }
+
+  records.sort(function (ra, rb) {
+    if (!ra.clock && !rb.clock) return 0;
+    if (!ra.clock) return 1;
+    if (!rb.clock) return -1;
+    return compareClockNumbersAsc_(ra.clock, rb.clock);
+  });
+
+  const outValues = new Array(rowCount);
+  const outFormats = new Array(rowCount);
+  const outBgs = new Array(rowCount);
+  const outFontColors = new Array(rowCount);
+  const outFontWeights = new Array(rowCount);
+  let slNum = 0;
+  let firstClock = '';
+  let lastClock = '';
+
+  for (let i = 0; i < rowCount; i++) {
+    const rec = records[i];
+    outValues[i] = rec.values;
+    outFormats[i] = rec.formats;
+    outBgs[i] = rec.bgs;
+    outFontColors[i] = rec.fontColors;
+    outFontWeights[i] = rec.fontWeights;
+    if (rec.clock) {
+      slNum++;
+      if (slCol >= 1 && slCol <= colCount) outValues[i][slCol - 1] = slNum;
+      if (!firstClock) firstClock = rec.clock;
+      lastClock = rec.clock;
+    }
+  }
+
+  range.setNumberFormats(outFormats)
+    .setValues(outValues)
+    .setBackgrounds(outBgs)
+    .setFontColors(outFontColors)
+    .setFontWeights(outFontWeights);
+  SpreadsheetApp.flush();
+
+  return {
+    ok: true,
+    totalRowsSorted: rowCount,
+    numberedGuards: slNum,
+    firstClock: firstClock,
+    lastClock: lastClock
+  };
 }
 
 /**
