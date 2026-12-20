@@ -2659,7 +2659,7 @@ const EXTRA_GUARD_FIELDS_ = [
   { header: 'Referee Clock', aliases: ['referee clock'], group: 'ops', width: 100, align: 'center', isText: true },
   { header: 'Referee Name', aliases: ['referee name'], group: 'ops', width: 155, align: 'left' },
   { header: 'Referee Rank', aliases: ['referee rank'], group: 'ops', width: 115, align: 'center' },
-  { header: 'Ex-G4S / Old Clock', aliases: ['ex-g4s / old clock', 'old clock', 'ex-g4s', 'ex g4s / old clock'], group: 'ops', width: 125, align: 'center', isText: true },
+  { header: 'Ex-G4S / Old Clock', aliases: ['ex-g4s / old clock', 'old clock', 'old clock no', 'old clock number', 'previous clock', 'prev clock', 'ex-g4s clock', 'ex g4s clock', 'ex-g4s', 'ex g4s / old clock'], group: 'ops', width: 125, align: 'center', isText: true },
   { header: 'Remarks', aliases: ['remarks', 'remark', 'note', 'notes'], group: 'ops', width: 180, align: 'left' },
   // Bangla Information (group: bn)
   { header: 'নাম', aliases: ['নাম'], group: 'bn', width: 165, align: 'left' },
@@ -3162,14 +3162,16 @@ function buildGuardsMasterTab_(payload) {
         }
       }
 
-      const clockAliases = [
+      const preferNewClock = Boolean(payload && payload.preferNewClock);
+      const newClockAliases = ['new clock', 'new clock no', 'new clock number', 'new clk', 'new clk no', 'rehire clock', 'rehire clock no'];
+      const clockAliases = (preferNewClock ? newClockAliases : []).concat([
         'clock no', 'clock', 'clock number', 'clockno', 'clock #', 'clk', 'clk no',
         'employee clock', 'emp code', 'emp id', 'emp no', 'employee code',
         'employee id', 'employee no', 'staff id', 'guard id', 'id no', 'service no'
-      ];
+      ]).concat(preferNewClock ? [] : newClockAliases);
       const nameAliases = ['employee name', 'name of the employee', 'name of employee', 'guard name', 'full name', 'name'];
       const rankAliases = ['designation / rank', 'designation', 'rank', 'post', 'position'];
-      const joiningAliases = ['joining date', 'date of joining', 'join date', 'joining', 'doj'];
+      const joiningAliases = ['joining date', 'date of joining', 'join date', 'joining', 'doj', 'rehire date'];
 
       // Build unpadded numeric lookup index so "01234" also matches "1234" if formatting differs
       const unpaddedClockIndex = {};
@@ -3194,12 +3196,12 @@ function buildGuardsMasterTab_(payload) {
           lr = entry.grid.length;
           lc = lr > 0 ? entry.grid[0].length : 0;
           if (lr < 2 || lc < 2) continue;
-          topVals = entry.grid.slice(0, Math.min(lr, 20));
+          topVals = entry.grid.slice(0, Math.min(lr, 35));
         } else {
           lr = sh.getLastRow();
           lc = sh.getLastColumn();
           if (lr < 2 || lc < 2) continue;
-          const scanRows = Math.min(lr, 20);
+          const scanRows = Math.min(lr, 35);
           const scanCols = Math.min(lc, 60);
           topVals = sh.getRange(1, 1, scanRows, scanCols).getDisplayValues();
         }
@@ -3209,16 +3211,26 @@ function buildGuardsMasterTab_(payload) {
         let extClockCol = -1;
 
         for (let r = 0; r < topVals.length; r++) {
+          let fallbackClockCol = -1;
           for (let c = 0; c < topVals[r].length; c++) {
             const key = normalizeHeaderKey_(topVals[r][c]).replace(/\.$/, '').trim();
-            if (clockAliases.indexOf(key) !== -1) {
+            if (preferNewClock && newClockAliases.indexOf(key) !== -1) {
               headerRowIdx = r;
               headerRowDisp = topVals[r];
               extClockCol = c;
               break;
             }
+            if (fallbackClockCol === -1 && clockAliases.indexOf(key) !== -1) {
+              fallbackClockCol = c;
+            }
           }
           if (headerRowIdx !== -1) break;
+          if (fallbackClockCol !== -1) {
+            headerRowIdx = r;
+            headerRowDisp = topVals[r];
+            extClockCol = fallbackClockCol;
+            break;
+          }
         }
 
         if (headerRowIdx === -1) continue;
@@ -4287,6 +4299,7 @@ function extractBankAccountsFromSheet_(payload) {
       const syncPayload = {
         skipSaveSourceId: true,
         cumillaOnly: cumillaOnly,
+        preferNewClock: Boolean(payload && payload.preferNewClock),
         uploadedFileName: sourceName
       };
       if (uploadedBankTabs) {
@@ -4811,7 +4824,7 @@ const EMAIL_SYNC_PROP_HOURS_ = 'EMAIL_SYNC_INTERVAL_HOURS';
 const EMAIL_SYNC_PROP_PROCESSED_ = 'EMAIL_SYNC_PROCESSED_IDS';
 const EMAIL_SYNC_PROP_LAST_RUN_ = 'EMAIL_SYNC_LAST_RUN_SUMMARY';
 const EMAIL_SYNC_ALLOWED_HOURS_ = [0, 1, 2, 6, 12, 24];
-const EMAIL_SYNC_MAX_ATTACHMENT_BYTES_ = 10 * 1024 * 1024;
+const EMAIL_SYNC_MAX_ATTACHMENT_BYTES_ = 25 * 1024 * 1024;
 const EMAIL_SYNC_ALLOWED_EXT_RE_ = /\.(xlsx|xls|csv|ods)$/i;
 
 /**
@@ -5118,7 +5131,8 @@ function convertSpreadsheetAttachmentToTabs_(attachment) {
   }
   const bytes = attachment.getSize ? attachment.getSize() : 0;
   if (bytes > EMAIL_SYNC_MAX_ATTACHMENT_BYTES_) {
-    return { ok: false, skipped: true, reason: 'Attachment larger than 10 MB: ' + rawName };
+    const mb = (bytes / (1024 * 1024)).toFixed(1);
+    return { ok: false, skipped: true, reason: 'Attachment larger than 25 MB (' + mb + ' MB): ' + rawName };
   }
 
   // Fast direct parse for CSV attachments (no temporary Drive file needed)
@@ -5197,11 +5211,12 @@ function convertSpreadsheetAttachmentToTabs_(attachment) {
 }
 
 function inspectTabsForCumillaAndBank_(tabs) {
-  const clockAliases = [
+  const newClockAliases = ['new clock', 'new clock no', 'new clock number', 'new clk', 'new clk no', 'rehire clock', 'rehire clock no'];
+  const clockAliases = newClockAliases.concat([
     'clock', 'clock no', 'clock number', 'clockno', 'clock #', 'clk', 'clk no',
     'employee clock', 'emp code', 'emp id', 'emp no', 'employee code',
     'employee id', 'employee no', 'staff id', 'guard id', 'id no', 'service no', 'badge no'
-  ];
+  ]);
   const bankHeaderRe = /\b(bank\s*name|bank\s*a\/c|bank\s*ac|bank\s*account|a\/c\s*(?:no|number|#)|acc(?:ount)?\s*(?:no|number|#)|account\s*number|dbbl\s*a\/c|salary\s*a\/c|bkash|nagad|rocket|mfs)\b/;
 
   const zoneCounts = {};
@@ -5212,6 +5227,7 @@ function inspectTabsForCumillaAndBank_(tabs) {
   const stats = {
     tabsWithClock: 0,
     hasPostingZoneCol: false,
+    hasNewClockCol: false,
     cumillaRows: 0,
     nonCumillaRows: 0,
     hasBankColumns: false,
@@ -5243,17 +5259,27 @@ function inspectTabsForCumillaAndBank_(tabs) {
 
     let headerRowIdx = -1;
     let clockCol = -1;
-    const scanRows = Math.min(20, grid.length);
+    const scanRows = Math.min(35, grid.length);
     for (let r = 0; r < scanRows; r++) {
+      let fallbackClockCol = -1;
       for (let c = 0; c < grid[r].length; c++) {
         const hk = normalizeHeaderKey_(grid[r][c]).replace(/\.$/, '').trim();
-        if (clockAliases.indexOf(hk) !== -1) {
+        if (newClockAliases.indexOf(hk) !== -1) {
           headerRowIdx = r;
           clockCol = c;
+          stats.hasNewClockCol = true;
           break;
+        }
+        if (fallbackClockCol === -1 && clockAliases.indexOf(hk) !== -1) {
+          fallbackClockCol = c;
         }
       }
       if (headerRowIdx !== -1) break;
+      if (fallbackClockCol !== -1) {
+        headerRowIdx = r;
+        clockCol = fallbackClockCol;
+        break;
+      }
     }
     if (headerRowIdx === -1) continue;
     stats.tabsWithClock++;
@@ -5314,11 +5340,18 @@ function classifyEmailAttachment_(subject, fileName, tabs) {
 
   // Explicit subject keywords always win if unambiguous
   const isWageSummary = /\b(wage\s*sum|wage\s*summary)\b/.test(subj) || /\b(wage\s*sum|wage\s*summary)\b/.test(fname);
+  const isRehire = /\brehire\b/.test(subj) || /\brehire\b/.test(fname);
   const subjForcesType1 = /\b(type\s*1|all\s*branch|all\s*zone|new\s*guard|new\s*guards|master\s*data|posting\s*state|cts|dts)\b/.test(subj);
   const subjForcesType2 = /\b(type\s*2|bank|bank\s*account|a\/c|account|dbbl|wage\s*sum|wage\s*summary|recruitment\s*bill)\b/.test(subj);
 
   if (isWageSummary) {
     return { type: 'type2_bank_and_guards', reason: 'Wage Summary (always Cumilla Branch: adds missing guards, fills missing details & Bank A/C)', info: info };
+  }
+  if (isRehire) {
+    if (info.hasPostingZoneCol && info.nonCumillaRows > 0) {
+      return { type: 'type1_guards_cumilla', reason: 'Rehire (multi-branch Posting Zone: New Clock accepted, Cumilla/Comilla only)', info: info };
+    }
+    return { type: 'type2_bank_and_guards', reason: 'Rehire Nominal Roll (New Clock accepted, Old Clock saved, all guard details & Bank A/C if present)', info: info };
   }
   if (subjForcesType1 && !subjForcesType2) {
     return { type: 'type1_guards_cumilla', reason: 'Subject matched Type 1 (New Guards)', info: info };
@@ -5429,6 +5462,7 @@ function processEmailGuardsSync_(options) {
       'subject:"WAGE SUM"',
       'subject:CTS',
       'subject:DTS',
+      'subject:REHIRE',
       'subject:"RECRUITMENT BILL"'
     ];
     for (let i = 0; i < cfg.allowedSenders.length; i++) {
@@ -5547,14 +5581,17 @@ function processEmailGuardsSync_(options) {
         };
 
         const isWageSummaryFile = /\b(wage\s*sum|wage\s*summary)\b/i.test(subject + ' ' + conv.fileName);
+        const isRehireFile = /\brehire\b/i.test(subject + ' ' + conv.fileName);
 
         if (previewOnly) {
           if (cls.type === 'type1_guards_cumilla') {
-            item.summaryText = 'Would import Cumilla/Comilla rows only (' + cls.info.cumillaRows + ' Cumilla, ' + cls.info.nonCumillaRows + ' skipped non-Cumilla).';
+            item.summaryText = (isRehireFile ? '[Rehire · New Clock] ' : '') + 'Would import Cumilla/Comilla rows only (' + cls.info.cumillaRows + ' Cumilla, ' + cls.info.nonCumillaRows + ' skipped non-Cumilla).';
           } else {
             item.summaryText = isWageSummaryFile
               ? 'Would add missing guards, fill details, update Bank A/C & mark Employment Status (Active / Active New / Inactive Resigned-Missing).'
-              : 'Would add missing guards, fill details & update Bank A/C (' + cls.info.totalDataRows + ' rows scanned).';
+              : (isRehireFile
+                ? 'Would import Rehire guard(s) under New Clock, save Old Clock & pull available details (' + cls.info.totalDataRows + ' rows scanned).'
+                : 'Would add missing guards, fill details & update Bank A/C (' + cls.info.totalDataRows + ' rows scanned).');
           }
           report.attachmentsProcessed++;
           report.items.push(item);
@@ -5567,6 +5604,7 @@ function processEmailGuardsSync_(options) {
               uploadedSheets: conv.sheets,
               uploadedFileName: conv.fileName,
               cumillaOnly: true,
+              preferNewClock: isRehireFile,
               skipSaveSourceId: true
             });
             const ext = (gmRes && gmRes.summary && gmRes.summary.extraSheet) || {};
@@ -5595,6 +5633,7 @@ function processEmailGuardsSync_(options) {
               uploadedFileName: conv.fileName,
               addMissingGuards: true,
               cumillaOnly: false,
+              preferNewClock: isRehireFile,
               overwriteExisting: false,
               markWageSummaryStatus: isWageSummaryFile
             });
