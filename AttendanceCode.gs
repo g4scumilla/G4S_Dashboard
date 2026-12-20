@@ -2380,25 +2380,14 @@ const ADMIN_TASK_REGISTRY_ = [
     }
   },
   {
-    id: 'compare_guards_sheets',
-    title: 'Compare GuardsMaster vs Sheet',
-    description: 'Read-only comparison: checks selected clock numbers (or all matching clocks) between GuardsMaster and another Google Sheet in your account. Zero changes made to any sheet.',
-    risk: 'safe',
-    category: 'utility',
-    permanent: false,
-    run: function (payload) {
-      return compareGuardsWithSheet_(payload);
-    }
-  },
-  {
-    id: 'clear_38075_idcard_test',
-    title: 'Clear 38075 ID Card Test Data',
-    description: 'One-time cleanup: clears only the [User Input] ID Card test columns & tag on clock 38075 (Abul Kashem Miah). Keeps core, PF, Attendance, Posting & Bank data 100% intact.',
+    id: 'migrate_id_user_data',
+    title: 'Move ID User Inputs to ID_User_Data',
+    description: 'One-time migration: creates the ID_User_Data tab, copies any existing [User Input] ID Card entries out of GuardsMaster, and cleans those extra columns/test rows from GuardsMaster without touching official guard data.',
     risk: 'write',
     category: 'utility',
     permanent: false,
     run: function () {
-      return clearIdCardUserInputFor38075_();
+      return migrateIdUserDataFromMaster_();
     }
   }
 ];
@@ -2691,17 +2680,19 @@ const EXTRA_GUARD_FIELDS_ = [
   { header: 'স্থায়ী ঠিকানা', aliases: ['স্থায়ী ঠিকানা', 'স্থায়ী ঠিকানা'], group: 'bn', width: 220, align: 'left' }
 ];
 
+const ID_USER_DATA_SHEET_NAME_ = 'ID_User_Data';
+
 const USER_INPUT_IDCARD_FIELDS_ = [
-  { key: 'name', header: '[User Input] ID Card Name', width: 175, align: 'left' },
-  { key: 'rank', header: '[User Input] ID Card Rank', width: 145, align: 'center' },
-  { key: 'joining', header: '[User Input] ID Card Joining Date', width: 145, align: 'center', isText: true },
-  { key: 'phone', header: '[User Input] ID Card Mobile', width: 125, align: 'center', isText: true },
-  { key: 'blood', header: '[User Input] ID Card Blood Group', width: 120, align: 'center' },
-  { key: 'nid', header: '[User Input] ID Card NID', width: 145, align: 'center', isText: true },
-  { key: 'address', header: '[User Input] ID Card Address', width: 230, align: 'left' },
-  { key: 'type', header: '[User Input] ID Card Type', width: 105, align: 'center' },
-  { key: 'division', header: '[User Input] ID Card Division', width: 145, align: 'center' },
-  { key: 'updatedAt', header: '[User Input] ID Card Updated At', width: 155, align: 'center', isText: true }
+  { key: 'name', header: '[User Input] ID Card Name', tabHeader: 'ID Card Name', width: 175, align: 'left' },
+  { key: 'rank', header: '[User Input] ID Card Rank', tabHeader: 'ID Card Rank', width: 145, align: 'center' },
+  { key: 'joining', header: '[User Input] ID Card Joining Date', tabHeader: 'ID Card Joining Date', width: 145, align: 'center', isText: true },
+  { key: 'phone', header: '[User Input] ID Card Mobile', tabHeader: 'ID Card Mobile', width: 125, align: 'center', isText: true },
+  { key: 'blood', header: '[User Input] ID Card Blood Group', tabHeader: 'ID Card Blood Group', width: 120, align: 'center' },
+  { key: 'nid', header: '[User Input] ID Card NID', tabHeader: 'ID Card NID', width: 145, align: 'center', isText: true },
+  { key: 'address', header: '[User Input] ID Card Address', tabHeader: 'ID Card Address', width: 230, align: 'left' },
+  { key: 'type', header: '[User Input] ID Card Type', tabHeader: 'ID Card Type', width: 105, align: 'center' },
+  { key: 'division', header: '[User Input] ID Card Division', tabHeader: 'ID Card Division', width: 145, align: 'center' },
+  { key: 'updatedAt', header: '[User Input] ID Card Updated At', tabHeader: 'ID Card Updated At', width: 155, align: 'center', isText: true }
 ];
 
 const BANK_ACCOUNT_FIELDS_ = [
@@ -2796,7 +2787,6 @@ function buildGuardsMasterTab_(payload) {
         attendanceCount: 0,
         lastCheckInDate: '',
         isNewFromExtra: false,
-        isNewFromUserInput: false,
         extra: {},
         userInput: {},
         bank: {},
@@ -2988,8 +2978,12 @@ function buildGuardsMasterTab_(payload) {
     for (let i = 0; i < prevMasterOrder.length; i++) {
       const prevClk = prevMasterOrder[i];
       const prev = prevMasterByClock[prevClk];
+      if (!prev) continue;
+      if (prev.isNewFromUserInput && !prev.pfActivated && Object.keys(prev.extra || {}).length === 0 && Object.keys(prev.bank || {}).length === 0) {
+        continue;
+      }
       const g = ensureGuard(prevClk);
-      if (!g || !prev) continue;
+      if (!g) continue;
       if (prev.name && !g.name) g.name = prev.name;
       if (prev.rank && !g.rank) g.rank = prev.rank;
       if (prev.joiningDateObj) {
@@ -3001,27 +2995,28 @@ function buildGuardsMasterTab_(payload) {
         }
       }
       if (prev.isNewFromExtra) g.isNewFromExtra = true;
-      if (prev.isNewFromUserInput) g.isNewFromUserInput = true;
       g.sources['GuardsMaster'] = true;
     }
   }
 
-  // Always preserve previous [User Input] ID Card values (and previous Extra fields if no external sheet is scanned)
+  // Legacy [User Input] ID Card migration: move any remaining userInput values out of GuardsMaster into ID_User_Data
+  const legacyUserInputEntries = [];
   for (let i = 0; i < prevMasterOrder.length; i++) {
     const prevClk = prevMasterOrder[i];
     const prev = prevMasterByClock[prevClk];
-    if (!prev) continue;
-    const hasUserInput = prev.userInput && Object.keys(prev.userInput).length > 0;
-    let g = map[prevClk];
-    if (!g && (prev.isNewFromUserInput || hasUserInput)) {
-      g = ensureGuard(prevClk);
-      if (g && prev.isNewFromUserInput) g.isNewFromUserInput = true;
+    if (!prev || !prev.userInput) continue;
+    const uiKeys = Object.keys(prev.userInput);
+    if (uiKeys.length === 0) continue;
+    const migEntry = { clock: prevClk };
+    for (let uk = 0; uk < uiKeys.length; uk++) {
+      migEntry[uiKeys[uk]] = prev.userInput[uiKeys[uk]];
     }
-    if (!g) continue;
-    if (hasUserInput) {
-      g.userInput = prev.userInput;
-      g.sources['ID Card Form'] = true;
-    }
+    legacyUserInputEntries.push(migEntry);
+  }
+  if (legacyUserInputEntries.length > 0) {
+    try {
+      upsertIdUserDataEntries_(ss, legacyUserInputEntries, { preserveExisting: true });
+    } catch (_) {}
   }
 
   // 2) "PFactivated" tab (auto-detect Clock column & Name/Rank columns if present)
@@ -3474,12 +3469,11 @@ function buildGuardsMasterTab_(payload) {
   const extraHeaders = includeExtraCols
     ? EXTRA_GUARD_FIELDS_.map(function (f) { return f.header; })
     : [];
-  const userInputHeaders = USER_INPUT_IDCARD_FIELDS_.map(function (f) { return f.header; });
   const bankHeaders = includeBankCols
     ? BANK_ACCOUNT_FIELDS_.map(function (f) { return f.header; })
     : [];
   const customHeaders = prevCustomCols.map(function (c) { return c.header; });
-  const headers = baseHeaders.concat(extraHeaders).concat(userInputHeaders).concat(bankHeaders).concat(customHeaders);
+  const headers = baseHeaders.concat(extraHeaders).concat(bankHeaders).concat(customHeaders);
 
   const stats = {
     totalGuards: order.length,
@@ -3489,8 +3483,6 @@ function buildGuardsMasterTab_(payload) {
     belowOneYearCount: 0,
     missingJoiningCount: 0,
     newFromExtraCount: 0,
-    newFromUserInputCount: 0,
-    userInputCount: 0,
     bankAccountCount: 0,
     extraSheet: extraStats
   };
@@ -3500,8 +3492,7 @@ function buildGuardsMasterTab_(payload) {
 
   const outRows = [];
   const statusBgColors = [];
-  const userInputStartCol = baseHeaders.length + extraHeaders.length + 1; // 1-based
-  const bankStartCol = userInputStartCol + userInputHeaders.length; // 1-based
+  const bankStartCol = baseHeaders.length + extraHeaders.length + 1; // 1-based
 
   for (let i = 0; i < order.length; i++) {
     const g = map[order[i]];
@@ -3517,11 +3508,7 @@ function buildGuardsMasterTab_(payload) {
       statusBg = '#dbeafe';
       stats.listSubmittedCount++;
     } else if (!g.joiningDate) {
-      if (g.isNewFromUserInput) {
-        statusLabel = 'New (User Input)';
-        statusBg = '#fef9c3';
-        stats.newFromUserInputCount++;
-      } else if (g.isNewFromExtra) {
+      if (g.isNewFromExtra) {
         statusLabel = 'New (Extra Sheet)';
         statusBg = '#e0e7ff';
         stats.newFromExtraCount++;
@@ -3540,6 +3527,10 @@ function buildGuardsMasterTab_(payload) {
       stats.belowOneYearCount++;
     }
 
+    const sourceList = Object.keys(g.sources).filter(function (srcName) {
+      return srcName && srcName.toLowerCase() !== 'id card form';
+    });
+
     const row = [
       i + 1,
       g.clock,
@@ -3555,21 +3546,13 @@ function buildGuardsMasterTab_(payload) {
       g.submittedAt,
       g.latestDutyPost,
       g.attendanceCount || '',
-      Object.keys(g.sources).join(', ')
+      sourceList.join(', ')
     ];
     if (includeExtraCols) {
       for (let f = 0; f < EXTRA_GUARD_FIELDS_.length; f++) {
         row.push(g.extra[f] || '');
       }
     }
-    let hasAnyUserInput = false;
-    for (let u = 0; u < USER_INPUT_IDCARD_FIELDS_.length; u++) {
-      const uf = USER_INPUT_IDCARD_FIELDS_[u];
-      const uVal = (g.userInput && g.userInput[uf.key]) ? g.userInput[uf.key] : '';
-      if (uVal) hasAnyUserInput = true;
-      row.push(uVal);
-    }
-    if (hasAnyUserInput) stats.userInputCount++;
     if (includeBankCols) {
       let hasBankAcc = false;
       for (let b = 0; b < BANK_ACCOUNT_FIELDS_.length; b++) {
@@ -3615,7 +3598,7 @@ function buildGuardsMasterTab_(payload) {
     .setVerticalAlignment('center');
   if (colCount > 3) {
     targetSheet.getRange(1, 4, 1, colCount - 3).merge()
-      .setValue('G4S Cumilla Branch — ' + order.length + ' Guards' + (includeExtraCols ? ' (EN + BN + ID Card User Inputs)' : ' (+ ID Card User Inputs)'))
+      .setValue('G4S Cumilla Branch — ' + order.length + ' Guards' + (includeExtraCols ? ' (EN + BN)' : ''))
       .setBackground('#0f172a')
       .setFontColor('#e2e8f0')
       .setFontWeight('bold')
@@ -3635,9 +3618,6 @@ function buildGuardsMasterTab_(payload) {
       else headerBgs.push('#065f46');
     });
   }
-  USER_INPUT_IDCARD_FIELDS_.forEach(function () {
-    headerBgs.push('#b45309');
-  });
   if (includeBankCols) {
     BANK_ACCOUNT_FIELDS_.forEach(function () {
       headerBgs.push('#0f766e');
@@ -3659,18 +3639,13 @@ function buildGuardsMasterTab_(payload) {
 
   // Rows 3+: Data
   if (outRows.length > 0) {
-    // Force Clock Number & ID/Phone/NID/BC & text [User Input]/Bank columns as plain text
+    // Force Clock Number & ID/Phone/NID/BC & Bank columns as plain text
     targetSheet.getRange(3, 2, outRows.length, 1).setNumberFormat('@');
     if (includeExtraCols) {
       for (let f = 0; f < EXTRA_GUARD_FIELDS_.length; f++) {
         if (EXTRA_GUARD_FIELDS_[f].isText) {
           targetSheet.getRange(3, baseHeaders.length + f + 1, outRows.length, 1).setNumberFormat('@');
         }
-      }
-    }
-    for (let u = 0; u < USER_INPUT_IDCARD_FIELDS_.length; u++) {
-      if (USER_INPUT_IDCARD_FIELDS_[u].isText) {
-        targetSheet.getRange(3, userInputStartCol + u, outRows.length, 1).setNumberFormat('@');
       }
     }
     if (includeBankCols) {
@@ -3691,16 +3666,10 @@ function buildGuardsMasterTab_(payload) {
       .setVerticalAlignment('middle')
       .setBorder(true, true, true, true, true, true, '#cbd5e1', SpreadsheetApp.BorderStyle.SOLID);
 
-    // Subtle zebra striping (with warm cream tint on populated [User Input] cells & soft teal on bank cells)
+    // Subtle zebra striping (with soft teal on bank cells)
     const bgMatrix = outRows.map(function (rowArr, idx) {
       const baseC = idx % 2 === 1 ? '#f8fafc' : '#ffffff';
       const rowBgs = new Array(colCount).fill(baseC);
-      for (let u = 0; u < USER_INPUT_IDCARD_FIELDS_.length; u++) {
-        const colZero = userInputStartCol - 1 + u;
-        if (String(rowArr[colZero] || '').trim() !== '') {
-          rowBgs[colZero] = '#fffbeb';
-        }
-      }
       if (includeBankCols) {
         for (let b = 0; b < BANK_ACCOUNT_FIELDS_.length; b++) {
           const bColZero = bankStartCol - 1 + b;
@@ -3730,10 +3699,6 @@ function buildGuardsMasterTab_(payload) {
         targetSheet.getRange(3, baseHeaders.length + f + 1, outRows.length, 1).setHorizontalAlignment(align);
       }
     }
-    for (let u = 0; u < USER_INPUT_IDCARD_FIELDS_.length; u++) {
-      const align = USER_INPUT_IDCARD_FIELDS_[u].align || 'left';
-      targetSheet.getRange(3, userInputStartCol + u, outRows.length, 1).setHorizontalAlignment(align);
-    }
     if (includeBankCols) {
       for (let b = 0; b < BANK_ACCOUNT_FIELDS_.length; b++) {
         const align = BANK_ACCOUNT_FIELDS_[b].align || 'left';
@@ -3752,7 +3717,6 @@ function buildGuardsMasterTab_(payload) {
   if (includeExtraCols) {
     EXTRA_GUARD_FIELDS_.forEach(function (f) { widths.push(f.width || 130); });
   }
-  USER_INPUT_IDCARD_FIELDS_.forEach(function (f) { widths.push(f.width || 140); });
   if (includeBankCols) {
     BANK_ACCOUNT_FIELDS_.forEach(function (f) { widths.push(f.width || 175); });
   }
@@ -3785,107 +3749,6 @@ function getGuardsMasterHeaderIndexMap_(sheet) {
     }
   }
   return { lastCol: lastCol, map: map };
-}
-
-function ensureUserInputIdCardColumns_(sheet) {
-  if (!sheet) throw new Error('GuardsMaster sheet is missing.');
-  const info = getGuardsMasterHeaderIndexMap_(sheet);
-  const prevLastCol = info.lastCol;
-  const headerMap = info.map;
-
-  const missingFields = [];
-  for (let u = 0; u < USER_INPUT_IDCARD_FIELDS_.length; u++) {
-    const uf = USER_INPUT_IDCARD_FIELDS_[u];
-    if (!headerMap[normalizeHeaderKey_(uf.header)]) {
-      missingFields.push(uf);
-    }
-  }
-
-  let newLastCol = prevLastCol;
-  if (missingFields.length > 0) {
-    const startCol = prevLastCol + 1;
-    newLastCol = prevLastCol + missingFields.length;
-    if (sheet.getMaxColumns() < newLastCol) {
-      sheet.insertColumnsAfter(sheet.getMaxColumns(), newLastCol - sheet.getMaxColumns());
-    }
-
-    // Extend Row 1 title merge cleanly past frozen Col 3 without touching A1:C1
-    if (newLastCol > 3) {
-      try {
-        if (prevLastCol > 3) {
-          sheet.getRange(1, 4, 1, prevLastCol - 3).breakApart();
-        }
-      } catch (_) {}
-      const d1Text = prevLastCol >= 4
-        ? String(sheet.getRange(1, 4).getDisplayValue() || '').trim()
-        : 'G4S Cumilla Branch';
-      const nextBanner = d1Text.indexOf('ID Card') === -1
-        ? (d1Text + ' (+ ID Card User Inputs)')
-        : d1Text;
-      sheet.getRange(1, 4, 1, newLastCol - 3).merge()
-        .setValue(nextBanner)
-        .setBackground('#0f172a')
-        .setFontColor('#e2e8f0')
-        .setFontWeight('bold')
-        .setFontSize(11)
-        .setHorizontalAlignment('left')
-        .setVerticalAlignment('center');
-    }
-
-    const newHeaders = missingFields.map(function (f) { return f.header; });
-    const newBgs = missingFields.map(function () { return '#b45309'; });
-    sheet.getRange(2, startCol, 1, missingFields.length)
-      .setValues([newHeaders])
-      .setBackgrounds([newBgs])
-      .setFontColor('#ffffff')
-      .setFontWeight('bold')
-      .setFontSize(9.5)
-      .setHorizontalAlignment('center')
-      .setVerticalAlignment('center')
-      .setWrap(true);
-
-    const lastRow = sheet.getLastRow();
-    for (let m = 0; m < missingFields.length; m++) {
-      const uf = missingFields[m];
-      const colNum = startCol + m;
-      sheet.setColumnWidth(colNum, uf.width || 140);
-      headerMap[normalizeHeaderKey_(uf.header)] = colNum;
-      if (lastRow >= 3) {
-        const colRange = sheet.getRange(3, colNum, lastRow - 2, 1);
-        if (uf.isText) colRange.setNumberFormat('@');
-        colRange.setFontSize(9.5)
-          .setVerticalAlignment('middle')
-          .setHorizontalAlignment(uf.align || 'left')
-          .setBorder(true, true, true, true, true, true, '#cbd5e1', SpreadsheetApp.BorderStyle.SOLID);
-        const colBgs = [];
-        for (let r = 0; r < lastRow - 2; r++) {
-          colBgs.push([r % 2 === 1 ? '#f8fafc' : '#ffffff']);
-        }
-        colRange.setBackgrounds(colBgs);
-      }
-    }
-
-    try {
-      const existingFilter = sheet.getFilter();
-      if (existingFilter) {
-        existingFilter.remove();
-        sheet.getRange(2, 1, Math.max(lastRow - 1, 1), newLastCol).createFilter();
-      }
-    } catch (_) {}
-    SpreadsheetApp.flush();
-  }
-
-  const userColByKey = {};
-  for (let u = 0; u < USER_INPUT_IDCARD_FIELDS_.length; u++) {
-    const uf = USER_INPUT_IDCARD_FIELDS_[u];
-    userColByKey[uf.key] = headerMap[normalizeHeaderKey_(uf.header)] || -1;
-  }
-
-  return {
-    totalCols: newLastCol,
-    headerMap: headerMap,
-    userColByKey: userColByKey
-  };
 }
 
 function sanitizeSheetTextValue_(raw) {
@@ -5076,440 +4939,6 @@ function namesClearlyMismatch_(existingName, incomingName) {
 }
 
 /**
- * Strictly READ-ONLY comparison between GuardsMaster and another Google Sheet
- * in the same Google account. NEVER modifies, creates, deletes, or saves anything.
- */
-function compareGuardsWithSheet_(payload) {
-  const rawRef = String((payload && (payload.compareSheetUrl || payload.compareSheetId)) || '').trim();
-  const sheetId = extractSpreadsheetId_(rawRef);
-  if (!sheetId) {
-    return {
-      ok: false,
-      code: 'INVALID_SHEET',
-      message: 'Please paste a valid Google Sheet link or Sheet ID to compare.'
-    };
-  }
-
-  // Parse optional clock filter list (comma, space, semicolon, or newline separated)
-  const rawClocks = String((payload && payload.compareClocks) || '').trim();
-  const targetClockList = [];
-  const targetClockSet = {};
-  const targetStrippedSet = {};
-  if (rawClocks) {
-    const parts = rawClocks.split(/[\s,;]+/);
-    for (let i = 0; i < parts.length; i++) {
-      const c = normalizeClockInput_(parts[i]);
-      if (!c || targetClockSet[c]) continue;
-      targetClockSet[c] = true;
-      targetClockList.push(c);
-      if (/^\d+$/.test(c)) {
-        targetStrippedSet[c.replace(/^0+/, '') || '0'] = true;
-      }
-    }
-  }
-  const filterByClocks = targetClockList.length > 0;
-
-  // Open both sheets strictly for reading
-  const gmSs = getPfSpreadsheet_();
-  const gmSheet = getGuardsMasterSheet_(gmSs);
-  if (!gmSheet || gmSheet.getLastRow() < 3) {
-    return {
-      ok: false,
-      code: 'NO_GUARDS_MASTER',
-      message: 'GuardsMaster tab was not found.'
-    };
-  }
-
-  let otherSs = null;
-  try {
-    otherSs = SpreadsheetApp.openById(sheetId);
-  } catch (openErr) {
-    return {
-      ok: false,
-      code: 'OPEN_SHEET_FAILED',
-      message: 'Could not open that Google Sheet. Make sure it is in the same Google account and the link is correct.'
-    };
-  }
-
-  // Read GuardsMaster into lookup maps (exact + leading-zero-stripped)
-  const gmLastRow = gmSheet.getLastRow();
-  const gmLastCol = gmSheet.getLastColumn();
-  const gmHeaders = gmSheet.getRange(2, 1, 1, gmLastCol).getDisplayValues()[0].map(cleanFieldValue_);
-  const gmHeaderMap = {};
-  for (let c = 0; c < gmHeaders.length; c++) {
-    const hk = normalizeHeaderKey_(gmHeaders[c]);
-    if (hk && gmHeaderMap[hk] === undefined) gmHeaderMap[hk] = c;
-  }
-  const gmClockIdx = gmHeaderMap['clock number'] !== undefined ? gmHeaderMap['clock number'] : 1;
-  const gmData = gmSheet.getRange(3, 1, gmLastRow - 2, gmLastCol).getDisplayValues();
-  const gmByClock = {};
-  const gmByStripped = {};
-  for (let r = 0; r < gmData.length; r++) {
-    const row = gmData[r];
-    const clk = normalizeClockInput_(row[gmClockIdx]);
-    if (!clk) continue;
-    if (!gmByClock[clk]) gmByClock[clk] = row;
-    if (/^\d+$/.test(clk)) {
-      const stripped = clk.replace(/^0+/, '') || '0';
-      if (!gmByStripped[stripped]) gmByStripped[stripped] = { clock: clk, row: row };
-    }
-  }
-
-  const lookupGm = function (rawClk) {
-    const clk = normalizeClockInput_(rawClk);
-    if (!clk) return null;
-    if (gmByClock[clk]) return { clock: clk, row: gmByClock[clk] };
-    if (/^\d+$/.test(clk)) {
-      const stripped = clk.replace(/^0+/, '') || '0';
-      if (gmByStripped[stripped]) return gmByStripped[stripped];
-    }
-    return null;
-  };
-
-  // Canonical field list to compute clean diffs when matching header names exist
-  const compareDefs = [
-    { label: 'Employee Name', aliases: ['employee name', 'name of the employee', 'name of employee', 'guard name', 'full name', 'name'] },
-    { label: 'Designation / Rank', aliases: ['designation / rank', 'designation', 'rank', 'post', 'position'] },
-    { label: 'Joining Date', aliases: ['joining date', 'date of joining', 'join date', 'joining', 'doj', 'rehire date'] },
-    { label: 'Mobile No', aliases: ['mobile no', 'mobile', 'phone', 'phone no', 'contact'] },
-    { label: 'NID Number', aliases: ['nid number', 'nid', 'nid no'] },
-    { label: 'BC Number', aliases: ['bc number', 'bc no', 'birth certificate', 'bc'] },
-    { label: 'Date of Birth', aliases: ['date of birth', 'dob', 'birth date'] },
-    { label: "Father's Name", aliases: ["father's name", 'fathers name', 'father name'] },
-    { label: "Mother's Name", aliases: ["mother's name", 'mothers name', 'mother name'] },
-    { label: 'District', aliases: ['district'] },
-    { label: 'Home Address', aliases: ['home address', 'address', 'permanent address'] },
-    { label: 'Posting Zone', aliases: ['posting zone', 'posting branch', 'posting place/branch', 'zone', 'posting'] },
-    { label: 'Referee Name', aliases: ['referee name'] },
-    { label: 'নাম', aliases: ['নাম'] },
-    { label: 'পিতার নাম', aliases: ['পিতার নাম'] },
-    { label: 'মাতার নাম', aliases: ['মাতার নাম'] },
-    { label: 'স্থায়ী জেলা', aliases: ['স্থায়ী জেলা', 'স্থায়ী জেলা'] },
-    { label: 'স্থায়ী ঠিকানা', aliases: ['স্থায়ী ঠিকানা', 'স্থায়ী ঠিকানা'] },
-    { label: 'Bank Name', aliases: ['bank name', 'bank'] },
-    { label: 'Bank Account Number', aliases: ['bank account number', 'bank account no', 'bank a/c', 'a/c number', 'a/c no', 'account number', 'account no'] }
-  ];
-
-  const colLetter = function (idx) {
-    let n = idx;
-    let out = '';
-    while (n >= 0) {
-      out = String.fromCharCode((n % 26) + 65) + out;
-      n = Math.floor(n / 26) - 1;
-    }
-    return out;
-  };
-
-  const otherSheets = otherSs.getSheets();
-  const tabLimit = Math.min(otherSheets.length, 100);
-  const tabsScanned = [];
-  const otherSheetHeadersByTab = {};
-  const otherMatchesByKey = {}; // normalized clock key -> [{ tab, rowNumber, values, canonical }]
-  const allFoundKeys = [];
-  const seenFoundKeys = {};
-
-  const recordMatch = function (clkKey, tabName, rowNumber, headers, row) {
-    if (!seenFoundKeys[clkKey]) {
-      seenFoundKeys[clkKey] = true;
-      allFoundKeys.push(clkKey);
-    }
-    if (!otherMatchesByKey[clkKey]) otherMatchesByKey[clkKey] = [];
-    if (otherMatchesByKey[clkKey].length >= 5) return; // cap duplicates per clock
-
-    const values = {};
-    const headerIdx = {};
-    for (let c = 0; c < row.length; c++) {
-      const val = cleanFieldValue_(row[c]);
-      const hLabel = (headers && headers[c]) ? cleanFieldValue_(headers[c]) : '';
-      if (hLabel) {
-        const hk = normalizeHeaderKey_(hLabel).replace(/\.$/, '').trim();
-        if (hk && headerIdx[hk] === undefined) headerIdx[hk] = c;
-      }
-      if (val) {
-        const keyName = hLabel || ('Col ' + colLetter(c));
-        values[keyName] = val;
-      }
-    }
-
-    const canonical = {};
-    for (let d = 0; d < compareDefs.length; d++) {
-      const def = compareDefs[d];
-      for (let a = 0; a < def.aliases.length; a++) {
-        const ak = normalizeHeaderKey_(def.aliases[a]).replace(/\.$/, '').trim();
-        if (headerIdx[ak] !== undefined) {
-          const v = cleanFieldValue_(row[headerIdx[ak]]);
-          if (v) canonical[def.label] = v;
-          break;
-        }
-      }
-    }
-
-    otherMatchesByKey[clkKey].push({
-      tab: tabName,
-      rowNumber: rowNumber,
-      values: values,
-      canonical: canonical
-    });
-  };
-
-  const matchClockFilter = function (rawClk) {
-    const clk = normalizeClockInput_(rawClk);
-    if (!clk) return '';
-    if (!filterByClocks) return clk;
-    if (targetClockSet[clk]) return clk;
-    if (/^\d+$/.test(clk)) {
-      const stripped = clk.replace(/^0+/, '') || '0';
-      if (targetStrippedSet[stripped]) {
-        for (let i = 0; i < targetClockList.length; i++) {
-          const tc = targetClockList[i];
-          if (/^\d+$/.test(tc) && (tc.replace(/^0+/, '') || '0') === stripped) {
-            return tc;
-          }
-        }
-      }
-    }
-    return '';
-  };
-
-  for (let s = 0; s < tabLimit; s++) {
-    const sh = otherSheets[s];
-    const lr = Math.min(sh.getLastRow(), 5000);
-    const lc = Math.min(sh.getLastColumn(), 60);
-    if (lr < 1 || lc < 2) continue;
-    const tabName = sh.getName();
-    tabsScanned.push(tabName);
-
-    const grid = sh.getRange(1, 1, lr, lc).getDisplayValues();
-    const clkMatch = findGuardClockColumnInGrid_(grid, false, 35);
-
-    if (clkMatch.headerRowIdx >= 0 && clkMatch.clockCol >= 0) {
-      const mergedHeaders = buildMergedHeaderRow_(grid, clkMatch.headerRowIdx, clkMatch.clockCol);
-      otherSheetHeadersByTab[tabName] = mergedHeaders.map(cleanFieldValue_).filter(function (h) { return Boolean(h); });
-      for (let r = clkMatch.headerRowIdx + 1; r < grid.length; r++) {
-        const rawClk = normalizeClockInput_(grid[r][clkMatch.clockCol]);
-        if (!rawClk || /^(total|grand\s*total|sub\s*total|sl|clock|clock\s*no|clock\s*number)$/i.test(rawClk)) continue;
-        const matchedKey = matchClockFilter(rawClk);
-        if (!matchedKey) continue;
-        recordMatch(matchedKey, tabName, r + 1, mergedHeaders, grid[r]);
-      }
-    } else if (filterByClocks) {
-      otherSheetHeadersByTab[tabName] = ['(no standard Clock header row detected)'];
-      // Headerless fallback: ONLY when user gave specific clock numbers to find
-      for (let r = 0; r < grid.length; r++) {
-        for (let c = 0; c < grid[r].length; c++) {
-          const rawClk = normalizeClockInput_(grid[r][c]);
-          const matchedKey = matchClockFilter(rawClk);
-          if (matchedKey) {
-            recordMatch(matchedKey, tabName, r + 1, null, grid[r]);
-            break;
-          }
-        }
-      }
-    } else {
-      otherSheetHeadersByTab[tabName] = ['(no standard Clock header row detected)'];
-    }
-  }
-
-  // Evaluate ALL clocks (allFoundKeys when no filter, or targetClockList when filtered)
-  const clocksToEvaluate = filterByClocks ? targetClockList : allFoundKeys;
-  const comparisons = [];
-  const rowsWithDifferences = [];
-  const onlyInOtherSheetClocks = [];
-  const matchedGmStripped = {};
-  let bothFoundCount = 0;
-  let onlyGuardsMasterCount = 0;
-  let onlyOtherSheetCount = 0;
-  let neitherFoundCount = 0;
-  let diffFieldTotal = 0;
-
-  for (let i = 0; i < clocksToEvaluate.length; i++) {
-    const clk = clocksToEvaluate[i];
-    const gmRec = lookupGm(clk);
-    const otherRows = otherMatchesByKey[clk] || [];
-
-    if (gmRec) {
-      matchedGmStripped[/^\d+$/.test(gmRec.clock) ? (gmRec.clock.replace(/^0+/, '') || '0') : gmRec.clock] = true;
-    }
-
-    if (gmRec && otherRows.length > 0) bothFoundCount++;
-    else if (gmRec) onlyGuardsMasterCount++;
-    else if (otherRows.length > 0) {
-      onlyOtherSheetCount++;
-      onlyInOtherSheetClocks.push(clk);
-    } else {
-      neitherFoundCount++;
-    }
-
-    const fieldDiffs = [];
-    if (gmRec && otherRows.length > 0) {
-      const otherCanon = otherRows[0].canonical || {};
-      const otherKeys = Object.keys(otherCanon);
-      for (let k = 0; k < otherKeys.length; k++) {
-        const label = otherKeys[k];
-        const otherVal = otherCanon[label];
-        const gmCol = gmHeaderMap[normalizeHeaderKey_(label)];
-        const gmVal = gmCol !== undefined ? cleanFieldValue_(gmRec.row[gmCol]) : '';
-        if (!gmVal) {
-          fieldDiffs.push({ field: label, status: 'missing_in_guards_master', guardsMaster: '', otherSheet: otherVal });
-          diffFieldTotal++;
-        } else if (gmVal.replace(/\s+/g, ' ').trim().toLowerCase() !== otherVal.replace(/\s+/g, ' ').trim().toLowerCase()) {
-          fieldDiffs.push({ field: label, status: 'different', guardsMaster: gmVal, otherSheet: otherVal });
-          diffFieldTotal++;
-        }
-      }
-    }
-
-    const needsFullRecord = filterByClocks || !gmRec || fieldDiffs.length > 0;
-    if (needsFullRecord) {
-      const gmSummary = {};
-      if (gmRec) {
-        for (let c = 0; c < gmHeaders.length; c++) {
-          const h = gmHeaders[c];
-          const v = cleanFieldValue_(gmRec.row[c]);
-          if (h && v && !/^column\s*\d+$/i.test(h)) {
-            gmSummary[h] = v;
-          }
-        }
-      }
-      const entryObj = {
-        clock: clk,
-        inGuardsMaster: Boolean(gmRec),
-        inOtherSheet: otherRows.length > 0,
-        otherSheetMatchCount: otherRows.length,
-        guardsMaster: gmSummary,
-        otherSheetRows: otherRows.map(function (o) {
-          return { tab: o.tab, rowNumber: o.rowNumber, values: o.values };
-        }),
-        differences: fieldDiffs
-      };
-      if (filterByClocks) {
-        comparisons.push(entryObj);
-      } else if (rowsWithDifferences.length < 100) {
-        rowsWithDifferences.push(entryObj);
-      }
-    }
-  }
-
-  // When no clock filter was supplied, also show which GuardsMaster clocks are absent from the other sheet
-  const missingFromOtherSheet = [];
-  if (!filterByClocks) {
-    const gmKeys = Object.keys(gmByClock);
-    for (let i = 0; i < gmKeys.length; i++) {
-      const gk = gmKeys[i];
-      const stripped = /^\d+$/.test(gk) ? (gk.replace(/^0+/, '') || '0') : gk;
-      if (!matchedGmStripped[stripped]) {
-        const gmRow = gmByClock[gk];
-        const gmNameCol = gmHeaderMap['employee name'];
-        missingFromOtherSheet.push({
-          clock: gk,
-          name: gmNameCol !== undefined ? cleanFieldValue_(gmRow[gmNameCol]) : ''
-        });
-      }
-    }
-    onlyGuardsMasterCount = missingFromOtherSheet.length;
-  }
-
-  return {
-    ok: true,
-    readOnly: true,
-    guardsMasterTotalRows: gmData.length,
-    otherSheetName: otherSs.getName(),
-    otherSheetTabsScanned: tabsScanned,
-    otherSheetHeadersByTab: otherSheetHeadersByTab,
-    filterClocksUsed: filterByClocks ? targetClockList : null,
-    summary: {
-      totalEvaluatedFromOtherSheet: allFoundKeys.length,
-      foundInBoth: bothFoundCount,
-      onlyInGuardsMasterCount: onlyGuardsMasterCount,
-      onlyInOtherSheetCount: onlyOtherSheetCount,
-      notFoundInEitherCount: neitherFoundCount,
-      rowsWithDifferencesCount: filterByClocks ? comparisons.filter(function (c) { return c.differences.length > 0; }).length : rowsWithDifferences.length,
-      totalDifferences: diffFieldTotal
-    },
-    onlyInOtherSheetClocks: onlyInOtherSheetClocks.slice(0, 100),
-    missingFromOtherSheetSample: !filterByClocks ? missingFromOtherSheet.slice(0, 100) : undefined,
-    comparisons: filterByClocks ? comparisons : rowsWithDifferences
-  };
-}
-
-/**
- * Temporary one-time cleanup: clears ONLY USER_INPUT_IDCARD_FIELDS_ ("[User Input] ID Card ...")
- * on clock 38075 (Abul Kashem Miah) and strips "ID Card Form" from its Sources column.
- */
-function clearIdCardUserInputFor38075_() {
-  const TARGET_CLOCK = '38075';
-  const ss = getPfSpreadsheet_();
-  const gmSheet = getGuardsMasterSheet_(ss);
-  if (!gmSheet || gmSheet.getLastRow() < 3) {
-    return { ok: false, message: 'GuardsMaster tab was not found.' };
-  }
-  const hdr = getGuardsMasterHeaderIndexMap_(gmSheet);
-  const hMap = hdr.map;
-  const clockCol = hMap['clock number'] || 2;
-  const nameCol = hMap['employee name'] || 3;
-  const sourcesCol = hMap['sources'] || -1;
-  const rowCount = gmSheet.getLastRow() - 2;
-  const clockVals = gmSheet.getRange(3, clockCol, rowCount, 1).getDisplayValues();
-  const nameVals = gmSheet.getRange(3, nameCol, rowCount, 1).getDisplayValues();
-
-  const userInputCols = [];
-  for (let u = 0; u < USER_INPUT_IDCARD_FIELDS_.length; u++) {
-    const colNum = hMap[normalizeHeaderKey_(USER_INPUT_IDCARD_FIELDS_[u].header)];
-    if (colNum && colNum >= 1) {
-      userInputCols.push({ colNum: colNum, header: USER_INPUT_IDCARD_FIELDS_[u].header });
-    }
-  }
-
-  let clearedFieldsCount = 0;
-  let clearedHeaders = [];
-  let matchedRow = -1;
-  let guardName = '';
-
-  for (let i = 0; i < rowCount; i++) {
-    const clk = normalizeClockInput_(clockVals[i][0]);
-    if (clk !== TARGET_CLOCK) continue;
-    matchedRow = 3 + i;
-    guardName = cleanFieldValue_(nameVals[i][0]);
-    const rowDisp = gmSheet.getRange(matchedRow, 1, 1, hdr.lastCol).getDisplayValues()[0];
-    const rowBg = (matchedRow - 3) % 2 === 1 ? '#f8fafc' : '#ffffff';
-
-    for (let k = 0; k < userInputCols.length; k++) {
-      const colNum = userInputCols[k].colNum;
-      const cell = gmSheet.getRange(matchedRow, colNum);
-      if (String(rowDisp[colNum - 1] || '').trim() !== '') {
-        cell.clearContent();
-        clearedFieldsCount++;
-        clearedHeaders.push(userInputCols[k].header);
-      }
-      cell.setBackground(rowBg);
-    }
-
-    if (sourcesCol >= 1) {
-      const curSrc = String(rowDisp[sourcesCol - 1] || '').trim();
-      if (curSrc) {
-        const filtered = curSrc
-          .split(',')
-          .map(function (s) { return s.trim(); })
-          .filter(function (s) { return s && s.toLowerCase() !== 'id card form'; });
-        gmSheet.getRange(matchedRow, sourcesCol).setValue(filtered.join(', '));
-      }
-    }
-    break;
-  }
-
-  SpreadsheetApp.flush();
-  return {
-    ok: true,
-    found: matchedRow !== -1,
-    clock: TARGET_CLOCK,
-    name: guardName,
-    sheetRow: matchedRow,
-    clearedFieldsCount: clearedFieldsCount,
-    clearedHeaders: clearedHeaders
-  };
-}
-
-/**
  * Combines vertically merged multi-row Excel header bands (e.g., rows 8–10 where
  * "Posting Zone" sits in row 8 while "Clock No" or "Height / Feet / Inch" sit in rows 9–10).
  * Never merges single-cell title banners or data rows containing numeric clock numbers.
@@ -6376,28 +5805,32 @@ function handleIdCardLookup_(rawClock) {
 
   const ss = getPfSpreadsheet_();
   const gmSheet = getGuardsMasterSheet_(ss);
-  if (!gmSheet) {
+  const tabUserMap = readIdUserDataByClock_(ss);
+  const tabRec = lookupIdUserDataInMap_(tabUserMap, clock);
+  const tabUserInput = (tabRec && tabRec.userInput) ? tabRec.userInput : {};
+
+  if (!gmSheet || gmSheet.getLastRow() < 3) {
     const emp = findEmployeeByClock_(ss, clock);
-    if (!emp) {
+    if (!emp && Object.keys(tabUserInput).length === 0) {
       return { ok: true, found: false, clock: clock };
     }
     return {
       ok: true,
       found: true,
-      source: 'fallback',
-      clock: emp.clock,
+      source: emp ? 'fallback' : ID_USER_DATA_SHEET_NAME_,
+      clock: (emp && emp.clock) || (tabRec && tabRec.clock) || clock,
       official: {
-        name: emp.name || '',
+        name: (emp && emp.name) || '',
         bnName: '',
-        rank: emp.rank || '',
-        joiningDate: emp.joiningDate || '',
+        rank: (emp && emp.rank) || '',
+        joiningDate: (emp && emp.joiningDate) || '',
         phone: '',
         blood: '',
         nid: '',
         homeAddress: '',
         bnAddress: ''
       },
-      userInput: {}
+      userInput: tabUserInput
     };
   }
 
@@ -6405,11 +5838,11 @@ function handleIdCardLookup_(rawClock) {
   const hMap = hdr.map;
   const clockCol = hMap['clock number'] || 2;
   const rowCount = gmSheet.getLastRow() - 2;
-  if (rowCount < 1) {
+  if (rowCount < 1 && Object.keys(tabUserInput).length === 0) {
     return { ok: true, found: false, clock: clock };
   }
 
-  const clockDisp = gmSheet.getRange(3, clockCol, rowCount, 1).getDisplayValues();
+  const clockDisp = rowCount >= 1 ? gmSheet.getRange(3, clockCol, rowCount, 1).getDisplayValues() : [];
   const strippedTarget = /^\d+$/.test(clock) ? (clock.replace(/^0+/, '') || '0') : '';
   let matchedRow = -1;
   let fallbackRow = -1;
@@ -6428,6 +5861,28 @@ function handleIdCardLookup_(rawClock) {
   }
   if (matchedRow === -1) matchedRow = fallbackRow;
   if (matchedRow === -1) {
+    if (Object.keys(tabUserInput).length > 0) {
+      return {
+        ok: true,
+        found: true,
+        source: ID_USER_DATA_SHEET_NAME_,
+        clock: (tabRec && tabRec.clock) || clock,
+        official: {
+          name: '',
+          bnName: '',
+          rank: '',
+          joiningDate: '',
+          phone: '',
+          blood: '',
+          nid: '',
+          bcNumber: '',
+          homeAddress: '',
+          bnDistrict: '',
+          bnAddress: ''
+        },
+        userInput: tabUserInput
+      };
+    }
     return { ok: true, found: false, clock: clock };
   }
 
@@ -6450,12 +5905,18 @@ function handleIdCardLookup_(rawClock) {
   const bnDistrictCol = hMap[normalizeHeaderKey_('স্থায়ী জেলা')] || hMap[normalizeHeaderKey_('স্থায়ী জেলা')] || 0;
   const bnNameCol = hMap[normalizeHeaderKey_('নাম')] || 0;
 
+  // Prefer separate ID_User_Data tab; fall back to any unmigrated legacy [User Input] columns
   const userInput = {};
   for (let u = 0; u < USER_INPUT_IDCARD_FIELDS_.length; u++) {
     const uf = USER_INPUT_IDCARD_FIELDS_[u];
-    const uc = hMap[normalizeHeaderKey_(uf.header)] || 0;
-    const val = readByCol(uc);
-    if (val) userInput[uf.key] = val;
+    const fromTab = tabUserInput[uf.key] || '';
+    if (fromTab) {
+      userInput[uf.key] = fromTab;
+    } else {
+      const uc = hMap[normalizeHeaderKey_(uf.header)] || 0;
+      const legacyVal = readByCol(uc);
+      if (legacyVal) userInput[uf.key] = legacyVal;
+    }
   }
 
   return {
@@ -6500,6 +5961,11 @@ function handleGuardInfoLookup_(rawClock) {
   let resolvedClock = clock;
   let found = false;
 
+  const tabUserMap = readIdUserDataByClock_(ss);
+  const tabRec = lookupIdUserDataInMap_(tabUserMap, clock);
+  const tabUserInput = (tabRec && tabRec.userInput) ? tabRec.userInput : {};
+  const addedUserKeys = {};
+
   if (gmSheet && gmSheet.getLastRow() >= 3) {
     const hdr = getGuardsMasterHeaderIndexMap_(gmSheet);
     const hMap = hdr.map;
@@ -6542,6 +6008,14 @@ function handleGuardInfoLookup_(rawClock) {
           value = formatDisplayDate_(rowRaw[c]);
         }
         if (norm.indexOf('[user input]') === 0) {
+          // Skip legacy inline userInput column when ID_User_Data has values (or merge below)
+          const matchedDef = USER_INPUT_IDCARD_FIELDS_.find(function (uf) {
+            return normalizeHeaderKey_(uf.header) === norm;
+          });
+          if (matchedDef && tabUserInput[matchedDef.key]) {
+            value = tabUserInput[matchedDef.key];
+          }
+          if (matchedDef) addedUserKeys[matchedDef.key] = true;
           fields.push({ key: norm, label: label.replace(/^\[User Input\]\s*/i, ''), value: value, group: 'userInput' });
         } else if (norm === 'clock number' || norm === 'employee name' || norm === 'designation / rank' || norm === 'joining date' || norm === 'service length' || norm === 'sl') {
           fields.push({ key: norm, label: label, value: value, group: 'core' });
@@ -6559,6 +6033,38 @@ function handleGuardInfoLookup_(rawClock) {
           fields.push({ key: norm, label: label, value: value, group: 'extra' });
         }
         if (value) rawMap[norm] = value;
+      }
+    }
+  }
+
+  // Merge user-input fields stored in separate ID_User_Data tab
+  const hasTabUserData = Object.keys(tabUserInput).length > 0;
+  if (hasTabUserData) {
+    if (!found) {
+      found = true;
+      source = ID_USER_DATA_SHEET_NAME_;
+      resolvedClock = (tabRec && tabRec.clock) || resolvedClock;
+      fields.push({ key: 'clock number', label: 'Clock Number', value: resolvedClock, group: 'core' });
+      rawMap['clock number'] = resolvedClock;
+    }
+    for (let u = 0; u < USER_INPUT_IDCARD_FIELDS_.length; u++) {
+      const uf = USER_INPUT_IDCARD_FIELDS_[u];
+      const uVal = tabUserInput[uf.key] || '';
+      const normKey = normalizeHeaderKey_(uf.header);
+      if (uVal) rawMap[normKey] = uVal;
+      if (!addedUserKeys[uf.key] && uVal) {
+        fields.push({ key: normKey, label: uf.tabHeader, value: uVal, group: 'userInput' });
+      }
+    }
+    const existingSrc = rawMap['sources'] || '';
+    if (existingSrc.indexOf(ID_USER_DATA_SHEET_NAME_) === -1) {
+      const mergedSrc = existingSrc ? (existingSrc + ', ' + ID_USER_DATA_SHEET_NAME_) : ID_USER_DATA_SHEET_NAME_;
+      rawMap['sources'] = mergedSrc;
+      for (let i = 0; i < fields.length; i++) {
+        if (fields[i].key === 'sources') {
+          fields[i].value = mergedSrc;
+          break;
+        }
       }
     }
   }
@@ -6613,6 +6119,353 @@ function handleGuardInfoLookup_(rawClock) {
     fields: fields,
     rawMap: rawMap,
     pfLookup: pfLookup
+  };
+}
+
+function getOrCreateIdUserDataSheet_(ss) {
+  let sh = ss.getSheetByName(ID_USER_DATA_SHEET_NAME_);
+  if (sh) return sh;
+
+  sh = ss.insertSheet(ID_USER_DATA_SHEET_NAME_);
+  const headers = ['SL', 'Clock Number'].concat(USER_INPUT_IDCARD_FIELDS_.map(function (f) { return f.tabHeader; }));
+  const colCount = headers.length;
+
+  sh.getRange(1, 1, 1, Math.min(2, colCount)).merge()
+    .setValue('ID User Data')
+    .setBackground('#0f172a')
+    .setFontColor('#ffffff')
+    .setFontWeight('bold')
+    .setFontSize(12)
+    .setHorizontalAlignment('center')
+    .setVerticalAlignment('center');
+  if (colCount > 2) {
+    sh.getRange(1, 3, 1, colCount - 2).merge()
+      .setValue('G4S Cumilla — Saved ID Card Form User Inputs (Separate from GuardsMaster)')
+      .setBackground('#0f172a')
+      .setFontColor('#fde68a')
+      .setFontWeight('bold')
+      .setFontSize(10.5)
+      .setHorizontalAlignment('left')
+      .setVerticalAlignment('center');
+  }
+  sh.setRowHeight(1, 28);
+
+  const headerBgs = ['#065f46', '#065f46'].concat(USER_INPUT_IDCARD_FIELDS_.map(function () { return '#b45309'; }));
+  sh.getRange(2, 1, 1, colCount)
+    .setValues([headers])
+    .setBackgrounds([headerBgs])
+    .setFontColor('#ffffff')
+    .setFontWeight('bold')
+    .setFontSize(9.5)
+    .setHorizontalAlignment('center')
+    .setVerticalAlignment('center')
+    .setWrap(true);
+  sh.setRowHeight(2, 26);
+
+  const widths = [52, 105].concat(USER_INPUT_IDCARD_FIELDS_.map(function (f) { return f.width || 140; }));
+  for (let c = 0; c < widths.length; c++) {
+    sh.setColumnWidth(c + 1, widths[c]);
+  }
+  sh.setFrozenRows(2);
+  sh.setFrozenColumns(2);
+  try {
+    sh.getRange(2, 1, 1, colCount).createFilter();
+  } catch (_) {}
+  SpreadsheetApp.flush();
+  return sh;
+}
+
+function getIdUserDataHeaderInfo_(sh) {
+  const lastCol = Math.max(sh.getLastColumn(), 1);
+  const row2 = sh.getRange(2, 1, 1, lastCol).getDisplayValues()[0];
+  const hMap = {};
+  for (let c = 0; c < row2.length; c++) {
+    const hk = normalizeHeaderKey_(row2[c]);
+    if (hk && hMap[hk] === undefined) {
+      hMap[hk] = c + 1;
+    }
+  }
+  const userColByKey = {};
+  for (let u = 0; u < USER_INPUT_IDCARD_FIELDS_.length; u++) {
+    const uf = USER_INPUT_IDCARD_FIELDS_[u];
+    const col = hMap[normalizeHeaderKey_(uf.tabHeader)] || hMap[normalizeHeaderKey_(uf.header)] || -1;
+    userColByKey[uf.key] = col;
+  }
+  return {
+    lastCol: lastCol,
+    hMap: hMap,
+    slCol: hMap['sl'] || 1,
+    clockCol: hMap['clock number'] || 2,
+    userColByKey: userColByKey
+  };
+}
+
+function readIdUserDataByClock_(ss) {
+  const out = { byExact: {}, byStripped: {} };
+  if (!ss) return out;
+  const sh = ss.getSheetByName(ID_USER_DATA_SHEET_NAME_);
+  if (!sh || sh.getLastRow() < 3) return out;
+
+  const info = getIdUserDataHeaderInfo_(sh);
+  const rowCount = sh.getLastRow() - 2;
+  const disp = sh.getRange(3, 1, rowCount, info.lastCol).getDisplayValues();
+  for (let i = 0; i < disp.length; i++) {
+    const row = disp[i];
+    const clk = normalizeClockInput_(row[info.clockCol - 1]);
+    if (!clk) continue;
+    const ui = {};
+    for (let u = 0; u < USER_INPUT_IDCARD_FIELDS_.length; u++) {
+      const uf = USER_INPUT_IDCARD_FIELDS_[u];
+      const colNum = info.userColByKey[uf.key];
+      if (colNum >= 1) {
+        const val = cleanFieldValue_(row[colNum - 1]);
+        if (val) ui[uf.key] = val;
+      }
+    }
+    const rec = { clock: clk, rowNumber: 3 + i, userInput: ui };
+    if (!out.byExact[clk]) out.byExact[clk] = rec;
+    if (/^\d+$/.test(clk)) {
+      const stripped = clk.replace(/^0+/, '') || '0';
+      if (!out.byStripped[stripped]) out.byStripped[stripped] = rec;
+    }
+  }
+  return out;
+}
+
+function lookupIdUserDataInMap_(idMap, rawClock) {
+  if (!idMap) return null;
+  const clk = normalizeClockInput_(rawClock);
+  if (!clk) return null;
+  if (idMap.byExact && idMap.byExact[clk]) return idMap.byExact[clk];
+  if (/^\d+$/.test(clk)) {
+    const stripped = clk.replace(/^0+/, '') || '0';
+    if (idMap.byStripped && idMap.byStripped[stripped]) return idMap.byStripped[stripped];
+  }
+  return null;
+}
+
+function upsertIdUserDataEntries_(ss, entries, options) {
+  const opts = options || {};
+  const preserveExisting = Boolean(opts.preserveExisting);
+  const sh = getOrCreateIdUserDataSheet_(ss);
+  const info = getIdUserDataHeaderInfo_(sh);
+  const totalCols = info.lastCol;
+  const slCol = info.slCol;
+  const clockCol = info.clockCol;
+  const userColByKey = info.userColByKey;
+
+  let lastRow = sh.getLastRow();
+  const rowByClock = {};
+  const rowByStripped = {};
+  let maxSl = 0;
+
+  if (lastRow >= 3) {
+    const existingVals = sh.getRange(3, 1, lastRow - 2, totalCols).getDisplayValues();
+    for (let i = 0; i < existingVals.length; i++) {
+      const rowNum = 3 + i;
+      const slNum = parseInt(String(existingVals[i][slCol - 1] || '').trim(), 10);
+      if (!isNaN(slNum) && slNum > maxSl) maxSl = slNum;
+      const clk = normalizeClockInput_(existingVals[i][clockCol - 1]);
+      if (!clk) continue;
+      if (!rowByClock[clk]) rowByClock[clk] = rowNum;
+      if (/^\d+$/.test(clk)) {
+        const stripped = clk.replace(/^0+/, '') || '0';
+        if (!rowByStripped[stripped]) rowByStripped[stripped] = rowNum;
+      }
+    }
+  }
+
+  const nowDisplay = Utilities.formatDate(new Date(), ATT_CONFIG.TIMEZONE, 'dd-MMM-yyyy, hh:mm:ss a');
+  let updatedCount = 0;
+  let createdCount = 0;
+  const savedClocks = [];
+
+  for (let i = 0; i < entries.length; i++) {
+    const entry = entries[i];
+    const clk = normalizeClockInput_(entry && entry.clock);
+    if (!clk) continue;
+
+    let targetRow = rowByClock[clk] || -1;
+    if (targetRow === -1 && /^\d+$/.test(clk)) {
+      const stripped = clk.replace(/^0+/, '') || '0';
+      targetRow = rowByStripped[stripped] || -1;
+    }
+
+    if (targetRow !== -1) {
+      const curDisp = preserveExisting
+        ? sh.getRange(targetRow, 1, 1, totalCols).getDisplayValues()[0]
+        : null;
+      let changedAny = false;
+      for (let u = 0; u < USER_INPUT_IDCARD_FIELDS_.length; u++) {
+        const uf = USER_INPUT_IDCARD_FIELDS_[u];
+        const colNum = userColByKey[uf.key];
+        if (!colNum || colNum < 1) continue;
+        let val = '';
+        if (uf.key === 'updatedAt') {
+          val = sanitizeSheetTextValue_(entry.updatedAt) || (preserveExisting ? '' : nowDisplay);
+        } else {
+          val = sanitizeSheetTextValue_(entry[uf.key]);
+        }
+        if (!val) continue;
+        if (preserveExisting && curDisp && cleanFieldValue_(curDisp[colNum - 1])) {
+          continue;
+        }
+        const cell = sh.getRange(targetRow, colNum);
+        if (uf.isText) cell.setNumberFormat('@');
+        cell.setValue(val).setBackground('#fffbeb');
+        changedAny = true;
+      }
+      if (changedAny) {
+        updatedCount++;
+        savedClocks.push(clk);
+      }
+    } else {
+      maxSl++;
+      lastRow = Math.max(lastRow, 2) + 1;
+      const newRow = new Array(totalCols).fill('');
+      newRow[slCol - 1] = maxSl;
+      newRow[clockCol - 1] = clk;
+
+      for (let u = 0; u < USER_INPUT_IDCARD_FIELDS_.length; u++) {
+        const uf = USER_INPUT_IDCARD_FIELDS_[u];
+        const colNum = userColByKey[uf.key];
+        if (!colNum || colNum < 1) continue;
+        const val = uf.key === 'updatedAt'
+          ? (sanitizeSheetTextValue_(entry.updatedAt) || nowDisplay)
+          : sanitizeSheetTextValue_(entry[uf.key]);
+        if (val) newRow[colNum - 1] = val;
+      }
+
+      sh.getRange(lastRow, clockCol).setNumberFormat('@');
+      for (let u = 0; u < USER_INPUT_IDCARD_FIELDS_.length; u++) {
+        const uf = USER_INPUT_IDCARD_FIELDS_[u];
+        const colNum = userColByKey[uf.key];
+        if (uf.isText && colNum && colNum >= 1) {
+          sh.getRange(lastRow, colNum).setNumberFormat('@');
+        }
+      }
+
+      const newRange = sh.getRange(lastRow, 1, 1, totalCols);
+      const rowBgs = new Array(totalCols).fill((lastRow - 3) % 2 === 1 ? '#f8fafc' : '#ffffff');
+      for (let u = 0; u < USER_INPUT_IDCARD_FIELDS_.length; u++) {
+        const uf = USER_INPUT_IDCARD_FIELDS_[u];
+        const colNum = userColByKey[uf.key];
+        if (colNum && colNum >= 1 && String(newRow[colNum - 1] || '').trim() !== '') {
+          rowBgs[colNum - 1] = '#fffbeb';
+        }
+      }
+      newRange.setValues([newRow])
+        .setBackgrounds([rowBgs])
+        .setFontSize(9.5)
+        .setVerticalAlignment('middle')
+        .setBorder(true, true, true, true, true, true, '#cbd5e1', SpreadsheetApp.BorderStyle.SOLID);
+
+      sh.getRange(lastRow, slCol).setHorizontalAlignment('center');
+      sh.getRange(lastRow, clockCol).setHorizontalAlignment('center');
+      for (let u = 0; u < USER_INPUT_IDCARD_FIELDS_.length; u++) {
+        const uf = USER_INPUT_IDCARD_FIELDS_[u];
+        const colNum = userColByKey[uf.key];
+        if (colNum && colNum >= 1) {
+          sh.getRange(lastRow, colNum).setHorizontalAlignment(uf.align || 'left');
+        }
+      }
+
+      rowByClock[clk] = lastRow;
+      if (/^\d+$/.test(clk)) {
+        const strippedNew = clk.replace(/^0+/, '') || '0';
+        if (!rowByStripped[strippedNew]) rowByStripped[strippedNew] = lastRow;
+      }
+      createdCount++;
+      savedClocks.push(clk);
+    }
+  }
+
+  if (createdCount > 0) {
+    try {
+      const existingFilter = sh.getFilter();
+      if (existingFilter) {
+        existingFilter.remove();
+        sh.getRange(2, 1, Math.max(lastRow - 1, 1), totalCols).createFilter();
+      }
+    } catch (_) {}
+  }
+
+  SpreadsheetApp.flush();
+  return {
+    tabName: ID_USER_DATA_SHEET_NAME_,
+    updatedCount: updatedCount,
+    createdCount: createdCount,
+    savedClocks: savedClocks,
+    updatedAt: nowDisplay
+  };
+}
+
+/**
+ * One-time helper: copies any legacy [User Input] ID Card entries from GuardsMaster
+ * into ID_User_Data and removes the legacy [User Input] columns / "New (User Input)"-only rows
+ * from GuardsMaster while preserving all official guard/PF/Extra/Bank/Attendance data.
+ */
+function migrateIdUserDataFromMaster_() {
+  const ss = getPfSpreadsheet_();
+  getOrCreateIdUserDataSheet_(ss);
+  const gmSheet = getGuardsMasterSheet_(ss);
+  if (!gmSheet || gmSheet.getLastRow() < 3) {
+    return {
+      ok: true,
+      tabName: ID_USER_DATA_SHEET_NAME_,
+      migratedRows: 0,
+      message: ID_USER_DATA_SHEET_NAME_ + ' tab created. No GuardsMaster rows to migrate.'
+    };
+  }
+
+  const hdr = getGuardsMasterHeaderIndexMap_(gmSheet);
+  const hMap = hdr.map;
+  const clockCol = hMap['clock number'] || 2;
+  const rowCount = gmSheet.getLastRow() - 2;
+  const disp = gmSheet.getRange(3, 1, rowCount, hdr.lastCol).getDisplayValues();
+
+  const legacyColByKey = {};
+  for (let u = 0; u < USER_INPUT_IDCARD_FIELDS_.length; u++) {
+    const uf = USER_INPUT_IDCARD_FIELDS_[u];
+    legacyColByKey[uf.key] = hMap[normalizeHeaderKey_(uf.header)] || -1;
+  }
+
+  const entriesToMigrate = [];
+  for (let i = 0; i < disp.length; i++) {
+    const row = disp[i];
+    const clk = normalizeClockInput_(row[clockCol - 1]);
+    if (!clk) continue;
+    const entry = { clock: clk };
+    let hasData = false;
+    for (let u = 0; u < USER_INPUT_IDCARD_FIELDS_.length; u++) {
+      const uf = USER_INPUT_IDCARD_FIELDS_[u];
+      const col = legacyColByKey[uf.key];
+      if (col >= 1) {
+        const val = cleanFieldValue_(row[col - 1]);
+        if (val) {
+          entry[uf.key] = val;
+          hasData = true;
+        }
+      }
+    }
+    if (hasData) entriesToMigrate.push(entry);
+  }
+
+  const upsertRes = entriesToMigrate.length > 0
+    ? upsertIdUserDataEntries_(ss, entriesToMigrate, { preserveExisting: true })
+    : { createdCount: 0, updatedCount: 0, savedClocks: [] };
+
+  // Rebuild GuardsMaster cleanly (removes the 10 legacy [User Input] columns, test-only New (User Input) rows, and "ID Card Form" tag)
+  const gmRebuild = buildGuardsMasterTab_({});
+
+  return {
+    ok: true,
+    tabName: ID_USER_DATA_SHEET_NAME_,
+    migratedEntriesFound: entriesToMigrate.length,
+    createdInIdUserData: upsertRes.createdCount || 0,
+    updatedInIdUserData: upsertRes.updatedCount || 0,
+    migratedClocks: upsertRes.savedClocks || [],
+    guardsMasterTotalNow: (gmRebuild && gmRebuild.summary && gmRebuild.summary.totalGuards) || 0
   };
 }
 
@@ -6684,180 +6537,51 @@ function handleSaveIdCardInput_(payload) {
 
   try {
     const ss = getPfSpreadsheet_();
-    let gmSheet = ss.getSheetByName('GuardsMaster');
-    if (!gmSheet || gmSheet.getLastRow() < 2 || gmSheet.getLastColumn() < 8) {
-      buildGuardsMasterTab_({});
-      gmSheet = ss.getSheetByName('GuardsMaster');
-    }
-
-    const colSchema = ensureUserInputIdCardColumns_(gmSheet);
-    const hMap = colSchema.headerMap;
-    const totalCols = colSchema.totalCols;
-    const userColByKey = colSchema.userColByKey;
-
-    const slCol = hMap['sl'] || 1;
-    const clockCol = hMap['clock number'] || 2;
-    const statusCol = hMap['pf status'] || 7;
-    const pfActCol = hMap['pf activated'] || 8;
-    const listSubCol = hMap['list submitted'] || 9;
-    const sourcesCol = hMap['sources'] || 15;
-
-    let lastRow = gmSheet.getLastRow();
-    const rowByClock = {};
-    const rowByStripped = {};
-    let maxSl = 0;
-
-    if (lastRow >= 3) {
-      const scanCols = Math.max(sourcesCol, clockCol);
-      const existingVals = gmSheet.getRange(3, 1, lastRow - 2, scanCols).getDisplayValues();
-      for (let i = 0; i < existingVals.length; i++) {
-        const rowNum = 3 + i;
-        const slNum = parseInt(String(existingVals[i][slCol - 1] || '').trim(), 10);
-        if (!isNaN(slNum) && slNum > maxSl) maxSl = slNum;
-
-        const clk = normalizeClockInput_(existingVals[i][clockCol - 1]);
-        if (!clk) continue;
-        if (!rowByClock[clk]) rowByClock[clk] = rowNum;
-        if (/^\d+$/.test(clk)) {
-          const stripped = clk.replace(/^0+/, '') || '0';
-          if (!rowByStripped[stripped]) rowByStripped[stripped] = rowNum;
+    // If ID_User_Data tab doesn't exist yet, create it and migrate any legacy [User Input] rows from GuardsMaster first
+    if (!ss.getSheetByName(ID_USER_DATA_SHEET_NAME_)) {
+      getOrCreateIdUserDataSheet_(ss);
+      const gmSheet = getGuardsMasterSheet_(ss);
+      if (gmSheet && gmSheet.getLastRow() >= 3) {
+        const hdr = getGuardsMasterHeaderIndexMap_(gmSheet);
+        const hMap = hdr.map;
+        const clockCol = hMap['clock number'] || 2;
+        const rowCount = gmSheet.getLastRow() - 2;
+        const disp = gmSheet.getRange(3, 1, rowCount, hdr.lastCol).getDisplayValues();
+        const legacyCols = {};
+        for (let u = 0; u < USER_INPUT_IDCARD_FIELDS_.length; u++) {
+          const uf = USER_INPUT_IDCARD_FIELDS_[u];
+          legacyCols[uf.key] = hMap[normalizeHeaderKey_(uf.header)] || -1;
+        }
+        const legacyEntries = [];
+        for (let i = 0; i < disp.length; i++) {
+          const clk = normalizeClockInput_(disp[i][clockCol - 1]);
+          if (!clk) continue;
+          const le = { clock: clk };
+          let hasAny = false;
+          for (let u = 0; u < USER_INPUT_IDCARD_FIELDS_.length; u++) {
+            const uf = USER_INPUT_IDCARD_FIELDS_[u];
+            const c = legacyCols[uf.key];
+            if (c >= 1) {
+              const v = cleanFieldValue_(disp[i][c - 1]);
+              if (v) { le[uf.key] = v; hasAny = true; }
+            }
+          }
+          if (hasAny) legacyEntries.push(le);
+        }
+        if (legacyEntries.length > 0) {
+          upsertIdUserDataEntries_(ss, legacyEntries, { preserveExisting: true });
         }
       }
     }
 
-    const nowDisplay = Utilities.formatDate(new Date(), ATT_CONFIG.TIMEZONE, 'dd-MMM-yyyy, hh:mm:ss a');
-    const editableKeys = ['name', 'phone', 'address', 'blood', 'nid'];
-    const userFieldDefByKey = {};
-    for (let u = 0; u < USER_INPUT_IDCARD_FIELDS_.length; u++) {
-      userFieldDefByKey[USER_INPUT_IDCARD_FIELDS_[u].key] = USER_INPUT_IDCARD_FIELDS_[u];
-    }
-    let updatedCount = 0;
-    let createdCount = 0;
-    const savedClocks = [];
-
-    for (let i = 0; i < entries.length; i++) {
-      const entry = entries[i];
-      let targetRow = rowByClock[entry.clock] || -1;
-      if (targetRow === -1 && /^\d+$/.test(entry.clock)) {
-        const stripped = entry.clock.replace(/^0+/, '') || '0';
-        targetRow = rowByStripped[stripped] || -1;
-      }
-
-      if (targetRow !== -1) {
-        // Existing guard row: update ONLY allowed [User Input] columns & Sources (never overwrite official HR data)
-        for (let k = 0; k < editableKeys.length; k++) {
-          const key = editableKeys[k];
-          const val = entry[key];
-          const colNum = userColByKey[key];
-          if (!colNum || colNum < 1 || !val) continue;
-          const cell = gmSheet.getRange(targetRow, colNum);
-          const def = userFieldDefByKey[key];
-          if (def && def.isText) cell.setNumberFormat('@');
-          cell.setValue(val).setBackground('#fffbeb');
-        }
-        const updCol = userColByKey.updatedAt;
-        if (updCol && updCol >= 1) {
-          gmSheet.getRange(targetRow, updCol)
-            .setNumberFormat('@')
-            .setValue(nowDisplay)
-            .setBackground('#fffbeb');
-        }
-        if (sourcesCol >= 1) {
-          const srcCell = gmSheet.getRange(targetRow, sourcesCol);
-          const curSrc = String(srcCell.getDisplayValue() || '').trim();
-          if (curSrc.toLowerCase().indexOf('id card form') === -1) {
-            srcCell.setValue(curSrc ? (curSrc + ', ID Card Form') : 'ID Card Form');
-          }
-        }
-        updatedCount++;
-        savedClocks.push(entry.clock);
-      } else {
-        // Guard not yet in GuardsMaster: append new row with blank official HR cols + populated [User Input] cols
-        maxSl++;
-        lastRow = Math.max(lastRow, 2) + 1;
-        const newRow = new Array(totalCols).fill('');
-        newRow[slCol - 1] = maxSl;
-        newRow[clockCol - 1] = entry.clock;
-        newRow[statusCol - 1] = 'New (User Input)';
-        newRow[pfActCol - 1] = 'No';
-        newRow[listSubCol - 1] = 'No';
-        newRow[sourcesCol - 1] = 'ID Card Form';
-
-        for (let k = 0; k < editableKeys.length; k++) {
-          const key = editableKeys[k];
-          const colNum = userColByKey[key];
-          if (colNum && colNum >= 1 && entry[key]) {
-            newRow[colNum - 1] = entry[key];
-          }
-        }
-        if (userColByKey.updatedAt && userColByKey.updatedAt >= 1) {
-          newRow[userColByKey.updatedAt - 1] = nowDisplay;
-        }
-
-        gmSheet.getRange(lastRow, clockCol).setNumberFormat('@');
-        for (let u = 0; u < USER_INPUT_IDCARD_FIELDS_.length; u++) {
-          const uf = USER_INPUT_IDCARD_FIELDS_[u];
-          const colNum = userColByKey[uf.key];
-          if (uf.isText && colNum && colNum >= 1) {
-            gmSheet.getRange(lastRow, colNum).setNumberFormat('@');
-          }
-        }
-
-        const newRange = gmSheet.getRange(lastRow, 1, 1, totalCols);
-        const rowBgs = new Array(totalCols).fill((lastRow - 3) % 2 === 1 ? '#f8fafc' : '#ffffff');
-        rowBgs[statusCol - 1] = '#fef9c3';
-        for (let u = 0; u < USER_INPUT_IDCARD_FIELDS_.length; u++) {
-          const uf = USER_INPUT_IDCARD_FIELDS_[u];
-          const colNum = userColByKey[uf.key];
-          if (colNum && colNum >= 1 && String(newRow[colNum - 1] || '').trim() !== '') {
-            rowBgs[colNum - 1] = '#fffbeb';
-          }
-        }
-
-        newRange.setValues([newRow])
-          .setBackgrounds([rowBgs])
-          .setFontSize(9.5)
-          .setVerticalAlignment('middle')
-          .setBorder(true, true, true, true, true, true, '#cbd5e1', SpreadsheetApp.BorderStyle.SOLID);
-
-        gmSheet.getRange(lastRow, 1, 1, 2).setHorizontalAlignment('center');
-        gmSheet.getRange(lastRow, statusCol).setFontWeight('bold').setHorizontalAlignment('center');
-        gmSheet.getRange(lastRow, pfActCol, 1, 2).setHorizontalAlignment('center');
-        for (let u = 0; u < USER_INPUT_IDCARD_FIELDS_.length; u++) {
-          const uf = USER_INPUT_IDCARD_FIELDS_[u];
-          const colNum = userColByKey[uf.key];
-          if (colNum && colNum >= 1) {
-            gmSheet.getRange(lastRow, colNum).setHorizontalAlignment(uf.align || 'left');
-          }
-        }
-
-        rowByClock[entry.clock] = lastRow;
-        if (/^\d+$/.test(entry.clock)) {
-          const strippedNew = entry.clock.replace(/^0+/, '') || '0';
-          if (!rowByStripped[strippedNew]) rowByStripped[strippedNew] = lastRow;
-        }
-        createdCount++;
-        savedClocks.push(entry.clock);
-      }
-    }
-
-    if (createdCount > 0) {
-      try {
-        const existingFilter = gmSheet.getFilter();
-        if (existingFilter) {
-          existingFilter.remove();
-          gmSheet.getRange(2, 1, Math.max(lastRow - 1, 1), totalCols).createFilter();
-        }
-      } catch (_) {}
-    }
-
-    SpreadsheetApp.flush();
+    const res = upsertIdUserDataEntries_(ss, entries, { preserveExisting: false });
     return {
       ok: true,
-      updatedCount: updatedCount,
-      createdCount: createdCount,
-      savedClocks: savedClocks,
-      updatedAt: nowDisplay
+      tabName: res.tabName,
+      updatedCount: res.updatedCount,
+      createdCount: res.createdCount,
+      savedClocks: res.savedClocks,
+      updatedAt: res.updatedAt
     };
   } finally {
     lock.releaseLock();

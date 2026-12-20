@@ -33,8 +33,6 @@ const state = {
   emailSyncLastRunAt: '',
   uploadedGuardsFile: null, // { fileName, sheets: [{ name, rows }], totalRows }
   uploadedBankFile: null,   // { fileName, sheets: [{ name, rows }], totalRows }
-  compareSheetUrl: '',
-  compareClocks: '',
   loadingTasks: false,
   runningTaskId: '',
   pendingConfirmTaskId: '',
@@ -406,45 +404,6 @@ function renderTasks() {
     top.appendChild(copy);
     top.appendChild(actions);
     row.appendChild(top);
-
-    if (task.id === 'compare_guards_sheets') {
-      const box = document.createElement('div');
-      box.className = 'srun-check-stack';
-
-      const urlLbl = document.createElement('label');
-      urlLbl.className = 'srun-key-lbl';
-      urlLbl.textContent = 'Other Google Sheet link or ID (same account)';
-      const urlInput = document.createElement('input');
-      urlInput.type = 'text';
-      urlInput.className = 'pfexp-input srun-key-input';
-      urlInput.placeholder = 'Paste Google Sheet link/ID to compare (read-only)';
-      urlInput.value = state.compareSheetUrl;
-      urlInput.autocomplete = 'off';
-      urlInput.inputMode = 'url';
-      urlInput.addEventListener('input', () => {
-        state.compareSheetUrl = urlInput.value;
-      });
-
-      const clkLbl = document.createElement('label');
-      clkLbl.className = 'srun-key-lbl';
-      clkLbl.textContent = 'Clock numbers (optional — leave blank to compare first 50 found)';
-      const clkInput = document.createElement('input');
-      clkInput.type = 'text';
-      clkInput.className = 'pfexp-input srun-key-input';
-      clkInput.placeholder = 'e.g. 170382, 171170, 163734, 145666';
-      clkInput.value = state.compareClocks;
-      clkInput.autocomplete = 'off';
-      clkInput.addEventListener('input', () => {
-        state.compareClocks = clkInput.value;
-      });
-
-      box.appendChild(urlLbl);
-      box.appendChild(urlInput);
-      box.appendChild(clkLbl);
-      box.appendChild(clkInput);
-      row.appendChild(box);
-    }
-
     listEl.appendChild(row);
   });
 }
@@ -520,22 +479,14 @@ async function runTask(task) {
   const isEmailSaveTask = task.id === 'email_sync_save_config';
   const isEmailPreviewTask = task.id === 'email_sync_preview';
   const isEmailRunTask = task.id === 'email_sync_run';
-  const isCompareTask = task.id === 'compare_guards_sheets';
   const bankSheetUrl = String(state.els.bankSheetInput?.value || '').trim();
   const extraSheetUrl = String(state.els.extraSheetInput?.value || '').trim();
-  const compareSheetUrl = String(state.compareSheetUrl || '').trim();
-  const compareClocks = String(state.compareClocks || '').trim();
   const overwriteExisting = Boolean(state.els.bankOverwrite?.checked);
   const addMissingGuards = state.els.bankAddMissing ? Boolean(state.els.bankAddMissing.checked) : true;
   const cumillaOnly = state.els.guardsCumillaOnly ? Boolean(state.els.guardsCumillaOnly.checked) : true;
   const activeUpload = isBankTask
     ? state.uploadedBankFile
     : (isGuardsTask ? state.uploadedGuardsFile : null);
-
-  if (isCompareTask && !compareSheetUrl) {
-    showBanner('error', 'Paste the Google Sheet link or ID you want to compare with GuardsMaster.');
-    return;
-  }
 
   if (isBankTask && !activeUpload && !bankSheetUrl && !state.savedBankSheetConfigured) {
     showBanner('error', tr('srun.bankMissingUrl', 'Upload an Excel/CSV file or paste a Google Sheet link containing bank account numbers first.'));
@@ -574,10 +525,6 @@ async function runTask(task) {
       reqBody.allowedSenders = String(state.els.emailSenders?.value || '').trim();
       reqBody.subjectKeyword = String(state.els.emailKeyword?.value || '').trim();
       reqBody.scheduleHours = Number(state.els.emailSchedule?.value || 0);
-    }
-    if (isCompareTask) {
-      reqBody.compareSheetUrl = compareSheetUrl;
-      reqBody.compareClocks = compareClocks;
     }
     if (activeUpload) {
       reqBody.uploadedFileName = activeUpload.fileName;
