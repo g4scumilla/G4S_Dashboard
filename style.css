@@ -24861,3 +24861,824 @@ html.dark .gi-empty-icon.is-warn {
     padding: 4px 6px;
   }
 }
+
+/* ============================================================================
+   Clearance Certificate of Direct Staff (#tools-clearance-cert-view)
+   Exact A4 replica of scanned G4S form — Editable Region/Branch Part + Print/PDF
+   ============================================================================ */
+.tools-icon-clearance {
+  background: linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%);
+  border-color: #fdba74;
+  color: #c2410c;
+}
+
+html.dark .tools-icon-clearance {
+  background: rgba(234, 88, 12, 0.18);
+  border-color: rgba(251, 146, 60, 0.42);
+  color: #fdba74;
+}
+
+.cc-workspace {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  align-items: start;
+}
+
+.cc-form-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--border-hairline);
+  border-radius: 14px;
+  background: var(--bg-surface);
+  min-width: 0;
+}
+
+.cc-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.cc-card-title {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.cc-card-sub {
+  margin: 2px 0 0;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.cc-clear-btn {
+  min-height: 32px;
+  padding: 4px 10px;
+  font-size: 0.72rem;
+  flex-shrink: 0;
+}
+
+.cc-lookup-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cc-ac-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.cc-lookup-btn {
+  min-height: 38px;
+  padding: 0 13px;
+  font-size: 0.76rem;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.cc-suggestions {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 45;
+  max-height: 210px;
+  overflow-y: auto;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--bg-surface);
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.14);
+}
+
+.cc-suggestion-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 11px;
+  border: 0;
+  border-bottom: 1px solid var(--border-hairline);
+  background: transparent;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.78rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cc-suggestion-item:last-child {
+  border-bottom: 0;
+}
+
+.cc-suggestion-item:hover,
+.cc-suggestion-item:focus-visible {
+  background: var(--accent-emerald-soft);
+  outline: none;
+}
+
+.cc-sug-clock {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-weight: 700;
+  color: var(--accent-emerald-deep);
+  min-width: 56px;
+}
+
+.cc-sug-name {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cc-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.cc-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.cc-field-full {
+  grid-column: 1 / -1;
+}
+
+.cc-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.cc-input {
+  width: 100%;
+  min-height: 38px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  border: 1.5px solid var(--border-hairline);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.84rem;
+  box-sizing: border-box;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.cc-input:focus {
+  border-color: var(--accent-emerald);
+  background: var(--bg-surface);
+  outline: none;
+}
+
+.cc-tick-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: opacity 150ms ease;
+}
+
+.cc-tick-group.is-muted {
+  opacity: 0.55;
+}
+
+.cc-tick-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.cc-tick-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  border: 1.5px solid var(--border-hairline);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+
+.cc-tick-btn:hover {
+  border-color: var(--accent-emerald-border);
+}
+
+.cc-tick-btn.is-active {
+  border-color: var(--accent-emerald);
+  background: var(--accent-emerald-soft);
+  color: var(--accent-emerald-deep);
+  font-weight: 700;
+}
+
+.cc-tick-ui-box {
+  position: relative;
+  width: 17px;
+  height: 17px;
+  min-width: 17px;
+  border-radius: 4px;
+  border: 1.8px solid var(--border-strong);
+  background: var(--bg-surface);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cc-tick-btn.is-active .cc-tick-ui-box {
+  border-color: var(--accent-emerald);
+  background: var(--accent-emerald);
+}
+
+.cc-tick-btn.is-active .cc-tick-ui-box::after {
+  content: '';
+  width: 5px;
+  height: 9px;
+  border: solid #ffffff;
+  border-width: 0 2.2px 2.2px 0;
+  transform: translateY(-1px) rotate(45deg);
+}
+
+.cc-actions-bar {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border-hairline);
+}
+
+.cc-action-btn {
+  width: 100%;
+  min-height: 42px;
+  justify-content: center;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+/* Preview Panel */
+.cc-preview-panel {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.cc-preview-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 2px;
+}
+
+.cc-preview-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.cc-preview-hint {
+  font-size: 0.68rem;
+  color: var(--text-muted);
+}
+
+.cc-a4-scroll {
+  width: 100%;
+  overflow-x: auto;
+  padding: 6px;
+  border-radius: 12px;
+  border: 1px solid var(--border-hairline);
+  background: #e2e8f0;
+  -webkit-overflow-scrolling: touch;
+}
+
+html.dark .cc-a4-scroll {
+  background: #0f172a;
+  border-color: rgba(148, 163, 184, 0.25);
+}
+
+/* ============================================================================
+   Official A4 Paper Replica (#cc-a4-sheet) — Always Crisp White & Black Ink
+   Exact proportions matching the scanned G4S Clearance Certificate
+   ============================================================================ */
+.cc-a4-sheet {
+  width: 750px;
+  min-height: 1030px;
+  margin: 0 auto;
+  padding: 36px 38px 34px;
+  background: #ffffff;
+  color: #000000;
+  font-family: Georgia, 'Times New Roman', Times, serif;
+  font-size: 13px;
+  line-height: 1.42;
+  box-shadow: 0 8px 26px rgba(15, 23, 42, 0.18);
+  box-sizing: border-box;
+}
+
+.cc-doc-header {
+  text-align: center;
+  margin-bottom: 12px;
+}
+
+.cc-doc-company {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: #000000;
+}
+
+.cc-doc-title {
+  display: inline-block;
+  margin-top: 3px;
+  font-size: 14.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  color: #000000;
+}
+
+.cc-doc-box {
+  border: 2px solid #000000;
+  color: #000000;
+}
+
+.cc-sec {
+  padding: 9px 11px 6px;
+  border-bottom: 2px solid #000000;
+}
+
+.cc-sec:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.cc-sec-title {
+  display: inline-block;
+  font-size: 13.5px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  margin-bottom: 5px;
+}
+
+/* Section 1: Region/Branch Part */
+.cc-sec-top-grid {
+  display: grid;
+  grid-template-columns: 128px minmax(0, 1fr) 215px;
+  gap: 8px;
+  align-items: start;
+}
+
+.cc-blank-spacer {
+  height: 22px;
+}
+
+.cc-rb-col-mid,
+.cc-rb-col-right {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.cc-line-field {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 0;
+}
+
+.cc-fl {
+  white-space: nowrap;
+  font-weight: 400;
+  color: #000000;
+}
+
+.cc-fv {
+  flex: 1 1 auto;
+  min-width: 24px;
+  min-height: 17px;
+  padding: 0 3px;
+  border-bottom: 1.4px dotted #000000;
+  font-family: 'Plus Jakarta Sans', Arial, sans-serif;
+  font-size: 12.2px;
+  font-weight: 700;
+  color: #000000;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.cc-fv-solid {
+  border-bottom: 1.3px solid #000000;
+}
+
+.cc-bank-line {
+  margin: 6px 0 6px 136px;
+}
+
+.cc-dates-row {
+  display: grid;
+  grid-template-columns: 1.05fr 0.95fr;
+  gap: 16px;
+  margin: 8px 0;
+}
+
+.cc-check-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin: 6px 0;
+}
+
+.cc-cb-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.cc-box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 15px;
+  border: 1.4px solid #000000;
+  background: #ffffff;
+  color: #000000;
+  vertical-align: middle;
+  box-sizing: border-box;
+}
+
+.cc-box svg {
+  width: 14px;
+  height: 14px;
+  display: block;
+}
+
+.cc-box-wide {
+  width: 108px;
+}
+
+.cc-box-md {
+  width: 44px;
+  height: 18px;
+}
+
+.cc-box-sm {
+  width: 28px;
+  height: 18px;
+}
+
+.cc-box-amt {
+  width: 82px;
+  height: 18px;
+}
+
+.cc-indent-row {
+  padding-left: 48px;
+}
+
+.cc-comment-row {
+  margin: 8px 0 28px;
+  max-width: 78%;
+}
+
+.cc-sig-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+  padding-top: 4px;
+  font-size: 12.2px;
+  font-weight: 700;
+}
+
+/* Section 2: HR & Admin */
+.cc-hr-letter-row {
+  gap: 8px 14px;
+  margin: 4px 0 10px;
+}
+
+.cc-colon {
+  margin: 0 8px 0 12px;
+  font-weight: 700;
+}
+
+.cc-hr-id-row {
+  display: grid;
+  grid-template-columns: 205px 1fr;
+  gap: 12px;
+  margin: 10px 0 14px;
+}
+
+.cc-hr-join-row {
+  margin: 8px 0 12px;
+}
+
+.cc-service-field .cc-fv {
+  max-width: 120px;
+}
+
+.cc-sub-heading {
+  font-weight: 700;
+  margin: 8px 0 4px;
+}
+
+.cc-elig-row {
+  padding-left: 16px;
+  gap: 6px 8px;
+}
+
+.cc-elig-gap {
+  margin-left: 18px;
+}
+
+.cc-notice-pay-row {
+  padding-left: 16px;
+  gap: 6px 8px;
+  margin: 8px 0;
+}
+
+.cc-np-lbl {
+  min-width: 175px;
+}
+
+.cc-np-months {
+  margin-left: 16px;
+}
+
+.cc-sec-hr .cc-sig-row {
+  margin-top: 40px;
+}
+
+/* Section 3: Supply Chain Management */
+.cc-sec-scm .cc-check-row {
+  gap: 8px 18px;
+  margin: 4px 0 8px;
+}
+
+.cc-scm-comment {
+  max-width: 68%;
+  margin: 8px 0 38px;
+}
+
+/* Section 4: Roster & Payroll */
+.cc-sec-payroll {
+  padding: 0;
+}
+
+.cc-payroll-split {
+  display: grid;
+  grid-template-columns: 1.18fr 0.82fr;
+}
+
+.cc-payroll-left {
+  padding: 9px 11px 12px;
+  border-right: 1.6px solid #000000;
+}
+
+.cc-payroll-right {
+  padding: 9px 11px 12px;
+}
+
+.cc-pm-row {
+  gap: 6px 10px;
+  margin: 10px 0 14px;
+}
+
+.cc-hours-row {
+  margin-top: 10px;
+}
+
+.cc-hours-row .cc-fv {
+  max-width: 90px;
+}
+
+.cc-np-head {
+  font-weight: 700;
+  margin-bottom: 10px;
+}
+
+.cc-npd-row {
+  gap: 6px 12px;
+  margin: 8px 0 14px;
+}
+
+.cc-month-row .cc-fv-yr {
+  max-width: 56px;
+}
+
+.cc-sec-payroll .cc-sig-row {
+  padding: 26px 11px 6px;
+}
+
+/* Section 5: Finance Department */
+.cc-sec-finance {
+  padding: 0;
+}
+
+.cc-finance-split {
+  display: grid;
+  grid-template-columns: 1.5fr 0.92fr;
+}
+
+.cc-finance-left {
+  padding: 10px 11px 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.cc-fin-note {
+  font-size: 12.2px;
+  font-weight: 700;
+  margin-top: -10px;
+}
+
+.cc-fin-tk-row {
+  display: grid;
+  grid-template-columns: 125px minmax(0, 1fr);
+  gap: 16px;
+  margin: 10px 0;
+}
+
+.cc-fin-sig-line {
+  display: grid;
+  grid-template-columns: 1.4fr 0.6fr;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.cc-finance-right {
+  border-left: 1.6px solid #000000;
+}
+
+.cc-fin-table {
+  width: 100%;
+  height: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.cc-fin-table th,
+.cc-fin-table td {
+  border-bottom: 1.4px solid #000000;
+  padding: 4.5px 7px;
+  text-align: left;
+}
+
+.cc-fin-table tr:last-child th,
+.cc-fin-table tr:last-child td {
+  border-bottom: 0;
+}
+
+.cc-fin-table th {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.cc-fin-table th.cc-fin-sign {
+  width: 30px;
+  text-align: center;
+  padding-left: 2px;
+  padding-right: 4px;
+}
+
+.cc-fin-table td {
+  width: 44%;
+  border-left: 1.4px solid #000000;
+}
+
+.cc-fin-net-row th {
+  font-weight: 800;
+}
+
+/* Off-screen stage for sharp PDF capture on mobile & desktop */
+.cc-pdf-stage {
+  position: fixed;
+  left: -10000px;
+  top: 0;
+  width: 794px;
+  background: #ffffff;
+  z-index: -1;
+}
+
+.cc-a4-capture {
+  width: 794px !important;
+  min-height: 1122px !important;
+  padding: 40px 42px 34px !important;
+  box-shadow: none !important;
+  margin: 0 !important;
+}
+
+/* ChromeOS & Desktop side-by-side form + live A4 sheet */
+@media (min-width: 900px) {
+  body[data-platform="other"] .container:has(#tools-clearance-cert-view:not(.hidden)) {
+    max-width: min(100%, 1440px);
+  }
+
+  body[data-platform="other"] .tools-page:has(#tools-clearance-cert-view:not(.hidden)) {
+    width: 100%;
+    max-width: min(100%, 1420px);
+    margin-inline: auto;
+  }
+}
+
+@media (min-width: 1140px) {
+  .cc-workspace {
+    grid-template-columns: minmax(340px, 410px) minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .cc-form-card {
+    position: sticky;
+    top: 60px;
+  }
+}
+
+@media (max-width: 640px) {
+  .cc-form-card {
+    padding: 12px;
+  }
+
+  .cc-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .cc-input {
+    font-size: 16px;
+  }
+}
+
+@media print {
+  body.print-clearance-cert #tools-clearance-cert-view .cc-nonprint,
+  body.print-clearance-cert .cc-preview-head {
+    display: none !important;
+  }
+
+  body.print-clearance-cert .cc-workspace {
+    display: block !important;
+  }
+
+  body.print-clearance-cert .cc-a4-scroll {
+    overflow: visible !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: #ffffff !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet {
+    width: 100% !important;
+    min-height: auto !important;
+    padding: 4mm 6mm !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet,
+  body.print-clearance-cert #cc-a4-sheet * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  body:not(.print-clearance-cert) #tools-clearance-cert-view {
+    display: none !important;
+  }
+
+  body.print-clearance-cert #tools-id-card-view,
+  body.print-clearance-cert #tools-attendance-view,
+  body.print-clearance-cert #tools-attendance-admin-view,
+  body.print-clearance-cert #tools-attendance-admin-settings-view,
+  body.print-clearance-cert #tools-training-view,
+  body.print-clearance-cert #tools-masterlogs-view,
+  body.print-clearance-cert #tools-guard-info-view,
+  body.print-clearance-cert #tools-backup-view,
+  body.print-clearance-cert #tools-pf-export-view,
+  body.print-clearance-cert #tools-script-runner-view,
+  body.print-clearance-cert #tools-recruitment-bill-view,
+  body.print-clearance-cert #tools-nominal-roll-view {
+    display: none !important;
+  }
+}
+

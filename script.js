@@ -63,6 +63,10 @@ import {
   refreshGuardInfoLanguage
 } from './guardInfo.js';
 import {
+  initClearanceCertModule,
+  refreshClearanceCertLanguage
+} from './clearanceCert.js';
+import {
   initTrainingModule,
   refreshTrainingLanguage
 } from './training.js';
@@ -163,6 +167,9 @@ const els = {
   toolsGuardInfoLink: document.getElementById('tools-guard-info-link'),
   toolsGuardInfoView: document.getElementById('tools-guard-info-view'),
   toolsGuardInfoBackBtn: document.getElementById('gi-back-btn'),
+  toolsClearanceCertLink: document.getElementById('tools-clearance-cert-link'),
+  toolsClearanceCertView: document.getElementById('tools-clearance-cert-view'),
+  toolsClearanceCertBackBtn: document.getElementById('cc-back-btn'),
   toolsFaqLink: document.getElementById('tools-faq-link'),
   toolsFaqView: document.getElementById('tools-faq-view'),
   toolsFaqBackBtn: document.getElementById('tools-faq-back-btn'),
@@ -498,6 +505,14 @@ function init() {
     getApiUrl: getConfiguredUrl,
     loadDirectory: loadSheetReferenceData,
     getGuardLocalSnapshot,
+    t,
+    getLang: getCurrentLang,
+    recordMasterlog
+  });
+  initClearanceCertModule({
+    appState: state,
+    getApiUrl: getConfiguredUrl,
+    loadDirectory: loadSheetReferenceData,
     t,
     getLang: getCurrentLang,
     recordMasterlog
@@ -1319,6 +1334,22 @@ function initToolsMenu() {
 
   if (els.toolsNominalRollBackBtn) {
     els.toolsNominalRollBackBtn.addEventListener('click', (event) => {
+      event.preventDefault();
+      navigateToHash('#tools');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  if (els.toolsClearanceCertLink) {
+    els.toolsClearanceCertLink.addEventListener('click', (event) => {
+      event.preventDefault();
+      navigateToHash('#tools-clearance-cert');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  if (els.toolsClearanceCertBackBtn) {
+    els.toolsClearanceCertBackBtn.addEventListener('click', (event) => {
       event.preventDefault();
       navigateToHash('#tools');
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -4198,6 +4229,7 @@ function applyLanguage(lang) {
   refreshTrainingLanguage();
   refreshMasterlogsLanguage();
   refreshGuardInfoLanguage();
+  refreshClearanceCertLanguage();
 
   if (state.portalStage === 'preview' && state.currentRecord) {
     const lookupPayload = state.lastLookupData || {
@@ -4303,6 +4335,7 @@ function canGoBackInPortal() {
     hash === '#tools-pf-export' ||
     hash === '#tools-recruitment-bill' ||
     hash === '#tools-nominal-roll' ||
+    hash === '#tools-clearance-cert' ||
     hash === '#tools-script-runner' ||
     hash === '#tools-guard-info' ||
     isBackupRouteHash(hash) ||
@@ -4383,6 +4416,7 @@ function handleNavBack() {
     hash === '#tools-pf-export' ||
     hash === '#tools-recruitment-bill' ||
     hash === '#tools-nominal-roll' ||
+    hash === '#tools-clearance-cert' ||
     hash === '#tools-script-runner' ||
     hash === '#tools-guard-info' ||
     hash === '#tools-backup' ||
@@ -4458,6 +4492,7 @@ function syncMobileBottomNav(hash) {
     normalized === '#tools-pf-export' ||
     normalized === '#tools-recruitment-bill' ||
     normalized === '#tools-nominal-roll' ||
+    normalized === '#tools-clearance-cert' ||
     normalized === '#tools-script-runner' ||
     normalized === '#tools-guard-info' ||
     isBackupRouteHash(normalized) ||
@@ -5000,6 +5035,7 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
     hash === '#tools-pf-export' ||
     hash === '#tools-recruitment-bill' ||
     hash === '#tools-nominal-roll' ||
+    hash === '#tools-clearance-cert' ||
     hash === '#tools-script-runner' ||
     hash === '#tools-guard-info' ||
     isBackupRouteHash(hash) ||
@@ -5043,6 +5079,7 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
       hash === '#tools-pf-export' ||
       hash === '#tools-recruitment-bill' ||
       hash === '#tools-nominal-roll' ||
+      hash === '#tools-clearance-cert' ||
       hash === '#tools-script-runner' ||
       hash === '#tools-guard-info' ||
       isBackupRouteHash(hash) ||
@@ -5069,6 +5106,7 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
   hideElement(els.toolsPfExportView);
   hideElement(els.toolsRecruitmentBillView);
   hideElement(els.toolsNominalRollView);
+  hideElement(els.toolsClearanceCertView);
   hideElement(els.toolsScriptRunnerView);
   hideElement(els.toolsGuardInfoView);
   hideElement(els.toolsIdCardView);
@@ -5167,6 +5205,11 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
     window.dispatchEvent(new CustomEvent('g4s:open-nominal-roll'));
     activeViewEl = els.toolsNominalRollView;
     activeRouteKey = `nominal-roll:${anyLoggedIn ? 'in' : 'guest'}`;
+  } else if (hash === '#tools-clearance-cert') {
+    showElement(els.toolsClearanceCertView);
+    window.dispatchEvent(new CustomEvent('g4s:open-clearance-cert'));
+    activeViewEl = els.toolsClearanceCertView;
+    activeRouteKey = `clearance-cert:${anyLoggedIn ? 'in' : 'guest'}`;
   } else if (hash === '#tools-script-runner') {
     showElement(els.toolsScriptRunnerView);
     window.dispatchEvent(new CustomEvent('g4s:open-script-runner'));

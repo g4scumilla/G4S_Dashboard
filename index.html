@@ -643,6 +643,26 @@
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg>
                 </span>
               </a>
+
+              <!-- Tool 6: Clearance Certificate of Direct Staff (A4 Form) -->
+              <a href="#tools-clearance-cert" id="tools-clearance-cert-link" class="tools-menu-card" data-search-keywords="clearance certificate resignation direct staff retirement termination dismissal pdf print a4 ক্লিয়ারেন্স সার্টিফিকেট রিজাইন পদত্যাগ">
+                <div class="tools-card-icon-wrap tools-icon-clearance" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                    <polyline points="14 2 14 8 20 8"></polyline>
+                    <path d="m9 15 2 2 4-4"></path>
+                  </svg>
+                </div>
+                <div class="tools-card-heading-group">
+                  <div class="tools-card-title-row">
+                    <h3 class="tools-card-title" data-i18n="tools.clearance.title">Clearance Certificate</h3>
+                  </div>
+                  <p class="tools-card-sub" data-i18n="tools.clearance.sub">Fill Region/Branch part &amp; print/PDF A4 clearance form.</p>
+                </div>
+                <span class="tools-chevron-tile" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg>
+                </span>
+              </a>
             </div>
           </section>
 
@@ -6952,6 +6972,417 @@ Best regards,</textarea>
                   </div>
                 </section>
               </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- User Tool: Clearance Certificate of Direct Staff (A4 Replica) -->
+        <div id="tools-clearance-cert-view" class="tools-subview hidden" aria-label="Clearance Certificate">
+          <div class="ata-shell cc-shell">
+            <header class="ata-header menu-mod-header cc-nonprint">
+              <div class="ata-header-left">
+                <a href="#tools" id="cc-back-btn" class="ata-back-btn" data-i18n-aria-label="tools.backToMenuAria" aria-label="Back to Menu">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+                </a>
+                <div class="menu-mod-icon tools-icon-clearance" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                    <polyline points="14 2 14 8 20 8"></polyline>
+                    <path d="m9 15 2 2 4-4"></path>
+                  </svg>
+                </div>
+                <div class="ata-header-copy">
+                  <span class="menu-mod-eyebrow" data-i18n="menuHeader.eyebrow.clearance">User Tool · A4 Form</span>
+                  <h2 class="ata-header-title" data-i18n="tools.clearance.title">Clearance Certificate</h2>
+                  <p class="ata-header-sub" data-i18n="tools.clearance.viewSub">Fill the Region/Branch part with ticks; all other departments remain blank for office use.</p>
+                </div>
+              </div>
+            </header>
+
+            <div id="cc-banner" class="ata-banner cc-nonprint hidden" role="status" aria-live="polite">
+              <span id="cc-banner-text"></span>
+            </div>
+
+            <div class="cc-workspace">
+              <!-- Left / Top: Editable Region/Branch Part Form -->
+              <section class="ata-card cc-form-card cc-nonprint" aria-label="Region/Branch Part Input Form">
+                <div class="cc-card-head">
+                  <div>
+                    <h3 class="cc-card-title" data-i18n="cc.formTitle">Region / Branch Part</h3>
+                    <p class="cc-card-sub" data-i18n="cc.formSub">Auto-fill by Clock No or type directly. Updates the A4 sheet live.</p>
+                  </div>
+                  <button type="button" id="cc-clear-btn" class="btn btn-mint-outline btn-compact cc-clear-btn" data-i18n="cc.clearBtn">Clear</button>
+                </div>
+
+                <!-- Clock No Auto-Fill -->
+                <div class="cc-field cc-field-full">
+                  <label for="cc-clock-input" class="cc-label" data-i18n="cc.lbl.clock">Clock No (Auto-fill)</label>
+                  <div class="cc-lookup-row">
+                    <div class="cc-ac-wrap">
+                      <input
+                        id="cc-clock-input"
+                        type="text"
+                        class="cc-input"
+                        inputmode="numeric"
+                        autocomplete="off"
+                        placeholder="e.g. 29123"
+                        data-i18n-placeholder="cc.ph.clock"
+                      />
+                      <div id="cc-suggestions" class="cc-suggestions hidden" role="listbox" aria-label="Guard suggestions"></div>
+                    </div>
+                    <button type="button" id="cc-lookup-btn" class="btn btn-mint-outline btn-compact cc-lookup-btn" data-i18n="cc.fillBtn">Auto-fill</button>
+                  </div>
+                </div>
+
+                <div class="cc-form-grid">
+                  <div class="cc-field">
+                    <label for="cc-name-input" class="cc-label" data-i18n="cc.lbl.name">Name</label>
+                    <input id="cc-name-input" type="text" class="cc-input" placeholder="Full Name" data-i18n-placeholder="cc.ph.name" />
+                  </div>
+                  <div class="cc-field">
+                    <label for="cc-mobile-input" class="cc-label" data-i18n="cc.lbl.mobile">Mobile</label>
+                    <input id="cc-mobile-input" type="tel" class="cc-input" placeholder="01XXXXXXXXX" data-i18n-placeholder="cc.ph.mobile" />
+                  </div>
+                  <div class="cc-field">
+                    <label for="cc-designation-input" class="cc-label" data-i18n="cc.lbl.designation">Designation</label>
+                    <input id="cc-designation-input" type="text" class="cc-input" placeholder="e.g. Security Guard" data-i18n-placeholder="cc.ph.designation" />
+                  </div>
+                  <div class="cc-field">
+                    <label for="cc-region-input" class="cc-label" data-i18n="cc.lbl.region">Region / Branch</label>
+                    <input id="cc-region-input" type="text" class="cc-input" value="Cumilla" placeholder="Cumilla" data-i18n-placeholder="cc.ph.region" />
+                  </div>
+                  <div class="cc-field cc-field-full">
+                    <label for="cc-bank-name-input" class="cc-label" data-i18n="cc.lbl.bankName">Name (as per Bank A/C)*</label>
+                    <input id="cc-bank-name-input" type="text" class="cc-input" placeholder="Name matching bank account" data-i18n-placeholder="cc.ph.bankName" />
+                  </div>
+                  <div class="cc-field">
+                    <label for="cc-resign-date-input" class="cc-label" data-i18n="cc.lbl.resignDate">Resignation Submission Date</label>
+                    <input id="cc-resign-date-input" type="date" class="cc-input" />
+                  </div>
+                  <div class="cc-field">
+                    <label for="cc-last-duty-input" class="cc-label" data-i18n="cc.lbl.lastDuty">Date of Last Duty</label>
+                    <input id="cc-last-duty-input" type="date" class="cc-input" />
+                  </div>
+                </div>
+
+                <!-- Tick Group: Reason for leave -->
+                <div class="cc-tick-group">
+                  <span class="cc-label" data-i18n="cc.lbl.reason">Reason for leave (tick one)</span>
+                  <div class="cc-tick-row" role="group" aria-label="Reason for leave">
+                    <button type="button" class="cc-tick-btn" data-cc-reason="resignation" aria-pressed="false">
+                      <span class="cc-tick-ui-box" aria-hidden="true"></span>
+                      <span data-i18n="cc.reason.resignation">Resignation</span>
+                    </button>
+                    <button type="button" class="cc-tick-btn" data-cc-reason="retirement" aria-pressed="false">
+                      <span class="cc-tick-ui-box" aria-hidden="true"></span>
+                      <span data-i18n="cc.reason.retirement">Retirement</span>
+                    </button>
+                    <button type="button" class="cc-tick-btn" data-cc-reason="termination" aria-pressed="false">
+                      <span class="cc-tick-ui-box" aria-hidden="true"></span>
+                      <span data-i18n="cc.reason.termination">Termination</span>
+                    </button>
+                    <button type="button" class="cc-tick-btn" data-cc-reason="dismissal" aria-pressed="false">
+                      <span class="cc-tick-ui-box" aria-hidden="true"></span>
+                      <span data-i18n="cc.reason.dismissal">Dismissal</span>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Tick Group: Written Notice -->
+                <div id="cc-notice-group" class="cc-tick-group">
+                  <span class="cc-label" data-i18n="cc.lbl.notice">If resignation, written notice given for resignation?</span>
+                  <div class="cc-tick-row cc-tick-row-pair" role="group" aria-label="Written notice given for resignation">
+                    <button type="button" class="cc-tick-btn" data-cc-notice="yes" aria-pressed="false">
+                      <span class="cc-tick-ui-box" aria-hidden="true"></span>
+                      <span data-i18n="cc.yes">YES</span>
+                    </button>
+                    <button type="button" class="cc-tick-btn" data-cc-notice="no" aria-pressed="false">
+                      <span class="cc-tick-ui-box" aria-hidden="true"></span>
+                      <span data-i18n="cc.no">NO</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="cc-field cc-field-full">
+                  <label for="cc-comment-input" class="cc-label" data-i18n="cc.lbl.comment">Comment (if any)</label>
+                  <input id="cc-comment-input" type="text" class="cc-input" placeholder="Optional remark" data-i18n-placeholder="cc.ph.comment" />
+                </div>
+
+                <div class="cc-actions-bar">
+                  <button type="button" id="cc-pdf-btn" class="btn btn-primary btn-compact cc-action-btn">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                    <span data-i18n="cc.pdfBtn">Download A4 PDF</span>
+                  </button>
+                  <button type="button" id="cc-print-btn" class="btn btn-mint-outline btn-compact cc-action-btn">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+                    <span data-i18n="cc.printBtn">Print A4</span>
+                  </button>
+                </div>
+              </section>
+
+              <!-- Right / Bottom: Live Official A4 Certificate Sheet Replica -->
+              <section class="cc-preview-panel" aria-label="A4 Clearance Certificate Preview">
+                <div class="cc-preview-head cc-nonprint">
+                  <span class="cc-preview-label" data-i18n="cc.previewLabel">Live A4 Paper Preview</span>
+                  <span class="cc-preview-hint" data-i18n="cc.previewHint">Swipe horizontally on small screens</span>
+                </div>
+                <div class="cc-a4-scroll">
+                  <div id="cc-a4-sheet" class="cc-a4-sheet">
+                    <div class="cc-doc-header">
+                      <div class="cc-doc-company">G4S Secure Solutions Bangladesh (P) Ltd</div>
+                      <div class="cc-doc-title">CLEARANCE CERTIFICATE OF DIRECT STAFF</div>
+                    </div>
+
+                    <div class="cc-doc-box">
+                      <!-- 1. Region/Branch Part (Dynamic Fill) -->
+                      <div class="cc-sec cc-sec-region">
+                        <div class="cc-sec-top-grid">
+                          <div class="cc-sec-title-col">
+                            <span class="cc-sec-title">Region/Branch Part</span>
+                          </div>
+                          <div class="cc-rb-col-mid">
+                            <div class="cc-blank-spacer"></div>
+                            <div class="cc-line-field">
+                              <span class="cc-fl">Name:</span>
+                              <span id="cc-p-name" class="cc-fv"></span>
+                            </div>
+                            <div class="cc-line-field">
+                              <span class="cc-fl">Designation:</span>
+                              <span id="cc-p-designation" class="cc-fv"></span>
+                            </div>
+                          </div>
+                          <div class="cc-rb-col-right">
+                            <div class="cc-line-field">
+                              <span class="cc-fl">Mobile:</span>
+                              <span id="cc-p-mobile" class="cc-fv"></span>
+                            </div>
+                            <div class="cc-line-field">
+                              <span class="cc-fl">Clock No:</span>
+                              <span id="cc-p-clock" class="cc-fv"></span>
+                            </div>
+                            <div class="cc-line-field">
+                              <span class="cc-fl">Region/Branch:</span>
+                              <span id="cc-p-region" class="cc-fv"></span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div class="cc-line-field cc-bank-line">
+                          <span class="cc-fl">Name(as per Bank A/C)*:</span>
+                          <span id="cc-p-bank-name" class="cc-fv"></span>
+                        </div>
+
+                        <div class="cc-dates-row">
+                          <div class="cc-line-field">
+                            <span class="cc-fl">Resignation Submission Date:</span>
+                            <span id="cc-p-resign-date" class="cc-fv"></span>
+                          </div>
+                          <div class="cc-line-field">
+                            <span class="cc-fl">Date of Last Duty:</span>
+                            <span id="cc-p-last-duty" class="cc-fv"></span>
+                          </div>
+                        </div>
+
+                        <div class="cc-check-row">
+                          <span class="cc-fl">Reason for leave:</span>
+                          <span class="cc-cb-item"><span>Resignation</span><span id="cc-t-resignation" class="cc-box"></span></span>
+                          <span class="cc-cb-item"><span>Retirement</span><span id="cc-t-retirement" class="cc-box"></span></span>
+                          <span class="cc-cb-item"><span>Termination</span><span id="cc-t-termination" class="cc-box"></span></span>
+                          <span class="cc-cb-item"><span>Dismissal</span><span id="cc-t-dismissal" class="cc-box"></span></span>
+                        </div>
+
+                        <div class="cc-check-row cc-indent-row">
+                          <span class="cc-fl">If resignation, written notice given for resignation :</span>
+                          <span class="cc-cb-item"><span>YES</span><span id="cc-t-notice-yes" class="cc-box"></span></span>
+                          <span class="cc-cb-item"><span>NO</span><span id="cc-t-notice-no" class="cc-box"></span></span>
+                        </div>
+
+                        <div class="cc-line-field cc-comment-row">
+                          <span class="cc-fl">Comment (if any):</span>
+                          <span id="cc-p-comment" class="cc-fv"></span>
+                        </div>
+
+                        <div class="cc-sig-row">
+                          <span>Signature with Date of Operation Officer</span>
+                          <span>Signature with Date of Region/Branch Head</span>
+                        </div>
+                      </div>
+
+                      <!-- 2. HR & Admin Department (Static Blank Paper Template) -->
+                      <div class="cc-sec cc-sec-hr">
+                        <div class="cc-sec-title">HR &amp; Admin Department</div>
+
+                        <div class="cc-check-row cc-hr-letter-row">
+                          <span class="cc-fl">Resignation/Retirement/Termination/Dismissal letter attached</span>
+                          <span class="cc-colon">:</span>
+                          <span class="cc-cb-item"><span>YES</span><span class="cc-box"></span></span>
+                          <span class="cc-cb-item"><span>NO</span><span class="cc-box"></span></span>
+                        </div>
+
+                        <div class="cc-static-pair cc-hr-id-row">
+                          <span class="cc-fl">ID Card Received:</span>
+                          <span class="cc-fl">Exit Interview :</span>
+                        </div>
+
+                        <div class="cc-dates-row cc-hr-join-row">
+                          <div class="cc-line-field">
+                            <span class="cc-fl">Date of Joining in the Company:</span>
+                            <span class="cc-fv"></span>
+                          </div>
+                          <div class="cc-line-field cc-service-field">
+                            <span class="cc-fl">Service Length:</span>
+                            <span class="cc-fv"></span>
+                            <span class="cc-fl">Year(s)</span>
+                          </div>
+                        </div>
+
+                        <div class="cc-sub-heading">Eligibility:</div>
+
+                        <div class="cc-check-row cc-elig-row">
+                          <span class="cc-fl cc-elig-pf">PF:</span>
+                          <span class="cc-cb-item"><span>YES</span><span class="cc-box"></span></span>
+                          <span class="cc-cb-item"><span>NO</span><span class="cc-box"></span></span>
+                          <span class="cc-fl cc-elig-gap">Gratuity :</span>
+                          <span class="cc-cb-item"><span>YES</span><span class="cc-box"></span></span>
+                          <span class="cc-cb-item"><span>NO</span><span class="cc-box"></span></span>
+                          <span class="cc-cb-item cc-elig-gap"><span>Security Deposit</span><span class="cc-box cc-box-wide"></span></span>
+                        </div>
+
+                        <div class="cc-check-row cc-notice-pay-row">
+                          <span class="cc-fl cc-np-lbl">Notice Pay by the Company:</span>
+                          <span class="cc-cb-item"><span>YES</span><span class="cc-box"></span></span>
+                          <span class="cc-cb-item"><span>NO</span><span class="cc-box"></span></span>
+                          <span class="cc-cb-item cc-np-months"><span>If yes, no of month:</span><span class="cc-box cc-box-md"></span></span>
+                        </div>
+
+                        <div class="cc-sub-heading">Deduction:</div>
+
+                        <div class="cc-check-row cc-notice-pay-row">
+                          <span class="cc-fl cc-np-lbl">Notice Pay by the employee:</span>
+                          <span class="cc-cb-item"><span>YES</span><span class="cc-box"></span></span>
+                          <span class="cc-cb-item"><span>NO</span><span class="cc-box"></span></span>
+                          <span class="cc-cb-item cc-np-months"><span>If yes, no of month:</span><span class="cc-box cc-box-md"></span></span>
+                        </div>
+
+                        <div class="cc-sig-row">
+                          <span>Signature with Date of Desk Officer</span>
+                          <span>Signature with Date of Head of HR&amp; Admin</span>
+                        </div>
+                      </div>
+
+                      <!-- 3. Supply Chain Management (Static Blank Paper Template) -->
+                      <div class="cc-sec cc-sec-scm">
+                        <div class="cc-sec-title">Supply Chain Management</div>
+                        <div class="cc-check-row">
+                          <span class="cc-fl">Uniform Received:</span>
+                          <span class="cc-cb-item"><span>YES</span><span class="cc-box"></span></span>
+                          <span class="cc-cb-item"><span>NO</span><span class="cc-box"></span></span>
+                        </div>
+                        <div class="cc-line-field cc-scm-comment">
+                          <span class="cc-fl">Comment if any:</span>
+                          <span class="cc-fv cc-fv-solid"></span>
+                        </div>
+                        <div class="cc-sig-row">
+                          <span>Signature with Date of Desk Officer</span>
+                          <span>Signature with Date of Store In-Charge</span>
+                        </div>
+                      </div>
+
+                      <!-- 4. Roster and Payroll Department (Static Blank Paper Template) -->
+                      <div class="cc-sec cc-sec-payroll">
+                        <div class="cc-payroll-split">
+                          <div class="cc-payroll-left">
+                            <div class="cc-sec-title">Roster and Payroll Department</div>
+                            <div class="cc-check-row cc-pm-row">
+                              <span class="cc-fl">Payment Mode:</span>
+                              <span class="cc-cb-item"><span>Bank</span><span class="cc-box"></span></span>
+                              <span class="cc-cb-item"><span>Cash</span><span class="cc-box"></span></span>
+                              <span class="cc-cb-item"><span>Absconded</span><span class="cc-box"></span></span>
+                            </div>
+                            <div class="cc-line-field cc-hours-row">
+                              <span class="cc-fl">Last Performed Month Duty</span>
+                              <span class="cc-fv"></span>
+                              <span class="cc-fl">Hour</span>
+                            </div>
+                          </div>
+                          <div class="cc-payroll-right">
+                            <div class="cc-np-head">Notice Pay Deduction</div>
+                            <div class="cc-check-row cc-npd-row">
+                              <span class="cc-cb-item"><span>No of Month</span><span class="cc-box cc-box-sm"></span></span>
+                              <span class="cc-cb-item"><span>Amount:</span><span class="cc-box cc-box-amt"></span></span>
+                            </div>
+                            <div class="cc-line-field cc-month-row">
+                              <span class="cc-fl">Month:</span>
+                              <span class="cc-fv"></span>
+                              <span class="cc-fl">Year: 20</span>
+                              <span class="cc-fv cc-fv-yr"></span>
+                            </div>
+                          </div>
+                        </div>
+                        <div class="cc-sig-row">
+                          <span>Signature with Date of Desk Officer</span>
+                          <span>Signature of Roster &amp; Payroll In-Charge</span>
+                        </div>
+                      </div>
+
+                      <!-- 5. Finance Department (Static Blank Paper Template) -->
+                      <div class="cc-sec cc-sec-finance">
+                        <div class="cc-finance-split">
+                          <div class="cc-finance-left">
+                            <div class="cc-sec-title">Finance Department</div>
+                            <div class="cc-fin-note">Net payment against final settlement after adjustment(if any)</div>
+                            <div class="cc-fin-tk-row">
+                              <span class="cc-line-field cc-tk-field">
+                                <span class="cc-fl">Tk.</span>
+                                <span class="cc-fv"></span>
+                              </span>
+                              <span class="cc-line-field cc-word-field">
+                                <span class="cc-fl">In Word:</span>
+                                <span class="cc-fv"></span>
+                              </span>
+                            </div>
+                            <div class="cc-fin-sig-line">
+                              <span class="cc-line-field cc-fin-sig-name">
+                                <span class="cc-fl">Signature of Leaving Employee</span>
+                                <span class="cc-fv"></span>
+                              </span>
+                              <span class="cc-line-field cc-fin-sig-date">
+                                <span class="cc-fl">Date</span>
+                                <span class="cc-fv"></span>
+                              </span>
+                            </div>
+                            <div class="cc-fin-sig-line">
+                              <span class="cc-line-field cc-fin-sig-name">
+                                <span class="cc-fl">Signature of Accounts In-Charge</span>
+                                <span class="cc-fv"></span>
+                              </span>
+                              <span class="cc-line-field cc-fin-sig-date">
+                                <span class="cc-fl">Date</span>
+                                <span class="cc-fv"></span>
+                              </span>
+                            </div>
+                          </div>
+                          <div class="cc-finance-right">
+                            <table class="cc-fin-table" aria-label="Final Settlement Calculation Table">
+                              <tbody>
+                                <tr><th>Wage</th><th class="cc-fin-sign">(+)</th><td></td></tr>
+                                <tr><th>Security</th><th class="cc-fin-sign">(+)</th><td></td></tr>
+                                <tr><th>PF</th><th class="cc-fin-sign">(+)</th><td></td></tr>
+                                <tr><th>Gratuity</th><th class="cc-fin-sign">(+)</th><td></td></tr>
+                                <tr><th>Bonus</th><th class="cc-fin-sign">(+)</th><td></td></tr>
+                                <tr><th>Notice Pay</th><th class="cc-fin-sign">(+)</th><td></td></tr>
+                                <tr><th colspan="2">Sub Total</th><td></td></tr>
+                                <tr><th colspan="2">Deduction</th><td></td></tr>
+                                <tr class="cc-fin-net-row"><th colspan="2">Net Pay:</th><td></td></tr>
+                              </tbody>
+                            </table>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </section>
             </div>
           </div>
         </div>
