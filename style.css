@@ -25161,6 +25161,9 @@ html.dark .tools-icon-clearance {
 .cc-a4-scroll {
   width: 100%;
   overflow-x: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
   padding: 6px;
   border-radius: 12px;
   border: 1px solid var(--border-hairline);
@@ -25193,8 +25196,18 @@ html.dark .cc-a4-scroll {
 }
 
 .cc-doc-header {
+  position: relative;
   text-align: center;
   margin-bottom: 12px;
+}
+
+.cc-p1-logo-img {
+  position: absolute;
+  top: -2px;
+  right: 0;
+  width: 74px;
+  height: auto;
+  display: block;
 }
 
 .cc-doc-company {
@@ -25656,6 +25669,147 @@ html.dark .cc-a4-scroll {
   font-weight: 800;
 }
 
+/* ============================================================================
+   Page 2: Deposited List of Items (#cc-a4-sheet-2)
+   Exact replica of scanned G4S Page 2
+   ============================================================================ */
+.cc-a4-sheet-p2 {
+  display: flex;
+  flex-direction: column;
+  min-height: 1030px;
+  padding: 44px 48px 54px;
+  font-family: Arial, Helvetica, sans-serif;
+  font-weight: 700;
+  color: #000000;
+}
+
+.cc-p2-logo-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 4px;
+}
+
+.cc-p2-logo-crop {
+  width: 96px;
+  height: auto;
+  overflow: visible;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.cc-p2-logo-img {
+  width: 96px;
+  height: auto;
+  display: block;
+}
+
+.cc-p2-header {
+  text-align: center;
+  margin-bottom: 28px;
+}
+
+.cc-p2-company {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #000000;
+}
+
+.cc-p2-address {
+  display: inline-block;
+  margin-top: 12px;
+  font-size: 13.5px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  color: #000000;
+}
+
+.cc-p2-banner {
+  margin: 0 18px 22px;
+  padding: 4px 10px;
+  border: 1.6px solid #000000;
+  background: #e5e7eb;
+  text-align: center;
+  font-size: 18px;
+  font-weight: 700;
+  color: #000000;
+}
+
+.cc-p2-body {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  padding: 0 4px;
+  font-size: 16.5px;
+  font-weight: 700;
+}
+
+.cc-p2-group {
+  margin-bottom: 18px;
+}
+
+.cc-p2-group-title {
+  margin-bottom: 12px;
+  font-size: 16.5px;
+  font-weight: 700;
+}
+
+.cc-p2-item {
+  padding-left: 44px;
+  margin-bottom: 16px;
+  font-size: 16.5px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.cc-p2-group-last .cc-p2-item {
+  margin-bottom: 18px;
+}
+
+.cc-p2-item-sig-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.cc-p2-sig-left {
+  flex: 0 0 auto;
+}
+
+.cc-p2-sig-left .cc-p2-item:last-child {
+  margin-bottom: 0;
+}
+
+.cc-p2-sig-box {
+  width: 340px;
+  text-align: center;
+  padding-bottom: 2px;
+}
+
+.cc-p2-sig-line {
+  width: 100%;
+  border-top: 1.5px solid #000000;
+  margin-bottom: 10px;
+}
+
+.cc-p2-sig-text {
+  font-size: 15.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.cc-p2-note {
+  margin-top: 38px;
+  padding-left: 34px;
+  font-size: 12.6px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: #000000;
+}
+
 /* Off-screen stage for sharp PDF capture on mobile & desktop */
 .cc-pdf-stage {
   position: fixed;
@@ -25672,6 +25826,11 @@ html.dark .cc-a4-scroll {
   padding: 0 !important;
   box-shadow: none !important;
   margin: 0 !important;
+}
+
+.cc-a4-capture.cc-a4-sheet-p2 {
+  min-height: 1060px !important;
+  padding: 26px 28px 34px !important;
 }
 
 /* ChromeOS & Desktop side-by-side form + live A4 sheet */
@@ -25748,6 +25907,8 @@ html.dark .cc-a4-scroll {
   }
 
   body.print-clearance-cert .cc-a4-scroll {
+    display: block !important;
+    gap: 0 !important;
     overflow: visible !important;
     padding: 0 !important;
     margin: 0 !important;
@@ -25769,10 +25930,92 @@ html.dark .cc-a4-scroll {
     line-height: 1.28 !important;
     break-inside: avoid !important;
     page-break-inside: avoid !important;
+    break-after: page !important;
+    page-break-after: always !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet-2 {
+    page: clearance-a4;
+    display: flex !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    max-width: 174.8mm !important;
+    min-height: 256mm !important;
+    height: auto !important;
+    padding: 6mm 4mm 4mm !important;
+    margin: 0 auto !important;
+    box-shadow: none !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+    break-after: auto !important;
+    page-break-after: auto !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet-2 .cc-p2-header {
+    margin-bottom: 22px !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet-2 .cc-p2-company {
+    font-size: 18px !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet-2 .cc-p2-address {
+    font-size: 12px !important;
+    margin-top: 9px !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet-2 .cc-p2-banner {
+    margin: 0 12px 18px !important;
+    font-size: 16px !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet-2 .cc-p2-group {
+    margin-bottom: 14px !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet-2 .cc-p2-group-title,
+  body.print-clearance-cert #cc-a4-sheet-2 .cc-p2-item {
+    font-size: 14.5px !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet-2 .cc-p2-group-title {
+    margin-bottom: 10px !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet-2 .cc-p2-item {
+    padding-left: 36px !important;
+    margin-bottom: 13px !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet-2 .cc-p2-sig-box {
+    width: 295px !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet-2 .cc-p2-sig-text {
+    font-size: 13.5px !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet-2 .cc-p2-note {
+    margin-top: 30px !important;
+    padding-left: 24px !important;
+    font-size: 11px !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet-2,
+  body.print-clearance-cert #cc-a4-sheet-2 * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 
   body.print-clearance-cert #cc-a4-sheet .cc-doc-header {
+    position: relative !important;
     margin-bottom: 6px !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet .cc-p1-logo-img {
+    top: -3px !important;
+    right: 0 !important;
+    width: 64px !important;
   }
 
   body.print-clearance-cert #cc-a4-sheet .cc-doc-company {

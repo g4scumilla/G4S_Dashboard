@@ -462,8 +462,56 @@ function buildPdfFileName() {
   return `G4S_Clearance_Certificate_${slug}.pdf`;
 }
 
+async function renderSheetToPdfPage(pdf, sourceEl, stage, addNewPage) {
+  const clone = sourceEl.cloneNode(true);
+  clone.removeAttribute('id');
+  clone.classList.add('cc-a4-capture');
+  stage.replaceChildren(clone);
+
+  const imgs = Array.from(clone.querySelectorAll('img'));
+  await Promise.all(
+    imgs.map((img) => {
+      if (img.complete) return Promise.resolve();
+      return new Promise((resolve) => {
+        img.addEventListener('load', resolve, { once: true });
+        img.addEventListener('error', resolve, { once: true });
+        setTimeout(resolve, 1500);
+      });
+    })
+  );
+  await new Promise((r) => setTimeout(r, 60));
+
+  const canvas = await window.html2canvas(clone, {
+    scale: 2,
+    useCORS: true,
+    backgroundColor: '#ffffff',
+    logging: false
+  });
+
+  if (addNewPage) pdf.addPage('a4', 'portrait');
+  const imgData = canvas.toDataURL('image/jpeg', 0.96);
+  const pageW = pdf.internal.pageSize.getWidth();
+  const pageH = pdf.internal.pageSize.getHeight();
+  const marginTop = 13.2;
+  const marginBottom = 1.2;
+  const marginLeft = 13.2;
+  const marginRight = 13.2;
+  const maxW = pageW - marginLeft - marginRight;
+  const maxH = pageH - marginTop - marginBottom;
+  let imgW = maxW;
+  let imgH = (canvas.height * imgW) / canvas.width;
+  if (imgH > maxH) {
+    imgH = maxH;
+    imgW = (canvas.width * imgH) / canvas.height;
+  }
+  const x = marginLeft + (maxW - imgW) / 2;
+  const y = marginTop;
+  pdf.addImage(imgData, 'JPEG', x, y, imgW, imgH);
+}
+
 async function downloadPdf() {
   const sheet = ccState.els.sheet;
+  const sheet2 = ccState.els.sheet2;
   if (!sheet || ccState.pdfBusy) return;
 
   if (typeof window.html2canvas !== 'function' || !window.jspdf || typeof window.jspdf.jsPDF !== 'function') {
@@ -480,41 +528,14 @@ async function downloadPdf() {
   try {
     stage = document.createElement('div');
     stage.className = 'cc-pdf-stage';
-    const clone = sheet.cloneNode(true);
-    clone.removeAttribute('id');
-    clone.classList.add('cc-a4-capture');
-    stage.appendChild(clone);
     document.body.appendChild(stage);
 
-    await new Promise((r) => setTimeout(r, 80));
-
-    const canvas = await window.html2canvas(clone, {
-      scale: 2,
-      useCORS: true,
-      backgroundColor: '#ffffff',
-      logging: false
-    });
-
-    const imgData = canvas.toDataURL('image/jpeg', 0.96);
     const { jsPDF } = window.jspdf;
     const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-    const pageW = pdf.internal.pageSize.getWidth();
-    const pageH = pdf.internal.pageSize.getHeight();
-    const marginTop = 13.2;
-    const marginBottom = 1.2;
-    const marginLeft = 13.2;
-    const marginRight = 13.2;
-    const maxW = pageW - marginLeft - marginRight;
-    const maxH = pageH - marginTop - marginBottom;
-    let imgW = maxW;
-    let imgH = (canvas.height * imgW) / canvas.width;
-    if (imgH > maxH) {
-      imgH = maxH;
-      imgW = (canvas.width * imgH) / canvas.height;
+    await renderSheetToPdfPage(pdf, sheet, stage, false);
+    if (sheet2) {
+      await renderSheetToPdfPage(pdf, sheet2, stage, true);
     }
-    const x = marginLeft + (maxW - imgW) / 2;
-    const y = marginTop;
-    pdf.addImage(imgData, 'JPEG', x, y, imgW, imgH);
 
     const fileName = buildPdfFileName();
     if (window.AndroidBlobBridge && typeof window.AndroidBlobBridge.saveBase64File === 'function') {
@@ -574,6 +595,7 @@ export function initClearanceCertModule(deps = {}) {
     printBtn: $('cc-print-btn'),
     pdfBtn: $('cc-pdf-btn'),
     sheet: $('cc-a4-sheet'),
+    sheet2: $('cc-a4-sheet-2'),
     // Preview slots
     pName: $('cc-p-name'),
     pMobile: $('cc-p-mobile'),
