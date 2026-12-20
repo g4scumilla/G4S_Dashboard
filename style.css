@@ -25115,6 +25115,50 @@ html.dark .tools-icon-clearance {
   transform: translateY(-1px) rotate(45deg);
 }
 
+.cc-bitem-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border-hairline);
+}
+
+.cc-bitem-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cc-bitem-sub {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+.cc-bitem-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cc-bitem-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cc-bitem-tag {
+  flex: 0 0 20px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.cc-bitem-input {
+  flex: 1 1 auto;
+  min-height: 36px;
+  padding: 6px 10px;
+}
+
 .cc-actions-bar {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -25757,11 +25801,26 @@ html.dark .cc-a4-scroll {
 }
 
 .cc-p2-item {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
   padding-left: 44px;
   margin-bottom: 16px;
   font-size: 16.5px;
   font-weight: 700;
   line-height: 1.35;
+}
+
+.cc-p2-letter {
+  flex: 0 0 auto;
+}
+
+.cc-p2-item-val {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-weight: 700;
+  color: #000000;
+  overflow-wrap: anywhere;
 }
 
 .cc-p2-group-last .cc-p2-item {

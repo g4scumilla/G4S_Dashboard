@@ -31,7 +31,12 @@ const ccState = {
     lastDutyDate: '',
     reason: '', // 'resignation' | 'retirement' | 'termination' | 'dismissal' | ''
     writtenNotice: '', // 'yes' | 'no' | ''
-    comment: ''
+    comment: '',
+    bItemA: '',
+    bItemB: '',
+    bItemC: '',
+    bItemD: '',
+    bItemE: ''
   },
   deps: {
     appState: null,
@@ -163,6 +168,11 @@ function syncFormFromDraft() {
   if (e.resignSubDate) e.resignSubDate.value = d.resignSubDate;
   if (e.lastDutyDate) e.lastDutyDate.value = d.lastDutyDate;
   if (e.comment) e.comment.value = d.comment;
+  if (e.bItemA) e.bItemA.value = d.bItemA;
+  if (e.bItemB) e.bItemB.value = d.bItemB;
+  if (e.bItemC) e.bItemC.value = d.bItemC;
+  if (e.bItemD) e.bItemD.value = d.bItemD;
+  if (e.bItemE) e.bItemE.value = d.bItemE;
 
   if (Array.isArray(e.reasonBtns)) {
     e.reasonBtns.forEach((btn) => {
@@ -208,6 +218,12 @@ function renderA4Sheet() {
   if (e.pResignSubDate) e.pResignSubDate.textContent = formatDateDMY(d.resignSubDate);
   if (e.pLastDutyDate) e.pLastDutyDate.textContent = formatDateDMY(d.lastDutyDate);
   if (e.pComment) e.pComment.textContent = cleanVal(d.comment);
+
+  if (e.p2ItemA) e.p2ItemA.textContent = cleanVal(d.bItemA);
+  if (e.p2ItemB) e.p2ItemB.textContent = cleanVal(d.bItemB);
+  if (e.p2ItemC) e.p2ItemC.textContent = cleanVal(d.bItemC);
+  if (e.p2ItemD) e.p2ItemD.textContent = cleanVal(d.bItemD);
+  if (e.p2ItemE) e.p2ItemE.textContent = cleanVal(d.bItemE);
 
   setTickBox(e.tResignation, d.reason === 'resignation');
   setTickBox(e.tRetirement, d.reason === 'retirement');
@@ -420,7 +436,12 @@ function resetForm() {
     lastDutyDate: '',
     reason: '',
     writtenNotice: '',
-    comment: ''
+    comment: '',
+    bItemA: '',
+    bItemB: '',
+    bItemC: '',
+    bItemD: '',
+    bItemE: ''
   };
   saveDraft();
   syncFormFromDraft();
@@ -588,6 +609,11 @@ export function initClearanceCertModule(deps = {}) {
     resignSubDate: $('cc-resign-date-input'),
     lastDutyDate: $('cc-last-duty-input'),
     comment: $('cc-comment-input'),
+    bItemA: $('cc-bitem-a'),
+    bItemB: $('cc-bitem-b'),
+    bItemC: $('cc-bitem-c'),
+    bItemD: $('cc-bitem-d'),
+    bItemE: $('cc-bitem-e'),
     noticeGroup: $('cc-notice-group'),
     reasonBtns: Array.from(document.querySelectorAll('[data-cc-reason]')),
     noticeBtns: Array.from(document.querySelectorAll('[data-cc-notice]')),
@@ -606,6 +632,11 @@ export function initClearanceCertModule(deps = {}) {
     pResignSubDate: $('cc-p-resign-date'),
     pLastDutyDate: $('cc-p-last-duty'),
     pComment: $('cc-p-comment'),
+    p2ItemA: $('cc-p2-item-a'),
+    p2ItemB: $('cc-p2-item-b'),
+    p2ItemC: $('cc-p2-item-c'),
+    p2ItemD: $('cc-p2-item-d'),
+    p2ItemE: $('cc-p2-item-e'),
     tResignation: $('cc-t-resignation'),
     tRetirement: $('cc-t-retirement'),
     tTermination: $('cc-t-termination'),
@@ -632,7 +663,12 @@ export function initClearanceCertModule(deps = {}) {
     ['bankName', ccState.els.bankName],
     ['resignSubDate', ccState.els.resignSubDate],
     ['lastDutyDate', ccState.els.lastDutyDate],
-    ['comment', ccState.els.comment]
+    ['comment', ccState.els.comment],
+    ['bItemA', ccState.els.bItemA],
+    ['bItemB', ccState.els.bItemB],
+    ['bItemC', ccState.els.bItemC],
+    ['bItemD', ccState.els.bItemD],
+    ['bItemE', ccState.els.bItemE]
   ];
   bindings.forEach(([key, input]) => {
     if (!input) return;
