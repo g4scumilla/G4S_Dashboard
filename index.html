@@ -7694,26 +7694,29 @@ Best regards,</textarea>
                     </div>
                     <div class="cc-field">
                       <label id="app-reg-designation-label" for="app-reg-designation-input" class="cc-label" data-i18n="apps.reg.lbl.designation">Designation</label>
-                      <input id="app-reg-designation-input" type="text" lang="bn" list="app-reg-rank-datalist" class="cc-input" value="সিকিউরিটি গার্ড" placeholder="সিকিউরিটি গার্ড" />
+                      <div class="cc-ac-wrap cc-rank-combo">
+                        <input id="app-reg-designation-input" type="text" lang="bn" autocomplete="off" class="cc-input cc-rank-input" value="সিকিউরিটি গার্ড" placeholder="সিকিউরিটি গার্ড" />
+                        <button type="button" id="app-reg-designation-toggle" class="cc-rank-toggle" aria-label="Show rank options" aria-expanded="false">
+                          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                        </button>
+                        <div id="app-reg-designation-menu" class="cc-suggestions cc-rank-menu hidden" role="listbox" aria-label="Rank options"></div>
+                      </div>
                     </div>
                     <div id="app-reg-wanted-rank-wrap" class="cc-field hidden">
                       <label for="app-reg-wanted-rank-input" class="cc-label" data-i18n="apps.rankdown.lbl.wantedRank">Wanted Rank</label>
-                      <input id="app-reg-wanted-rank-input" type="text" lang="bn" list="app-reg-rank-datalist" class="cc-input" value="সিকিউরিটি গার্ড" placeholder="সিকিউরিটি গার্ড" />
+                      <div class="cc-ac-wrap cc-rank-combo">
+                        <input id="app-reg-wanted-rank-input" type="text" lang="bn" autocomplete="off" class="cc-input cc-rank-input" value="সিকিউরিটি গার্ড" placeholder="সিকিউরিটি গার্ড" />
+                        <button type="button" id="app-reg-wanted-rank-toggle" class="cc-rank-toggle" aria-label="Show wanted rank options" aria-expanded="false">
+                          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                        </button>
+                        <div id="app-reg-wanted-rank-menu" class="cc-suggestions cc-rank-menu hidden" role="listbox" aria-label="Wanted rank options"></div>
+                      </div>
                     </div>
-                    <datalist id="app-reg-rank-datalist">
-                      <option value="সিকিউরিটি গার্ড"></option>
-                      <option value="সিনিয়র সিকিউরিটি গার্ড"></option>
-                      <option value="সুপারভাইজার"></option>
-                      <option value="ইন্সপেক্টর"></option>
-                      <option value="লেডি সিকিউরিটি গার্ড"></option>
-                      <option value="এ এ ও"></option>
-                      <option value="ডি এ ও"></option>
-                    </datalist>
                     <div class="cc-field">
                       <label for="app-reg-mobile-input" class="cc-label" data-i18n="cc.lbl.mobile">Mobile</label>
                       <input id="app-reg-mobile-input" type="tel" class="cc-input" placeholder="01XXXXXXXXX" data-i18n-placeholder="cc.ph.mobile" />
                     </div>
-                    <div class="cc-field">
+                    <div id="app-reg-date-wrap" class="cc-field">
                       <label for="app-reg-date-input" class="cc-label" data-i18n="apps.reg.lbl.appDate">Application Date</label>
                       <input id="app-reg-date-input" type="date" class="cc-input" />
                     </div>
@@ -7724,23 +7727,21 @@ Best regards,</textarea>
                   </div>
 
                   <!-- Quick Reason Presets + Editable Reason -->
-                  <div class="cc-tick-group">
+                  <div id="app-reg-reason-presets-wrap" class="cc-tick-group">
                     <span class="cc-label" data-i18n="apps.reg.lbl.reasonPresets">Reason Preset (or type custom below)</span>
-                    <div class="cc-tick-row app-reg-preset-row" role="group" aria-label="Application reason presets">
+                    <div class="cc-tick-row app-reg-preset-row" role="group" aria-label="Resignation reason presets">
                       <button type="button" class="cc-tick-btn app-reg-preset-btn is-active" data-reg-reason-preset="ব্যক্তিগত ও পারিবারিক সমস্যার কারণে" aria-pressed="true">ব্যক্তিগত ও পারিবারিক সমস্যা</button>
                       <button type="button" class="cc-tick-btn app-reg-preset-btn" data-reg-reason-preset="ব্যক্তিগত কারণে" aria-pressed="false">ব্যক্তিগত কারণ</button>
                       <button type="button" class="cc-tick-btn app-reg-preset-btn" data-reg-reason-preset="পারিবারিক সমস্যার কারণে" aria-pressed="false">পারিবারিক সমস্যার কারণে</button>
                       <button type="button" class="cc-tick-btn app-reg-preset-btn" data-reg-reason-preset="শারীরিক অসুস্থতার কারণে" aria-pressed="false">শারীরিক অসুস্থতা</button>
                       <button type="button" class="cc-tick-btn app-reg-preset-btn" data-reg-reason-preset="পারিবারিক জরুরি প্রয়োজনের কারণে" aria-pressed="false">পারিবারিক জরুরি কাজ</button>
-                      <button type="button" class="cc-tick-btn app-reg-preset-btn" data-app-resign-only="1" data-reg-reason-preset="বিদেশগমনের কারণে" aria-pressed="false">বিদেশগমন</button>
-                      <button type="button" class="cc-tick-btn app-reg-preset-btn" data-app-resign-only="1" data-reg-reason-preset="ভালো চাকুরির সুযোগ পাওয়ায়" aria-pressed="false">ভালো চাকুরির সুযোগ</button>
-                      <button type="button" class="cc-tick-btn app-reg-preset-btn" data-app-resign-only="1" data-reg-reason-preset="অন্যত্র কর্মসংস্থানের কারণে" aria-pressed="false">অন্যত্র কর্মসংস্থান</button>
-                      <button type="button" class="cc-tick-btn app-reg-preset-btn hidden" data-app-rankdown-only="1" data-reg-reason-preset="বর্তমান পদে দায়িত্ব পালনে অসুবিধার কারণে" aria-pressed="false">দায়িত্ব পালনে অসুবিধা</button>
-                      <button type="button" class="cc-tick-btn app-reg-preset-btn hidden" data-app-rankdown-only="1" data-reg-reason-preset="কাজের সুবিধার্থে" aria-pressed="false">কাজের সুবিধার্থে</button>
+                      <button type="button" class="cc-tick-btn app-reg-preset-btn" data-reg-reason-preset="বিদেশগমনের কারণে" aria-pressed="false">বিদেশগমন</button>
+                      <button type="button" class="cc-tick-btn app-reg-preset-btn" data-reg-reason-preset="ভালো চাকুরির সুযোগ পাওয়ায়" aria-pressed="false">ভালো চাকুরির সুযোগ</button>
+                      <button type="button" class="cc-tick-btn app-reg-preset-btn" data-reg-reason-preset="অন্যত্র কর্মসংস্থানের কারণে" aria-pressed="false">অন্যত্র কর্মসংস্থান</button>
                     </div>
                   </div>
 
-                  <div class="cc-field cc-field-full">
+                  <div id="app-reg-reason-wrap" class="cc-field cc-field-full">
                     <label id="app-reg-reason-label" for="app-reg-reason-input" class="cc-label" data-i18n="apps.reg.lbl.reason">Reason (in Bangla)</label>
                     <input
                       id="app-reg-reason-input"

@@ -45,6 +45,16 @@ const BN_RANK_MAP = {
   'd.a.o': 'ডি এ ও'
 };
 
+const APP_RANK_OPTIONS = [
+  { bn: 'সিকিউরিটি গার্ড', en: 'Security Guard', keys: ['sg', 'guard', 'security guard', 'সিকিউরিটি গার্ড'], tier: 1 },
+  { bn: 'সিনিয়র সিকিউরিটি গার্ড', en: 'Sr. Security Guard', keys: ['ssg', 'sr', 'senior', 'senior security guard', 'সিনিয়র সিকিউরিটি গার্ড'], tier: 2 },
+  { bn: 'লেডি সিকিউরিটি গার্ড', en: 'Lady Guard', keys: ['lsg', 'lady', 'lady guard', 'lady security guard', 'লেডি সিকিউরিটি গার্ড'], tier: 1 },
+  { bn: 'সুপারভাইজার', en: 'Supervisor', keys: ['sup', 'supervisor', 'সুপারভাইজার'], tier: 3 },
+  { bn: 'ইন্সপেক্টর', en: 'Inspector', keys: ['insp', 'inspector', 'ইন্সপেক্টর'], tier: 4 },
+  { bn: 'এ এ ও', en: 'AAO', keys: ['aao', 'a.a.o', 'এ এ ও'], tier: 5 },
+  { bn: 'ডি এ ও', en: 'DAO', keys: ['dao', 'd.a.o', 'ডি এ ও'], tier: 6 }
+];
+
 const BN_SINGLE_LETTER_MAP = {
   a: 'এ',
   b: 'বি',
@@ -867,6 +877,7 @@ const appRegState = {
   nameLookupSeq: 0,
   userEditedName: false,
   effectiveDateManual: false,
+  wantedRankManual: false,
   draft: {
     clock: '',
     name: '',
@@ -1279,13 +1290,14 @@ function createEmptyDraft() {
     mobile: '',
     applicationDate: today,
     effectiveDate: addTwoMonthsIso(today),
-    reason: 'ব্যক্তিগত ও পারিবারিক সমস্যার কারণে'
+    reason: isRankDown ? 'অতিরিক্ত দায়িত্ব পালনে অসুবিধার কারণে' : 'ব্যক্তিগত ও পারিবারিক সমস্যার কারণে'
   };
 }
 
 function loadDraft() {
   appRegState.draft = createEmptyDraft();
   appRegState.effectiveDateManual = false;
+  appRegState.wantedRankManual = false;
   try {
     const raw = localStorage.getItem(getActiveDraftKey());
     if (!raw) return;
@@ -1304,6 +1316,10 @@ function loadDraft() {
       appRegState.draft.effectiveDate = autoEff;
     } else if (cleanVal(appRegState.draft.effectiveDate) !== autoEff) {
       appRegState.effectiveDateManual = true;
+    }
+    const autoWanted = suggestLowerRankBangla(appRegState.draft.designation);
+    if (cleanVal(appRegState.draft.wantedRank) && cleanVal(appRegState.draft.wantedRank) !== autoWanted) {
+      appRegState.wantedRankManual = true;
     }
   } catch (_) {}
 }
@@ -1406,21 +1422,20 @@ function syncModeChrome() {
   if (e.effectiveDateWrap) {
     e.effectiveDateWrap.classList.toggle('hidden', !isAdv);
   }
+  if (e.applicationDateWrap) {
+    e.applicationDateWrap.classList.toggle('cc-field-full', !isAdv && !isRankDown);
+  }
+  if (e.reasonPresetsWrap) {
+    e.reasonPresetsWrap.classList.toggle('hidden', isRankDown);
+  }
+  if (e.reasonWrap) {
+    e.reasonWrap.classList.toggle('hidden', isRankDown);
+  }
   if (e.reasonLabel) {
-    e.reasonLabel.textContent = isRankDown
-      ? tr('apps.rankdown.lbl.reason', 'Reason for Rank Down (in Bangla)')
-      : tr('apps.reg.lbl.reason', 'Reason (in Bangla)');
+    e.reasonLabel.textContent = tr('apps.reg.lbl.reason', 'Reason (in Bangla)');
   }
   if (e.reason) {
-    e.reason.placeholder = isRankDown
-      ? tr('apps.rankdown.ph.reason', 'পদাবনতির কারণ বাংলায় লিখুন')
-      : tr('apps.reg.ph.reason', 'চাকরি ছাড়ার কারণ বাংলায় লিখুন');
-  }
-  if (Array.isArray(e.resignOnlyPresets)) {
-    e.resignOnlyPresets.forEach((btn) => btn.classList.toggle('hidden', isRankDown));
-  }
-  if (Array.isArray(e.rankDownOnlyPresets)) {
-    e.rankDownOnlyPresets.forEach((btn) => btn.classList.toggle('hidden', !isRankDown));
+    e.reason.placeholder = tr('apps.reg.ph.reason', 'চাকরি ছাড়ার কারণ বাংলায় লিখুন');
   }
   if (e.rankDownOfficialBtn) {
     e.rankDownOfficialBtn.classList.toggle('hidden', !isRankDown);
@@ -1452,9 +1467,13 @@ function syncFormFromDraft() {
   }
 }
 
-function normalizeBanglaReasonPhrase(rawReason) {
+function normalizeBanglaReasonPhrase(rawReason, mode) {
   const r = cleanVal(rawReason);
-  if (!r) return 'ব্যক্তিগত ও পারিবারিক সমস্যার কারণে';
+  if (!r) {
+    return mode === 'rankdown'
+      ? 'অতিরিক্ত দায়িত্ব পালনে অসুবিধার কারণে'
+      : 'ব্যক্তিগত ও পারিবারিক সমস্যার কারণে';
+  }
   return r.replace(/[।.]+$/g, '');
 }
 
@@ -1475,7 +1494,7 @@ function renderSheet() {
   const guardDesig = cleanVal(d.designation) || (isRankDown ? 'সিনিয়র সিকিউরিটি গার্ড' : 'সিকিউরিটি গার্ড');
   const wantedRank = cleanVal(d.wantedRank) || 'সিকিউরিটি গার্ড';
   const guardMobile = cleanVal(d.mobile) ? toBanglaDigits(cleanVal(d.mobile)) : '.................................';
-  const reasonPhrase = normalizeBanglaReasonPhrase(d.reason);
+  const reasonPhrase = normalizeBanglaReasonPhrase(d.reason, mode);
 
   if (e.pDate) e.pDate.textContent = appDateText;
 
@@ -1504,8 +1523,7 @@ function renderSheet() {
       e.pBody1.textContent =
         `বিনীত নিবেদন এই যে, আমি ${guardName}, ক্লক নং- ${guardClock}, বর্তমান পদবি- ${guardDesig}, ` +
         'জি৪এস সিকিউর সলিউশনস বাংলাদেশ (প্রাঃ) লিঃ-এর কুমিল্লা ব্রাঞ্চ-এর অধীনে নিষ্ঠার সাথে দায়িত্ব পালন করে আসছি। ' +
-        `বর্তমানে ${reasonPhrase} আমার পক্ষে উক্ত পদে দায়িত্ব পালন করা সম্ভব হচ্ছে না। ` +
-        `তাই আমি স্বেচ্ছায় আমার বর্তমান ${guardDesig} পদ হতে ${wantedRank} পদে পদাবনতির জন্য আবেদন করছি।`;
+        `আমি স্বেচ্ছায় আমার বর্তমান ${guardDesig} পদ হতে ${wantedRank} পদে পদাবনতির জন্য আবেদন করছি।`;
     } else {
       e.pBody1.textContent =
         `বিনীত নিবেদন এই যে, আমি ${guardName}, ক্লক নং- ${guardClock}, পদবি- ${guardDesig}, ` +
@@ -1531,6 +1549,16 @@ function renderSheet() {
   if (e.pSigMobile) e.pSigMobile.textContent = guardMobile;
 }
 
+function suggestLowerRankBangla(presentRankRaw) {
+  const formatted = formatBanglaRank(presentRankRaw);
+  const found = APP_RANK_OPTIONS.find((item) => item.bn === formatted);
+  if (!found || found.tier <= 2) return 'সিকিউরিটি গার্ড';
+  if (found.tier === 3) return 'সিনিয়র সিকিউরিটি গার্ড';
+  if (found.tier === 4) return 'সুপারভাইজার';
+  if (found.tier === 5) return 'ইন্সপেক্টর';
+  return 'এ এ ও';
+}
+
 function readFieldChange(key, value) {
   const nextVal = String(value ?? '');
   appRegState.draft[key] = nextVal;
@@ -1538,6 +1566,12 @@ function readFieldChange(key, value) {
     appRegState.draft.effectiveDate = addTwoMonthsIso(nextVal);
     if (appRegState.els.effectiveDate) {
       appRegState.els.effectiveDate.value = appRegState.draft.effectiveDate;
+    }
+  }
+  if (key === 'designation' && appRegState.mode === 'rankdown' && !appRegState.wantedRankManual) {
+    appRegState.draft.wantedRank = suggestLowerRankBangla(nextVal);
+    if (appRegState.els.wantedRank) {
+      appRegState.els.wantedRank.value = appRegState.draft.wantedRank;
     }
   }
   saveDraft();
@@ -1554,6 +1588,84 @@ function hideSuggestions() {
     appRegState.els.suggestions.classList.add('hidden');
     appRegState.els.suggestions.replaceChildren();
   }
+}
+
+function hideRankMenu(target) {
+  const e = appRegState.els;
+  const targets = target ? [target] : ['designation', 'wantedRank'];
+  targets.forEach((kind) => {
+    const menu = kind === 'wantedRank' ? e.wantedRankMenu : e.designationMenu;
+    const toggle = kind === 'wantedRank' ? e.wantedRankToggle : e.designationToggle;
+    if (menu) {
+      menu.classList.add('hidden');
+      menu.replaceChildren();
+    }
+    if (toggle) toggle.setAttribute('aria-expanded', 'false');
+  });
+}
+
+function showRankMenu(kind, { showAll = false } = {}) {
+  const e = appRegState.els;
+  const input = kind === 'wantedRank' ? e.wantedRank : e.designation;
+  const menu = kind === 'wantedRank' ? e.wantedRankMenu : e.designationMenu;
+  const toggle = kind === 'wantedRank' ? e.wantedRankToggle : e.designationToggle;
+  if (!input || !menu) return;
+
+  hideRankMenu(kind === 'wantedRank' ? 'designation' : 'wantedRank');
+
+  const currentVal = cleanVal(input.value);
+  const q = showAll ? '' : currentVal.toLowerCase();
+  const isExactCurrent = APP_RANK_OPTIONS.some((opt) => opt.bn === currentVal);
+  const matches =
+    !q || isExactCurrent
+      ? APP_RANK_OPTIONS
+      : APP_RANK_OPTIONS.filter(
+          (opt) =>
+            opt.bn.toLowerCase().includes(q) ||
+            opt.en.toLowerCase().includes(q) ||
+            opt.keys.some((k) => k.includes(q))
+        );
+
+  const listToRender = matches.length ? matches : APP_RANK_OPTIONS;
+  menu.replaceChildren();
+  listToRender.forEach((opt) => {
+    const item = document.createElement('button');
+    item.type = 'button';
+    item.className = 'cc-suggestion-item cc-rank-item' + (opt.bn === currentVal ? ' is-selected' : '');
+    item.setAttribute('role', 'option');
+    item.setAttribute('aria-selected', opt.bn === currentVal ? 'true' : 'false');
+
+    const bnEl = document.createElement('span');
+    bnEl.className = 'cc-rank-item-bn';
+    bnEl.textContent = opt.bn;
+
+    const enEl = document.createElement('span');
+    enEl.className = 'cc-rank-item-en';
+    enEl.textContent = opt.en;
+
+    item.append(bnEl, enEl);
+    item.addEventListener('mousedown', (ev) => {
+      ev.preventDefault();
+      if (kind === 'wantedRank') {
+        appRegState.wantedRankManual = true;
+      }
+      input.value = opt.bn;
+      readFieldChange(kind, opt.bn);
+      hideRankMenu(kind);
+    });
+    item.addEventListener('click', () => {
+      if (kind === 'wantedRank') {
+        appRegState.wantedRankManual = true;
+      }
+      input.value = opt.bn;
+      readFieldChange(kind, opt.bn);
+      hideRankMenu(kind);
+    });
+    menu.appendChild(item);
+  });
+
+  menu.classList.remove('hidden');
+  if (toggle) toggle.setAttribute('aria-expanded', 'true');
 }
 
 function updateSuggestions() {
@@ -1736,7 +1848,12 @@ async function runAutoFill(rawClock) {
 
       appRegState.draft.clock = fill.clock;
       if (fill.name) appRegState.draft.name = fill.name;
-      if (fill.designation) appRegState.draft.designation = fill.designation;
+      if (fill.designation) {
+        appRegState.draft.designation = fill.designation;
+        if (appRegState.mode === 'rankdown' && !appRegState.wantedRankManual) {
+          appRegState.draft.wantedRank = suggestLowerRankBangla(fill.designation);
+        }
+      }
       if (fill.mobile) appRegState.draft.mobile = fill.mobile;
       saveDraft();
       syncFormFromDraft();
@@ -1775,9 +1892,11 @@ function resetForm() {
   appRegState.nameLookupSeq += 1;
   appRegState.userEditedName = false;
   appRegState.effectiveDateManual = false;
+  appRegState.wantedRankManual = false;
   appRegState.convertedFromEn = '';
   appRegState.convertedViaAi = false;
   appRegState.draft = createEmptyDraft();
+  hideRankMenu();
   saveDraft();
   syncFormFromDraft();
   renderSheet();
@@ -1966,6 +2085,7 @@ function openResignMode(nextMode) {
   }
 
   showBanner('', '');
+  hideRankMenu();
   syncModeChrome();
   syncFormFromDraft();
   renderSheet();
@@ -1990,17 +2110,22 @@ export function initApplicationsModule(deps = {}) {
     nameHint: $('app-reg-name-hint'),
     designationLabel: $('app-reg-designation-label'),
     designation: $('app-reg-designation-input'),
+    designationToggle: $('app-reg-designation-toggle'),
+    designationMenu: $('app-reg-designation-menu'),
     wantedRankWrap: $('app-reg-wanted-rank-wrap'),
     wantedRank: $('app-reg-wanted-rank-input'),
+    wantedRankToggle: $('app-reg-wanted-rank-toggle'),
+    wantedRankMenu: $('app-reg-wanted-rank-menu'),
     mobile: $('app-reg-mobile-input'),
+    applicationDateWrap: $('app-reg-date-wrap'),
     applicationDate: $('app-reg-date-input'),
     effectiveDateWrap: $('app-reg-effective-date-wrap'),
     effectiveDate: $('app-reg-effective-date-input'),
+    reasonPresetsWrap: $('app-reg-reason-presets-wrap'),
+    reasonWrap: $('app-reg-reason-wrap'),
     reasonLabel: $('app-reg-reason-label'),
     reason: $('app-reg-reason-input'),
     reasonPresets: Array.from(document.querySelectorAll('[data-reg-reason-preset]')),
-    resignOnlyPresets: Array.from(document.querySelectorAll('[data-app-resign-only]')),
-    rankDownOnlyPresets: Array.from(document.querySelectorAll('[data-app-rankdown-only]')),
     clearBtn: $('app-reg-clear-btn'),
     pdfBtn: $('app-reg-pdf-btn'),
     printBtn: $('app-reg-print-btn'),
@@ -2045,12 +2170,18 @@ export function initApplicationsModule(deps = {}) {
   ];
   bindings.forEach(([key, input]) => {
     if (!input) return;
-    const onUpdate = () => {
+    const onUpdate = (ev) => {
       if (key === 'effectiveDate') {
         appRegState.effectiveDateManual = Boolean(cleanVal(input.value));
       }
+      if (key === 'wantedRank') {
+        appRegState.wantedRankManual = Boolean(cleanVal(input.value));
+      }
       readFieldChange(key, input.value);
       if (key === 'clock') updateSuggestions();
+      if ((key === 'designation' || key === 'wantedRank') && ev && ev.type === 'input') {
+        showRankMenu(key);
+      }
       if (key === 'name') {
         appRegState.userEditedName = true;
         appRegState.convertedViaAi = false;
@@ -2061,6 +2192,35 @@ export function initApplicationsModule(deps = {}) {
     };
     input.addEventListener('input', onUpdate);
     input.addEventListener('change', onUpdate);
+  });
+
+  [
+    ['designation', appRegState.els.designation, appRegState.els.designationToggle, appRegState.els.designationMenu],
+    ['wantedRank', appRegState.els.wantedRank, appRegState.els.wantedRankToggle, appRegState.els.wantedRankMenu]
+  ].forEach(([kind, input, toggle, menu]) => {
+    if (!input) return;
+    input.addEventListener('focus', () => showRankMenu(kind, { showAll: true }));
+    input.addEventListener('blur', () => setTimeout(() => hideRankMenu(kind), 180));
+    input.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape') {
+        hideRankMenu(kind);
+      } else if (ev.key === 'ArrowDown') {
+        ev.preventDefault();
+        showRankMenu(kind, { showAll: true });
+      }
+    });
+    if (toggle) {
+      toggle.addEventListener('mousedown', (ev) => ev.preventDefault());
+      toggle.addEventListener('click', () => {
+        const isOpen = menu && !menu.classList.contains('hidden');
+        if (isOpen) {
+          hideRankMenu(kind);
+        } else {
+          input.focus();
+          showRankMenu(kind, { showAll: true });
+        }
+      });
+    }
   });
 
   if (appRegState.els.convertNameBtn) {

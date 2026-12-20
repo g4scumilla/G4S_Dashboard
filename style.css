@@ -24999,6 +24999,76 @@ html.dark .tools-icon-clearance {
   text-overflow: ellipsis;
 }
 
+.cc-rank-combo {
+  position: relative;
+  width: 100%;
+}
+
+.cc-rank-input {
+  padding-right: 34px;
+}
+
+.cc-rank-toggle {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 30px;
+  height: calc(100% - 6px);
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.cc-rank-toggle:hover,
+.cc-rank-toggle:focus-visible {
+  background: var(--accent-emerald-soft);
+  color: var(--accent-emerald-deep);
+  outline: none;
+}
+
+.cc-rank-toggle svg {
+  transition: transform 150ms ease;
+}
+
+.cc-rank-toggle[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+.cc-rank-menu {
+  max-height: 220px;
+}
+
+.cc-rank-item {
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cc-rank-item.is-selected {
+  background: var(--accent-emerald-soft);
+  color: var(--accent-emerald-deep);
+  font-weight: 700;
+}
+
+.cc-rank-item-bn {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cc-rank-item-en {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
 .cc-form-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -26513,20 +26583,28 @@ html.dark .apps-icon-rejoin {
 .apps-shell {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 8px;
 }
 
 .apps-detail-card {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 18px;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-hairline);
+  border-radius: 11px;
+  background: var(--bg-surface);
+  box-shadow: none;
+}
+
+html.dark .apps-detail-card {
+  border-color: rgba(148, 163, 184, 0.2);
 }
 
 .apps-detail-head {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
 }
 
 .apps-detail-copy {
@@ -26535,32 +26613,40 @@ html.dark .apps-icon-rejoin {
 
 .apps-detail-title {
   margin: 0;
-  font-size: 1.05rem;
+  font-size: 0.92rem;
   font-weight: 800;
   color: var(--text-primary);
 }
 
 .apps-detail-desc {
   margin: 2px 0 0;
-  font-size: 0.82rem;
+  font-size: 0.76rem;
   color: var(--text-secondary);
 }
 
 .apps-detail-note {
   margin: 0;
-  padding: 12px 14px;
-  border-radius: 10px;
+  padding: 9px 11px;
+  border-radius: 9px;
   border: 1px dashed var(--border-strong, rgba(100, 116, 139, 0.35));
-  background: var(--surface-subtle, rgba(148, 163, 184, 0.08));
-  font-size: 0.84rem;
-  line-height: 1.48;
+  background: var(--bg-subtle);
+  font-size: 0.78rem;
+  line-height: 1.42;
   color: var(--text-secondary);
 }
 
 .apps-detail-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 7px;
+}
+
+.apps-detail-actions .btn {
+  min-height: 36px;
+  height: 36px;
+  border-radius: 8px;
+  font-size: 0.78rem;
+  box-shadow: none;
 }
 
 @media (min-width: 900px) {
@@ -26582,24 +26668,287 @@ html.dark .apps-icon-rejoin {
 }
 
 /* ============================================================================
-   Regular Resign — Formal Bangla A4 Application (#app-reg-a4-sheet)
+   Unified Compact ID-Card Aesthetic for Application & Certificate Input Forms
+   (#apps-regular-resign-panel & #tools-clearance-cert-view; Screen Chrome Only)
    ============================================================================ */
-.app-reg-preset-row {
+#tools-clearance-cert-view .cc-shell {
+  gap: 8px;
+}
+
+#apps-regular-resign-panel .cc-workspace,
+#tools-clearance-cert-view .cc-workspace {
+  gap: 8px;
+}
+
+#apps-regular-resign-panel .cc-form-card,
+#tools-clearance-cert-view .cc-form-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  border-radius: 11px;
+  padding: 8px 10px;
+  gap: 7px;
+  box-shadow: none;
+}
+
+html.dark #apps-regular-resign-panel .cc-form-card,
+html.dark #tools-clearance-cert-view .cc-form-card {
+  border-color: rgba(148, 163, 184, 0.2);
+}
+
+#apps-regular-resign-panel .cc-card-head,
+#tools-clearance-cert-view .cc-card-head {
+  align-items: center;
+  padding-bottom: 5px;
   gap: 6px;
+}
+
+#apps-regular-resign-panel .cc-card-title,
+#tools-clearance-cert-view .cc-card-title {
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+#apps-regular-resign-panel .cc-card-sub,
+#tools-clearance-cert-view .cc-card-sub {
+  margin-top: 1px;
+  font-size: 0.67rem;
+  line-height: 1.25;
+}
+
+#apps-regular-resign-panel .cc-clear-btn,
+#tools-clearance-cert-view .cc-clear-btn {
+  min-height: 28px;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 7px;
+  border-width: 1px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  box-shadow: none;
+}
+
+#apps-regular-resign-panel .cc-form-grid,
+#tools-clearance-cert-view .cc-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 7px;
+}
+
+#apps-regular-resign-panel .cc-field,
+#tools-clearance-cert-view .cc-field {
+  gap: 3px;
+}
+
+#apps-regular-resign-panel .cc-label,
+#tools-clearance-cert-view .cc-label {
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+#apps-regular-resign-panel .cc-input,
+#tools-clearance-cert-view .cc-input {
+  min-height: 36px;
+  height: 36px;
+  padding: 5px 9px;
+  border-width: 1px;
+  border-radius: 8px;
+  font-size: 0.84rem;
+  box-shadow: none;
+}
+
+#apps-regular-resign-panel .cc-rank-input,
+#tools-clearance-cert-view .cc-rank-input {
+  padding-right: 30px;
+}
+
+#apps-regular-resign-panel .cc-rank-toggle {
+  top: 3px;
+  right: 3px;
+  width: 28px;
+  height: 30px;
+}
+
+#apps-regular-resign-panel .cc-suggestions,
+#tools-clearance-cert-view .cc-suggestions {
+  border-radius: 9px;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.14);
+}
+
+#apps-regular-resign-panel .cc-suggestion-item,
+#tools-clearance-cert-view .cc-suggestion-item {
+  min-height: 38px;
+  padding: 7px 10px;
+  font-size: 0.77rem;
+}
+
+#apps-regular-resign-panel .cc-lookup-row,
+#tools-clearance-cert-view .cc-lookup-row {
+  gap: 6px;
+}
+
+#apps-regular-resign-panel .cc-lookup-btn,
+#tools-clearance-cert-view .cc-lookup-btn {
+  min-height: 36px;
+  height: 36px;
+  padding: 0 11px;
+  border-width: 1px;
+  border-radius: 8px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  box-shadow: none;
+}
+
+#apps-regular-resign-panel .cc-tick-group,
+#tools-clearance-cert-view .cc-tick-group {
+  gap: 4px;
+}
+
+#tools-clearance-cert-view .cc-tick-row {
+  gap: 6px;
+}
+
+#tools-clearance-cert-view .cc-tick-btn {
+  min-height: 34px;
+  padding: 5px 8px;
+  border-width: 1px;
+  border-radius: 8px;
+  font-size: 0.74rem;
+  gap: 6px;
+}
+
+#tools-clearance-cert-view .cc-tick-ui-box {
+  width: 15px;
+  height: 15px;
+  min-width: 15px;
+  border-width: 1.5px;
+}
+
+#tools-clearance-cert-view .cc-bitem-section {
+  gap: 5px;
+  padding-top: 6px;
+}
+
+#tools-clearance-cert-view .cc-bitem-grid {
+  gap: 6px 7px;
+}
+
+#tools-clearance-cert-view .cc-bitem-name {
+  font-size: 0.69rem;
+}
+
+#tools-clearance-cert-view .cc-bitem-input {
+  min-height: 34px;
+  height: 34px;
+  padding: 4px 8px;
+}
+
+.app-reg-preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
 }
 
 .app-reg-preset-btn {
   width: auto;
-  min-height: 32px;
-  padding: 5px 10px;
-  font-size: 0.74rem;
+  min-height: 28px;
+  padding: 3px 8px;
+  border-width: 1px;
+  border-radius: 7px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1.2;
 }
 
 .app-reg-field-hint {
-  font-size: 0.72rem;
-  line-height: 1.35;
+  font-size: 0.67rem;
+  line-height: 1.28;
   color: var(--text-muted);
-  margin-top: 2px;
+  margin-top: 1px;
+}
+
+#apps-regular-resign-panel .cc-actions-bar,
+#tools-clearance-cert-view .cc-actions-bar {
+  gap: 7px;
+  padding-top: 7px;
+  margin-top: 1px;
+}
+
+#apps-regular-resign-panel .cc-action-btn,
+#tools-clearance-cert-view .cc-action-btn {
+  min-height: 36px;
+  height: 36px;
+  border-radius: 8px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  box-shadow: none;
+}
+
+#apps-regular-resign-panel #app-reg-rankdown-official-btn {
+  min-height: 34px;
+  height: 34px;
+  font-size: 0.74rem;
+}
+
+@media (max-width: 640px) {
+  #tools-applications-view .apps-menu-grid {
+    gap: 7px;
+  }
+
+  #apps-regular-resign-panel .cc-card-sub,
+  #tools-clearance-cert-view .cc-card-sub,
+  #tools-clearance-cert-view .cc-bitem-sub {
+    display: none;
+  }
+
+  #apps-regular-resign-panel .cc-form-card,
+  #tools-clearance-cert-view .cc-form-card {
+    padding: 8px 10px;
+    gap: 7px;
+  }
+
+  #apps-regular-resign-panel .cc-form-grid,
+  #tools-clearance-cert-view .cc-form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 7px;
+  }
+
+  #apps-regular-resign-panel .cc-input,
+  #tools-clearance-cert-view .cc-input {
+    min-height: 36px;
+    height: 36px;
+    font-size: 0.84rem;
+    padding: 5px 8px;
+  }
+
+  #apps-regular-resign-panel .cc-rank-input {
+    padding-right: 28px;
+  }
+
+  #apps-regular-resign-panel input[type="date"].cc-input,
+  #tools-clearance-cert-view input[type="date"].cc-input {
+    font-size: 0.76rem;
+    padding: 4px 6px;
+  }
+
+  #apps-regular-resign-panel .cc-preview-panel,
+  #tools-clearance-cert-view .cc-preview-panel {
+    gap: 5px;
+  }
+
+  #apps-regular-resign-panel .cc-a4-scroll,
+  #tools-clearance-cert-view .cc-a4-scroll {
+    padding: 4px;
+    border-radius: 10px;
+  }
+}
+
+@media (max-width: 320px) {
+  #apps-regular-resign-panel .cc-form-grid,
+  #tools-clearance-cert-view .cc-form-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .app-reg-a4-sheet {
