@@ -6576,6 +6576,64 @@ html.dark .srun-file-clear {
   color: #94a3b8;
 }
 
+.srun-check-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+}
+
+.srun-email-card {
+  background: #f5f3ff;
+  border-color: #c4b5fd;
+}
+
+.srun-email-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-bottom: 8px;
+}
+
+.srun-email-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 7px;
+}
+
+.srun-email-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.srun-email-lbl {
+  font-size: 0.67rem;
+  font-weight: 700;
+  color: #475569;
+}
+
+.srun-email-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.srun-email-meta {
+  margin: 7px 0 0;
+  font-size: 0.66rem;
+  line-height: 1.38;
+  color: #64748b;
+}
+
+@media (max-width: 520px) {
+  .srun-email-split {
+    grid-template-columns: 1fr;
+  }
+}
+
 .rb-import-bank-link {
   display: inline-block;
   margin-left: 6px;
@@ -6608,6 +6666,16 @@ html.dark .srun-guards-card {
 html.dark .srun-bank-card {
   background: rgba(15, 118, 110, 0.12);
   border-color: rgba(45, 212, 191, 0.3);
+}
+
+html.dark .srun-email-card {
+  background: rgba(91, 33, 182, 0.14);
+  border-color: rgba(167, 139, 250, 0.34);
+}
+
+html.dark .srun-email-lbl,
+html.dark .srun-email-meta {
+  color: #cbd5e1;
 }
 
 html.dark .rb-import-bank-link {

@@ -2296,12 +2296,56 @@ const ADMIN_TASK_REGISTRY_ = [
   {
     id: 'extract_bank_accounts',
     title: 'Bank Account Update',
-    description: 'Monthly run before Recruitment Bills: scans every tab of your bank sheet, pulls Bank Name & Bank Account Number by Clock Number, and updates GuardsMaster.',
+    description: 'Monthly run before Recruitment Bills: scans every tab of your bank sheet, optionally adds missing guards, pulls Bank Name & Bank Account Number by Clock Number, and updates GuardsMaster.',
     risk: 'write',
     category: 'regular',
     permanent: true,
     run: function (payload) {
       return extractBankAccountsFromSheet_(payload);
+    }
+  },
+  {
+    id: 'email_sync_get_config',
+    title: 'Load Email Sync Settings',
+    description: 'Reads saved approved senders, subject filter, auto-schedule & last email sync summary.',
+    risk: 'safe',
+    category: 'regular',
+    permanent: true,
+    run: function () {
+      return getEmailSyncConfigResponse_();
+    }
+  },
+  {
+    id: 'email_sync_save_config',
+    title: 'Save Email Sync Settings',
+    description: 'Saves approved sender emails, optional subject keyword & updates the automatic Apps Script timer.',
+    risk: 'write',
+    category: 'regular',
+    permanent: true,
+    run: function (payload) {
+      return saveEmailSyncConfig_(payload);
+    }
+  },
+  {
+    id: 'email_sync_preview',
+    title: 'Preview Email Attachments',
+    description: 'Dry-run scan of forwarded Gmail Excel attachments (no changes written, nothing marked processed).',
+    risk: 'safe',
+    category: 'regular',
+    permanent: true,
+    run: function () {
+      return processEmailGuardsSync_({ previewOnly: true, triggeredBy: 'manual' });
+    }
+  },
+  {
+    id: 'email_sync_run',
+    title: 'Sync Email Attachments Now',
+    description: 'Imports forwarded Excel attachments (Type 1: Posting Zone = Cumilla/Comilla only; Type 2: adds missing guards & fills Bank A/C).',
+    risk: 'write',
+    category: 'regular',
+    permanent: true,
+    run: function () {
+      return processEmailGuardsSync_({ previewOnly: false, triggeredBy: 'manual' });
     }
   },
   {
@@ -2418,11 +2462,16 @@ function normalizeUploadedSheets_(payload) {
 }
 
 function handleListAdminTasks_() {
+  const emailCfg = getEmailSyncPublicStatus_();
   return {
     ok: true,
     keyConfigured: Boolean(getConfiguredRunnerKey_()),
     savedGuardsSheetConfigured: Boolean(getSavedScriptSheetId_('GUARDS_INFO_SHEET_ID')),
     savedBankSheetConfigured: Boolean(getSavedScriptSheetId_('BANK_ACCOUNTS_SHEET_ID')),
+    emailSyncScheduleEnabled: emailCfg.scheduleEnabled,
+    emailSyncScheduleHours: emailCfg.scheduleHours,
+    emailSyncSendersConfigured: emailCfg.sendersConfigured,
+    emailSyncLastRunAt: emailCfg.lastRunAt,
     tasks: ADMIN_TASK_REGISTRY_.map(function (t) {
       return {
         id: t.id,
@@ -3056,9 +3105,11 @@ function buildGuardsMasterTab_(payload) {
 
   // 5) Optional External Guards Info Source (uploaded Excel/CSV OR Google Sheet link/saved ID)
   const uploadedGuardTabs = normalizeUploadedSheets_(payload);
+  const skipSaveSourceId = Boolean(payload && payload.skipSaveSourceId);
+  const cumillaOnly = Boolean(payload && payload.cumillaOnly);
   let rawExtraRef = uploadedGuardTabs ? '' : String((payload && (payload.extraSheetUrl || payload.extraSheetId)) || '').trim();
   const extraRefProvided = Boolean(rawExtraRef);
-  if (!uploadedGuardTabs && !rawExtraRef) {
+  if (!uploadedGuardTabs && !rawExtraRef && !skipSaveSourceId) {
     rawExtraRef = getSavedScriptSheetId_('GUARDS_INFO_SHEET_ID');
   }
   const extraSheetId = uploadedGuardTabs ? '' : extractSpreadsheetId_(rawExtraRef);
@@ -3066,10 +3117,13 @@ function buildGuardsMasterTab_(payload) {
   const extraStats = {
     configured: Boolean(uploadedGuardTabs || extraSheetId),
     sourceMode: uploadedGuardTabs ? 'file_upload' : (extraSheetId ? 'google_sheet' : ''),
+    cumillaOnly: cumillaOnly,
     sourceSheetSaved: false,
     sourceName: '',
     tabsScanned: [],
+    skippedTabsNoZone: [],
     scannedRows: 0,
+    skippedNonCumillaRows: 0,
     matchedGuards: 0,
     newGuardsAdded: 0,
     detectedColumns: 0,
@@ -3094,9 +3148,9 @@ function buildGuardsMasterTab_(payload) {
       } else {
         const extSs = SpreadsheetApp.openById(extraSheetId);
         extraStats.sourceName = extSs.getName();
-        extraStats.sourceSheetSaved = extraRefProvided
-          ? saveScriptSheetId_('GUARDS_INFO_SHEET_ID', extraSheetId)
-          : true;
+        extraStats.sourceSheetSaved = skipSaveSourceId
+          ? false
+          : (extraRefProvided ? saveScriptSheetId_('GUARDS_INFO_SHEET_ID', extraSheetId) : true);
         const extSheets = extSs.getSheets();
         for (let s = 0; s < extSheets.length; s++) {
           sourceTabEntries.push({
@@ -3206,6 +3260,15 @@ function buildGuardsMasterTab_(payload) {
         const extNameCol = findByAliases(nameAliases);
         const extRankCol = findByAliases(rankAliases);
         const extJoiningCol = findByAliases(joiningAliases);
+        const extPostingZoneCol = findPostingZoneColIndex_(headerRowDisp);
+        const tabNameIsCumilla = isCumillaPostingZoneValue_(tabLabel);
+
+        // Strict safety guard for Type 1 (cumillaOnly): never import all rows from a tab lacking a Posting Zone column
+        // unless the tab name itself explicitly names Cumilla/Comilla.
+        if (cumillaOnly && extPostingZoneCol < 0 && !tabNameIsCumilla) {
+          extraStats.skippedTabsNoZone.push(tabLabel);
+          continue;
+        }
 
         let extRows = [];
         let extRawRows = null;
@@ -3226,6 +3289,19 @@ function buildGuardsMasterTab_(payload) {
           const clk = normalizeClockInput_(row[extClockCol]);
           if (!clk || /^(total|grand\s*total|sub\s*total|sl|clock|clock\s*no|clock\s*number)$/i.test(clk)) continue;
           extraStats.scannedRows++;
+
+          // Strict Posting Zone filter for Cumilla/Comilla (ignores Address, District & Referee Zone!)
+          if (cumillaOnly) {
+            if (extPostingZoneCol >= 0) {
+              if (!isCumillaPostingZoneValue_(row[extPostingZoneCol])) {
+                extraStats.skippedNonCumillaRows++;
+                continue;
+              }
+            } else if (!tabNameIsCumilla) {
+              extraStats.skippedNonCumillaRows++;
+              continue;
+            }
+          }
 
           let g = map[clk];
           if (!g && /^\d+$/.test(clk)) {
@@ -3300,6 +3376,8 @@ function buildGuardsMasterTab_(payload) {
       extraStats.detectedColumns = Object.keys(detectedColSet).length;
       if (extraStats.tabsScanned.length === 0) {
         extraStats.error = 'No tab with a "Clock No" header column was found in the source sheet.';
+      } else if (cumillaOnly && extraStats.scannedRows === 0 && extraStats.skippedTabsNoZone.length > 0) {
+        extraStats.error = 'No "Posting Zone" / "Branch" column found (skipped ' + extraStats.skippedTabsNoZone.join(', ') + ' to avoid importing non-Cumilla branches).';
       }
     } catch (extErr) {
       extraStats.error = String((extErr && extErr.message) || extErr);
@@ -4068,7 +4146,10 @@ function extractBankAccountsFromSheet_(payload) {
   let sourceName = '';
   let bankSheetSaved = false;
   let sourceTabEntries = [];
+  let savedSourceRefForSync = '';
   const overwriteExisting = Boolean(payload && payload.overwriteExisting);
+  const addMissingGuards = Boolean(payload && payload.addMissingGuards);
+  const cumillaOnly = Boolean(payload && payload.cumillaOnly);
 
   if (uploadedBankTabs) {
     sourceName = sanitizeSheetTextValue_((payload && payload.uploadedFileName) || 'Uploaded File') || 'Uploaded File';
@@ -4114,6 +4195,7 @@ function extractBankAccountsFromSheet_(payload) {
       };
     }
 
+    savedSourceRefForSync = sourceSheetId;
     sourceName = sourceSs.getName();
     bankSheetSaved = bankRefProvided
       ? saveScriptSheetId_('BANK_ACCOUNTS_SHEET_ID', sourceSheetId)
@@ -4125,6 +4207,40 @@ function extractBankAccountsFromSheet_(payload) {
         grid: null,
         sheetObj: sourceSheets[s]
       });
+    }
+  }
+
+  // Optional Type 2 step: also add missing guards from the same sheet while keeping all existing GuardsMaster data intact.
+  let missingGuardsSync = null;
+  if (addMissingGuards) {
+    try {
+      const syncPayload = {
+        skipSaveSourceId: true,
+        cumillaOnly: cumillaOnly,
+        uploadedFileName: sourceName
+      };
+      if (uploadedBankTabs) {
+        syncPayload.uploadedSheets = payload.uploadedSheets;
+      } else if (savedSourceRefForSync) {
+        syncPayload.extraSheetId = savedSourceRefForSync;
+      }
+      const gmRes = buildGuardsMasterTab_(syncPayload);
+      const gmExt = (gmRes && gmRes.summary && gmRes.summary.extraSheet) || {};
+      missingGuardsSync = {
+        newGuardsAdded: Number(gmExt.newGuardsAdded || 0),
+        matchedGuards: Number(gmExt.matchedGuards || 0),
+        fieldsPopulated: Number(gmExt.fieldsPopulated || 0),
+        skippedNonCumillaRows: Number(gmExt.skippedNonCumillaRows || 0),
+        error: String(gmExt.error || '')
+      };
+    } catch (syncErr) {
+      missingGuardsSync = {
+        newGuardsAdded: 0,
+        matchedGuards: 0,
+        fieldsPopulated: 0,
+        skippedNonCumillaRows: 0,
+        error: String((syncErr && syncErr.message) || syncErr)
+      };
     }
   }
 
@@ -4525,9 +4641,727 @@ function extractBankAccountsFromSheet_(payload) {
     skippedAlreadyFilled: skippedAlreadyFilled,
     totalWithAccountNow: totalWithAccount,
     stillMissingAccount: stillMissingAccount,
+    newGuardsAdded: missingGuardsSync ? missingGuardsSync.newGuardsAdded : 0,
+    missingGuardsSync: missingGuardsSync,
     conflictsSample: conflicts,
     unmatchedClocksSample: Object.keys(unmatchedMap).slice(0, 15)
   };
+}
+
+// ============================================================================
+// CUMILLA POSTING ZONE FILTER & AUTOMATED GMAIL ATTACHMENT SYNC
+// ============================================================================
+
+const EMAIL_SYNC_LABEL_PENDING_ = 'G4S-Guards-Sync';
+const EMAIL_SYNC_LABEL_DONE_ = 'G4S-Guards-Synced';
+const EMAIL_SYNC_TRIGGER_FN_ = 'runScheduledEmailGuardsSync';
+const EMAIL_SYNC_PROP_SENDERS_ = 'EMAIL_SYNC_ALLOWED_SENDERS';
+const EMAIL_SYNC_PROP_KEYWORD_ = 'EMAIL_SYNC_SUBJECT_KEYWORD';
+const EMAIL_SYNC_PROP_HOURS_ = 'EMAIL_SYNC_INTERVAL_HOURS';
+const EMAIL_SYNC_PROP_PROCESSED_ = 'EMAIL_SYNC_PROCESSED_IDS';
+const EMAIL_SYNC_PROP_LAST_RUN_ = 'EMAIL_SYNC_LAST_RUN_SUMMARY';
+const EMAIL_SYNC_ALLOWED_HOURS_ = [0, 1, 2, 6, 12, 24];
+const EMAIL_SYNC_MAX_ATTACHMENT_BYTES_ = 10 * 1024 * 1024;
+const EMAIL_SYNC_ALLOWED_EXT_RE_ = /\.(xlsx|xls|csv|ods)$/i;
+
+/**
+ * Finds strictly the Posting Zone / Branch column index.
+ * Explicitly excludes Address, Home Address, District, Permanent Address & Referee Zone.
+ */
+function findPostingZoneColIndex_(headerRowDisp) {
+  if (!Array.isArray(headerRowDisp)) return -1;
+  const preferredAliases = [
+    'posting zone',
+    'posting branch',
+    'posting location',
+    'posting station',
+    'posting',
+    'branch name',
+    'branch',
+    'zone name',
+    'zone'
+  ];
+  const map = {};
+  for (let c = 0; c < headerRowDisp.length; c++) {
+    const hk = normalizeHeaderKey_(headerRowDisp[c]).replace(/\.$/, '').trim();
+    if (!hk) continue;
+    // Never treat address, district, or referee columns as Posting Zone
+    if (/(referee|ref\b|address|home\s*addr|permanent|district|thana|village|post\s*office|routing|bank|স্থায়ী|স্থায়ী|ঠিকানা|জেলা)/.test(hk)) {
+      continue;
+    }
+    if (map[hk] === undefined) map[hk] = c;
+  }
+  for (let a = 0; a < preferredAliases.length; a++) {
+    const ak = preferredAliases[a];
+    if (map[ak] !== undefined) return map[ak];
+  }
+  return -1;
+}
+
+/**
+ * Returns true if a Posting Zone / Branch value represents Cumilla (or Comilla).
+ * Matches "Cumilla Branch", "Comilla Branch", "Cumilla", "Comilla", etc.
+ */
+function isCumillaPostingZoneValue_(val) {
+  const s = String(val || '').replace(/\s+/g, ' ').trim();
+  if (!s) return false;
+  return /\b(cumilla|comilla)\b/i.test(s);
+}
+
+function extractEmailAddress_(rawFrom) {
+  const s = String(rawFrom || '').trim();
+  const angleMatch = s.match(/<([^>]+)>/);
+  const email = (angleMatch ? angleMatch[1] : s).trim().toLowerCase();
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : '';
+}
+
+function getScriptOwnerEmailSafe_() {
+  try {
+    return String(Session.getEffectiveUser().getEmail() || '').trim().toLowerCase();
+  } catch (_) {
+    return '';
+  }
+}
+
+function parseEmailList_(raw) {
+  const parts = String(raw || '').split(/[,;\s]+/);
+  const seen = {};
+  const out = [];
+  for (let i = 0; i < parts.length; i++) {
+    const e = parts[i].trim().toLowerCase();
+    if (!e || seen[e]) continue;
+    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) {
+      seen[e] = true;
+      out.push(e);
+    }
+  }
+  return out;
+}
+
+function getEmailSyncProps_() {
+  const props = PropertiesService.getScriptProperties();
+  const allowedSenders = parseEmailList_(props.getProperty(EMAIL_SYNC_PROP_SENDERS_) || '');
+  const subjectKeyword = String(props.getProperty(EMAIL_SYNC_PROP_KEYWORD_) || '').trim().slice(0, 80);
+  const rawHours = Number(props.getProperty(EMAIL_SYNC_PROP_HOURS_) || 0);
+  const scheduleHours = EMAIL_SYNC_ALLOWED_HOURS_.indexOf(rawHours) !== -1 ? rawHours : 0;
+  let lastRun = null;
+  try {
+    const rawLast = props.getProperty(EMAIL_SYNC_PROP_LAST_RUN_) || '';
+    if (rawLast) lastRun = JSON.parse(rawLast);
+  } catch (_) {
+    lastRun = null;
+  }
+  return {
+    allowedSenders: allowedSenders,
+    subjectKeyword: subjectKeyword,
+    scheduleHours: scheduleHours,
+    lastRun: lastRun
+  };
+}
+
+function getEmailSyncPublicStatus_() {
+  try {
+    const cfg = getEmailSyncProps_();
+    return {
+      scheduleEnabled: cfg.scheduleHours > 0,
+      scheduleHours: cfg.scheduleHours,
+      sendersConfigured: cfg.allowedSenders.length > 0,
+      lastRunAt: (cfg.lastRun && cfg.lastRun.ranAt) ? String(cfg.lastRun.ranAt) : ''
+    };
+  } catch (_) {
+    return {
+      scheduleEnabled: false,
+      scheduleHours: 0,
+      sendersConfigured: false,
+      lastRunAt: ''
+    };
+  }
+}
+
+function getEmailSyncConfigResponse_() {
+  const cfg = getEmailSyncProps_();
+  let triggerCount = 0;
+  try {
+    const triggers = ScriptApp.getProjectTriggers();
+    for (let i = 0; i < triggers.length; i++) {
+      if (triggers[i].getHandlerFunction() === EMAIL_SYNC_TRIGGER_FN_) triggerCount++;
+    }
+  } catch (_) {}
+  return {
+    ok: true,
+    ownerEmail: getScriptOwnerEmailSafe_(),
+    allowedSenders: cfg.allowedSenders,
+    subjectKeyword: cfg.subjectKeyword,
+    labelName: EMAIL_SYNC_LABEL_PENDING_,
+    processedLabelName: EMAIL_SYNC_LABEL_DONE_,
+    scheduleHours: cfg.scheduleHours,
+    scheduleEnabled: cfg.scheduleHours > 0 && triggerCount > 0,
+    activeTriggerCount: triggerCount,
+    lastRun: cfg.lastRun
+  };
+}
+
+function syncEmailTrigger_(hours) {
+  const triggers = ScriptApp.getProjectTriggers();
+  for (let i = 0; i < triggers.length; i++) {
+    if (triggers[i].getHandlerFunction() === EMAIL_SYNC_TRIGGER_FN_) {
+      ScriptApp.deleteTrigger(triggers[i]);
+    }
+  }
+  if (hours > 0) {
+    const builder = ScriptApp.newTrigger(EMAIL_SYNC_TRIGGER_FN_).timeBased();
+    if (hours === 24) {
+      builder.everyDays(1).atHour(7).create();
+    } else {
+      builder.everyHours(hours).create();
+    }
+  }
+}
+
+function saveEmailSyncConfig_(payload) {
+  const rawSenders = payload && payload.allowedSenders !== undefined ? payload.allowedSenders : '';
+  const senderList = Array.isArray(rawSenders) ? parseEmailList_(rawSenders.join(',')) : parseEmailList_(rawSenders);
+  const rawKeyword = String((payload && payload.subjectKeyword) || '')
+    .replace(/[\r\n"']/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 80);
+  const rawHours = Number((payload && payload.scheduleHours) || 0);
+  const scheduleHours = EMAIL_SYNC_ALLOWED_HOURS_.indexOf(rawHours) !== -1 ? rawHours : 0;
+
+  const props = PropertiesService.getScriptProperties();
+  props.setProperty(EMAIL_SYNC_PROP_SENDERS_, senderList.join(','));
+  props.setProperty(EMAIL_SYNC_PROP_KEYWORD_, rawKeyword);
+  props.setProperty(EMAIL_SYNC_PROP_HOURS_, String(scheduleHours));
+
+  let triggerError = '';
+  try {
+    syncEmailTrigger_(scheduleHours);
+  } catch (err) {
+    triggerError = String((err && err.message) || err);
+  }
+
+  const res = getEmailSyncConfigResponse_();
+  if (triggerError) {
+    res.triggerWarning = 'Settings saved, but automatic timer could not be updated: ' + triggerError;
+  }
+  return res;
+}
+
+function getProcessedEmailIds_() {
+  try {
+    const raw = PropertiesService.getScriptProperties().getProperty(EMAIL_SYNC_PROP_PROCESSED_) || '[]';
+    const arr = JSON.parse(raw);
+    return Array.isArray(arr) ? arr : [];
+  } catch (_) {
+    return [];
+  }
+}
+
+function saveProcessedEmailIds_(ids) {
+  const trimmed = ids.length > 100 ? ids.slice(ids.length - 100) : ids;
+  try {
+    PropertiesService.getScriptProperties().setProperty(EMAIL_SYNC_PROP_PROCESSED_, JSON.stringify(trimmed));
+  } catch (_) {}
+}
+
+function getOrCreateGmailLabel_(labelName) {
+  let label = GmailApp.getUserLabelByName(labelName);
+  if (!label) {
+    label = GmailApp.createLabel(labelName);
+  }
+  return label;
+}
+
+function convertSpreadsheetAttachmentToTabs_(attachment) {
+  const rawName = String((attachment && attachment.getName && attachment.getName()) || 'attachment.xlsx').trim();
+  if (!EMAIL_SYNC_ALLOWED_EXT_RE_.test(rawName)) {
+    return { ok: false, skipped: true, reason: 'Unsupported file type: ' + rawName };
+  }
+  const bytes = attachment.getSize ? attachment.getSize() : 0;
+  if (bytes > EMAIL_SYNC_MAX_ATTACHMENT_BYTES_) {
+    return { ok: false, skipped: true, reason: 'Attachment larger than 10 MB: ' + rawName };
+  }
+
+  // Fast direct parse for CSV attachments (no temporary Drive file needed)
+  if (/\.csv$/i.test(rawName)) {
+    try {
+      const csvText = attachment.getDataAsString('UTF-8');
+      const parsed = Utilities.parseCsv(csvText);
+      const norm = normalizeUploadedSheets_({
+        uploadedSheets: [{ name: rawName.replace(/\.csv$/i, '') || 'Sheet1', rows: parsed }]
+      });
+      if (!norm) {
+        return { ok: false, skipped: false, reason: 'No usable rows found in CSV: ' + rawName };
+      }
+      return { ok: true, fileName: rawName, sheets: norm };
+    } catch (csvErr) {
+      return { ok: false, skipped: false, reason: 'Could not read CSV "' + rawName + '": ' + String((csvErr && csvErr.message) || csvErr) };
+    }
+  }
+
+  if (typeof Drive === 'undefined' || !Drive.Files || typeof Drive.Files.create !== 'function') {
+    return {
+      ok: false,
+      skipped: false,
+      reason: 'Google Drive v3 Advanced Service is not enabled in Apps Script.'
+    };
+  }
+
+  let tempFileId = '';
+  try {
+    const safeTempName = ('TMP_G4S_SYNC_' + Date.now() + '_' + rawName).slice(0, 120);
+    const blob = attachment.copyBlob();
+    const created = Drive.Files.create(
+      { name: safeTempName, mimeType: 'application/vnd.google-apps.spreadsheet' },
+      blob,
+      { fields: 'id,name' }
+    );
+    tempFileId = created && created.id ? String(created.id) : '';
+    if (!tempFileId) {
+      return { ok: false, skipped: false, reason: 'Could not convert "' + rawName + '" to a temporary spreadsheet.' };
+    }
+
+    const tempSs = SpreadsheetApp.openById(tempFileId);
+    const rawTabs = [];
+    const shList = tempSs.getSheets();
+    const tabLimit = Math.min(shList.length, 30);
+    for (let s = 0; s < tabLimit; s++) {
+      const sh = shList[s];
+      const lr = Math.min(sh.getLastRow(), 5000);
+      const lc = Math.min(sh.getLastColumn(), 60);
+      if (lr < 1 || lc < 2) continue;
+      rawTabs.push({
+        name: sh.getName(),
+        rows: sh.getRange(1, 1, lr, lc).getDisplayValues()
+      });
+    }
+    const norm = normalizeUploadedSheets_({ uploadedSheets: rawTabs });
+    if (!norm) {
+      return { ok: false, skipped: false, reason: 'No usable rows found in "' + rawName + '".' };
+    }
+    return { ok: true, fileName: rawName, sheets: norm };
+  } catch (convErr) {
+    const rawMsg = String((convErr && convErr.message) || convErr);
+    const friendly = /encrypt|password|convert|invalid|corrupt/i.test(rawMsg)
+      ? 'Could not open "' + rawName + '" (it may be password-protected or corrupted). Unlock it and forward again.'
+      : 'Could not convert "' + rawName + '": ' + rawMsg;
+    return { ok: false, skipped: false, reason: friendly };
+  } finally {
+    if (tempFileId) {
+      try {
+        Drive.Files.remove(tempFileId);
+      } catch (_) {
+        try { DriveApp.getFileById(tempFileId).setTrashed(true); } catch (__) {}
+      }
+    }
+  }
+}
+
+function inspectTabsForCumillaAndBank_(tabs) {
+  const clockAliases = [
+    'clock', 'clock no', 'clock number', 'clockno', 'clock #', 'clk', 'clk no',
+    'employee clock', 'emp code', 'emp id', 'emp no', 'employee code',
+    'employee id', 'employee no', 'staff id', 'guard id', 'id no', 'service no', 'badge no'
+  ];
+  const bankHeaderRe = /\b(bank\s*name|bank\s*a\/c|bank\s*ac|bank\s*account|a\/c\s*(?:no|number|#)|acc(?:ount)?\s*(?:no|number|#)|account\s*number|dbbl\s*a\/c|salary\s*a\/c|bkash|nagad|rocket|mfs)\b/;
+
+  const stats = {
+    tabsWithClock: 0,
+    hasPostingZoneCol: false,
+    cumillaRows: 0,
+    nonCumillaRows: 0,
+    hasBankColumns: false,
+    hasBankBanner: false,
+    totalDataRows: 0
+  };
+
+  for (let s = 0; s < tabs.length; s++) {
+    const tab = tabs[s];
+    const grid = tab.rows || [];
+    if (grid.length < 2) continue;
+
+    if (inferBankNameFromText_(tab.name)) stats.hasBankBanner = true;
+    const bannerLimit = Math.min(12, grid.length);
+    for (let r = 0; r < bannerLimit && !stats.hasBankBanner; r++) {
+      for (let c = 0; c < grid[r].length; c++) {
+        if (/bank\s*name/i.test(String(grid[r][c] || '')) && inferBankNameFromText_(grid[r][c] + ' ' + (grid[r][c + 1] || ''))) {
+          stats.hasBankBanner = true;
+          break;
+        }
+      }
+    }
+
+    let headerRowIdx = -1;
+    let clockCol = -1;
+    const scanRows = Math.min(20, grid.length);
+    for (let r = 0; r < scanRows; r++) {
+      for (let c = 0; c < grid[r].length; c++) {
+        const hk = normalizeHeaderKey_(grid[r][c]).replace(/\.$/, '').trim();
+        if (clockAliases.indexOf(hk) !== -1) {
+          headerRowIdx = r;
+          clockCol = c;
+          break;
+        }
+      }
+      if (headerRowIdx !== -1) break;
+    }
+    if (headerRowIdx === -1) continue;
+    stats.tabsWithClock++;
+
+    const headerRow = grid[headerRowIdx];
+    const zoneCol = findPostingZoneColIndex_(headerRow);
+    if (zoneCol >= 0) stats.hasPostingZoneCol = true;
+    for (let c = 0; c < headerRow.length; c++) {
+      const hk = normalizeHeaderKey_(headerRow[c]).replace(/\.$/, '').trim();
+      if (bankHeaderRe.test(hk)) stats.hasBankColumns = true;
+    }
+
+    const tabIsCumilla = isCumillaPostingZoneValue_(tab.name);
+    for (let r = headerRowIdx + 1; r < grid.length; r++) {
+      const row = grid[r];
+      const clk = normalizeClockInput_(row[clockCol]);
+      if (!clk || /^(total|grand\s*total|sub\s*total|sl|clock|clock\s*no|clock\s*number)$/i.test(clk)) continue;
+      stats.totalDataRows++;
+      if (zoneCol >= 0) {
+        if (isCumillaPostingZoneValue_(row[zoneCol])) stats.cumillaRows++;
+        else stats.nonCumillaRows++;
+      } else if (tabIsCumilla) {
+        stats.cumillaRows++;
+      }
+    }
+  }
+  return stats;
+}
+
+function classifyEmailAttachment_(subject, fileName, tabs) {
+  const subj = String(subject || '').toLowerCase();
+  const fname = String(fileName || '').toLowerCase();
+  const info = inspectTabsForCumillaAndBank_(tabs);
+
+  // Explicit subject keywords always win if unambiguous
+  const subjForcesType1 = /\b(type\s*1|all\s*branch|all\s*zone|new\s*guard|new\s*guards|master\s*data)\b/.test(subj);
+  const subjForcesType2 = /\b(type\s*2|bank|a\/c|account|dbbl|wage\s*sum|recruitment\s*bill)\b/.test(subj);
+
+  if (subjForcesType1 && !subjForcesType2) {
+    return { type: 'type1_guards_cumilla', reason: 'Subject matched Type 1 (New Guards)', info: info };
+  }
+  if (subjForcesType2 && info.nonCumillaRows === 0) {
+    return { type: 'type2_bank_and_guards', reason: 'Subject matched Type 2 (Cumilla Bank Sheet)', info: info };
+  }
+
+  // Automatic content check: if Posting Zone lists ANY non-Cumilla branch -> ALWAYS Type 1 (strictly filter Cumilla/Comilla!)
+  if (info.hasPostingZoneCol && info.nonCumillaRows > 0) {
+    return {
+      type: 'type1_guards_cumilla',
+      reason: 'Detected multi-branch Posting Zone (' + info.cumillaRows + ' Cumilla, ' + info.nonCumillaRows + ' other branches)',
+      info: info
+    };
+  }
+
+  // If no multi-branch rows and sheet has bank columns/hints (or bank filename) -> Type 2
+  if (info.hasBankColumns || info.hasBankBanner || /\b(bank|wage|dbbl|account|a\/c|bill)\b/.test(fname)) {
+    return {
+      type: 'type2_bank_and_guards',
+      reason: 'Detected Cumilla-only sheet with bank account info',
+      info: info
+    };
+  }
+
+  // Safe default: treat as Type 1 with strict Cumilla/Comilla Posting Zone filter ON
+  return {
+    type: 'type1_guards_cumilla',
+    reason: 'Default safe mode (Posting Zone = Cumilla/Comilla filter ON)',
+    info: info
+  };
+}
+
+function sendEmailSyncReport_(report) {
+  const toEmail = getScriptOwnerEmailSafe_();
+  if (!toEmail || getSafeRemainingMailQuota_() <= 1) return false;
+  const lines = [
+    'G4S Cumilla Branch — Email Attachment Sync Report',
+    'Time: ' + report.ranAt,
+    'Trigger: ' + report.triggeredBy,
+    'Emails checked: ' + report.messagesChecked,
+    'Attachments processed: ' + report.attachmentsProcessed,
+    ''
+  ];
+  for (let i = 0; i < report.items.length; i++) {
+    const it = report.items[i];
+    lines.push('- ' + it.fileName + ' [' + it.classification + '] (From: ' + it.from + ')');
+    lines.push('  Subject: ' + it.subject);
+    if (it.error) {
+      lines.push('  Note/Error: ' + it.error);
+    } else if (it.summaryText) {
+      lines.push('  Result: ' + it.summaryText);
+    }
+  }
+  if (report.errors.length > 0) {
+    lines.push('');
+    lines.push('Warnings / Errors:');
+    for (let e = 0; e < report.errors.length; e++) lines.push('- ' + report.errors[e]);
+  }
+  try {
+    MailApp.sendEmail({
+      to: toEmail,
+      subject: '[G4S Sync] ' + report.attachmentsProcessed + ' attachment(s) processed',
+      body: lines.join('\n')
+    });
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+function processEmailGuardsSync_(options) {
+  const previewOnly = Boolean(options && options.previewOnly);
+  const triggeredBy = (options && options.triggeredBy) === 'schedule' ? 'schedule' : 'manual';
+  const nowStr = Utilities.formatDate(new Date(), ATT_CONFIG.TIMEZONE, 'dd-MMM-yyyy, hh:mm:ss a');
+
+  const cfg = getEmailSyncProps_();
+  const ownerEmail = getScriptOwnerEmailSafe_();
+  const allowedSet = {};
+  if (ownerEmail) allowedSet[ownerEmail] = true;
+  for (let i = 0; i < cfg.allowedSenders.length; i++) {
+    allowedSet[cfg.allowedSenders[i]] = true;
+  }
+
+  // Scope Gmail search narrowly to the dedicated label OR explicit keyword (with attachments, not yet marked synced)
+  const searchParts = ['has:attachment', '-label:' + EMAIL_SYNC_LABEL_DONE_, '-in:trash', '-in:spam'];
+  if (cfg.subjectKeyword) {
+    searchParts.push('(label:' + EMAIL_SYNC_LABEL_PENDING_ + ' OR subject:"' + cfg.subjectKeyword + '")');
+  } else {
+    searchParts.push('(label:' + EMAIL_SYNC_LABEL_PENDING_ + ' OR subject:G4S OR subject:GUARDS OR subject:BANK OR subject:CUMILLA OR subject:COMILLA OR subject:"WAGE SUM" OR subject:"RECRUITMENT BILL")');
+  }
+  const query = searchParts.join(' ');
+
+  const report = {
+    ok: true,
+    previewOnly: previewOnly,
+    triggeredBy: triggeredBy,
+    ranAt: nowStr,
+    query: query,
+    labelName: EMAIL_SYNC_LABEL_PENDING_,
+    processedLabelName: EMAIL_SYNC_LABEL_DONE_,
+    messagesChecked: 0,
+    skippedUnauthorizedSenders: 0,
+    skippedAlreadyProcessed: 0,
+    attachmentsProcessed: 0,
+    items: [],
+    errors: [],
+    emailReportSent: false
+  };
+
+  if (typeof GmailApp === 'undefined') {
+    report.ok = false;
+    report.message = 'GmailApp is not available in this script.';
+    return report;
+  }
+
+  let threads = [];
+  try {
+    threads = GmailApp.search(query, 0, 20);
+  } catch (searchErr) {
+    report.ok = false;
+    report.message = 'Gmail search failed: ' + String((searchErr && searchErr.message) || searchErr);
+    return report;
+  }
+
+  const processedIds = getProcessedEmailIds_();
+  const processedSet = {};
+  for (let p = 0; p < processedIds.length; p++) processedSet[processedIds[p]] = true;
+
+  let doneLabel = null;
+  const newlyProcessedIds = [];
+
+  for (let t = 0; t < threads.length; t++) {
+    const thread = threads[t];
+    const messages = thread.getMessages();
+    let threadHadHandledMessage = false;
+
+    for (let m = 0; m < messages.length; m++) {
+      const msg = messages[m];
+      const msgId = String(msg.getId() || '');
+      if (!msgId) continue;
+      if (processedSet[msgId]) {
+        report.skippedAlreadyProcessed++;
+        continue;
+      }
+
+      const senderEmail = extractEmailAddress_(msg.getFrom());
+      if (!senderEmail || !allowedSet[senderEmail]) {
+        report.skippedUnauthorizedSenders++;
+        continue;
+      }
+
+      const atts = msg.getAttachments({ includeInlineImages: false, includeAttachments: true }) || [];
+      const spreadsheetAtts = [];
+      for (let a = 0; a < atts.length; a++) {
+        const nm = String(atts[a].getName() || '');
+        if (EMAIL_SYNC_ALLOWED_EXT_RE_.test(nm)) {
+          spreadsheetAtts.push(atts[a]);
+        }
+      }
+      if (spreadsheetAtts.length === 0) continue;
+
+      report.messagesChecked++;
+      const subject = sanitizeSheetTextValue_(msg.getSubject() || '(No Subject)');
+      const msgDateStr = Utilities.formatDate(msg.getDate(), ATT_CONFIG.TIMEZONE, 'dd-MMM-yyyy hh:mm a');
+      let msgSucceeded = false;
+
+      for (let a = 0; a < spreadsheetAtts.length; a++) {
+        const conv = convertSpreadsheetAttachmentToTabs_(spreadsheetAtts[a]);
+        if (!conv.ok) {
+          report.errors.push(conv.reason);
+          report.items.push({
+            messageId: msgId,
+            date: msgDateStr,
+            from: senderEmail,
+            subject: subject,
+            fileName: String(spreadsheetAtts[a].getName() || 'attachment'),
+            classification: 'skipped',
+            error: conv.reason,
+            summaryText: ''
+          });
+          continue;
+        }
+
+        const cls = classifyEmailAttachment_(subject, conv.fileName, conv.sheets);
+        const item = {
+          messageId: msgId,
+          date: msgDateStr,
+          from: senderEmail,
+          subject: subject,
+          fileName: conv.fileName,
+          classification: cls.type,
+          reason: cls.reason,
+          tabsCount: conv.sheets.length,
+          detectedStats: cls.info,
+          error: '',
+          summaryText: ''
+        };
+
+        if (previewOnly) {
+          if (cls.type === 'type1_guards_cumilla') {
+            item.summaryText = 'Would import Cumilla/Comilla rows only (' + cls.info.cumillaRows + ' Cumilla, ' + cls.info.nonCumillaRows + ' skipped non-Cumilla).';
+          } else {
+            item.summaryText = 'Would add missing guards & update Bank A/C (' + cls.info.totalDataRows + ' rows scanned).';
+          }
+          report.attachmentsProcessed++;
+          report.items.push(item);
+          continue;
+        }
+
+        try {
+          if (cls.type === 'type1_guards_cumilla') {
+            const gmRes = buildGuardsMasterTab_({
+              uploadedSheets: conv.sheets,
+              uploadedFileName: conv.fileName,
+              cumillaOnly: true,
+              skipSaveSourceId: true
+            });
+            const ext = (gmRes && gmRes.summary && gmRes.summary.extraSheet) || {};
+            if (ext.error) {
+              item.error = ext.error;
+              report.errors.push(conv.fileName + ': ' + ext.error);
+            } else {
+              item.result = {
+                totalGuards: gmRes.summary ? gmRes.summary.totalGuards : 0,
+                matchedGuards: ext.matchedGuards || 0,
+                newGuardsAdded: ext.newGuardsAdded || 0,
+                skippedNonCumillaRows: ext.skippedNonCumillaRows || 0,
+                skippedTabsNoZone: ext.skippedTabsNoZone || [],
+                fieldsPopulated: ext.fieldsPopulated || 0
+              };
+              item.summaryText =
+                'Type 1 done: ' + item.result.newGuardsAdded + ' new Cumilla guards, ' +
+                item.result.matchedGuards + ' matched, ' +
+                item.result.skippedNonCumillaRows + ' non-Cumilla skipped, ' +
+                item.result.fieldsPopulated + ' details filled.';
+              msgSucceeded = true;
+            }
+          } else {
+            const bkRes = extractBankAccountsFromSheet_({
+              uploadedSheets: conv.sheets,
+              uploadedFileName: conv.fileName,
+              addMissingGuards: true,
+              cumillaOnly: false,
+              overwriteExisting: false
+            });
+            if (!bkRes || bkRes.ok === false) {
+              item.error = (bkRes && bkRes.message) || 'Bank & missing guards sync failed.';
+              report.errors.push(conv.fileName + ': ' + item.error);
+            } else {
+              item.result = {
+                newGuardsAdded: bkRes.newGuardsAdded || 0,
+                updatedAccountCount: bkRes.updatedAccountCount || 0,
+                updatedBankNameCount: bkRes.updatedBankNameCount || 0,
+                totalWithAccountNow: bkRes.totalWithAccountNow || 0,
+                stillMissingAccount: bkRes.stillMissingAccount || 0
+              };
+              item.summaryText =
+                'Type 2 done: ' + item.result.newGuardsAdded + ' new guards added, ' +
+                item.result.updatedAccountCount + ' bank A/C updated (' +
+                item.result.totalWithAccountNow + ' filled, ' +
+                item.result.stillMissingAccount + ' missing).';
+              msgSucceeded = true;
+            }
+          }
+          report.attachmentsProcessed++;
+        } catch (execErr) {
+          item.error = String((execErr && execErr.message) || execErr);
+          report.errors.push(conv.fileName + ': ' + item.error);
+        }
+        report.items.push(item);
+      }
+
+      if (!previewOnly && msgSucceeded) {
+        processedSet[msgId] = true;
+        newlyProcessedIds.push(msgId);
+        threadHadHandledMessage = true;
+      }
+    }
+
+    if (!previewOnly && threadHadHandledMessage) {
+      try {
+        if (!doneLabel) doneLabel = getOrCreateGmailLabel_(EMAIL_SYNC_LABEL_DONE_);
+        thread.addLabel(doneLabel);
+      } catch (_) {}
+    }
+  }
+
+  if (!previewOnly && newlyProcessedIds.length > 0) {
+    saveProcessedEmailIds_(processedIds.concat(newlyProcessedIds));
+  }
+
+  if (!previewOnly) {
+    try {
+      PropertiesService.getScriptProperties().setProperty(
+        EMAIL_SYNC_PROP_LAST_RUN_,
+        JSON.stringify({
+          ranAt: nowStr,
+          triggeredBy: triggeredBy,
+          messagesChecked: report.messagesChecked,
+          attachmentsProcessed: report.attachmentsProcessed,
+          errorsCount: report.errors.length
+        })
+      );
+    } catch (_) {}
+
+    if (report.attachmentsProcessed > 0 && (triggeredBy === 'schedule' || report.errors.length > 0)) {
+      report.emailReportSent = sendEmailSyncReport_(report);
+    }
+  }
+
+  return report;
+}
+
+/**
+ * Top-level Apps Script time-driven trigger entry point (do not rename).
+ */
+function runScheduledEmailGuardsSync() {
+  return processEmailGuardsSync_({ previewOnly: false, triggeredBy: 'schedule' });
 }
 
 function handleIdCardLookup_(rawClock) {

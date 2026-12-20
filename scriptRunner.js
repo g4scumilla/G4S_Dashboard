@@ -11,7 +11,14 @@ const SCRIPT_RUNNER_KEY_STORAGE = 'g4s_script_runner_key_v1';
 const SCRIPT_RUNNER_EXTRA_SHEET_STORAGE = 'g4s_script_runner_extra_sheet_v1';
 const SCRIPT_RUNNER_BANK_SHEET_STORAGE = 'g4s_script_runner_bank_sheet_v1';
 
-const PERMANENT_TASK_IDS = new Set(['build_guards_master', 'extract_bank_accounts']);
+const PERMANENT_TASK_IDS = new Set([
+  'build_guards_master',
+  'extract_bank_accounts',
+  'email_sync_get_config',
+  'email_sync_save_config',
+  'email_sync_preview',
+  'email_sync_run'
+]);
 
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 const ALLOWED_UPLOAD_EXT = /\.(xlsx|xls|csv|ods)$/i;
@@ -21,6 +28,9 @@ const state = {
   keyConfigured: null,
   savedGuardsSheetConfigured: false,
   savedBankSheetConfigured: false,
+  emailSyncScheduleEnabled: false,
+  emailSyncScheduleHours: 0,
+  emailSyncLastRunAt: '',
   uploadedGuardsFile: null, // { fileName, sheets: [{ name, rows }], totalRows }
   uploadedBankFile: null,   // { fileName, sheets: [{ name, rows }], totalRows }
   loadingTasks: false,
@@ -117,6 +127,17 @@ function renderSavedSheetBadges() {
   }
 }
 
+function renderEmailSchedBadge() {
+  const badge = state.els.emailSchedStatus;
+  if (!badge) return;
+  const hrs = Number(state.emailSyncScheduleHours || 0);
+  if (state.emailSyncScheduleEnabled && hrs > 0) {
+    badge.textContent = hrs === 24 ? 'Auto: Daily' : `Auto: Every ${hrs}h`;
+  } else {
+    badge.textContent = tr('srun.emailSchedOff', 'Auto: Off');
+  }
+}
+
 function syncPermanentButtons() {
   const isBusy = Boolean(state.runningTaskId);
   if (state.els.guardsRunBtn) {
@@ -133,6 +154,20 @@ function syncPermanentButtons() {
   }
   if (state.els.guardsUploadBtn) state.els.guardsUploadBtn.disabled = isBusy;
   if (state.els.bankUploadBtn) state.els.bankUploadBtn.disabled = isBusy;
+  if (state.els.emailLoadBtn) state.els.emailLoadBtn.disabled = isBusy;
+  if (state.els.emailSaveBtn) state.els.emailSaveBtn.disabled = isBusy;
+  if (state.els.emailPreviewBtn) {
+    state.els.emailPreviewBtn.disabled = isBusy;
+    state.els.emailPreviewBtn.textContent = state.runningTaskId === 'email_sync_preview'
+      ? tr('srun.running', 'Running...')
+      : tr('srun.emailPreviewBtn', 'Preview Emails');
+  }
+  if (state.els.emailRunBtn) {
+    state.els.emailRunBtn.disabled = isBusy;
+    state.els.emailRunBtn.textContent = state.runningTaskId === 'email_sync_run'
+      ? tr('srun.running', 'Running...')
+      : tr('srun.emailRunBtn', 'Sync Emails Now');
+  }
 }
 
 function renderUploadedFilePill(kind) {
@@ -393,8 +428,15 @@ async function fetchTasks() {
     state.keyConfigured = Boolean(payload.keyConfigured);
     state.savedGuardsSheetConfigured = Boolean(payload.savedGuardsSheetConfigured);
     state.savedBankSheetConfigured = Boolean(payload.savedBankSheetConfigured);
+    state.emailSyncScheduleEnabled = Boolean(payload.emailSyncScheduleEnabled);
+    state.emailSyncScheduleHours = Number(payload.emailSyncScheduleHours || 0);
+    state.emailSyncLastRunAt = String(payload.emailSyncLastRunAt || '');
     renderKeyStatus();
     renderSavedSheetBadges();
+    renderEmailSchedBadge();
+    if (state.els.emailMeta && state.emailSyncLastRunAt) {
+      state.els.emailMeta.textContent = `Last email sync: ${state.emailSyncLastRunAt} · Optional Gmail label: G4S-Guards-Sync (processed emails get labeled G4S-Guards-Synced).`;
+    }
     if (!payload.keyConfigured) {
       showBanner(
         'info',
@@ -433,9 +475,15 @@ async function runTask(task) {
 
   const isBankTask = task.id === 'extract_bank_accounts';
   const isGuardsTask = task.id === 'build_guards_master';
+  const isEmailGetTask = task.id === 'email_sync_get_config';
+  const isEmailSaveTask = task.id === 'email_sync_save_config';
+  const isEmailPreviewTask = task.id === 'email_sync_preview';
+  const isEmailRunTask = task.id === 'email_sync_run';
   const bankSheetUrl = String(state.els.bankSheetInput?.value || '').trim();
   const extraSheetUrl = String(state.els.extraSheetInput?.value || '').trim();
   const overwriteExisting = Boolean(state.els.bankOverwrite?.checked);
+  const addMissingGuards = state.els.bankAddMissing ? Boolean(state.els.bankAddMissing.checked) : true;
+  const cumillaOnly = state.els.guardsCumillaOnly ? Boolean(state.els.guardsCumillaOnly.checked) : true;
   const activeUpload = isBankTask
     ? state.uploadedBankFile
     : (isGuardsTask ? state.uploadedGuardsFile : null);
@@ -465,9 +513,18 @@ async function runTask(task) {
       runnerKey,
       extraSheetUrl: isGuardsTask && !activeUpload ? extraSheetUrl : ''
     };
+    if (isGuardsTask) {
+      reqBody.cumillaOnly = cumillaOnly;
+    }
     if (isBankTask) {
       reqBody.bankSheetUrl = activeUpload ? '' : bankSheetUrl;
       reqBody.overwriteExisting = overwriteExisting;
+      reqBody.addMissingGuards = addMissingGuards;
+    }
+    if (isEmailSaveTask) {
+      reqBody.allowedSenders = String(state.els.emailSenders?.value || '').trim();
+      reqBody.subjectKeyword = String(state.els.emailKeyword?.value || '').trim();
+      reqBody.scheduleHours = Number(state.els.emailSchedule?.value || 0);
     }
     if (activeUpload) {
       reqBody.uploadedFileName = activeUpload.fileName;
@@ -500,17 +557,61 @@ async function runTask(task) {
         const updated = Number(innerResult.updatedAccountCount || 0);
         const totalNow = Number(innerResult.totalWithAccountNow || 0);
         const missing = Number(innerResult.stillMissingAccount || 0);
-        const msg = `${tr('srun.runSuccess', 'Completed')}: ${updated} bank A/C updated · ${totalNow} filled · ${missing} missing.`;
+        const addedGuards = Number(innerResult.newGuardsAdded || 0);
+        const addedPart = addedGuards > 0 ? ` · ${addedGuards} new guard${addedGuards === 1 ? '' : 's'} added` : '';
+        const msg = `${tr('srun.runSuccess', 'Completed')}: ${updated} bank A/C updated${addedPart} · ${totalNow} filled · ${missing} missing.`;
         showBanner('success', msg);
       } else if (isGuardsTask && innerResult && innerResult.summary) {
         const s = innerResult.summary;
         const ext = s.extraSheet || {};
         if (ext.sourceSheetSaved) state.savedGuardsSheetConfigured = true;
         renderSavedSheetBadges();
+        const skippedPart = ext.cumillaOnly ? ` · ${ext.skippedNonCumillaRows || 0} non-Cumilla skipped` : '';
         const msg = ext.error
           ? `${tr('srun.runSuccess', 'Completed')}: ${s.totalGuards} guards synced (source sheet note: ${ext.error})`
-          : `${tr('srun.runSuccess', 'Completed')}: ${s.totalGuards} guards total · ${ext.newGuardsAdded || 0} new · ${ext.fieldsPopulated || 0} details pulled.`;
+          : `${tr('srun.runSuccess', 'Completed')}: ${s.totalGuards} guards total · ${ext.newGuardsAdded || 0} new${skippedPart} · ${ext.fieldsPopulated || 0} details pulled.`;
         showBanner(ext.error ? 'info' : 'success', msg);
+      } else if ((isEmailGetTask || isEmailSaveTask) && innerResult) {
+        if (state.els.emailSenders && Array.isArray(innerResult.allowedSenders)) {
+          state.els.emailSenders.value = innerResult.allowedSenders.join(', ');
+        }
+        if (state.els.emailKeyword && innerResult.subjectKeyword !== undefined) {
+          state.els.emailKeyword.value = String(innerResult.subjectKeyword || '');
+        }
+        if (state.els.emailSchedule && innerResult.scheduleHours !== undefined) {
+          state.els.emailSchedule.value = String(innerResult.scheduleHours || 0);
+        }
+        state.emailSyncScheduleEnabled = Boolean(innerResult.scheduleEnabled);
+        state.emailSyncScheduleHours = Number(innerResult.scheduleHours || 0);
+        renderEmailSchedBadge();
+        if (innerResult.lastRun && innerResult.lastRun.ranAt && state.els.emailMeta) {
+          state.els.emailMeta.textContent = `Last email sync: ${innerResult.lastRun.ranAt} · Owner always allowed: ${innerResult.ownerEmail || 'this Gmail'}`;
+        }
+        if (innerResult.triggerWarning) {
+          showBanner('info', innerResult.triggerWarning);
+        } else {
+          showBanner('success', isEmailSaveTask ? 'Email sync settings saved.' : 'Email sync settings loaded.');
+        }
+      } else if ((isEmailPreviewTask || isEmailRunTask) && innerResult) {
+        const count = Number(innerResult.attachmentsProcessed || 0);
+        const errCount = Array.isArray(innerResult.errors) ? innerResult.errors.length : 0;
+        const unauth = Number(innerResult.skippedUnauthorizedSenders || 0);
+        const unauthNote = unauth > 0 ? ` (${unauth} unapproved sender msg skipped)` : '';
+        if (isEmailPreviewTask) {
+          showBanner(
+            errCount > 0 ? 'info' : 'success',
+            `Preview complete: ${count} spreadsheet attachment${count === 1 ? '' : 's'} matched${unauthNote}. No changes written.`
+          );
+        } else {
+          state.emailSyncLastRunAt = String(innerResult.ranAt || '');
+          if (state.els.emailMeta && state.emailSyncLastRunAt) {
+            state.els.emailMeta.textContent = `Last email sync: ${state.emailSyncLastRunAt} · Optional Gmail label: G4S-Guards-Sync (processed emails get labeled G4S-Guards-Synced).`;
+          }
+          showBanner(
+            errCount > 0 ? 'info' : 'success',
+            `Email sync done: ${count} attachment${count === 1 ? '' : 's'} processed${errCount > 0 ? `, ${errCount} note(s)` : ''}${unauthNote}.`
+          );
+        }
       } else {
         showBanner('success', `${tr('srun.runSuccess', 'Completed')}: ${task.title}`);
       }
@@ -576,6 +677,7 @@ export function initScriptRunnerModule(deps) {
     rememberKey: $('srun-remember-key'),
     clearKeyBtn: $('srun-clear-key-btn'),
     extraSheetInput: $('srun-extra-sheet-input'),
+    guardsCumillaOnly: $('srun-guards-cumilla-only'),
     guardsRunBtn: $('srun-guards-run-btn'),
     guardsSavedStatus: $('srun-guards-saved-status'),
     guardsFileInput: $('srun-guards-file-input'),
@@ -584,6 +686,7 @@ export function initScriptRunnerModule(deps) {
     guardsFileLabel: $('srun-guards-file-label'),
     guardsFileClear: $('srun-guards-file-clear'),
     bankSheetInput: $('srun-bank-sheet-input'),
+    bankAddMissing: $('srun-bank-add-missing'),
     bankOverwrite: $('srun-bank-overwrite'),
     bankRunBtn: $('srun-bank-run-btn'),
     bankSavedStatus: $('srun-bank-saved-status'),
@@ -592,6 +695,15 @@ export function initScriptRunnerModule(deps) {
     bankFilePill: $('srun-bank-file-pill'),
     bankFileLabel: $('srun-bank-file-label'),
     bankFileClear: $('srun-bank-file-clear'),
+    emailSchedStatus: $('srun-email-sched-status'),
+    emailSenders: $('srun-email-senders'),
+    emailKeyword: $('srun-email-keyword'),
+    emailSchedule: $('srun-email-schedule'),
+    emailLoadBtn: $('srun-email-load-btn'),
+    emailSaveBtn: $('srun-email-save-btn'),
+    emailPreviewBtn: $('srun-email-preview-btn'),
+    emailRunBtn: $('srun-email-run-btn'),
+    emailMeta: $('srun-email-meta'),
     otherCount: $('srun-other-count'),
     keyStatus: $('srun-key-status'),
     refreshBtn: $('srun-refresh-btn'),
@@ -661,6 +773,46 @@ export function initScriptRunnerModule(deps) {
     });
   }
 
+  if (state.els.emailLoadBtn) {
+    state.els.emailLoadBtn.addEventListener('click', () => {
+      runTask({
+        id: 'email_sync_get_config',
+        title: tr('srun.emailLoadBtn', 'Load Saved'),
+        risk: 'safe'
+      });
+    });
+  }
+
+  if (state.els.emailSaveBtn) {
+    state.els.emailSaveBtn.addEventListener('click', () => {
+      runTask({
+        id: 'email_sync_save_config',
+        title: tr('srun.emailSaveBtn', 'Save Settings'),
+        risk: 'write'
+      });
+    });
+  }
+
+  if (state.els.emailPreviewBtn) {
+    state.els.emailPreviewBtn.addEventListener('click', () => {
+      runTask({
+        id: 'email_sync_preview',
+        title: tr('srun.emailPreviewBtn', 'Preview Emails'),
+        risk: 'safe'
+      });
+    });
+  }
+
+  if (state.els.emailRunBtn) {
+    state.els.emailRunBtn.addEventListener('click', () => {
+      runTask({
+        id: 'email_sync_run',
+        title: tr('srun.emailRunBtn', 'Sync Emails Now'),
+        risk: 'write'
+      });
+    });
+  }
+
   if (state.els.keyToggle && state.els.keyInput) {
     state.els.keyToggle.addEventListener('click', () => {
       const hidden = state.els.keyInput.type === 'password';
@@ -709,6 +861,7 @@ export function openScriptRunnerView() {
 
 export function refreshScriptRunnerLanguage() {
   renderKeyStatus();
+  renderEmailSchedBadge();
   renderTasks();
   renderResult();
 }

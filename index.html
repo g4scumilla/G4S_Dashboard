@@ -3378,6 +3378,12 @@
                         <button type="button" id="srun-guards-file-clear" class="srun-file-clear" aria-label="Clear selected file">&times;</button>
                       </span>
                     </div>
+                    <div class="srun-key-foot">
+                      <label class="pfexp-checkbox-wrap" for="srun-guards-cumilla-only">
+                        <input type="checkbox" id="srun-guards-cumilla-only" checked />
+                        <span data-i18n="srun.guardsCumillaOnly">Only import Posting Zone: Cumilla / Comilla (ignores address)</span>
+                      </label>
+                    </div>
                   </section>
 
                   <section class="ata-card srun-card srun-bank-card" aria-label="Bank Account Update">
@@ -3400,12 +3406,54 @@
                         <button type="button" id="srun-bank-file-clear" class="srun-file-clear" aria-label="Clear selected file">&times;</button>
                       </span>
                     </div>
-                    <div class="srun-key-foot">
+                    <div class="srun-key-foot srun-check-stack">
+                      <label class="pfexp-checkbox-wrap" for="srun-bank-add-missing">
+                        <input type="checkbox" id="srun-bank-add-missing" checked />
+                        <span data-i18n="srun.bankAddMissing">Also add missing guards from this sheet (Type 2)</span>
+                      </label>
                       <label class="pfexp-checkbox-wrap" for="srun-bank-overwrite">
                         <input type="checkbox" id="srun-bank-overwrite" />
                         <span data-i18n="srun.bankOverwrite">Overwrite existing bank A/C if different</span>
                       </label>
                     </div>
+                  </section>
+
+                  <section class="ata-card srun-card srun-email-card" aria-label="Email Attachment Sync">
+                    <div class="srun-key-head">
+                      <span class="srun-key-lbl" data-i18n="srun.emailTitle">3. Email Attachment Sync (Gmail)</span>
+                      <span id="srun-email-sched-status" class="srun-saved-pill" data-i18n="srun.emailSchedOff">Auto: Off</span>
+                    </div>
+                    <p class="srun-task-desc srun-bank-desc" data-i18n="srun.emailDesc">Reads forwarded unlocked .xlsx/.xls/.csv attachments from this Gmail account. Type 1 (multi-branch) filters Posting Zone = Cumilla/Comilla only. Type 2 (Cumilla bank sheet) adds missing guards and fills Bank A/C.</p>
+
+                    <div class="srun-email-grid">
+                      <label class="srun-email-field">
+                        <span class="srun-email-lbl" data-i18n="srun.emailSendersLbl">Approved sender email(s) (your own Gmail is always allowed)</span>
+                        <input type="text" id="srun-email-senders" class="pfexp-input srun-key-input" autocomplete="off" data-i18n-placeholder="srun.emailSendersPh" placeholder="e.g. workemail@company.com (comma separated)" />
+                      </label>
+                      <div class="srun-email-split">
+                        <label class="srun-email-field">
+                          <span class="srun-email-lbl" data-i18n="srun.emailKeywordLbl">Subject filter (optional)</span>
+                          <input type="text" id="srun-email-keyword" class="pfexp-input srun-key-input" autocomplete="off" data-i18n-placeholder="srun.emailKeywordPh" placeholder="Default: G4S, GUARDS, BANK..." />
+                        </label>
+                        <label class="srun-email-field srun-email-sched-field">
+                          <span class="srun-email-lbl" data-i18n="srun.emailSchedLbl">Auto schedule</span>
+                          <select id="srun-email-schedule" class="pfexp-input srun-key-input">
+                            <option value="0" data-i18n="srun.schedOff">Off (manual only)</option>
+                            <option value="1" data-i18n="srun.sched1h">Every 1 hour</option>
+                            <option value="6" data-i18n="srun.sched6h">Every 6 hours</option>
+                            <option value="24" data-i18n="srun.sched24h">Daily (7 AM)</option>
+                          </select>
+                        </label>
+                      </div>
+                    </div>
+
+                    <div class="srun-email-actions">
+                      <button type="button" id="srun-email-load-btn" class="btn btn-secondary btn-compact srun-mini-btn" data-i18n="srun.emailLoadBtn">Load Saved</button>
+                      <button type="button" id="srun-email-save-btn" class="btn btn-secondary btn-compact srun-mini-btn" data-i18n="srun.emailSaveBtn">Save Settings</button>
+                      <button type="button" id="srun-email-preview-btn" class="btn btn-secondary btn-compact srun-mini-btn" data-i18n="srun.emailPreviewBtn">Preview Emails</button>
+                      <button type="button" id="srun-email-run-btn" class="btn btn-primary btn-compact srun-run-btn" data-i18n="srun.emailRunBtn">Sync Emails Now</button>
+                    </div>
+                    <p id="srun-email-meta" class="srun-email-meta" data-i18n="srun.emailHint">Optional Gmail label: G4S-Guards-Sync (processed emails get labeled G4S-Guards-Synced so they never import twice).</p>
                   </section>
                 </div>
               </details>
