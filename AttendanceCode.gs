@@ -109,9 +109,6 @@ function doGet(e) {
     if (action === 'recruitmentguardslist') {
       return attJsonResponse_(handleRecruitmentGuardsList_());
     }
-    if (action === 'recruitmentguardslist') {
-      return attJsonResponse_(handleRecruitmentGuardsList_());
-    }
 
     return attJsonResponse_({
       ok: false,
@@ -213,9 +210,6 @@ function doPost(e) {
     }
     if (action === 'nruserguardssave') {
       return attJsonResponse_(handleNrUserGuardsSave_(payload));
-    }
-    if (action === 'recruitmentguardslist') {
-      return attJsonResponse_(handleRecruitmentGuardsList_());
     }
     if (action === 'recruitmentguardslist') {
       return attJsonResponse_(handleRecruitmentGuardsList_());
@@ -2323,6 +2317,15 @@ const ADMIN_TASK_REGISTRY_ = [
     run: function (payload) {
       return buildGuardsMasterTab_(payload);
     }
+  },
+  {
+    id: 'extract_bank_accounts',
+    title: 'Extract Bank Account Numbers',
+    description: 'Scans every tab of a Google Sheet in the same account, pulls bank A/C numbers & bank names by Clock Number, and updates GuardsMaster.',
+    risk: 'write',
+    run: function (payload) {
+      return extractBankAccountsFromSheet_(payload);
+    }
   }
 ];
 
@@ -2557,6 +2560,44 @@ const USER_INPUT_IDCARD_FIELDS_ = [
   { key: 'updatedAt', header: '[User Input] ID Card Updated At', width: 155, align: 'center', isText: true }
 ];
 
+const BANK_ACCOUNT_FIELDS_ = [
+  {
+    key: 'bankName',
+    header: 'Bank Name',
+    aliases: ['bank name', 'bank', 'name of bank', 'bank title', 'payment bank', 'bank / mfs', 'bank/mfs'],
+    width: 195,
+    align: 'left',
+    isText: true
+  },
+  {
+    key: 'accountNumber',
+    header: 'Bank Account Number',
+    aliases: [
+      'bank account number',
+      'bank account no',
+      'bank account',
+      'bank a/c',
+      'bank ac',
+      'a/c number',
+      'a/c no',
+      'ac number',
+      'ac no',
+      'account number',
+      'account no',
+      'acc number',
+      'acc no',
+      'dbbl a/c',
+      'dbbl ac',
+      'dbbl account',
+      'salary a/c',
+      'salary account'
+    ],
+    width: 175,
+    align: 'center',
+    isText: true
+  }
+];
+
 function pickBetterMergedText_(existing, incoming) {
   const a = cleanFieldValue_(existing);
   const b = cleanFieldValue_(incoming);
@@ -2614,6 +2655,7 @@ function buildGuardsMasterTab_(payload) {
         isNewFromUserInput: false,
         extra: {},
         userInput: {},
+        bank: {},
         sources: {}
       };
       order.push(clock);
@@ -2621,11 +2663,12 @@ function buildGuardsMasterTab_(payload) {
     return map[clock];
   }
 
-  // 0) Snapshot existing GuardsMaster base/PF/Extra/[User Input] state so data is preserved across rebuilds
+  // 0) Snapshot existing GuardsMaster base/PF/Extra/[User Input]/Bank state so data is preserved across rebuilds
   const prevMasterSheet = ss.getSheetByName(TAB_NAME);
   const prevMasterByClock = {};
   const prevMasterOrder = [];
   let prevMasterHasExtra = false;
+  let prevMasterHasBank = false;
   if (prevMasterSheet && prevMasterSheet.getLastRow() >= 3 && prevMasterSheet.getLastColumn() >= 8) {
     const pmLastRow = prevMasterSheet.getLastRow();
     const pmLastCol = prevMasterSheet.getLastColumn();
@@ -2647,6 +2690,20 @@ function buildGuardsMasterTab_(payload) {
       const uf = USER_INPUT_IDCARD_FIELDS_[u];
       const uhk = normalizeHeaderKey_(uf.header);
       pmUserIdx[uf.key] = pmHeaderMap[uhk] !== undefined ? pmHeaderMap[uhk] : -1;
+    }
+    const pmBankIdx = {};
+    for (let b = 0; b < BANK_ACCOUNT_FIELDS_.length; b++) {
+      const bf = BANK_ACCOUNT_FIELDS_[b];
+      let bIdx = -1;
+      const bKeys = [normalizeHeaderKey_(bf.header)].concat(bf.aliases.map(normalizeHeaderKey_));
+      for (let k = 0; k < bKeys.length; k++) {
+        if (pmHeaderMap[bKeys[k]] !== undefined) {
+          bIdx = pmHeaderMap[bKeys[k]];
+          prevMasterHasBank = true;
+          break;
+        }
+      }
+      pmBankIdx[bf.key] = bIdx;
     }
 
     const pmClockCol = pmHeaderMap['clock number'] !== undefined ? pmHeaderMap['clock number'] : 1;
@@ -2679,6 +2736,15 @@ function buildGuardsMasterTab_(payload) {
           if (uv) userSnap[uf.key] = uv;
         }
       }
+      const bankSnap = {};
+      for (let b = 0; b < BANK_ACCOUNT_FIELDS_.length; b++) {
+        const bf = BANK_ACCOUNT_FIELDS_[b];
+        const bc = pmBankIdx[bf.key];
+        if (bc >= 0) {
+          const bv = cleanFieldValue_(pmDisp[i][bc]);
+          if (bv) bankSnap[bf.key] = bv;
+        }
+      }
       prevMasterByClock[clk] = {
         name: cleanFieldValue_(pmDisp[i][pmNameCol]),
         rank: cleanFieldValue_(pmDisp[i][pmRankCol]),
@@ -2687,7 +2753,8 @@ function buildGuardsMasterTab_(payload) {
         isNewFromExtra: statusTxt.indexOf('new (extra sheet)') !== -1,
         isNewFromUserInput: statusTxt.indexOf('new (user input)') !== -1,
         extra: extraSnap,
-        userInput: userSnap
+        userInput: userSnap,
+        bank: bankSnap
       };
       prevMasterOrder.push(clk);
     }
@@ -3088,7 +3155,7 @@ function buildGuardsMasterTab_(payload) {
     }
   }
 
-  // 7) Preserve previous Extra Sheet fields if no fresh external sheet was configured/loaded
+  // 7) Preserve previous Extra Sheet & Bank Account fields across rebuilds
   const hasFreshExtra = extraStats.configured && !extraStats.error;
   if (!hasFreshExtra && prevMasterHasExtra) {
     for (let i = 0; i < prevMasterOrder.length; i++) {
@@ -3103,6 +3170,20 @@ function buildGuardsMasterTab_(payload) {
       }
     }
   }
+  if (prevMasterHasBank) {
+    for (let i = 0; i < prevMasterOrder.length; i++) {
+      const prevClk = prevMasterOrder[i];
+      const prev = prevMasterByClock[prevClk];
+      const g = map[prevClk];
+      if (!g || !prev || !prev.bank) continue;
+      for (let b = 0; b < BANK_ACCOUNT_FIELDS_.length; b++) {
+        const bf = BANK_ACCOUNT_FIELDS_[b];
+        if (prev.bank[bf.key] && !g.bank[bf.key]) {
+          g.bank[bf.key] = prev.bank[bf.key];
+        }
+      }
+    }
+  }
 
   // Build rows & summary counters
   const baseHeaders = [
@@ -3112,11 +3193,15 @@ function buildGuardsMasterTab_(payload) {
     'Latest Duty Post', 'Attendance Logs', 'Sources'
   ];
   const includeExtraCols = hasFreshExtra || prevMasterHasExtra;
+  const includeBankCols = prevMasterHasBank;
   const extraHeaders = includeExtraCols
     ? EXTRA_GUARD_FIELDS_.map(function (f) { return f.header; })
     : [];
   const userInputHeaders = USER_INPUT_IDCARD_FIELDS_.map(function (f) { return f.header; });
-  const headers = baseHeaders.concat(extraHeaders).concat(userInputHeaders);
+  const bankHeaders = includeBankCols
+    ? BANK_ACCOUNT_FIELDS_.map(function (f) { return f.header; })
+    : [];
+  const headers = baseHeaders.concat(extraHeaders).concat(userInputHeaders).concat(bankHeaders);
 
   const stats = {
     totalGuards: order.length,
@@ -3128,12 +3213,14 @@ function buildGuardsMasterTab_(payload) {
     newFromExtraCount: 0,
     newFromUserInputCount: 0,
     userInputCount: 0,
+    bankAccountCount: 0,
     extraSheet: extraStats
   };
 
   const outRows = [];
   const statusBgColors = [];
   const userInputStartCol = baseHeaders.length + extraHeaders.length + 1; // 1-based
+  const bankStartCol = userInputStartCol + userInputHeaders.length; // 1-based
 
   for (let i = 0; i < order.length; i++) {
     const g = map[order[i]];
@@ -3202,6 +3289,16 @@ function buildGuardsMasterTab_(payload) {
       row.push(uVal);
     }
     if (hasAnyUserInput) stats.userInputCount++;
+    if (includeBankCols) {
+      let hasBankAcc = false;
+      for (let b = 0; b < BANK_ACCOUNT_FIELDS_.length; b++) {
+        const bf = BANK_ACCOUNT_FIELDS_[b];
+        const bVal = (g.bank && g.bank[bf.key]) ? g.bank[bf.key] : '';
+        if (bf.key === 'accountNumber' && bVal) hasBankAcc = true;
+        row.push(bVal);
+      }
+      if (hasBankAcc) stats.bankAccountCount++;
+    }
     outRows.push(row);
     statusBgColors.push([statusBg]);
   }
@@ -3253,6 +3350,11 @@ function buildGuardsMasterTab_(payload) {
   USER_INPUT_IDCARD_FIELDS_.forEach(function () {
     headerBgs.push('#b45309');
   });
+  if (includeBankCols) {
+    BANK_ACCOUNT_FIELDS_.forEach(function () {
+      headerBgs.push('#0f766e');
+    });
+  }
   targetSheet.getRange(2, 1, 1, colCount)
     .setValues([headers])
     .setBackgrounds([headerBgs])
@@ -3266,7 +3368,7 @@ function buildGuardsMasterTab_(payload) {
 
   // Rows 3+: Data
   if (outRows.length > 0) {
-    // Force Clock Number & ID/Phone/NID/BC & text [User Input] columns as plain text
+    // Force Clock Number & ID/Phone/NID/BC & text [User Input]/Bank columns as plain text
     targetSheet.getRange(3, 2, outRows.length, 1).setNumberFormat('@');
     if (includeExtraCols) {
       for (let f = 0; f < EXTRA_GUARD_FIELDS_.length; f++) {
@@ -3280,6 +3382,13 @@ function buildGuardsMasterTab_(payload) {
         targetSheet.getRange(3, userInputStartCol + u, outRows.length, 1).setNumberFormat('@');
       }
     }
+    if (includeBankCols) {
+      for (let b = 0; b < BANK_ACCOUNT_FIELDS_.length; b++) {
+        if (BANK_ACCOUNT_FIELDS_[b].isText) {
+          targetSheet.getRange(3, bankStartCol + b, outRows.length, 1).setNumberFormat('@');
+        }
+      }
+    }
 
     const dataRange = targetSheet.getRange(3, 1, outRows.length, colCount);
     dataRange.setValues(outRows)
@@ -3287,7 +3396,7 @@ function buildGuardsMasterTab_(payload) {
       .setVerticalAlignment('middle')
       .setBorder(true, true, true, true, true, true, '#cbd5e1', SpreadsheetApp.BorderStyle.SOLID);
 
-    // Subtle zebra striping (with warm cream tint on populated [User Input] cells)
+    // Subtle zebra striping (with warm cream tint on populated [User Input] cells & soft teal on bank cells)
     const bgMatrix = outRows.map(function (rowArr, idx) {
       const baseC = idx % 2 === 1 ? '#f8fafc' : '#ffffff';
       const rowBgs = new Array(colCount).fill(baseC);
@@ -3295,6 +3404,14 @@ function buildGuardsMasterTab_(payload) {
         const colZero = userInputStartCol - 1 + u;
         if (String(rowArr[colZero] || '').trim() !== '') {
           rowBgs[colZero] = '#fffbeb';
+        }
+      }
+      if (includeBankCols) {
+        for (let b = 0; b < BANK_ACCOUNT_FIELDS_.length; b++) {
+          const bColZero = bankStartCol - 1 + b;
+          if (String(rowArr[bColZero] || '').trim() !== '') {
+            rowBgs[bColZero] = '#f0fdfa';
+          }
         }
       }
       return rowBgs;
@@ -3322,6 +3439,12 @@ function buildGuardsMasterTab_(payload) {
       const align = USER_INPUT_IDCARD_FIELDS_[u].align || 'left';
       targetSheet.getRange(3, userInputStartCol + u, outRows.length, 1).setHorizontalAlignment(align);
     }
+    if (includeBankCols) {
+      for (let b = 0; b < BANK_ACCOUNT_FIELDS_.length; b++) {
+        const align = BANK_ACCOUNT_FIELDS_[b].align || 'left';
+        targetSheet.getRange(3, bankStartCol + b, outRows.length, 1).setHorizontalAlignment(align);
+      }
+    }
   }
 
   targetSheet.setFrozenRows(2);
@@ -3335,6 +3458,9 @@ function buildGuardsMasterTab_(payload) {
     EXTRA_GUARD_FIELDS_.forEach(function (f) { widths.push(f.width || 130); });
   }
   USER_INPUT_IDCARD_FIELDS_.forEach(function (f) { widths.push(f.width || 140); });
+  if (includeBankCols) {
+    BANK_ACCOUNT_FIELDS_.forEach(function (f) { widths.push(f.width || 175); });
+  }
   for (let c = 0; c < widths.length; c++) {
     targetSheet.setColumnWidth(c + 1, widths[c]);
   }
@@ -3463,6 +3589,714 @@ function ensureUserInputIdCardColumns_(sheet) {
     totalCols: newLastCol,
     headerMap: headerMap,
     userColByKey: userColByKey
+  };
+}
+
+function sanitizeSheetTextValue_(raw) {
+  let s = cleanFieldValue_(raw).replace(/\s+/g, ' ');
+  if (!s) return '';
+  if (/^[=+\-@]/.test(s)) {
+    s = s.replace(/^[=+\-@\s]+/, '').trim();
+  }
+  return s;
+}
+
+function inferBankNameFromText_(text) {
+  const raw = String(text || '').trim();
+  if (!raw) return '';
+  const low = raw.toLowerCase();
+  if (/\bdbbl\b|dutch[\s-]*bangla|dutchbangla/.test(low)) {
+    return /rocket/.test(low) ? 'DBBL Rocket' : 'Dutch Bangla Bank Limited';
+  }
+  if (/\bbkash\b/.test(low)) return 'bKash';
+  if (/\bnagad\b/.test(low)) return 'Nagad';
+  if (/\brocket\b/.test(low)) return 'DBBL Rocket';
+  if (/\bupay\b/.test(low)) return 'Upay';
+  if (/\bibl\b|\bibbl\b|islami\s*bank/.test(low)) return 'Islami Bank Bangladesh Ltd.';
+  if (/\bbrac\b/.test(low)) return 'BRAC Bank PLC';
+  if (/\bcity\s*bank\b/.test(low)) return 'The City Bank PLC';
+  if (/\bebl\b|eastern\s*bank/.test(low)) return 'Eastern Bank PLC';
+  if (/\bsonali\b/.test(low)) return 'Sonali Bank PLC';
+  if (/\bjanata\b/.test(low)) return 'Janata Bank PLC';
+  if (/\bagrani\b/.test(low)) return 'Agrani Bank PLC';
+  if (/\brupali\b/.test(low)) return 'Rupali Bank PLC';
+  if (/\bpubali\b/.test(low)) return 'Pubali Bank PLC';
+  if (/\buttara\b/.test(low)) return 'Uttara Bank PLC';
+  if (/\bprime\s*bank\b/.test(low)) return 'Prime Bank PLC';
+  if (/\btrust\s*bank\b/.test(low)) return 'Trust Bank PLC';
+  if (/\bmtb\b|mutual\s*trust/.test(low)) return 'Mutual Trust Bank PLC';
+  if (/\bdhaka\s*bank\b/.test(low)) return 'Dhaka Bank PLC';
+  if (/\bal[\s-]*arafah\b/.test(low)) return 'Al-Arafah Islami Bank PLC';
+  if (/\bsocial\s*islami\b|\bsibl\b/.test(low)) return 'Social Islami Bank PLC';
+  if (/\bstandard\s*chartered\b|\bscb\b/.test(low)) return 'Standard Chartered Bank';
+  if (/\bhsbc\b/.test(low)) return 'HSBC';
+  if (/\bab\s*bank\b/.test(low)) return 'AB Bank PLC';
+  if (/\bsouthest\b|\bsoutheast\b/.test(low)) return 'Southeast Bank PLC';
+  if (/\bjamuna\b/.test(low)) return 'Jamuna Bank PLC';
+  if (/\bmercantile\b/.test(low)) return 'Mercantile Bank PLC';
+  if (/\bone\s*bank\b/.test(low)) return 'One Bank PLC';
+  if (/\bexim\b/.test(low)) return 'EXIM Bank PLC';
+  if (/\bnational\s*bank\b/.test(low)) return 'National Bank PLC';
+  if (/\bucb\b|united\s*commercial/.test(low)) return 'United Commercial Bank PLC';
+  return '';
+}
+
+function digitsOnly_(val) {
+  return String(val || '').replace(/\D+/g, '');
+}
+
+function isBdMobileNumber_(digits) {
+  return /^01[3-9]\d{8}$/.test(digits) || /^8801[3-9]\d{8}$/.test(digits);
+}
+
+function extractAccountInfoFromCell_(rawVal, headerLabel, tabBankHint, isExplicitAccountCol, guardDenyDigits) {
+  const txt = sanitizeSheetTextValue_(rawVal);
+  if (!txt) return null;
+
+  // Reject pure dates like 12-Nov-2026 or 2026-11-12 or 12/11/2026
+  if (/^\d{1,4}[\/-](?:\d{1,2}|[A-Za-z]{3})[\/-]\d{1,4}$/.test(txt)) return null;
+  // Reject amounts like 735.00 or 8,285.00
+  if (/^\d{1,3}(?:,\d{3})*\.\d{1,2}$/.test(txt) || /^\d+\.\d{1,2}$/.test(txt)) return null;
+
+  const hLow = String(headerLabel || '').toLowerCase();
+  const isMfsHeader = /bkash|nagad|rocket|upay|mfs/.test(hLow);
+  const bankFromCell = inferBankNameFromText_(txt);
+  const bankFromHeader = inferBankNameFromText_(headerLabel);
+  const resolvedBank = bankFromCell || bankFromHeader || tabBankHint || '';
+
+  // 1) Dotted DBBL / bank account pattern e.g. 165.103.1523977 or 147.103.0625119
+  const dottedMatch = txt.match(/\b(\d{3}\.\d{3}\.\d{5,9})\b/);
+  if (dottedMatch && dottedMatch[1]) {
+    return {
+      accountNumber: dottedMatch[1],
+      bankName: resolvedBank || 'Dutch Bangla Bank Limited',
+      score: isExplicitAccountCol ? 4 : 3
+    };
+  }
+
+  // 2) Explicitly labeled inside text e.g. "A/C: 1651030588582", "Account No - 1234-5678-901", "DBBL 1651030588582"
+  const labeledMatch = txt.match(/(?:a\s*\/\s*c|a\.c\.?|acc(?:ount)?(?:\s*no\.?|\s*number)?|dbbl|bank\s*a\s*\/\s*c|bkash|nagad|rocket|upay)\s*[:#\-–.]*\s*([0-9][0-9.\-\s]{5,24}[0-9])/i);
+  if (labeledMatch && labeledMatch[1]) {
+    const candidate = labeledMatch[1].trim().replace(/\s+/g, '');
+    const dig = digitsOnly_(candidate);
+    const isMfsMatch = /bkash|nagad|rocket|upay/i.test(labeledMatch[0]) || isMfsHeader;
+    if (dig.length >= 7 && dig.length <= 20 && (!isBdMobileNumber_(dig) || isMfsMatch)) {
+      if (!guardDenyDigits || !guardDenyDigits[dig] || isMfsMatch) {
+        return {
+          accountNumber: candidate,
+          bankName: resolvedBank || (/^\d{3}\.\d{3}\./.test(candidate) ? 'Dutch Bangla Bank Limited' : ''),
+          score: isExplicitAccountCol ? 4 : 3
+        };
+      }
+    }
+  }
+
+  // 3) Explicit account column: accept clean numeric, dotted, or dashed account numbers
+  if (isExplicitAccountCol) {
+    // Reject obvious placeholder words like N/A, Nil, None, Pending, Cash
+    if (/^(n\/a|na|nil|none|no|null|cash|pending|not\s*available|missing|tbd|-+|\.+)$/i.test(txt)) {
+      return null;
+    }
+    const cleanMatch = txt.match(/([0-9][0-9.\-\s]{5,24}[0-9])/);
+    if (cleanMatch && cleanMatch[1]) {
+      const cand = cleanMatch[1].trim().replace(/\s+/g, '');
+      const dig = digitsOnly_(cand);
+      if (dig.length >= 6 && dig.length <= 22) {
+        // Avoid accidentally capturing a phone number unless header indicates MFS/wallet
+        if (isBdMobileNumber_(dig) && !isMfsHeader && !/bkash|nagad|rocket|upay/i.test(txt)) {
+          return null;
+        }
+        return {
+          accountNumber: cand,
+          bankName: resolvedBank,
+          score: 4
+        };
+      }
+    }
+    return null;
+  }
+
+  // 4) Non-explicit column fallback ("wherever the bank account is in sheet"):
+  //    a) Bank-style dashed/dotted segments like 165-103-1523977 or 0123-456789-01
+  const segmentedMatch = txt.match(/\b(\d{3,5}[.\-]\d{2,5}[.\-]\d{4,9})\b/);
+  if (segmentedMatch && segmentedMatch[1]) {
+    const cand = segmentedMatch[1];
+    const dig = digitsOnly_(cand);
+    if (dig.length >= 9 && dig.length <= 20 && !isBdMobileNumber_(dig) && (!guardDenyDigits || !guardDenyDigits[dig])) {
+      return {
+        accountNumber: cand,
+        bankName: resolvedBank || (cand.indexOf('.') !== -1 && /^\d{3}\.\d{3}\./.test(cand) ? 'Dutch Bangla Bank Limited' : ''),
+        score: 2
+      };
+    }
+  }
+
+  //    b) Cell mentions a known bank name + a digit string (e.g. "Dutch Bangla 1651030588582")
+  if (bankFromCell) {
+    const numMatch = txt.match(/\b(\d{8,20})\b/);
+    if (numMatch && numMatch[1]) {
+      const dig = numMatch[1];
+      const isMfs = /bkash|nagad|rocket|upay/i.test(bankFromCell);
+      if ((!isBdMobileNumber_(dig) || isMfs) && (!guardDenyDigits || !guardDenyDigits[dig] || isMfs)) {
+        return {
+          accountNumber: dig,
+          bankName: bankFromCell,
+          score: 3
+        };
+      }
+    }
+  }
+
+  //    c) Pure standalone 11–18 digit number (skipping Bangladesh mobile numbers, NIDs, BCs)
+  if (/^\d{11,18}$/.test(txt)) {
+    if (isBdMobileNumber_(txt)) return null;
+    if (guardDenyDigits && guardDenyDigits[txt]) return null;
+    // Skip standard 13/17-digit NID/BC values if cell header gives no clue unless starting with typical DBBL branch code
+    if ((txt.length === 13 || txt.length === 17) && !/^(147|165|10[0-9]|11[0-9]|12[0-9]|13[0-9]|14[0-9]|15[0-9]|16[0-9]|17[0-9]|18[0-9]|19[0-9]|20[0-9])/.test(txt)) {
+      return null;
+    }
+    if (txt.length === 17 && /^(19|20)\d{2}/.test(txt)) {
+      return null; // Likely a birth year prefixed NID/BC
+    }
+    return {
+      accountNumber: txt,
+      bankName: tabBankHint || '',
+      score: 1
+    };
+  }
+
+  return null;
+}
+
+function ensureBankAccountColumns_(sheet) {
+  if (!sheet) throw new Error('GuardsMaster sheet is missing.');
+  const info = getGuardsMasterHeaderIndexMap_(sheet);
+  const prevLastCol = info.lastCol;
+  const headerMap = info.map;
+
+  const colByKey = {};
+  const missingFields = [];
+  for (let b = 0; b < BANK_ACCOUNT_FIELDS_.length; b++) {
+    const bf = BANK_ACCOUNT_FIELDS_[b];
+    let foundCol = -1;
+    const keys = [normalizeHeaderKey_(bf.header)].concat(bf.aliases.map(normalizeHeaderKey_));
+    for (let k = 0; k < keys.length; k++) {
+      if (headerMap[keys[k]]) {
+        foundCol = headerMap[keys[k]];
+        break;
+      }
+    }
+    if (foundCol >= 1) {
+      colByKey[bf.key] = foundCol;
+    } else {
+      missingFields.push(bf);
+    }
+  }
+
+  let newLastCol = prevLastCol;
+  const addedHeaders = [];
+  if (missingFields.length > 0) {
+    const startCol = prevLastCol + 1;
+    newLastCol = prevLastCol + missingFields.length;
+    if (sheet.getMaxColumns() < newLastCol) {
+      sheet.insertColumnsAfter(sheet.getMaxColumns(), newLastCol - sheet.getMaxColumns());
+    }
+
+    if (newLastCol > 3) {
+      try {
+        if (prevLastCol > 3) {
+          sheet.getRange(1, 4, 1, prevLastCol - 3).breakApart();
+        }
+      } catch (_) {}
+      const d1Text = prevLastCol >= 4
+        ? String(sheet.getRange(1, 4).getDisplayValue() || '').trim()
+        : 'G4S Cumilla Branch';
+      const nextBanner = d1Text.indexOf('Bank') === -1
+        ? (d1Text + ' (+ Bank A/C)')
+        : d1Text;
+      sheet.getRange(1, 4, 1, newLastCol - 3).merge()
+        .setValue(nextBanner)
+        .setBackground('#0f172a')
+        .setFontColor('#e2e8f0')
+        .setFontWeight('bold')
+        .setFontSize(11)
+        .setHorizontalAlignment('left')
+        .setVerticalAlignment('center');
+    }
+
+    const newHeaders = missingFields.map(function (f) { return f.header; });
+    const newBgs = missingFields.map(function () { return '#0f766e'; });
+    sheet.getRange(2, startCol, 1, missingFields.length)
+      .setValues([newHeaders])
+      .setBackgrounds([newBgs])
+      .setFontColor('#ffffff')
+      .setFontWeight('bold')
+      .setFontSize(9.5)
+      .setHorizontalAlignment('center')
+      .setVerticalAlignment('center')
+      .setWrap(true);
+
+    const lastRow = sheet.getLastRow();
+    for (let m = 0; m < missingFields.length; m++) {
+      const bf = missingFields[m];
+      const colNum = startCol + m;
+      sheet.setColumnWidth(colNum, bf.width || 175);
+      headerMap[normalizeHeaderKey_(bf.header)] = colNum;
+      colByKey[bf.key] = colNum;
+      addedHeaders.push(bf.header);
+      if (lastRow >= 3) {
+        const colRange = sheet.getRange(3, colNum, lastRow - 2, 1);
+        colRange.setNumberFormat('@')
+          .setFontSize(9.5)
+          .setVerticalAlignment('middle')
+          .setHorizontalAlignment(bf.align || 'left')
+          .setBorder(true, true, true, true, true, true, '#cbd5e1', SpreadsheetApp.BorderStyle.SOLID);
+        const colBgs = [];
+        for (let r = 0; r < lastRow - 2; r++) {
+          colBgs.push([r % 2 === 1 ? '#f8fafc' : '#ffffff']);
+        }
+        colRange.setBackgrounds(colBgs);
+      }
+    }
+
+    try {
+      const existingFilter = sheet.getFilter();
+      if (existingFilter) {
+        existingFilter.remove();
+        sheet.getRange(2, 1, Math.max(lastRow - 1, 1), newLastCol).createFilter();
+      }
+    } catch (_) {}
+    SpreadsheetApp.flush();
+  }
+
+  return {
+    totalCols: newLastCol,
+    headerMap: headerMap,
+    colByKey: colByKey,
+    addedHeaders: addedHeaders
+  };
+}
+
+function extractBankAccountsFromSheet_(payload) {
+  const rawRef = String(
+    (payload && (payload.bankSheetUrl || payload.sheetUrl || payload.bankSheetId)) || ''
+  ).trim();
+  if (!rawRef) {
+    return {
+      ok: false,
+      code: 'MISSING_SHEET_URL',
+      message: 'Please paste a Google Sheet link (or ID) containing bank account numbers.'
+    };
+  }
+  const sourceSheetId = extractSpreadsheetId_(rawRef);
+  if (!sourceSheetId) {
+    return {
+      ok: false,
+      code: 'INVALID_SHEET_URL',
+      message: 'Could not find a valid Google Sheet ID in that link. Paste the full Google Sheets URL.'
+    };
+  }
+  const overwriteExisting = Boolean(payload && payload.overwriteExisting);
+
+  let sourceSs;
+  try {
+    sourceSs = SpreadsheetApp.openById(sourceSheetId);
+  } catch (err) {
+    return {
+      ok: false,
+      code: 'OPEN_SHEET_FAILED',
+      message: 'Could not open that Google Sheet. Make sure it is in the same Google account and the link is correct.'
+    };
+  }
+
+  const targetSs = SpreadsheetApp.getActiveSpreadsheet() || getPfSpreadsheet_();
+  const gmSheet = getGuardsMasterSheet_(targetSs);
+  if (!gmSheet || gmSheet.getLastRow() < 3) {
+    return {
+      ok: false,
+      code: 'NO_GUARDS_MASTER',
+      message: 'GuardsMaster tab was not found. Run "Build Guards Master Tab" first.'
+    };
+  }
+
+  const bankSchema = ensureBankAccountColumns_(gmSheet);
+  const hMap = bankSchema.headerMap;
+  const clockCol = hMap['clock number'] || 2;
+  const sourcesCol = hMap['sources'] || -1;
+  const nidCol = hMap['nid number'] || -1;
+  const bcCol = hMap['bc number'] || -1;
+  const mobileCol = hMap['mobile no'] || -1;
+  const userNidCol = hMap['[user input] id card nid'] || -1;
+  const userMobileCol = hMap['[user input] id card mobile'] || -1;
+  const bankNameCol = bankSchema.colByKey.bankName;
+  const accountCol = bankSchema.colByKey.accountNumber;
+  const rowCount = gmSheet.getLastRow() - 2;
+
+  const masterDisp = gmSheet.getRange(3, 1, rowCount, bankSchema.totalCols).getDisplayValues();
+  const exactClockToIdx = {};
+  const unpaddedClockToIdx = {};
+  const denyDigitsByIdx = {};
+  const existingBankName = new Array(rowCount);
+  const existingAccount = new Array(rowCount);
+  const existingSources = new Array(rowCount);
+
+  for (let i = 0; i < rowCount; i++) {
+    const row = masterDisp[i];
+    const clk = normalizeClockInput_(row[clockCol - 1]);
+    existingBankName[i] = bankNameCol >= 1 ? cleanFieldValue_(row[bankNameCol - 1]) : '';
+    existingAccount[i] = accountCol >= 1 ? cleanFieldValue_(row[accountCol - 1]) : '';
+    existingSources[i] = sourcesCol >= 1 ? cleanFieldValue_(row[sourcesCol - 1]) : '';
+    if (!clk) continue;
+    if (exactClockToIdx[clk] === undefined) exactClockToIdx[clk] = i;
+    if (/^\d+$/.test(clk)) {
+      const stripped = clk.replace(/^0+/, '') || '0';
+      if (unpaddedClockToIdx[stripped] === undefined) unpaddedClockToIdx[stripped] = i;
+    }
+    const deny = {};
+    const addDeny = function (colNum) {
+      if (colNum < 1) return;
+      const d = digitsOnly_(row[colNum - 1]);
+      if (d.length >= 8) deny[d] = true;
+    };
+    addDeny(nidCol);
+    addDeny(bcCol);
+    addDeny(mobileCol);
+    addDeny(userNidCol);
+    addDeny(userMobileCol);
+    denyDigitsByIdx[i] = deny;
+  }
+
+  const clockAliases = [
+    'clock', 'clock no', 'clock number', 'clockno', 'clock #', 'clk', 'clk no',
+    'emp code', 'emp id', 'emp no', 'employee code', 'employee id', 'employee no',
+    'staff id', 'guard id', 'id no', 'service no', 'badge no'
+  ];
+  const accountHeaderAliases = [
+    'bank account number', 'bank account no', 'bank account', 'bank a/c', 'bank ac',
+    'a/c number', 'a/c no', 'a/c', 'ac number', 'ac no', 'ac#', 'ac #',
+    'account number', 'account no', 'account #', 'account',
+    'acc number', 'acc no', 'acc#', 'dbbl a/c', 'dbbl ac', 'dbbl account',
+    'salary a/c', 'salary account', 'bkash', 'bkash no', 'bkash number',
+    'nagad', 'nagad no', 'nagad number', 'rocket', 'rocket no', 'mfs account',
+    'bank a/c no', 'bank a/c number', 'a/c no.'
+  ];
+  const bankNameAliases = [
+    'bank name', 'bank', 'name of bank', 'bank title', 'payment bank',
+    'bank / mfs', 'bank/mfs', 'mfs name'
+  ];
+
+  const isExcludedFallbackHeader = function (hk) {
+    if (!hk) return false;
+    return /\b(nid|national id|bc|birth cert|birth certificate|mobile|phone|cell|contact|whatsapp|date|dob|joining|salary|amount|taka|total|conveyance|routing|branch|sl|serial|tin|passport|trg|training|batch|age|height|weight|clock|referee|father|mother|district|address|email|e-mail)\b/.test(hk);
+  };
+
+  const bestMatchByIdx = {}; // idx -> { accountNumber, bankName, score, tabName }
+  const tabsScanned = [];
+  const tabsWithMatches = [];
+  const unmatchedMap = {};
+  let totalRowsChecked = 0;
+
+  const sourceSheets = sourceSs.getSheets();
+  for (let s = 0; s < sourceSheets.length; s++) {
+    const sh = sourceSheets[s];
+    const lr = Math.min(sh.getLastRow(), 5000);
+    const lc = Math.min(sh.getLastColumn(), 60);
+    if (lr < 1 || lc < 2) continue;
+
+    const grid = sh.getRange(1, 1, lr, lc).getDisplayValues();
+    const tabName = sh.getName();
+    tabsScanned.push(tabName);
+
+    // Check tab name + top banner rows for a bank name hint (e.g., "DBBL", "Bank Name : Dutch Bangla Bank Ltd.")
+    let tabBankHint = inferBankNameFromText_(tabName);
+    const bannerLimit = Math.min(12, grid.length);
+    for (let r = 0; r < bannerLimit && !tabBankHint; r++) {
+      for (let c = 0; c < grid[r].length; c++) {
+        const cellTxt = cleanFieldValue_(grid[r][c]);
+        if (!cellTxt) continue;
+        if (/bank\s*name/i.test(cellTxt)) {
+          const inferred = inferBankNameFromText_(cellTxt);
+          if (inferred) { tabBankHint = inferred; break; }
+          if (c + 1 < grid[r].length) {
+            const nextTxt = cleanFieldValue_(grid[r][c + 1]);
+            const inferredNext = inferBankNameFromText_(nextTxt);
+            if (inferredNext) { tabBankHint = inferredNext; break; }
+          }
+        }
+      }
+    }
+
+    // Step A: Find Clock column via header row (rows 1..20)
+    let headerRowIdx = -1;
+    let extClockCol = -1;
+    const scanHeaderLimit = Math.min(20, grid.length);
+    for (let r = 0; r < scanHeaderLimit; r++) {
+      for (let c = 0; c < grid[r].length; c++) {
+        const hk = normalizeHeaderKey_(grid[r][c]).replace(/\.$/, '').trim();
+        if (clockAliases.indexOf(hk) !== -1) {
+          headerRowIdx = r;
+          extClockCol = c;
+          break;
+        }
+      }
+      if (headerRowIdx !== -1) break;
+    }
+
+    // Fallback: headerless sheet -> pick column with the most matching GuardsMaster clock numbers
+    if (extClockCol === -1) {
+      let bestCount = 0;
+      let bestCol = -1;
+      for (let c = 0; c < lc; c++) {
+        let hits = 0;
+        const seen = {};
+        for (let r = 0; r < grid.length; r++) {
+          const rawC = normalizeClockInput_(grid[r][c]);
+          if (!rawC || seen[rawC]) continue;
+          const stripped = /^\d+$/.test(rawC) ? (rawC.replace(/^0+/, '') || '0') : '';
+          if (exactClockToIdx[rawC] !== undefined || (stripped && unpaddedClockToIdx[stripped] !== undefined)) {
+            seen[rawC] = true;
+            hits++;
+          }
+        }
+        if (hits > bestCount) {
+          bestCount = hits;
+          bestCol = c;
+        }
+      }
+      const minRequired = lr <= 5 ? 1 : 2;
+      if (bestCol !== -1 && bestCount >= minRequired) {
+        extClockCol = bestCol;
+      }
+    }
+
+    if (extClockCol === -1) continue;
+
+    // Step B: Classify columns from detected header row
+    const headerRow = headerRowIdx >= 0 ? grid[headerRowIdx] : [];
+    const explicitAccountCols = [];
+    const bankNameCols = [];
+    const excludedCols = {};
+    excludedCols[extClockCol] = true;
+
+    for (let c = 0; c < lc; c++) {
+      if (c === extClockCol) continue;
+      const rawH = headerRowIdx >= 0 ? cleanFieldValue_(headerRow[c]) : '';
+      const hk = normalizeHeaderKey_(rawH).replace(/\.$/, '').trim();
+      if (!hk) continue;
+
+      const isAccountHdr = accountHeaderAliases.indexOf(hk) !== -1
+        || /\b(a\/c|acc(?:ount)?\s*(?:no|number|#)|bank\s*a\/c|bank\s*ac|bank\s*account|dbbl\s*a\/c|salary\s*a\/c)\b/.test(hk);
+      const isBankNameHdr = !isAccountHdr && !/routing|branch\s*(code|id)?$/.test(hk) && (
+        bankNameAliases.indexOf(hk) !== -1 || hk === 'bank name'
+      );
+
+      if (isAccountHdr) {
+        explicitAccountCols.push(c);
+      } else if (isBankNameHdr) {
+        bankNameCols.push(c);
+        excludedCols[c] = true;
+      } else if (isExcludedFallbackHeader(hk)) {
+        excludedCols[c] = true;
+      }
+    }
+
+    // Step C: Extract bank account info per row
+    let tabMatchedCount = 0;
+    const startRow = headerRowIdx >= 0 ? headerRowIdx + 1 : 0;
+    for (let r = startRow; r < grid.length; r++) {
+      const row = grid[r];
+      const rawClock = normalizeClockInput_(row[extClockCol]);
+      if (!rawClock) continue;
+      // Ignore footer / header repeat rows
+      if (/^(total|grand\s*total|sub\s*total|sl|clock|clock\s*no|clock\s*number)$/i.test(rawClock)) continue;
+
+      totalRowsChecked++;
+      const stripped = /^\d+$/.test(rawClock) ? (rawClock.replace(/^0+/, '') || '0') : '';
+      let targetIdx = exactClockToIdx[rawClock];
+      if (targetIdx === undefined && stripped) {
+        targetIdx = unpaddedClockToIdx[stripped];
+      }
+      if (targetIdx === undefined) {
+        if (/^[A-Za-z0-9\-]{2,15}$/.test(rawClock)) {
+          unmatchedMap[rawClock] = true;
+        }
+        continue;
+      }
+
+      const denyDigits = denyDigitsByIdx[targetIdx] || {};
+      let explicitBankVal = '';
+      for (let b = 0; b < bankNameCols.length; b++) {
+        const bv = sanitizeSheetTextValue_(row[bankNameCols[b]]);
+        if (bv) {
+          explicitBankVal = bv;
+          break;
+        }
+      }
+
+      let found = null;
+      // Priority 1: Explicit account columns
+      for (let a = 0; a < explicitAccountCols.length; a++) {
+        const colIdx = explicitAccountCols[a];
+        const info = extractAccountInfoFromCell_(
+          row[colIdx],
+          headerRow[colIdx] || '',
+          explicitBankVal || tabBankHint,
+          true,
+          denyDigits
+        );
+        if (info) {
+          if (!found || info.score > found.score || info.accountNumber.length > found.accountNumber.length) {
+            found = info;
+          }
+          break;
+        }
+      }
+
+      // Priority 2: Row-wide scan wherever the bank account number appears
+      if (!found) {
+        for (let c = 0; c < lc; c++) {
+          if (excludedCols[c] || explicitAccountCols.indexOf(c) !== -1) continue;
+          const cellVal = row[c];
+          if (!cleanFieldValue_(cellVal)) continue;
+          const info = extractAccountInfoFromCell_(
+            cellVal,
+            headerRow[c] || '',
+            explicitBankVal || tabBankHint,
+            false,
+            denyDigits
+          );
+          if (info && (!found || info.score > found.score)) {
+            found = info;
+            if (found.score >= 3) break;
+          }
+        }
+      }
+
+      if (!found) continue;
+      tabMatchedCount++;
+
+      const resolvedBankName = explicitBankVal || found.bankName || tabBankHint || '';
+      const prev = bestMatchByIdx[targetIdx];
+      const shouldReplace = !prev
+        || found.score > prev.score
+        || (found.score === prev.score && found.accountNumber.indexOf('.') !== -1 && prev.accountNumber.indexOf('.') === -1)
+        || (found.score === prev.score && !prev.bankName && Boolean(resolvedBankName));
+      if (shouldReplace) {
+        bestMatchByIdx[targetIdx] = {
+          accountNumber: found.accountNumber,
+          bankName: resolvedBankName,
+          score: found.score,
+          tabName: tabName
+        };
+      }
+    }
+
+    if (tabMatchedCount > 0) {
+      tabsWithMatches.push(tabName + ' (' + tabMatchedCount + ')');
+    }
+  }
+
+  // Step D: Apply updates to GuardsMaster in clean batched writes
+  const outBankNames = existingBankName.map(function (v) { return [v]; });
+  const outAccounts = existingAccount.map(function (v) { return [v]; });
+  const outSources = existingSources.map(function (v) { return [v]; });
+  const updatedRowFlags = new Array(rowCount).fill(false);
+
+  let updatedAccountCount = 0;
+  let updatedBankNameCount = 0;
+  let skippedAlreadyFilled = 0;
+  let matchedInSheet = 0;
+  const conflicts = [];
+
+  for (let i = 0; i < rowCount; i++) {
+    const m = bestMatchByIdx[i];
+    if (!m) continue;
+    matchedInSheet++;
+
+    const curAcc = existingAccount[i];
+    const curBank = existingBankName[i];
+    const clk = normalizeClockInput_(masterDisp[i][clockCol - 1]);
+
+    if (!curAcc || overwriteExisting) {
+      if (m.accountNumber && m.accountNumber !== curAcc) {
+        outAccounts[i][0] = m.accountNumber;
+        updatedAccountCount++;
+        updatedRowFlags[i] = true;
+      } else if (curAcc && m.accountNumber === curAcc) {
+        skippedAlreadyFilled++;
+      }
+    } else if (m.accountNumber && digitsOnly_(curAcc) !== digitsOnly_(m.accountNumber)) {
+      if (conflicts.length < 15) {
+        conflicts.push({ clock: clk, existing: curAcc, foundInSheet: m.accountNumber, tab: m.tabName });
+      }
+      skippedAlreadyFilled++;
+    } else {
+      skippedAlreadyFilled++;
+    }
+
+    if ((!curBank || overwriteExisting) && m.bankName && m.bankName !== curBank) {
+      outBankNames[i][0] = m.bankName;
+      updatedBankNameCount++;
+      updatedRowFlags[i] = true;
+    }
+
+    if (updatedRowFlags[i] && sourcesCol >= 1) {
+      const curSrc = outSources[i][0];
+      if (curSrc.toLowerCase().indexOf('bank sheet') === -1) {
+        outSources[i][0] = curSrc ? (curSrc + ', Bank Sheet') : 'Bank Sheet';
+      }
+    }
+  }
+
+  if (updatedAccountCount > 0 || updatedBankNameCount > 0) {
+    if (accountCol >= 1) {
+      const accRange = gmSheet.getRange(3, accountCol, rowCount, 1);
+      accRange.setNumberFormat('@').setValues(outAccounts);
+      const accBgs = outAccounts.map(function (r, idx) {
+        if (String(r[0] || '').trim() !== '') return ['#f0fdfa'];
+        return [idx % 2 === 1 ? '#f8fafc' : '#ffffff'];
+      });
+      accRange.setBackgrounds(accBgs);
+    }
+    if (bankNameCol >= 1) {
+      const bankRange = gmSheet.getRange(3, bankNameCol, rowCount, 1);
+      bankRange.setNumberFormat('@').setValues(outBankNames);
+      const bankBgs = outBankNames.map(function (r, idx) {
+        if (String(r[0] || '').trim() !== '') return ['#f0fdfa'];
+        return [idx % 2 === 1 ? '#f8fafc' : '#ffffff'];
+      });
+      bankRange.setBackgrounds(bankBgs);
+    }
+    if (sourcesCol >= 1) {
+      gmSheet.getRange(3, sourcesCol, rowCount, 1).setValues(outSources);
+    }
+    SpreadsheetApp.flush();
+  }
+
+  let totalWithAccount = 0;
+  let stillMissingAccount = 0;
+  for (let i = 0; i < rowCount; i++) {
+    const clk = normalizeClockInput_(masterDisp[i][clockCol - 1]);
+    if (!clk) continue;
+    if (String(outAccounts[i][0] || '').trim() !== '') totalWithAccount++;
+    else stillMissingAccount++;
+  }
+
+  return {
+    ok: true,
+    sourceSheetName: sourceSs.getName(),
+    tabsScanned: tabsScanned,
+    tabsWithMatches: tabsWithMatches,
+    columnsAdded: bankSchema.addedHeaders,
+    totalRowsChecked: totalRowsChecked,
+    matchedInSheet: matchedInSheet,
+    updatedAccountCount: updatedAccountCount,
+    updatedBankNameCount: updatedBankNameCount,
+    skippedAlreadyFilled: skippedAlreadyFilled,
+    totalWithAccountNow: totalWithAccount,
+    stillMissingAccount: stillMissingAccount,
+    conflictsSample: conflicts,
+    unmatchedClocksSample: Object.keys(unmatchedMap).slice(0, 15)
   };
 }
 

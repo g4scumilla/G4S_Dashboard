@@ -6437,6 +6437,33 @@ html.dark .srun-risk-badge.is-high {
   color: #fca5a5;
 }
 
+.srun-bank-card {
+  border-color: rgba(15, 118, 110, 0.28);
+  background: #f0fdfa;
+}
+
+.srun-bank-desc {
+  margin: 0 0 8px;
+}
+
+.rb-import-bank-link {
+  display: inline-block;
+  margin-left: 6px;
+  font-weight: 700;
+  color: #0f766e;
+  text-decoration: underline;
+  white-space: nowrap;
+}
+
+html.dark .srun-bank-card {
+  background: rgba(15, 118, 110, 0.12);
+  border-color: rgba(45, 212, 191, 0.3);
+}
+
+html.dark .rb-import-bank-link {
+  color: #5eead4;
+}
+
 html.dark .tools-icon-push-notif {
   background: rgba(139, 92, 246, 0.2);
   border-color: rgba(167, 139, 250, 0.44);

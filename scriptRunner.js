@@ -9,6 +9,7 @@ const SCRIPT_RUNNER_URL =
   'https://script.google.com/macros/s/AKfycbwBMnDoMwWe6hfbB-pCsxMgfk-TZDI1yXfxovpT9VSoF4gteW5HxNx0j_T30m7pxtisKA/exec';
 const SCRIPT_RUNNER_KEY_STORAGE = 'g4s_script_runner_key_v1';
 const SCRIPT_RUNNER_EXTRA_SHEET_STORAGE = 'g4s_script_runner_extra_sheet_v1';
+const SCRIPT_RUNNER_BANK_SHEET_STORAGE = 'g4s_script_runner_bank_sheet_v1';
 
 const state = {
   tasks: [],
@@ -279,9 +280,22 @@ async function runTask(task) {
     return;
   }
 
+  const isBankTask = task.id === 'extract_bank_accounts';
+  const bankSheetUrl = String(state.els.bankSheetInput?.value || '').trim();
+  const overwriteExisting = Boolean(state.els.bankOverwrite?.checked);
+  if (isBankTask && !bankSheetUrl) {
+    showBanner('error', tr('srun.bankMissingUrl', 'Paste the Google Sheet link containing bank account numbers first.'));
+    state.els.bankSheetInput?.focus();
+    return;
+  }
+
   saveKeyIfChecked();
   state.pendingConfirmTaskId = '';
   state.runningTaskId = task.id;
+  if (state.els.bankRunBtn) {
+    state.els.bankRunBtn.disabled = true;
+    state.els.bankRunBtn.textContent = tr('srun.running', 'Running...');
+  }
   renderTasks();
   showBanner('info', `${tr('srun.running', 'Running...')} ${task.title}`);
 
@@ -290,34 +304,56 @@ async function runTask(task) {
     try {
       if (extraSheetUrl) localStorage.setItem(SCRIPT_RUNNER_EXTRA_SHEET_STORAGE, extraSheetUrl);
       else localStorage.removeItem(SCRIPT_RUNNER_EXTRA_SHEET_STORAGE);
+      if (bankSheetUrl) localStorage.setItem(SCRIPT_RUNNER_BANK_SHEET_STORAGE, bankSheetUrl);
+      else localStorage.removeItem(SCRIPT_RUNNER_BANK_SHEET_STORAGE);
     } catch (_) {}
+
+    const reqBody = {
+      action: 'runadmintask',
+      taskId: task.id,
+      runnerKey,
+      extraSheetUrl: task.id === 'build_guards_master' ? extraSheetUrl : ''
+    };
+    if (isBankTask) {
+      reqBody.bankSheetUrl = bankSheetUrl;
+      reqBody.overwriteExisting = overwriteExisting;
+    }
 
     // Use text/plain to avoid CORS preflight OPTIONS on Google Apps Script Web Apps
     const resp = await fetch(SCRIPT_RUNNER_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({
-        action: 'runadmintask',
-        taskId: task.id,
-        runnerKey,
-        extraSheetUrl: task.id === 'build_guards_master' ? extraSheetUrl : ''
-      })
+      body: JSON.stringify(reqBody)
     });
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     const payload = await resp.json();
+    const innerResult = payload && payload.result;
+    const innerOk = Boolean(payload && payload.ok && (!innerResult || innerResult.ok !== false));
     const ts = new Date().toLocaleTimeString('en-GB');
     state.lastResult = {
-      ok: Boolean(payload && payload.ok),
+      ok: innerOk,
       taskTitle: task.title || task.id,
       timestamp: ts,
       body: payload
     };
     renderResult();
 
-    if (payload && payload.ok) {
-      showBanner('success', `${tr('srun.runSuccess', 'Completed')}: ${task.title}`);
+    if (innerOk) {
+      if (isBankTask && innerResult) {
+        const updated = Number(innerResult.updatedAccountCount || 0);
+        const totalNow = Number(innerResult.totalWithAccountNow || 0);
+        const missing = Number(innerResult.stillMissingAccount || 0);
+        const msg = `${tr('srun.runSuccess', 'Completed')}: ${updated} bank A/C updated · ${totalNow} filled · ${missing} missing.`;
+        showBanner('success', msg);
+      } else {
+        showBanner('success', `${tr('srun.runSuccess', 'Completed')}: ${task.title}`);
+      }
     } else {
-      showBanner('error', payload?.message || tr('srun.runFailed', 'Task failed.'));
+      const errCode = String((payload && payload.code) || (innerResult && innerResult.code) || '');
+      const errMsg = errCode === 'TASK_NOT_FOUND'
+        ? tr('srun.bankDeployHint', 'Update and redeploy AttendanceCode.gs in Apps Script first, then tap Run again.')
+        : ((innerResult && innerResult.message) || payload?.message || tr('srun.runFailed', 'Task failed.'));
+      showBanner('error', errMsg);
     }
   } catch (err) {
     const ts = new Date().toLocaleTimeString('en-GB');
@@ -332,6 +368,10 @@ async function runTask(task) {
     showBanner('error', msg);
   } finally {
     state.runningTaskId = '';
+    if (state.els.bankRunBtn) {
+      state.els.bankRunBtn.disabled = false;
+      state.els.bankRunBtn.textContent = tr('srun.runBtn', 'Run');
+    }
     renderTasks();
   }
 }
@@ -373,6 +413,9 @@ export function initScriptRunnerModule(deps) {
     rememberKey: $('srun-remember-key'),
     clearKeyBtn: $('srun-clear-key-btn'),
     extraSheetInput: $('srun-extra-sheet-input'),
+    bankSheetInput: $('srun-bank-sheet-input'),
+    bankOverwrite: $('srun-bank-overwrite'),
+    bankRunBtn: $('srun-bank-run-btn'),
     keyStatus: $('srun-key-status'),
     refreshBtn: $('srun-refresh-btn'),
     taskList: $('srun-task-list'),
@@ -393,7 +436,21 @@ export function initScriptRunnerModule(deps) {
     if (savedSheet && state.els.extraSheetInput) {
       state.els.extraSheetInput.value = savedSheet;
     }
+    const savedBankSheet = localStorage.getItem(SCRIPT_RUNNER_BANK_SHEET_STORAGE) || '';
+    if (savedBankSheet && state.els.bankSheetInput) {
+      state.els.bankSheetInput.value = savedBankSheet;
+    }
   } catch (_) {}
+
+  if (state.els.bankRunBtn) {
+    state.els.bankRunBtn.addEventListener('click', () => {
+      runTask({
+        id: 'extract_bank_accounts',
+        title: tr('srun.bankTitle', 'Extract Bank Account Numbers'),
+        risk: 'write'
+      });
+    });
+  }
 
   if (state.els.keyToggle && state.els.keyInput) {
     state.els.keyToggle.addEventListener('click', () => {

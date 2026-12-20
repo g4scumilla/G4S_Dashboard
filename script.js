@@ -159,9 +159,6 @@ const els = {
   toolsRecruitmentBillLink: document.getElementById('tools-recruitment-bill-link'),
   toolsRecruitmentBillView: document.getElementById('tools-recruitment-bill-view'),
   toolsRecruitmentBillBackBtn: document.getElementById('rb-back-btn'),
-  toolsRecruitmentBillLink: document.getElementById('tools-recruitment-bill-link'),
-  toolsRecruitmentBillView: document.getElementById('tools-recruitment-bill-view'),
-  toolsRecruitmentBillBackBtn: document.getElementById('rb-back-btn'),
   toolsNominalRollLink: document.getElementById('tools-nominal-roll-link'),
   toolsNominalRollView: document.getElementById('tools-nominal-roll-view'),
   toolsNominalRollBackBtn: document.getElementById('nr-back-btn'),
@@ -1563,22 +1560,6 @@ function initToolsMenu() {
 
   if (els.toolsPfExportBackBtn) {
     els.toolsPfExportBackBtn.addEventListener('click', (event) => {
-      event.preventDefault();
-      navigateToHash('#tools');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    });
-  }
-
-  if (els.toolsRecruitmentBillLink) {
-    els.toolsRecruitmentBillLink.addEventListener('click', (event) => {
-      event.preventDefault();
-      navigateToHash('#tools-recruitment-bill');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    });
-  }
-
-  if (els.toolsRecruitmentBillBackBtn) {
-    els.toolsRecruitmentBillBackBtn.addEventListener('click', (event) => {
       event.preventDefault();
       navigateToHash('#tools');
       window.scrollTo({ top: 0, behavior: 'smooth' });
