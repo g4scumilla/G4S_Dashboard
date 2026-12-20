@@ -2349,6 +2349,17 @@ const ADMIN_TASK_REGISTRY_ = [
     }
   },
   {
+    id: 'email_sync_resync',
+    title: 'Re-sync Last Email Attachments',
+    description: 'One-time re-scan of recent matching Gmail Excel attachments (including previously synced emails) to pull missing mobile numbers and guard details without duplicating rows.',
+    risk: 'write',
+    category: 'utility',
+    permanent: false,
+    run: function () {
+      return processEmailGuardsSync_({ previewOnly: false, triggeredBy: 'manual', reprocess: true });
+    }
+  },
+  {
     id: 'list_tabs',
     title: 'Inspect Workbook Tabs',
     description: 'Lists every tab name, row count, column count & headers (read-only).',
@@ -2436,7 +2447,7 @@ function normalizeUploadedSheets_(payload) {
   }
   const MAX_TABS = 100;
   const MAX_ROWS = 5000;
-  const MAX_COLS = 60;
+  const MAX_COLS = 80;
   const MAX_CELL_LEN = 500;
   const out = [];
   const rawTabs = payload.uploadedSheets;
@@ -2651,7 +2662,26 @@ const EXTRA_GUARD_FIELDS_ = [
   { header: "Mother's Name", aliases: ["mother's name", 'mothers name', 'mother name'], group: 'personal', width: 165, align: 'left' },
   { header: 'Date of Birth', aliases: ['date of birth', 'dob', 'birth date'], group: 'personal', width: 105, align: 'center' },
   { header: 'Age', aliases: ['age'], group: 'personal', width: 58, align: 'center' },
-  { header: 'Mobile No', aliases: ['mobile no', 'mobile', 'phone', 'phone no', 'contact'], group: 'personal', width: 118, align: 'center', isText: true },
+  {
+    header: 'Mobile No',
+    aliases: [
+      'mobile no', 'mobile no.', 'mobile number', 'mobile', 'mobile #',
+      'mob no', 'mob. no', 'mob. no.', 'mob number', 'mob',
+      'phone no', 'phone no.', 'phone number', 'phone', 'ph no', 'ph. no',
+      'contact no', 'contact no.', 'contact number', 'contact', 'contract no', 'contract number',
+      'cell no', 'cell no.', 'cell number', 'cell', 'cell phone',
+      'personal mobile', 'personal mobile no', 'personal mobile number',
+      'personal phone', 'personal contact', 'personal contact no', 'personal no',
+      'own mobile', 'own mobile no', 'guard mobile', 'guards mobile', 'guard mobile no',
+      'employee mobile', 'emp mobile', 'self mobile',
+      'telephone', 'tel no', 'tel', 'whatsapp', 'whatsapp no', 'whatsapp number',
+      'মোবাইল', 'মোবাইল নং', 'মোবাইল নম্বর', 'ফোন', 'ফোন নং', 'ফোন নম্বর'
+    ],
+    group: 'personal',
+    width: 118,
+    align: 'center',
+    isText: true
+  },
   { header: 'E-Mail', aliases: ['e-mail', 'email', 'mail'], group: 'personal', width: 175, align: 'left' },
   { header: 'Blood Group', aliases: ['blood group', 'blood'], group: 'personal', width: 88, align: 'center' },
   { header: 'Marital Status', aliases: ['marital status'], group: 'personal', width: 96, align: 'center' },
@@ -3220,41 +3250,86 @@ function buildGuardsMasterTab_(payload) {
           lr = sh.getLastRow();
           lc = sh.getLastColumn();
           if (lr < 2 || lc < 2) continue;
-          const scanRows = Math.min(lr, 35);
-          const scanCols = Math.min(lc, 60);
+          const scanRows = Math.min(lr, 50);
+          const scanCols = Math.min(lc, 80);
           topVals = sh.getRange(1, 1, scanRows, scanCols).getDisplayValues();
         }
 
-        const clkMatch = findGuardClockColumnInGrid_(topVals, preferNewClock, 35);
+        const clkMatch = findGuardClockColumnInGrid_(topVals, preferNewClock, 50);
         const headerRowIdx = clkMatch.headerRowIdx;
         const extClockCol = clkMatch.clockCol;
         if (headerRowIdx === -1 || extClockCol === -1) continue;
         let headerRowDisp = buildMergedHeaderRow_(topVals, headerRowIdx, extClockCol);
         const tabLabel = entry.name;
-        extraStats.tabsScanned.push(tabLabel);
 
         const headerIndexMap = {};
+        const headerColKeys = new Array(headerRowDisp.length);
         for (let c = 0; c < headerRowDisp.length; c++) {
-          const hk = normalizeHeaderKey_(headerRowDisp[c]).replace(/\.$/, '').trim();
+          const hk = normalizeHeaderKey_(headerRowDisp[c]).replace(/[.:#]+$/g, '').trim();
+          const hkFlat = hk.replace(/[.:/#()\-]+/g, ' ').replace(/\s+/g, ' ').trim();
+          headerColKeys[c] = hkFlat || hk;
           if (hk && headerIndexMap[hk] === undefined) {
             headerIndexMap[hk] = c;
+          }
+          if (hkFlat && headerIndexMap[hkFlat] === undefined) {
+            headerIndexMap[hkFlat] = c;
           }
         }
 
         const findByAliases = function (aliases) {
           for (let a = 0; a < aliases.length; a++) {
-            const ak = normalizeHeaderKey_(aliases[a]).replace(/\.$/, '').trim();
+            const ak = normalizeHeaderKey_(aliases[a]).replace(/[.:#]+$/g, '').trim();
             if (headerIndexMap[ak] !== undefined) return headerIndexMap[ak];
+            const akFlat = ak.replace(/[.:/#()\-]+/g, ' ').replace(/\s+/g, ' ').trim();
+            if (headerIndexMap[akFlat] !== undefined) return headerIndexMap[akFlat];
           }
           return -1;
         };
 
-        const fieldColMap = [];
+        const findAllColsForField = function (def) {
+          const cols = [];
+          const seenCols = {};
+          const addCol = function (idx) {
+            if (idx >= 0 && !seenCols[idx]) {
+              seenCols[idx] = true;
+              cols.push(idx);
+            }
+          };
+          for (let a = 0; a < def.aliases.length; a++) {
+            const ak = normalizeHeaderKey_(def.aliases[a]).replace(/[.:#]+$/g, '').trim();
+            const akFlat = ak.replace(/[.:/#()\-]+/g, ' ').replace(/\s+/g, ' ').trim();
+            for (let c = 0; c < headerRowDisp.length; c++) {
+              const ch = normalizeHeaderKey_(headerRowDisp[c]).replace(/[.:#]+$/g, '').trim();
+              const chFlat = headerColKeys[c] || '';
+              if (ch === ak || (akFlat && chFlat === akFlat)) {
+                addCol(c);
+              }
+            }
+          }
+          // Fuzzy personal mobile fallback (never picks referee/emergency/nominee/office/email columns)
+          if (def.header === 'Mobile No') {
+            for (let c = 0; c < headerRowDisp.length; c++) {
+              if (seenCols[c]) continue;
+              const rawC = String(headerRowDisp[c] || '').trim();
+              const chFlat = headerColKeys[c] || '';
+              if (!chFlat && !rawC) continue;
+              if (/(referee|\bref\b|emergency|nominee|guarantor|parent|father|mother|wife|husband|relative|witness|branch\s*contact|office\s*phone|e[\s\-]?mail|\bmail\b)/.test(chFlat)) {
+                continue;
+              }
+              if (/\b(mobile|cell|contact|contract|phone|mob|whatsapp|tel|telephone)\b/.test(chFlat) || /মোবাইল|ফোন/.test(rawC)) {
+                addCol(c);
+              }
+            }
+          }
+          return cols;
+        };
+
+        const fieldColLists = [];
         for (let f = 0; f < EXTRA_GUARD_FIELDS_.length; f++) {
           const def = EXTRA_GUARD_FIELDS_[f];
-          const foundIdx = findByAliases(def.aliases);
-          fieldColMap.push(foundIdx);
-          if (foundIdx >= 0) detectedColSet[f] = true;
+          const colsList = findAllColsForField(def);
+          fieldColLists.push(colsList);
+          if (colsList.length > 0) detectedColSet[f] = true;
         }
 
         const bankFieldColMap = {};
@@ -3270,13 +3345,10 @@ function buildGuardsMasterTab_(payload) {
         const extJoiningCol = findByAliases(joiningAliases);
         const extPostingZoneCol = findPostingZoneColIndex_(headerRowDisp);
         const tabNameIsCumilla = isCumillaPostingZoneValue_(tabLabel);
-
-        // Strict safety guard for Type 1 (cumillaOnly): never import all rows from a tab lacking a Posting Zone column
-        // unless the tab name itself explicitly names Cumilla/Comilla.
-        if (cumillaOnly && extPostingZoneCol < 0 && !tabNameIsCumilla) {
-          extraStats.skippedTabsNoZone.push(tabLabel);
-          continue;
-        }
+        // For Cumilla-only mode, zone-less tabs only enrich existing Cumilla guards (never add unknown new guards).
+        const existingOnlyForTab = Boolean(cumillaOnly && extPostingZoneCol < 0 && !tabNameIsCumilla);
+        let tabExistingMatched = 0;
+        extraStats.tabsScanned.push(existingOnlyForTab ? (tabLabel + ' (existing guards only)') : tabLabel);
 
         let extRows = [];
         let extRawRows = null;
@@ -3286,36 +3358,54 @@ function buildGuardsMasterTab_(payload) {
         } else {
           const dataStartRow = headerRowIdx + 2; // 1-based
           if (lr < dataStartRow) continue;
-          const readCols = Math.min(lc, 60);
+          const readCols = Math.min(lc, 80);
           const extRange = sh.getRange(dataStartRow, 1, lr - dataStartRow + 1, readCols);
           extRows = extRange.getDisplayValues();
           extRawRows = extJoiningCol >= 0 ? extRange.getValues() : null;
         }
 
+        let lastNonEmptyZone = '';
         for (let i = 0; i < extRows.length; i++) {
           const row = extRows[i];
           const clk = normalizeClockInput_(row[extClockCol]);
-          if (!clk || /^(total|grand\s*total|sub\s*total|sl|clock|clock\s*no|clock\s*number)$/i.test(clk)) continue;
-          extraStats.scannedRows++;
-
-          // Strict Posting Zone filter for Cumilla/Comilla (ignores Address, District & Referee Zone!)
-          if (cumillaOnly) {
-            if (extPostingZoneCol >= 0) {
-              if (!isCumillaPostingZoneValue_(row[extPostingZoneCol])) {
-                extraStats.skippedNonCumillaRows++;
-                continue;
-              }
-            } else if (!tabNameIsCumilla) {
-              extraStats.skippedNonCumillaRows++;
-              continue;
-            }
+          if (!clk) continue;
+          if (/^(total|grand\s*total|sub\s*total|sl|clock|clock\s*no|clock\s*number)$/i.test(clk)) {
+            lastNonEmptyZone = '';
+            continue;
           }
+          extraStats.scannedRows++;
 
           let g = map[clk];
           if (!g && /^\d+$/.test(clk)) {
             const stripped = clk.replace(/^0+/, '') || '0';
             if (unpaddedClockIndex[stripped]) {
               g = map[unpaddedClockIndex[stripped]];
+            }
+          }
+
+          // Strict Posting Zone filter for Cumilla/Comilla:
+          // - Tracks vertically-merged blank Posting Zone cells via lastNonEmptyZone
+          // - Accepts Cumilla / Comilla / CML / Lima posts
+          // - On existing GuardsMaster guards with a blank Posting Zone cell (or zone-less sheet), fills missing details safely without adding unknown new guards
+          if (cumillaOnly) {
+            if (existingOnlyForTab) {
+              if (!g) {
+                extraStats.skippedNonCumillaRows++;
+                continue;
+              }
+            } else if (extPostingZoneCol >= 0) {
+              const rawZone = String(row[extPostingZoneCol] || '').replace(/\s+/g, ' ').trim();
+              if (rawZone) lastNonEmptyZone = rawZone;
+              const effectiveZone = rawZone || lastNonEmptyZone;
+              if (!isCumillaPostingZoneValue_(effectiveZone)) {
+                if (!(!rawZone && g)) {
+                  extraStats.skippedNonCumillaRows++;
+                  continue;
+                }
+              }
+            } else if (!tabNameIsCumilla && !g) {
+              extraStats.skippedNonCumillaRows++;
+              continue;
             }
           }
 
@@ -3345,9 +3435,12 @@ function buildGuardsMasterTab_(payload) {
                 unpaddedClockIndex[stripped] = g.clock;
               }
             }
-          } else if (!g.isNewFromExtra && !matchedSet[g.clock]) {
-            matchedSet[g.clock] = true;
-            extraStats.matchedGuards++;
+          } else {
+            tabExistingMatched++;
+            if (!g.isNewFromExtra && !matchedSet[g.clock]) {
+              matchedSet[g.clock] = true;
+              extraStats.matchedGuards++;
+            }
           }
 
           // Smart-merge core columns (English Name, Rank & Joining Date) into the single main columns
@@ -3373,12 +3466,22 @@ function buildGuardsMasterTab_(payload) {
           }
 
           for (let f = 0; f < EXTRA_GUARD_FIELDS_.length; f++) {
-            const colIdx = fieldColMap[f];
-            if (colIdx < 0) continue;
-            const val = sanitizeSheetTextValue_(row[colIdx]);
-            if (val && !g.extra[f]) {
+            const colsList = fieldColLists[f];
+            if (!colsList || colsList.length === 0) continue;
+            const existingVal = g.extra[f];
+            const isMobileField = EXTRA_GUARD_FIELDS_[f].header === 'Mobile No';
+            const isNumericIdField = isMobileField || EXTRA_GUARD_FIELDS_[f].header === 'NID Number' || EXTRA_GUARD_FIELDS_[f].header === 'BC Number';
+            if (existingVal && !isPlaceholderFieldValue_(existingVal, isNumericIdField)) continue;
+
+            for (let ci = 0; ci < colsList.length; ci++) {
+              const colIdx = colsList[ci];
+              let val = isMobileField
+                ? normalizeMobileFieldValue_(row[colIdx])
+                : sanitizeSheetTextValue_(row[colIdx]);
+              if (!val || isPlaceholderFieldValue_(val, isNumericIdField)) continue;
               g.extra[f] = val;
               extraStats.fieldsPopulated++;
+              break;
             }
           }
 
@@ -3395,13 +3498,14 @@ function buildGuardsMasterTab_(payload) {
 
           g.sources[tabLabel || 'ExtraSheet'] = true;
         }
+        if (existingOnlyForTab && tabExistingMatched === 0) {
+          extraStats.skippedTabsNoZone.push(tabLabel);
+        }
       }
 
       extraStats.detectedColumns = Object.keys(detectedColSet).length;
       if (extraStats.tabsScanned.length === 0) {
         extraStats.error = 'No tab with a "Clock No" header column was found in the source sheet.';
-      } else if (cumillaOnly && extraStats.scannedRows === 0 && extraStats.skippedTabsNoZone.length > 0) {
-        extraStats.error = 'No "Posting Zone" / "Branch" column found (skipped ' + extraStats.skippedTabsNoZone.join(', ') + ' to avoid importing non-Cumilla branches).';
       }
     } catch (extErr) {
       extraStats.error = String((extErr && extErr.message) || extErr);
@@ -3436,8 +3540,12 @@ function buildGuardsMasterTab_(payload) {
       const g = map[prevClk];
       if (!g || !prev || !prev.extra) continue;
       for (let f = 0; f < EXTRA_GUARD_FIELDS_.length; f++) {
-        if (prev.extra[f] && !g.extra[f]) {
-          g.extra[f] = prev.extra[f];
+        const hdrName = EXTRA_GUARD_FIELDS_[f].header;
+        const isNumericIdField = hdrName === 'Mobile No' || hdrName === 'NID Number' || hdrName === 'BC Number';
+        if (prev.extra[f] && !isPlaceholderFieldValue_(prev.extra[f], isNumericIdField)) {
+          if (!g.extra[f] || isPlaceholderFieldValue_(g.extra[f], isNumericIdField)) {
+            g.extra[f] = prev.extra[f];
+          }
         }
       }
     }
@@ -4988,8 +5096,11 @@ function buildMergedHeaderRow_(grid, headerRowIdx, clockCol) {
         merged[c] = val;
       } else if (
         r > headerRowIdx &&
-        /^height$/i.test(merged[c]) &&
-        /^(feet|ft\.?|inch|inches|in\.?)$/i.test(val)
+        (
+          (/^height$/i.test(merged[c]) && /^(feet|ft\.?|inch|inches|in\.?)$/i.test(val)) ||
+          (/^(guard|guards|personal|self|own|present|permanent|home|mobile|phone|contact|cell|nid|bc|bank|account|a\/c|ex[\s\-]*g4s|referee|father|mother|joining|birth)$/i.test(merged[c]) &&
+            /^(mobile|phone|contact|no|no\.|number|#|name|date|address|account|a\/c|clock|zone|rank|group|feet|ft|inch|in)$/i.test(val))
+        )
       ) {
         merged[c] = merged[c] + ' ' + val.replace(/\.$/, '');
       }
@@ -4999,13 +5110,40 @@ function buildMergedHeaderRow_(grid, headerRowIdx, clockCol) {
 }
 
 /**
- * Returns true if a Posting Zone / Branch value represents Cumilla (or Comilla).
- * Matches "Cumilla Branch", "Comilla Branch", "Cumilla", "Comilla", etc.
+ * Returns true if a Posting Zone / Branch value represents Cumilla (or Comilla),
+ * including Cumilla post designations like "Lima -3", "Lima -4", "Lima -5", "Lima -6".
  */
 function isCumillaPostingZoneValue_(val) {
   const s = String(val || '').replace(/\s+/g, ' ').trim();
   if (!s) return false;
-  return /\b(cumilla|comilla)\b/i.test(s);
+  if (/(cumilla|comilla|\bcml\b)/i.test(s)) return true;
+  if (/^lima\s*[-–]?\s*\d+$/i.test(s)) return true;
+  return false;
+}
+
+function isPlaceholderFieldValue_(val, treatZeroAsEmpty) {
+  const s = String(val || '').replace(/\s+/g, ' ').trim();
+  if (!s) return true;
+  if (/^(?:-|—|–|\.+|n\/?a|nil|none|null|blank|not\s*available|not\s*applicable)$/i.test(s)) {
+    return true;
+  }
+  if (treatZeroAsEmpty && /^0+$/.test(s)) return true;
+  return false;
+}
+
+function normalizeMobileFieldValue_(raw) {
+  let s = sanitizeSheetTextValue_(raw);
+  if (!s) return '';
+  s = s.replace(/[০-৯]/g, function (ch) {
+    return String(ch.charCodeAt(0) - 0x09E6);
+  });
+  if (/^[0-9\s\-().]+$/.test(s)) {
+    const digits = s.replace(/[^0-9]/g, '');
+    if (/^1[3-9]\d{8}$/.test(digits)) return '0' + digits;
+    if (/^88(01[3-9]\d{8})$/.test(digits)) return digits.slice(2);
+    if (/^01[3-9]\d{8}$/.test(digits)) return digits;
+  }
+  return s;
 }
 
 function extractEmailAddress_(rawFrom) {
@@ -5230,7 +5368,7 @@ function convertSpreadsheetAttachmentToTabs_(attachment) {
     for (let s = 0; s < tabLimit; s++) {
       const sh = shList[s];
       const lr = Math.min(sh.getLastRow(), 5000);
-      const lc = Math.min(sh.getLastColumn(), 60);
+      const lc = Math.min(sh.getLastColumn(), 80);
       if (lr < 1 || lc < 2) continue;
       rawTabs.push({
         name: sh.getName(),
@@ -5334,17 +5472,24 @@ function inspectTabsForCumillaAndBank_(tabs) {
     }
 
     const tabIsCumilla = isCumillaPostingZoneValue_(tab.name);
+    let lastZoneVal = '';
     for (let r = headerRowIdx + 1; r < grid.length; r++) {
       const row = grid[r];
       const clk = normalizeClockInput_(row[clockCol]);
-      if (!clk || /^(total|grand\s*total|sub\s*total|sl|clock|clock\s*no|clock\s*number)$/i.test(clk)) continue;
+      if (!clk) continue;
+      if (/^(total|grand\s*total|sub\s*total|sl|clock|clock\s*no|clock\s*number)$/i.test(clk)) {
+        lastZoneVal = '';
+        continue;
+      }
       stats.totalDataRows++;
       if (zoneCol >= 0) {
         const zVal = String(row[zoneCol] || '').replace(/\s+/g, ' ').trim();
-        const zKey = zVal || '(blank)';
+        if (zVal) lastZoneVal = zVal;
+        const effectiveZone = zVal || lastZoneVal;
+        const zKey = effectiveZone || '(blank)';
         zoneCounts[zKey] = (zoneCounts[zKey] || 0) + 1;
-        if (isCumillaPostingZoneValue_(zVal)) stats.cumillaRows++;
-        else stats.nonCumillaRows++;
+        if (isCumillaPostingZoneValue_(effectiveZone)) stats.cumillaRows++;
+        else if (zVal) stats.nonCumillaRows++;
       } else if (tabIsCumilla) {
         stats.cumillaRows++;
       }
@@ -5455,6 +5600,7 @@ function sendEmailSyncReport_(report) {
 
 function processEmailGuardsSync_(options) {
   const previewOnly = Boolean(options && options.previewOnly);
+  const reprocess = Boolean(options && options.reprocess);
   const triggeredBy = (options && options.triggeredBy) === 'schedule' ? 'schedule' : 'manual';
   const nowStr = Utilities.formatDate(new Date(), ATT_CONFIG.TIMEZONE, 'dd-MMM-yyyy, hh:mm:ss a');
 
@@ -5470,10 +5616,12 @@ function processEmailGuardsSync_(options) {
   // (file extension allowlist .xlsx/.xls/.csv/.ods is enforced strictly in code below)
   const searchParts = [
     'has:attachment',
-    '-label:' + EMAIL_SYNC_LABEL_DONE_,
     '-in:trash',
     '-in:spam'
   ];
+  if (!reprocess) {
+    searchParts.push('-label:' + EMAIL_SYNC_LABEL_DONE_);
+  }
   if (cfg.subjectKeyword) {
     searchParts.push('(label:' + EMAIL_SYNC_LABEL_PENDING_ + ' OR subject:"' + cfg.subjectKeyword + '")');
   } else {
@@ -5504,6 +5652,7 @@ function processEmailGuardsSync_(options) {
   const report = {
     ok: true,
     previewOnly: previewOnly,
+    reprocess: reprocess,
     triggeredBy: triggeredBy,
     ranAt: nowStr,
     query: query,
@@ -5551,7 +5700,7 @@ function processEmailGuardsSync_(options) {
       const msg = messages[m];
       const msgId = String(msg.getId() || '');
       if (!msgId) continue;
-      if (processedSet[msgId]) {
+      if (!reprocess && processedSet[msgId]) {
         report.skippedAlreadyProcessed++;
         continue;
       }
@@ -5701,8 +5850,10 @@ function processEmailGuardsSync_(options) {
       }
 
       if (!previewOnly && msgSucceeded) {
-        processedSet[msgId] = true;
-        newlyProcessedIds.push(msgId);
+        if (!processedSet[msgId]) {
+          processedSet[msgId] = true;
+          newlyProcessedIds.push(msgId);
+        }
         threadHadHandledMessage = true;
       }
     }
@@ -7093,7 +7244,11 @@ function normalizeClockInput_(rawClock) {
   if (rawClock === null || rawClock === undefined) {
     return '';
   }
-  return String(rawClock).trim();
+  let s = String(rawClock).trim();
+  if (/^\d+\.0+$/.test(s)) {
+    s = s.replace(/\.0+$/, '');
+  }
+  return s;
 }
 
 function cleanFieldValue_(val) {
