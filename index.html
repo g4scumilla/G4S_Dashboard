@@ -7110,14 +7110,18 @@ Best regards,</textarea>
                     <span class="cc-label" data-i18n="cc.p2Title">Page 2 · Branch Issued Items</span>
                     <span class="cc-bitem-sub" data-i18n="cc.p2SubQty">Enter quantities (empty or 0 is excluded). Boot uses pair; others use pcs.</span>
                   </div>
-                  <div class="cc-bitem-grid">
+                  <button type="button" id="cc-no-items-btn" class="cc-tick-btn cc-no-items-btn" aria-pressed="false">
+                    <span class="cc-tick-ui-box" aria-hidden="true"></span>
+                    <span data-i18n="cc.noItemsDeposited">No Items Deposited</span>
+                  </button>
+                  <div id="cc-bitem-grid" class="cc-bitem-grid">
                     <div class="cc-bitem-cell">
                       <label for="cc-qty-shirt" class="cc-bitem-name">Shirt <span class="cc-bitem-unit">(pcs)</span></label>
-                      <input id="cc-qty-shirt" type="number" min="0" step="1" inputmode="numeric" class="cc-input cc-bitem-input" placeholder="0" data-cc-item="shirt" />
+                      <input id="cc-qty-shirt" type="number" min="0" step="1" inputmode="numeric" class="cc-input cc-bitem-input" placeholder="1" data-cc-item="shirt" />
                     </div>
                     <div class="cc-bitem-cell">
                       <label for="cc-qty-trouser" class="cc-bitem-name">Trouser <span class="cc-bitem-unit">(pcs)</span></label>
-                      <input id="cc-qty-trouser" type="number" min="0" step="1" inputmode="numeric" class="cc-input cc-bitem-input" placeholder="0" data-cc-item="trouser" />
+                      <input id="cc-qty-trouser" type="number" min="0" step="1" inputmode="numeric" class="cc-input cc-bitem-input" placeholder="1" data-cc-item="trouser" />
                     </div>
                     <div class="cc-bitem-cell">
                       <label for="cc-qty-boot" class="cc-bitem-name">Boot <span class="cc-bitem-unit">(pair)</span></label>

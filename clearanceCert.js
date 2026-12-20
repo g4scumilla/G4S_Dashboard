@@ -15,15 +15,15 @@ const CC_TICK_SVG =
   '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.8 8.4l3.3 3.3 7.1-7.4"/></svg>';
 
 const CC_BRANCH_ITEMS = [
-  { key: 'qtyShirt', label: 'Shirt', unit: 'pcs', id: 'cc-qty-shirt' },
-  { key: 'qtyTrouser', label: 'Trouser', unit: 'pcs', id: 'cc-qty-trouser' },
-  { key: 'qtyBoot', label: 'Boot', unit: 'pair', id: 'cc-qty-boot' },
-  { key: 'qtyCap', label: 'Cap', unit: 'pcs', id: 'cc-qty-cap' },
-  { key: 'qtyLanyard', label: 'Lanyard', unit: 'pcs', id: 'cc-qty-lanyard' },
-  { key: 'qtyWhistle', label: 'Whistle', unit: 'pcs', id: 'cc-qty-whistle' },
-  { key: 'qtyJacket', label: 'Jacket', unit: 'pcs', id: 'cc-qty-jacket' },
-  { key: 'qtySafetyVest', label: 'Safety Vest', unit: 'pcs', id: 'cc-qty-safety-vest' },
-  { key: 'qtyGpSim', label: 'GP SIM', unit: 'pcs', id: 'cc-qty-gp-sim' }
+  { key: 'qtyShirt', label: 'Shirt', unit: 'pcs', id: 'cc-qty-shirt', defaultQty: 1 },
+  { key: 'qtyTrouser', label: 'Trouser', unit: 'pcs', id: 'cc-qty-trouser', defaultQty: 1 },
+  { key: 'qtyBoot', label: 'Boot', unit: 'pair', id: 'cc-qty-boot', defaultQty: 0 },
+  { key: 'qtyCap', label: 'Cap', unit: 'pcs', id: 'cc-qty-cap', defaultQty: 0 },
+  { key: 'qtyLanyard', label: 'Lanyard', unit: 'pcs', id: 'cc-qty-lanyard', defaultQty: 0 },
+  { key: 'qtyWhistle', label: 'Whistle', unit: 'pcs', id: 'cc-qty-whistle', defaultQty: 0 },
+  { key: 'qtyJacket', label: 'Jacket', unit: 'pcs', id: 'cc-qty-jacket', defaultQty: 0 },
+  { key: 'qtySafetyVest', label: 'Safety Vest', unit: 'pcs', id: 'cc-qty-safety-vest', defaultQty: 0 },
+  { key: 'qtyGpSim', label: 'GP SIM', unit: 'pcs', id: 'cc-qty-gp-sim', defaultQty: 0 }
 ];
 
 const CC_ITEM_LETTERS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'];
@@ -46,6 +46,7 @@ const ccState = {
     reason: '', // 'resignation' | 'retirement' | 'termination' | 'dismissal' | ''
     writtenNotice: '', // 'yes' | 'no' | ''
     comment: '',
+    noItemsDeposited: '', // '1' | ''
     qtyShirt: '',
     qtyTrouser: '',
     qtyBoot: '',
@@ -191,6 +192,15 @@ function syncFormFromDraft() {
     if (input) input.value = d[item.key] || '';
   });
 
+  const noItemsOn = d.noItemsDeposited === '1';
+  if (e.noItemsBtn) {
+    e.noItemsBtn.classList.toggle('is-active', noItemsOn);
+    e.noItemsBtn.setAttribute('aria-pressed', noItemsOn ? 'true' : 'false');
+  }
+  if (e.branchGrid) {
+    e.branchGrid.classList.toggle('is-muted', noItemsOn);
+  }
+
   if (Array.isArray(e.reasonBtns)) {
     e.reasonBtns.forEach((btn) => {
       const val = btn.getAttribute('data-cc-reason') || '';
@@ -252,11 +262,19 @@ function renderBranchItemsP2() {
   const group = ccState.els.p2BranchGroup;
   if (!container) return;
 
+  if (ccState.draft.noItemsDeposited === '1') {
+    if (group) group.classList.remove('cc-p2-group-compact');
+    const msg = document.createElement('div');
+    msg.className = 'cc-p2-no-items';
+    msg.textContent = 'No items are deposited to the branch.';
+    container.replaceChildren(msg);
+    return;
+  }
+
   const active = [];
   CC_BRANCH_ITEMS.forEach((item) => {
     const raw = cleanVal(ccState.draft[item.key]);
-    if (!raw) return;
-    const num = Number(raw);
+    const num = raw === '' ? item.defaultQty : Number(raw);
     if (!Number.isFinite(num) || num <= 0) return;
     const qtyText = Number.isInteger(num) ? String(num) : String(num);
     active.push(`${item.label} - ${qtyText} ${item.unit}`);
@@ -488,6 +506,7 @@ function resetForm() {
     reason: '',
     writtenNotice: '',
     comment: '',
+    noItemsDeposited: '',
     qtyShirt: '',
     qtyTrouser: '',
     qtyBoot: '',
@@ -664,6 +683,8 @@ export function initClearanceCertModule(deps = {}) {
     resignSubDate: $('cc-resign-date-input'),
     lastDutyDate: $('cc-last-duty-input'),
     comment: $('cc-comment-input'),
+    noItemsBtn: $('cc-no-items-btn'),
+    branchGrid: $('cc-bitem-grid'),
     branchInputs: CC_BRANCH_ITEMS.reduce((acc, item) => {
       acc[item.key] = $(item.id);
       return acc;
@@ -771,6 +792,16 @@ export function initClearanceCertModule(deps = {}) {
       renderA4Sheet();
     });
   });
+
+  // No Items Deposited toggle (Page 2 Branch Issued Items)
+  if (ccState.els.noItemsBtn) {
+    ccState.els.noItemsBtn.addEventListener('click', () => {
+      ccState.draft.noItemsDeposited = ccState.draft.noItemsDeposited === '1' ? '' : '1';
+      saveDraft();
+      syncFormFromDraft();
+      renderA4Sheet();
+    });
+  }
 
   if (ccState.els.clearBtn) ccState.els.clearBtn.addEventListener('click', resetForm);
   if (ccState.els.printBtn) ccState.els.printBtn.addEventListener('click', triggerPrint);

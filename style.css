@@ -25134,10 +25134,23 @@ html.dark .tools-icon-clearance {
   color: var(--text-muted);
 }
 
+.cc-no-items-btn {
+  align-self: flex-start;
+  width: auto;
+  min-height: 36px;
+  padding: 6px 12px;
+}
+
 .cc-bitem-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
+  transition: opacity 0.16s ease;
+}
+
+.cc-bitem-grid.is-muted {
+  opacity: 0.45;
+  pointer-events: none;
 }
 
 .cc-bitem-cell {
@@ -25166,6 +25179,12 @@ html.dark .tools-icon-clearance {
   width: 100%;
   min-height: 36px;
   padding: 6px 8px;
+}
+
+.cc-bitem-input::placeholder {
+  color: var(--text-muted);
+  opacity: 0.52;
+  font-weight: 600;
 }
 
 @media (max-width: 400px) {
@@ -25855,6 +25874,14 @@ html.dark .cc-a4-scroll {
   line-height: 1.2;
 }
 
+.cc-p2-no-items {
+  padding: 12px 0 64px 44px;
+  font-size: 16.5px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: #000000;
+}
+
 .cc-p2-item-sig-row {
   display: flex;
   align-items: flex-end;
@@ -26085,6 +26112,11 @@ html.dark .cc-a4-scroll {
   body.print-clearance-cert #cc-a4-sheet-2 .cc-p2-group-compact .cc-p2-item {
     margin-bottom: 5px !important;
     line-height: 1.18 !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet-2 .cc-p2-no-items {
+    padding: 10px 0 54px 36px !important;
+    font-size: 14.5px !important;
   }
 
   body.print-clearance-cert #cc-a4-sheet-2 .cc-p2-sig-box {
