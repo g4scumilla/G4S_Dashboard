@@ -46,6 +46,14 @@ import {
   refreshPfExportLanguage
 } from './pfExport.js';
 import {
+  initRecruitmentBillModule,
+  refreshRecruitmentBillLanguage
+} from './recruitmentBill.js';
+import {
+  initRecruitmentBillModule,
+  refreshRecruitmentBillLanguage
+} from './recruitmentBill.js';
+import {
   initNominalRollModule,
   refreshNominalRollLanguage
 } from './nominalRoll.js';
@@ -139,6 +147,12 @@ const els = {
   toolsPfExportLink: document.getElementById('tools-pf-export-link'),
   toolsPfExportView: document.getElementById('tools-pf-export-view'),
   toolsPfExportBackBtn: document.getElementById('pfexp-back-btn'),
+  toolsRecruitmentBillLink: document.getElementById('tools-recruitment-bill-link'),
+  toolsRecruitmentBillView: document.getElementById('tools-recruitment-bill-view'),
+  toolsRecruitmentBillBackBtn: document.getElementById('rb-back-btn'),
+  toolsRecruitmentBillLink: document.getElementById('tools-recruitment-bill-link'),
+  toolsRecruitmentBillView: document.getElementById('tools-recruitment-bill-view'),
+  toolsRecruitmentBillBackBtn: document.getElementById('rb-back-btn'),
   toolsNominalRollLink: document.getElementById('tools-nominal-roll-link'),
   toolsNominalRollView: document.getElementById('tools-nominal-roll-view'),
   toolsNominalRollBackBtn: document.getElementById('nr-back-btn'),
@@ -448,6 +462,28 @@ function init() {
     isAdminLoggedIn: isAttendanceAdminLoggedIn,
     t,
     getLang: getCurrentLang
+  });
+  initRecruitmentBillModule({
+    appState: state,
+    isAdminLoggedIn: isAttendanceAdminLoggedIn,
+    loadDirectory: loadSheetReferenceData,
+    loadLogoDataUrl: loadIdCardLogoDataUrl,
+    getApiUrl: getConfiguredUrl,
+    callApi: callAppsScript,
+    t,
+    getLang: getCurrentLang,
+    recordMasterlog
+  });
+  initRecruitmentBillModule({
+    appState: state,
+    isAdminLoggedIn: isAttendanceAdminLoggedIn,
+    loadDirectory: loadSheetReferenceData,
+    loadLogoDataUrl: loadIdCardLogoDataUrl,
+    getApiUrl: getConfiguredUrl,
+    callApi: callAppsScript,
+    t,
+    getLang: getCurrentLang,
+    recordMasterlog
   });
   initNominalRollModule({
     appState: state,
@@ -1435,6 +1471,38 @@ function initToolsMenu() {
 
   if (els.toolsPfExportBackBtn) {
     els.toolsPfExportBackBtn.addEventListener('click', (event) => {
+      event.preventDefault();
+      navigateToHash('#tools');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  if (els.toolsRecruitmentBillLink) {
+    els.toolsRecruitmentBillLink.addEventListener('click', (event) => {
+      event.preventDefault();
+      navigateToHash('#tools-recruitment-bill');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  if (els.toolsRecruitmentBillBackBtn) {
+    els.toolsRecruitmentBillBackBtn.addEventListener('click', (event) => {
+      event.preventDefault();
+      navigateToHash('#tools');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  if (els.toolsRecruitmentBillLink) {
+    els.toolsRecruitmentBillLink.addEventListener('click', (event) => {
+      event.preventDefault();
+      navigateToHash('#tools-recruitment-bill');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  if (els.toolsRecruitmentBillBackBtn) {
+    els.toolsRecruitmentBillBackBtn.addEventListener('click', (event) => {
       event.preventDefault();
       navigateToHash('#tools');
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -4105,6 +4173,7 @@ function applyLanguage(lang) {
   refreshAttendanceLanguage();
   refreshAttendanceAdminLanguage();
   refreshPfExportLanguage();
+  refreshRecruitmentBillLanguage();
   refreshNominalRollLanguage();
   refreshScriptRunnerLanguage();
   refreshTrainingLanguage();
@@ -4212,6 +4281,7 @@ function canGoBackInPortal() {
     hash === '#tools-masterlogs' ||
     hash === '#tools-limitations' ||
     hash === '#tools-pf-export' ||
+    hash === '#tools-recruitment-bill' ||
     hash === '#tools-nominal-roll' ||
     hash === '#tools-script-runner' ||
     isBackupRouteHash(hash) ||
@@ -4290,6 +4360,7 @@ function handleNavBack() {
     hash === '#tools-masterlogs' ||
     hash === '#tools-limitations' ||
     hash === '#tools-pf-export' ||
+    hash === '#tools-recruitment-bill' ||
     hash === '#tools-nominal-roll' ||
     hash === '#tools-script-runner' ||
     hash === '#tools-backup' ||
@@ -4363,6 +4434,7 @@ function syncMobileBottomNav(hash) {
     normalized === '#tools-masterlogs' ||
     normalized === '#tools-limitations' ||
     normalized === '#tools-pf-export' ||
+    normalized === '#tools-recruitment-bill' ||
     normalized === '#tools-nominal-roll' ||
     normalized === '#tools-script-runner' ||
     isBackupRouteHash(normalized) ||
@@ -4865,6 +4937,7 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
       hash === '#tools-masterlogs' ||
       hash === '#tools-limitations' ||
       hash === '#tools-pf-export' ||
+      hash === '#tools-recruitment-bill' ||
       hash === '#tools-script-runner' ||
       isBackupRouteHash(hash))
   ) {
@@ -4898,6 +4971,7 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
     hash === '#tools-masterlogs' ||
     hash === '#tools-limitations' ||
     hash === '#tools-pf-export' ||
+    hash === '#tools-recruitment-bill' ||
     hash === '#tools-nominal-roll' ||
     hash === '#tools-script-runner' ||
     isBackupRouteHash(hash) ||
@@ -4939,6 +5013,7 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
       hash === '#tools-training' ||
       hash === '#tools-masterlogs' ||
       hash === '#tools-pf-export' ||
+      hash === '#tools-recruitment-bill' ||
       hash === '#tools-nominal-roll' ||
       hash === '#tools-script-runner' ||
       isBackupRouteHash(hash) ||
@@ -4963,6 +5038,7 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
   hideElement(els.toolsLimitationsView);
   hideElement(els.toolsBackupView);
   hideElement(els.toolsPfExportView);
+  hideElement(els.toolsRecruitmentBillView);
   hideElement(els.toolsNominalRollView);
   hideElement(els.toolsScriptRunnerView);
   hideElement(els.toolsIdCardView);
@@ -5051,6 +5127,11 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
     window.dispatchEvent(new CustomEvent('g4s:open-pf-export'));
     activeViewEl = els.toolsPfExportView;
     activeRouteKey = `pf-export:${adminOn ? 'in' : 'guest'}`;
+  } else if (hash === '#tools-recruitment-bill') {
+    showElement(els.toolsRecruitmentBillView);
+    window.dispatchEvent(new CustomEvent('g4s:open-recruitment-bill'));
+    activeViewEl = els.toolsRecruitmentBillView;
+    activeRouteKey = `recruitment-bill:${adminOn ? 'in' : 'guest'}`;
   } else if (hash === '#tools-nominal-roll') {
     showElement(els.toolsNominalRollView);
     window.dispatchEvent(new CustomEvent('g4s:open-nominal-roll'));

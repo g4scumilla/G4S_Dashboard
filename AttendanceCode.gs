@@ -103,6 +103,12 @@ function doGet(e) {
     if (action === 'nruserguardslist') {
       return attJsonResponse_(handleNrUserGuardsList_());
     }
+    if (action === 'recruitmentguardslist') {
+      return attJsonResponse_(handleRecruitmentGuardsList_());
+    }
+    if (action === 'recruitmentguardslist') {
+      return attJsonResponse_(handleRecruitmentGuardsList_());
+    }
 
     return attJsonResponse_({
       ok: false,
@@ -201,6 +207,12 @@ function doPost(e) {
     }
     if (action === 'nruserguardssave') {
       return attJsonResponse_(handleNrUserGuardsSave_(payload));
+    }
+    if (action === 'recruitmentguardslist') {
+      return attJsonResponse_(handleRecruitmentGuardsList_());
+    }
+    if (action === 'recruitmentguardslist') {
+      return attJsonResponse_(handleRecruitmentGuardsList_());
     }
 
     return attJsonResponse_({
@@ -2054,6 +2066,105 @@ function handleGetPfDirectory_() {
     source: 'Data',
     serviceEndDate: serviceEndDate,
     entries: entries
+  };
+}
+
+function handleRecruitmentGuardsList_() {
+  const ss = getPfSpreadsheet_();
+  const gmSheet = getGuardsMasterSheet_(ss);
+  const entries = [];
+
+  if (gmSheet) {
+    const hdr = getGuardsMasterHeaderIndexMap_(gmSheet);
+    const hMap = hdr.map;
+    const rowCount = gmSheet.getLastRow() - 2;
+    if (rowCount >= 1) {
+      const disp = gmSheet.getRange(3, 1, rowCount, hdr.lastCol).getDisplayValues();
+      const clockCol = (hMap['clock number'] || 2) - 1;
+      const nameCol = (hMap['employee name'] || 3) - 1;
+      const rankCol = (hMap['designation / rank'] || 4) - 1;
+      const zoneCol = (hMap['posting zone'] || 0) - 1;
+      const mobileCol = (hMap['mobile no'] || 0) - 1;
+
+      const bankNameAliases = [
+        'bank name',
+        'bank',
+        'name of bank',
+        'bank title'
+      ];
+      const accountAliases = [
+        'a/c number',
+        'a/c no',
+        'ac number',
+        'ac no',
+        'account number',
+        'account no',
+        'bank account',
+        'bank account number',
+        'bank account no',
+        'bank a/c',
+        'dbbl a/c',
+        'dbbl account'
+      ];
+
+      let bankNameCol = -1;
+      for (let b = 0; b < bankNameAliases.length; b++) {
+        if (hMap[bankNameAliases[b]]) {
+          bankNameCol = hMap[bankNameAliases[b]] - 1;
+          break;
+        }
+      }
+      let accountCol = -1;
+      for (let a = 0; a < accountAliases.length; a++) {
+        if (hMap[accountAliases[a]]) {
+          accountCol = hMap[accountAliases[a]] - 1;
+          break;
+        }
+      }
+
+      for (let i = 0; i < disp.length; i++) {
+        const row = disp[i];
+        const clock = normalizeClockInput_(row[clockCol]);
+        if (!clock) continue;
+        entries.push({
+          clock: clock,
+          name: cleanFieldValue_(nameCol >= 0 ? row[nameCol] : ''),
+          rank: cleanFieldValue_(rankCol >= 0 ? row[rankCol] : ''),
+          postingZone: cleanFieldValue_(zoneCol >= 0 ? row[zoneCol] : ''),
+          phone: cleanFieldValue_(mobileCol >= 0 ? row[mobileCol] : ''),
+          bankName: cleanFieldValue_(bankNameCol >= 0 ? row[bankNameCol] : ''),
+          accountNumber: cleanFieldValue_(accountCol >= 0 ? row[accountCol] : '')
+        });
+      }
+    }
+
+    return {
+      ok: true,
+      source: 'GuardsMaster',
+      hasBankColumns: entries.some(function (e) { return Boolean(e.accountNumber || e.bankName); }),
+      entries: entries
+    };
+  }
+
+  // Fallback to pfdirectory if GuardsMaster has not been built yet
+  const pfDir = handleGetPfDirectory_();
+  const fallbackEntries = (pfDir && Array.isArray(pfDir.entries) ? pfDir.entries : []).map(function (item) {
+    return {
+      clock: String(item.clock || '').trim(),
+      name: String(item.name || '').trim(),
+      rank: String(item.rank || '').trim(),
+      postingZone: '',
+      phone: '',
+      bankName: '',
+      accountNumber: ''
+    };
+  });
+
+  return {
+    ok: true,
+    source: pfDir && pfDir.source ? pfDir.source : 'Data',
+    hasBankColumns: false,
+    entries: fallbackEntries
   };
 }
 

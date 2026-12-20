@@ -801,7 +801,28 @@
                 </span>
               </a>
 
-              <!-- Admin Menu 8: Script Runner -->
+              <!-- Admin Menu 8: Recruitment Bill (GuardsMaster + Conveyance Statement) -->
+              <a href="#tools-recruitment-bill" id="tools-recruitment-bill-link" class="tools-menu-card" data-search-keywords="recruitment bill dbbl bank account conveyance statement guards master excel pdf রিক্রুটমেন্ট বিল ব্যাংক কনভেয়েন্স">
+                <div class="tools-card-icon-wrap tools-icon-recruitment-bill" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="2" y="5" width="20" height="14" rx="2"></rect>
+                    <line x1="2" y1="10" x2="22" y2="10"></line>
+                    <line x1="6" y1="15" x2="10" y2="15"></line>
+                    <line x1="14" y1="15" x2="18" y2="15"></line>
+                  </svg>
+                </div>
+                <div class="tools-card-heading-group">
+                  <div class="tools-card-title-row">
+                    <h3 class="tools-card-title" data-i18n="tools.recruitmentBill.title">Recruitment Bill</h3>
+                  </div>
+                  <p class="tools-card-sub" data-i18n="tools.recruitmentBill.sub">Monthly bill from Guards Master (Excel &amp; PDF).</p>
+                </div>
+                <span class="tools-chevron-tile" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg>
+                </span>
+              </a>
+
+              <!-- Admin Menu 9: Script Runner -->
               <a href="#tools-script-runner" id="tools-script-runner-link" class="tools-menu-card" data-search-keywords="script runner apps script run command task automate tabs merge extract স্ক্রিপ্ট রানার অ্যাপস স্ক্রিপ্ট রান টাস্ক">
                 <div class="tools-card-icon-wrap tools-icon-script-runner" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -3274,6 +3295,510 @@
                   <button type="button" id="srun-copy-result-btn" class="btn btn-secondary btn-compact srun-mini-btn" data-i18n="srun.copy">Copy</button>
                 </div>
                 <pre id="srun-result-pre" class="srun-result-pre"></pre>
+              </section>
+            </div>
+          </div>
+        </div>
+
+        <!-- Admin Subview: Recruitment Bill Builder -->
+        <div id="tools-recruitment-bill-view" class="tools-subview hidden ata-nonprint" aria-label="Recruitment Bill">
+          <div class="ata-shell">
+            <header class="ata-header menu-mod-header">
+              <div class="ata-header-left">
+                <a href="#tools" id="rb-back-btn" class="ata-back-btn" data-i18n-aria-label="tools.backToMenuAria" aria-label="Back to Menu">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+                </a>
+                <div class="menu-mod-icon tools-icon-recruitment-bill" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="2" y="5" width="20" height="14" rx="2"></rect>
+                    <line x1="2" y1="10" x2="22" y2="10"></line>
+                    <line x1="6" y1="15" x2="10" y2="15"></line>
+                    <line x1="14" y1="15" x2="18" y2="15"></line>
+                  </svg>
+                </div>
+                <div class="ata-header-copy">
+                  <span class="menu-mod-eyebrow" data-i18n="menuHeader.eyebrow.recruitmentBill">Admin · Finance Bill</span>
+                  <h2 class="ata-header-title" data-i18n="tools.recruitmentBill.title">Recruitment Bill</h2>
+                  <p class="ata-header-sub" data-i18n="tools.recruitmentBill.viewSub">Prepare monthly recruitment conveyance statements from GuardsMaster (Excel &amp; PDF).</p>
+                </div>
+              </div>
+            </header>
+
+            <div id="rb-banner" class="ata-banner hidden" role="status" aria-live="polite">
+              <span id="rb-banner-text"></span>
+            </div>
+
+            <section id="rb-gate" class="ata-card ata-settings-card ata-nonprint hidden" aria-label="Admin Login Required">
+              <div class="ata-gate-inner">
+                <div class="ata-gate-copy">
+                  <h3 class="ata-card-title" data-i18n="rb.gateTitle">Admin Login Required</h3>
+                  <p class="ata-card-meta" data-i18n="rb.gateSub">Sign in with your Admin credentials from Attendance Settings to prepare Recruitment Bills.</p>
+                </div>
+                <div class="att-gate-mode-switch">
+                  <a href="#tools-attendance-admin-settings" class="btn btn-primary btn-compact ata-touch-btn">
+                    <span data-i18n="rb.gateBtn">Open Admin Sign In</span>
+                  </a>
+                </div>
+              </div>
+            </section>
+
+            <div id="rb-auth-content" class="rb-stack">
+              <!-- Statement Header Preview + Collapsible Settings -->
+              <section class="ata-card rb-card" aria-label="Recruitment Bill Header">
+                <div class="rb-preview-head-wrap">
+                  <div class="rb-preview-top-row">
+                    <span id="rb-prev-statement" class="rb-prev-statement">Statement of Employee A/C number, Name &amp; Amount</span>
+                    <div class="rb-preview-logo-actions">
+                      <img
+                        src="./assets/aistudio/images__1__44af763e.png"
+                        alt="G4S Logo"
+                        class="nr-sheet-logo"
+                        referrerpolicy="no-referrer"
+                      />
+                      <button type="button" id="rb-header-toggle-btn" class="nr-link-btn nr-header-edit-btn" aria-expanded="false" aria-controls="rb-header-fields" data-i18n="rb.editHeaderBtn">Edit Info</button>
+                    </div>
+                  </div>
+                  <div class="rb-preview-meta-band">
+                    <div class="rb-preview-meta-left">
+                      <div id="rb-prev-category" class="rb-prev-meta-line">Recruitment - Direct - GS</div>
+                      <div id="rb-prev-branch" class="rb-prev-meta-line is-bold">Branch Name: CUMILLA</div>
+                      <div id="rb-prev-bank" class="rb-prev-meta-line is-bold">Bank Name : Dutch Bangla Bank Ltd.</div>
+                    </div>
+                    <div id="rb-prev-month-badge" class="rb-prev-month-box">November, 2026</div>
+                  </div>
+                  <div id="rb-prev-headline" class="rb-prev-headline">Recruitment Bill for the month of November - 2026</div>
+                </div>
+
+                <div id="rb-header-fields" class="rb-header-fields hidden">
+                  <div class="nr-grid">
+                    <label class="nr-field" for="rb-month-select">
+                      <span class="nr-field-lbl" data-i18n="rb.monthLbl">Bill Month</span>
+                      <select id="rb-month-select" class="nr-input nr-select">
+                        <option value="January">January</option>
+                        <option value="February">February</option>
+                        <option value="March">March</option>
+                        <option value="April">April</option>
+                        <option value="May">May</option>
+                        <option value="June">June</option>
+                        <option value="July">July</option>
+                        <option value="August">August</option>
+                        <option value="September">September</option>
+                        <option value="October">October</option>
+                        <option value="November">November</option>
+                        <option value="December">December</option>
+                      </select>
+                    </label>
+                    <label class="nr-field" for="rb-year-input">
+                      <span class="nr-field-lbl" data-i18n="rb.yearLbl">Bill Year</span>
+                      <input type="number" id="rb-year-input" class="nr-input mono-input" min="2020" max="2099" />
+                    </label>
+                    <label class="nr-field" for="rb-branch-input">
+                      <span class="nr-field-lbl" data-i18n="rb.branchLbl">Branch Name</span>
+                      <input type="text" id="rb-branch-input" class="nr-input" placeholder="CUMILLA" />
+                    </label>
+                    <label class="nr-field" for="rb-sheet-tab-input">
+                      <span class="nr-field-lbl" data-i18n="rb.sheetTabLbl">Excel Tab Name</span>
+                      <input type="text" id="rb-sheet-tab-input" class="nr-input" maxlength="31" placeholder="DBBL" />
+                    </label>
+                    <label class="nr-field" for="rb-bank-header-input">
+                      <span class="nr-field-lbl" data-i18n="rb.bankHeaderLbl">Header Bank Name</span>
+                      <input type="text" id="rb-bank-header-input" class="nr-input" placeholder="Dutch Bangla Bank Ltd." />
+                    </label>
+                    <label class="nr-field" for="rb-default-bank-input">
+                      <span class="nr-field-lbl" data-i18n="rb.rowBankLbl">Default Row Bank</span>
+                      <input type="text" id="rb-default-bank-input" class="nr-input" placeholder="Dutch Bangla Bank Limited" />
+                    </label>
+                    <label class="nr-field nr-field-wide" for="rb-category-input">
+                      <span class="nr-field-lbl" data-i18n="rb.categoryLbl">Bill Category Line</span>
+                      <input type="text" id="rb-category-input" class="nr-input" placeholder="Recruitment - Direct - GS" />
+                    </label>
+                    <label class="nr-field nr-field-wide" for="rb-statement-input">
+                      <span class="nr-field-lbl" data-i18n="rb.statementLbl">Statement Header</span>
+                      <input type="text" id="rb-statement-input" class="nr-input" placeholder="Statement of Employee A/C number, Name &amp; Amount" />
+                    </label>
+                  </div>
+                </div>
+              </section>
+
+              <!-- Pick Guard from GuardsMaster -->
+              <section class="ata-card rb-card" aria-label="Add Employee from GuardsMaster">
+                <div class="nr-card-head">
+                  <h3 class="ata-card-title" data-i18n="rb.pickTitle">Add from GuardsMaster</h3>
+                  <div class="rb-master-head-right">
+                    <span id="rb-master-status" class="nr-master-status"></span>
+                    <button type="button" id="rb-refresh-master-btn" class="nr-link-btn" data-i18n="rb.refreshMaster">Refresh</button>
+                  </div>
+                </div>
+                <p id="rb-bank-pending-note" class="rb-bank-pending-note hidden" data-i18n="rb.bankPendingNote">
+                  GuardsMaster bank account columns will auto-fill once added — until then you can type A/C Number per row.
+                </p>
+                <div class="nr-picker-row">
+                  <div class="nr-search-wrap">
+                    <input
+                      type="text"
+                      id="rb-clock-search"
+                      class="nr-input"
+                      autocomplete="off"
+                      data-i18n-placeholder="rb.searchPh"
+                      placeholder="Search Clock No or Name from GuardsMaster..."
+                    />
+                    <div id="rb-clock-suggestions" class="nr-suggestions hidden" role="listbox" aria-label="GuardsMaster suggestions"></div>
+                  </div>
+                  <button type="button" id="rb-add-manual-btn" class="btn btn-secondary btn-compact ata-touch-btn">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                    <span data-i18n="rb.addManualBtn">Manual Entry</span>
+                  </button>
+                </div>
+              </section>
+
+              <!-- Bill Summary, Table & Export -->
+              <section class="ata-card rb-card" aria-label="Recruitment Bill Statement">
+                <div class="rb-stats-grid" aria-label="Bill Summary">
+                  <div class="pfexp-stat">
+                    <span class="pfexp-stat-lbl" data-i18n="rb.statCount">Employees</span>
+                    <strong id="rb-stat-count" class="pfexp-stat-val rb-tabular">0</strong>
+                  </div>
+                  <div class="pfexp-stat">
+                    <span class="pfexp-stat-lbl" data-i18n="rb.statTotal">Total (TK.)</span>
+                    <strong id="rb-stat-total" class="pfexp-stat-val rb-tabular">0.00</strong>
+                  </div>
+                  <div class="pfexp-stat">
+                    <span class="pfexp-stat-lbl" data-i18n="rb.statMonth">Bill Month</span>
+                    <strong id="rb-stat-month" class="pfexp-stat-val">--</strong>
+                  </div>
+                </div>
+
+                <div class="nr-export-wrap" aria-label="Recruitment Bill Export Controls">
+                  <div class="nr-format-row">
+                    <span class="ata-format-lbl" data-i18n="rb.formatLabel">Format</span>
+                    <div id="rb-format-group" class="ata-format-group nr-format-group" role="radiogroup" aria-label="Recruitment Bill Export Format">
+                      <button type="button" class="ata-format-btn is-active" data-format="excel" aria-checked="true" role="radio">
+                        <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="9" x2="9" y2="21"/></svg>
+                        <span data-i18n="rb.formatExcel">Excel</span>
+                      </button>
+                      <button type="button" class="ata-format-btn" data-format="pdf" aria-checked="false" role="radio">
+                        <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M9 15h6"/><path d="M9 11h6"/></svg>
+                        <span data-i18n="rb.formatPdf">PDF</span>
+                      </button>
+                    </div>
+                  </div>
+                  <div class="nr-export-bar" role="group" aria-label="Recruitment Bill Download and Share">
+                    <button type="button" id="rb-download-btn" class="btn btn-primary btn-compact nr-action-btn" disabled>
+                      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                      <span data-i18n="rb.downloadBtn">Download</span>
+                    </button>
+                    <button type="button" id="rb-share-btn" class="btn btn-secondary btn-compact nr-action-btn" disabled>
+                      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+                      <span data-i18n="rb.shareBtn">Share</span>
+                    </button>
+                  </div>
+                  <div class="rb-clear-row">
+                    <span class="nr-tap-hint" data-i18n="rb.tapHint">Type amount directly or tap a row to edit Bank / A/C</span>
+                    <button type="button" id="rb-clear-btn" class="nr-link-btn rb-clear-btn" disabled>
+                      <span id="rb-clear-btn-label" data-i18n="rb.clearBtn">Clear List</span>
+                    </button>
+                  </div>
+                </div>
+
+                <p id="rb-empty-note" class="nr-empty-note" data-i18n="rb.emptyNote">No employees added yet. Search GuardsMaster above or tap "Manual Entry".</p>
+
+                <div id="rb-table-wrap" class="rb-table-wrap hidden">
+                  <table class="rb-table" aria-label="Recruitment Bill Employees Table">
+                    <thead>
+                      <tr>
+                        <th class="rb-col-sl" data-i18n="rb.thSl">SL</th>
+                        <th class="rb-col-clock" data-i18n="rb.thClock">Clock</th>
+                        <th class="rb-col-name" data-i18n="rb.thName">Name of the Employee</th>
+                        <th class="rb-col-bank" data-i18n="rb.thBank">Bank Name</th>
+                        <th class="rb-col-ac" data-i18n="rb.thAc">A/C Number</th>
+                        <th class="rb-col-amount" data-i18n="rb.thAmount">Conveyance Amount (TK.)</th>
+                      </tr>
+                    </thead>
+                    <tbody id="rb-table-body"></tbody>
+                    <tfoot>
+                      <tr class="rb-total-row">
+                        <td colspan="5" class="rb-total-label" data-i18n="rb.totalLabel">Total Amount</td>
+                        <td id="rb-total-cell" class="rb-total-val rb-tabular">0.00</td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+
+                <div id="rb-sheet-footer" class="rb-sheet-footer hidden">
+                  <div id="rb-in-word-preview" class="rb-in-word">(In Word: Zero Taka only)</div>
+                  <div class="rb-sig-grid" aria-label="Signatories Preview">
+                    <div class="rb-sig-item">
+                      <span class="rb-sig-line" aria-hidden="true"></span>
+                      <strong>Managing Director</strong>
+                    </div>
+                    <div class="rb-sig-item">
+                      <span class="rb-sig-line" aria-hidden="true"></span>
+                      <strong>CFO &amp; Company Secretary</strong>
+                    </div>
+                    <div class="rb-sig-item">
+                      <span class="rb-sig-line" aria-hidden="true"></span>
+                      <strong>Sr. Manager</strong>
+                      <span>Cumilla Branch</span>
+                    </div>
+                    <div class="rb-sig-item">
+                      <span class="rb-sig-line" aria-hidden="true"></span>
+                      <strong>Prepared By</strong>
+                      <span>Executive, Cumilla</span>
+                    </div>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </div>
+        </div>
+
+        <!-- Admin Subview: Recruitment Bill Builder -->
+        <div id="tools-recruitment-bill-view" class="tools-subview hidden ata-nonprint" aria-label="Recruitment Bill">
+          <div class="ata-shell">
+            <header class="ata-header menu-mod-header">
+              <div class="ata-header-left">
+                <a href="#tools" id="rb-back-btn" class="ata-back-btn" data-i18n-aria-label="tools.backToMenuAria" aria-label="Back to Menu">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+                </a>
+                <div class="menu-mod-icon tools-icon-recruitment-bill" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="2" y="5" width="20" height="14" rx="2"></rect>
+                    <line x1="2" y1="10" x2="22" y2="10"></line>
+                    <line x1="6" y1="15" x2="10" y2="15"></line>
+                    <line x1="14" y1="15" x2="18" y2="15"></line>
+                  </svg>
+                </div>
+                <div class="ata-header-copy">
+                  <span class="menu-mod-eyebrow" data-i18n="menuHeader.eyebrow.recruitmentBill">Admin · Finance Bill</span>
+                  <h2 class="ata-header-title" data-i18n="tools.recruitmentBill.title">Recruitment Bill</h2>
+                  <p class="ata-header-sub" data-i18n="tools.recruitmentBill.viewSub">Prepare monthly recruitment conveyance statements from GuardsMaster (Excel &amp; PDF).</p>
+                </div>
+              </div>
+            </header>
+
+            <div id="rb-banner" class="ata-banner hidden" role="status" aria-live="polite">
+              <span id="rb-banner-text"></span>
+            </div>
+
+            <section id="rb-gate" class="ata-card ata-settings-card ata-nonprint hidden" aria-label="Admin Login Required">
+              <div class="ata-gate-inner">
+                <div class="ata-gate-copy">
+                  <h3 class="ata-card-title" data-i18n="rb.gateTitle">Admin Login Required</h3>
+                  <p class="ata-card-meta" data-i18n="rb.gateSub">Sign in with your Admin credentials from Attendance Settings to prepare Recruitment Bills.</p>
+                </div>
+                <div class="att-gate-mode-switch">
+                  <a href="#tools-attendance-admin-settings" class="btn btn-primary btn-compact ata-touch-btn">
+                    <span data-i18n="rb.gateBtn">Open Admin Sign In</span>
+                  </a>
+                </div>
+              </div>
+            </section>
+
+            <div id="rb-auth-content" class="rb-stack">
+              <!-- Statement Header Preview + Collapsible Settings -->
+              <section class="ata-card rb-card" aria-label="Recruitment Bill Header">
+                <div class="rb-preview-head-wrap">
+                  <div class="rb-preview-top-row">
+                    <span id="rb-prev-statement" class="rb-prev-statement">Statement of Employee A/C number, Name &amp; Amount</span>
+                    <div class="rb-preview-logo-actions">
+                      <img
+                        src="./assets/aistudio/images__1__44af763e.png"
+                        alt="G4S Logo"
+                        class="nr-sheet-logo"
+                        referrerpolicy="no-referrer"
+                      />
+                      <button type="button" id="rb-header-toggle-btn" class="nr-link-btn nr-header-edit-btn" aria-expanded="false" aria-controls="rb-header-fields" data-i18n="rb.editHeaderBtn">Edit Info</button>
+                    </div>
+                  </div>
+                  <div class="rb-preview-meta-band">
+                    <div class="rb-preview-meta-left">
+                      <div id="rb-prev-category" class="rb-prev-meta-line">Recruitment - Direct - GS</div>
+                      <div id="rb-prev-branch" class="rb-prev-meta-line is-bold">Branch Name: CUMILLA</div>
+                      <div id="rb-prev-bank" class="rb-prev-meta-line is-bold">Bank Name : Dutch Bangla Bank Ltd.</div>
+                    </div>
+                    <div id="rb-prev-month-badge" class="rb-prev-month-box">November, 2026</div>
+                  </div>
+                  <div id="rb-prev-headline" class="rb-prev-headline">Recruitment Bill for the month of November - 2026</div>
+                </div>
+
+                <div id="rb-header-fields" class="rb-header-fields hidden">
+                  <div class="nr-grid">
+                    <label class="nr-field" for="rb-month-select">
+                      <span class="nr-field-lbl" data-i18n="rb.monthLbl">Bill Month</span>
+                      <select id="rb-month-select" class="nr-input nr-select">
+                        <option value="January">January</option>
+                        <option value="February">February</option>
+                        <option value="March">March</option>
+                        <option value="April">April</option>
+                        <option value="May">May</option>
+                        <option value="June">June</option>
+                        <option value="July">July</option>
+                        <option value="August">August</option>
+                        <option value="September">September</option>
+                        <option value="October">October</option>
+                        <option value="November">November</option>
+                        <option value="December">December</option>
+                      </select>
+                    </label>
+                    <label class="nr-field" for="rb-year-input">
+                      <span class="nr-field-lbl" data-i18n="rb.yearLbl">Bill Year</span>
+                      <input type="number" id="rb-year-input" class="nr-input mono-input" min="2020" max="2099" />
+                    </label>
+                    <label class="nr-field" for="rb-branch-input">
+                      <span class="nr-field-lbl" data-i18n="rb.branchLbl">Branch Name</span>
+                      <input type="text" id="rb-branch-input" class="nr-input" placeholder="CUMILLA" />
+                    </label>
+                    <label class="nr-field" for="rb-sheet-tab-input">
+                      <span class="nr-field-lbl" data-i18n="rb.sheetTabLbl">Excel Tab Name</span>
+                      <input type="text" id="rb-sheet-tab-input" class="nr-input" maxlength="31" placeholder="DBBL" />
+                    </label>
+                    <label class="nr-field" for="rb-bank-header-input">
+                      <span class="nr-field-lbl" data-i18n="rb.bankHeaderLbl">Header Bank Name</span>
+                      <input type="text" id="rb-bank-header-input" class="nr-input" placeholder="Dutch Bangla Bank Ltd." />
+                    </label>
+                    <label class="nr-field" for="rb-default-bank-input">
+                      <span class="nr-field-lbl" data-i18n="rb.rowBankLbl">Default Row Bank</span>
+                      <input type="text" id="rb-default-bank-input" class="nr-input" placeholder="Dutch Bangla Bank Limited" />
+                    </label>
+                    <label class="nr-field nr-field-wide" for="rb-category-input">
+                      <span class="nr-field-lbl" data-i18n="rb.categoryLbl">Bill Category Line</span>
+                      <input type="text" id="rb-category-input" class="nr-input" placeholder="Recruitment - Direct - GS" />
+                    </label>
+                    <label class="nr-field nr-field-wide" for="rb-statement-input">
+                      <span class="nr-field-lbl" data-i18n="rb.statementLbl">Statement Header</span>
+                      <input type="text" id="rb-statement-input" class="nr-input" placeholder="Statement of Employee A/C number, Name &amp; Amount" />
+                    </label>
+                  </div>
+                </div>
+              </section>
+
+              <!-- Pick Guard from GuardsMaster -->
+              <section class="ata-card rb-card" aria-label="Add Employee from GuardsMaster">
+                <div class="nr-card-head">
+                  <h3 class="ata-card-title" data-i18n="rb.pickTitle">Add from GuardsMaster</h3>
+                  <div class="rb-master-head-right">
+                    <span id="rb-master-status" class="nr-master-status"></span>
+                    <button type="button" id="rb-refresh-master-btn" class="nr-link-btn" data-i18n="rb.refreshMaster">Refresh</button>
+                  </div>
+                </div>
+                <p id="rb-bank-pending-note" class="rb-bank-pending-note hidden" data-i18n="rb.bankPendingNote">
+                  GuardsMaster bank account columns will auto-fill once added — until then you can type A/C Number per row.
+                </p>
+                <div class="nr-picker-row">
+                  <div class="nr-search-wrap">
+                    <input
+                      type="text"
+                      id="rb-clock-search"
+                      class="nr-input"
+                      autocomplete="off"
+                      data-i18n-placeholder="rb.searchPh"
+                      placeholder="Search Clock No or Name from GuardsMaster..."
+                    />
+                    <div id="rb-clock-suggestions" class="nr-suggestions hidden" role="listbox" aria-label="GuardsMaster suggestions"></div>
+                  </div>
+                  <button type="button" id="rb-add-manual-btn" class="btn btn-secondary btn-compact ata-touch-btn">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                    <span data-i18n="rb.addManualBtn">Manual Entry</span>
+                  </button>
+                </div>
+              </section>
+
+              <!-- Bill Summary, Table & Export -->
+              <section class="ata-card rb-card" aria-label="Recruitment Bill Statement">
+                <div class="rb-stats-grid" aria-label="Bill Summary">
+                  <div class="pfexp-stat">
+                    <span class="pfexp-stat-lbl" data-i18n="rb.statCount">Employees</span>
+                    <strong id="rb-stat-count" class="pfexp-stat-val rb-tabular">0</strong>
+                  </div>
+                  <div class="pfexp-stat">
+                    <span class="pfexp-stat-lbl" data-i18n="rb.statTotal">Total (TK.)</span>
+                    <strong id="rb-stat-total" class="pfexp-stat-val rb-tabular">0.00</strong>
+                  </div>
+                  <div class="pfexp-stat">
+                    <span class="pfexp-stat-lbl" data-i18n="rb.statMonth">Bill Month</span>
+                    <strong id="rb-stat-month" class="pfexp-stat-val">--</strong>
+                  </div>
+                </div>
+
+                <div class="nr-export-wrap" aria-label="Recruitment Bill Export Controls">
+                  <div class="nr-format-row">
+                    <span class="ata-format-lbl" data-i18n="rb.formatLabel">Format</span>
+                    <div id="rb-format-group" class="ata-format-group nr-format-group" role="radiogroup" aria-label="Recruitment Bill Export Format">
+                      <button type="button" class="ata-format-btn is-active" data-format="excel" aria-checked="true" role="radio">
+                        <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="9" x2="9" y2="21"/></svg>
+                        <span data-i18n="rb.formatExcel">Excel</span>
+                      </button>
+                      <button type="button" class="ata-format-btn" data-format="pdf" aria-checked="false" role="radio">
+                        <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M9 15h6"/><path d="M9 11h6"/></svg>
+                        <span data-i18n="rb.formatPdf">PDF</span>
+                      </button>
+                    </div>
+                  </div>
+                  <div class="nr-export-bar" role="group" aria-label="Recruitment Bill Download and Share">
+                    <button type="button" id="rb-download-btn" class="btn btn-primary btn-compact nr-action-btn" disabled>
+                      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                      <span data-i18n="rb.downloadBtn">Download</span>
+                    </button>
+                    <button type="button" id="rb-share-btn" class="btn btn-secondary btn-compact nr-action-btn" disabled>
+                      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+                      <span data-i18n="rb.shareBtn">Share</span>
+                    </button>
+                  </div>
+                  <div class="rb-clear-row">
+                    <span class="nr-tap-hint" data-i18n="rb.tapHint">Type amount directly or tap a row to edit Bank / A/C</span>
+                    <button type="button" id="rb-clear-btn" class="nr-link-btn rb-clear-btn" disabled>
+                      <span id="rb-clear-btn-label" data-i18n="rb.clearBtn">Clear List</span>
+                    </button>
+                  </div>
+                </div>
+
+                <p id="rb-empty-note" class="nr-empty-note" data-i18n="rb.emptyNote">No employees added yet. Search GuardsMaster above or tap "Manual Entry".</p>
+
+                <div id="rb-table-wrap" class="rb-table-wrap hidden">
+                  <table class="rb-table" aria-label="Recruitment Bill Employees Table">
+                    <thead>
+                      <tr>
+                        <th class="rb-col-sl" data-i18n="rb.thSl">SL</th>
+                        <th class="rb-col-clock" data-i18n="rb.thClock">Clock</th>
+                        <th class="rb-col-name" data-i18n="rb.thName">Name of the Employee</th>
+                        <th class="rb-col-bank" data-i18n="rb.thBank">Bank Name</th>
+                        <th class="rb-col-ac" data-i18n="rb.thAc">A/C Number</th>
+                        <th class="rb-col-amount" data-i18n="rb.thAmount">Conveyance Amount (TK.)</th>
+                      </tr>
+                    </thead>
+                    <tbody id="rb-table-body"></tbody>
+                    <tfoot>
+                      <tr class="rb-total-row">
+                        <td colspan="5" class="rb-total-label" data-i18n="rb.totalLabel">Total Amount</td>
+                        <td id="rb-total-cell" class="rb-total-val rb-tabular">0.00</td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+
+                <div id="rb-sheet-footer" class="rb-sheet-footer hidden">
+                  <div id="rb-in-word-preview" class="rb-in-word">(In Word: Zero Taka only)</div>
+                  <div class="rb-sig-grid" aria-label="Signatories Preview">
+                    <div class="rb-sig-item">
+                      <span class="rb-sig-line" aria-hidden="true"></span>
+                      <strong>Managing Director</strong>
+                    </div>
+                    <div class="rb-sig-item">
+                      <span class="rb-sig-line" aria-hidden="true"></span>
+                      <strong>CFO &amp; Company Secretary</strong>
+                    </div>
+                    <div class="rb-sig-item">
+                      <span class="rb-sig-line" aria-hidden="true"></span>
+                      <strong>Sr. Manager</strong>
+                      <span>Cumilla Branch</span>
+                    </div>
+                    <div class="rb-sig-item">
+                      <span class="rb-sig-line" aria-hidden="true"></span>
+                      <strong>Prepared By</strong>
+                      <span>Executive, Cumilla</span>
+                    </div>
+                  </div>
+                </div>
               </section>
             </div>
           </div>
@@ -7347,6 +7872,56 @@ Best regards,</textarea>
           </button>
           <button type="button" id="nr-ng-cancel-btn" class="btn btn-secondary btn-compact ata-touch-btn">
             <span data-i18n="nr.cancelBtn">Cancel</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div id="rb-row-modal" class="nr-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="rb-row-modal-title">
+      <div class="nr-modal-card">
+        <div class="nr-modal-handle" aria-hidden="true"></div>
+        <div class="nr-card-head">
+          <h3 id="rb-row-modal-title" class="ata-card-title" data-i18n="rb.modalEditTitle">Edit Employee</h3>
+          <button type="button" id="rb-row-close-btn" class="nr-modal-close" aria-label="Close">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </button>
+        </div>
+        <div class="nr-modal-fields">
+          <div class="nr-grid">
+            <label class="nr-field" for="rb-row-clock">
+              <span class="nr-field-lbl" data-i18n="rb.thClock">Clock</span>
+              <input type="text" id="rb-row-clock" class="nr-input mono-input" placeholder="e.g. 170378" />
+            </label>
+            <label class="nr-field" for="rb-row-amt">
+              <span class="nr-field-lbl" data-i18n="rb.thAmount">Conveyance Amount (TK.)</span>
+              <input type="number" id="rb-row-amt" class="nr-input mono-input" step="0.01" min="0" inputmode="decimal" placeholder="0.00" />
+            </label>
+          </div>
+          <label class="nr-field" for="rb-row-name">
+            <span class="nr-field-lbl" data-i18n="rb.thName">Name of the Employee</span>
+            <input type="text" id="rb-row-name" class="nr-input" placeholder="Enter employee name" />
+          </label>
+          <label class="nr-field" for="rb-row-bank">
+            <span class="nr-field-lbl" data-i18n="rb.thBank">Bank Name</span>
+            <input type="text" id="rb-row-bank" class="nr-input" placeholder="Dutch Bangla Bank Limited" />
+          </label>
+          <label class="nr-field" for="rb-row-ac">
+            <span class="nr-field-lbl" data-i18n="rb.thAc">A/C Number</span>
+            <input type="text" id="rb-row-ac" class="nr-input mono-input" placeholder="e.g. 165.103.1523977" />
+          </label>
+        </div>
+        <div class="nr-row-edit-btns" style="margin-top:8px;">
+          <button type="button" id="rb-row-up-btn" class="btn btn-secondary btn-compact ata-touch-btn" data-i18n="nr.moveUp">Move up</button>
+          <button type="button" id="rb-row-down-btn" class="btn btn-secondary btn-compact ata-touch-btn" data-i18n="nr.moveDown">Move down</button>
+        </div>
+        <div class="nr-modal-actions">
+          <button type="button" id="rb-row-save-btn" class="btn btn-primary btn-compact ata-touch-btn">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg>
+            <span data-i18n="nr.rowSaveBtn">Save</span>
+          </button>
+          <button type="button" id="rb-row-delete-btn" class="btn btn-secondary btn-compact ata-touch-btn nr-row-del-confirm">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
+            <span data-i18n="nr.rowDelBtn">Delete</span>
           </button>
         </div>
       </div>
