@@ -6437,6 +6437,44 @@ html.dark .srun-risk-badge.is-high {
   color: #fca5a5;
 }
 
+.srun-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 2px 0;
+}
+
+.srun-section-title {
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: #0f172a;
+}
+
+.srun-perm-tag {
+  font-size: 0.62rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: #dcfce7;
+  color: #166534;
+  border: 1px solid #86efac;
+}
+
+.srun-saved-pill {
+  font-size: 0.62rem;
+  font-weight: 700;
+  color: #047857;
+  white-space: nowrap;
+}
+
+.srun-guards-card {
+  border-color: rgba(30, 58, 138, 0.25);
+  background: #eff6ff;
+}
+
 .srun-bank-card {
   border-color: rgba(15, 118, 110, 0.28);
   background: #f0fdfa;
@@ -6446,6 +6484,43 @@ html.dark .srun-risk-badge.is-high {
   margin: 0 0 8px;
 }
 
+.srun-other-details {
+  padding: 0;
+  overflow: hidden;
+}
+
+.srun-other-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #475569;
+  cursor: pointer;
+  list-style: none;
+}
+
+.srun-other-summary::-webkit-details-marker {
+  display: none;
+}
+
+.srun-other-summary::after {
+  content: '▾';
+  font-size: 0.85rem;
+  color: #64748b;
+  transition: transform 0.15s ease;
+}
+
+.srun-other-details[open] .srun-other-summary::after {
+  transform: rotate(180deg);
+}
+
+.srun-other-body {
+  padding: 0 10px 10px;
+}
+
 .rb-import-bank-link {
   display: inline-block;
   margin-left: 6px;
@@ -6453,6 +6528,26 @@ html.dark .srun-risk-badge.is-high {
   color: #0f766e;
   text-decoration: underline;
   white-space: nowrap;
+}
+
+html.dark .srun-section-title,
+html.dark .srun-other-summary {
+  color: #e2e8f0;
+}
+
+html.dark .srun-perm-tag {
+  background: rgba(16, 185, 129, 0.18);
+  border-color: rgba(52, 211, 153, 0.42);
+  color: #6ee7b7;
+}
+
+html.dark .srun-saved-pill {
+  color: #6ee7b7;
+}
+
+html.dark .srun-guards-card {
+  background: rgba(30, 58, 138, 0.16);
+  border-color: rgba(96, 165, 250, 0.3);
 }
 
 html.dark .srun-bank-card {

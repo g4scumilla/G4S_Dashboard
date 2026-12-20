@@ -2283,10 +2283,34 @@ function handleExportPfList_(options) {
 
 const ADMIN_TASK_REGISTRY_ = [
   {
+    id: 'build_guards_master',
+    title: 'New Guards Details Sync',
+    description: 'Pulls all guard details (EN, BN, NID, Phone, Posting, Joining, Bank if present) from your source sheet into exact GuardsMaster columns while keeping all website functions intact.',
+    risk: 'write',
+    category: 'regular',
+    permanent: true,
+    run: function (payload) {
+      return buildGuardsMasterTab_(payload);
+    }
+  },
+  {
+    id: 'extract_bank_accounts',
+    title: 'Bank Account Update',
+    description: 'Monthly run before Recruitment Bills: scans every tab of your bank sheet, pulls Bank Name & Bank Account Number by Clock Number, and updates GuardsMaster.',
+    risk: 'write',
+    category: 'regular',
+    permanent: true,
+    run: function (payload) {
+      return extractBankAccountsFromSheet_(payload);
+    }
+  },
+  {
     id: 'list_tabs',
     title: 'Inspect Workbook Tabs',
     description: 'Lists every tab name, row count, column count & headers (read-only).',
     risk: 'safe',
+    category: 'utility',
+    permanent: false,
     run: function () {
       return listWorkbookTabsSummary_();
     }
@@ -2296,6 +2320,8 @@ const ADMIN_TASK_REGISTRY_ = [
     title: 'Workbook & Quota Summary',
     description: 'Checks merged PF status, remaining daily mail quota & Drive storage.',
     risk: 'safe',
+    category: 'utility',
+    permanent: false,
     run: function () {
       const ss = SpreadsheetApp.getActiveSpreadsheet();
       const merged = hasMergedPfTabs_(ss);
@@ -2307,24 +2333,6 @@ const ADMIN_TASK_REGISTRY_ = [
         remainingMailQuota: getSafeRemainingMailQuota_(),
         driveStorage: getDriveStorageSummary_()
       };
-    }
-  },
-  {
-    id: 'build_guards_master',
-    title: 'Build Guards Master Tab',
-    description: 'Creates/refreshes "GuardsMaster" combining existing roster, List, Logs, Attendance + optional Extra Guards Sheet (EN & BN).',
-    risk: 'write',
-    run: function (payload) {
-      return buildGuardsMasterTab_(payload);
-    }
-  },
-  {
-    id: 'extract_bank_accounts',
-    title: 'Extract Bank Account Numbers',
-    description: 'Scans every tab of a Google Sheet in the same account, pulls bank A/C numbers & bank names by Clock Number, and updates GuardsMaster.',
-    risk: 'write',
-    run: function (payload) {
-      return extractBankAccountsFromSheet_(payload);
     }
   }
 ];
@@ -2348,16 +2356,39 @@ function getConfiguredRunnerKey_() {
   }
 }
 
+function getSavedScriptSheetId_(propKey) {
+  try {
+    return extractSpreadsheetId_(PropertiesService.getScriptProperties().getProperty(propKey) || '');
+  } catch (_) {
+    return '';
+  }
+}
+
+function saveScriptSheetId_(propKey, sheetId) {
+  const cleanId = extractSpreadsheetId_(sheetId);
+  if (!cleanId) return false;
+  try {
+    PropertiesService.getScriptProperties().setProperty(propKey, cleanId);
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
 function handleListAdminTasks_() {
   return {
     ok: true,
     keyConfigured: Boolean(getConfiguredRunnerKey_()),
+    savedGuardsSheetConfigured: Boolean(getSavedScriptSheetId_('GUARDS_INFO_SHEET_ID')),
+    savedBankSheetConfigured: Boolean(getSavedScriptSheetId_('BANK_ACCOUNTS_SHEET_ID')),
     tasks: ADMIN_TASK_REGISTRY_.map(function (t) {
       return {
         id: t.id,
         title: t.title,
         description: t.description,
-        risk: t.risk
+        risk: t.risk,
+        category: t.category || 'utility',
+        permanent: Boolean(t.permanent)
       };
     })
   };
@@ -2663,10 +2694,25 @@ function buildGuardsMasterTab_(payload) {
     return map[clock];
   }
 
-  // 0) Snapshot existing GuardsMaster base/PF/Extra/[User Input]/Bank state so data is preserved across rebuilds
+  // 0) Snapshot existing GuardsMaster base/PF/Extra/[User Input]/Bank/custom state so data is preserved across rebuilds
   const prevMasterSheet = ss.getSheetByName(TAB_NAME);
   const prevMasterByClock = {};
   const prevMasterOrder = [];
+  const knownHeaderKeys = {};
+  [
+    'sl', 'clock number', 'employee name', 'designation / rank',
+    'joining date', 'service length', 'pf status', 'pf activated',
+    'list submitted', 'list sl', 'submission id', 'submitted at',
+    'latest duty post', 'attendance logs', 'sources'
+  ].forEach(function (k) { knownHeaderKeys[k] = true; });
+  EXTRA_GUARD_FIELDS_.forEach(function (f) { knownHeaderKeys[normalizeHeaderKey_(f.header)] = true; });
+  USER_INPUT_IDCARD_FIELDS_.forEach(function (f) { knownHeaderKeys[normalizeHeaderKey_(f.header)] = true; });
+  BANK_ACCOUNT_FIELDS_.forEach(function (f) {
+    knownHeaderKeys[normalizeHeaderKey_(f.header)] = true;
+    f.aliases.forEach(function (a) { knownHeaderKeys[normalizeHeaderKey_(a)] = true; });
+  });
+  const prevCustomCols = []; // [{ header, index }]
+
   let prevMasterHasExtra = false;
   let prevMasterHasBank = false;
   if (prevMasterSheet && prevMasterSheet.getLastRow() >= 3 && prevMasterSheet.getLastColumn() >= 8) {
@@ -2675,8 +2721,14 @@ function buildGuardsMasterTab_(payload) {
     const pmHeaderRow = prevMasterSheet.getRange(2, 1, 1, pmLastCol).getDisplayValues()[0];
     const pmHeaderMap = {};
     for (let c = 0; c < pmHeaderRow.length; c++) {
-      const hk = normalizeHeaderKey_(pmHeaderRow[c]);
-      if (hk && pmHeaderMap[hk] === undefined) pmHeaderMap[hk] = c;
+      const rawH = cleanFieldValue_(pmHeaderRow[c]);
+      const hk = normalizeHeaderKey_(rawH);
+      if (hk && pmHeaderMap[hk] === undefined) {
+        pmHeaderMap[hk] = c;
+        if (!knownHeaderKeys[hk] && !/^column\s*\d+$/i.test(rawH)) {
+          prevCustomCols.push({ header: rawH, index: c });
+        }
+      }
     }
 
     const pmExtraIdx = EXTRA_GUARD_FIELDS_.map(function (f) {
@@ -2745,6 +2797,11 @@ function buildGuardsMasterTab_(payload) {
           if (bv) bankSnap[bf.key] = bv;
         }
       }
+      const customSnap = {};
+      for (let cc = 0; cc < prevCustomCols.length; cc++) {
+        const cv = cleanFieldValue_(pmDisp[i][prevCustomCols[cc].index]);
+        if (cv) customSnap[prevCustomCols[cc].header] = cv;
+      }
       prevMasterByClock[clk] = {
         name: cleanFieldValue_(pmDisp[i][pmNameCol]),
         rank: cleanFieldValue_(pmDisp[i][pmRankCol]),
@@ -2754,7 +2811,8 @@ function buildGuardsMasterTab_(payload) {
         isNewFromUserInput: statusTxt.indexOf('new (user input)') !== -1,
         extra: extraSnap,
         userInput: userSnap,
-        bank: bankSnap
+        bank: bankSnap,
+        custom: customSnap
       };
       prevMasterOrder.push(clk);
     }
@@ -2954,16 +3012,17 @@ function buildGuardsMasterTab_(payload) {
     }
   }
 
-  // 5) Optional External Guards Info Sheet (passed securely via payload or Script Property)
+  // 5) Optional External Guards Info Sheet (passed securely via payload or saved permanently in Script Properties)
   let rawExtraRef = String((payload && (payload.extraSheetUrl || payload.extraSheetId)) || '').trim();
+  const extraRefProvided = Boolean(rawExtraRef);
   if (!rawExtraRef) {
-    try {
-      rawExtraRef = String(PropertiesService.getScriptProperties().getProperty('GUARDS_INFO_SHEET_ID') || '').trim();
-    } catch (_) {}
+    rawExtraRef = getSavedScriptSheetId_('GUARDS_INFO_SHEET_ID');
   }
   const extraSheetId = extractSpreadsheetId_(rawExtraRef);
+  let extraSheetHasBank = false;
   const extraStats = {
     configured: Boolean(extraSheetId),
+    sourceSheetSaved: false,
     sourceName: '',
     tabsScanned: [],
     scannedRows: 0,
@@ -2971,6 +3030,7 @@ function buildGuardsMasterTab_(payload) {
     newGuardsAdded: 0,
     detectedColumns: 0,
     fieldsPopulated: 0,
+    bankFieldsPopulated: 0,
     error: ''
   };
 
@@ -2978,8 +3038,20 @@ function buildGuardsMasterTab_(payload) {
     try {
       const extSs = SpreadsheetApp.openById(extraSheetId);
       extraStats.sourceName = extSs.getName();
+      if (extraRefProvided) {
+        extraStats.sourceSheetSaved = saveScriptSheetId_('GUARDS_INFO_SHEET_ID', extraSheetId);
+      } else {
+        extraStats.sourceSheetSaved = true;
+      }
       const extSheets = extSs.getSheets();
-      const clockAliases = ['clock no', 'clock', 'clock number', 'clockno', 'employee clock'];
+      const clockAliases = [
+        'clock no', 'clock', 'clock number', 'clockno', 'clock #', 'clk', 'clk no',
+        'employee clock', 'emp code', 'emp id', 'emp no', 'employee code',
+        'employee id', 'employee no', 'staff id', 'guard id', 'id no', 'service no'
+      ];
+      const nameAliases = ['employee name', 'name of the employee', 'name of employee', 'guard name', 'full name', 'name'];
+      const rankAliases = ['designation / rank', 'designation', 'rank', 'post', 'position'];
+      const joiningAliases = ['joining date', 'date of joining', 'join date', 'joining', 'doj'];
 
       // Build unpadded numeric lookup index so "01234" also matches "1234" if formatting differs
       const unpaddedClockIndex = {};
@@ -3000,7 +3072,7 @@ function buildGuardsMasterTab_(payload) {
         const lc = sh.getLastColumn();
         if (lr < 2 || lc < 2) continue;
 
-        const scanRows = Math.min(lr, 8);
+        const scanRows = Math.min(lr, 20);
         const scanCols = Math.min(lc, 60);
         const topVals = sh.getRange(1, 1, scanRows, scanCols).getDisplayValues();
         let headerRowIdx = -1;
@@ -3009,7 +3081,7 @@ function buildGuardsMasterTab_(payload) {
 
         for (let r = 0; r < topVals.length; r++) {
           for (let c = 0; c < topVals[r].length; c++) {
-            const key = normalizeHeaderKey_(topVals[r][c]);
+            const key = normalizeHeaderKey_(topVals[r][c]).replace(/\.$/, '').trim();
             if (clockAliases.indexOf(key) !== -1) {
               headerRowIdx = r;
               headerRowDisp = topVals[r];
@@ -3026,36 +3098,39 @@ function buildGuardsMasterTab_(payload) {
 
         const headerIndexMap = {};
         for (let c = 0; c < headerRowDisp.length; c++) {
-          const hk = normalizeHeaderKey_(headerRowDisp[c]);
+          const hk = normalizeHeaderKey_(headerRowDisp[c]).replace(/\.$/, '').trim();
           if (hk && headerIndexMap[hk] === undefined) {
             headerIndexMap[hk] = c;
           }
         }
 
+        const findByAliases = function (aliases) {
+          for (let a = 0; a < aliases.length; a++) {
+            const ak = normalizeHeaderKey_(aliases[a]).replace(/\.$/, '').trim();
+            if (headerIndexMap[ak] !== undefined) return headerIndexMap[ak];
+          }
+          return -1;
+        };
+
         const fieldColMap = [];
         for (let f = 0; f < EXTRA_GUARD_FIELDS_.length; f++) {
           const def = EXTRA_GUARD_FIELDS_[f];
-          let foundIdx = -1;
-          for (let a = 0; a < def.aliases.length; a++) {
-            const ak = normalizeHeaderKey_(def.aliases[a]);
-            if (headerIndexMap[ak] !== undefined) {
-              foundIdx = headerIndexMap[ak];
-              break;
-            }
-          }
+          const foundIdx = findByAliases(def.aliases);
           fieldColMap.push(foundIdx);
           if (foundIdx >= 0) detectedColSet[f] = true;
         }
 
-        const extNameCol = headerIndexMap['name'] !== undefined ? headerIndexMap['name'] : -1;
-        const extRankCol = headerIndexMap['rank'] !== undefined
-          ? headerIndexMap['rank']
-          : (headerIndexMap['designation'] !== undefined ? headerIndexMap['designation'] : -1);
-        const extJoiningCol = headerIndexMap['joining date'] !== undefined
-          ? headerIndexMap['joining date']
-          : (headerIndexMap['joining'] !== undefined
-            ? headerIndexMap['joining']
-            : (headerIndexMap['doj'] !== undefined ? headerIndexMap['doj'] : -1));
+        const bankFieldColMap = {};
+        for (let b = 0; b < BANK_ACCOUNT_FIELDS_.length; b++) {
+          const bf = BANK_ACCOUNT_FIELDS_[b];
+          const bCol = findByAliases([bf.header].concat(bf.aliases));
+          bankFieldColMap[bf.key] = bCol;
+          if (bCol >= 0) extraSheetHasBank = true;
+        }
+
+        const extNameCol = findByAliases(nameAliases);
+        const extRankCol = findByAliases(rankAliases);
+        const extJoiningCol = findByAliases(joiningAliases);
 
         const dataStartRow = headerRowIdx + 2; // 1-based
         if (lr < dataStartRow) continue;
@@ -3067,7 +3142,7 @@ function buildGuardsMasterTab_(payload) {
         for (let i = 0; i < extRows.length; i++) {
           const row = extRows[i];
           const clk = normalizeClockInput_(row[extClockCol]);
-          if (!clk) continue;
+          if (!clk || /^(total|grand\s*total|sub\s*total|sl|clock|clock\s*no|clock\s*number)$/i.test(clk)) continue;
           extraStats.scannedRows++;
 
           let g = map[clk];
@@ -3093,13 +3168,13 @@ function buildGuardsMasterTab_(payload) {
             extraStats.matchedGuards++;
           }
 
-          // Smart-merge overlapping columns (English Name & Rank) into the single main columns
+          // Smart-merge core columns (English Name, Rank & Joining Date) into the single main columns
           if (extNameCol >= 0) {
-            const mergedNm = pickBetterMergedText_(g.name, row[extNameCol]);
+            const mergedNm = pickBetterMergedText_(g.name, sanitizeSheetTextValue_(row[extNameCol]));
             if (mergedNm) g.name = mergedNm;
           }
           if (extRankCol >= 0) {
-            const mergedRk = pickBetterMergedText_(g.rank, row[extRankCol]);
+            const mergedRk = pickBetterMergedText_(g.rank, sanitizeSheetTextValue_(row[extRankCol]));
             if (mergedRk) g.rank = mergedRk;
           }
           if (extJoiningCol >= 0 && !g.joiningDate && extRawRows) {
@@ -3117,19 +3192,31 @@ function buildGuardsMasterTab_(payload) {
           for (let f = 0; f < EXTRA_GUARD_FIELDS_.length; f++) {
             const colIdx = fieldColMap[f];
             if (colIdx < 0) continue;
-            const val = String(row[colIdx] || '').trim();
+            const val = sanitizeSheetTextValue_(row[colIdx]);
             if (val && !g.extra[f]) {
               g.extra[f] = val;
               extraStats.fieldsPopulated++;
             }
           }
+
+          for (let b = 0; b < BANK_ACCOUNT_FIELDS_.length; b++) {
+            const bf = BANK_ACCOUNT_FIELDS_[b];
+            const bCol = bankFieldColMap[bf.key];
+            if (bCol < 0) continue;
+            const bVal = sanitizeSheetTextValue_(row[bCol]);
+            if (bVal && !g.bank[bf.key]) {
+              g.bank[bf.key] = bVal;
+              extraStats.bankFieldsPopulated++;
+            }
+          }
+
           g.sources[tabLabel || 'ExtraSheet'] = true;
         }
       }
 
       extraStats.detectedColumns = Object.keys(detectedColSet).length;
       if (extraStats.tabsScanned.length === 0) {
-        extraStats.error = 'No tab with a "Clock No" header column was found in the extra sheet.';
+        extraStats.error = 'No tab with a "Clock No" header column was found in the source sheet.';
       }
     } catch (extErr) {
       extraStats.error = String((extErr && extErr.message) || extErr);
@@ -3155,9 +3242,9 @@ function buildGuardsMasterTab_(payload) {
     }
   }
 
-  // 7) Preserve previous Extra Sheet & Bank Account fields across rebuilds
+  // 7) Always preserve existing Extra Sheet, Bank Account & custom columns across rebuilds
   const hasFreshExtra = extraStats.configured && !extraStats.error;
-  if (!hasFreshExtra && prevMasterHasExtra) {
+  if (prevMasterHasExtra) {
     for (let i = 0; i < prevMasterOrder.length; i++) {
       const prevClk = prevMasterOrder[i];
       const prev = prevMasterByClock[prevClk];
@@ -3193,7 +3280,7 @@ function buildGuardsMasterTab_(payload) {
     'Latest Duty Post', 'Attendance Logs', 'Sources'
   ];
   const includeExtraCols = hasFreshExtra || prevMasterHasExtra;
-  const includeBankCols = prevMasterHasBank;
+  const includeBankCols = prevMasterHasBank || extraSheetHasBank;
   const extraHeaders = includeExtraCols
     ? EXTRA_GUARD_FIELDS_.map(function (f) { return f.header; })
     : [];
@@ -3201,7 +3288,8 @@ function buildGuardsMasterTab_(payload) {
   const bankHeaders = includeBankCols
     ? BANK_ACCOUNT_FIELDS_.map(function (f) { return f.header; })
     : [];
-  const headers = baseHeaders.concat(extraHeaders).concat(userInputHeaders).concat(bankHeaders);
+  const customHeaders = prevCustomCols.map(function (c) { return c.header; });
+  const headers = baseHeaders.concat(extraHeaders).concat(userInputHeaders).concat(bankHeaders).concat(customHeaders);
 
   const stats = {
     totalGuards: order.length,
@@ -3299,6 +3387,13 @@ function buildGuardsMasterTab_(payload) {
       }
       if (hasBankAcc) stats.bankAccountCount++;
     }
+    if (prevCustomCols.length > 0) {
+      const prevRec = prevMasterByClock[g.clock];
+      for (let cc = 0; cc < prevCustomCols.length; cc++) {
+        const cHeader = prevCustomCols[cc].header;
+        row.push((prevRec && prevRec.custom && prevRec.custom[cHeader]) ? prevRec.custom[cHeader] : '');
+      }
+    }
     outRows.push(row);
     statusBgColors.push([statusBg]);
   }
@@ -3355,6 +3450,9 @@ function buildGuardsMasterTab_(payload) {
       headerBgs.push('#0f766e');
     });
   }
+  prevCustomCols.forEach(function () {
+    headerBgs.push('#475569');
+  });
   targetSheet.getRange(2, 1, 1, colCount)
     .setValues([headers])
     .setBackgrounds([headerBgs])
@@ -3388,6 +3486,10 @@ function buildGuardsMasterTab_(payload) {
           targetSheet.getRange(3, bankStartCol + b, outRows.length, 1).setNumberFormat('@');
         }
       }
+    }
+    const customStartCol = bankStartCol + bankHeaders.length;
+    if (prevCustomCols.length > 0) {
+      targetSheet.getRange(3, customStartCol, outRows.length, prevCustomCols.length).setNumberFormat('@');
     }
 
     const dataRange = targetSheet.getRange(3, 1, outRows.length, colCount);
@@ -3461,6 +3563,7 @@ function buildGuardsMasterTab_(payload) {
   if (includeBankCols) {
     BANK_ACCOUNT_FIELDS_.forEach(function (f) { widths.push(f.width || 175); });
   }
+  prevCustomCols.forEach(function () { widths.push(150); });
   for (let c = 0; c < widths.length; c++) {
     targetSheet.setColumnWidth(c + 1, widths[c]);
   }
@@ -3878,9 +3981,13 @@ function ensureBankAccountColumns_(sheet) {
 }
 
 function extractBankAccountsFromSheet_(payload) {
-  const rawRef = String(
+  let rawRef = String(
     (payload && (payload.bankSheetUrl || payload.sheetUrl || payload.bankSheetId)) || ''
   ).trim();
+  const bankRefProvided = Boolean(rawRef);
+  if (!rawRef) {
+    rawRef = getSavedScriptSheetId_('BANK_ACCOUNTS_SHEET_ID');
+  }
   if (!rawRef) {
     return {
       ok: false,
@@ -3908,6 +4015,10 @@ function extractBankAccountsFromSheet_(payload) {
       message: 'Could not open that Google Sheet. Make sure it is in the same Google account and the link is correct.'
     };
   }
+
+  const bankSheetSaved = bankRefProvided
+    ? saveScriptSheetId_('BANK_ACCOUNTS_SHEET_ID', sourceSheetId)
+    : true;
 
   const targetSs = SpreadsheetApp.getActiveSpreadsheet() || getPfSpreadsheet_();
   const gmSheet = getGuardsMasterSheet_(targetSs);
@@ -4285,6 +4396,7 @@ function extractBankAccountsFromSheet_(payload) {
   return {
     ok: true,
     sourceSheetName: sourceSs.getName(),
+    sourceSheetSaved: bankSheetSaved,
     tabsScanned: tabsScanned,
     tabsWithMatches: tabsWithMatches,
     columnsAdded: bankSchema.addedHeaders,

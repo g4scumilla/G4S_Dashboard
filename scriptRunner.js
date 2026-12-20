@@ -11,9 +11,13 @@ const SCRIPT_RUNNER_KEY_STORAGE = 'g4s_script_runner_key_v1';
 const SCRIPT_RUNNER_EXTRA_SHEET_STORAGE = 'g4s_script_runner_extra_sheet_v1';
 const SCRIPT_RUNNER_BANK_SHEET_STORAGE = 'g4s_script_runner_bank_sheet_v1';
 
+const PERMANENT_TASK_IDS = new Set(['build_guards_master', 'extract_bank_accounts']);
+
 const state = {
   tasks: [],
   keyConfigured: null,
+  savedGuardsSheetConfigured: false,
+  savedBankSheetConfigured: false,
   loadingTasks: false,
   runningTaskId: '',
   pendingConfirmTaskId: '',
@@ -97,6 +101,33 @@ function renderKeyStatus() {
   }
 }
 
+function renderSavedSheetBadges() {
+  if (state.els.guardsSavedStatus) {
+    const show = Boolean(state.savedGuardsSheetConfigured);
+    state.els.guardsSavedStatus.classList.toggle('hidden', !show);
+  }
+  if (state.els.bankSavedStatus) {
+    const show = Boolean(state.savedBankSheetConfigured);
+    state.els.bankSavedStatus.classList.toggle('hidden', !show);
+  }
+}
+
+function syncPermanentButtons() {
+  const isBusy = Boolean(state.runningTaskId);
+  if (state.els.guardsRunBtn) {
+    state.els.guardsRunBtn.disabled = isBusy;
+    state.els.guardsRunBtn.textContent = state.runningTaskId === 'build_guards_master'
+      ? tr('srun.running', 'Running...')
+      : tr('srun.runBtn', 'Run');
+  }
+  if (state.els.bankRunBtn) {
+    state.els.bankRunBtn.disabled = isBusy;
+    state.els.bankRunBtn.textContent = state.runningTaskId === 'extract_bank_accounts'
+      ? tr('srun.running', 'Running...')
+      : tr('srun.runBtn', 'Run');
+  }
+}
+
 function renderResult() {
   const card = state.els.resultCard;
   const meta = state.els.resultMeta;
@@ -117,14 +148,22 @@ function renderResult() {
 function renderTasks() {
   const listEl = state.els.taskList;
   const emptyEl = state.els.emptyNote;
+  const countEl = state.els.otherCount;
   if (!listEl) return;
 
+  const utilityTasks = (state.tasks || []).filter(
+    (task) => !task.permanent && !PERMANENT_TASK_IDS.has(task.id)
+  );
+  if (countEl) {
+    countEl.textContent = utilityTasks.length > 0 ? String(utilityTasks.length) : '';
+  }
+
   listEl.innerHTML = '';
-  if (!state.tasks || state.tasks.length === 0) {
+  if (utilityTasks.length === 0) {
     if (emptyEl) {
       emptyEl.textContent = state.loadingTasks
-        ? tr('srun.loadingTasks', 'Loading available script tasks...')
-        : tr('srun.noTasks', 'No tasks loaded yet. Push to GitHub to deploy, then tap Refresh.');
+        ? tr('srun.loadingTasks', 'Loading utility tasks...')
+        : tr('srun.noTasks', 'No extra maintenance tasks loaded.');
       emptyEl.classList.remove('hidden');
     }
     return;
@@ -132,7 +171,7 @@ function renderTasks() {
 
   if (emptyEl) emptyEl.classList.add('hidden');
 
-  state.tasks.forEach((task) => {
+  utilityTasks.forEach((task) => {
     const row = document.createElement('div');
     row.className = 'srun-task-card';
 
@@ -243,7 +282,10 @@ async function fetchTasks() {
     }
     state.tasks = Array.isArray(payload.tasks) ? payload.tasks : [];
     state.keyConfigured = Boolean(payload.keyConfigured);
+    state.savedGuardsSheetConfigured = Boolean(payload.savedGuardsSheetConfigured);
+    state.savedBankSheetConfigured = Boolean(payload.savedBankSheetConfigured);
     renderKeyStatus();
+    renderSavedSheetBadges();
     if (!payload.keyConfigured) {
       showBanner(
         'info',
@@ -281,9 +323,12 @@ async function runTask(task) {
   }
 
   const isBankTask = task.id === 'extract_bank_accounts';
+  const isGuardsTask = task.id === 'build_guards_master';
   const bankSheetUrl = String(state.els.bankSheetInput?.value || '').trim();
+  const extraSheetUrl = String(state.els.extraSheetInput?.value || '').trim();
   const overwriteExisting = Boolean(state.els.bankOverwrite?.checked);
-  if (isBankTask && !bankSheetUrl) {
+
+  if (isBankTask && !bankSheetUrl && !state.savedBankSheetConfigured) {
     showBanner('error', tr('srun.bankMissingUrl', 'Paste the Google Sheet link containing bank account numbers first.'));
     state.els.bankSheetInput?.focus();
     return;
@@ -292,27 +337,21 @@ async function runTask(task) {
   saveKeyIfChecked();
   state.pendingConfirmTaskId = '';
   state.runningTaskId = task.id;
-  if (state.els.bankRunBtn) {
-    state.els.bankRunBtn.disabled = true;
-    state.els.bankRunBtn.textContent = tr('srun.running', 'Running...');
-  }
+  syncPermanentButtons();
   renderTasks();
   showBanner('info', `${tr('srun.running', 'Running...')} ${task.title}`);
 
   try {
-    const extraSheetUrl = String(state.els.extraSheetInput?.value || '').trim();
     try {
       if (extraSheetUrl) localStorage.setItem(SCRIPT_RUNNER_EXTRA_SHEET_STORAGE, extraSheetUrl);
-      else localStorage.removeItem(SCRIPT_RUNNER_EXTRA_SHEET_STORAGE);
       if (bankSheetUrl) localStorage.setItem(SCRIPT_RUNNER_BANK_SHEET_STORAGE, bankSheetUrl);
-      else localStorage.removeItem(SCRIPT_RUNNER_BANK_SHEET_STORAGE);
     } catch (_) {}
 
     const reqBody = {
       action: 'runadmintask',
       taskId: task.id,
       runnerKey,
-      extraSheetUrl: task.id === 'build_guards_master' ? extraSheetUrl : ''
+      extraSheetUrl: isGuardsTask ? extraSheetUrl : ''
     };
     if (isBankTask) {
       reqBody.bankSheetUrl = bankSheetUrl;
@@ -340,11 +379,22 @@ async function runTask(task) {
 
     if (innerOk) {
       if (isBankTask && innerResult) {
+        if (innerResult.sourceSheetSaved) state.savedBankSheetConfigured = true;
+        renderSavedSheetBadges();
         const updated = Number(innerResult.updatedAccountCount || 0);
         const totalNow = Number(innerResult.totalWithAccountNow || 0);
         const missing = Number(innerResult.stillMissingAccount || 0);
         const msg = `${tr('srun.runSuccess', 'Completed')}: ${updated} bank A/C updated · ${totalNow} filled · ${missing} missing.`;
         showBanner('success', msg);
+      } else if (isGuardsTask && innerResult && innerResult.summary) {
+        const s = innerResult.summary;
+        const ext = s.extraSheet || {};
+        if (ext.sourceSheetSaved) state.savedGuardsSheetConfigured = true;
+        renderSavedSheetBadges();
+        const msg = ext.error
+          ? `${tr('srun.runSuccess', 'Completed')}: ${s.totalGuards} guards synced (source sheet note: ${ext.error})`
+          : `${tr('srun.runSuccess', 'Completed')}: ${s.totalGuards} guards total · ${ext.newGuardsAdded || 0} new · ${ext.fieldsPopulated || 0} details pulled.`;
+        showBanner(ext.error ? 'info' : 'success', msg);
       } else {
         showBanner('success', `${tr('srun.runSuccess', 'Completed')}: ${task.title}`);
       }
@@ -368,10 +418,7 @@ async function runTask(task) {
     showBanner('error', msg);
   } finally {
     state.runningTaskId = '';
-    if (state.els.bankRunBtn) {
-      state.els.bankRunBtn.disabled = false;
-      state.els.bankRunBtn.textContent = tr('srun.runBtn', 'Run');
-    }
+    syncPermanentButtons();
     renderTasks();
   }
 }
@@ -413,9 +460,13 @@ export function initScriptRunnerModule(deps) {
     rememberKey: $('srun-remember-key'),
     clearKeyBtn: $('srun-clear-key-btn'),
     extraSheetInput: $('srun-extra-sheet-input'),
+    guardsRunBtn: $('srun-guards-run-btn'),
+    guardsSavedStatus: $('srun-guards-saved-status'),
     bankSheetInput: $('srun-bank-sheet-input'),
     bankOverwrite: $('srun-bank-overwrite'),
     bankRunBtn: $('srun-bank-run-btn'),
+    bankSavedStatus: $('srun-bank-saved-status'),
+    otherCount: $('srun-other-count'),
     keyStatus: $('srun-key-status'),
     refreshBtn: $('srun-refresh-btn'),
     taskList: $('srun-task-list'),
@@ -442,11 +493,21 @@ export function initScriptRunnerModule(deps) {
     }
   } catch (_) {}
 
+  if (state.els.guardsRunBtn) {
+    state.els.guardsRunBtn.addEventListener('click', () => {
+      runTask({
+        id: 'build_guards_master',
+        title: tr('srun.guardsTitle', '1. New Guards Details Sync'),
+        risk: 'write'
+      });
+    });
+  }
+
   if (state.els.bankRunBtn) {
     state.els.bankRunBtn.addEventListener('click', () => {
       runTask({
         id: 'extract_bank_accounts',
-        title: tr('srun.bankTitle', 'Extract Bank Account Numbers'),
+        title: tr('srun.bankTitle', '2. Bank Account Update'),
         risk: 'write'
       });
     });
