@@ -2351,7 +2351,7 @@ const ADMIN_TASK_REGISTRY_ = [
   {
     id: 'email_sync_resync',
     title: 'Re-sync Last Email Attachments',
-    description: 'One-time fast re-scan of the newest matching Gmail Excel attachments to fill missing Batch No, Blood Group & guard details without duplicating rows.',
+    description: 'One-time fast re-scan of the newest matching Gmail Excel attachments to fill missing Passing Out Date, Batch No, Blood Group & guard details without duplicating rows.',
     risk: 'write',
     category: 'utility',
     permanent: false,
@@ -2718,6 +2718,22 @@ const EXTRA_GUARD_FIELDS_ = [
     ],
     group: 'ops',
     width: 96,
+    align: 'center',
+    isText: true
+  },
+  {
+    header: 'Passing Out Date',
+    aliases: [
+      'passing out date', 'passing out', 'pass out date', 'pass out',
+      'passing-out date', 'passing out dt', 'passout date', 'passout',
+      'passing date', 'date of passing out', 'date of pass out',
+      'p/o date', 'po date', 'p.o date', 'p.o. date',
+      'training completion date', 'trg completion date', 'completion date',
+      'course end date', 'course completion date',
+      'পাসিং আউট তারিখ', 'পাসিং আউট ডেট', 'পাসিং আউট'
+    ],
+    group: 'ops',
+    width: 112,
     align: 'center',
     isText: true
   },
@@ -3378,6 +3394,21 @@ function buildGuardsMasterTab_(payload) {
               }
             }
           }
+          // Fuzzy Passing Out Date fallback
+          if (def.header === 'Passing Out Date') {
+            for (let c = 0; c < headerRowDisp.length; c++) {
+              if (seenCols[c]) continue;
+              const rawC = String(headerRowDisp[c] || '').trim();
+              const chFlat = headerColKeys[c] || '';
+              if (!chFlat && !rawC) continue;
+              if (/(referee|\bref\b|emergency|nominee|guarantor|parent|father|mother|wife|husband|relative|witness)/.test(chFlat)) {
+                continue;
+              }
+              if (/\b(passing[\s\-]*out|pass[\s\-]*out|passout)\b/.test(chFlat) || /পাসিং\s*আউট/.test(rawC)) {
+                addCol(c);
+              }
+            }
+          }
           return cols;
         };
 
@@ -3449,10 +3480,10 @@ function buildGuardsMasterTab_(payload) {
           extRawRows = extJoiningCol >= 0 ? extRange.getValues() : null;
         }
 
-        // Fallback Batch No from tab name or top banner only if the tab has no Batch No column at all
+        // Fallback Batch No & Passing Out Date from tab name or top-of-sheet banner rows
         const batchFieldIdx = EXTRA_GUARD_FIELDS_.findIndex(function (d) { return d.header === 'Batch No'; });
         let tabBannerBatchNo = '';
-        if (batchFieldIdx >= 0 && (!fieldColLists[batchFieldIdx] || fieldColLists[batchFieldIdx].length === 0)) {
+        if (batchFieldIdx >= 0) {
           tabBannerBatchNo = extractBatchNoFromTitleText_(tabLabel);
           if (!tabBannerBatchNo && headerRowIdx > 0) {
             for (let br = 0; br < headerRowIdx && !tabBannerBatchNo; br++) {
@@ -3462,6 +3493,17 @@ function buildGuardsMasterTab_(payload) {
           }
           if (tabBannerBatchNo) {
             detectedColSet[batchFieldIdx] = true;
+          }
+        }
+
+        const passingOutFieldIdx = EXTRA_GUARD_FIELDS_.findIndex(function (d) { return d.header === 'Passing Out Date'; });
+        let tabBannerPassingOutDate = '';
+        if (passingOutFieldIdx >= 0) {
+          tabBannerPassingOutDate = extractPassingOutDateFromTopGrid_(topVals, headerRowIdx, tabLabel) ||
+            extractPassingOutDateFromText_(payload && payload.uploadedFileName) ||
+            extractPassingOutDateFromText_(payload && payload.uploadedSubject);
+          if (tabBannerPassingOutDate) {
+            detectedColSet[passingOutFieldIdx] = true;
           }
         }
 
@@ -3696,9 +3738,11 @@ function buildGuardsMasterTab_(payload) {
             const isMobileField = hdrName === 'Mobile No';
             const isBloodField = hdrName === 'Blood Group';
             const isBatchField = hdrName === 'Batch No';
+            const isPassingOutField = hdrName === 'Passing Out Date';
             const isNumericIdField = isMobileField || isBatchField || hdrName === 'Trg Id' || hdrName === 'NID Number' || hdrName === 'BC Number';
             if (existingVal && !isPlaceholderFieldValue_(existingVal, isNumericIdField)) continue;
 
+            let populatedThisField = false;
             if (colsList && colsList.length > 0) {
               for (let ci = 0; ci < colsList.length; ci++) {
                 const colIdx = colsList[ci];
@@ -3709,17 +3753,26 @@ function buildGuardsMasterTab_(payload) {
                   val = normalizeBloodGroupFieldValue_(row[colIdx]);
                 } else if (isBatchField) {
                   val = normalizeBatchNoFieldValue_(row[colIdx]);
+                } else if (isPassingOutField) {
+                  val = normalizePassingOutDateFieldValue_(row[colIdx]);
                 } else {
                   val = sanitizeSheetTextValue_(row[colIdx]);
                 }
                 if (!val || isPlaceholderFieldValue_(val, isNumericIdField)) continue;
                 g.extra[f] = val;
                 extraStats.fieldsPopulated++;
+                populatedThisField = true;
                 break;
               }
-            } else if (isBatchField && tabBannerBatchNo) {
-              g.extra[f] = tabBannerBatchNo;
-              extraStats.fieldsPopulated++;
+            }
+            if (!populatedThisField) {
+              if (isBatchField && tabBannerBatchNo) {
+                g.extra[f] = tabBannerBatchNo;
+                extraStats.fieldsPopulated++;
+              } else if (isPassingOutField && tabBannerPassingOutDate) {
+                g.extra[f] = tabBannerPassingOutDate;
+                extraStats.fieldsPopulated++;
+              }
             }
           }
 
@@ -4510,7 +4563,8 @@ function extractBankAccountsFromSheet_(payload) {
         skipSaveSourceId: true,
         cumillaOnly: cumillaOnly,
         preferNewClock: Boolean(payload && payload.preferNewClock),
-        uploadedFileName: sourceName
+        uploadedFileName: sourceName,
+        uploadedSubject: String((payload && payload.uploadedSubject) || '')
       };
       if (uploadedBankTabs) {
         syncPayload.uploadedSheets = payload.uploadedSheets;
@@ -5296,7 +5350,7 @@ function buildMergedHeaderRow_(grid, headerRowIdx, clockCol) {
     if (r === headerRowIdx + 2) {
       // Only treat row +2 as a sub-header if it explicitly contains sub-header labels (never a data row)
       const joinedSub = row.join(' ');
-      if (clkCell || !/\b(feet|ft|inch|in|zone|branch|name|clock|nid|mobile|date|blood|group|batch|trg|training|remarks?)\b/i.test(joinedSub)) {
+      if (clkCell || !/\b(feet|ft|inch|in|zone|branch|name|clock|nid|mobile|date|blood|group|batch|trg|training|passing|pass|out|completion|remarks?)\b/i.test(joinedSub)) {
         continue;
       }
     }
@@ -5321,8 +5375,8 @@ function buildMergedHeaderRow_(grid, headerRowIdx, clockCol) {
         r > headerRowIdx &&
         (
           (/^height$/i.test(merged[c]) && /^(feet|ft\.?|inch|inches|in\.?)$/i.test(val)) ||
-          (/^(guard|guards|personal|self|own|present|permanent|home|mobile|phone|contact|cell|blood|nid|bc|bank|account|a\/c|ex[\s\-]*g4s|referee|father|mother|joining|birth|batch|trg|training|basic|induction|cts|dts)$/i.test(merged[c]) &&
-            /^(mobile|phone|contact|no|no\.|number|#|name|date|address|account|a\/c|clock|zone|rank|group|grp|grp\.|gr|gr\.|type|blood|batch|id|code|feet|ft|inch|in)$/i.test(val))
+          (/^(guard|guards|personal|self|own|present|permanent|home|mobile|phone|contact|cell|blood|nid|bc|bank|account|a\/c|ex[\s\-]*g4s|referee|father|mother|joining|birth|batch|trg|training|basic|induction|cts|dts|passing[\s\-]*out|passing|pass[\s\-]*out|passout|p\/o|po|completion)$/i.test(merged[c]) &&
+            /^(mobile|phone|contact|no|no\.|number|#|name|date|address|account|a\/c|clock|zone|rank|group|grp|grp\.|gr|gr\.|type|blood|batch|id|code|out|out\s*date|feet|ft|inch|in)$/i.test(val))
         )
       ) {
         merged[c] = merged[c] + ' ' + val.replace(/\.$/, '');
@@ -5428,6 +5482,163 @@ function extractBatchNoFromTitleText_(text) {
   const candidate = m[1].trim();
   if (!/\d/.test(candidate)) return '';
   return candidate;
+}
+
+function parseFlexibleDateString_(rawText) {
+  let s = String(rawText === null || rawText === undefined ? '' : rawText)
+    .replace(/[০-৯]/g, function (ch) { return String(ch.charCodeAt(0) - 0x09E6); })
+    .replace(/\b(\d{1,2})(?:st|nd|rd|th)\b/gi, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!s) return null;
+
+  const monthMap = {
+    jan: 1, january: 1,
+    feb: 2, february: 2,
+    mar: 3, march: 3,
+    apr: 4, april: 4,
+    may: 5,
+    jun: 6, june: 6,
+    jul: 7, july: 7,
+    aug: 8, august: 8,
+    sep: 9, sept: 9, september: 9,
+    oct: 10, october: 10,
+    nov: 11, november: 11,
+    dec: 12, december: 12
+  };
+
+  const makeValidDate = function (year, month, day) {
+    if (year < 1950 || year > 2100 || month < 1 || month > 12 || day < 1 || day > 31) return null;
+    const dt = new Date(year, month - 1, day);
+    if (dt.getFullYear() !== year || dt.getMonth() !== month - 1 || dt.getDate() !== day) return null;
+    return dt;
+  };
+
+  const expandYear = function (yrStr) {
+    const n = parseInt(yrStr, 10);
+    if (yrStr.length === 2) return n >= 70 ? 1900 + n : 2000 + n;
+    return n;
+  };
+
+  let m = s.match(/^(\d{4})\s*[./\-]\s*(\d{1,2})\s*[./\-]\s*(\d{1,2})$/);
+  if (m) {
+    return makeValidDate(parseInt(m[1], 10), parseInt(m[2], 10), parseInt(m[3], 10));
+  }
+
+  m = s.match(/^(\d{1,2})[\s./\-,]+([A-Za-z]{3,9})[\s.,/\-]+(\d{2,4})$/);
+  if (m && monthMap[m[2].toLowerCase()]) {
+    return makeValidDate(expandYear(m[3]), monthMap[m[2].toLowerCase()], parseInt(m[1], 10));
+  }
+
+  m = s.match(/^([A-Za-z]{3,9})[\s./\-]+(\d{1,2})[\s.,/\-]+(\d{2,4})$/);
+  if (m && monthMap[m[1].toLowerCase()]) {
+    return makeValidDate(expandYear(m[3]), monthMap[m[1].toLowerCase()], parseInt(m[2], 10));
+  }
+
+  m = s.match(/^(\d{1,2})\s*[./\-]\s*(\d{1,2})\s*[./\-]\s*(\d{2,4})$/);
+  if (m) {
+    const p1 = parseInt(m[1], 10);
+    const p2 = parseInt(m[2], 10);
+    const yr = expandYear(m[3]);
+    let day = p1;
+    let month = p2;
+    if (p1 <= 12 && p2 > 12) {
+      month = p1;
+      day = p2;
+    }
+    return makeValidDate(yr, month, day);
+  }
+
+  return null;
+}
+
+function extractLeadingDateFromString_(rawText) {
+  const s = String(rawText === null || rawText === undefined ? '' : rawText).replace(/\s+/g, ' ').trim();
+  if (!s) return '';
+  const direct = parseFlexibleDateString_(s);
+  if (direct) return formatDisplayDate_(direct);
+
+  const dateCandidates = [
+    s.match(/^(\d{4}\s*[./\-]\s*\d{1,2}\s*[./\-]\s*\d{1,2})/),
+    s.match(/^([0-9০-৯]{1,2}(?:st|nd|rd|th)?[\s./\-,]+[A-Za-z]{3,9}[\s.,/\-]+[0-9০-৯]{2,4})/),
+    s.match(/^([A-Za-z]{3,9}[\s./\-]+[0-9০-৯]{1,2}(?:st|nd|rd|th)?[\s.,/\-]+[0-9০-৯]{2,4})/),
+    s.match(/^([0-9০-৯]{1,2}\s*[./\-]\s*[0-9০-৯]{1,2}\s*[./\-]\s*[0-9০-৯]{2,4})/)
+  ];
+  for (let i = 0; i < dateCandidates.length; i++) {
+    if (dateCandidates[i] && dateCandidates[i][1]) {
+      const dt = parseFlexibleDateString_(dateCandidates[i][1]);
+      if (dt) return formatDisplayDate_(dt);
+    }
+  }
+  return '';
+}
+
+function normalizePassingOutDateFieldValue_(raw) {
+  if (raw instanceof Date && !isNaN(raw.getTime())) {
+    return formatDisplayDate_(raw);
+  }
+  const s = sanitizeSheetTextValue_(raw);
+  if (!s || isPlaceholderFieldValue_(s, true)) return '';
+  const dt = parseFlexibleDateString_(s);
+  if (dt) return formatDisplayDate_(dt);
+  const parsed = parseSheetDate_(null, s);
+  if (parsed) return formatDisplayDate_(parsed);
+  return s;
+}
+
+function extractPassingOutDateFromText_(text) {
+  const s = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!s) return '';
+  const labelRe = /(?:date\s*of\s*(?:passing[\s\-]*out|passed[\s\-]*out|pass[\s\-]*out|passout|passing)|(?:passing[\s\-]*out|passed[\s\-]*out|pass[\s\-]*out|passout|passing\s*date|p\.?\/?o\.?(?:\s*date)?|trg\s*completion|training\s*completion|course\s*(?:end|completion)|পাসিং\s*আউট)(?:\s*(?:date|dt|তারিখ|ডেট))?)\s*[:\-–=.,]*\s*/gi;
+  let match;
+  while ((match = labelRe.exec(s)) !== null) {
+    const tail = s.slice(match.index + match[0].length, match.index + match[0].length + 45).trim();
+    if (!tail) continue;
+    const hit = extractLeadingDateFromString_(tail);
+    if (hit) return hit;
+  }
+  return '';
+}
+
+function extractPassingOutDateFromTopGrid_(topVals, headerRowIdx, tabLabel) {
+  const bannerRows = Math.min(Math.max(headerRowIdx, 0), Array.isArray(topVals) ? topVals.length : 0);
+  const labelOnlyRe = /^(?:date\s*of\s*(?:passing[\s\-]*out|passed[\s\-]*out|pass[\s\-]*out|passout|passing)|(?:passing[\s\-]*out|passed[\s\-]*out|pass[\s\-]*out|passout|passing\s*date|p\.?\/?o\.?(?:\s*date)?|trg\s*completion|training\s*completion|course\s*(?:end|completion)|পাসিং\s*আউট)(?:\s*(?:date|dt|তারিখ|ডেট))?)\s*[:\-–=.]*$/i;
+
+  for (let r = 0; r < bannerRows; r++) {
+    const row = topVals[r];
+    if (!Array.isArray(row)) continue;
+
+    for (let c = 0; c < row.length; c++) {
+      const cellTxt = String(row[c] || '').replace(/\s+/g, ' ').trim();
+      if (!cellTxt) continue;
+
+      const inlineHit = extractPassingOutDateFromText_(cellTxt);
+      if (inlineHit) return inlineHit;
+
+      if (labelOnlyRe.test(cellTxt)) {
+        for (let nc = c + 1; nc < Math.min(row.length, c + 10); nc++) {
+          const adj = String(row[nc] || '').replace(/\s+/g, ' ').trim();
+          if (!adj) continue;
+          const adjHit = extractLeadingDateFromString_(adj);
+          if (adjHit) return adjHit;
+          break;
+        }
+        if (r + 1 < bannerRows && Array.isArray(topVals[r + 1]) && c < topVals[r + 1].length) {
+          const below = String(topVals[r + 1][c] || '').replace(/\s+/g, ' ').trim();
+          if (below) {
+            const belowHit = extractLeadingDateFromString_(below);
+            if (belowHit) return belowHit;
+          }
+        }
+      }
+    }
+
+    const rowJoined = row.join(' ');
+    const rowHit = extractPassingOutDateFromText_(rowJoined);
+    if (rowHit) return rowHit;
+  }
+
+  return extractPassingOutDateFromText_(tabLabel);
 }
 
 function extractEmailAddress_(rawFrom) {
@@ -6102,6 +6313,7 @@ function processEmailGuardsSync_(options) {
             const gmRes = buildGuardsMasterTab_({
               uploadedSheets: conv.sheets,
               uploadedFileName: conv.fileName,
+              uploadedSubject: subject,
               cumillaOnly: true,
               preferNewClock: isRehireFile,
               skipSaveSourceId: true
@@ -6130,6 +6342,7 @@ function processEmailGuardsSync_(options) {
             const bkRes = extractBankAccountsFromSheet_({
               uploadedSheets: conv.sheets,
               uploadedFileName: conv.fileName,
+              uploadedSubject: subject,
               addMissingGuards: true,
               cumillaOnly: false,
               preferNewClock: isRehireFile,
@@ -6479,6 +6692,7 @@ function handleGuardInfoLookup_(rawClock) {
         const label = cleanFieldValue_(headerDisp[c]);
         if (!label || /^column\s*\d+$/i.test(label)) continue;
         const norm = normalizeHeaderKey_(label);
+        if (norm === 'passing out date') continue;
         let value = cleanFieldValue_(rowDisp[c]);
         if (dateKeys[norm] && rowRaw[c] instanceof Date && !isNaN(rowRaw[c].getTime())) {
           value = formatDisplayDate_(rowRaw[c]);
@@ -6503,7 +6717,7 @@ function handleGuardInfoLookup_(rawClock) {
           fields.push({ key: norm, label: label, value: value, group: 'bn' });
         } else if (/father|mother|birth|dob|age|mobile|phone|mail|blood|marital|education|height|nid|bc |district|address/.test(norm)) {
           fields.push({ key: norm, label: label, value: value, group: 'personal' });
-        } else if (/batch|trg|zone|posting|referee|ex-g4s|old clock|duty|attendance|source|remark/.test(norm)) {
+        } else if (/batch|trg|passing[\s\-]*out|pass[\s\-]*out|passout|zone|posting|referee|ex-g4s|old clock|duty|attendance|source|remark/.test(norm)) {
           fields.push({ key: norm, label: label, value: value, group: 'ops' });
         } else {
           fields.push({ key: norm, label: label, value: value, group: 'extra' });
