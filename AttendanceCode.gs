@@ -2423,7 +2423,7 @@ function normalizeUploadedSheets_(payload) {
   if (!payload || !Array.isArray(payload.uploadedSheets) || payload.uploadedSheets.length === 0) {
     return null;
   }
-  const MAX_TABS = 30;
+  const MAX_TABS = 100;
   const MAX_ROWS = 5000;
   const MAX_COLS = 60;
   const MAX_CELL_LEN = 500;
@@ -4925,7 +4925,7 @@ function convertSpreadsheetAttachmentToTabs_(attachment) {
     const tempSs = SpreadsheetApp.openById(tempFileId);
     const rawTabs = [];
     const shList = tempSs.getSheets();
-    const tabLimit = Math.min(shList.length, 30);
+    const tabLimit = Math.min(shList.length, 100);
     for (let s = 0; s < tabLimit; s++) {
       const sh = shList[s];
       const lr = Math.min(sh.getLastRow(), 5000);
@@ -4940,7 +4940,7 @@ function convertSpreadsheetAttachmentToTabs_(attachment) {
     if (!norm) {
       return { ok: false, skipped: false, reason: 'No usable rows found in "' + rawName + '".' };
     }
-    return { ok: true, fileName: rawName, sheets: norm };
+    return { ok: true, fileName: rawName, sheets: norm, totalTabsInWorkbook: shList.length };
   } catch (convErr) {
     const rawMsg = String((convErr && convErr.message) || convErr);
     const friendly = /encrypt|password|convert|invalid|corrupt/i.test(rawMsg)
@@ -4966,6 +4966,8 @@ function inspectTabsForCumillaAndBank_(tabs) {
   ];
   const bankHeaderRe = /\b(bank\s*name|bank\s*a\/c|bank\s*ac|bank\s*account|a\/c\s*(?:no|number|#)|acc(?:ount)?\s*(?:no|number|#)|account\s*number|dbbl\s*a\/c|salary\s*a\/c|bkash|nagad|rocket|mfs)\b/;
 
+  const zoneCounts = {};
+  const zoneHeadersSet = {};
   const stats = {
     tabsWithClock: 0,
     hasPostingZoneCol: false,
@@ -4973,7 +4975,9 @@ function inspectTabsForCumillaAndBank_(tabs) {
     nonCumillaRows: 0,
     hasBankColumns: false,
     hasBankBanner: false,
-    totalDataRows: 0
+    totalDataRows: 0,
+    detectedZoneHeaders: [],
+    zoneValuesSample: []
   };
 
   for (let s = 0; s < tabs.length; s++) {
@@ -5011,7 +5015,11 @@ function inspectTabsForCumillaAndBank_(tabs) {
 
     const headerRow = grid[headerRowIdx];
     const zoneCol = findPostingZoneColIndex_(headerRow);
-    if (zoneCol >= 0) stats.hasPostingZoneCol = true;
+    if (zoneCol >= 0) {
+      stats.hasPostingZoneCol = true;
+      const zh = String(headerRow[zoneCol] || '').trim();
+      if (zh) zoneHeadersSet[zh] = true;
+    }
     for (let c = 0; c < headerRow.length; c++) {
       const hk = normalizeHeaderKey_(headerRow[c]).replace(/\.$/, '').trim();
       if (bankHeaderRe.test(hk)) stats.hasBankColumns = true;
@@ -5024,13 +5032,21 @@ function inspectTabsForCumillaAndBank_(tabs) {
       if (!clk || /^(total|grand\s*total|sub\s*total|sl|clock|clock\s*no|clock\s*number)$/i.test(clk)) continue;
       stats.totalDataRows++;
       if (zoneCol >= 0) {
-        if (isCumillaPostingZoneValue_(row[zoneCol])) stats.cumillaRows++;
+        const zVal = String(row[zoneCol] || '').replace(/\s+/g, ' ').trim();
+        const zKey = zVal || '(blank)';
+        zoneCounts[zKey] = (zoneCounts[zKey] || 0) + 1;
+        if (isCumillaPostingZoneValue_(zVal)) stats.cumillaRows++;
         else stats.nonCumillaRows++;
       } else if (tabIsCumilla) {
         stats.cumillaRows++;
       }
     }
   }
+  stats.detectedZoneHeaders = Object.keys(zoneHeadersSet).slice(0, 5);
+  stats.zoneValuesSample = Object.keys(zoneCounts)
+    .sort(function (a, b) { return zoneCounts[b] - zoneCounts[a]; })
+    .slice(0, 15)
+    .map(function (k) { return k + ' (' + zoneCounts[k] + ')'; });
   return stats;
 }
 
