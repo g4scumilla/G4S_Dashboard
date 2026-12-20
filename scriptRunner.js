@@ -13,11 +13,16 @@ const SCRIPT_RUNNER_BANK_SHEET_STORAGE = 'g4s_script_runner_bank_sheet_v1';
 
 const PERMANENT_TASK_IDS = new Set(['build_guards_master', 'extract_bank_accounts']);
 
+const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+const ALLOWED_UPLOAD_EXT = /\.(xlsx|xls|csv|ods)$/i;
+
 const state = {
   tasks: [],
   keyConfigured: null,
   savedGuardsSheetConfigured: false,
   savedBankSheetConfigured: false,
+  uploadedGuardsFile: null, // { fileName, sheets: [{ name, rows }], totalRows }
+  uploadedBankFile: null,   // { fileName, sheets: [{ name, rows }], totalRows }
   loadingTasks: false,
   runningTaskId: '',
   pendingConfirmTaskId: '',
@@ -125,6 +130,110 @@ function syncPermanentButtons() {
     state.els.bankRunBtn.textContent = state.runningTaskId === 'extract_bank_accounts'
       ? tr('srun.running', 'Running...')
       : tr('srun.runBtn', 'Run');
+  }
+  if (state.els.guardsUploadBtn) state.els.guardsUploadBtn.disabled = isBusy;
+  if (state.els.bankUploadBtn) state.els.bankUploadBtn.disabled = isBusy;
+}
+
+function renderUploadedFilePill(kind) {
+  const isGuards = kind === 'guards';
+  const data = isGuards ? state.uploadedGuardsFile : state.uploadedBankFile;
+  const pill = isGuards ? state.els.guardsFilePill : state.els.bankFilePill;
+  const label = isGuards ? state.els.guardsFileLabel : state.els.bankFileLabel;
+  if (!pill || !label) return;
+  if (!data) {
+    pill.classList.add('hidden');
+    label.textContent = '';
+    return;
+  }
+  label.textContent = `${data.fileName} (${data.sheets.length} tab${data.sheets.length === 1 ? '' : 's'}, ${data.totalRows} rows)`;
+  pill.classList.remove('hidden');
+}
+
+async function parseSpreadsheetFile(file) {
+  if (!file) return null;
+  if (!ALLOWED_UPLOAD_EXT.test(file.name || '')) {
+    throw new Error(tr('srun.uploadBadType', 'Please choose an Excel (.xlsx / .xls), CSV (.csv), or ODS file.'));
+  }
+  if (file.size > MAX_UPLOAD_BYTES) {
+    throw new Error(tr('srun.uploadTooBig', 'File is larger than 10 MB. Save only the required tabs and try again.'));
+  }
+  const XLSXLib = window.XLSX;
+  if (!XLSXLib || typeof XLSXLib.read !== 'function') {
+    throw new Error(tr('srun.uploadLibMissing', 'Spreadsheet reader is still loading. Wait a moment and try again.'));
+  }
+
+  const buf = await file.arrayBuffer();
+  const wb = XLSXLib.read(buf, { type: 'array', cellDates: false });
+  const sheetNames = Array.isArray(wb.SheetNames) ? wb.SheetNames.slice(0, 30) : [];
+  const sheets = [];
+  let totalRows = 0;
+
+  for (let s = 0; s < sheetNames.length; s++) {
+    const name = sheetNames[s];
+    const ws = wb.Sheets[name];
+    if (!ws) continue;
+    const rawGrid = XLSXLib.utils.sheet_to_json(ws, {
+      header: 1,
+      defval: '',
+      raw: false,
+      blankrows: false
+    });
+    if (!Array.isArray(rawGrid) || rawGrid.length === 0) continue;
+
+    const cleanRows = [];
+    let maxCol = 0;
+    const rowLimit = Math.min(rawGrid.length, 5000);
+    for (let r = 0; r < rowLimit; r++) {
+      const row = rawGrid[r];
+      if (!Array.isArray(row)) continue;
+      let lastNonEmpty = -1;
+      const limit = Math.min(row.length, 60);
+      const out = new Array(limit);
+      for (let c = 0; c < limit; c++) {
+        const val = row[c] === null || row[c] === undefined ? '' : String(row[c]).trim();
+        out[c] = val;
+        if (val !== '') lastNonEmpty = c;
+      }
+      if (lastNonEmpty < 0) continue;
+      if (lastNonEmpty + 1 > maxCol) maxCol = lastNonEmpty + 1;
+      cleanRows.push(out.slice(0, lastNonEmpty + 1));
+    }
+
+    if (cleanRows.length > 0 && maxCol >= 2) {
+      sheets.push({ name: String(name || `Sheet${s + 1}`), rows: cleanRows });
+      totalRows += cleanRows.length;
+    }
+  }
+
+  if (sheets.length === 0) {
+    throw new Error(tr('srun.uploadEmpty', 'No usable data rows were found in that file.'));
+  }
+
+  return {
+    fileName: String(file.name || 'Uploaded File'),
+    sheets,
+    totalRows
+  };
+}
+
+async function handleFileSelected(kind, fileInput) {
+  const file = fileInput && fileInput.files && fileInput.files[0];
+  if (!file) return;
+  try {
+    showBanner('info', tr('srun.uploadReading', 'Reading spreadsheet file...'));
+    const parsed = await parseSpreadsheetFile(file);
+    if (kind === 'guards') state.uploadedGuardsFile = parsed;
+    else state.uploadedBankFile = parsed;
+    renderUploadedFilePill(kind);
+    showBanner('success', `${tr('srun.uploadReady', 'File ready')}: ${parsed.fileName} (${parsed.sheets.length} tab${parsed.sheets.length === 1 ? '' : 's'}, ${parsed.totalRows} rows). Tap Run.`);
+  } catch (err) {
+    if (kind === 'guards') state.uploadedGuardsFile = null;
+    else state.uploadedBankFile = null;
+    renderUploadedFilePill(kind);
+    showBanner('error', String((err && err.message) || err || 'Could not read file.'));
+  } finally {
+    if (fileInput) fileInput.value = '';
   }
 }
 
@@ -327,9 +436,12 @@ async function runTask(task) {
   const bankSheetUrl = String(state.els.bankSheetInput?.value || '').trim();
   const extraSheetUrl = String(state.els.extraSheetInput?.value || '').trim();
   const overwriteExisting = Boolean(state.els.bankOverwrite?.checked);
+  const activeUpload = isBankTask
+    ? state.uploadedBankFile
+    : (isGuardsTask ? state.uploadedGuardsFile : null);
 
-  if (isBankTask && !bankSheetUrl && !state.savedBankSheetConfigured) {
-    showBanner('error', tr('srun.bankMissingUrl', 'Paste the Google Sheet link containing bank account numbers first.'));
+  if (isBankTask && !activeUpload && !bankSheetUrl && !state.savedBankSheetConfigured) {
+    showBanner('error', tr('srun.bankMissingUrl', 'Upload an Excel/CSV file or paste a Google Sheet link containing bank account numbers first.'));
     state.els.bankSheetInput?.focus();
     return;
   }
@@ -351,11 +463,15 @@ async function runTask(task) {
       action: 'runadmintask',
       taskId: task.id,
       runnerKey,
-      extraSheetUrl: isGuardsTask ? extraSheetUrl : ''
+      extraSheetUrl: isGuardsTask && !activeUpload ? extraSheetUrl : ''
     };
     if (isBankTask) {
-      reqBody.bankSheetUrl = bankSheetUrl;
+      reqBody.bankSheetUrl = activeUpload ? '' : bankSheetUrl;
       reqBody.overwriteExisting = overwriteExisting;
+    }
+    if (activeUpload) {
+      reqBody.uploadedFileName = activeUpload.fileName;
+      reqBody.uploadedSheets = activeUpload.sheets;
     }
 
     // Use text/plain to avoid CORS preflight OPTIONS on Google Apps Script Web Apps
@@ -462,10 +578,20 @@ export function initScriptRunnerModule(deps) {
     extraSheetInput: $('srun-extra-sheet-input'),
     guardsRunBtn: $('srun-guards-run-btn'),
     guardsSavedStatus: $('srun-guards-saved-status'),
+    guardsFileInput: $('srun-guards-file-input'),
+    guardsUploadBtn: $('srun-guards-upload-btn'),
+    guardsFilePill: $('srun-guards-file-pill'),
+    guardsFileLabel: $('srun-guards-file-label'),
+    guardsFileClear: $('srun-guards-file-clear'),
     bankSheetInput: $('srun-bank-sheet-input'),
     bankOverwrite: $('srun-bank-overwrite'),
     bankRunBtn: $('srun-bank-run-btn'),
     bankSavedStatus: $('srun-bank-saved-status'),
+    bankFileInput: $('srun-bank-file-input'),
+    bankUploadBtn: $('srun-bank-upload-btn'),
+    bankFilePill: $('srun-bank-file-pill'),
+    bankFileLabel: $('srun-bank-file-label'),
+    bankFileClear: $('srun-bank-file-clear'),
     otherCount: $('srun-other-count'),
     keyStatus: $('srun-key-status'),
     refreshBtn: $('srun-refresh-btn'),
@@ -492,6 +618,28 @@ export function initScriptRunnerModule(deps) {
       state.els.bankSheetInput.value = savedBankSheet;
     }
   } catch (_) {}
+
+  if (state.els.guardsUploadBtn && state.els.guardsFileInput) {
+    state.els.guardsUploadBtn.addEventListener('click', () => state.els.guardsFileInput.click());
+    state.els.guardsFileInput.addEventListener('change', () => handleFileSelected('guards', state.els.guardsFileInput));
+  }
+  if (state.els.guardsFileClear) {
+    state.els.guardsFileClear.addEventListener('click', () => {
+      state.uploadedGuardsFile = null;
+      renderUploadedFilePill('guards');
+    });
+  }
+
+  if (state.els.bankUploadBtn && state.els.bankFileInput) {
+    state.els.bankUploadBtn.addEventListener('click', () => state.els.bankFileInput.click());
+    state.els.bankFileInput.addEventListener('change', () => handleFileSelected('bank', state.els.bankFileInput));
+  }
+  if (state.els.bankFileClear) {
+    state.els.bankFileClear.addEventListener('click', () => {
+      state.uploadedBankFile = null;
+      renderUploadedFilePill('bank');
+    });
+  }
 
   if (state.els.guardsRunBtn) {
     state.els.guardsRunBtn.addEventListener('click', () => {

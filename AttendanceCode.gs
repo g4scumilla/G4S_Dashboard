@@ -2375,6 +2375,48 @@ function saveScriptSheetId_(propKey, sheetId) {
   }
 }
 
+function normalizeUploadedSheets_(payload) {
+  if (!payload || !Array.isArray(payload.uploadedSheets) || payload.uploadedSheets.length === 0) {
+    return null;
+  }
+  const MAX_TABS = 30;
+  const MAX_ROWS = 5000;
+  const MAX_COLS = 60;
+  const MAX_CELL_LEN = 500;
+  const out = [];
+  const rawTabs = payload.uploadedSheets;
+  for (let s = 0; s < rawTabs.length && out.length < MAX_TABS; s++) {
+    const tab = rawTabs[s];
+    if (!tab || !Array.isArray(tab.rows) || tab.rows.length === 0) continue;
+    const rawRows = tab.rows;
+    const normRows = [];
+    let maxCols = 0;
+    const rowLimit = Math.min(rawRows.length, MAX_ROWS);
+    for (let r = 0; r < rowLimit; r++) {
+      const rr = rawRows[r];
+      if (!Array.isArray(rr)) continue;
+      const colLimit = Math.min(rr.length, MAX_COLS);
+      if (colLimit > maxCols) maxCols = colLimit;
+      const rowStr = new Array(colLimit);
+      for (let c = 0; c < colLimit; c++) {
+        const v = rr[c] === null || rr[c] === undefined ? '' : String(rr[c]);
+        rowStr[c] = v.length > MAX_CELL_LEN ? v.slice(0, MAX_CELL_LEN) : v;
+      }
+      normRows.push(rowStr);
+    }
+    if (normRows.length === 0 || maxCols < 2) continue;
+    for (let r = 0; r < normRows.length; r++) {
+      while (normRows[r].length < maxCols) normRows[r].push('');
+    }
+    out.push({
+      name: sanitizeSheetTextValue_(tab.name || ('Sheet' + (s + 1))) || ('Sheet' + (s + 1)),
+      rows: normRows,
+      colCount: maxCols
+    });
+  }
+  return out.length > 0 ? out : null;
+}
+
 function handleListAdminTasks_() {
   return {
     ok: true,
@@ -3012,16 +3054,18 @@ function buildGuardsMasterTab_(payload) {
     }
   }
 
-  // 5) Optional External Guards Info Sheet (passed securely via payload or saved permanently in Script Properties)
-  let rawExtraRef = String((payload && (payload.extraSheetUrl || payload.extraSheetId)) || '').trim();
+  // 5) Optional External Guards Info Source (uploaded Excel/CSV OR Google Sheet link/saved ID)
+  const uploadedGuardTabs = normalizeUploadedSheets_(payload);
+  let rawExtraRef = uploadedGuardTabs ? '' : String((payload && (payload.extraSheetUrl || payload.extraSheetId)) || '').trim();
   const extraRefProvided = Boolean(rawExtraRef);
-  if (!rawExtraRef) {
+  if (!uploadedGuardTabs && !rawExtraRef) {
     rawExtraRef = getSavedScriptSheetId_('GUARDS_INFO_SHEET_ID');
   }
-  const extraSheetId = extractSpreadsheetId_(rawExtraRef);
+  const extraSheetId = uploadedGuardTabs ? '' : extractSpreadsheetId_(rawExtraRef);
   let extraSheetHasBank = false;
   const extraStats = {
-    configured: Boolean(extraSheetId),
+    configured: Boolean(uploadedGuardTabs || extraSheetId),
+    sourceMode: uploadedGuardTabs ? 'file_upload' : (extraSheetId ? 'google_sheet' : ''),
     sourceSheetSaved: false,
     sourceName: '',
     tabsScanned: [],
@@ -3034,16 +3078,36 @@ function buildGuardsMasterTab_(payload) {
     error: ''
   };
 
-  if (extraSheetId) {
+  if (uploadedGuardTabs || extraSheetId) {
     try {
-      const extSs = SpreadsheetApp.openById(extraSheetId);
-      extraStats.sourceName = extSs.getName();
-      if (extraRefProvided) {
-        extraStats.sourceSheetSaved = saveScriptSheetId_('GUARDS_INFO_SHEET_ID', extraSheetId);
+      const sourceTabEntries = [];
+      if (uploadedGuardTabs) {
+        extraStats.sourceName = sanitizeSheetTextValue_((payload && payload.uploadedFileName) || 'Uploaded File') || 'Uploaded File';
+        for (let u = 0; u < uploadedGuardTabs.length; u++) {
+          sourceTabEntries.push({
+            name: uploadedGuardTabs[u].name,
+            grid: uploadedGuardTabs[u].rows,
+            rawRows: null,
+            sheetObj: null
+          });
+        }
       } else {
-        extraStats.sourceSheetSaved = true;
+        const extSs = SpreadsheetApp.openById(extraSheetId);
+        extraStats.sourceName = extSs.getName();
+        extraStats.sourceSheetSaved = extraRefProvided
+          ? saveScriptSheetId_('GUARDS_INFO_SHEET_ID', extraSheetId)
+          : true;
+        const extSheets = extSs.getSheets();
+        for (let s = 0; s < extSheets.length; s++) {
+          sourceTabEntries.push({
+            name: extSheets[s].getName(),
+            grid: null,
+            rawRows: null,
+            sheetObj: extSheets[s]
+          });
+        }
       }
-      const extSheets = extSs.getSheets();
+
       const clockAliases = [
         'clock no', 'clock', 'clock number', 'clockno', 'clock #', 'clk', 'clk no',
         'employee clock', 'emp code', 'emp id', 'emp no', 'employee code',
@@ -3066,15 +3130,26 @@ function buildGuardsMasterTab_(payload) {
       const detectedColSet = {};
       const matchedSet = {};
 
-      for (let s = 0; s < extSheets.length; s++) {
-        const sh = extSheets[s];
-        const lr = sh.getLastRow();
-        const lc = sh.getLastColumn();
-        if (lr < 2 || lc < 2) continue;
+      for (let s = 0; s < sourceTabEntries.length; s++) {
+        const entry = sourceTabEntries[s];
+        const sh = entry.sheetObj;
+        let topVals = [];
+        let lr = 0;
+        let lc = 0;
+        if (entry.grid) {
+          lr = entry.grid.length;
+          lc = lr > 0 ? entry.grid[0].length : 0;
+          if (lr < 2 || lc < 2) continue;
+          topVals = entry.grid.slice(0, Math.min(lr, 20));
+        } else {
+          lr = sh.getLastRow();
+          lc = sh.getLastColumn();
+          if (lr < 2 || lc < 2) continue;
+          const scanRows = Math.min(lr, 20);
+          const scanCols = Math.min(lc, 60);
+          topVals = sh.getRange(1, 1, scanRows, scanCols).getDisplayValues();
+        }
 
-        const scanRows = Math.min(lr, 20);
-        const scanCols = Math.min(lc, 60);
-        const topVals = sh.getRange(1, 1, scanRows, scanCols).getDisplayValues();
         let headerRowIdx = -1;
         let headerRowDisp = [];
         let extClockCol = -1;
@@ -3093,7 +3168,7 @@ function buildGuardsMasterTab_(payload) {
         }
 
         if (headerRowIdx === -1) continue;
-        const tabLabel = sh.getName();
+        const tabLabel = entry.name;
         extraStats.tabsScanned.push(tabLabel);
 
         const headerIndexMap = {};
@@ -3132,13 +3207,20 @@ function buildGuardsMasterTab_(payload) {
         const extRankCol = findByAliases(rankAliases);
         const extJoiningCol = findByAliases(joiningAliases);
 
-        const dataStartRow = headerRowIdx + 2; // 1-based
-        if (lr < dataStartRow) continue;
+        let extRows = [];
+        let extRawRows = null;
+        if (entry.grid) {
+          if (entry.grid.length <= headerRowIdx + 1) continue;
+          extRows = entry.grid.slice(headerRowIdx + 1);
+        } else {
+          const dataStartRow = headerRowIdx + 2; // 1-based
+          if (lr < dataStartRow) continue;
+          const readCols = Math.min(lc, 60);
+          const extRange = sh.getRange(dataStartRow, 1, lr - dataStartRow + 1, readCols);
+          extRows = extRange.getDisplayValues();
+          extRawRows = extJoiningCol >= 0 ? extRange.getValues() : null;
+        }
 
-        const readCols = Math.min(lc, 60);
-        const extRange = sh.getRange(dataStartRow, 1, lr - dataStartRow + 1, readCols);
-        const extRows = extRange.getDisplayValues();
-        const extRawRows = extJoiningCol >= 0 ? extRange.getValues() : null;
         for (let i = 0; i < extRows.length; i++) {
           const row = extRows[i];
           const clk = normalizeClockInput_(row[extClockCol]);
@@ -3177,8 +3259,9 @@ function buildGuardsMasterTab_(payload) {
             const mergedRk = pickBetterMergedText_(g.rank, sanitizeSheetTextValue_(row[extRankCol]));
             if (mergedRk) g.rank = mergedRk;
           }
-          if (extJoiningCol >= 0 && !g.joiningDate && extRawRows) {
-            const extJoinDt = parseSheetDate_(extRawRows[i][extJoiningCol], row[extJoiningCol]);
+          if (extJoiningCol >= 0 && !g.joiningDate) {
+            const rawJoinCell = extRawRows ? extRawRows[i][extJoiningCol] : null;
+            const extJoinDt = parseSheetDate_(rawJoinCell, row[extJoiningCol]);
             if (extJoinDt) {
               g.joiningDate = formatDisplayDate_(extJoinDt);
               const diff = calculateDatedifParts_(extJoinDt, endOfMonth);
@@ -3981,44 +4064,69 @@ function ensureBankAccountColumns_(sheet) {
 }
 
 function extractBankAccountsFromSheet_(payload) {
-  let rawRef = String(
-    (payload && (payload.bankSheetUrl || payload.sheetUrl || payload.bankSheetId)) || ''
-  ).trim();
-  const bankRefProvided = Boolean(rawRef);
-  if (!rawRef) {
-    rawRef = getSavedScriptSheetId_('BANK_ACCOUNTS_SHEET_ID');
-  }
-  if (!rawRef) {
-    return {
-      ok: false,
-      code: 'MISSING_SHEET_URL',
-      message: 'Please paste a Google Sheet link (or ID) containing bank account numbers.'
-    };
-  }
-  const sourceSheetId = extractSpreadsheetId_(rawRef);
-  if (!sourceSheetId) {
-    return {
-      ok: false,
-      code: 'INVALID_SHEET_URL',
-      message: 'Could not find a valid Google Sheet ID in that link. Paste the full Google Sheets URL.'
-    };
-  }
+  const uploadedBankTabs = normalizeUploadedSheets_(payload);
+  let sourceName = '';
+  let bankSheetSaved = false;
+  let sourceTabEntries = [];
   const overwriteExisting = Boolean(payload && payload.overwriteExisting);
 
-  let sourceSs;
-  try {
-    sourceSs = SpreadsheetApp.openById(sourceSheetId);
-  } catch (err) {
-    return {
-      ok: false,
-      code: 'OPEN_SHEET_FAILED',
-      message: 'Could not open that Google Sheet. Make sure it is in the same Google account and the link is correct.'
-    };
-  }
+  if (uploadedBankTabs) {
+    sourceName = sanitizeSheetTextValue_((payload && payload.uploadedFileName) || 'Uploaded File') || 'Uploaded File';
+    for (let u = 0; u < uploadedBankTabs.length; u++) {
+      sourceTabEntries.push({
+        name: uploadedBankTabs[u].name,
+        grid: uploadedBankTabs[u].rows,
+        sheetObj: null
+      });
+    }
+  } else {
+    let rawRef = String(
+      (payload && (payload.bankSheetUrl || payload.sheetUrl || payload.bankSheetId)) || ''
+    ).trim();
+    const bankRefProvided = Boolean(rawRef);
+    if (!rawRef) {
+      rawRef = getSavedScriptSheetId_('BANK_ACCOUNTS_SHEET_ID');
+    }
+    if (!rawRef) {
+      return {
+        ok: false,
+        code: 'MISSING_SHEET_URL',
+        message: 'Please upload an Excel/CSV file or paste a Google Sheet link containing bank account numbers.'
+      };
+    }
+    const sourceSheetId = extractSpreadsheetId_(rawRef);
+    if (!sourceSheetId) {
+      return {
+        ok: false,
+        code: 'INVALID_SHEET_URL',
+        message: 'Could not find a valid Google Sheet ID in that link. Paste the full Google Sheets URL.'
+      };
+    }
 
-  const bankSheetSaved = bankRefProvided
-    ? saveScriptSheetId_('BANK_ACCOUNTS_SHEET_ID', sourceSheetId)
-    : true;
+    let sourceSs;
+    try {
+      sourceSs = SpreadsheetApp.openById(sourceSheetId);
+    } catch (err) {
+      return {
+        ok: false,
+        code: 'OPEN_SHEET_FAILED',
+        message: 'Could not open that Google Sheet. Make sure it is in the same Google account and the link is correct.'
+      };
+    }
+
+    sourceName = sourceSs.getName();
+    bankSheetSaved = bankRefProvided
+      ? saveScriptSheetId_('BANK_ACCOUNTS_SHEET_ID', sourceSheetId)
+      : true;
+    const sourceSheets = sourceSs.getSheets();
+    for (let s = 0; s < sourceSheets.length; s++) {
+      sourceTabEntries.push({
+        name: sourceSheets[s].getName(),
+        grid: null,
+        sheetObj: sourceSheets[s]
+      });
+    }
+  }
 
   const targetSs = SpreadsheetApp.getActiveSpreadsheet() || getPfSpreadsheet_();
   const gmSheet = getGuardsMasterSheet_(targetSs);
@@ -4107,15 +4215,24 @@ function extractBankAccountsFromSheet_(payload) {
   const unmatchedMap = {};
   let totalRowsChecked = 0;
 
-  const sourceSheets = sourceSs.getSheets();
-  for (let s = 0; s < sourceSheets.length; s++) {
-    const sh = sourceSheets[s];
-    const lr = Math.min(sh.getLastRow(), 5000);
-    const lc = Math.min(sh.getLastColumn(), 60);
-    if (lr < 1 || lc < 2) continue;
-
-    const grid = sh.getRange(1, 1, lr, lc).getDisplayValues();
-    const tabName = sh.getName();
+  for (let s = 0; s < sourceTabEntries.length; s++) {
+    const tabEntry = sourceTabEntries[s];
+    let grid = null;
+    let lr = 0;
+    let lc = 0;
+    if (tabEntry.grid) {
+      grid = tabEntry.grid;
+      lr = grid.length;
+      lc = lr > 0 ? grid[0].length : 0;
+      if (lr < 1 || lc < 2) continue;
+    } else {
+      const sh = tabEntry.sheetObj;
+      lr = Math.min(sh.getLastRow(), 5000);
+      lc = Math.min(sh.getLastColumn(), 60);
+      if (lr < 1 || lc < 2) continue;
+      grid = sh.getRange(1, 1, lr, lc).getDisplayValues();
+    }
+    const tabName = tabEntry.name;
     tabsScanned.push(tabName);
 
     // Check tab name + top banner rows for a bank name hint (e.g., "DBBL", "Bank Name : Dutch Bangla Bank Ltd.")
@@ -4395,7 +4512,8 @@ function extractBankAccountsFromSheet_(payload) {
 
   return {
     ok: true,
-    sourceSheetName: sourceSs.getName(),
+    sourceMode: uploadedBankTabs ? 'file_upload' : 'google_sheet',
+    sourceSheetName: sourceName,
     sourceSheetSaved: bankSheetSaved,
     tabsScanned: tabsScanned,
     tabsWithMatches: tabsWithMatches,
