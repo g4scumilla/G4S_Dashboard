@@ -262,23 +262,18 @@ function renderBranchItemsP2() {
   const group = ccState.els.p2BranchGroup;
   if (!container) return;
 
-  if (ccState.draft.noItemsDeposited === '1') {
-    if (group) group.classList.remove('cc-p2-group-compact');
-    const msg = document.createElement('div');
-    msg.className = 'cc-p2-no-items';
-    msg.textContent = 'No items are deposited to the branch.';
-    container.replaceChildren(msg);
-    return;
-  }
-
   const active = [];
-  CC_BRANCH_ITEMS.forEach((item) => {
-    const raw = cleanVal(ccState.draft[item.key]);
-    const num = raw === '' ? item.defaultQty : Number(raw);
-    if (!Number.isFinite(num) || num <= 0) return;
-    const qtyText = Number.isInteger(num) ? String(num) : String(num);
-    active.push(`${item.label} - ${qtyText} ${item.unit}`);
-  });
+  if (ccState.draft.noItemsDeposited === '1') {
+    active.push('No items are deposited to the branch.');
+  } else {
+    CC_BRANCH_ITEMS.forEach((item) => {
+      const raw = cleanVal(ccState.draft[item.key]);
+      const num = raw === '' ? item.defaultQty : Number(raw);
+      if (!Number.isFinite(num) || num <= 0) return;
+      const qtyText = Number.isInteger(num) ? String(num) : String(num);
+      active.push(`${item.label} - ${qtyText} ${item.unit}`);
+    });
+  }
 
   const rowCount = Math.max(5, active.length);
   if (group) {
