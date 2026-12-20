@@ -2351,12 +2351,12 @@ const ADMIN_TASK_REGISTRY_ = [
   {
     id: 'email_sync_resync',
     title: 'Re-sync Last Email Attachments',
-    description: 'One-time re-scan of recent matching Gmail Excel attachments (including previously synced emails) to pull missing mobile numbers and guard details without duplicating rows.',
+    description: 'One-time fast re-scan of the newest matching Gmail Excel attachments to fill missing Blood Groups and guard details without duplicating rows.',
     risk: 'write',
     category: 'utility',
     permanent: false,
     run: function () {
-      return processEmailGuardsSync_({ previewOnly: false, triggeredBy: 'manual', reprocess: true });
+      return processEmailGuardsSync_({ previewOnly: false, triggeredBy: 'manual', reprocess: true, maxThreads: 5 });
     }
   },
   {
@@ -2388,17 +2388,6 @@ const ADMIN_TASK_REGISTRY_ = [
         remainingMailQuota: getSafeRemainingMailQuota_(),
         driveStorage: getDriveStorageSummary_()
       };
-    }
-  },
-  {
-    id: 'migrate_id_user_data',
-    title: 'Move ID User Inputs to ID_User_Data',
-    description: 'One-time migration: creates the ID_User_Data tab, copies any existing [User Input] ID Card entries out of GuardsMaster, and cleans those extra columns/test rows from GuardsMaster without touching official guard data.',
-    risk: 'write',
-    category: 'utility',
-    permanent: false,
-    run: function () {
-      return migrateIdUserDataFromMaster_();
     }
   }
 ];
@@ -2683,7 +2672,17 @@ const EXTRA_GUARD_FIELDS_ = [
     isText: true
   },
   { header: 'E-Mail', aliases: ['e-mail', 'email', 'mail'], group: 'personal', width: 175, align: 'left' },
-  { header: 'Blood Group', aliases: ['blood group', 'blood'], group: 'personal', width: 88, align: 'center' },
+  {
+    header: 'Blood Group',
+    aliases: [
+      'blood group', 'blood', 'blood gr', 'blood grp', 'blood type',
+      'b group', 'b g', 'bg', 'blood g',
+      'রক্তের গ্রুপ', 'রক্তের ধরন', 'রক্তের ধরণ', 'ব্লাড গ্রুপ'
+    ],
+    group: 'personal',
+    width: 88,
+    align: 'center'
+  },
   { header: 'Marital Status', aliases: ['marital status'], group: 'personal', width: 96, align: 'center' },
   { header: 'Education', aliases: ['education', 'qualification'], group: 'personal', width: 110, align: 'center' },
   { header: 'Height (Feet)', aliases: ['height (feet)', 'height feet', 'feet'], group: 'personal', width: 82, align: 'center' },
@@ -3307,6 +3306,21 @@ function buildGuardsMasterTab_(payload) {
               }
             }
           }
+          // Fuzzy personal blood group fallback (never picks referee/emergency/nominee columns)
+          if (def.header === 'Blood Group') {
+            for (let c = 0; c < headerRowDisp.length; c++) {
+              if (seenCols[c]) continue;
+              const rawC = String(headerRowDisp[c] || '').trim();
+              const chFlat = headerColKeys[c] || '';
+              if (!chFlat && !rawC) continue;
+              if (/(referee|\bref\b|emergency|nominee|guarantor|parent|father|mother|wife|husband|relative|witness)/.test(chFlat)) {
+                continue;
+              }
+              if (/\b(blood|bg|blood\s*gr\w*|blood\s*type)\b/.test(chFlat) || /রক্তের|ব্লাড/.test(rawC)) {
+                addCol(c);
+              }
+            }
+          }
           return cols;
         };
 
@@ -3416,6 +3430,63 @@ function buildGuardsMasterTab_(payload) {
           }
         }
 
+        // Content-based Blood Group auto-detection: find any unassigned column holding standard blood group values
+        const bloodFieldIdx = EXTRA_GUARD_FIELDS_.findIndex(function (d) { return d.header === 'Blood Group'; });
+        if (bloodFieldIdx >= 0 && extRows.length > 0) {
+          const bloodCols = fieldColLists[bloodFieldIdx] || [];
+          const alreadyBloodSet = {};
+          for (let bc = 0; bc < bloodCols.length; bc++) alreadyBloodSet[bloodCols[bc]] = true;
+
+          const reservedBloodCols = {};
+          reservedBloodCols[extClockCol] = true;
+          if (extNameCol >= 0) reservedBloodCols[extNameCol] = true;
+          if (extRankCol >= 0) reservedBloodCols[extRankCol] = true;
+          if (extJoiningCol >= 0) reservedBloodCols[extJoiningCol] = true;
+          if (extPostingZoneCol >= 0) reservedBloodCols[extPostingZoneCol] = true;
+          for (let f = 0; f < fieldColLists.length; f++) {
+            if (f === bloodFieldIdx) continue;
+            const fl = fieldColLists[f] || [];
+            for (let fi = 0; fi < fl.length; fi++) reservedBloodCols[fl[fi]] = true;
+          }
+          Object.keys(bankFieldColMap).forEach(function (bk) {
+            if (bankFieldColMap[bk] >= 0) reservedBloodCols[bankFieldColMap[bk]] = true;
+          });
+
+          const totalColCountB = Math.max(headerRowDisp.length, extRows[0] ? extRows[0].length : 0);
+          const scanRowLimitB = Math.min(extRows.length, 150);
+          const contentBloodCandidates = [];
+          for (let c = 0; c < totalColCountB; c++) {
+            if (alreadyBloodSet[c] || reservedBloodCols[c]) continue;
+            const chFlat = headerColKeys[c] || '';
+            if (/(referee|\bref\b|emergency|nominee|guarantor|parent|father|mother|wife|husband|relative|witness|grade|education|qualification|rank|designation|status|zone|branch|district|bank|account|a\/c|clock|nid|mobile|phone|date|dob|joining|\bsl\b)/.test(chFlat)) {
+              continue;
+            }
+            let nonEmptyCount = 0;
+            let bloodHits = 0;
+            for (let r = 0; r < scanRowLimitB; r++) {
+              const rawCell = extRows[r] && extRows[r][c] !== undefined ? String(extRows[r][c]).trim() : '';
+              if (!rawCell || isPlaceholderFieldValue_(rawCell, false)) continue;
+              nonEmptyCount++;
+              if (parseStandardBloodGroup_(rawCell)) {
+                bloodHits++;
+              }
+            }
+            if (bloodHits > 0 &&
+                (bloodHits >= 2 || nonEmptyCount <= 2) &&
+                bloodHits >= nonEmptyCount * 0.4) {
+              contentBloodCandidates.push({ col: c, hits: bloodHits });
+            }
+          }
+          if (contentBloodCandidates.length > 0) {
+            contentBloodCandidates.sort(function (a, b) { return b.hits - a.hits; });
+            for (let cb = 0; cb < contentBloodCandidates.length; cb++) {
+              bloodCols.push(contentBloodCandidates[cb].col);
+            }
+            fieldColLists[bloodFieldIdx] = bloodCols;
+            detectedColSet[bloodFieldIdx] = true;
+          }
+        }
+
         let lastNonEmptyZone = '';
         for (let i = 0; i < extRows.length; i++) {
           const row = extRows[i];
@@ -3521,15 +3592,22 @@ function buildGuardsMasterTab_(payload) {
             const colsList = fieldColLists[f];
             if (!colsList || colsList.length === 0) continue;
             const existingVal = g.extra[f];
-            const isMobileField = EXTRA_GUARD_FIELDS_[f].header === 'Mobile No';
-            const isNumericIdField = isMobileField || EXTRA_GUARD_FIELDS_[f].header === 'NID Number' || EXTRA_GUARD_FIELDS_[f].header === 'BC Number';
+            const hdrName = EXTRA_GUARD_FIELDS_[f].header;
+            const isMobileField = hdrName === 'Mobile No';
+            const isBloodField = hdrName === 'Blood Group';
+            const isNumericIdField = isMobileField || hdrName === 'NID Number' || hdrName === 'BC Number';
             if (existingVal && !isPlaceholderFieldValue_(existingVal, isNumericIdField)) continue;
 
             for (let ci = 0; ci < colsList.length; ci++) {
               const colIdx = colsList[ci];
-              let val = isMobileField
-                ? normalizeMobileFieldValue_(row[colIdx])
-                : sanitizeSheetTextValue_(row[colIdx]);
+              let val = '';
+              if (isMobileField) {
+                val = normalizeMobileFieldValue_(row[colIdx]);
+              } else if (isBloodField) {
+                val = normalizeBloodGroupFieldValue_(row[colIdx]);
+              } else {
+                val = sanitizeSheetTextValue_(row[colIdx]);
+              }
               if (!val || isPlaceholderFieldValue_(val, isNumericIdField)) continue;
               g.extra[f] = val;
               extraStats.fieldsPopulated++;
@@ -5135,8 +5213,8 @@ function buildMergedHeaderRow_(grid, headerRowIdx, clockCol) {
         r > headerRowIdx &&
         (
           (/^height$/i.test(merged[c]) && /^(feet|ft\.?|inch|inches|in\.?)$/i.test(val)) ||
-          (/^(guard|guards|personal|self|own|present|permanent|home|mobile|phone|contact|cell|nid|bc|bank|account|a\/c|ex[\s\-]*g4s|referee|father|mother|joining|birth)$/i.test(merged[c]) &&
-            /^(mobile|phone|contact|no|no\.|number|#|name|date|address|account|a\/c|clock|zone|rank|group|feet|ft|inch|in)$/i.test(val))
+          (/^(guard|guards|personal|self|own|present|permanent|home|mobile|phone|contact|cell|blood|nid|bc|bank|account|a\/c|ex[\s\-]*g4s|referee|father|mother|joining|birth)$/i.test(merged[c]) &&
+            /^(mobile|phone|contact|no|no\.|number|#|name|date|address|account|a\/c|clock|zone|rank|group|grp|grp\.|gr|gr\.|type|blood|feet|ft|inch|in)$/i.test(val))
         )
       ) {
         merged[c] = merged[c] + ' ' + val.replace(/\.$/, '');
@@ -5161,7 +5239,7 @@ function isCumillaPostingZoneValue_(val) {
 function isPlaceholderFieldValue_(val, treatZeroAsEmpty) {
   const s = String(val || '').replace(/\s+/g, ' ').trim();
   if (!s) return true;
-  if (/^(?:-|—|–|\.+|n\/?a|nil|none|null|blank|not\s*available|not\s*applicable)$/i.test(s)) {
+  if (/^(?:-|—|–|\.+|n\/?a|nil|none|null|blank|unknown|not\s*known|not\s*available|not\s*applicable)$/i.test(s)) {
     return true;
   }
   if (treatZeroAsEmpty && /^0+$/.test(s)) return true;
@@ -5181,6 +5259,45 @@ function normalizeMobileFieldValue_(raw) {
     if (/^01[3-9]\d{8}$/.test(digits)) return digits;
   }
   return s;
+}
+
+function parseStandardBloodGroup_(raw) {
+  let s = String(raw === null || raw === undefined ? '' : raw)
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!s || isPlaceholderFieldValue_(s, true)) return '';
+
+  // Map common Bangla blood group labels to English tokens before matching
+  s = s
+    .replace(/এ\s*বি/g, 'AB')
+    .replace(/এবি/g, 'AB')
+    .replace(/এ/g, 'A')
+    .replace(/বি/g, 'B')
+    .replace(/ও/g, 'O')
+    .replace(/পজিটিভ|পজেটিভ|পজিটিব/g, '+')
+    .replace(/নেগেটিভ|নেগেটিব/g, '-');
+
+  // Support "+O" / "-AB" as well as "O+", "O (+ve)", "O positive", "0+", "0-ve"
+  const leadSignMatch = s.match(/^([+-])\s*(?:\(?ve\)?\s*)?(AB|[ABO0])(?:\s*group)?$/i);
+  if (leadSignMatch) {
+    const grp = leadSignMatch[2].toUpperCase() === '0' ? 'O' : leadSignMatch[2].toUpperCase();
+    return grp + leadSignMatch[1];
+  }
+
+  const m = s.match(/^(AB|[ABO0])\s*(?:\(\s*([^)]+)\s*\)|([+-])\s*(?:ve)?|(pos(?:itive)?|neg(?:ative)?))$/i);
+  if (!m) return '';
+  const grp = m[1].toUpperCase() === '0' ? 'O' : m[1].toUpperCase();
+  const tail = String(m[2] || m[3] || m[4] || '').trim().toLowerCase();
+  if (!tail) return '';
+  if (/^(\+|ve\+|\+ve|pos|positive)$/.test(tail)) return grp + '+';
+  if (/^(-|ve-|-ve|neg|negative)$/.test(tail)) return grp + '-';
+  return '';
+}
+
+function normalizeBloodGroupFieldValue_(raw) {
+  const parsed = parseStandardBloodGroup_(raw);
+  if (parsed) return parsed;
+  return sanitizeSheetTextValue_(raw);
 }
 
 function extractEmailAddress_(rawFrom) {
@@ -5712,9 +5829,10 @@ function processEmailGuardsSync_(options) {
     return report;
   }
 
+  const threadLimit = (options && Number(options.maxThreads) > 0) ? Math.min(Number(options.maxThreads), 20) : 20;
   let threads = [];
   try {
-    threads = GmailApp.search(query, 0, 20);
+    threads = GmailApp.search(query, 0, threadLimit);
   } catch (searchErr) {
     report.ok = false;
     report.message = 'Gmail search failed: ' + String((searchErr && searchErr.message) || searchErr);
@@ -5727,13 +5845,24 @@ function processEmailGuardsSync_(options) {
 
   let doneLabel = null;
   const newlyProcessedIds = [];
+  const startedAtMs = Date.now();
+  const softBudgetMs = triggeredBy === 'schedule' ? 240000 : 40000;
+  let stoppedEarlyForTimeBudget = false;
 
   for (let t = 0; t < threads.length; t++) {
+    if (report.attachmentsProcessed >= 1 && (Date.now() - startedAtMs) >= softBudgetMs) {
+      stoppedEarlyForTimeBudget = true;
+      break;
+    }
     const thread = threads[t];
     const messages = thread.getMessages();
     let threadHadHandledMessage = false;
 
     for (let m = 0; m < messages.length; m++) {
+      if (report.attachmentsProcessed >= 1 && (Date.now() - startedAtMs) >= softBudgetMs) {
+        stoppedEarlyForTimeBudget = true;
+        break;
+      }
       const msg = messages[m];
       const msgId = String(msg.getId() || '');
       if (!msgId) continue;
@@ -5924,6 +6053,10 @@ function processEmailGuardsSync_(options) {
     if (report.attachmentsProcessed > 0 && (triggeredBy === 'schedule' || report.errors.length > 0)) {
       report.emailReportSent = sendEmailSyncReport_(report);
     }
+  }
+
+  if (stoppedEarlyForTimeBudget && !report.hint) {
+    report.hint = 'Processed the first batch within the quick-response limit. Tap Sync Email Attachments Now again if more queued emails remain.';
   }
 
   if (report.messagesChecked === 0) {
@@ -6585,75 +6718,6 @@ function upsertIdUserDataEntries_(ss, entries, options) {
     createdCount: createdCount,
     savedClocks: savedClocks,
     updatedAt: nowDisplay
-  };
-}
-
-/**
- * One-time helper: copies any legacy [User Input] ID Card entries from GuardsMaster
- * into ID_User_Data and removes the legacy [User Input] columns / "New (User Input)"-only rows
- * from GuardsMaster while preserving all official guard/PF/Extra/Bank/Attendance data.
- */
-function migrateIdUserDataFromMaster_() {
-  const ss = getPfSpreadsheet_();
-  getOrCreateIdUserDataSheet_(ss);
-  const gmSheet = getGuardsMasterSheet_(ss);
-  if (!gmSheet || gmSheet.getLastRow() < 3) {
-    return {
-      ok: true,
-      tabName: ID_USER_DATA_SHEET_NAME_,
-      migratedRows: 0,
-      message: ID_USER_DATA_SHEET_NAME_ + ' tab created. No GuardsMaster rows to migrate.'
-    };
-  }
-
-  const hdr = getGuardsMasterHeaderIndexMap_(gmSheet);
-  const hMap = hdr.map;
-  const clockCol = hMap['clock number'] || 2;
-  const rowCount = gmSheet.getLastRow() - 2;
-  const disp = gmSheet.getRange(3, 1, rowCount, hdr.lastCol).getDisplayValues();
-
-  const legacyColByKey = {};
-  for (let u = 0; u < USER_INPUT_IDCARD_FIELDS_.length; u++) {
-    const uf = USER_INPUT_IDCARD_FIELDS_[u];
-    legacyColByKey[uf.key] = hMap[normalizeHeaderKey_(uf.header)] || -1;
-  }
-
-  const entriesToMigrate = [];
-  for (let i = 0; i < disp.length; i++) {
-    const row = disp[i];
-    const clk = normalizeClockInput_(row[clockCol - 1]);
-    if (!clk) continue;
-    const entry = { clock: clk };
-    let hasData = false;
-    for (let u = 0; u < USER_INPUT_IDCARD_FIELDS_.length; u++) {
-      const uf = USER_INPUT_IDCARD_FIELDS_[u];
-      const col = legacyColByKey[uf.key];
-      if (col >= 1) {
-        const val = cleanFieldValue_(row[col - 1]);
-        if (val) {
-          entry[uf.key] = val;
-          hasData = true;
-        }
-      }
-    }
-    if (hasData) entriesToMigrate.push(entry);
-  }
-
-  const upsertRes = entriesToMigrate.length > 0
-    ? upsertIdUserDataEntries_(ss, entriesToMigrate, { preserveExisting: true })
-    : { createdCount: 0, updatedCount: 0, savedClocks: [] };
-
-  // Rebuild GuardsMaster cleanly (removes the 10 legacy [User Input] columns, test-only New (User Input) rows, and "ID Card Form" tag)
-  const gmRebuild = buildGuardsMasterTab_({});
-
-  return {
-    ok: true,
-    tabName: ID_USER_DATA_SHEET_NAME_,
-    migratedEntriesFound: entriesToMigrate.length,
-    createdInIdUserData: upsertRes.createdCount || 0,
-    updatedInIdUserData: upsertRes.updatedCount || 0,
-    migratedClocks: upsertRes.savedClocks || [],
-    guardsMasterTotalNow: (gmRebuild && gmRebuild.summary && gmRebuild.summary.totalGuards) || 0
   };
 }
 

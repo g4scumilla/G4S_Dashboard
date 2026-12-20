@@ -624,15 +624,19 @@ async function runTask(task) {
     }
   } catch (err) {
     const ts = new Date().toLocaleTimeString('en-GB');
-    const msg = String((err && err.message) || err || 'Network error');
+    const rawMsg = String((err && err.message) || err || 'Network error');
+    const isLongWriteTimeout = task.risk === 'write' && /failed to fetch|load failed|networkerror|aborted|timeout/i.test(rawMsg);
+    const displayMsg = isLongWriteTimeout
+      ? 'Connection timed out while waiting for Google Apps Script (your sheet update often still finishes in the background). Check your Google Sheet or tap Load Settings in ~20 seconds.'
+      : rawMsg;
     state.lastResult = {
       ok: false,
       taskTitle: task.title || task.id,
       timestamp: ts,
-      body: { ok: false, message: msg }
+      body: { ok: false, message: displayMsg, rawError: rawMsg }
     };
     renderResult();
-    showBanner('error', msg);
+    showBanner(isLongWriteTimeout ? 'info' : 'error', displayMsg);
   } finally {
     state.runningTaskId = '';
     syncPermanentButtons();
