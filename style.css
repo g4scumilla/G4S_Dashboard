@@ -25332,11 +25332,12 @@ html.dark .cc-a4-scroll {
   margin: 6px 0;
 }
 
-/* Framed two-part option boxes matching scanned paper: [ Label |   ] */
+/* Framed option boxes matching scanned paper: border-inside-border [ Label [ ] ] */
 .cc-cb-item {
   display: inline-flex;
-  align-items: stretch;
-  gap: 0;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 3px 2px 5px;
   border: 1.5px solid #000000;
   background: #ffffff;
   white-space: nowrap;
@@ -25348,7 +25349,7 @@ html.dark .cc-a4-scroll {
 .cc-cb-item > span:first-child {
   display: inline-flex;
   align-items: center;
-  padding: 2.5px 6px 2.5px 5px;
+  padding: 0;
 }
 
 .cc-box {
@@ -25356,9 +25357,9 @@ html.dark .cc-a4-scroll {
   align-items: center;
   justify-content: center;
   width: 24px;
-  min-height: 18px;
-  border: 0;
-  border-left: 1.5px solid #000000;
+  height: 15px;
+  min-height: 15px;
+  border: 1.3px solid #000000;
   background: #ffffff;
   color: #000000;
   vertical-align: middle;
@@ -25366,14 +25367,15 @@ html.dark .cc-a4-scroll {
 }
 
 .cc-box svg {
-  width: 14px;
-  height: 14px;
+  width: 13px;
+  height: 13px;
   display: block;
 }
 
 /* Standalone label + empty bordered box (Security Deposit, No of Month, Amount, etc.) */
 .cc-cb-item.cc-cb-plain {
   border: 0;
+  padding: 0;
   background: transparent;
   align-items: center;
   gap: 5px;
@@ -25422,11 +25424,16 @@ html.dark .cc-a4-scroll {
   justify-content: space-between;
   align-items: flex-end;
   gap: 16px;
-  margin: 0 -11px -6px;
-  padding: 4px 11px 5px;
-  border-top: 1.5px solid #000000;
+  margin: 0;
+  padding: 0;
   font-size: 12.2px;
   font-weight: 700;
+}
+
+.cc-sig-row > span {
+  display: inline-block;
+  padding-top: 3px;
+  border-top: 1.5px solid #000000;
 }
 
 /* Section 2: HR & Admin */
@@ -25484,7 +25491,7 @@ html.dark .cc-a4-scroll {
 }
 
 .cc-sec-hr .cc-sig-row {
-  margin: 40px -11px -6px;
+  margin: 40px 0 0;
 }
 
 /* Section 3: Supply Chain Management */
@@ -25523,16 +25530,19 @@ html.dark .cc-a4-scroll {
 }
 
 .cc-pm-row .cc-cb-item {
-  font-size: 11px;
+  font-size: 10.8px;
+  gap: 4px;
+  padding: 1.5px 2.5px 1.5px 4px;
 }
 
 .cc-pm-row .cc-cb-item > span:first-child {
-  padding: 2px 4px;
+  padding: 0;
 }
 
 .cc-pm-row .cc-box {
-  width: 18px;
-  min-height: 17px;
+  width: 17px;
+  height: 13px;
+  min-height: 13px;
 }
 
 .cc-hours-row {
@@ -25559,8 +25569,7 @@ html.dark .cc-a4-scroll {
 
 .cc-sec-payroll .cc-sig-row {
   margin: 0;
-  padding: 4px 11px 5px;
-  border-top: 1.5px solid #000000;
+  padding: 0 11px 6px;
 }
 
 /* Section 5: Finance Department */
