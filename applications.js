@@ -1,11 +1,14 @@
 /**
  * Officer Applications Module (applications.js)
  * Currently handles:
- * - Regular Resign: Formal Bangla Resignation Application rendered on an A4 sheet
+ * - Regular Resign, Advance Resign (2 months notice), and Missing Guard Resign:
+ *   Formal Bangla Resignation Applications rendered on an A4 sheet
  *   with Clock No auto-fill, live A4 preview, single-page A4 Print, and A4 PDF download.
  */
 
 const APP_REG_DRAFT_KEY = 'g4s_app_regular_resign_draft_v1';
+const APP_ADV_DRAFT_KEY = 'g4s_app_advance_resign_draft_v1';
+const APP_MISSING_DRAFT_KEY = 'g4s_app_missing_guard_resign_draft_v1';
 const APP_REG_MAX_SUGGESTIONS = 8;
 
 const BN_DIGITS = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
@@ -853,6 +856,7 @@ const BN_NAME_DICT = {
 
 const appRegState = {
   initialized: false,
+  mode: 'regular', // 'regular' | 'advance' | 'missing'
   lookupBusy: false,
   pdfBusy: false,
   endpointUnsupported: false,
@@ -861,12 +865,14 @@ const appRegState = {
   convertedViaAi: false,
   nameLookupSeq: 0,
   userEditedName: false,
+  effectiveDateManual: false,
   draft: {
     clock: '',
     name: '',
     designation: 'সিকিউরিটি গার্ড',
     mobile: '',
     applicationDate: '',
+    effectiveDate: '',
     reason: 'ব্যক্তিগত ও পারিবারিক সমস্যার কারণে'
   },
   deps: {
@@ -1194,6 +1200,21 @@ function getTodayIso() {
   return `${y}-${m}-${d}`;
 }
 
+function addTwoMonthsIso(iso) {
+  const s = cleanVal(iso) || getTodayIso();
+  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return getTodayIso();
+  let year = Number(m[1]);
+  let month = Number(m[2]) + 2; // 1..12 + 2 -> 3..14
+  if (month > 12) {
+    year += Math.floor((month - 1) / 12);
+    month = ((month - 1) % 12) + 1;
+  }
+  const maxDay = new Date(year, month, 0).getDate();
+  const day = Math.min(Number(m[3]), maxDay);
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
 function formatDateBanglaLong(iso) {
   const s = cleanVal(iso);
   if (!s) return '';
@@ -1238,9 +1259,30 @@ function showBanner(kind, message, { autoMs = 0 } = {}) {
   }
 }
 
+function getActiveDraftKey() {
+  if (appRegState.mode === 'advance') return APP_ADV_DRAFT_KEY;
+  if (appRegState.mode === 'missing') return APP_MISSING_DRAFT_KEY;
+  return APP_REG_DRAFT_KEY;
+}
+
+function createEmptyDraft() {
+  const today = getTodayIso();
+  return {
+    clock: '',
+    name: '',
+    designation: 'সিকিউরিটি গার্ড',
+    mobile: '',
+    applicationDate: today,
+    effectiveDate: addTwoMonthsIso(today),
+    reason: 'ব্যক্তিগত ও পারিবারিক সমস্যার কারণে'
+  };
+}
+
 function loadDraft() {
+  appRegState.draft = createEmptyDraft();
+  appRegState.effectiveDateManual = false;
   try {
-    const raw = localStorage.getItem(APP_REG_DRAFT_KEY);
+    const raw = localStorage.getItem(getActiveDraftKey());
     if (!raw) return;
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object') return;
@@ -1249,12 +1291,21 @@ function loadDraft() {
         appRegState.draft[k] = parsed[k];
       }
     });
+    if (!cleanVal(appRegState.draft.applicationDate)) {
+      appRegState.draft.applicationDate = getTodayIso();
+    }
+    const autoEff = addTwoMonthsIso(appRegState.draft.applicationDate);
+    if (!cleanVal(appRegState.draft.effectiveDate)) {
+      appRegState.draft.effectiveDate = autoEff;
+    } else if (cleanVal(appRegState.draft.effectiveDate) !== autoEff) {
+      appRegState.effectiveDateManual = true;
+    }
   } catch (_) {}
 }
 
 function saveDraft() {
   try {
-    localStorage.setItem(APP_REG_DRAFT_KEY, JSON.stringify(appRegState.draft));
+    localStorage.setItem(getActiveDraftKey(), JSON.stringify(appRegState.draft));
   } catch (_) {}
 }
 
@@ -1315,6 +1366,30 @@ async function refineEnglishNameWithWorkersAi(englishName, requestSeq) {
   }
 }
 
+function syncModeChrome() {
+  const e = appRegState.els;
+  const mode = appRegState.mode;
+  const isAdv = mode === 'advance';
+  const isMissing = mode === 'missing';
+  if (e.formTitle) {
+    e.formTitle.textContent = isAdv
+      ? tr('apps.adv.formTitle', 'Advance Resign — 2 Months Notice (Bangla A4)')
+      : isMissing
+        ? tr('apps.missing.formTitle', 'Missing Guard Resign (Bangla A4)')
+        : tr('apps.reg.formTitle', 'Regular Resign (Bangla A4)');
+  }
+  if (e.formSub) {
+    e.formSub.textContent = isAdv
+      ? tr('apps.adv.formSub', 'Two months advance resignation notice. Auto-fill by Clock No & auto-calculates +2 months date.')
+      : isMissing
+        ? tr('apps.missing.formSub', 'Resignation & dues settlement application for an absent/missing guard.')
+        : tr('apps.reg.formSub', 'Auto-fill by Clock No or type in Bangla/English. Generates an A4 Bangla PDF.');
+  }
+  if (e.effectiveDateWrap) {
+    e.effectiveDateWrap.classList.toggle('hidden', !isAdv);
+  }
+}
+
 function syncFormFromDraft() {
   const d = appRegState.draft;
   const e = appRegState.els;
@@ -1323,6 +1398,7 @@ function syncFormFromDraft() {
   if (e.designation) e.designation.value = d.designation;
   if (e.mobile) e.mobile.value = d.mobile;
   if (e.applicationDate) e.applicationDate.value = d.applicationDate;
+  if (e.effectiveDate) e.effectiveDate.value = d.effectiveDate || addTwoMonthsIso(d.applicationDate);
   if (e.reason) e.reason.value = d.reason;
 
   syncNameControls();
@@ -1347,8 +1423,14 @@ function normalizeBanglaReasonPhrase(rawReason) {
 function renderSheet() {
   const d = appRegState.draft;
   const e = appRegState.els;
+  const mode = appRegState.mode;
+  const isAdv = mode === 'advance';
+  const isMissing = mode === 'missing';
 
-  const appDateText = formatDateBanglaLong(d.applicationDate || getTodayIso());
+  const appIso = cleanVal(d.applicationDate) || getTodayIso();
+  const effIso = cleanVal(d.effectiveDate) || addTwoMonthsIso(appIso);
+  const appDateText = formatDateBanglaLong(appIso);
+  const effDateText = formatDateBanglaLong(effIso);
   const guardName = cleanVal(d.name) || '................................................';
   const guardClock = cleanVal(d.clock) ? toBanglaDigits(cleanVal(d.clock)) : '..................';
   const guardDesig = cleanVal(d.designation) || 'সিকিউরিটি গার্ড';
@@ -1357,12 +1439,40 @@ function renderSheet() {
 
   if (e.pDate) e.pDate.textContent = appDateText;
 
+  if (e.pSubject) {
+    e.pSubject.textContent = isAdv
+      ? 'বিষয়ঃ চাকরি হতে অব্যাহতি চেয়ে অগ্রিম আবেদন।'
+      : 'বিষয়ঃ চাকরি হতে অব্যাহতি প্রদানের আবেদন।';
+  }
+
   if (e.pBody1) {
-    e.pBody1.textContent =
-      `বিনীত নিবেদন এই যে, আমি ${guardName} (ক্লক নং- ${guardClock}), পদবি- ${guardDesig}, ` +
-      'জি৪এস সিকিউর সলিউশনস বাংলাদেশ (প্রাঃ) লিঃ-এর কুমিল্লা ব্রাঞ্চ-এর অধীনে নিষ্ঠার সাথে দায়িত্ব পালন করে আসছি। ' +
-      `বর্তমানে ${reasonPhrase} আমার পক্ষে উক্ত চাকরিতে দায়িত্ব পালন করা সম্ভব হচ্ছে না। ` +
-      'আমি উক্ত পদ হতে স্বেচ্ছায় অব্যাহতি (পদত্যাগ) গ্রহণ করতে ইচ্ছুক।';
+    if (isAdv) {
+      e.pBody1.textContent =
+        `বিনীত নিবেদন এই যে, আমি ${guardName}, ক্লক নং- ${guardClock}, পদবি- ${guardDesig}, ` +
+        'জি৪এস সিকিউর সলিউশনস বাংলাদেশ (প্রাঃ) লিঃ-এর কুমিল্লা ব্রাঞ্চ-এর অধীনে নিষ্ঠার সাথে দায়িত্ব পালন করে আসছি। ' +
+        `বর্তমানে ${reasonPhrase} আগামী ${effDateText} তারিখ হতে আমি স্বেচ্ছায় চাকরি হতে অব্যাহতি গ্রহণ করতে ইচ্ছুক। ` +
+        `কোম্পানির নিয়ম অনুযায়ী অদ্য ${appDateText} তারিখে ২ মাস পূর্বে অগ্রিম অব্যাহতির আবেদন করছি।`;
+    } else if (isMissing) {
+      e.pBody1.textContent =
+        `বিনীত নিবেদন এই যে, আমি ${guardName}, ক্লক নং- ${guardClock}, পদবি- ${guardDesig}, ` +
+        'জি৪এস সিকিউর সলিউশনস বাংলাদেশ (প্রাঃ) লিঃ-এর কুমিল্লা ব্রাঞ্চ-এর অধীনে দায়িত্ব পালন করে আসছিলাম। ' +
+        `বর্তমানে ${reasonPhrase} আমি কর্মস্থলে অনুপস্থিত থাকায় উক্ত চাকরিতে দায়িত্ব পালন করা আমার পক্ষে সম্ভব হচ্ছে না। ` +
+        'তাই আমি উক্ত পদ হতে স্বেচ্ছায় অব্যাহতি গ্রহণ করতে ইচ্ছুক এবং কোম্পানির সাথে আমার কোনো দেনা-পাওনা থাকলে তা বিধি মোতাবেক নিষ্পত্তি করার জন্য অনুরোধ করছি।';
+    } else {
+      e.pBody1.textContent =
+        `বিনীত নিবেদন এই যে, আমি ${guardName}, ক্লক নং- ${guardClock}, পদবি- ${guardDesig}, ` +
+        'জি৪এস সিকিউর সলিউশনস বাংলাদেশ (প্রাঃ) লিঃ-এর কুমিল্লা ব্রাঞ্চ-এর অধীনে নিষ্ঠার সাথে দায়িত্ব পালন করে আসছি। ' +
+        `বর্তমানে ${reasonPhrase} আমার পক্ষে উক্ত চাকরিতে দায়িত্ব পালন করা সম্ভব হচ্ছে না। ` +
+        'তাই আমি উক্ত পদ হতে স্বেচ্ছায় অব্যাহতি গ্রহণ করতে ইচ্ছুক।';
+    }
+  }
+
+  if (e.pClosing) {
+    e.pClosing.textContent = isAdv
+      ? `অতএব, উপরোক্ত বিষয়টি সদয় বিবেচনা করে আমার আবেদনটি গ্রহণ পূর্বক আগামী ${effDateText} তারিখ হতে রিজাইন প্রদানে জনাবের মর্জি হয়।`
+      : isMissing
+        ? 'অতএব, উপরোক্ত বিষয়টি সদয় বিবেচনা করে দেনা-পাওনা হিসাব নিষ্পত্তি সহ আমার আবেদনটি গ্রহণ পূর্বক রিজাইন প্রদানে জনাবের মর্জি হয়।'
+        : 'অতএব, উপরোক্ত বিষয়টি সদয় বিবেচনা করে আমার আবেদনটি গ্রহণ পূর্বক রিজাইন প্রদানে জনাবের মর্জি হয়।';
   }
 
   if (e.pSigName) e.pSigName.textContent = cleanVal(d.name) || '........................................';
@@ -1372,7 +1482,14 @@ function renderSheet() {
 }
 
 function readFieldChange(key, value) {
-  appRegState.draft[key] = String(value ?? '');
+  const nextVal = String(value ?? '');
+  appRegState.draft[key] = nextVal;
+  if (key === 'applicationDate' && !appRegState.effectiveDateManual) {
+    appRegState.draft.effectiveDate = addTwoMonthsIso(nextVal);
+    if (appRegState.els.effectiveDate) {
+      appRegState.els.effectiveDate.value = appRegState.draft.effectiveDate;
+    }
+  }
   saveDraft();
   renderSheet();
 }
@@ -1607,16 +1724,10 @@ async function runAutoFill(rawClock) {
 function resetForm() {
   appRegState.nameLookupSeq += 1;
   appRegState.userEditedName = false;
+  appRegState.effectiveDateManual = false;
   appRegState.convertedFromEn = '';
   appRegState.convertedViaAi = false;
-  appRegState.draft = {
-    clock: '',
-    name: '',
-    designation: 'সিকিউরিটি গার্ড',
-    mobile: '',
-    applicationDate: getTodayIso(),
-    reason: 'ব্যক্তিগত ও পারিবারিক সমস্যার কারণে'
-  };
+  appRegState.draft = createEmptyDraft();
   saveDraft();
   syncFormFromDraft();
   renderSheet();
@@ -1637,13 +1748,24 @@ function triggerPrint() {
   }, 60);
 
   if (typeof appRegState.deps.recordMasterlog === 'function') {
+    const mode = appRegState.mode;
     appRegState.deps.recordMasterlog({
       category: 'operations',
-      module: 'Applications · Regular Resign',
+      module:
+        mode === 'advance'
+          ? 'Applications · Advance Resign'
+          : mode === 'missing'
+            ? 'Applications · Missing Guard Resign'
+            : 'Applications · Regular Resign',
       action: 'Print A4',
       status: 'info',
       target: appRegState.draft.clock ? `CL# ${appRegState.draft.clock}` : appRegState.draft.name || 'Direct Staff',
-      details: 'Printed Bangla Regular Resign Application (A4)'
+      details:
+        mode === 'advance'
+          ? 'Printed Bangla Advance Resign Application (A4)'
+          : mode === 'missing'
+            ? 'Printed Bangla Missing Guard Resign Application (A4)'
+            : 'Printed Bangla Regular Resign Application (A4)'
     });
   }
 }
@@ -1654,7 +1776,13 @@ function buildPdfFileName() {
       .replace(/[^a-zA-Z0-9_-]+/g, '_')
       .replace(/^_+|_+$/g, '')
       .slice(0, 40) || 'guard';
-  return `G4S_Regular_Resign_${slug}.pdf`;
+  const prefix =
+    appRegState.mode === 'advance'
+      ? 'G4S_Advance_Resign'
+      : appRegState.mode === 'missing'
+        ? 'G4S_Missing_Guard_Resign'
+        : 'G4S_Regular_Resign';
+  return `${prefix}_${slug}.pdf`;
 }
 
 async function downloadPdf() {
@@ -1723,9 +1851,15 @@ async function downloadPdf() {
     showBanner('success', tr('cc.pdfSaved', 'PDF ready: {file}', { file: fileName }), { autoMs: 3200 });
 
     if (typeof appRegState.deps.recordMasterlog === 'function') {
+      const mode = appRegState.mode;
       appRegState.deps.recordMasterlog({
         category: 'operations',
-        module: 'Applications · Regular Resign',
+        module:
+          mode === 'advance'
+            ? 'Applications · Advance Resign'
+            : mode === 'missing'
+              ? 'Applications · Missing Guard Resign'
+              : 'Applications · Regular Resign',
         action: 'Download A4 PDF',
         status: 'success',
         target: appRegState.draft.clock ? `CL# ${appRegState.draft.clock}` : appRegState.draft.name || 'Direct Staff',
@@ -1743,13 +1877,46 @@ async function downloadPdf() {
 
 export function refreshApplicationsLanguage() {
   if (!appRegState.initialized) return;
+  syncModeChrome();
+  syncNameControls();
   renderSheet();
+}
+
+function openResignMode(nextMode) {
+  const mode = nextMode === 'advance' ? 'advance' : nextMode === 'missing' ? 'missing' : 'regular';
+  const modeChanged = appRegState.mode !== mode;
+  appRegState.mode = mode;
+
+  if (modeChanged) {
+    appRegState.nameLookupSeq += 1;
+    appRegState.userEditedName = false;
+    appRegState.convertedFromEn = '';
+    appRegState.convertedViaAi = false;
+    loadDraft();
+  } else {
+    if (!cleanVal(appRegState.draft.applicationDate)) {
+      appRegState.draft.applicationDate = getTodayIso();
+    }
+    if (!cleanVal(appRegState.draft.effectiveDate)) {
+      appRegState.draft.effectiveDate = addTwoMonthsIso(appRegState.draft.applicationDate);
+    }
+  }
+
+  showBanner('', '');
+  syncModeChrome();
+  syncFormFromDraft();
+  renderSheet();
+  if (!getLocalDirectoryEntries().length && typeof appRegState.deps.loadDirectory === 'function') {
+    appRegState.deps.loadDirectory().catch(() => {});
+  }
 }
 
 export function initApplicationsModule(deps = {}) {
   appRegState.deps = { ...appRegState.deps, ...deps };
   appRegState.els = {
     panel: $('apps-regular-resign-panel'),
+    formTitle: $('app-reg-form-title'),
+    formSub: $('app-reg-form-sub'),
     banner: $('app-reg-banner'),
     bannerText: $('app-reg-banner-text'),
     clock: $('app-reg-clock-input'),
@@ -1761,6 +1928,8 @@ export function initApplicationsModule(deps = {}) {
     designation: $('app-reg-designation-input'),
     mobile: $('app-reg-mobile-input'),
     applicationDate: $('app-reg-date-input'),
+    effectiveDateWrap: $('app-reg-effective-date-wrap'),
+    effectiveDate: $('app-reg-effective-date-input'),
     reason: $('app-reg-reason-input'),
     reasonPresets: Array.from(document.querySelectorAll('[data-reg-reason-preset]')),
     clearBtn: $('app-reg-clear-btn'),
@@ -1769,7 +1938,9 @@ export function initApplicationsModule(deps = {}) {
     sheet: $('app-reg-a4-sheet'),
     // Preview slots
     pDate: $('app-reg-p-date'),
+    pSubject: $('app-reg-p-subject'),
     pBody1: $('app-reg-p-body-1'),
+    pClosing: $('app-reg-p-closing'),
     pSigName: $('app-reg-p-sig-name'),
     pSigDesignation: $('app-reg-p-sig-desig'),
     pSigClock: $('app-reg-p-sig-clock'),
@@ -1778,11 +1949,15 @@ export function initApplicationsModule(deps = {}) {
 
   if (!appRegState.els.panel) return;
   appRegState.initialized = true;
+  const initHash = String(window.location.hash || '').toLowerCase();
+  if (initHash === '#tools-applications-advance-resign') {
+    appRegState.mode = 'advance';
+  } else if (initHash === '#tools-applications-missing-guard-resign') {
+    appRegState.mode = 'missing';
+  }
 
   loadDraft();
-  if (!cleanVal(appRegState.draft.applicationDate)) {
-    appRegState.draft.applicationDate = getTodayIso();
-  }
+  syncModeChrome();
   syncFormFromDraft();
   renderSheet();
 
@@ -1792,11 +1967,15 @@ export function initApplicationsModule(deps = {}) {
     ['designation', appRegState.els.designation],
     ['mobile', appRegState.els.mobile],
     ['applicationDate', appRegState.els.applicationDate],
+    ['effectiveDate', appRegState.els.effectiveDate],
     ['reason', appRegState.els.reason]
   ];
   bindings.forEach(([key, input]) => {
     if (!input) return;
-    input.addEventListener('input', () => {
+    const onUpdate = () => {
+      if (key === 'effectiveDate') {
+        appRegState.effectiveDateManual = Boolean(cleanVal(input.value));
+      }
       readFieldChange(key, input.value);
       if (key === 'clock') updateSuggestions();
       if (key === 'name') {
@@ -1806,17 +1985,9 @@ export function initApplicationsModule(deps = {}) {
         syncNameControls();
       }
       if (key === 'reason') syncFormFromDraft();
-    });
-    input.addEventListener('change', () => {
-      readFieldChange(key, input.value);
-      if (key === 'name') {
-        appRegState.userEditedName = true;
-        appRegState.convertedViaAi = false;
-        if (!cleanVal(input.value)) appRegState.convertedFromEn = '';
-        syncNameControls();
-      }
-      if (key === 'reason') syncFormFromDraft();
-    });
+    };
+    input.addEventListener('input', onUpdate);
+    input.addEventListener('change', onUpdate);
   });
 
   if (appRegState.els.convertNameBtn) {
@@ -1874,15 +2045,13 @@ export function initApplicationsModule(deps = {}) {
   if (appRegState.els.printBtn) appRegState.els.printBtn.addEventListener('click', triggerPrint);
   if (appRegState.els.pdfBtn) appRegState.els.pdfBtn.addEventListener('click', downloadPdf);
 
+  window.addEventListener('g4s:open-resign-app', (ev) => {
+    const rawMode = ev && ev.detail ? ev.detail.mode : 'regular';
+    const mode = rawMode === 'advance' ? 'advance' : rawMode === 'missing' ? 'missing' : 'regular';
+    openResignMode(mode);
+  });
+
   window.addEventListener('g4s:open-regular-resign', () => {
-    showBanner('', '');
-    if (!cleanVal(appRegState.draft.applicationDate)) {
-      appRegState.draft.applicationDate = getTodayIso();
-      syncFormFromDraft();
-    }
-    renderSheet();
-    if (!getLocalDirectoryEntries().length && typeof appRegState.deps.loadDirectory === 'function') {
-      appRegState.deps.loadDirectory().catch(() => {});
-    }
+    openResignMode('regular');
   });
 }

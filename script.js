@@ -4442,7 +4442,7 @@ const APPLICATION_TYPES = {
     titleKey: 'apps.advance.title',
     subKey: 'apps.advance.sub',
     fallbackTitle: 'Advance Resign',
-    fallbackSub: 'Advance notice resignation application.',
+    fallbackSub: 'Two months advance resignation notice (Bangla A4).',
     iconClass: 'apps-icon-advance',
     showClearance: true,
     iconSvg:
@@ -4452,7 +4452,7 @@ const APPLICATION_TYPES = {
     titleKey: 'apps.missing.title',
     subKey: 'apps.missing.sub',
     fallbackTitle: 'Missing Guard Resign',
-    fallbackSub: 'Resignation application for missing/absconded guard.',
+    fallbackSub: 'Missing guard resignation & dues settlement application (Bangla A4).',
     iconClass: 'apps-icon-missing',
     showClearance: true,
     iconSvg:
@@ -4517,10 +4517,15 @@ function syncApplicationsView(hash) {
   if (headTitle) headTitle.textContent = title;
   if (headSub) headSub.textContent = sub;
 
-  if (slug === 'regular-resign') {
+  if (slug === 'regular-resign' || slug === 'advance-resign' || slug === 'missing-guard-resign') {
     if (regPanel) regPanel.classList.remove('hidden');
     if (detail) detail.classList.add('hidden');
-    window.dispatchEvent(new CustomEvent('g4s:open-regular-resign'));
+    const mode = slug === 'advance-resign' ? 'advance' : slug === 'missing-guard-resign' ? 'missing' : 'regular';
+    window.dispatchEvent(
+      new CustomEvent('g4s:open-resign-app', {
+        detail: { mode }
+      })
+    );
     return;
   }
 

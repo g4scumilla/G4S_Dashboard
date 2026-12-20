@@ -7578,7 +7578,7 @@ Best regards,</textarea>
                   <div class="tools-card-title-row">
                     <h3 class="tools-card-title" data-i18n="apps.advance.title">Advance Resign</h3>
                   </div>
-                  <p class="tools-card-sub" data-i18n="apps.advance.sub">Advance notice resignation application.</p>
+                  <p class="tools-card-sub" data-i18n="apps.advance.sub">Two months advance resignation notice (Bangla A4).</p>
                 </div>
                 <span class="tools-chevron-tile" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg>
@@ -7599,7 +7599,7 @@ Best regards,</textarea>
                   <div class="tools-card-title-row">
                     <h3 class="tools-card-title" data-i18n="apps.missing.title">Missing Guard Resign</h3>
                   </div>
-                  <p class="tools-card-sub" data-i18n="apps.missing.sub">Resignation application for missing/absconded guard.</p>
+                  <p class="tools-card-sub" data-i18n="apps.missing.sub">Missing guard resignation &amp; dues settlement application (Bangla A4).</p>
                 </div>
                 <span class="tools-chevron-tile" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg>
@@ -7657,8 +7657,8 @@ Best regards,</textarea>
                 <section class="ata-card cc-form-card cc-nonprint" aria-label="Regular Resign Application Form">
                   <div class="cc-card-head">
                     <div>
-                      <h3 class="cc-card-title" data-i18n="apps.reg.formTitle">Regular Resign (Bangla A4)</h3>
-                      <p class="cc-card-sub" data-i18n="apps.reg.formSub">Auto-fill by Clock No or type in Bangla/English. Generates an A4 Bangla PDF.</p>
+                      <h3 id="app-reg-form-title" class="cc-card-title" data-i18n="apps.reg.formTitle">Regular Resign (Bangla A4)</h3>
+                      <p id="app-reg-form-sub" class="cc-card-sub" data-i18n="apps.reg.formSub">Auto-fill by Clock No or type in Bangla/English. Generates an A4 Bangla PDF.</p>
                     </div>
                     <button type="button" id="app-reg-clear-btn" class="btn btn-mint-outline btn-compact cc-clear-btn" data-i18n="cc.clearBtn">Clear</button>
                   </div>
@@ -7703,6 +7703,10 @@ Best regards,</textarea>
                     <div class="cc-field">
                       <label for="app-reg-date-input" class="cc-label" data-i18n="apps.reg.lbl.appDate">Application Date</label>
                       <input id="app-reg-date-input" type="date" class="cc-input" />
+                    </div>
+                    <div id="app-reg-effective-date-wrap" class="cc-field hidden">
+                      <label for="app-reg-effective-date-input" class="cc-label" data-i18n="apps.adv.lbl.effectiveDate">Resign Effective Date (+2 Months)</label>
+                      <input id="app-reg-effective-date-input" type="date" class="cc-input" />
                     </div>
                   </div>
 
@@ -7764,16 +7768,16 @@ Best regards,</textarea>
                         <div>কুমিল্লা ব্রাঞ্চ, ৪৪/এ, জজ কোর্ট রোড, কুমিল্লা-৩৫০০।</div>
                       </div>
 
-                      <div class="app-reg-subject">
-                        বিষয়ঃ চাকরি হতে অব্যাহতি (পদত্যাগ) প্রদানের আবেদন।
+                      <div id="app-reg-p-subject" class="app-reg-subject">
+                        বিষয়ঃ চাকরি হতে অব্যাহতি প্রদানের আবেদন।
                       </div>
 
                       <div class="app-reg-salutation">জনাব,</div>
 
                       <p id="app-reg-p-body-1" class="app-reg-para"></p>
 
-                      <p class="app-reg-para app-reg-closing-para">
-                        অতএব, মহোদয় সমীপে বিনীত নিবেদন এই যে, উপরোক্ত বিষয়টি সদয় বিবেচনা করে আমাকে চাকরি হতে অব্যাহতি প্রদান পূর্বক বাধিত করিবেন।
+                      <p id="app-reg-p-closing" class="app-reg-para app-reg-closing-para">
+                        অতএব, উপরোক্ত বিষয়টি সদয় বিবেচনা করে আমার আবেদনটি গ্রহণ পূর্বক রিজাইন প্রদানে জনাবের মর্জি হয়।
                       </p>
 
                       <div class="app-reg-sig-wrap">
