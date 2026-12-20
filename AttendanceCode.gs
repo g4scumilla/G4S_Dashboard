@@ -2378,17 +2378,6 @@ const ADMIN_TASK_REGISTRY_ = [
         driveStorage: getDriveStorageSummary_()
       };
     }
-  },
-  {
-    id: 'clean_mixed_referee_rows',
-    title: 'Clean Mixed Rows (7147 & 19280)',
-    description: 'One-time cleanup: clears only the corrupted Personal, Posting/Referee & Bangla columns on clocks 7147 (Abdul Hakim) and 19280 (Md. Lalan Miah). Keeps core, PF, ID Card, Attendance & Bank data 100% intact.',
-    risk: 'write',
-    category: 'utility',
-    permanent: false,
-    run: function () {
-      return cleanMixedRefereeRows_();
-    }
   }
 ];
 
@@ -5062,64 +5051,6 @@ function namesClearlyMismatch_(existingName, incomingName) {
     }
   }
   return true;
-}
-
-/**
- * Temporary one-time cleanup: clears only EXTRA_GUARD_FIELDS_ (Personal, Posting/Referee & Bangla)
- * for confirmed mixed referee-matched clocks 7147 (Abdul Hakim) and 19280 (Md. Lalan Miah).
- * Core roster, PF, ID Card [User Input], Attendance, and Bank Account columns are untouched.
- */
-function cleanMixedRefereeRows_() {
-  const TARGET_CLOCKS = { '7147': true, '19280': true };
-  const ss = getPfSpreadsheet_();
-  const gmSheet = getGuardsMasterSheet_(ss);
-  if (!gmSheet || gmSheet.getLastRow() < 3) {
-    return { ok: false, message: 'GuardsMaster tab was not found.' };
-  }
-  const hdr = getGuardsMasterHeaderIndexMap_(gmSheet);
-  const hMap = hdr.map;
-  const clockCol = hMap['clock number'] || 2;
-  const nameCol = hMap['employee name'] || 3;
-  const rowCount = gmSheet.getLastRow() - 2;
-  const clockVals = gmSheet.getRange(3, clockCol, rowCount, 1).getDisplayValues();
-  const nameVals = gmSheet.getRange(3, nameCol, rowCount, 1).getDisplayValues();
-
-  const extraColIdxs = [];
-  for (let f = 0; f < EXTRA_GUARD_FIELDS_.length; f++) {
-    const colNum = hMap[normalizeHeaderKey_(EXTRA_GUARD_FIELDS_[f].header)];
-    if (colNum && colNum >= 1) {
-      extraColIdxs.push(colNum);
-    }
-  }
-
-  const cleaned = [];
-  for (let i = 0; i < rowCount; i++) {
-    const clk = normalizeClockInput_(clockVals[i][0]);
-    if (!TARGET_CLOCKS[clk]) continue;
-    const sheetRow = 3 + i;
-    const rowDisp = gmSheet.getRange(sheetRow, 1, 1, hdr.lastCol).getDisplayValues()[0];
-    let clearedCount = 0;
-    for (let k = 0; k < extraColIdxs.length; k++) {
-      const colNum = extraColIdxs[k];
-      if (String(rowDisp[colNum - 1] || '').trim() !== '') {
-        gmSheet.getRange(sheetRow, colNum).clearContent();
-        clearedCount++;
-      }
-    }
-    cleaned.push({
-      clock: clk,
-      name: cleanFieldValue_(nameVals[i][0]),
-      sheetRow: sheetRow,
-      clearedFieldsCount: clearedCount
-    });
-  }
-
-  SpreadsheetApp.flush();
-  return {
-    ok: true,
-    cleanedCount: cleaned.length,
-    cleaned: cleaned
-  };
 }
 
 /**
