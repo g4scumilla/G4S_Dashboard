@@ -3222,6 +3222,7 @@ function buildGuardsMasterTab_(payload) {
         }
 
         if (headerRowIdx === -1) continue;
+        headerRowDisp = buildMergedHeaderRow_(topVals, headerRowIdx, extClockCol);
         const tabLabel = entry.name;
         extraStats.tabsScanned.push(tabLabel);
 
@@ -4695,7 +4696,61 @@ function findPostingZoneColIndex_(headerRowDisp) {
     const ak = preferredAliases[a];
     if (map[ak] !== undefined) return map[ak];
   }
+  // Safe fuzzy fallback for slight variations (e.g. "Posting / Zone", "Posting Branch / Zone", "Present Posting", "Joining Zone")
+  const keys = Object.keys(map);
+  for (let i = 0; i < keys.length; i++) {
+    const k = keys[i];
+    if (/(post\w*\s*[\/\-]?\s*(zone|branch|loc|station|place|area|unit)|present\s*post|joining\s*(zone|branch)|zone\s*[\/\-]\s*branch|branch\s*[\/\-]\s*zone|\bposting\b|\bbranch\b)/.test(k)) {
+      return map[k];
+    }
+  }
   return -1;
+}
+
+/**
+ * Combines vertically merged multi-row Excel header bands (e.g., rows 8–10 where
+ * "Posting Zone" sits in row 8 while "Clock No" or "Height / Feet / Inch" sit in rows 9–10).
+ * Never merges single-cell title banners or data rows containing numeric clock numbers.
+ */
+function buildMergedHeaderRow_(grid, headerRowIdx, clockCol) {
+  if (!Array.isArray(grid) || headerRowIdx < 0 || headerRowIdx >= grid.length) return [];
+  const primary = grid[headerRowIdx] || [];
+  const merged = primary.map(function (v) { return String(v || '').replace(/\s+/g, ' ').trim(); });
+  let maxCols = merged.length;
+  const candidateRows = [headerRowIdx - 1, headerRowIdx + 1, headerRowIdx - 2];
+
+  for (let i = 0; i < candidateRows.length; i++) {
+    const r = candidateRows[i];
+    if (r < 0 || r >= grid.length) continue;
+    const row = grid[r];
+    if (!Array.isArray(row)) continue;
+
+    // Never merge a data row that already contains a clock number or non-empty clock cell below header
+    const clkCell = clockCol >= 0 && clockCol < row.length
+      ? String(row[clockCol] || '').trim()
+      : '';
+    if (clkCell && /\d/.test(clkCell)) continue;
+    if (r > headerRowIdx && clkCell && !/^(clock|clk|no|#|id|emp|code|sl)/i.test(clkCell)) continue;
+
+    // Skip single-cell title banners (require at least 2 filled cells in an adjacent header band row)
+    let nonEmptyCount = 0;
+    for (let c = 0; c < row.length; c++) {
+      if (String(row[c] || '').trim() !== '') nonEmptyCount++;
+    }
+    if (nonEmptyCount < 2) continue;
+
+    if (row.length > maxCols) {
+      while (merged.length < row.length) merged.push('');
+      maxCols = row.length;
+    }
+    for (let c = 0; c < row.length; c++) {
+      if (!merged[c]) {
+        const val = String(row[c] || '').replace(/\s+/g, ' ').trim();
+        if (val) merged[c] = val;
+      }
+    }
+  }
+  return merged;
 }
 
 /**
@@ -4968,6 +5023,9 @@ function inspectTabsForCumillaAndBank_(tabs) {
 
   const zoneCounts = {};
   const zoneHeadersSet = {};
+  const headerSamples = [];
+  const headerSamplesSet = {};
+  const tabNameSamples = [];
   const stats = {
     tabsWithClock: 0,
     hasPostingZoneCol: false,
@@ -4982,6 +5040,10 @@ function inspectTabsForCumillaAndBank_(tabs) {
 
   for (let s = 0; s < tabs.length; s++) {
     const tab = tabs[s];
+    const tName = String(tab.name || '').trim();
+    if (tName && (tabNameSamples.length < 15 || isCumillaPostingZoneValue_(tName))) {
+      tabNameSamples.push(tName);
+    }
     const grid = tab.rows || [];
     if (grid.length < 2) continue;
 
@@ -5013,12 +5075,20 @@ function inspectTabsForCumillaAndBank_(tabs) {
     if (headerRowIdx === -1) continue;
     stats.tabsWithClock++;
 
-    const headerRow = grid[headerRowIdx];
+    const headerRow = buildMergedHeaderRow_(grid, headerRowIdx, clockCol);
     const zoneCol = findPostingZoneColIndex_(headerRow);
     if (zoneCol >= 0) {
       stats.hasPostingZoneCol = true;
       const zh = String(headerRow[zoneCol] || '').trim();
       if (zh) zoneHeadersSet[zh] = true;
+    } else if (headerSamples.length < 40) {
+      for (let c = 0; c < headerRow.length && headerSamples.length < 40; c++) {
+        const rawH = String(headerRow[c] || '').replace(/\s+/g, ' ').trim();
+        if (rawH && !headerSamplesSet[rawH]) {
+          headerSamplesSet[rawH] = true;
+          headerSamples.push(rawH);
+        }
+      }
     }
     for (let c = 0; c < headerRow.length; c++) {
       const hk = normalizeHeaderKey_(headerRow[c]).replace(/\.$/, '').trim();
@@ -5047,6 +5117,10 @@ function inspectTabsForCumillaAndBank_(tabs) {
     .sort(function (a, b) { return zoneCounts[b] - zoneCounts[a]; })
     .slice(0, 15)
     .map(function (k) { return k + ' (' + zoneCounts[k] + ')'; });
+  if (!stats.hasPostingZoneCol) {
+    stats.sampleHeaders = headerSamples;
+    stats.tabNamesSample = tabNameSamples.slice(0, 25);
+  }
   return stats;
 }
 
