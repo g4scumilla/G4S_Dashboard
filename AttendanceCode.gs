@@ -5127,12 +5127,32 @@ function processEmailGuardsSync_(options) {
     allowedSet[cfg.allowedSenders[i]] = true;
   }
 
-  // Scope Gmail search narrowly to the dedicated label OR explicit keyword (with attachments, not yet marked synced)
-  const searchParts = ['has:attachment', '-label:' + EMAIL_SYNC_LABEL_DONE_, '-in:trash', '-in:spam'];
+  // Scope Gmail search narrowly to spreadsheet attachments not yet marked synced
+  const searchParts = [
+    'has:attachment',
+    '(filename:xlsx OR filename:xls OR filename:csv OR filename:ods)',
+    '-label:' + EMAIL_SYNC_LABEL_DONE_,
+    '-in:trash',
+    '-in:spam'
+  ];
   if (cfg.subjectKeyword) {
     searchParts.push('(label:' + EMAIL_SYNC_LABEL_PENDING_ + ' OR subject:"' + cfg.subjectKeyword + '")');
   } else {
-    searchParts.push('(label:' + EMAIL_SYNC_LABEL_PENDING_ + ' OR subject:G4S OR subject:GUARDS OR subject:BANK OR subject:CUMILLA OR subject:COMILLA OR subject:"WAGE SUM" OR subject:"RECRUITMENT BILL")');
+    const scopeTerms = [
+      'label:' + EMAIL_SYNC_LABEL_PENDING_,
+      'subject:G4S',
+      'subject:GUARD',
+      'subject:GUARDS',
+      'subject:BANK',
+      'subject:CUMILLA',
+      'subject:COMILLA',
+      'subject:"WAGE SUM"',
+      'subject:"RECRUITMENT BILL"'
+    ];
+    for (let i = 0; i < cfg.allowedSenders.length; i++) {
+      scopeTerms.push('from:' + cfg.allowedSenders[i]);
+    }
+    searchParts.push('(' + scopeTerms.join(' OR ') + ')');
   }
   const query = searchParts.join(' ');
 
@@ -5144,13 +5164,15 @@ function processEmailGuardsSync_(options) {
     query: query,
     labelName: EMAIL_SYNC_LABEL_PENDING_,
     processedLabelName: EMAIL_SYNC_LABEL_DONE_,
+    approvedSendersCount: cfg.allowedSenders.length,
     messagesChecked: 0,
     skippedUnauthorizedSenders: 0,
     skippedAlreadyProcessed: 0,
     attachmentsProcessed: 0,
     items: [],
     errors: [],
-    emailReportSent: false
+    emailReportSent: false,
+    hint: ''
   };
 
   if (typeof GmailApp === 'undefined') {
@@ -5351,6 +5373,20 @@ function processEmailGuardsSync_(options) {
 
     if (report.attachmentsProcessed > 0 && (triggeredBy === 'schedule' || report.errors.length > 0)) {
       report.emailReportSent = sendEmailSyncReport_(report);
+    }
+  }
+
+  if (report.messagesChecked === 0) {
+    if (report.skippedUnauthorizedSenders > 0) {
+      report.hint = 'Found email(s), but sender is not in Approved sender email(s). Add your work email and tap Save Settings.';
+    } else if (report.skippedAlreadyProcessed > 0) {
+      report.hint = 'Matching email(s) were already processed earlier.';
+    } else if (cfg.subjectKeyword) {
+      report.hint = 'No .xlsx/.xls/.csv email matched subject filter "' + cfg.subjectKeyword + '" or label ' + EMAIL_SYNC_LABEL_PENDING_ + '. Clear the subject filter to match any Excel from your approved sender.';
+    } else if (cfg.allowedSenders.length === 0) {
+      report.hint = 'No matching email found. Save your work email under Approved sender email(s) (or forward with GUARDS / BANK in the subject).';
+    } else {
+      report.hint = 'No new .xlsx/.xls/.csv email found yet from your approved sender(s) or with label ' + EMAIL_SYNC_LABEL_PENDING_ + '. Make sure it is not in Spam/Trash.';
     }
   }
 
