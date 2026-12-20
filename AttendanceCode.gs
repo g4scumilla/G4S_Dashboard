@@ -2356,7 +2356,7 @@ const ADMIN_TASK_REGISTRY_ = [
     category: 'utility',
     permanent: false,
     run: function () {
-      return processEmailGuardsSync_({ previewOnly: false, triggeredBy: 'manual', reprocess: true, maxThreads: 15 });
+      return processEmailGuardsSync_({ previewOnly: false, triggeredBy: 'manual', reprocess: true, maxThreads: 35 });
     }
   },
   {
@@ -3206,6 +3206,8 @@ function buildGuardsMasterTab_(payload) {
     detectedColumns: 0,
     fieldsPopulated: 0,
     bankFieldsPopulated: 0,
+    passingOutDatesFound: [],
+    topBannerSamples: [],
     error: ''
   };
 
@@ -3262,6 +3264,42 @@ function buildGuardsMasterTab_(payload) {
 
       const detectedColSet = {};
       const matchedSet = {};
+      const passingOutFoundSet = {};
+
+      // Pre-scan top rows of ALL tabs (including cover/summary tabs without a Clock column)
+      // so a workbook-wide Batch No or Passing Out Date banner applies even if repeated tabs omit it.
+      const workbookBatchCandidates = {};
+      const workbookPassingOutCandidates = {};
+      for (let sPre = 0; sPre < sourceTabEntries.length; sPre++) {
+        const preEntry = sourceTabEntries[sPre];
+        let preTop = [];
+        if (preEntry.grid) {
+          preTop = preEntry.grid.slice(0, Math.min(preEntry.grid.length, 20));
+        } else if (preEntry.sheetObj) {
+          const plr = Math.min(preEntry.sheetObj.getLastRow(), 20);
+          const plc = Math.min(preEntry.sheetObj.getLastColumn(), 40);
+          if (plr >= 1 && plc >= 1) {
+            preTop = preEntry.sheetObj.getRange(1, 1, plr, plc).getDisplayValues();
+          }
+        }
+        const preBatch = extractBatchNoFromTitleText_(preEntry.name) ||
+          (function () {
+            for (let r = 0; r < preTop.length; r++) {
+              const joined = Array.isArray(preTop[r]) ? preTop[r].join(' ') : '';
+              const hit = extractBatchNoFromTitleText_(joined);
+              if (hit) return hit;
+            }
+            return '';
+          })();
+        if (preBatch) workbookBatchCandidates[preBatch] = true;
+
+        const prePo = extractPassingOutDateFromTopGrid_(preTop, preTop.length, preEntry.name);
+        if (prePo) workbookPassingOutCandidates[prePo] = true;
+      }
+      const uniqueWbBatches = Object.keys(workbookBatchCandidates);
+      const uniqueWbPassingOut = Object.keys(workbookPassingOutCandidates);
+      const workbookBannerBatchNo = uniqueWbBatches.length === 1 ? uniqueWbBatches[0] : '';
+      const workbookBannerPassingOut = uniqueWbPassingOut.length === 1 ? uniqueWbPassingOut[0] : '';
 
       for (let s = 0; s < sourceTabEntries.length; s++) {
         const entry = sourceTabEntries[s];
@@ -3289,6 +3327,14 @@ function buildGuardsMasterTab_(payload) {
         if (headerRowIdx === -1 || extClockCol === -1) continue;
         let headerRowDisp = buildMergedHeaderRow_(topVals, headerRowIdx, extClockCol);
         const tabLabel = entry.name;
+        if (extraStats.topBannerSamples.length === 0 && headerRowIdx > 0) {
+          for (let br = 0; br < headerRowIdx && extraStats.topBannerSamples.length < 6; br++) {
+            const lineTxt = Array.isArray(topVals[br])
+              ? topVals[br].map(function (v) { return String(v || '').replace(/\s+/g, ' ').trim(); }).filter(Boolean).join(' | ')
+              : '';
+            if (lineTxt) extraStats.topBannerSamples.push(lineTxt.slice(0, 180));
+          }
+        }
 
         const headerIndexMap = {};
         const headerColKeys = new Array(headerRowDisp.length);
@@ -3492,8 +3538,10 @@ function buildGuardsMasterTab_(payload) {
             }
           }
           if (!tabBannerBatchNo) {
-            tabBannerBatchNo = extractBatchNoFromTitleText_(payload && payload.uploadedFileName) ||
-              extractBatchNoFromTitleText_(payload && payload.uploadedSubject);
+            tabBannerBatchNo = workbookBannerBatchNo ||
+              extractBatchNoFromTitleText_(payload && payload.uploadedFileName) ||
+              extractBatchNoFromTitleText_(payload && payload.uploadedSubject) ||
+              extractBatchNoFromTitleText_(payload && payload.uploadedBodyText);
           }
           if (tabBannerBatchNo) {
             detectedColSet[batchFieldIdx] = true;
@@ -3504,8 +3552,10 @@ function buildGuardsMasterTab_(payload) {
         let tabBannerPassingOutDate = '';
         if (passingOutFieldIdx >= 0) {
           tabBannerPassingOutDate = extractPassingOutDateFromTopGrid_(topVals, headerRowIdx, tabLabel) ||
+            workbookBannerPassingOut ||
             extractPassingOutDateFromText_(payload && payload.uploadedFileName) ||
-            extractPassingOutDateFromText_(payload && payload.uploadedSubject);
+            extractPassingOutDateFromText_(payload && payload.uploadedSubject) ||
+            extractPassingOutDateFromText_(payload && payload.uploadedBodyText);
           if (tabBannerPassingOutDate) {
             detectedColSet[passingOutFieldIdx] = true;
           }
@@ -3765,6 +3815,7 @@ function buildGuardsMasterTab_(payload) {
                 if (!val || isPlaceholderFieldValue_(val, isNumericIdField)) continue;
                 g.extra[f] = val;
                 extraStats.fieldsPopulated++;
+                if (isPassingOutField) passingOutFoundSet[val] = true;
                 populatedThisField = true;
                 break;
               }
@@ -3775,6 +3826,7 @@ function buildGuardsMasterTab_(payload) {
                 extraStats.fieldsPopulated++;
               } else if (isPassingOutField && tabBannerPassingOutDate) {
                 g.extra[f] = tabBannerPassingOutDate;
+                passingOutFoundSet[tabBannerPassingOutDate] = true;
                 extraStats.fieldsPopulated++;
               }
             }
@@ -3799,6 +3851,7 @@ function buildGuardsMasterTab_(payload) {
       }
 
       extraStats.detectedColumns = Object.keys(detectedColSet).length;
+      extraStats.passingOutDatesFound = Object.keys(passingOutFoundSet);
       if (extraStats.tabsScanned.length === 0) {
         extraStats.error = 'No tab with a "Clock No" header column was found in the source sheet.';
       }
@@ -4568,7 +4621,8 @@ function extractBankAccountsFromSheet_(payload) {
         cumillaOnly: cumillaOnly,
         preferNewClock: Boolean(payload && payload.preferNewClock),
         uploadedFileName: sourceName,
-        uploadedSubject: String((payload && payload.uploadedSubject) || '')
+        uploadedSubject: String((payload && payload.uploadedSubject) || ''),
+        uploadedBodyText: String((payload && payload.uploadedBodyText) || '')
       };
       if (uploadedBankTabs) {
         syncPayload.uploadedSheets = payload.uploadedSheets;
@@ -4582,6 +4636,8 @@ function extractBankAccountsFromSheet_(payload) {
         matchedGuards: Number(gmExt.matchedGuards || 0),
         fieldsPopulated: Number(gmExt.fieldsPopulated || 0),
         skippedNonCumillaRows: Number(gmExt.skippedNonCumillaRows || 0),
+        passingOutDatesFound: Array.isArray(gmExt.passingOutDatesFound) ? gmExt.passingOutDatesFound : [],
+        topBannerSamples: Array.isArray(gmExt.topBannerSamples) ? gmExt.topBannerSamples : [],
         error: String(gmExt.error || '')
       };
     } catch (syncErr) {
@@ -5492,7 +5548,9 @@ function extractBatchNoFromTitleText_(text) {
 function parseFlexibleDateString_(rawText) {
   let s = String(rawText === null || rawText === undefined ? '' : rawText)
     .replace(/[০-৯]/g, function (ch) { return String(ch.charCodeAt(0) - 0x09E6); })
+    .replace(/^(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*,?\s+/i, '')
     .replace(/\b(\d{1,2})(?:st|nd|rd|th)\b/gi, '$1')
+    .replace(/['’]\s*(\d{2,4})\b/g, ' $1')
     .replace(/\s+/g, ' ')
     .trim();
   if (!s) return null;
@@ -5558,15 +5616,18 @@ function parseFlexibleDateString_(rawText) {
 }
 
 function extractLeadingDateFromString_(rawText) {
-  const s = String(rawText === null || rawText === undefined ? '' : rawText).replace(/\s+/g, ' ').trim();
+  const s = String(rawText === null || rawText === undefined ? '' : rawText)
+    .replace(/^(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*,?\s+/i, '')
+    .replace(/\s+/g, ' ')
+    .trim();
   if (!s) return '';
   const direct = parseFlexibleDateString_(s);
   if (direct) return formatDisplayDate_(direct);
 
   const dateCandidates = [
     s.match(/^(\d{4}\s*[./\-]\s*\d{1,2}\s*[./\-]\s*\d{1,2})/),
-    s.match(/^([0-9০-৯]{1,2}(?:st|nd|rd|th)?[\s./\-,]+[A-Za-z]{3,9}[\s.,/\-]+[0-9০-৯]{2,4})/),
-    s.match(/^([A-Za-z]{3,9}[\s./\-]+[0-9০-৯]{1,2}(?:st|nd|rd|th)?[\s.,/\-]+[0-9০-৯]{2,4})/),
+    s.match(/^([0-9০-৯]{1,2}(?:st|nd|rd|th)?[\s./\-,]+[A-Za-z]{3,9}[\s.,/\-'’]+[0-9০-৯]{2,4})/),
+    s.match(/^([A-Za-z]{3,9}[\s./\-]+[0-9০-৯]{1,2}(?:st|nd|rd|th)?[\s.,/\-'’]+[0-9০-৯]{2,4})/),
     s.match(/^([0-9০-৯]{1,2}\s*[./\-]\s*[0-9০-৯]{1,2}\s*[./\-]\s*[0-9০-৯]{2,4})/)
   ];
   for (let i = 0; i < dateCandidates.length; i++) {
@@ -5594,10 +5655,10 @@ function normalizePassingOutDateFieldValue_(raw) {
 function extractPassingOutDateFromText_(text) {
   const s = String(text || '').replace(/\s+/g, ' ').trim();
   if (!s) return '';
-  const labelRe = /(?:date\s*of\s*(?:passing[\s\-]*out|passed[\s\-]*out|pass[\s\-]*out|passout|passing)|(?:passing[\s\-]*out|passed[\s\-]*out|pass[\s\-]*out|passout|passing\s*date|p\.?\/?o\.?(?:\s*date)?|trg\s*completion|training\s*completion|course\s*(?:end|completion)|পাসিং\s*আউট)(?:\s*(?:date|dt|তারিখ|ডেট))?)\s*[:\-–=.,]*\s*/gi;
+  const labelRe = /(?:date\s*of\s*(?:pass?ing[\s\-]*out|passed[\s\-]*out|pass[\s\-]*out|passout|pass?ing)|(?:pass?ing[\s\-]*out|passed[\s\-]*out|pass[\s\-]*out|passout|pass?ing\s*(?:date|dt)|p\.?\/?o\.?(?:\s*(?:date|dt))?|trg\.?\s*(?:end|comp(?:letion)?)|training\s*(?:end|comp(?:letion)?)|course\s*(?:end|comp(?:letion)?)|পাসিং\s*আউট)(?:\s*(?:date|dt|তারিখ|ডেট))?)\s*(?:held\s*on|was\s*on|held|was|on|is|from)?\s*[:\-–=.,]*\s*(?:on\s+|dt\.?\s*[:\-]?\s*)?/gi;
   let match;
   while ((match = labelRe.exec(s)) !== null) {
-    const tail = s.slice(match.index + match[0].length, match.index + match[0].length + 45).trim();
+    const tail = s.slice(match.index + match[0].length, match.index + match[0].length + 55).trim();
     if (!tail) continue;
     const hit = extractLeadingDateFromString_(tail);
     if (hit) return hit;
@@ -5607,7 +5668,7 @@ function extractPassingOutDateFromText_(text) {
 
 function extractPassingOutDateFromTopGrid_(topVals, headerRowIdx, tabLabel) {
   const bannerRows = Math.min(Math.max(headerRowIdx, 0), Array.isArray(topVals) ? topVals.length : 0);
-  const labelOnlyRe = /^(?:date\s*of\s*(?:passing[\s\-]*out|passed[\s\-]*out|pass[\s\-]*out|passout|passing)|(?:passing[\s\-]*out|passed[\s\-]*out|pass[\s\-]*out|passout|passing\s*date|p\.?\/?o\.?(?:\s*date)?|trg\s*completion|training\s*completion|course\s*(?:end|completion)|পাসিং\s*আউট)(?:\s*(?:date|dt|তারিখ|ডেট))?)\s*[:\-–=.]*$/i;
+  const labelOnlyRe = /^(?:date\s*of\s*(?:pass?ing[\s\-]*out|passed[\s\-]*out|pass[\s\-]*out|passout|pass?ing)|(?:pass?ing[\s\-]*out|passed[\s\-]*out|pass[\s\-]*out|passout|pass?ing\s*(?:date|dt)|p\.?\/?o\.?(?:\s*(?:date|dt))?|trg\.?\s*(?:end|comp(?:letion)?)|training\s*(?:end|comp(?:letion)?)|course\s*(?:end|comp(?:letion)?)|পাসিং\s*আউট)(?:\s*(?:date|dt|তারিখ|ডেট))?)\s*[:\-–=.]*$/i;
 
   for (let r = 0; r < bannerRows; r++) {
     const row = topVals[r];
@@ -5621,9 +5682,9 @@ function extractPassingOutDateFromTopGrid_(topVals, headerRowIdx, tabLabel) {
       if (inlineHit) return inlineHit;
 
       if (labelOnlyRe.test(cellTxt)) {
-        for (let nc = c + 1; nc < Math.min(row.length, c + 10); nc++) {
+        for (let nc = c + 1; nc < row.length; nc++) {
           const adj = String(row[nc] || '').replace(/\s+/g, ' ').trim();
-          if (!adj) continue;
+          if (!adj || /^[:\-–=|.]+$/.test(adj)) continue;
           const adjHit = extractLeadingDateFromString_(adj);
           if (adjHit) return adjHit;
           break;
@@ -6306,6 +6367,10 @@ function processEmailGuardsSync_(options) {
 
       report.messagesChecked++;
       const subject = sanitizeSheetTextValue_(msg.getSubject() || '(No Subject)');
+      let bodyText = '';
+      try {
+        bodyText = String(msg.getPlainBody() || '').slice(0, 2000);
+      } catch (_) {}
       const msgDateStr = Utilities.formatDate(msg.getDate(), ATT_CONFIG.TIMEZONE, 'dd-MMM-yyyy hh:mm a');
       let msgSucceeded = false;
 
@@ -6365,6 +6430,7 @@ function processEmailGuardsSync_(options) {
               uploadedSheets: conv.sheets,
               uploadedFileName: conv.fileName,
               uploadedSubject: subject,
+              uploadedBodyText: bodyText,
               cumillaOnly: true,
               preferNewClock: isRehireFile,
               skipSaveSourceId: true
@@ -6374,19 +6440,25 @@ function processEmailGuardsSync_(options) {
               item.error = ext.error;
               report.errors.push(conv.fileName + ': ' + ext.error);
             } else {
+              const poList = Array.isArray(ext.passingOutDatesFound) ? ext.passingOutDatesFound : [];
               item.result = {
                 totalGuards: gmRes.summary ? gmRes.summary.totalGuards : 0,
                 matchedGuards: ext.matchedGuards || 0,
                 newGuardsAdded: ext.newGuardsAdded || 0,
                 skippedNonCumillaRows: ext.skippedNonCumillaRows || 0,
                 skippedTabsNoZone: ext.skippedTabsNoZone || [],
-                fieldsPopulated: ext.fieldsPopulated || 0
+                fieldsPopulated: ext.fieldsPopulated || 0,
+                passingOutDatesFound: poList
               };
+              if (poList.length === 0 && Array.isArray(ext.topBannerSamples) && ext.topBannerSamples.length > 0) {
+                item.result.topBannerSamples = ext.topBannerSamples;
+              }
               item.summaryText =
                 'Type 1 done: ' + item.result.newGuardsAdded + ' new Cumilla guards, ' +
                 item.result.matchedGuards + ' matched, ' +
                 item.result.skippedNonCumillaRows + ' non-Cumilla skipped, ' +
-                item.result.fieldsPopulated + ' details filled.';
+                item.result.fieldsPopulated + ' details filled' +
+                (poList.length > 0 ? (' (Passing Out: ' + poList.join(', ') + ').') : '.');
               msgSucceeded = true;
             }
           } else {
@@ -6394,6 +6466,7 @@ function processEmailGuardsSync_(options) {
               uploadedSheets: conv.sheets,
               uploadedFileName: conv.fileName,
               uploadedSubject: subject,
+              uploadedBodyText: bodyText,
               addMissingGuards: true,
               cumillaOnly: false,
               preferNewClock: isRehireFile,
@@ -6405,6 +6478,9 @@ function processEmailGuardsSync_(options) {
               report.errors.push(conv.fileName + ': ' + item.error);
             } else {
               const st = bkRes.employmentStatusSummary || null;
+              const poList2 = (bkRes.missingGuardsSync && Array.isArray(bkRes.missingGuardsSync.passingOutDatesFound))
+                ? bkRes.missingGuardsSync.passingOutDatesFound
+                : [];
               item.result = {
                 newGuardsAdded: bkRes.newGuardsAdded || 0,
                 detailsFilledOnExisting: (bkRes.missingGuardsSync && bkRes.missingGuardsSync.fieldsPopulated) || 0,
@@ -6412,8 +6488,12 @@ function processEmailGuardsSync_(options) {
                 updatedBankNameCount: bkRes.updatedBankNameCount || 0,
                 totalWithAccountNow: bkRes.totalWithAccountNow || 0,
                 stillMissingAccount: bkRes.stillMissingAccount || 0,
+                passingOutDatesFound: poList2,
                 employmentStatusSummary: st
               };
+              if (poList2.length === 0 && bkRes.missingGuardsSync && Array.isArray(bkRes.missingGuardsSync.topBannerSamples) && bkRes.missingGuardsSync.topBannerSamples.length > 0) {
+                item.result.topBannerSamples = bkRes.missingGuardsSync.topBannerSamples;
+              }
               const statusText = (st && st.applied)
                 ? ' | Status: ' + st.activeInWage + ' Active, ' + st.activeNewerClock + ' Active (New > ' + st.lastWageClock + '), ' + st.inactiveResignedMissing + ' Inactive.'
                 : '';
