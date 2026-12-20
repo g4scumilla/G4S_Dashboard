@@ -2781,8 +2781,7 @@ function pickBetterMergedText_(existing, incoming) {
 
 /**
  * Creates or refreshes a clean, styled "GuardsMaster" tab combining every guard's
- * info from Data, PFactivated, List, _SubmissionLogs, Attendance, plus an optional
- * external Google Sheet (ID passed via payload or GUARDS_INFO_SHEET_ID Script Property).
+ * info from Data, PFactivated, List, plus an optional external Google Sheet or uploaded file.
  * - NEVER modifies or deletes any existing tab.
  * - NEVER reads sensitive email/password columns in Data rows 296+.
  */
@@ -2810,12 +2809,6 @@ function buildGuardsMasterTab_(payload) {
         serviceLength: '',
         pfActivated: false,
         listSubmitted: false,
-        listSl: '',
-        submissionId: '',
-        submittedAt: '',
-        latestDutyPost: '',
-        attendanceCount: 0,
-        lastCheckInDate: '',
         isNewFromExtra: false,
         extra: {},
         userInput: {},
@@ -3120,7 +3113,6 @@ function buildGuardsMasterTab_(payload) {
         const g = ensureGuard(listVals[i][1]);
         if (!g) continue;
         g.listSubmitted = true;
-        g.listSl = String(listVals[i][0] || '').trim() || String(i + 1);
         const nm = cleanFieldValue_(listVals[i][2]);
         const rk = cleanFieldValue_(listVals[i][3]);
         if (nm && !g.name) g.name = nm;
@@ -3130,7 +3122,7 @@ function buildGuardsMasterTab_(payload) {
     }
   }
 
-  // 4) "_SubmissionLogs" tab (latest submission ID & timestamp per Clock)
+  // 4) "_SubmissionLogs" tab (track source when guard appears in submission logs)
   const logSheet = ss.getSheetByName(CONFIG.LOG_SHEET_NAME);
   if (logSheet && logSheet.getLastRow() >= 2) {
     const logCols = Math.min(Math.max(logSheet.getLastColumn(), 7), 7);
@@ -3138,13 +3130,7 @@ function buildGuardsMasterTab_(payload) {
     for (let i = 0; i < logVals.length; i++) {
       const g = ensureGuard(logVals[i][1]);
       if (!g) continue;
-      const subId = String(logVals[i][0] || '').trim();
       const subName = cleanFieldValue_(logVals[i][2]);
-      const subSl = String(logVals[i][3] || '').trim();
-      const subLocal = String(logVals[i][6] || logVals[i][5] || '').trim();
-      if (subId) g.submissionId = subId;
-      if (subLocal) g.submittedAt = subLocal;
-      if (subSl && !g.listSl) g.listSl = subSl;
       if (subName && !g.name) g.name = subName;
       g.sources['_SubmissionLogs'] = true;
     }
@@ -3364,6 +3350,72 @@ function buildGuardsMasterTab_(payload) {
           extRawRows = extJoiningCol >= 0 ? extRange.getValues() : null;
         }
 
+        // Content-based Mobile No auto-detection: find any column holding 11-digit numbers starting with 01
+        // when the header text itself was missing, blank, or non-standard (strictly skips Referee/NID/BC/Bank cols).
+        const mobileFieldIdx = EXTRA_GUARD_FIELDS_.findIndex(function (d) { return d.header === 'Mobile No'; });
+        if (mobileFieldIdx >= 0 && extRows.length > 0) {
+          const mobileCols = fieldColLists[mobileFieldIdx] || [];
+          const alreadyMobileSet = {};
+          for (let mc = 0; mc < mobileCols.length; mc++) alreadyMobileSet[mobileCols[mc]] = true;
+
+          const reservedCols = {};
+          reservedCols[extClockCol] = true;
+          if (extNameCol >= 0) reservedCols[extNameCol] = true;
+          if (extRankCol >= 0) reservedCols[extRankCol] = true;
+          if (extJoiningCol >= 0) reservedCols[extJoiningCol] = true;
+          if (extPostingZoneCol >= 0) reservedCols[extPostingZoneCol] = true;
+          for (let f = 0; f < fieldColLists.length; f++) {
+            if (f === mobileFieldIdx) continue;
+            const fl = fieldColLists[f] || [];
+            for (let fi = 0; fi < fl.length; fi++) reservedCols[fl[fi]] = true;
+          }
+          Object.keys(bankFieldColMap).forEach(function (bk) {
+            if (bankFieldColMap[bk] >= 0) reservedCols[bankFieldColMap[bk]] = true;
+          });
+
+          const totalColCount = Math.max(headerRowDisp.length, extRows[0] ? extRows[0].length : 0);
+          const scanRowLimit = Math.min(extRows.length, 150);
+          const contentMobileCandidates = [];
+          for (let c = 0; c < totalColCount; c++) {
+            if (alreadyMobileSet[c] || reservedCols[c]) continue;
+            const chFlat = headerColKeys[c] || '';
+            if (/(referee|\bref\b|emergency|nominee|guarantor|parent|father|mother|wife|husband|relative|witness|nid|national\s*id|\bbc\b|birth\s*cert|bank|account|a\/c|bkash|nagad|rocket|salary|wage|amount|date|dob|joining|clock|serial|\bsl\b|tin|passport|routing|trg|training|batch|e[\s\-]?mail|\bmail\b)/.test(chFlat)) {
+              continue;
+            }
+            let nonEmptyCount = 0;
+            let mobileHits = 0;
+            let overElevenDigits = 0;
+            for (let r = 0; r < scanRowLimit; r++) {
+              const rawCell = extRows[r] && extRows[r][c] !== undefined ? String(extRows[r][c]).trim() : '';
+              if (!rawCell || isPlaceholderFieldValue_(rawCell, true)) continue;
+              nonEmptyCount++;
+              const enCell = rawCell.replace(/[০-৯]/g, function (ch) { return String(ch.charCodeAt(0) - 0x09E6); });
+              const strippedDigits = enCell.replace(/[^0-9]/g, '');
+              if (strippedDigits.length > 11 && !/^8801[3-9]\d{8}$/.test(strippedDigits)) {
+                overElevenDigits++;
+              }
+              if (/^(?:\+?88)?01[3-9]\d{8}$/.test(enCell.replace(/[\s\-().]/g, '')) ||
+                  /(?:^|\D)(?:\+?88)?01[3-9]\d{8}(?!\d)/.test(enCell)) {
+                mobileHits++;
+              }
+            }
+            if (mobileHits > 0 &&
+                (mobileHits >= 2 || nonEmptyCount <= 2) &&
+                mobileHits >= nonEmptyCount * 0.4 &&
+                overElevenDigits <= nonEmptyCount * 0.2) {
+              contentMobileCandidates.push({ col: c, hits: mobileHits });
+            }
+          }
+          if (contentMobileCandidates.length > 0) {
+            contentMobileCandidates.sort(function (a, b) { return b.hits - a.hits; });
+            for (let cm = 0; cm < contentMobileCandidates.length; cm++) {
+              mobileCols.push(contentMobileCandidates[cm].col);
+            }
+            fieldColLists[mobileFieldIdx] = mobileCols;
+            detectedColSet[mobileFieldIdx] = true;
+          }
+        }
+
         let lastNonEmptyZone = '';
         for (let i = 0; i < extRows.length; i++) {
           const row = extRows[i];
@@ -3512,22 +3564,14 @@ function buildGuardsMasterTab_(payload) {
     }
   }
 
-  // 6) "Attendance" tab (match Personnel Code -> Duty Post & attendance count for all included guards)
+  // 6) "Attendance" tab (track Attendance source for guards present in GuardsMaster)
   const attSheet = ss.getSheetByName(ATT_CONFIG.SHEETS.ATTENDANCE);
   if (attSheet && attSheet.getLastRow() >= 2) {
     const attVals = attSheet.getRange(2, 1, attSheet.getLastRow() - 1, 6).getDisplayValues();
     for (let i = 0; i < attVals.length; i++) {
       const code = normalizeClockInput_(attVals[i][2]);
       if (!code || !map[code]) continue; // Only enrich guards/personnel present in GuardsMaster
-      const g = map[code];
-      const dutyPost = String(attVals[i][4] || '').trim();
-      const dateKey = String(attVals[i][5] || '').trim();
-      g.attendanceCount++;
-      if (!g.lastCheckInDate || dateKey >= g.lastCheckInDate) {
-        g.lastCheckInDate = dateKey;
-        if (dutyPost) g.latestDutyPost = dutyPost;
-      }
-      g.sources['Attendance'] = true;
+      map[code].sources['Attendance'] = true;
     }
   }
 
@@ -3569,8 +3613,7 @@ function buildGuardsMasterTab_(payload) {
   const baseHeaders = [
     'SL', 'Clock Number', 'Employee Name', 'Designation / Rank',
     'Joining Date', 'Service Length', 'PF Status', 'PF Activated',
-    'List Submitted', 'List SL', 'Submission ID', 'Submitted At',
-    'Latest Duty Post', 'Attendance Logs', 'Sources'
+    'List Submitted', 'Sources'
   ];
   const includeExtraCols = hasFreshExtra || prevMasterHasExtra;
   const includeBankCols = prevMasterHasBank || extraSheetHasBank;
@@ -3649,11 +3692,6 @@ function buildGuardsMasterTab_(payload) {
       statusLabel,
       g.pfActivated ? 'Yes' : 'No',
       g.listSubmitted ? 'Yes' : 'No',
-      g.listSl,
-      g.submissionId,
-      g.submittedAt,
-      g.latestDutyPost,
-      g.attendanceCount || '',
       sourceList.join(', ')
     ];
     if (includeExtraCols) {
@@ -3799,8 +3837,7 @@ function buildGuardsMasterTab_(payload) {
     // Smart alignments
     targetSheet.getRange(3, 1, outRows.length, 2).setHorizontalAlignment('center');
     targetSheet.getRange(3, 5, outRows.length, 2).setHorizontalAlignment('center');
-    targetSheet.getRange(3, 8, outRows.length, 3).setHorizontalAlignment('center');
-    targetSheet.getRange(3, 14, outRows.length, 1).setHorizontalAlignment('center');
+    targetSheet.getRange(3, 8, outRows.length, 2).setHorizontalAlignment('center');
     if (includeExtraCols) {
       for (let f = 0; f < EXTRA_GUARD_FIELDS_.length; f++) {
         const align = EXTRA_GUARD_FIELDS_[f].align || 'left';
@@ -3821,7 +3858,7 @@ function buildGuardsMasterTab_(payload) {
     targetSheet.getRange(2, 1, Math.max(outRows.length + 1, 1), colCount).createFilter();
   } catch (_) {}
 
-  const widths = [52, 95, 195, 155, 105, 130, 145, 92, 96, 66, 135, 150, 140, 96, 195];
+  const widths = [52, 95, 195, 155, 105, 130, 145, 92, 96, 195];
   if (includeExtraCols) {
     EXTRA_GUARD_FIELDS_.forEach(function (f) { widths.push(f.width || 130); });
   }
