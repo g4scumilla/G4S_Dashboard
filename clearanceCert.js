@@ -500,17 +500,20 @@ async function downloadPdf() {
     const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
     const pageW = pdf.internal.pageSize.getWidth();
     const pageH = pdf.internal.pageSize.getHeight();
-    const margin = 6;
-    const maxW = pageW - margin * 2;
-    const maxH = pageH - margin * 2;
+    const marginTop = 13.2;
+    const marginBottom = 1.2;
+    const marginLeft = 13.2;
+    const marginRight = 13.2;
+    const maxW = pageW - marginLeft - marginRight;
+    const maxH = pageH - marginTop - marginBottom;
     let imgW = maxW;
     let imgH = (canvas.height * imgW) / canvas.width;
     if (imgH > maxH) {
       imgH = maxH;
       imgW = (canvas.width * imgH) / canvas.height;
     }
-    const x = (pageW - imgW) / 2;
-    const y = margin;
+    const x = marginLeft + (maxW - imgW) / 2;
+    const y = marginTop;
     pdf.addImage(imgData, 'JPEG', x, y, imgW, imgH);
 
     const fileName = buildPdfFileName();

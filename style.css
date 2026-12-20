@@ -25668,8 +25668,8 @@ html.dark .cc-a4-scroll {
 
 .cc-a4-capture {
   width: 794px !important;
-  min-height: 1122px !important;
-  padding: 40px 42px 34px !important;
+  min-height: 0 !important;
+  padding: 0 !important;
   box-shadow: none !important;
   margin: 0 !important;
 }
@@ -25715,7 +25715,7 @@ html.dark .cc-a4-scroll {
 
 @page clearance-a4 {
   size: A4 portrait;
-  margin: 6mm 8mm;
+  margin: 13.2mm 17.6mm 1.2mm 17.6mm;
 }
 
 @media print {
@@ -25759,13 +25759,13 @@ html.dark .cc-a4-scroll {
   body.print-clearance-cert #cc-a4-sheet {
     page: clearance-a4;
     width: 100% !important;
-    max-width: 194mm !important;
+    max-width: 174.8mm !important;
     min-height: 0 !important;
     height: auto !important;
-    padding: 2mm 1mm 1mm !important;
+    padding: 0 !important;
     margin: 0 auto !important;
     box-shadow: none !important;
-    font-size: 11.4px !important;
+    font-size: 10.6px !important;
     line-height: 1.28 !important;
     break-inside: avoid !important;
     page-break-inside: avoid !important;
@@ -25776,11 +25776,11 @@ html.dark .cc-a4-scroll {
   }
 
   body.print-clearance-cert #cc-a4-sheet .cc-doc-company {
-    font-size: 18px !important;
+    font-size: 17px !important;
   }
 
   body.print-clearance-cert #cc-a4-sheet .cc-doc-title {
-    font-size: 13px !important;
+    font-size: 12.2px !important;
     margin-top: 2px !important;
   }
 
@@ -25789,7 +25789,7 @@ html.dark .cc-a4-scroll {
   }
 
   body.print-clearance-cert #cc-a4-sheet .cc-sec {
-    padding: 6px 9px 5px !important;
+    padding: 7px 8px 5px !important;
     border-bottom-width: 1.8px !important;
   }
 
@@ -25804,107 +25804,107 @@ html.dark .cc-a4-scroll {
   }
 
   body.print-clearance-cert #cc-a4-sheet .cc-sec-title {
-    font-size: 12.2px !important;
+    font-size: 11.4px !important;
     margin-bottom: 3px !important;
   }
 
   body.print-clearance-cert #cc-a4-sheet .cc-sec-top-grid {
-    grid-template-columns: max-content minmax(0, 1fr) 195px !important;
-    gap: 8px !important;
+    grid-template-columns: max-content minmax(0, 1fr) 178px !important;
+    gap: 7px !important;
   }
 
   body.print-clearance-cert #cc-a4-sheet .cc-blank-spacer {
-    height: 15px !important;
+    height: 16px !important;
   }
 
   body.print-clearance-cert #cc-a4-sheet .cc-rb-col-mid,
   body.print-clearance-cert #cc-a4-sheet .cc-rb-col-right {
-    gap: 3px !important;
+    gap: 4px !important;
   }
 
   body.print-clearance-cert #cc-a4-sheet .cc-fv {
-    min-height: 15px !important;
-    font-size: 11.2px !important;
+    min-height: 14px !important;
+    font-size: 10.4px !important;
     line-height: 1.2 !important;
   }
 
   body.print-clearance-cert #cc-a4-sheet .cc-fv::after {
-    font-size: 11.5px !important;
+    font-size: 10.8px !important;
     bottom: -1px !important;
   }
 
   body.print-clearance-cert #cc-a4-sheet .cc-bank-line {
-    margin: 4px 0 4px 128px !important;
+    margin: 5px 0 5px 118px !important;
   }
 
   body.print-clearance-cert #cc-a4-sheet .cc-dates-row {
-    gap: 12px !important;
-    margin: 5px 0 !important;
+    gap: 10px !important;
+    margin: 6px 0 !important;
   }
 
   body.print-clearance-cert #cc-a4-sheet .cc-check-row {
     flex-wrap: nowrap !important;
-    gap: 4px 6px !important;
-    margin: 4px 0 !important;
+    gap: 4px 5px !important;
+    margin: 5px 0 !important;
   }
 
   body.print-clearance-cert #cc-a4-sheet .cc-cb-item {
-    font-size: 10.6px !important;
-    gap: 4px !important;
-    padding: 1.5px 2.5px 1.5px 4px !important;
+    font-size: 9.8px !important;
+    gap: 3px !important;
+    padding: 1.5px 2px 1.5px 3.5px !important;
     border-width: 1.3px !important;
   }
 
   body.print-clearance-cert #cc-a4-sheet .cc-box {
-    width: 20px !important;
-    height: 13px !important;
-    min-height: 13px !important;
+    width: 18px !important;
+    height: 12px !important;
+    min-height: 12px !important;
     border-width: 1.2px !important;
   }
 
   body.print-clearance-cert #cc-a4-sheet .cc-box svg {
-    width: 11px !important;
-    height: 11px !important;
+    width: 10px !important;
+    height: 10px !important;
   }
 
   body.print-clearance-cert #cc-a4-sheet .cc-cb-item.cc-cb-plain {
     border: 0 !important;
     padding: 0 !important;
-    gap: 4px !important;
-    font-size: 11.2px !important;
+    gap: 3px !important;
+    font-size: 10.4px !important;
   }
 
   body.print-clearance-cert #cc-a4-sheet .cc-cb-item.cc-cb-plain .cc-box {
-    height: 16px !important;
+    height: 15px !important;
     border-width: 1.3px !important;
   }
 
   body.print-clearance-cert #cc-a4-sheet .cc-box-wide {
-    width: 82px !important;
+    width: 72px !important;
   }
 
   body.print-clearance-cert #cc-a4-sheet .cc-box-md {
-    width: 38px !important;
+    width: 34px !important;
   }
 
   body.print-clearance-cert #cc-a4-sheet .cc-box-sm {
-    width: 24px !important;
+    width: 22px !important;
   }
 
   body.print-clearance-cert #cc-a4-sheet .cc-box-amt {
-    width: 66px !important;
+    width: 58px !important;
   }
 
   body.print-clearance-cert #cc-a4-sheet .cc-indent-row {
-    padding-left: 36px !important;
+    padding-left: 30px !important;
   }
 
   body.print-clearance-cert #cc-a4-sheet .cc-comment-row {
-    margin: 5px 0 22px !important;
+    margin: 6px 0 24px !important;
   }
 
   body.print-clearance-cert #cc-a4-sheet .cc-sig-row {
-    font-size: 11px !important;
+    font-size: 10.2px !important;
   }
 
   body.print-clearance-cert #cc-a4-sheet .cc-sig-row > span {
@@ -25945,7 +25945,7 @@ html.dark .cc-a4-scroll {
   }
 
   body.print-clearance-cert #cc-a4-sheet .cc-np-lbl {
-    min-width: 158px !important;
+    min-width: 145px !important;
   }
 
   body.print-clearance-cert #cc-a4-sheet .cc-np-months {
@@ -25976,8 +25976,8 @@ html.dark .cc-a4-scroll {
   }
 
   body.print-clearance-cert #cc-a4-sheet .cc-pm-row .cc-cb-item {
-    font-size: 9.8px !important;
-    gap: 3px !important;
+    font-size: 9px !important;
+    gap: 2.5px !important;
     padding: 1px 2px 1px 3px !important;
   }
 
@@ -26011,7 +26011,7 @@ html.dark .cc-a4-scroll {
   }
 
   body.print-clearance-cert #cc-a4-sheet .cc-fin-note {
-    font-size: 10.8px !important;
+    font-size: 10px !important;
     margin-top: -4px !important;
   }
 
@@ -26021,11 +26021,11 @@ html.dark .cc-a4-scroll {
 
   body.print-clearance-cert #cc-a4-sheet .cc-fin-sig-line {
     margin-top: 4px !important;
-    font-size: 10.8px !important;
+    font-size: 9.8px !important;
   }
 
   body.print-clearance-cert #cc-a4-sheet .cc-fin-table {
-    font-size: 11px !important;
+    font-size: 10.2px !important;
   }
 
   body.print-clearance-cert #cc-a4-sheet .cc-fin-table th,
