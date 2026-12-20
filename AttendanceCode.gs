@@ -4142,6 +4142,71 @@ function ensureBankAccountColumns_(sheet) {
   };
 }
 
+function ensureEmploymentStatusColumn_(sheet) {
+  if (!sheet) throw new Error('GuardsMaster sheet is missing.');
+  const info = getGuardsMasterHeaderIndexMap_(sheet);
+  const prevLastCol = info.lastCol;
+  const headerMap = info.map;
+  const targetHeader = 'Employment Status';
+  const targetKey = normalizeHeaderKey_(targetHeader);
+  let colNum = headerMap[targetKey] || headerMap['guard status'] || headerMap['active status'] || -1;
+  let added = false;
+
+  if (colNum < 1) {
+    colNum = prevLastCol + 1;
+    if (sheet.getMaxColumns() < colNum) {
+      sheet.insertColumnsAfter(sheet.getMaxColumns(), colNum - sheet.getMaxColumns());
+    }
+    if (colNum > 3) {
+      try {
+        if (prevLastCol > 3) {
+          sheet.getRange(1, 4, 1, prevLastCol - 3).breakApart();
+        }
+      } catch (_) {}
+      const d1Text = prevLastCol >= 4
+        ? String(sheet.getRange(1, 4).getDisplayValue() || '').trim()
+        : 'G4S Cumilla Branch';
+      const nextBanner = d1Text.indexOf('Status') === -1
+        ? (d1Text + ' (+ Status)')
+        : d1Text;
+      sheet.getRange(1, 4, 1, colNum - 3).merge()
+        .setValue(nextBanner)
+        .setBackground('#0f172a')
+        .setFontColor('#e2e8f0')
+        .setFontWeight('bold')
+        .setFontSize(11)
+        .setHorizontalAlignment('left')
+        .setVerticalAlignment('center');
+    }
+    sheet.getRange(2, colNum)
+      .setValue(targetHeader)
+      .setBackground('#4338ca')
+      .setFontColor('#ffffff')
+      .setFontWeight('bold')
+      .setFontSize(9.5)
+      .setHorizontalAlignment('center')
+      .setVerticalAlignment('center')
+      .setWrap(true);
+    sheet.setColumnWidth(colNum, 185);
+    const lastRow = sheet.getLastRow();
+    if (lastRow >= 3) {
+      sheet.getRange(3, colNum, lastRow - 2, 1)
+        .setNumberFormat('@')
+        .setFontSize(9.5)
+        .setHorizontalAlignment('center')
+        .setVerticalAlignment('middle');
+    }
+    headerMap[targetKey] = colNum;
+    added = true;
+  }
+
+  return {
+    colNum: colNum,
+    headerName: targetHeader,
+    added: added
+  };
+}
+
 function extractBankAccountsFromSheet_(payload) {
   const uploadedBankTabs = normalizeUploadedSheets_(payload);
   let sourceName = '';
@@ -4151,6 +4216,7 @@ function extractBankAccountsFromSheet_(payload) {
   const overwriteExisting = Boolean(payload && payload.overwriteExisting);
   const addMissingGuards = Boolean(payload && payload.addMissingGuards);
   const cumillaOnly = Boolean(payload && payload.cumillaOnly);
+  const markWageSummaryStatus = Boolean(payload && payload.markWageSummaryStatus);
 
   if (uploadedBankTabs) {
     sourceName = sanitizeSheetTextValue_((payload && payload.uploadedFileName) || 'Uploaded File') || 'Uploaded File';
@@ -4327,6 +4393,8 @@ function extractBankAccountsFromSheet_(payload) {
   };
 
   const bestMatchByIdx = {}; // idx -> { accountNumber, bankName, score, tabName }
+  const presentRowIdxSet = {}; // every GuardsMaster index seen in the Wage Summary (even if bank A/C is blank)
+  let maxNumericClockInSheet = 0;
   const tabsScanned = [];
   const tabsWithMatches = [];
   const unmatchedMap = {};
@@ -4457,6 +4525,12 @@ function extractBankAccountsFromSheet_(payload) {
 
       totalRowsChecked++;
       const stripped = /^\d+$/.test(rawClock) ? (rawClock.replace(/^0+/, '') || '0') : '';
+      if (stripped && stripped.length >= 1 && stripped.length <= 7) {
+        const numClk = Number(stripped);
+        if (isFinite(numClk) && numClk > maxNumericClockInSheet) {
+          maxNumericClockInSheet = numClk;
+        }
+      }
       let targetIdx = exactClockToIdx[rawClock];
       if (targetIdx === undefined && stripped) {
         targetIdx = unpaddedClockToIdx[stripped];
@@ -4467,6 +4541,7 @@ function extractBankAccountsFromSheet_(payload) {
         }
         continue;
       }
+      presentRowIdxSet[targetIdx] = true;
 
       const denyDigits = denyDigitsByIdx[targetIdx] || {};
       let explicitBankVal = '';
@@ -4627,6 +4702,76 @@ function extractBankAccountsFromSheet_(payload) {
     else stillMissingAccount++;
   }
 
+  // Optional Wage Summary rule: mark Active (in Wage Summary), Active (New) (numeric clock > max Wage Summary clock),
+  // or Inactive (Resigned / Missing). Never deletes rows or overwrites any existing guard data.
+  let employmentStatusSummary = null;
+  const presentCount = Object.keys(presentRowIdxSet).length;
+  if (markWageSummaryStatus) {
+    if (presentCount < 20) {
+      employmentStatusSummary = {
+        applied: false,
+        reason: 'Safety skip: only ' + presentCount + ' matching clock(s) found (minimum 20 required before marking others inactive).',
+        lastWageClock: maxNumericClockInSheet
+      };
+    } else {
+      const statusColInfo = ensureEmploymentStatusColumn_(gmSheet);
+      const outStatuses = [];
+      const outStatusBgs = [];
+      const outStatusColors = [];
+      let activeInWage = 0;
+      let activeNewerClock = 0;
+      let inactiveCount = 0;
+
+      for (let i = 0; i < rowCount; i++) {
+        const clk = normalizeClockInput_(masterDisp[i][clockCol - 1]);
+        if (!clk) {
+          outStatuses.push(['']);
+          outStatusBgs.push([i % 2 === 1 ? '#f8fafc' : '#ffffff']);
+          outStatusColors.push(['#334155']);
+          continue;
+        }
+        const strippedClk = /^\d+$/.test(clk) ? (clk.replace(/^0+/, '') || '0') : '';
+        const clkNum = (strippedClk && strippedClk.length >= 1 && strippedClk.length <= 7) ? Number(strippedClk) : NaN;
+
+        if (presentRowIdxSet[i]) {
+          outStatuses.push(['Active']);
+          outStatusBgs.push(['#ecfdf5']);
+          outStatusColors.push(['#065f46']);
+          activeInWage++;
+        } else if (isFinite(clkNum) && maxNumericClockInSheet > 0 && clkNum > maxNumericClockInSheet) {
+          outStatuses.push(['Active (New)']);
+          outStatusBgs.push(['#eff6ff']);
+          outStatusColors.push(['#1d4ed8']);
+          activeNewerClock++;
+        } else {
+          outStatuses.push(['Inactive (Resigned / Missing)']);
+          outStatusBgs.push(['#fef2f2']);
+          outStatusColors.push(['#991b1b']);
+          inactiveCount++;
+        }
+      }
+
+      const statusRange = gmSheet.getRange(3, statusColInfo.colNum, rowCount, 1);
+      statusRange.setNumberFormat('@')
+        .setValues(outStatuses)
+        .setBackgrounds(outStatusBgs)
+        .setFontColors(outStatusColors)
+        .setFontWeight('bold')
+        .setHorizontalAlignment('center');
+      SpreadsheetApp.flush();
+
+      employmentStatusSummary = {
+        applied: true,
+        columnHeader: statusColInfo.headerName,
+        columnAdded: statusColInfo.added,
+        lastWageClock: maxNumericClockInSheet,
+        activeInWage: activeInWage,
+        activeNewerClock: activeNewerClock,
+        inactiveResignedMissing: inactiveCount
+      };
+    }
+  }
+
   return {
     ok: true,
     sourceMode: uploadedBankTabs ? 'file_upload' : 'google_sheet',
@@ -4634,7 +4779,7 @@ function extractBankAccountsFromSheet_(payload) {
     sourceSheetSaved: bankSheetSaved,
     tabsScanned: tabsScanned,
     tabsWithMatches: tabsWithMatches,
-    columnsAdded: bankSchema.addedHeaders,
+    columnsAdded: bankSchema.addedHeaders.concat(employmentStatusSummary && employmentStatusSummary.columnAdded ? [employmentStatusSummary.columnHeader] : []),
     totalRowsChecked: totalRowsChecked,
     matchedInSheet: matchedInSheet,
     updatedAccountCount: updatedAccountCount,
@@ -4644,6 +4789,7 @@ function extractBankAccountsFromSheet_(payload) {
     stillMissingAccount: stillMissingAccount,
     newGuardsAdded: missingGuardsSync ? missingGuardsSync.newGuardsAdded : 0,
     missingGuardsSync: missingGuardsSync,
+    employmentStatusSummary: employmentStatusSummary,
     conflictsSample: conflicts,
     unmatchedClocksSample: Object.keys(unmatchedMap).slice(0, 15)
   };
@@ -4717,7 +4863,7 @@ function buildMergedHeaderRow_(grid, headerRowIdx, clockCol) {
   const primary = grid[headerRowIdx] || [];
   const merged = primary.map(function (v) { return String(v || '').replace(/\s+/g, ' ').trim(); });
   let maxCols = merged.length;
-  const candidateRows = [headerRowIdx - 1, headerRowIdx + 1, headerRowIdx - 2];
+  const candidateRows = [headerRowIdx - 1, headerRowIdx + 1, headerRowIdx - 2, headerRowIdx + 2];
 
   for (let i = 0; i < candidateRows.length; i++) {
     const r = candidateRows[i];
@@ -4731,6 +4877,13 @@ function buildMergedHeaderRow_(grid, headerRowIdx, clockCol) {
       : '';
     if (clkCell && /\d/.test(clkCell)) continue;
     if (r > headerRowIdx && clkCell && !/^(clock|clk|no|#|id|emp|code|sl)/i.test(clkCell)) continue;
+    if (r === headerRowIdx + 2) {
+      // Only treat row +2 as a sub-header if it explicitly contains sub-header labels (never a data row)
+      const joinedSub = row.join(' ');
+      if (clkCell || !/\b(feet|ft|inch|in|zone|branch|name|clock|nid|mobile|date|remarks?)\b/i.test(joinedSub)) {
+        continue;
+      }
+    }
 
     // Skip single-cell title banners (require at least 2 filled cells in an adjacent header band row)
     let nonEmptyCount = 0;
@@ -4744,9 +4897,16 @@ function buildMergedHeaderRow_(grid, headerRowIdx, clockCol) {
       maxCols = row.length;
     }
     for (let c = 0; c < row.length; c++) {
+      const val = String(row[c] || '').replace(/\s+/g, ' ').trim();
+      if (!val) continue;
       if (!merged[c]) {
-        const val = String(row[c] || '').replace(/\s+/g, ' ').trim();
-        if (val) merged[c] = val;
+        merged[c] = val;
+      } else if (
+        r > headerRowIdx &&
+        /^height$/i.test(merged[c]) &&
+        /^(feet|ft\.?|inch|inches|in\.?)$/i.test(val)
+      ) {
+        merged[c] = merged[c] + ' ' + val.replace(/\.$/, '');
       }
     }
   }
@@ -5363,11 +5523,15 @@ function processEmailGuardsSync_(options) {
           summaryText: ''
         };
 
+        const isWageSummaryFile = /\b(wage\s*sum|wage\s*summary)\b/i.test(subject + ' ' + conv.fileName);
+
         if (previewOnly) {
           if (cls.type === 'type1_guards_cumilla') {
             item.summaryText = 'Would import Cumilla/Comilla rows only (' + cls.info.cumillaRows + ' Cumilla, ' + cls.info.nonCumillaRows + ' skipped non-Cumilla).';
           } else {
-            item.summaryText = 'Would add missing guards & update Bank A/C (' + cls.info.totalDataRows + ' rows scanned).';
+            item.summaryText = isWageSummaryFile
+              ? 'Would add missing guards, fill details, update Bank A/C & mark Employment Status (Active / Active New / Inactive Resigned-Missing).'
+              : 'Would add missing guards, fill details & update Bank A/C (' + cls.info.totalDataRows + ' rows scanned).';
           }
           report.attachmentsProcessed++;
           report.items.push(item);
@@ -5408,26 +5572,32 @@ function processEmailGuardsSync_(options) {
               uploadedFileName: conv.fileName,
               addMissingGuards: true,
               cumillaOnly: false,
-              overwriteExisting: false
+              overwriteExisting: false,
+              markWageSummaryStatus: isWageSummaryFile
             });
             if (!bkRes || bkRes.ok === false) {
               item.error = (bkRes && bkRes.message) || 'Bank & missing guards sync failed.';
               report.errors.push(conv.fileName + ': ' + item.error);
             } else {
+              const st = bkRes.employmentStatusSummary || null;
               item.result = {
                 newGuardsAdded: bkRes.newGuardsAdded || 0,
                 detailsFilledOnExisting: (bkRes.missingGuardsSync && bkRes.missingGuardsSync.fieldsPopulated) || 0,
                 updatedAccountCount: bkRes.updatedAccountCount || 0,
                 updatedBankNameCount: bkRes.updatedBankNameCount || 0,
                 totalWithAccountNow: bkRes.totalWithAccountNow || 0,
-                stillMissingAccount: bkRes.stillMissingAccount || 0
+                stillMissingAccount: bkRes.stillMissingAccount || 0,
+                employmentStatusSummary: st
               };
+              const statusText = (st && st.applied)
+                ? ' | Status: ' + st.activeInWage + ' Active, ' + st.activeNewerClock + ' Active (New > ' + st.lastWageClock + '), ' + st.inactiveResignedMissing + ' Inactive.'
+                : '';
               item.summaryText =
                 'Type 2 done: ' + item.result.newGuardsAdded + ' new guards added, ' +
                 item.result.detailsFilledOnExisting + ' missing details filled, ' +
                 item.result.updatedAccountCount + ' bank A/C updated (' +
                 item.result.totalWithAccountNow + ' filled, ' +
-                item.result.stillMissingAccount + ' missing).';
+                item.result.stillMissingAccount + ' missing)' + statusText;
               msgSucceeded = true;
             }
           }
