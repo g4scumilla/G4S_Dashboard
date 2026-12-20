@@ -25713,7 +25713,29 @@ html.dark .cc-a4-scroll {
   }
 }
 
+@page clearance-a4 {
+  size: A4 portrait;
+  margin: 6mm 8mm;
+}
+
 @media print {
+  body.print-clearance-cert {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+  }
+
+  body.print-clearance-cert #tools-clearance-cert-view,
+  body.print-clearance-cert .cc-shell,
+  body.print-clearance-cert .cc-preview-panel {
+    margin: 0 !important;
+    padding: 0 !important;
+    gap: 0 !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+  }
+
   body.print-clearance-cert #tools-clearance-cert-view .cc-nonprint,
   body.print-clearance-cert .cc-preview-head {
     display: none !important;
@@ -25721,21 +25743,294 @@ html.dark .cc-a4-scroll {
 
   body.print-clearance-cert .cc-workspace {
     display: block !important;
+    margin: 0 !important;
+    padding: 0 !important;
   }
 
   body.print-clearance-cert .cc-a4-scroll {
     overflow: visible !important;
     padding: 0 !important;
+    margin: 0 !important;
     border: 0 !important;
+    border-radius: 0 !important;
     background: #ffffff !important;
   }
 
   body.print-clearance-cert #cc-a4-sheet {
+    page: clearance-a4;
     width: 100% !important;
-    min-height: auto !important;
-    padding: 4mm 6mm !important;
-    margin: 0 !important;
+    max-width: 194mm !important;
+    min-height: 0 !important;
+    height: auto !important;
+    padding: 2mm 1mm 1mm !important;
+    margin: 0 auto !important;
     box-shadow: none !important;
+    font-size: 11.4px !important;
+    line-height: 1.28 !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet .cc-doc-header {
+    margin-bottom: 6px !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet .cc-doc-company {
+    font-size: 18px !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet .cc-doc-title {
+    font-size: 13px !important;
+    margin-top: 2px !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet .cc-doc-box {
+    border-width: 1.8px !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet .cc-sec {
+    padding: 6px 9px 5px !important;
+    border-bottom-width: 1.8px !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet .cc-sec:last-child {
+    border-bottom: 0 !important;
+    padding: 0 !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet .cc-sec-payroll,
+  body.print-clearance-cert #cc-a4-sheet .cc-sec-finance {
+    padding: 0 !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet .cc-sec-title {
+    font-size: 12.2px !important;
+    margin-bottom: 3px !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet .cc-sec-top-grid {
+    grid-template-columns: max-content minmax(0, 1fr) 195px !important;
+    gap: 8px !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet .cc-blank-spacer {
+    height: 15px !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet .cc-rb-col-mid,
+  body.print-clearance-cert #cc-a4-sheet .cc-rb-col-right {
+    gap: 3px !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet .cc-fv {
+    min-height: 15px !important;
+    font-size: 11.2px !important;
+    line-height: 1.2 !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet .cc-fv::after {
+    font-size: 11.5px !important;
+    bottom: -1px !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet .cc-bank-line {
+    margin: 4px 0 4px 128px !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet .cc-dates-row {
+    gap: 12px !important;
+    margin: 5px 0 !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet .cc-check-row {
+    flex-wrap: nowrap !important;
+    gap: 4px 6px !important;
+    margin: 4px 0 !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet .cc-cb-item {
+    font-size: 10.6px !important;
+    gap: 4px !important;
+    padding: 1.5px 2.5px 1.5px 4px !important;
+    border-width: 1.3px !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet .cc-box {
+    width: 20px !important;
+    height: 13px !important;
+    min-height: 13px !important;
+    border-width: 1.2px !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet .cc-box svg {
+    width: 11px !important;
+    height: 11px !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet .cc-cb-item.cc-cb-plain {
+    border: 0 !important;
+    padding: 0 !important;
+    gap: 4px !important;
+    font-size: 11.2px !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet .cc-cb-item.cc-cb-plain .cc-box {
+    height: 16px !important;
+    border-width: 1.3px !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet .cc-box-wide {
+    width: 82px !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet .cc-box-md {
+    width: 38px !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet .cc-box-sm {
+    width: 24px !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet .cc-box-amt {
+    width: 66px !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet .cc-indent-row {
+    padding-left: 36px !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet .cc-comment-row {
+    margin: 5px 0 22px !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet .cc-sig-row {
+    font-size: 11px !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet .cc-sig-row > span {
+    padding-top: 2px !important;
+    border-top-width: 1.3px !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet .cc-hr-letter-row {
+    gap: 4px 8px !important;
+    margin: 2px 0 6px !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet .cc-hr-id-row {
+    margin: 6px 0 8px !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet .cc-hr-join-row {
+    margin: 5px 0 7px !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet .cc-sub-heading {
+    margin: 5px 0 2px !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet .cc-elig-row {
+    padding-left: 8px !important;
+    gap: 4px 5px !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet .cc-elig-gap {
+    margin-left: 8px !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet .cc-notice-pay-row {
+    padding-left: 12px !important;
+    margin: 5px 0 !important;
+    gap: 4px 6px !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet .cc-np-lbl {
+    min-width: 158px !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet .cc-np-months {
+    margin-left: 10px !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet .cc-sec-hr .cc-sig-row {
+    margin: 26px 0 0 !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet .cc-sec-scm .cc-check-row {
+    margin: 2px 0 5px !important;
+    gap: 6px 12px !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet .cc-scm-comment {
+    margin: 5px 0 26px !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet .cc-payroll-left,
+  body.print-clearance-cert #cc-a4-sheet .cc-payroll-right {
+    padding: 6px 9px 22px !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet .cc-pm-row {
+    gap: 3px 4px !important;
+    margin: 6px 0 8px !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet .cc-pm-row .cc-cb-item {
+    font-size: 9.8px !important;
+    gap: 3px !important;
+    padding: 1px 2px 1px 3px !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet .cc-pm-row .cc-box {
+    width: 14px !important;
+    height: 11px !important;
+    min-height: 11px !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet .cc-hours-row {
+    margin-top: 6px !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet .cc-np-head {
+    margin-bottom: 6px !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet .cc-npd-row {
+    gap: 4px 8px !important;
+    margin: 5px 0 8px !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet .cc-sec-payroll .cc-sig-row {
+    margin: 0 !important;
+    padding: 0 9px 5px !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet .cc-finance-left {
+    padding: 7px 9px 10px !important;
+    gap: 10px !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet .cc-fin-note {
+    font-size: 10.8px !important;
+    margin-top: -4px !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet .cc-fin-tk-row {
+    margin: 6px 0 !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet .cc-fin-sig-line {
+    margin-top: 4px !important;
+    font-size: 10.8px !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet .cc-fin-table {
+    font-size: 11px !important;
+  }
+
+  body.print-clearance-cert #cc-a4-sheet .cc-fin-table th,
+  body.print-clearance-cert #cc-a4-sheet .cc-fin-table td {
+    padding: 3.5px 6px !important;
   }
 
   body.print-clearance-cert #cc-a4-sheet,
@@ -25763,4 +26058,5 @@ html.dark .cc-a4-scroll {
     display: none !important;
   }
 }
+
 
