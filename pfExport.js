@@ -11,6 +11,7 @@ const PF_EXPORT_CACHE_KEY = 'g4s_pf_list_export_cache_v1';
 const state = {
   data: null,
   loading: false,
+  exporting: false,
   deps: {
     isAdminLoggedIn: () => false,
     t: (key) => key,
@@ -99,12 +100,59 @@ function syncGateState() {
   return isAdmin;
 }
 
+function colIndexToLetter(idx0) {
+  let n = idx0 + 1;
+  let out = '';
+  while (n > 0) {
+    const rem = (n - 1) % 26;
+    out = String.fromCharCode(65 + rem) + out;
+    n = Math.floor((n - 1) / 26);
+  }
+  return out || 'A';
+}
+
 function getVisibleRows() {
   const data = state.data;
   if (!data || !Array.isArray(data.rows)) return [];
   const includeEmpty = Boolean(state.els.includeEmpty && state.els.includeEmpty.checked);
-  if (includeEmpty) return data.rows;
-  return data.rows.filter((r) => String((r && r[1]) || '').trim() !== '');
+  return data.rows.filter((r) => {
+    if (!Array.isArray(r)) return false;
+    const hasAnyCell = r.some((v) => String(v === null || v === undefined ? '' : v).trim() !== '');
+    if (!hasAnyCell) return false;
+    if (includeEmpty) return true;
+    return String((r && r[1]) || '').trim() !== '';
+  });
+}
+
+function getSanitizedExportData() {
+  const data = state.data;
+  if (!data) return { headers: [], rows: [] };
+  const rawHeaders = Array.isArray(data.headers) ? data.headers : [];
+  const rawRows = getVisibleRows();
+  if (rawHeaders.length === 0) return { headers: [], rows: [] };
+
+  const activeColIndices = [];
+  for (let c = 0; c < rawHeaders.length; c++) {
+    const hText = String(rawHeaders[c] || '').trim();
+    const isPlaceholder = hText === '' || /^Column\s*\d+$/i.test(hText);
+    const hasAnyVal = rawRows.some((r) => String((r && r[c]) ?? '').trim() !== '');
+    if (c < 2) {
+      if (rawRows.length === 0 || hasAnyVal || hText !== '') {
+        activeColIndices.push(c);
+      }
+    } else if (!isPlaceholder && (rawRows.length === 0 || hasAnyVal)) {
+      activeColIndices.push(c);
+    }
+  }
+
+  const headers = activeColIndices.map((c) => {
+    const h = String(rawHeaders[c] || '').trim();
+    return h || (c === 0 ? 'SL' : 'Clock Number');
+  });
+  const rows = rawRows.map((r) =>
+    activeColIndices.map((c) => String((r && r[c]) === null || (r && r[c]) === undefined ? '' : r[c]).trim())
+  );
+  return { headers, rows };
 }
 
 function updateButtonsDisabled() {
@@ -134,8 +182,7 @@ function renderData() {
     return;
   }
 
-  const rows = getVisibleRows();
-  const headers = Array.isArray(data.headers) ? data.headers : [];
+  const { headers, rows } = getSanitizedExportData();
 
   if (state.els.statSubmitted) state.els.statSubmitted.textContent = String(data.submittedCount ?? rows.length);
   if (state.els.statSlots) state.els.statSlots.textContent = String(data.totalSlots ?? 147);
@@ -285,8 +332,8 @@ function escapeCsvCell(val) {
 function handleExportCsv() {
   const data = state.data;
   if (!data) return;
-  const rows = getVisibleRows();
-  if (rows.length === 0) {
+  const { headers, rows } = getSanitizedExportData();
+  if (rows.length === 0 || headers.length === 0) {
     showBanner('error', tr('pfexp.noSubmitted', 'No submitted entries found in the List tab.'));
     return;
   }
@@ -295,10 +342,10 @@ function handleExportCsv() {
   const titleLine = 'PF Inclusion List - Cumilla Branch';
   const lines = [
     escapeCsvCell(titleLine),
-    data.headers.map(escapeCsvCell).join(',')
+    headers.map(escapeCsvCell).join(',')
   ];
   rows.forEach((r) => {
-    lines.push(data.headers.map((_, i) => escapeCsvCell(r[i] || '')).join(','));
+    lines.push(headers.map((_, i) => escapeCsvCell(r[i] || '')).join(','));
   });
 
   // UTF-8 BOM ensures Excel opens Bengali & symbols cleanly
@@ -309,28 +356,211 @@ function handleExportCsv() {
   showBanner('success', `${tr('pfexp.exportedCsv', 'Downloaded CSV')}: ${fileName}`);
 }
 
-function handleExportExcel() {
-  const data = state.data;
-  if (!data) return;
-  const rows = getVisibleRows();
-  if (rows.length === 0) {
-    showBanner('error', tr('pfexp.noSubmitted', 'No submitted entries found in the List tab.'));
-    return;
+let pfExcelJsPromise = null;
+function loadPfExcelJs() {
+  if (window.ExcelJS && typeof window.ExcelJS.Workbook === 'function') {
+    return Promise.resolve(window.ExcelJS);
   }
+  if (pfExcelJsPromise) return pfExcelJsPromise;
+  pfExcelJsPromise = new Promise((resolve, reject) => {
+    const existing = document.querySelector('script[data-exceljs-cdn="1"]');
+    const timer = setTimeout(() => reject(new Error('ExcelJS load timeout')), 6500);
+    const done = (ok, err) => {
+      clearTimeout(timer);
+      if (ok && window.ExcelJS && typeof window.ExcelJS.Workbook === 'function') {
+        resolve(window.ExcelJS);
+      } else {
+        pfExcelJsPromise = null;
+        reject(err || new Error('ExcelJS unavailable'));
+      }
+    };
+    if (existing) {
+      existing.addEventListener('load', () => done(true), { once: true });
+      existing.addEventListener('error', () => done(false, new Error('ExcelJS load error')), { once: true });
+      return;
+    }
+    const script = document.createElement('script');
+    script.src = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
+    script.async = true;
+    script.dataset.exceljsCdn = '1';
+    script.onload = () => done(true);
+    script.onerror = () => done(false, new Error('ExcelJS network error'));
+    document.head.appendChild(script);
+  });
+  return pfExcelJsPromise;
+}
 
+function getColumnAlignments(headers) {
+  return headers.map((h, i) => {
+    const label = String(h || '').toLowerCase();
+    if (i === 0 || i === 1) return 'center';
+    if (/date|month|year|sl|clock|id|length|service|status|code|number|no\b/.test(label)) {
+      return 'center';
+    }
+    return 'left';
+  });
+}
+
+function computeFittedWidths(headers, rows) {
+  return headers.map((h, colIdx) => {
+    let maxLen = String(h || '').length;
+    rows.forEach((row) => {
+      const len = String((row && row[colIdx]) || '').length;
+      if (len > maxLen) maxLen = len;
+    });
+    const minW = colIdx === 0 ? 7 : 12;
+    return Math.min(Math.max(maxLen + 4, minW), 40);
+  });
+}
+
+async function buildPfExcelWithExcelJs({ data, headers, rows, month }) {
+  const ExcelJS = await loadPfExcelJs();
+  const wb = new ExcelJS.Workbook();
+  wb.creator = 'G4S Cumilla Portal';
+  wb.created = new Date();
+
+  const colCount = headers.length;
+  const lastDataColLetter = colIndexToLetter(colCount - 1);
+  const usedRows = 3 + rows.length; // Row 1: Title, Row 2: Header, Rows 3..2+N: Data, Row 3+N: Summary
+  const extraRow1 = usedRows + 1;
+  const extraRow2 = usedRows + 2; // Strictly 2 extra rows only
+
+  const ws = wb.addWorksheet('List', {
+    views: [{ state: 'frozen', ySplit: 2, topLeftCell: 'A3', activeCell: 'A3' }],
+    pageSetup: {
+      paperSize: 9,
+      orientation: 'landscape',
+      fitToPage: true,
+      fitToWidth: 1,
+      fitToHeight: 0,
+      printArea: `A1:${lastDataColLetter}${usedRows}`,
+      margins: { left: 0.3, right: 0.3, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 }
+    }
+  });
+
+  // Strictly active data columns + 1 extra compact blank column only
+  const widths = computeFittedWidths(headers, rows);
+  const wsCols = widths.map((w, idx) => ({ key: `c${idx}`, width: w }));
+  wsCols.push({ key: 'extra_col', width: 4 });
+  ws.columns = wsCols;
+
+  const thinBorder = (argb) => ({
+    top: { style: 'thin', color: { argb } },
+    bottom: { style: 'thin', color: { argb } },
+    left: { style: 'thin', color: { argb } },
+    right: { style: 'thin', color: { argb } }
+  });
+
+  // Row 1: Single Top Title Banner
+  if (colCount > 1) {
+    ws.mergeCells(`A1:${lastDataColLetter}1`);
+  }
+  const titleCell = ws.getCell('A1');
+  titleCell.value = 'PF Inclusion List - Cumilla Branch';
+  titleCell.font = { name: 'Calibri', size: 14, bold: true, color: { argb: 'FFFFFFFF' } };
+  titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F172A' } };
+  titleCell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+  titleCell.border = thinBorder('FF0F172A');
+  ws.getRow(1).height = 30;
+
+  // Row 2: Styled Table Header
+  const headerRow = ws.getRow(2);
+  headers.forEach((h, c) => {
+    const cell = headerRow.getCell(c + 1);
+    cell.value = h;
+    cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF065F46' } };
+    cell.alignment = { horizontal: 'center', vertical: 'center', wrapText: true };
+    cell.border = thinBorder('FF064E3B');
+  });
+  headerRow.height = 26;
+
+  // Rows 3 .. 2+N: Data Rows
+  const colAligns = getColumnAlignments(headers);
+  rows.forEach((rowVals, rIdx) => {
+    const excelRow = ws.getRow(3 + rIdx);
+    const isEven = rIdx % 2 === 1;
+    const isEmptySlot = String((rowVals && rowVals[1]) || '').trim() === '';
+    const fillArgb = isEmptySlot ? 'FFF8FAFC' : isEven ? 'FFF1F5F9' : 'FFFFFFFF';
+    const textArgb = isEmptySlot ? 'FF94A3B8' : 'FF1E293B';
+
+    for (let c = 0; c < colCount; c++) {
+      const val = String((rowVals && rowVals[c]) || '').trim();
+      const cell = excelRow.getCell(c + 1);
+      cell.value = val;
+      if (c === 1 && val !== '') {
+        cell.numFmt = '@';
+      }
+      cell.font = {
+        name: 'Calibri',
+        size: 9.5,
+        bold: c === 0 && !isEmptySlot,
+        color: { argb: textArgb }
+      };
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: fillArgb } };
+      cell.alignment = {
+        horizontal: colAligns[c] || 'left',
+        vertical: 'center',
+        wrapText: true
+      };
+      cell.border = thinBorder('FFCBD5E1');
+    }
+    excelRow.height = 20;
+  });
+
+  // Summary Footer Row
+  const summaryRowNum = usedRows;
+  const summaryRow = ws.getRow(summaryRowNum);
+  const summaryRightCol = colCount >= 2 ? colCount : 1;
+  summaryRow.getCell(1).value = `Total Submitted: ${data.submittedCount} / ${data.totalSlots}`;
+  if (colCount >= 2) {
+    summaryRow.getCell(summaryRightCol).value = `Month: ${month}`;
+  }
+  if (colCount >= 3) {
+    const mergeEndLetter = colIndexToLetter(Math.max(1, colCount - 2));
+    ws.mergeCells(`A${summaryRowNum}:${mergeEndLetter}${summaryRowNum}`);
+  }
+  for (let c = 0; c < colCount; c++) {
+    const cell = summaryRow.getCell(c + 1);
+    cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF065F46' } };
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFECFDF5' } };
+    cell.alignment = {
+      horizontal: c === colCount - 1 && colCount >= 2 ? 'right' : 'left',
+      vertical: 'center'
+    };
+    cell.border = {
+      top: { style: 'medium', color: { argb: 'FF059669' } },
+      bottom: { style: 'medium', color: { argb: 'FF059669' } },
+      left: { style: 'thin', color: { argb: 'FFA7F3D0' } },
+      right: { style: 'thin', color: { argb: 'FFA7F3D0' } }
+    };
+  }
+  summaryRow.height = 22;
+
+  // Strictly 2 extra blank rows & 1 extra compact blank column only (no extra styling/cells)
+  ws.getRow(extraRow1).height = 18;
+  ws.getRow(extraRow2).height = 18;
+  ws.autoFilter = `A2:${lastDataColLetter}2`;
+
+  const buffer = await wb.xlsx.writeBuffer();
+  const mime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+  return new Blob([buffer], { type: mime });
+}
+
+function buildPfExcelFallbackWithSheetJs({ data, headers, rows, month }) {
   const XLSX = window.XLSX;
   if (!XLSX || !XLSX.utils || typeof XLSX.write !== 'function') {
-    showBanner('info', tr('pfexp.xlsxFallback', 'Excel library unavailable offline — downloading CSV instead.'));
-    handleExportCsv();
-    return;
+    return null;
   }
 
-  const month = getReportMonth();
-  const headers = data.headers;
   const colCount = headers.length;
   const headerRowIdx = 1; // 0-indexed row 2 in Excel
   const dataStartIdx = 2; // 0-indexed row 3 in Excel
   const summaryRowIdx = dataStartIdx + rows.length;
+  const usedRows = summaryRowIdx + 1;
+  const totalRows = usedRows + 2; // Strictly 2 extra rows only
+  const lastDataColLetter = colIndexToLetter(Math.max(0, colCount - 1));
+  const extraColLetter = colIndexToLetter(colCount); // Strictly 1 extra column only
 
   const titleRow = ['PF Inclusion List - Cumilla Branch'];
   const summaryRow = new Array(colCount).fill('');
@@ -339,14 +569,18 @@ function handleExportExcel() {
     summaryRow[colCount - 1] = `Month: ${month}`;
   }
 
+  const extraBlankRow = new Array(colCount + 1).fill('');
   const aoa = [
     titleRow,
     headers,
     ...rows,
-    summaryRow
+    summaryRow,
+    extraBlankRow.slice(),
+    extraBlankRow.slice()
   ];
 
   const ws = XLSX.utils.aoa_to_sheet(aoa);
+  ws['!ref'] = `A1:${extraColLetter}${totalRows}`;
 
   const thinBorder = (rgb) => ({
     top: { style: 'thin', color: { rgb } },
@@ -378,17 +612,9 @@ function handleExportExcel() {
     };
   }
 
-  // Determine smart horizontal alignment per column
-  const colAligns = headers.map((h, i) => {
-    const label = String(h || '').toLowerCase();
-    if (i === 0 || i === 1) return 'center';
-    if (/date|month|year|sl|clock|id|length|service|status|code|number|no\b/.test(label)) {
-      return 'center';
-    }
-    return 'left';
-  });
+  const colAligns = getColumnAlignments(headers);
 
-  // Row 4: Bold Styled Header Row
+  // Row 2: Bold Styled Header Row
   for (let c = 0; c < colCount; c++) {
     const addr = XLSX.utils.encode_cell({ r: headerRowIdx, c });
     if (!ws[addr]) ws[addr] = { t: 's', v: headers[c] || '' };
@@ -412,7 +638,6 @@ function handleExportExcel() {
       const addr = XLSX.utils.encode_cell({ r: excelR, c });
       if (!ws[addr]) ws[addr] = { t: 's', v: '' };
 
-      // Force Clock Number column (col index 1) to stay text so leading zeros are preserved
       if (c === 1 && ws[addr].v !== '') {
         ws[addr].t = 's';
         ws[addr].z = '@';
@@ -458,48 +683,82 @@ function handleExportExcel() {
 
   ws['!merges'] = merges;
 
-  // Row heights for clean spacing & printing
+  // Strictly data rows + 2 extra blank rows
   const rowHeights = [
-    { hpt: 30 }, // Single Top Header
-    { hpt: 26 }  // Table Header
+    { hpt: 30 },
+    { hpt: 26 }
   ];
   for (let r = 0; r < rows.length; r++) rowHeights.push({ hpt: 20 });
-  rowHeights.push({ hpt: 22 }); // Summary
+  rowHeights.push({ hpt: 22 });
+  rowHeights.push({ hpt: 18 });
+  rowHeights.push({ hpt: 18 });
   ws['!rows'] = rowHeights;
 
-  // Auto-fit column widths with comfortable padding
-  ws['!cols'] = headers.map((h, colIdx) => {
-    let maxLen = String(h || '').length;
-    rows.forEach((row) => {
-      const len = String((row && row[colIdx]) || '').length;
-      if (len > maxLen) maxLen = len;
-    });
-    const minW = colIdx === 0 ? 7 : 12;
-    return { wch: Math.min(Math.max(maxLen + 4, minW), 40) };
-  });
+  // Strictly data columns + 1 extra compact blank column
+  const widths = computeFittedWidths(headers, rows);
+  ws['!cols'] = [...widths.map((wch) => ({ wch })), { wch: 4 }];
 
-  // Auto-filter on header row + frozen top rows + print-ready landscape A4
-  const lastColLetter = XLSX.utils.encode_col(Math.max(0, colCount - 1));
-  ws['!autofilter'] = { ref: `A${headerRowIdx + 1}:${lastColLetter}${headerRowIdx + 1}` };
+  ws['!autofilter'] = { ref: `A2:${lastDataColLetter}2` };
   ws['!views'] = [{ state: 'frozen', ySplit: 2, topLeftCell: 'A3', activeCell: 'A3' }];
   ws['!pageSetup'] = { orientation: 'landscape', paperSize: 9, fitToWidth: 1, fitToHeight: 0 };
   ws['!margins'] = { left: 0.3, right: 0.3, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 };
 
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'List');
+  wb.Workbook = {
+    Names: [
+      {
+        Name: '_xlnm.Print_Area',
+        Sheet: 0,
+        Ref: `'List'!$A$1:$${lastDataColLetter}$${usedRows}`
+      }
+    ]
+  };
   const wbOut = XLSX.write(wb, { bookType: 'xlsx', type: 'array', cellStyles: true });
   const mime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+  return new Blob([wbOut], { type: mime });
+}
+
+async function handleExportExcel() {
+  const data = state.data;
+  if (!data || state.exporting) return;
+  const { headers, rows } = getSanitizedExportData();
+  if (rows.length === 0 || headers.length === 0) {
+    showBanner('error', tr('pfexp.noSubmitted', 'No submitted entries found in the List tab.'));
+    return;
+  }
+
+  const month = getReportMonth();
+  const mime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
   const fileName = `G4S_PF_List_${safeFileSlug(month)}_${formatShortDate()}.xlsx`;
-  const blob = new Blob([wbOut], { type: mime });
-  downloadBlob(blob, fileName, mime);
-  showBanner('success', `${tr('pfexp.exportedExcel', 'Downloaded Excel')}: ${fileName}`);
+
+  state.exporting = true;
+  try {
+    let blob = null;
+    try {
+      blob = await buildPfExcelWithExcelJs({ data, headers, rows, month });
+    } catch (_) {
+      blob = buildPfExcelFallbackWithSheetJs({ data, headers, rows, month });
+    }
+
+    if (!blob) {
+      showBanner('info', tr('pfexp.xlsxFallback', 'Excel library unavailable offline — downloading CSV instead.'));
+      handleExportCsv();
+      return;
+    }
+
+    downloadBlob(blob, fileName, mime);
+    showBanner('success', `${tr('pfexp.exportedExcel', 'Downloaded Excel')}: ${fileName}`);
+  } finally {
+    state.exporting = false;
+  }
 }
 
 function handleExportPdf() {
   const data = state.data;
   if (!data) return;
-  const rows = getVisibleRows();
-  if (rows.length === 0) {
+  const { headers, rows } = getSanitizedExportData();
+  if (rows.length === 0 || headers.length === 0) {
     showBanner('error', tr('pfexp.noSubmitted', 'No submitted entries found in the List tab.'));
     return;
   }
@@ -511,7 +770,6 @@ function handleExportPdf() {
 
   const { jsPDF } = window.jspdf;
   const month = getReportMonth();
-  const headers = data.headers;
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
 
   const pageW = doc.internal.pageSize.getWidth();

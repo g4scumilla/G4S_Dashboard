@@ -2072,63 +2072,71 @@ function handleExportPfList_(options) {
 
   const lastRow = Math.max(destSheet.getLastRow(), CONFIG.DEST_START_ROW - 1);
   const lastCol = Math.max(destSheet.getLastColumn(), 2);
-  const readEndRow = Math.max(lastRow, CONFIG.DEST_END_ROW);
+  const readEndRow = Math.min(Math.max(lastRow, CONFIG.DEST_START_ROW), CONFIG.DEST_END_ROW);
   const readCols = Math.min(lastCol, 20);
 
   const allDisplay = destSheet.getRange(1, 1, readEndRow, readCols).getDisplayValues();
-
-  // Trim trailing completely empty columns based on header + data rows
-  let effectiveCols = 2;
-  for (let c = readCols - 1; c >= 0; c--) {
-    let hasAny = false;
-    const headerStart = Math.max(0, CONFIG.DEST_START_ROW - 2);
-    for (let r = headerStart; r < allDisplay.length; r++) {
-      if (String(allDisplay[r][c] || '').trim() !== '') {
-        hasAny = true;
-        break;
-      }
-    }
-    if (hasAny) {
-      effectiveCols = c + 1;
-      break;
-    }
-  }
-
-  // Extract optional title banner rows above header row
-  const titleLines = [];
-  for (let r = 0; r < CONFIG.DEST_START_ROW - 2; r++) {
-    const line = allDisplay[r]
-      .slice(0, effectiveCols)
-      .map(function (v) { return String(v || '').trim(); })
-      .filter(Boolean)
-      .join(' — ');
-    if (line) titleLines.push(line);
-  }
-
-  // Header row (row 3 when DEST_START_ROW === 4)
   const headerIdx = Math.max(0, CONFIG.DEST_START_ROW - 2);
-  const headers = [];
-  for (let c = 0; c < effectiveCols; c++) {
-    const rawH = String(allDisplay[headerIdx] ? (allDisplay[headerIdx][c] || '') : '').trim();
-    headers.push(rawH || ('Column ' + (c + 1)));
-  }
+  const headerRowRaw = allDisplay[headerIdx] || [];
 
-  const rows = [];
+  // Collect candidate data rows strictly inside DEST_START_ROW .. DEST_END_ROW
+  const rawCandidateRows = [];
   let submittedCount = 0;
   const maxScanIdx = Math.min(allDisplay.length, CONFIG.DEST_END_ROW);
   for (let r = CONFIG.DEST_START_ROW - 1; r < maxScanIdx; r++) {
-    const rowVals = allDisplay[r].slice(0, effectiveCols).map(function (v) {
+    const rowVals = allDisplay[r].slice(0, readCols).map(function (v) {
       return String(v === null || v === undefined ? '' : v).trim();
     });
     const clockVal = rowVals[1] || '';
     const isSubmitted = clockVal !== '';
     if (isSubmitted) {
       submittedCount++;
-      rows.push(rowVals);
+      rawCandidateRows.push(rowVals);
     } else if (includeEmpty) {
-      rows.push(rowVals);
+      rawCandidateRows.push(rowVals);
     }
   }
+
+  // Keep only necessary columns: Sl (0), Clock (1), and columns with a real header
+  // that contain at least one value across exported rows (or any named header if 0 rows).
+  const activeColIndices = [];
+  for (let c = 0; c < readCols; c++) {
+    const rawH = String(headerRowRaw[c] || '').trim();
+    const isPlaceholderHeader = rawH === '' || /^Column\s*\d+$/i.test(rawH);
+    let hasAnyData = false;
+    for (let r = 0; r < rawCandidateRows.length; r++) {
+      if (rawCandidateRows[r][c] !== '') {
+        hasAnyData = true;
+        break;
+      }
+    }
+    if (c < 2) {
+      activeColIndices.push(c);
+    } else if (!isPlaceholderHeader && (rawCandidateRows.length === 0 || hasAnyData)) {
+      activeColIndices.push(c);
+    }
+  }
+
+  // Extract optional title banner rows above header row (bounded to active columns)
+  const titleLines = [];
+  for (let r = 0; r < headerIdx; r++) {
+    const line = activeColIndices
+      .map(function (c) { return String(allDisplay[r] ? (allDisplay[r][c] || '') : '').trim(); })
+      .filter(Boolean)
+      .join(' — ');
+    if (line) titleLines.push(line);
+  }
+
+  const headers = activeColIndices.map(function (c) {
+    const rawH = String(headerRowRaw[c] || '').trim();
+    return rawH || (c === 0 ? 'SL' : c === 1 ? 'Clock Number' : 'Column ' + (c + 1));
+  });
+
+  const rows = rawCandidateRows.map(function (rowVals) {
+    return activeColIndices.map(function (c) {
+      return rowVals[c] || '';
+    });
+  });
 
   const totalSlots = CONFIG.DEST_END_ROW - CONFIG.DEST_START_ROW + 1;
   const now = new Date();
