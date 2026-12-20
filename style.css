@@ -25186,6 +25186,7 @@ html.dark .cc-a4-scroll {
   color: #000000;
   font-family: Georgia, 'Times New Roman', Times, serif;
   font-size: 13px;
+  font-weight: 700;
   line-height: 1.42;
   box-shadow: 0 8px 26px rgba(15, 23, 42, 0.18);
   box-sizing: border-box;
@@ -25267,7 +25268,7 @@ html.dark .cc-a4-scroll {
 
 .cc-fl {
   white-space: nowrap;
-  font-weight: 400;
+  font-weight: 700;
   color: #000000;
 }
 
@@ -25421,7 +25422,9 @@ html.dark .cc-a4-scroll {
   justify-content: space-between;
   align-items: flex-end;
   gap: 16px;
-  padding-top: 4px;
+  margin: 0 -11px -6px;
+  padding: 4px 11px 5px;
+  border-top: 1.5px solid #000000;
   font-size: 12.2px;
   font-weight: 700;
 }
@@ -25481,7 +25484,7 @@ html.dark .cc-a4-scroll {
 }
 
 .cc-sec-hr .cc-sig-row {
-  margin-top: 40px;
+  margin: 40px -11px -6px;
 }
 
 /* Section 3: Supply Chain Management */
@@ -25506,12 +25509,12 @@ html.dark .cc-a4-scroll {
 }
 
 .cc-payroll-left {
-  padding: 9px 11px 12px;
+  padding: 9px 11px 32px;
   border-right: 1.6px solid #000000;
 }
 
 .cc-payroll-right {
-  padding: 9px 11px 12px;
+  padding: 9px 11px 32px;
 }
 
 .cc-pm-row {
@@ -25555,7 +25558,9 @@ html.dark .cc-a4-scroll {
 }
 
 .cc-sec-payroll .cc-sig-row {
-  padding: 26px 11px 6px;
+  margin: 0;
+  padding: 4px 11px 5px;
+  border-top: 1.5px solid #000000;
 }
 
 /* Section 5: Finance Department */

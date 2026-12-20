@@ -141,6 +141,7 @@ function loadDraft() {
         ccState.draft[k] = parsed[k];
       }
     });
+    ccState.draft.bankName = '';
   } catch (_) {}
 }
 
@@ -203,7 +204,7 @@ function renderA4Sheet() {
   if (e.pClock) e.pClock.textContent = cleanVal(d.clock);
   if (e.pDesignation) e.pDesignation.textContent = cleanVal(d.designation);
   if (e.pRegion) e.pRegion.textContent = cleanVal(d.region);
-  if (e.pBankName) e.pBankName.textContent = cleanVal(d.bankName);
+  if (e.pBankName) e.pBankName.textContent = '';
   if (e.pResignSubDate) e.pResignSubDate.textContent = formatDateDMY(d.resignSubDate);
   if (e.pLastDutyDate) e.pLastDutyDate.textContent = formatDateDMY(d.lastDutyDate);
   if (e.pComment) e.pComment.textContent = cleanVal(d.comment);
@@ -345,7 +346,6 @@ async function runAutoFill(rawClock) {
           fill.designation = findFieldValue(res.fields, ['designation / rank', 'ui_rank']);
           fill.mobile = findFieldValue(res.fields, ['mobile no', 'phone', 'ui_phone']);
           fill.region = findFieldValue(res.fields, ['posting zone', 'region/branch']);
-          fill.bankName = findFieldValue(res.fields, ['name as per bank a/c', 'account name', 'employee name', 'ui_name']);
         } else if (res && res.code === 'UNKNOWN_ACTION') {
           ccState.endpointUnsupported = true;
         }
@@ -381,7 +381,6 @@ async function runAutoFill(rawClock) {
         fill.name = cleanVal(off.name || pfRec.name || recMatch?.name || dirItem?.name);
         fill.designation = cleanVal(off.rank || pfRec.rank || recMatch?.rank || dirItem?.rank);
         fill.mobile = cleanVal(off.phone || recMatch?.phone);
-        fill.bankName = fill.name;
       }
     }
 
@@ -390,11 +389,7 @@ async function runAutoFill(rawClock) {
       if (fill.name) ccState.draft.name = fill.name;
       if (fill.mobile) ccState.draft.mobile = fill.mobile;
       if (fill.designation) ccState.draft.designation = fill.designation;
-      if (fill.bankName && !ccState.draft.bankName) {
-        ccState.draft.bankName = fill.bankName;
-      } else if (fill.name) {
-        ccState.draft.bankName = fill.name;
-      }
+      ccState.draft.bankName = '';
       if (!ccState.draft.region) {
         ccState.draft.region = 'Cumilla';
       }
