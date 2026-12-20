@@ -2380,14 +2380,14 @@ const ADMIN_TASK_REGISTRY_ = [
     }
   },
   {
-    id: 'audit_mismatched_guards',
-    title: 'Check Mixed / Referee-Matched Guards',
-    description: 'Read-only check: lists any guard whose Referee Name matches their own name, or whose Date of Birth year conflicts with BC Number year.',
-    risk: 'safe',
+    id: 'clean_mixed_referee_rows',
+    title: 'Clean Mixed Rows (7147 & 19280)',
+    description: 'One-time cleanup: clears only the corrupted Personal, Posting/Referee & Bangla columns on clocks 7147 (Abdul Hakim) and 19280 (Md. Lalan Miah). Keeps core, PF, ID Card, Attendance & Bank data 100% intact.',
+    risk: 'write',
     category: 'utility',
     permanent: false,
     run: function () {
-      return auditMismatchedGuards_();
+      return cleanMixedRefereeRows_();
     }
   }
 ];
@@ -5065,11 +5065,12 @@ function namesClearlyMismatch_(existingName, incomingName) {
 }
 
 /**
- * Temporary read-only audit: scans GuardsMaster for rows that look mixed with a
- * referred guard (e.g., Referee Name equals Employee Name, Referee Clock equals
- * Clock Number, or Date of Birth year conflicts with BC Number birth year).
+ * Temporary one-time cleanup: clears only EXTRA_GUARD_FIELDS_ (Personal, Posting/Referee & Bangla)
+ * for confirmed mixed referee-matched clocks 7147 (Abdul Hakim) and 19280 (Md. Lalan Miah).
+ * Core roster, PF, ID Card [User Input], Attendance, and Bank Account columns are untouched.
  */
-function auditMismatchedGuards_() {
+function cleanMixedRefereeRows_() {
+  const TARGET_CLOCKS = { '7147': true, '19280': true };
   const ss = getPfSpreadsheet_();
   const gmSheet = getGuardsMasterSheet_(ss);
   if (!gmSheet || gmSheet.getLastRow() < 3) {
@@ -5077,77 +5078,47 @@ function auditMismatchedGuards_() {
   }
   const hdr = getGuardsMasterHeaderIndexMap_(gmSheet);
   const hMap = hdr.map;
+  const clockCol = hMap['clock number'] || 2;
+  const nameCol = hMap['employee name'] || 3;
   const rowCount = gmSheet.getLastRow() - 2;
-  const disp = gmSheet.getRange(3, 1, rowCount, hdr.lastCol).getDisplayValues();
+  const clockVals = gmSheet.getRange(3, clockCol, rowCount, 1).getDisplayValues();
+  const nameVals = gmSheet.getRange(3, nameCol, rowCount, 1).getDisplayValues();
 
-  const colOf = function (label) {
-    const idx = hMap[normalizeHeaderKey_(label)];
-    return idx ? idx - 1 : -1;
-  };
-  const cClock = colOf('Clock Number');
-  const cName = colOf('Employee Name');
-  const cDob = colOf('Date of Birth');
-  const cBc = colOf('BC Number');
-  const cFather = colOf("Father's Name");
-  const cRefClock = colOf('Referee Clock');
-  const cRefName = colOf('Referee Name');
-  const cBnName = colOf('নাম');
-  const cSources = colOf('Sources');
-
-  const flagged = [];
-  for (let i = 0; i < disp.length; i++) {
-    const row = disp[i];
-    const clk = cClock >= 0 ? normalizeClockInput_(row[cClock]) : '';
-    const name = cName >= 0 ? cleanFieldValue_(row[cName]) : '';
-    if (!clk) continue;
-
-    const dob = cDob >= 0 ? cleanFieldValue_(row[cDob]) : '';
-    const bc = cBc >= 0 ? digitsOnly_(row[cBc]) : '';
-    const father = cFather >= 0 ? cleanFieldValue_(row[cFather]) : '';
-    const refClk = cRefClock >= 0 ? normalizeClockInput_(row[cRefClock]) : '';
-    const refName = cRefName >= 0 ? cleanFieldValue_(row[cRefName]) : '';
-    const bnName = cBnName >= 0 ? cleanFieldValue_(row[cBnName]) : '';
-    const sources = cSources >= 0 ? cleanFieldValue_(row[cSources]) : '';
-
-    const reasons = [];
-    if (refClk && refClk === clk) {
-      reasons.push('referee_clock_equals_guard_clock');
-    }
-    if (name && refName && !namesClearlyMismatch_(name, refName)) {
-      reasons.push('referee_name_matches_guard_name');
-    }
-    if (dob && bc.length >= 13 && /^(19|20)\d{2}/.test(bc)) {
-      const dobDt = parseSheetDate_(null, dob);
-      if (dobDt) {
-        const dobYear = dobDt.getFullYear();
-        const bcYear = parseInt(bc.slice(0, 4), 10);
-        if (Math.abs(dobYear - bcYear) >= 2) {
-          reasons.push('dob_year_' + dobYear + '_vs_bc_year_' + bcYear);
-        }
-      }
-    }
-
-    if (reasons.length > 0) {
-      flagged.push({
-        clock: clk,
-        name: name,
-        reasons: reasons,
-        father: father,
-        dob: dob,
-        bcNumber: cBc >= 0 ? cleanFieldValue_(row[cBc]) : '',
-        refereeClock: refClk,
-        refereeName: refName,
-        bnName: bnName,
-        sources: sources
-      });
+  const extraColIdxs = [];
+  for (let f = 0; f < EXTRA_GUARD_FIELDS_.length; f++) {
+    const colNum = hMap[normalizeHeaderKey_(EXTRA_GUARD_FIELDS_[f].header)];
+    if (colNum && colNum >= 1) {
+      extraColIdxs.push(colNum);
     }
   }
 
+  const cleaned = [];
+  for (let i = 0; i < rowCount; i++) {
+    const clk = normalizeClockInput_(clockVals[i][0]);
+    if (!TARGET_CLOCKS[clk]) continue;
+    const sheetRow = 3 + i;
+    const rowDisp = gmSheet.getRange(sheetRow, 1, 1, hdr.lastCol).getDisplayValues()[0];
+    let clearedCount = 0;
+    for (let k = 0; k < extraColIdxs.length; k++) {
+      const colNum = extraColIdxs[k];
+      if (String(rowDisp[colNum - 1] || '').trim() !== '') {
+        gmSheet.getRange(sheetRow, colNum).clearContent();
+        clearedCount++;
+      }
+    }
+    cleaned.push({
+      clock: clk,
+      name: cleanFieldValue_(nameVals[i][0]),
+      sheetRow: sheetRow,
+      clearedFieldsCount: clearedCount
+    });
+  }
+
+  SpreadsheetApp.flush();
   return {
     ok: true,
-    totalChecked: disp.length,
-    flaggedCount: flagged.length,
-    flagged: flagged
+    cleanedCount: cleaned.length,
+    cleaned: cleaned
   };
 }
 
