@@ -3341,49 +3341,52 @@
                 </div>
               </section>
 
-              <div class="srun-section-head">
-                <span class="srun-section-title" data-i18n="srun.regularSection">Regular Monthly Runs</span>
-                <span class="srun-perm-tag" data-i18n="srun.permanentBadge">Permanent</span>
-              </div>
-
-              <section class="ata-card srun-card srun-guards-card" aria-label="New Guards Details Sync">
+              <section class="ata-card srun-card" aria-label="Other Runs">
                 <div class="srun-key-head">
-                  <label class="srun-key-lbl" for="srun-extra-sheet-input" data-i18n="srun.guardsTitle">1. New Guards Details Sync</label>
-                  <span id="srun-guards-saved-status" class="srun-saved-pill hidden" data-i18n="srun.savedLink">Saved link</span>
-                </div>
-                <p class="srun-task-desc srun-bank-desc" data-i18n="srun.guardsDesc">Pulls all details (EN, BN, NID, Phone, Posting, Joining, Bank if present) from your source sheet into exact GuardsMaster columns. Keeps PF, Attendance, ID Card &amp; all website features working.</p>
-                <div class="srun-key-row">
-                  <input type="text" id="srun-extra-sheet-input" class="pfexp-input srun-key-input" autocomplete="off" inputmode="url" data-i18n-placeholder="srun.guardsSheetPh" placeholder="Paste New Guards Sheet link/ID (or leave blank to use saved)" />
-                  <button type="button" id="srun-guards-run-btn" class="btn btn-primary btn-compact srun-run-btn" data-i18n="srun.runBtn">Run</button>
-                </div>
-              </section>
-
-              <section class="ata-card srun-card srun-bank-card" aria-label="Bank Account Update">
-                <div class="srun-key-head">
-                  <label class="srun-key-lbl" for="srun-bank-sheet-input" data-i18n="srun.bankTitle">2. Bank Account Update</label>
-                  <span id="srun-bank-saved-status" class="srun-saved-pill hidden" data-i18n="srun.savedLink">Saved link</span>
-                </div>
-                <p class="srun-task-desc srun-bank-desc" data-i18n="srun.bankDesc">Run every month before preparing Recruitment Bills. Scans every tab, matches by Clock Number, and updates Bank Name &amp; Bank Account Number in GuardsMaster.</p>
-                <div class="srun-key-row">
-                  <input type="text" id="srun-bank-sheet-input" class="pfexp-input srun-key-input" autocomplete="off" inputmode="url" data-i18n-placeholder="srun.bankSheetPh" placeholder="Paste Bank A/C Sheet link/ID (or leave blank to use saved)" />
-                  <button type="button" id="srun-bank-run-btn" class="btn btn-primary btn-compact srun-run-btn" data-i18n="srun.runBtn">Run</button>
-                </div>
-                <div class="srun-key-foot">
-                  <label class="pfexp-checkbox-wrap" for="srun-bank-overwrite">
-                    <input type="checkbox" id="srun-bank-overwrite" />
-                    <span data-i18n="srun.bankOverwrite">Overwrite existing bank A/C if different</span>
-                  </label>
-                </div>
-              </section>
-
-              <details class="ata-card srun-card srun-other-details">
-                <summary class="srun-other-summary">
-                  <span data-i18n="srun.otherSection">Other / Maintenance Runs</span>
+                  <span class="srun-section-title" data-i18n="srun.otherSection">Other / Maintenance Runs</span>
                   <span id="srun-other-count" class="srun-key-status"></span>
+                </div>
+                <p id="srun-empty-note" class="pfexp-empty-note">Loading utility tasks...</p>
+                <div id="srun-task-list" class="srun-task-list"></div>
+              </section>
+
+              <details id="srun-perm-details" class="ata-card srun-card srun-other-details srun-perm-details">
+                <summary class="srun-other-summary">
+                  <span class="srun-perm-summary-left">
+                    <span class="srun-section-title" data-i18n="srun.regularSection">Regular Monthly Runs</span>
+                    <span class="srun-perm-tag" data-i18n="srun.permanentBadge">Permanent</span>
+                  </span>
                 </summary>
-                <div class="srun-other-body">
-                  <p id="srun-empty-note" class="pfexp-empty-note">Loading utility tasks...</p>
-                  <div id="srun-task-list" class="srun-task-list"></div>
+                <div class="srun-other-body srun-perm-body">
+                  <section class="ata-card srun-card srun-guards-card" aria-label="New Guards Details Sync">
+                    <div class="srun-key-head">
+                      <label class="srun-key-lbl" for="srun-extra-sheet-input" data-i18n="srun.guardsTitle">1. New Guards Details Sync</label>
+                      <span id="srun-guards-saved-status" class="srun-saved-pill hidden" data-i18n="srun.savedLink">Saved link</span>
+                    </div>
+                    <p class="srun-task-desc srun-bank-desc" data-i18n="srun.guardsDesc">Pulls all details (EN, BN, NID, Phone, Posting, Joining, Bank if present) from your source sheet into exact GuardsMaster columns. Keeps PF, Attendance, ID Card &amp; all website features working.</p>
+                    <div class="srun-key-row">
+                      <input type="text" id="srun-extra-sheet-input" class="pfexp-input srun-key-input" autocomplete="off" inputmode="url" data-i18n-placeholder="srun.guardsSheetPh" placeholder="Paste New Guards Sheet link/ID (or leave blank to use saved)" />
+                      <button type="button" id="srun-guards-run-btn" class="btn btn-primary btn-compact srun-run-btn" data-i18n="srun.runBtn">Run</button>
+                    </div>
+                  </section>
+
+                  <section class="ata-card srun-card srun-bank-card" aria-label="Bank Account Update">
+                    <div class="srun-key-head">
+                      <label class="srun-key-lbl" for="srun-bank-sheet-input" data-i18n="srun.bankTitle">2. Bank Account Update</label>
+                      <span id="srun-bank-saved-status" class="srun-saved-pill hidden" data-i18n="srun.savedLink">Saved link</span>
+                    </div>
+                    <p class="srun-task-desc srun-bank-desc" data-i18n="srun.bankDesc">Run every month before preparing Recruitment Bills. Scans every tab, matches by Clock Number, and updates Bank Name &amp; Bank Account Number in GuardsMaster.</p>
+                    <div class="srun-key-row">
+                      <input type="text" id="srun-bank-sheet-input" class="pfexp-input srun-key-input" autocomplete="off" inputmode="url" data-i18n-placeholder="srun.bankSheetPh" placeholder="Paste Bank A/C Sheet link/ID (or leave blank to use saved)" />
+                      <button type="button" id="srun-bank-run-btn" class="btn btn-primary btn-compact srun-run-btn" data-i18n="srun.runBtn">Run</button>
+                    </div>
+                    <div class="srun-key-foot">
+                      <label class="pfexp-checkbox-wrap" for="srun-bank-overwrite">
+                        <input type="checkbox" id="srun-bank-overwrite" />
+                        <span data-i18n="srun.bankOverwrite">Overwrite existing bank A/C if different</span>
+                      </label>
+                    </div>
+                  </section>
                 </div>
               </details>
 
