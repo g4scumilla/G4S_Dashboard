@@ -24130,6 +24130,21 @@ html.dark .gi-avatar {
   flex: 1 1 auto;
 }
 
+.gi-hero-line {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.gi-hero-line + .gi-hero-line {
+  margin-top: 2px;
+}
+
+.gi-hero-meta-line {
+  margin-top: 4px !important;
+}
+
 .gi-hero-name {
   margin: 0;
   font-size: 1.08rem;
@@ -24137,20 +24152,23 @@ html.dark .gi-avatar {
   line-height: 1.25;
   color: var(--text-heading, var(--text-primary));
   text-wrap: balance;
+  min-width: 0;
 }
 
 .gi-hero-bn {
-  margin: 2px 0 0;
+  margin: 0;
   font-size: 0.84rem;
   color: var(--text-secondary);
+  min-width: 0;
 }
 
 .gi-hero-meta {
-  margin: 4px 0 0;
+  margin: 0;
   font-size: 0.78rem;
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
   line-height: 1.35;
+  min-width: 0;
 }
 
 .gi-facts-strip {
@@ -24174,11 +24192,20 @@ html.dark .gi-avatar {
   color: var(--text-muted);
 }
 
+.gi-fact-val-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
 .gi-fact-val {
   font-size: 0.84rem;
   font-weight: 700;
   color: var(--text-primary);
   font-variant-numeric: tabular-nums;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .gi-hero-actions {
@@ -24318,13 +24345,20 @@ html.dark .gi-action-btn.is-primary {
 .gi-kv-val {
   margin: 0;
   display: flex;
-  align-items: center;
-  gap: 6px;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
   font-size: 0.84rem;
   font-weight: 600;
   color: var(--text-primary);
-  overflow-wrap: anywhere;
   line-height: 1.38;
+}
+
+.gi-kv-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding-top: 2px;
 }
 
 .gi-kv-val.is-mono {
@@ -24341,13 +24375,28 @@ html.dark .gi-action-btn.is-primary {
   height: 26px;
   min-width: 26px;
   margin-left: auto;
+  flex-shrink: 0;
   padding: 0;
-  border: 0;
+  border: 1px solid transparent;
   border-radius: 6px;
   background: transparent;
   color: var(--text-muted);
   cursor: pointer;
-  transition: background-color 120ms ease, color 120ms ease;
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.gi-kv-copy.is-inline {
+  margin-left: 0;
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+}
+
+.gi-kv-copy.is-compact {
+  margin-left: 0;
+  width: 22px;
+  height: 22px;
+  min-width: 22px;
 }
 
 .gi-kv-copy svg {
@@ -24355,17 +24404,38 @@ html.dark .gi-action-btn.is-primary {
   height: 13px;
 }
 
+.gi-kv-copy.is-compact svg {
+  width: 12px;
+  height: 12px;
+}
+
 .gi-kv-copy:hover,
 .gi-kv-copy:focus-visible {
   background: rgba(14, 116, 144, 0.1);
+  border-color: rgba(14, 116, 144, 0.22);
   color: #0e7490;
   outline: none;
+}
+
+.gi-kv-copy.is-copied,
+.gi-kv-copy.is-copied:hover {
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(16, 185, 129, 0.35);
+  color: #059669;
 }
 
 html.dark .gi-kv-copy:hover,
 html.dark .gi-kv-copy:focus-visible {
   background: rgba(103, 232, 249, 0.14);
+  border-color: rgba(103, 232, 249, 0.28);
   color: #67e8f9;
+}
+
+html.dark .gi-kv-copy.is-copied,
+html.dark .gi-kv-copy.is-copied:hover {
+  background: rgba(52, 211, 153, 0.18);
+  border-color: rgba(52, 211, 153, 0.4);
+  color: #6ee7b7;
 }
 
 /* Recent Attendance Logs */
@@ -24375,6 +24445,10 @@ html.dark .gi-kv-copy:focus-visible {
 }
 
 .gi-att-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
   padding: 9px 0;
   border-bottom: 1px solid var(--border-hairline, rgba(148, 163, 184, 0.16));
 }
@@ -24388,6 +24462,8 @@ html.dark .gi-kv-copy:focus-visible {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-width: 0;
+  flex: 1 1 auto;
 }
 
 .gi-att-date {
@@ -24533,6 +24609,19 @@ html.dark .gi-empty-icon.is-warn {
   .gi-action-btn {
     flex: 1 1 calc(50% - 4px);
     min-height: 42px;
+  }
+
+  .gi-kv-copy {
+    width: 30px;
+    height: 30px;
+    min-width: 30px;
+  }
+
+  .gi-kv-copy.is-inline,
+  .gi-kv-copy.is-compact {
+    width: 26px;
+    height: 26px;
+    min-width: 26px;
   }
 }
 

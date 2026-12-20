@@ -22,22 +22,11 @@ const GI_GROUP_META = {
   extra: { titleKey: 'gi.group.extra', fallback: 'Additional Records' }
 };
 
-const GI_COPYABLE_KEYS = new Set([
-  'clock number',
-  'mobile no',
-  'phone',
-  'e-mail',
-  'email',
-  'nid number',
-  'nid',
-  'bc number',
-  'a/c number',
-  'account number',
-  'submission id',
-  'trg id',
-  'referee clock',
-  'ex-g4s / old clock'
-]);
+const GI_COPY_ICON_SVG =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+
+const GI_CHECK_ICON_SVG =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
 
 const GI_MONO_KEYS = new Set([
   'clock number',
@@ -224,9 +213,38 @@ async function copyText(text, label) {
       ta.remove();
     }
     showBanner('success', tr('gi.copied', 'Copied {label}.', { label: label || 'value' }), { autoMs: 2200 });
+    return true;
   } catch (_) {
     showBanner('error', tr('gi.copyFailed', 'Could not copy to clipboard.'), { autoMs: 2500 });
+    return false;
   }
+}
+
+function createCopyButton(value, label, extraClass = '') {
+  const clean = cleanVal(value);
+  if (!clean) return null;
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = `gi-kv-copy gi-nonprint${extraClass ? ' ' + extraClass : ''}`;
+  const lblText = label || 'value';
+  btn.setAttribute('aria-label', `Copy ${lblText}`);
+  btn.setAttribute('title', `Copy ${lblText}`);
+  btn.innerHTML = GI_COPY_ICON_SVG;
+  let resetTimer = null;
+  btn.addEventListener('click', async (e) => {
+    e.stopPropagation();
+    const ok = await copyText(clean, lblText);
+    if (!ok) return;
+    btn.classList.add('is-copied');
+    btn.innerHTML = GI_CHECK_ICON_SVG;
+    if (resetTimer) clearTimeout(resetTimer);
+    resetTimer = setTimeout(() => {
+      btn.classList.remove('is-copied');
+      btn.innerHTML = GI_COPY_ICON_SVG;
+      resetTimer = null;
+    }, 1500);
+  });
+  return btn;
 }
 
 function syncGate() {
@@ -703,23 +721,38 @@ function renderResult(result) {
   const heroCopy = document.createElement('div');
   heroCopy.className = 'gi-hero-copy';
 
+  const nameLine = document.createElement('div');
+  nameLine.className = 'gi-hero-line';
   const nameRow = document.createElement('h3');
   nameRow.className = 'gi-hero-name';
   nameRow.textContent = name;
-  heroCopy.appendChild(nameRow);
+  nameLine.appendChild(nameRow);
+  const nameCp = createCopyButton(name, tr('gi.label.name', 'Name'), 'is-inline');
+  if (nameCp) nameLine.appendChild(nameCp);
+  heroCopy.appendChild(nameLine);
 
   if (bnName && bnName !== name) {
+    const bnLine = document.createElement('div');
+    bnLine.className = 'gi-hero-line';
     const bnEl = document.createElement('p');
     bnEl.className = 'gi-hero-bn';
     bnEl.textContent = bnName;
-    heroCopy.appendChild(bnEl);
+    bnLine.appendChild(bnEl);
+    const bnCp = createCopyButton(bnName, 'নাম', 'is-inline');
+    if (bnCp) bnLine.appendChild(bnCp);
+    heroCopy.appendChild(bnLine);
   }
 
   // Unboxed typographic metadata (no pill clutter)
-  const metaLine = document.createElement('p');
-  metaLine.className = 'gi-hero-meta';
+  const metaLine = document.createElement('div');
+  metaLine.className = 'gi-hero-line gi-hero-meta-line';
+  const metaText = document.createElement('p');
+  metaText.className = 'gi-hero-meta';
   const metaParts = [`CL# ${result.clock}`, rank, zone, blood ? `Blood ${blood}` : ''].filter(Boolean);
-  metaLine.textContent = metaParts.join(' · ');
+  metaText.textContent = metaParts.join(' · ');
+  metaLine.appendChild(metaText);
+  const clockCp = createCopyButton(result.clock, tr('gi.label.clock', 'Clock Number'), 'is-inline');
+  if (clockCp) metaLine.appendChild(clockCp);
   heroCopy.appendChild(metaLine);
 
   heroTop.append(avatar, heroCopy);
@@ -750,10 +783,15 @@ function renderResult(result) {
       const lbl = document.createElement('span');
       lbl.className = 'gi-fact-lbl';
       lbl.textContent = kf.label;
+      const valRow = document.createElement('div');
+      valRow.className = 'gi-fact-val-row';
       const val = document.createElement('strong');
       val.className = 'gi-fact-val';
       val.textContent = kf.value;
-      cell.append(lbl, val);
+      valRow.appendChild(val);
+      const cp = createCopyButton(kf.value, kf.label, 'is-compact');
+      if (cp) valRow.appendChild(cp);
+      cell.append(lbl, valRow);
       strip.appendChild(cell);
     });
     hero.appendChild(strip);
@@ -866,19 +904,17 @@ function renderResult(result) {
       dt.textContent = f.label;
 
       const dd = document.createElement('dd');
+      const valClean = cleanVal(f.value);
       dd.className = `gi-kv-val${GI_MONO_KEYS.has(f.key) ? ' is-mono' : ''}`;
-      dd.textContent = cleanVal(f.value) || '—';
 
-      if (cleanVal(f.value) && GI_COPYABLE_KEYS.has(f.key)) {
-        const cpBtn = document.createElement('button');
-        cpBtn.type = 'button';
-        cpBtn.className = 'gi-kv-copy gi-nonprint';
-        cpBtn.setAttribute('aria-label', `Copy ${f.label}`);
-        cpBtn.setAttribute('title', 'Copy');
-        cpBtn.innerHTML =
-          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
-        cpBtn.addEventListener('click', () => copyText(f.value, f.label));
-        dd.appendChild(cpBtn);
+      const valSpan = document.createElement('span');
+      valSpan.className = 'gi-kv-text';
+      valSpan.textContent = valClean || '—';
+      dd.appendChild(valSpan);
+
+      if (valClean) {
+        const cpBtn = createCopyButton(valClean, f.label);
+        if (cpBtn) dd.appendChild(cpBtn);
       }
 
       row.append(dt, dd);
@@ -925,16 +961,20 @@ function renderResult(result) {
       const main = document.createElement('div');
       main.className = 'gi-att-main';
 
+      const topText = [log.dateKey, log.dutyPost].filter(Boolean).join(' · ');
       const top = document.createElement('strong');
       top.className = 'gi-att-date';
-      top.textContent = [log.dateKey, log.dutyPost].filter(Boolean).join(' · ');
+      top.textContent = topText;
 
+      const subText = [log.checkInLabel, log.checkOutLabel, log.remark].filter(Boolean).join(' · ');
       const sub = document.createElement('span');
       sub.className = 'gi-att-sub';
-      sub.textContent = [log.checkInLabel, log.checkOutLabel, log.remark].filter(Boolean).join(' · ');
+      sub.textContent = subText;
 
       main.append(top, sub);
       row.appendChild(main);
+      const attCp = createCopyButton([topText, subText].filter(Boolean).join(' | '), log.dateKey || 'attendance log');
+      if (attCp) row.appendChild(attCp);
       list.appendChild(row);
     });
     sec.appendChild(list);
