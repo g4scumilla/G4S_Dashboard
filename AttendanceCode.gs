@@ -2356,7 +2356,7 @@ const ADMIN_TASK_REGISTRY_ = [
     category: 'utility',
     permanent: false,
     run: function () {
-      return processEmailGuardsSync_({ previewOnly: false, triggeredBy: 'manual', reprocess: true, maxThreads: 5 });
+      return processEmailGuardsSync_({ previewOnly: false, triggeredBy: 'manual', reprocess: true, maxThreads: 15 });
     }
   },
   {
@@ -3490,6 +3490,10 @@ function buildGuardsMasterTab_(payload) {
               const rowJoined = Array.isArray(topVals[br]) ? topVals[br].join(' ') : '';
               tabBannerBatchNo = extractBatchNoFromTitleText_(rowJoined);
             }
+          }
+          if (!tabBannerBatchNo) {
+            tabBannerBatchNo = extractBatchNoFromTitleText_(payload && payload.uploadedFileName) ||
+              extractBatchNoFromTitleText_(payload && payload.uploadedSubject);
           }
           if (tabBannerBatchNo) {
             detectedColSet[batchFieldIdx] = true;
@@ -5075,6 +5079,7 @@ const EMAIL_SYNC_PROP_SENDERS_ = 'EMAIL_SYNC_ALLOWED_SENDERS';
 const EMAIL_SYNC_PROP_KEYWORD_ = 'EMAIL_SYNC_SUBJECT_KEYWORD';
 const EMAIL_SYNC_PROP_HOURS_ = 'EMAIL_SYNC_INTERVAL_HOURS';
 const EMAIL_SYNC_PROP_PROCESSED_ = 'EMAIL_SYNC_PROCESSED_IDS';
+const EMAIL_SYNC_PROP_RESYNC_DONE_ = 'EMAIL_SYNC_RESYNC_DONE_IDS';
 const EMAIL_SYNC_PROP_LAST_RUN_ = 'EMAIL_SYNC_LAST_RUN_SUMMARY';
 const EMAIL_SYNC_ALLOWED_HOURS_ = [0, 1, 2, 6, 12, 24];
 const EMAIL_SYNC_MAX_ATTACHMENT_BYTES_ = 25 * 1024 * 1024;
@@ -5798,6 +5803,29 @@ function saveProcessedEmailIds_(ids) {
   } catch (_) {}
 }
 
+function getResyncDoneEmailIds_() {
+  try {
+    const raw = PropertiesService.getScriptProperties().getProperty(EMAIL_SYNC_PROP_RESYNC_DONE_) || '[]';
+    const arr = JSON.parse(raw);
+    return Array.isArray(arr) ? arr : [];
+  } catch (_) {
+    return [];
+  }
+}
+
+function saveResyncDoneEmailIds_(ids) {
+  const trimmed = ids.length > 100 ? ids.slice(ids.length - 100) : ids;
+  try {
+    PropertiesService.getScriptProperties().setProperty(EMAIL_SYNC_PROP_RESYNC_DONE_, JSON.stringify(trimmed));
+  } catch (_) {}
+}
+
+function clearResyncDoneEmailIds_() {
+  try {
+    PropertiesService.getScriptProperties().deleteProperty(EMAIL_SYNC_PROP_RESYNC_DONE_);
+  } catch (_) {}
+}
+
 function getOrCreateGmailLabel_(labelName) {
   let label = GmailApp.getUserLabelByName(labelName);
   if (!label) {
@@ -6209,8 +6237,31 @@ function processEmailGuardsSync_(options) {
   const processedSet = {};
   for (let p = 0; p < processedIds.length; p++) processedSet[processedIds[p]] = true;
 
+  let resyncDoneIds = reprocess ? getResyncDoneEmailIds_() : [];
+  const resyncDoneSet = {};
+  if (reprocess && resyncDoneIds.length > 0) {
+    for (let rdi = 0; rdi < resyncDoneIds.length; rdi++) resyncDoneSet[resyncDoneIds[rdi]] = true;
+    let hasUnresynced = false;
+    for (let t = 0; t < threads.length && !hasUnresynced; t++) {
+      const tMsgs = threads[t].getMessages();
+      for (let m = 0; m < tMsgs.length; m++) {
+        const mid = String(tMsgs[m].getId() || '');
+        if (mid && !resyncDoneSet[mid]) {
+          hasUnresynced = true;
+          break;
+        }
+      }
+    }
+    if (!hasUnresynced) {
+      resyncDoneIds = [];
+      Object.keys(resyncDoneSet).forEach(function (k) { delete resyncDoneSet[k]; });
+      clearResyncDoneEmailIds_();
+    }
+  }
+
   let doneLabel = null;
   const newlyProcessedIds = [];
+  const newlyResyncedIds = [];
   const startedAtMs = Date.now();
   const softBudgetMs = triggeredBy === 'schedule' ? 240000 : 40000;
   let stoppedEarlyForTimeBudget = false;
@@ -6232,7 +6283,7 @@ function processEmailGuardsSync_(options) {
       const msg = messages[m];
       const msgId = String(msg.getId() || '');
       if (!msgId) continue;
-      if (!reprocess && processedSet[msgId]) {
+      if ((!reprocess && processedSet[msgId]) || (reprocess && resyncDoneSet[msgId])) {
         report.skippedAlreadyProcessed++;
         continue;
       }
@@ -6388,6 +6439,10 @@ function processEmailGuardsSync_(options) {
           processedSet[msgId] = true;
           newlyProcessedIds.push(msgId);
         }
+        if (reprocess && !resyncDoneSet[msgId]) {
+          resyncDoneSet[msgId] = true;
+          newlyResyncedIds.push(msgId);
+        }
         threadHadHandledMessage = true;
       }
     }
@@ -6402,6 +6457,13 @@ function processEmailGuardsSync_(options) {
 
   if (!previewOnly && newlyProcessedIds.length > 0) {
     saveProcessedEmailIds_(processedIds.concat(newlyProcessedIds));
+  }
+  if (!previewOnly && reprocess) {
+    if (stoppedEarlyForTimeBudget && newlyResyncedIds.length > 0) {
+      saveResyncDoneEmailIds_(resyncDoneIds.concat(newlyResyncedIds));
+    } else if (!stoppedEarlyForTimeBudget) {
+      clearResyncDoneEmailIds_();
+    }
   }
 
   if (!previewOnly) {
@@ -6424,7 +6486,11 @@ function processEmailGuardsSync_(options) {
   }
 
   if (stoppedEarlyForTimeBudget && !report.hint) {
-    report.hint = 'Processed the first batch within the quick-response limit. Tap Sync Email Attachments Now again if more queued emails remain.';
+    report.hint = reprocess
+      ? 'Processed this batch within the quick-response limit. Tap Re-sync Last Email Attachments again to continue with the remaining queued emails.'
+      : 'Processed the first batch within the quick-response limit. Tap Sync Email Attachments Now again if more queued emails remain.';
+  } else if (reprocess && !stoppedEarlyForTimeBudget && report.messagesChecked > 0 && !report.hint) {
+    report.hint = 'Re-sync complete across all recent matching email attachments!';
   }
 
   if (report.messagesChecked === 0) {
