@@ -1,14 +1,15 @@
 /**
  * Officer Applications Module (applications.js)
- * Currently handles:
- * - Regular Resign, Advance Resign (2 months notice), and Missing Guard Resign:
- *   Formal Bangla Resignation Applications rendered on an A4 sheet
- *   with Clock No auto-fill, live A4 preview, single-page A4 Print, and A4 PDF download.
+ * Handles:
+ * - Regular Resign, Advance Resign (2 months notice), Missing Guard Resign, and RankDown Application:
+ *   Formal Bangla Applications rendered on an A4 sheet with Clock No auto-fill,
+ *   live A4 preview, single-page A4 Print, and A4 PDF download.
  */
 
 const APP_REG_DRAFT_KEY = 'g4s_app_regular_resign_draft_v1';
 const APP_ADV_DRAFT_KEY = 'g4s_app_advance_resign_draft_v1';
 const APP_MISSING_DRAFT_KEY = 'g4s_app_missing_guard_resign_draft_v1';
+const APP_RANKDOWN_DRAFT_KEY = 'g4s_app_rankdown_draft_v1';
 const APP_REG_MAX_SUGGESTIONS = 8;
 
 const BN_DIGITS = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
@@ -856,7 +857,7 @@ const BN_NAME_DICT = {
 
 const appRegState = {
   initialized: false,
-  mode: 'regular', // 'regular' | 'advance' | 'missing'
+  mode: 'regular', // 'regular' | 'advance' | 'missing' | 'rankdown'
   lookupBusy: false,
   pdfBusy: false,
   endpointUnsupported: false,
@@ -870,6 +871,7 @@ const appRegState = {
     clock: '',
     name: '',
     designation: 'সিকিউরিটি গার্ড',
+    wantedRank: 'সিকিউরিটি গার্ড',
     mobile: '',
     applicationDate: '',
     effectiveDate: '',
@@ -1262,15 +1264,18 @@ function showBanner(kind, message, { autoMs = 0 } = {}) {
 function getActiveDraftKey() {
   if (appRegState.mode === 'advance') return APP_ADV_DRAFT_KEY;
   if (appRegState.mode === 'missing') return APP_MISSING_DRAFT_KEY;
+  if (appRegState.mode === 'rankdown') return APP_RANKDOWN_DRAFT_KEY;
   return APP_REG_DRAFT_KEY;
 }
 
 function createEmptyDraft() {
   const today = getTodayIso();
+  const isRankDown = appRegState.mode === 'rankdown';
   return {
     clock: '',
     name: '',
-    designation: 'সিকিউরিটি গার্ড',
+    designation: isRankDown ? 'সিনিয়র সিকিউরিটি গার্ড' : 'সিকিউরিটি গার্ড',
+    wantedRank: 'সিকিউরিটি গার্ড',
     mobile: '',
     applicationDate: today,
     effectiveDate: addTwoMonthsIso(today),
@@ -1371,22 +1376,54 @@ function syncModeChrome() {
   const mode = appRegState.mode;
   const isAdv = mode === 'advance';
   const isMissing = mode === 'missing';
+  const isRankDown = mode === 'rankdown';
   if (e.formTitle) {
     e.formTitle.textContent = isAdv
       ? tr('apps.adv.formTitle', 'Advance Resign — 2 Months Notice (Bangla A4)')
       : isMissing
         ? tr('apps.missing.formTitle', 'Missing Guard Resign (Bangla A4)')
-        : tr('apps.reg.formTitle', 'Regular Resign (Bangla A4)');
+        : isRankDown
+          ? tr('apps.rankdown.formTitle', 'RankDown Application (Bangla A4)')
+          : tr('apps.reg.formTitle', 'Regular Resign (Bangla A4)');
   }
   if (e.formSub) {
     e.formSub.textContent = isAdv
       ? tr('apps.adv.formSub', 'Two months advance resignation notice. Auto-fill by Clock No & auto-calculates +2 months date.')
       : isMissing
         ? tr('apps.missing.formSub', 'Resignation & dues settlement application for an absent/missing guard.')
-        : tr('apps.reg.formSub', 'Auto-fill by Clock No or type in Bangla/English. Generates an A4 Bangla PDF.');
+        : isRankDown
+          ? tr('apps.rankdown.formSub', 'Voluntary rank-down application with Present Rank & Wanted Rank.')
+          : tr('apps.reg.formSub', 'Auto-fill by Clock No or type in Bangla/English. Generates an A4 Bangla PDF.');
+  }
+  if (e.designationLabel) {
+    e.designationLabel.textContent = isRankDown
+      ? tr('apps.rankdown.lbl.presentRank', 'Present Rank')
+      : tr('apps.reg.lbl.designation', 'Designation');
+  }
+  if (e.wantedRankWrap) {
+    e.wantedRankWrap.classList.toggle('hidden', !isRankDown);
   }
   if (e.effectiveDateWrap) {
     e.effectiveDateWrap.classList.toggle('hidden', !isAdv);
+  }
+  if (e.reasonLabel) {
+    e.reasonLabel.textContent = isRankDown
+      ? tr('apps.rankdown.lbl.reason', 'Reason for Rank Down (in Bangla)')
+      : tr('apps.reg.lbl.reason', 'Reason (in Bangla)');
+  }
+  if (e.reason) {
+    e.reason.placeholder = isRankDown
+      ? tr('apps.rankdown.ph.reason', 'পদাবনতির কারণ বাংলায় লিখুন')
+      : tr('apps.reg.ph.reason', 'চাকরি ছাড়ার কারণ বাংলায় লিখুন');
+  }
+  if (Array.isArray(e.resignOnlyPresets)) {
+    e.resignOnlyPresets.forEach((btn) => btn.classList.toggle('hidden', isRankDown));
+  }
+  if (Array.isArray(e.rankDownOnlyPresets)) {
+    e.rankDownOnlyPresets.forEach((btn) => btn.classList.toggle('hidden', !isRankDown));
+  }
+  if (e.rankDownOfficialBtn) {
+    e.rankDownOfficialBtn.classList.toggle('hidden', !isRankDown);
   }
 }
 
@@ -1396,6 +1433,7 @@ function syncFormFromDraft() {
   if (e.clock) e.clock.value = d.clock;
   if (e.name) e.name.value = d.name;
   if (e.designation) e.designation.value = d.designation;
+  if (e.wantedRank) e.wantedRank.value = d.wantedRank || 'সিকিউরিটি গার্ড';
   if (e.mobile) e.mobile.value = d.mobile;
   if (e.applicationDate) e.applicationDate.value = d.applicationDate;
   if (e.effectiveDate) e.effectiveDate.value = d.effectiveDate || addTwoMonthsIso(d.applicationDate);
@@ -1426,6 +1464,7 @@ function renderSheet() {
   const mode = appRegState.mode;
   const isAdv = mode === 'advance';
   const isMissing = mode === 'missing';
+  const isRankDown = mode === 'rankdown';
 
   const appIso = cleanVal(d.applicationDate) || getTodayIso();
   const effIso = cleanVal(d.effectiveDate) || addTwoMonthsIso(appIso);
@@ -1433,7 +1472,8 @@ function renderSheet() {
   const effDateText = formatDateBanglaLong(effIso);
   const guardName = cleanVal(d.name) || '................................................';
   const guardClock = cleanVal(d.clock) ? toBanglaDigits(cleanVal(d.clock)) : '..................';
-  const guardDesig = cleanVal(d.designation) || 'সিকিউরিটি গার্ড';
+  const guardDesig = cleanVal(d.designation) || (isRankDown ? 'সিনিয়র সিকিউরিটি গার্ড' : 'সিকিউরিটি গার্ড');
+  const wantedRank = cleanVal(d.wantedRank) || 'সিকিউরিটি গার্ড';
   const guardMobile = cleanVal(d.mobile) ? toBanglaDigits(cleanVal(d.mobile)) : '.................................';
   const reasonPhrase = normalizeBanglaReasonPhrase(d.reason);
 
@@ -1442,7 +1482,9 @@ function renderSheet() {
   if (e.pSubject) {
     e.pSubject.textContent = isAdv
       ? 'বিষয়ঃ চাকরি হতে অব্যাহতি চেয়ে অগ্রিম আবেদন।'
-      : 'বিষয়ঃ চাকরি হতে অব্যাহতি প্রদানের আবেদন।';
+      : isRankDown
+        ? 'বিষয়ঃ পদাবনতির জন্য আবেদন।'
+        : 'বিষয়ঃ চাকরি হতে অব্যাহতি প্রদানের আবেদন।';
   }
 
   if (e.pBody1) {
@@ -1458,6 +1500,12 @@ function renderSheet() {
         'জি৪এস সিকিউর সলিউশনস বাংলাদেশ (প্রাঃ) লিঃ-এর কুমিল্লা ব্রাঞ্চ-এর অধীনে দায়িত্ব পালন করে আসছিলাম। ' +
         `বর্তমানে ${reasonPhrase} আমি কর্মস্থলে অনুপস্থিত থাকায় উক্ত চাকরিতে দায়িত্ব পালন করা আমার পক্ষে সম্ভব হচ্ছে না। ` +
         'তাই আমি উক্ত পদ হতে স্বেচ্ছায় অব্যাহতি গ্রহণ করতে ইচ্ছুক এবং কোম্পানির সাথে আমার কোনো দেনা-পাওনা থাকলে তা বিধি মোতাবেক নিষ্পত্তি করার জন্য অনুরোধ করছি।';
+    } else if (isRankDown) {
+      e.pBody1.textContent =
+        `বিনীত নিবেদন এই যে, আমি ${guardName}, ক্লক নং- ${guardClock}, বর্তমান পদবি- ${guardDesig}, ` +
+        'জি৪এস সিকিউর সলিউশনস বাংলাদেশ (প্রাঃ) লিঃ-এর কুমিল্লা ব্রাঞ্চ-এর অধীনে নিষ্ঠার সাথে দায়িত্ব পালন করে আসছি। ' +
+        `বর্তমানে ${reasonPhrase} আমার পক্ষে উক্ত পদে দায়িত্ব পালন করা সম্ভব হচ্ছে না। ` +
+        `তাই আমি স্বেচ্ছায় আমার বর্তমান ${guardDesig} পদ হতে ${wantedRank} পদে পদাবনতির জন্য আবেদন করছি।`;
     } else {
       e.pBody1.textContent =
         `বিনীত নিবেদন এই যে, আমি ${guardName}, ক্লক নং- ${guardClock}, পদবি- ${guardDesig}, ` +
@@ -1472,7 +1520,9 @@ function renderSheet() {
       ? `অতএব, উপরোক্ত বিষয়টি সদয় বিবেচনা করে আমার আবেদনটি গ্রহণ পূর্বক আগামী ${effDateText} তারিখ হতে রিজাইন প্রদানে জনাবের মর্জি হয়।`
       : isMissing
         ? 'অতএব, উপরোক্ত বিষয়টি সদয় বিবেচনা করে দেনা-পাওনা হিসাব নিষ্পত্তি সহ আমার আবেদনটি গ্রহণ পূর্বক রিজাইন প্রদানে জনাবের মর্জি হয়।'
-        : 'অতএব, উপরোক্ত বিষয়টি সদয় বিবেচনা করে আমার আবেদনটি গ্রহণ পূর্বক রিজাইন প্রদানে জনাবের মর্জি হয়।';
+        : isRankDown
+          ? `অতএব, উপরোক্ত বিষয়টি সদয় বিবেচনা করে আমার আবেদনটি গ্রহণ পূর্বক ${wantedRank} পদে পদাবনতি প্রদানে জনাবের মর্জি হয়।`
+          : 'অতএব, উপরোক্ত বিষয়টি সদয় বিবেচনা করে আমার আবেদনটি গ্রহণ পূর্বক রিজাইন প্রদানে জনাবের মর্জি হয়।';
   }
 
   if (e.pSigName) e.pSigName.textContent = cleanVal(d.name) || '........................................';
@@ -1756,7 +1806,9 @@ function triggerPrint() {
           ? 'Applications · Advance Resign'
           : mode === 'missing'
             ? 'Applications · Missing Guard Resign'
-            : 'Applications · Regular Resign',
+            : mode === 'rankdown'
+              ? 'Applications · RankDown'
+              : 'Applications · Regular Resign',
       action: 'Print A4',
       status: 'info',
       target: appRegState.draft.clock ? `CL# ${appRegState.draft.clock}` : appRegState.draft.name || 'Direct Staff',
@@ -1765,7 +1817,9 @@ function triggerPrint() {
           ? 'Printed Bangla Advance Resign Application (A4)'
           : mode === 'missing'
             ? 'Printed Bangla Missing Guard Resign Application (A4)'
-            : 'Printed Bangla Regular Resign Application (A4)'
+            : mode === 'rankdown'
+              ? 'Printed Bangla RankDown Application (A4)'
+              : 'Printed Bangla Regular Resign Application (A4)'
     });
   }
 }
@@ -1781,7 +1835,9 @@ function buildPdfFileName() {
       ? 'G4S_Advance_Resign'
       : appRegState.mode === 'missing'
         ? 'G4S_Missing_Guard_Resign'
-        : 'G4S_Regular_Resign';
+        : appRegState.mode === 'rankdown'
+          ? 'G4S_RankDown_Application'
+          : 'G4S_Regular_Resign';
   return `${prefix}_${slug}.pdf`;
 }
 
@@ -1859,7 +1915,9 @@ async function downloadPdf() {
             ? 'Applications · Advance Resign'
             : mode === 'missing'
               ? 'Applications · Missing Guard Resign'
-              : 'Applications · Regular Resign',
+              : mode === 'rankdown'
+                ? 'Applications · RankDown'
+                : 'Applications · Regular Resign',
         action: 'Download A4 PDF',
         status: 'success',
         target: appRegState.draft.clock ? `CL# ${appRegState.draft.clock}` : appRegState.draft.name || 'Direct Staff',
@@ -1882,8 +1940,13 @@ export function refreshApplicationsLanguage() {
   renderSheet();
 }
 
+function normalizeResignMode(rawMode) {
+  if (rawMode === 'advance' || rawMode === 'missing' || rawMode === 'rankdown') return rawMode;
+  return 'regular';
+}
+
 function openResignMode(nextMode) {
-  const mode = nextMode === 'advance' ? 'advance' : nextMode === 'missing' ? 'missing' : 'regular';
+  const mode = normalizeResignMode(nextMode);
   const modeChanged = appRegState.mode !== mode;
   appRegState.mode = mode;
 
@@ -1925,16 +1988,23 @@ export function initApplicationsModule(deps = {}) {
     name: $('app-reg-name-input'),
     convertNameBtn: $('app-reg-convert-name-btn'),
     nameHint: $('app-reg-name-hint'),
+    designationLabel: $('app-reg-designation-label'),
     designation: $('app-reg-designation-input'),
+    wantedRankWrap: $('app-reg-wanted-rank-wrap'),
+    wantedRank: $('app-reg-wanted-rank-input'),
     mobile: $('app-reg-mobile-input'),
     applicationDate: $('app-reg-date-input'),
     effectiveDateWrap: $('app-reg-effective-date-wrap'),
     effectiveDate: $('app-reg-effective-date-input'),
+    reasonLabel: $('app-reg-reason-label'),
     reason: $('app-reg-reason-input'),
     reasonPresets: Array.from(document.querySelectorAll('[data-reg-reason-preset]')),
+    resignOnlyPresets: Array.from(document.querySelectorAll('[data-app-resign-only]')),
+    rankDownOnlyPresets: Array.from(document.querySelectorAll('[data-app-rankdown-only]')),
     clearBtn: $('app-reg-clear-btn'),
     pdfBtn: $('app-reg-pdf-btn'),
     printBtn: $('app-reg-print-btn'),
+    rankDownOfficialBtn: $('app-reg-rankdown-official-btn'),
     sheet: $('app-reg-a4-sheet'),
     // Preview slots
     pDate: $('app-reg-p-date'),
@@ -1954,6 +2024,8 @@ export function initApplicationsModule(deps = {}) {
     appRegState.mode = 'advance';
   } else if (initHash === '#tools-applications-missing-guard-resign') {
     appRegState.mode = 'missing';
+  } else if (initHash === '#tools-applications-rankdown') {
+    appRegState.mode = 'rankdown';
   }
 
   loadDraft();
@@ -1965,6 +2037,7 @@ export function initApplicationsModule(deps = {}) {
     ['clock', appRegState.els.clock],
     ['name', appRegState.els.name],
     ['designation', appRegState.els.designation],
+    ['wantedRank', appRegState.els.wantedRank],
     ['mobile', appRegState.els.mobile],
     ['applicationDate', appRegState.els.applicationDate],
     ['effectiveDate', appRegState.els.effectiveDate],
@@ -2047,8 +2120,7 @@ export function initApplicationsModule(deps = {}) {
 
   window.addEventListener('g4s:open-resign-app', (ev) => {
     const rawMode = ev && ev.detail ? ev.detail.mode : 'regular';
-    const mode = rawMode === 'advance' ? 'advance' : rawMode === 'missing' ? 'missing' : 'regular';
-    openResignMode(mode);
+    openResignMode(normalizeResignMode(rawMode));
   });
 
   window.addEventListener('g4s:open-regular-resign', () => {

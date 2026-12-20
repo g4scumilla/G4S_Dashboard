@@ -4462,7 +4462,7 @@ const APPLICATION_TYPES = {
     titleKey: 'apps.rankdown.title',
     subKey: 'apps.rankdown.sub',
     fallbackTitle: 'RankDown Application',
-    fallbackSub: 'Designation rank-down application & form.',
+    fallbackSub: 'Designation rank-down application (Bangla A4) & form.',
     iconClass: 'apps-icon-rankdown',
     showRankDownPdf: true,
     iconSvg:
@@ -4517,10 +4517,17 @@ function syncApplicationsView(hash) {
   if (headTitle) headTitle.textContent = title;
   if (headSub) headSub.textContent = sub;
 
-  if (slug === 'regular-resign' || slug === 'advance-resign' || slug === 'missing-guard-resign') {
+  if (slug === 'regular-resign' || slug === 'advance-resign' || slug === 'missing-guard-resign' || slug === 'rankdown') {
     if (regPanel) regPanel.classList.remove('hidden');
     if (detail) detail.classList.add('hidden');
-    const mode = slug === 'advance-resign' ? 'advance' : slug === 'missing-guard-resign' ? 'missing' : 'regular';
+    const mode =
+      slug === 'advance-resign'
+        ? 'advance'
+        : slug === 'missing-guard-resign'
+          ? 'missing'
+          : slug === 'rankdown'
+            ? 'rankdown'
+            : 'regular';
     window.dispatchEvent(
       new CustomEvent('g4s:open-resign-app', {
         detail: { mode }
