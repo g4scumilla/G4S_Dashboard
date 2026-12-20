@@ -2378,6 +2378,17 @@ const ADMIN_TASK_REGISTRY_ = [
         driveStorage: getDriveStorageSummary_()
       };
     }
+  },
+  {
+    id: 'compare_guards_sheets',
+    title: 'Compare GuardsMaster vs Sheet',
+    description: 'Read-only comparison: checks selected clock numbers (or all matching clocks) between GuardsMaster and another Google Sheet in your account. Zero changes made to any sheet.',
+    risk: 'safe',
+    category: 'utility',
+    permanent: false,
+    run: function (payload) {
+      return compareGuardsWithSheet_(payload);
+    }
   }
 ];
 
@@ -5051,6 +5062,319 @@ function namesClearlyMismatch_(existingName, incomingName) {
     }
   }
   return true;
+}
+
+/**
+ * Strictly READ-ONLY comparison between GuardsMaster and another Google Sheet
+ * in the same Google account. NEVER modifies, creates, deletes, or saves anything.
+ */
+function compareGuardsWithSheet_(payload) {
+  const rawRef = String((payload && (payload.compareSheetUrl || payload.compareSheetId)) || '').trim();
+  const sheetId = extractSpreadsheetId_(rawRef);
+  if (!sheetId) {
+    return {
+      ok: false,
+      code: 'INVALID_SHEET',
+      message: 'Please paste a valid Google Sheet link or Sheet ID to compare.'
+    };
+  }
+
+  // Parse optional clock filter list (comma, space, semicolon, or newline separated)
+  const rawClocks = String((payload && payload.compareClocks) || '').trim();
+  const targetClockList = [];
+  const targetClockSet = {};
+  const targetStrippedSet = {};
+  if (rawClocks) {
+    const parts = rawClocks.split(/[\s,;]+/);
+    for (let i = 0; i < parts.length; i++) {
+      const c = normalizeClockInput_(parts[i]);
+      if (!c || targetClockSet[c]) continue;
+      targetClockSet[c] = true;
+      targetClockList.push(c);
+      if (/^\d+$/.test(c)) {
+        targetStrippedSet[c.replace(/^0+/, '') || '0'] = true;
+      }
+    }
+  }
+  const filterByClocks = targetClockList.length > 0;
+
+  // Open both sheets strictly for reading
+  const gmSs = getPfSpreadsheet_();
+  const gmSheet = getGuardsMasterSheet_(gmSs);
+  if (!gmSheet || gmSheet.getLastRow() < 3) {
+    return {
+      ok: false,
+      code: 'NO_GUARDS_MASTER',
+      message: 'GuardsMaster tab was not found.'
+    };
+  }
+
+  let otherSs = null;
+  try {
+    otherSs = SpreadsheetApp.openById(sheetId);
+  } catch (openErr) {
+    return {
+      ok: false,
+      code: 'OPEN_SHEET_FAILED',
+      message: 'Could not open that Google Sheet. Make sure it is in the same Google account and the link is correct.'
+    };
+  }
+
+  // Read GuardsMaster into lookup maps (exact + leading-zero-stripped)
+  const gmLastRow = gmSheet.getLastRow();
+  const gmLastCol = gmSheet.getLastColumn();
+  const gmHeaders = gmSheet.getRange(2, 1, 1, gmLastCol).getDisplayValues()[0].map(cleanFieldValue_);
+  const gmHeaderMap = {};
+  for (let c = 0; c < gmHeaders.length; c++) {
+    const hk = normalizeHeaderKey_(gmHeaders[c]);
+    if (hk && gmHeaderMap[hk] === undefined) gmHeaderMap[hk] = c;
+  }
+  const gmClockIdx = gmHeaderMap['clock number'] !== undefined ? gmHeaderMap['clock number'] : 1;
+  const gmData = gmSheet.getRange(3, 1, gmLastRow - 2, gmLastCol).getDisplayValues();
+  const gmByClock = {};
+  const gmByStripped = {};
+  for (let r = 0; r < gmData.length; r++) {
+    const row = gmData[r];
+    const clk = normalizeClockInput_(row[gmClockIdx]);
+    if (!clk) continue;
+    if (!gmByClock[clk]) gmByClock[clk] = row;
+    if (/^\d+$/.test(clk)) {
+      const stripped = clk.replace(/^0+/, '') || '0';
+      if (!gmByStripped[stripped]) gmByStripped[stripped] = { clock: clk, row: row };
+    }
+  }
+
+  const lookupGm = function (rawClk) {
+    const clk = normalizeClockInput_(rawClk);
+    if (!clk) return null;
+    if (gmByClock[clk]) return { clock: clk, row: gmByClock[clk] };
+    if (/^\d+$/.test(clk)) {
+      const stripped = clk.replace(/^0+/, '') || '0';
+      if (gmByStripped[stripped]) return gmByStripped[stripped];
+    }
+    return null;
+  };
+
+  // Canonical field list to compute clean diffs when matching header names exist
+  const compareDefs = [
+    { label: 'Employee Name', aliases: ['employee name', 'name of the employee', 'name of employee', 'guard name', 'full name', 'name'] },
+    { label: 'Designation / Rank', aliases: ['designation / rank', 'designation', 'rank', 'post', 'position'] },
+    { label: 'Joining Date', aliases: ['joining date', 'date of joining', 'join date', 'joining', 'doj', 'rehire date'] },
+    { label: 'Mobile No', aliases: ['mobile no', 'mobile', 'phone', 'phone no', 'contact'] },
+    { label: 'NID Number', aliases: ['nid number', 'nid', 'nid no'] },
+    { label: 'BC Number', aliases: ['bc number', 'bc no', 'birth certificate', 'bc'] },
+    { label: 'Date of Birth', aliases: ['date of birth', 'dob', 'birth date'] },
+    { label: "Father's Name", aliases: ["father's name", 'fathers name', 'father name'] },
+    { label: "Mother's Name", aliases: ["mother's name", 'mothers name', 'mother name'] },
+    { label: 'District', aliases: ['district'] },
+    { label: 'Home Address', aliases: ['home address', 'address', 'permanent address'] },
+    { label: 'Posting Zone', aliases: ['posting zone', 'posting branch', 'posting place/branch', 'zone', 'posting'] },
+    { label: 'Referee Name', aliases: ['referee name'] },
+    { label: 'নাম', aliases: ['নাম'] },
+    { label: 'পিতার নাম', aliases: ['পিতার নাম'] },
+    { label: 'মাতার নাম', aliases: ['মাতার নাম'] },
+    { label: 'স্থায়ী জেলা', aliases: ['স্থায়ী জেলা', 'স্থায়ী জেলা'] },
+    { label: 'স্থায়ী ঠিকানা', aliases: ['স্থায়ী ঠিকানা', 'স্থায়ী ঠিকানা'] },
+    { label: 'Bank Name', aliases: ['bank name', 'bank'] },
+    { label: 'Bank Account Number', aliases: ['bank account number', 'bank account no', 'bank a/c', 'a/c number', 'a/c no', 'account number', 'account no'] }
+  ];
+
+  const colLetter = function (idx) {
+    let n = idx;
+    let out = '';
+    while (n >= 0) {
+      out = String.fromCharCode((n % 26) + 65) + out;
+      n = Math.floor(n / 26) - 1;
+    }
+    return out;
+  };
+
+  const otherSheets = otherSs.getSheets();
+  const tabLimit = Math.min(otherSheets.length, 100);
+  const tabsScanned = [];
+  const otherMatchesByKey = {}; // normalized clock key -> [{ tab, rowNumber, values, canonical }]
+  const allFoundKeys = [];
+  const seenFoundKeys = {};
+
+  const recordMatch = function (clkKey, tabName, rowNumber, headers, row) {
+    if (!seenFoundKeys[clkKey]) {
+      seenFoundKeys[clkKey] = true;
+      allFoundKeys.push(clkKey);
+    }
+    if (!otherMatchesByKey[clkKey]) otherMatchesByKey[clkKey] = [];
+    if (otherMatchesByKey[clkKey].length >= 5) return; // cap duplicates per clock
+
+    const values = {};
+    const headerIdx = {};
+    for (let c = 0; c < row.length; c++) {
+      const val = cleanFieldValue_(row[c]);
+      const hLabel = (headers && headers[c]) ? cleanFieldValue_(headers[c]) : '';
+      if (hLabel) {
+        const hk = normalizeHeaderKey_(hLabel).replace(/\.$/, '').trim();
+        if (hk && headerIdx[hk] === undefined) headerIdx[hk] = c;
+      }
+      if (val) {
+        const keyName = hLabel || ('Col ' + colLetter(c));
+        values[keyName] = val;
+      }
+    }
+
+    const canonical = {};
+    for (let d = 0; d < compareDefs.length; d++) {
+      const def = compareDefs[d];
+      for (let a = 0; a < def.aliases.length; a++) {
+        const ak = normalizeHeaderKey_(def.aliases[a]).replace(/\.$/, '').trim();
+        if (headerIdx[ak] !== undefined) {
+          const v = cleanFieldValue_(row[headerIdx[ak]]);
+          if (v) canonical[def.label] = v;
+          break;
+        }
+      }
+    }
+
+    otherMatchesByKey[clkKey].push({
+      tab: tabName,
+      rowNumber: rowNumber,
+      values: values,
+      canonical: canonical
+    });
+  };
+
+  const matchClockFilter = function (rawClk) {
+    const clk = normalizeClockInput_(rawClk);
+    if (!clk) return '';
+    if (!filterByClocks) return clk;
+    if (targetClockSet[clk]) return clk;
+    if (/^\d+$/.test(clk)) {
+      const stripped = clk.replace(/^0+/, '') || '0';
+      if (targetStrippedSet[stripped]) {
+        for (let i = 0; i < targetClockList.length; i++) {
+          const tc = targetClockList[i];
+          if (/^\d+$/.test(tc) && (tc.replace(/^0+/, '') || '0') === stripped) {
+            return tc;
+          }
+        }
+      }
+    }
+    return '';
+  };
+
+  for (let s = 0; s < tabLimit; s++) {
+    const sh = otherSheets[s];
+    const lr = Math.min(sh.getLastRow(), 5000);
+    const lc = Math.min(sh.getLastColumn(), 60);
+    if (lr < 1 || lc < 2) continue;
+    const tabName = sh.getName();
+    tabsScanned.push(tabName);
+
+    const grid = sh.getRange(1, 1, lr, lc).getDisplayValues();
+    const clkMatch = findGuardClockColumnInGrid_(grid, false, 35);
+
+    if (clkMatch.headerRowIdx >= 0 && clkMatch.clockCol >= 0) {
+      const mergedHeaders = buildMergedHeaderRow_(grid, clkMatch.headerRowIdx, clkMatch.clockCol);
+      for (let r = clkMatch.headerRowIdx + 1; r < grid.length; r++) {
+        const rawClk = normalizeClockInput_(grid[r][clkMatch.clockCol]);
+        if (!rawClk || /^(total|grand\s*total|sub\s*total|sl|clock|clock\s*no|clock\s*number)$/i.test(rawClk)) continue;
+        const matchedKey = matchClockFilter(rawClk);
+        if (!matchedKey) continue;
+        recordMatch(matchedKey, tabName, r + 1, mergedHeaders, grid[r]);
+      }
+    } else if (filterByClocks) {
+      // Headerless fallback: ONLY when user gave specific clock numbers to find
+      for (let r = 0; r < grid.length; r++) {
+        for (let c = 0; c < grid[r].length; c++) {
+          const rawClk = normalizeClockInput_(grid[r][c]);
+          const matchedKey = matchClockFilter(rawClk);
+          if (matchedKey) {
+            recordMatch(matchedKey, tabName, r + 1, null, grid[r]);
+            break;
+          }
+        }
+      }
+    }
+  }
+
+  // Build comparison report
+  const clocksToReport = filterByClocks ? targetClockList : allFoundKeys.slice(0, 50);
+  const comparisons = [];
+  let bothFoundCount = 0;
+  let onlyGuardsMasterCount = 0;
+  let onlyOtherSheetCount = 0;
+  let neitherFoundCount = 0;
+  let diffFieldTotal = 0;
+
+  for (let i = 0; i < clocksToReport.length; i++) {
+    const clk = clocksToReport[i];
+    const gmRec = lookupGm(clk);
+    const otherRows = otherMatchesByKey[clk] || [];
+
+    if (gmRec && otherRows.length > 0) bothFoundCount++;
+    else if (gmRec) onlyGuardsMasterCount++;
+    else if (otherRows.length > 0) onlyOtherSheetCount++;
+    else neitherFoundCount++;
+
+    const gmSummary = {};
+    if (gmRec) {
+      for (let c = 0; c < gmHeaders.length; c++) {
+        const h = gmHeaders[c];
+        const v = cleanFieldValue_(gmRec.row[c]);
+        if (h && v && !/^column\s*\d+$/i.test(h)) {
+          gmSummary[h] = v;
+        }
+      }
+    }
+
+    const fieldDiffs = [];
+    if (gmRec && otherRows.length > 0) {
+      const otherCanon = otherRows[0].canonical || {};
+      const otherKeys = Object.keys(otherCanon);
+      for (let k = 0; k < otherKeys.length; k++) {
+        const label = otherKeys[k];
+        const otherVal = otherCanon[label];
+        const gmCol = gmHeaderMap[normalizeHeaderKey_(label)];
+        const gmVal = gmCol !== undefined ? cleanFieldValue_(gmRec.row[gmCol]) : '';
+        if (!gmVal) {
+          fieldDiffs.push({ field: label, status: 'missing_in_guards_master', guardsMaster: '', otherSheet: otherVal });
+          diffFieldTotal++;
+        } else if (gmVal.replace(/\s+/g, ' ').trim().toLowerCase() !== otherVal.replace(/\s+/g, ' ').trim().toLowerCase()) {
+          fieldDiffs.push({ field: label, status: 'different', guardsMaster: gmVal, otherSheet: otherVal });
+          diffFieldTotal++;
+        }
+      }
+    }
+
+    comparisons.push({
+      clock: clk,
+      inGuardsMaster: Boolean(gmRec),
+      inOtherSheet: otherRows.length > 0,
+      otherSheetMatchCount: otherRows.length,
+      guardsMaster: gmSummary,
+      otherSheetRows: otherRows.map(function (o) {
+        return { tab: o.tab, rowNumber: o.rowNumber, values: o.values };
+      }),
+      differences: fieldDiffs
+    });
+  }
+
+  return {
+    ok: true,
+    readOnly: true,
+    guardsMasterTotalRows: gmData.length,
+    otherSheetName: otherSs.getName(),
+    otherSheetTabsScanned: tabsScanned,
+    filterClocksUsed: filterByClocks ? targetClockList : null,
+    summary: {
+      totalReported: comparisons.length,
+      totalOtherMatchesFound: allFoundKeys.length,
+      truncatedTo50: !filterByClocks && allFoundKeys.length > 50,
+      foundInBoth: bothFoundCount,
+      onlyInGuardsMaster: onlyGuardsMasterCount,
+      onlyInOtherSheet: onlyOtherSheetCount,
+      notFoundInEither: neitherFoundCount,
+      totalDifferences: diffFieldTotal
+    },
+    comparisons: comparisons
+  };
 }
 
 /**
