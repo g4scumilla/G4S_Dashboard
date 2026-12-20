@@ -26429,7 +26429,350 @@ html.dark .cc-a4-scroll {
   body.print-clearance-cert #tools-pf-export-view,
   body.print-clearance-cert #tools-script-runner-view,
   body.print-clearance-cert #tools-recruitment-bill-view,
-  body.print-clearance-cert #tools-nominal-roll-view {
+  body.print-clearance-cert #tools-nominal-roll-view,
+  body.print-clearance-cert #tools-applications-view {
+    display: none !important;
+  }
+}
+
+/* ============================================================================
+   Officer Tool: Applications Menu (#tools-applications-view)
+   ============================================================================ */
+.tools-icon-applications {
+  background: linear-gradient(135deg, #e0f2fe 0%, #bae6fd 100%);
+  color: #0369a1;
+  border-color: rgba(3, 105, 161, 0.22);
+}
+
+html.dark .tools-icon-applications {
+  background: rgba(14, 165, 233, 0.16);
+  color: #7dd3fc;
+  border-color: rgba(56, 189, 248, 0.28);
+}
+
+.apps-icon-regular {
+  background: linear-gradient(135deg, #fee2e2 0%, #fecaca 100%);
+  color: #b91c1c;
+  border-color: rgba(185, 28, 28, 0.2);
+}
+
+html.dark .apps-icon-regular {
+  background: rgba(239, 68, 68, 0.18);
+  color: #fca5a5;
+  border-color: rgba(248, 113, 113, 0.28);
+}
+
+.apps-icon-advance {
+  background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+  color: #b45309;
+  border-color: rgba(180, 83, 9, 0.22);
+}
+
+html.dark .apps-icon-advance {
+  background: rgba(245, 158, 11, 0.18);
+  color: #fcd34d;
+  border-color: rgba(251, 191, 36, 0.28);
+}
+
+.apps-icon-missing {
+  background: linear-gradient(135deg, #fce7f3 0%, #fbcfe8 100%);
+  color: #be185d;
+  border-color: rgba(190, 24, 93, 0.2);
+}
+
+html.dark .apps-icon-missing {
+  background: rgba(236, 72, 153, 0.18);
+  color: #f9a8d4;
+  border-color: rgba(244, 114, 182, 0.28);
+}
+
+.apps-icon-rankdown {
+  background: linear-gradient(135deg, #ede9fe 0%, #ddd6fe 100%);
+  color: #6d28d9;
+  border-color: rgba(109, 40, 217, 0.2);
+}
+
+html.dark .apps-icon-rankdown {
+  background: rgba(139, 92, 246, 0.18);
+  color: #c4b5fd;
+  border-color: rgba(167, 139, 250, 0.28);
+}
+
+.apps-icon-rejoin {
+  background: linear-gradient(135deg, #dcfce7 0%, #bbf7d0 100%);
+  color: #15803d;
+  border-color: rgba(21, 128, 61, 0.2);
+}
+
+html.dark .apps-icon-rejoin {
+  background: rgba(34, 197, 94, 0.18);
+  color: #86efac;
+  border-color: rgba(74, 222, 128, 0.28);
+}
+
+.apps-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.apps-detail-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+}
+
+.apps-detail-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.apps-detail-copy {
+  min-width: 0;
+}
+
+.apps-detail-title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.apps-detail-desc {
+  margin: 2px 0 0;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+
+.apps-detail-note {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px dashed var(--border-strong, rgba(100, 116, 139, 0.35));
+  background: var(--surface-subtle, rgba(148, 163, 184, 0.08));
+  font-size: 0.84rem;
+  line-height: 1.48;
+  color: var(--text-secondary);
+}
+
+.apps-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (min-width: 900px) {
+  body[data-platform="other"] .container:has(#tools-applications-view:not(.hidden)) {
+    max-width: min(100%, 1380px);
+  }
+
+  body[data-platform="other"] .tools-page:has(#tools-applications-view:not(.hidden)) {
+    width: 100%;
+    max-width: min(100%, 1360px);
+    margin-inline: auto;
+  }
+
+  body[data-platform="other"] .apps-menu-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+  }
+}
+
+/* ============================================================================
+   Regular Resign — Formal Bangla A4 Application (#app-reg-a4-sheet)
+   ============================================================================ */
+.app-reg-preset-row {
+  gap: 6px;
+}
+
+.app-reg-preset-btn {
+  width: auto;
+  min-height: 32px;
+  padding: 5px 10px;
+  font-size: 0.74rem;
+}
+
+.app-reg-a4-sheet {
+  width: 750px;
+  min-height: 1030px;
+  margin: 0 auto;
+  padding: 58px 64px 54px;
+  background: #ffffff;
+  color: #000000;
+  font-family: 'Noto Sans Bengali', 'Plus Jakarta Sans', sans-serif;
+  font-size: 16px;
+  line-height: 1.78;
+  box-shadow: 0 8px 26px rgba(15, 23, 42, 0.18);
+  box-sizing: border-box;
+}
+
+.app-reg-date-row {
+  text-align: left;
+  font-size: 15.5px;
+  font-weight: 600;
+  margin-bottom: 18px;
+}
+
+.app-reg-to-block {
+  margin-bottom: 24px;
+  font-size: 16px;
+  line-height: 1.62;
+}
+
+.app-reg-strong {
+  font-weight: 700;
+}
+
+.app-reg-subject {
+  margin-bottom: 22px;
+  font-size: 16.5px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.app-reg-salutation {
+  margin-bottom: 12px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.app-reg-para {
+  margin: 0 0 18px;
+  text-align: justify;
+  font-size: 16px;
+  line-height: 1.82;
+}
+
+.app-reg-closing-para {
+  margin-bottom: 20px;
+}
+
+.app-reg-sig-wrap {
+  display: flex;
+  justify-content: flex-start;
+  margin-top: 34px;
+}
+
+.app-reg-sig-block {
+  min-width: 280px;
+  max-width: 340px;
+  font-size: 15.5px;
+  line-height: 1.68;
+}
+
+.app-reg-sig-heading {
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.app-reg-sig-space {
+  height: 46px;
+}
+
+.app-reg-sig-line {
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.app-reg-sig-meta {
+  font-size: 15px;
+}
+
+.app-reg-a4-capture {
+  width: 794px !important;
+  min-height: 1060px !important;
+  padding: 52px 58px 48px !important;
+  box-shadow: none !important;
+  margin: 0 !important;
+}
+
+@page regular-resign-a4 {
+  size: A4 portrait;
+  margin: 16mm 18mm;
+}
+
+@media print {
+  body.print-regular-resign {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+  }
+
+  body.print-regular-resign #tools-applications-view,
+  body.print-regular-resign .apps-shell,
+  body.print-regular-resign .cc-preview-panel {
+    margin: 0 !important;
+    padding: 0 !important;
+    gap: 0 !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+  }
+
+  body.print-regular-resign #tools-applications-view .cc-nonprint,
+  body.print-regular-resign #tools-applications-view .menu-mod-header,
+  body.print-regular-resign #apps-menu-grid,
+  body.print-regular-resign #apps-detail-panel,
+  body.print-regular-resign .cc-preview-head {
+    display: none !important;
+  }
+
+  body.print-regular-resign .cc-workspace {
+    display: block !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  body.print-regular-resign .cc-a4-scroll {
+    display: block !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border: 0 !important;
+    background: #ffffff !important;
+  }
+
+  body.print-regular-resign #app-reg-a4-sheet {
+    page: regular-resign-a4;
+    width: 100% !important;
+    max-width: 174mm !important;
+    min-height: 0 !important;
+    padding: 4mm 2mm !important;
+    margin: 0 auto !important;
+    box-shadow: none !important;
+    font-size: 14.5px !important;
+    line-height: 1.72 !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  body.print-regular-resign #app-reg-a4-sheet,
+  body.print-regular-resign #app-reg-a4-sheet * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  body:not(.print-regular-resign) #apps-regular-resign-panel {
+    display: none !important;
+  }
+
+  body.print-regular-resign #tools-id-card-view,
+  body.print-regular-resign #tools-attendance-view,
+  body.print-regular-resign #tools-attendance-admin-view,
+  body.print-regular-resign #tools-attendance-admin-settings-view,
+  body.print-regular-resign #tools-training-view,
+  body.print-regular-resign #tools-masterlogs-view,
+  body.print-regular-resign #tools-guard-info-view,
+  body.print-regular-resign #tools-backup-view,
+  body.print-regular-resign #tools-pf-export-view,
+  body.print-regular-resign #tools-script-runner-view,
+  body.print-regular-resign #tools-recruitment-bill-view,
+  body.print-regular-resign #tools-nominal-roll-view,
+  body.print-regular-resign #tools-clearance-cert-view {
     display: none !important;
   }
 }

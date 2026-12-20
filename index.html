@@ -663,6 +663,27 @@
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg>
                 </span>
               </a>
+
+              <!-- Tool 7: Applications Menu (for Officers) -->
+              <a href="#tools-applications" id="tools-applications-link" class="tools-menu-card" data-search-keywords="applications regular resign advance resign missing guard resign rankdown rank down rejoin application আবেদন পদত্যাগ রিজাইন র্যাঙ্ক ডাউন রিজয়েন">
+                <div class="tools-card-icon-wrap tools-icon-applications" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path>
+                    <rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect>
+                    <path d="M9 12h6"></path>
+                    <path d="M9 16h4"></path>
+                  </svg>
+                </div>
+                <div class="tools-card-heading-group">
+                  <div class="tools-card-title-row">
+                    <h3 class="tools-card-title" data-i18n="tools.apps.title">Applications</h3>
+                  </div>
+                  <p class="tools-card-sub" data-i18n="tools.apps.sub">Resign, RankDown &amp; Missing Guard rejoin applications.</p>
+                </div>
+                <span class="tools-chevron-tile" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg>
+                </span>
+              </a>
             </div>
           </section>
 
@@ -7491,6 +7512,307 @@ Best regards,</textarea>
                 </div>
               </section>
             </div>
+          </div>
+        </div>
+
+        <!-- Officer Tool: Applications Menu Hub -->
+        <div id="tools-applications-view" class="tools-subview hidden" aria-label="Applications">
+          <div class="ata-shell apps-shell">
+            <header class="ata-header menu-mod-header">
+              <div class="ata-header-left">
+                <a href="#tools" id="apps-back-btn" class="ata-back-btn" data-i18n-aria-label="tools.backToMenuAria" aria-label="Back to Menu">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+                </a>
+                <div class="menu-mod-icon tools-icon-applications" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path>
+                    <rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect>
+                    <path d="M9 12h6"></path>
+                    <path d="M9 16h4"></path>
+                  </svg>
+                </div>
+                <div class="ata-header-copy">
+                  <span class="menu-mod-eyebrow" data-i18n="menuHeader.eyebrow.applications">Officer Tool · Applications</span>
+                  <h2 id="apps-header-title" class="ata-header-title" data-i18n="tools.apps.title">Applications</h2>
+                  <p id="apps-header-sub" class="ata-header-sub" data-i18n="tools.apps.viewSub">Select an application type below.</p>
+                </div>
+              </div>
+            </header>
+
+            <!-- Applications Sub-Menu Grid -->
+            <div id="apps-menu-grid" class="tools-menu-grid apps-menu-grid">
+              <!-- 1. Regular Resign -->
+              <a href="#tools-applications-regular-resign" class="tools-menu-card" data-app-open="regular-resign">
+                <div class="tools-card-icon-wrap apps-icon-regular" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                    <polyline points="14 2 14 8 20 8"></polyline>
+                    <line x1="9" y1="13" x2="15" y2="13"></line>
+                    <line x1="9" y1="17" x2="13" y2="17"></line>
+                  </svg>
+                </div>
+                <div class="tools-card-heading-group">
+                  <div class="tools-card-title-row">
+                    <h3 class="tools-card-title" data-i18n="apps.regular.title">Regular Resign</h3>
+                  </div>
+                  <p class="tools-card-sub" data-i18n="apps.regular.sub">Standard guard resignation application.</p>
+                </div>
+                <span class="tools-chevron-tile" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg>
+                </span>
+              </a>
+
+              <!-- 2. Advance Resign -->
+              <a href="#tools-applications-advance-resign" class="tools-menu-card" data-app-open="advance-resign">
+                <div class="tools-card-icon-wrap apps-icon-advance" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                    <line x1="16" y1="2" x2="16" y2="6"></line>
+                    <line x1="8" y1="2" x2="8" y2="6"></line>
+                    <line x1="3" y1="10" x2="21" y2="10"></line>
+                    <path d="M12 14v4"></path>
+                    <path d="m10 16 2 2 2-2"></path>
+                  </svg>
+                </div>
+                <div class="tools-card-heading-group">
+                  <div class="tools-card-title-row">
+                    <h3 class="tools-card-title" data-i18n="apps.advance.title">Advance Resign</h3>
+                  </div>
+                  <p class="tools-card-sub" data-i18n="apps.advance.sub">Advance notice resignation application.</p>
+                </div>
+                <span class="tools-chevron-tile" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg>
+                </span>
+              </a>
+
+              <!-- 3. Missing Guard Resign -->
+              <a href="#tools-applications-missing-guard-resign" class="tools-menu-card" data-app-open="missing-guard-resign">
+                <div class="tools-card-icon-wrap apps-icon-missing" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                    <circle cx="8.5" cy="7" r="4"></circle>
+                    <line x1="18" y1="8" x2="23" y2="13"></line>
+                    <line x1="23" y1="8" x2="18" y2="13"></line>
+                  </svg>
+                </div>
+                <div class="tools-card-heading-group">
+                  <div class="tools-card-title-row">
+                    <h3 class="tools-card-title" data-i18n="apps.missing.title">Missing Guard Resign</h3>
+                  </div>
+                  <p class="tools-card-sub" data-i18n="apps.missing.sub">Resignation application for missing/absconded guard.</p>
+                </div>
+                <span class="tools-chevron-tile" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg>
+                </span>
+              </a>
+
+              <!-- 4. RankDown Application -->
+              <a href="#tools-applications-rankdown" class="tools-menu-card" data-app-open="rankdown">
+                <div class="tools-card-icon-wrap apps-icon-rankdown" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="23 18 13.5 8.5 8.5 13.5 1 6"></polyline>
+                    <polyline points="17 18 23 18 23 12"></polyline>
+                  </svg>
+                </div>
+                <div class="tools-card-heading-group">
+                  <div class="tools-card-title-row">
+                    <h3 class="tools-card-title" data-i18n="apps.rankdown.title">RankDown Application</h3>
+                  </div>
+                  <p class="tools-card-sub" data-i18n="apps.rankdown.sub">Designation rank-down application &amp; form.</p>
+                </div>
+                <span class="tools-chevron-tile" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg>
+                </span>
+              </a>
+
+              <!-- 5. Rejoin Application - Missing Guard -->
+              <a href="#tools-applications-rejoin-missing-guard" class="tools-menu-card" data-app-open="rejoin-missing-guard">
+                <div class="tools-card-icon-wrap apps-icon-rejoin" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                    <circle cx="8.5" cy="7" r="4"></circle>
+                    <polyline points="17 11 19 13 23 9"></polyline>
+                  </svg>
+                </div>
+                <div class="tools-card-heading-group">
+                  <div class="tools-card-title-row">
+                    <h3 class="tools-card-title" data-i18n="apps.rejoin.title">Rejoin Application - Missing Guard</h3>
+                  </div>
+                  <p class="tools-card-sub" data-i18n="apps.rejoin.sub">Rejoin request for a previously missing guard.</p>
+                </div>
+                <span class="tools-chevron-tile" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg>
+                </span>
+              </a>
+            </div>
+
+            <!-- 1. Regular Resign: Bangla A4 Resignation Application -->
+            <div id="apps-regular-resign-panel" class="hidden">
+              <div id="app-reg-banner" class="ata-banner cc-nonprint hidden" role="status" aria-live="polite">
+                <span id="app-reg-banner-text"></span>
+              </div>
+
+              <div class="cc-workspace">
+                <!-- Left / Top: Application Input Form -->
+                <section class="ata-card cc-form-card cc-nonprint" aria-label="Regular Resign Application Form">
+                  <div class="cc-card-head">
+                    <div>
+                      <h3 class="cc-card-title" data-i18n="apps.reg.formTitle">Regular Resign (Bangla A4)</h3>
+                      <p class="cc-card-sub" data-i18n="apps.reg.formSub">Auto-fill by Clock No or type in Bangla/English. Generates an A4 Bangla PDF.</p>
+                    </div>
+                    <button type="button" id="app-reg-clear-btn" class="btn btn-mint-outline btn-compact cc-clear-btn" data-i18n="cc.clearBtn">Clear</button>
+                  </div>
+
+                  <!-- Clock No Auto-Fill -->
+                  <div class="cc-field cc-field-full">
+                    <label for="app-reg-clock-input" class="cc-label" data-i18n="cc.lbl.clock">Clock No (Auto-fill)</label>
+                    <div class="cc-lookup-row">
+                      <div class="cc-ac-wrap">
+                        <input
+                          id="app-reg-clock-input"
+                          type="text"
+                          class="cc-input"
+                          inputmode="numeric"
+                          autocomplete="off"
+                          placeholder="e.g. 29123"
+                          data-i18n-placeholder="cc.ph.clock"
+                        />
+                        <div id="app-reg-suggestions" class="cc-suggestions hidden" role="listbox" aria-label="Guard suggestions"></div>
+                      </div>
+                      <button type="button" id="app-reg-lookup-btn" class="btn btn-mint-outline btn-compact cc-lookup-btn" data-i18n="cc.fillBtn">Auto-fill</button>
+                    </div>
+                  </div>
+
+                  <div class="cc-form-grid">
+                    <div class="cc-field">
+                      <label for="app-reg-name-input" class="cc-label" data-i18n="apps.reg.lbl.name">Name (Bangla preferred)</label>
+                      <input id="app-reg-name-input" type="text" lang="bn" class="cc-input" placeholder="নাম (বাংলায় লিখুন)" data-i18n-placeholder="apps.reg.ph.name" />
+                    </div>
+                    <div class="cc-field">
+                      <label for="app-reg-designation-input" class="cc-label" data-i18n="apps.reg.lbl.designation">Designation</label>
+                      <input id="app-reg-designation-input" type="text" lang="bn" class="cc-input" value="সিকিউরিটি গার্ড" placeholder="সিকিউরিটি গার্ড" />
+                    </div>
+                    <div class="cc-field">
+                      <label for="app-reg-mobile-input" class="cc-label" data-i18n="cc.lbl.mobile">Mobile</label>
+                      <input id="app-reg-mobile-input" type="tel" class="cc-input" placeholder="01XXXXXXXXX" data-i18n-placeholder="cc.ph.mobile" />
+                    </div>
+                    <div class="cc-field">
+                      <label for="app-reg-date-input" class="cc-label" data-i18n="apps.reg.lbl.appDate">Application Date</label>
+                      <input id="app-reg-date-input" type="date" class="cc-input" />
+                    </div>
+                  </div>
+
+                  <!-- Quick Reason Presets + Editable Reason -->
+                  <div class="cc-tick-group">
+                    <span class="cc-label" data-i18n="apps.reg.lbl.reasonPresets">Reason Preset (or type custom below)</span>
+                    <div class="cc-tick-row app-reg-preset-row" role="group" aria-label="Resignation reason presets">
+                      <button type="button" class="cc-tick-btn app-reg-preset-btn is-active" data-reg-reason-preset="ব্যক্তিগত ও পারিবারিক সমস্যার কারণে" aria-pressed="true">ব্যক্তিগত ও পারিবারিক সমস্যা</button>
+                      <button type="button" class="cc-tick-btn app-reg-preset-btn" data-reg-reason-preset="শারীরিক অসুস্থতার কারণে" aria-pressed="false">শারীরিক অসুস্থতা</button>
+                      <button type="button" class="cc-tick-btn app-reg-preset-btn" data-reg-reason-preset="পারিবারিক জরুরি প্রয়োজনের কারণে" aria-pressed="false">পারিবারিক জরুরি কাজ</button>
+                      <button type="button" class="cc-tick-btn app-reg-preset-btn" data-reg-reason-preset="অন্যত্র কর্মসংস্থানের কারণে" aria-pressed="false">অন্যত্র কর্মসংস্থান</button>
+                    </div>
+                  </div>
+
+                  <div class="cc-field cc-field-full">
+                    <label for="app-reg-reason-input" class="cc-label" data-i18n="apps.reg.lbl.reason">Reason (in Bangla)</label>
+                    <input
+                      id="app-reg-reason-input"
+                      type="text"
+                      lang="bn"
+                      class="cc-input"
+                      value="ব্যক্তিগত ও পারিবারিক সমস্যার কারণে"
+                      placeholder="চাকরি ছাড়ার কারণ বাংলায় লিখুন"
+                    />
+                  </div>
+
+                  <div class="cc-actions-bar">
+                    <button type="button" id="app-reg-pdf-btn" class="btn btn-primary btn-compact cc-action-btn">
+                      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                      <span data-i18n="cc.pdfBtn">Download A4 PDF</span>
+                    </button>
+                    <button type="button" id="app-reg-print-btn" class="btn btn-mint-outline btn-compact cc-action-btn">
+                      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+                      <span data-i18n="cc.printBtn">Print A4</span>
+                    </button>
+                  </div>
+                </section>
+
+                <!-- Right / Bottom: Live A4 Bangla Application Sheet -->
+                <section class="cc-preview-panel" aria-label="Bangla Resignation Application A4 Preview">
+                  <div class="cc-preview-head cc-nonprint">
+                    <span class="cc-preview-label" data-i18n="cc.previewLabel">Live A4 Paper Preview</span>
+                    <span class="cc-preview-hint" data-i18n="cc.previewHint">Swipe horizontally on small screens</span>
+                  </div>
+                  <div class="cc-a4-scroll">
+                    <div id="app-reg-a4-sheet" class="app-reg-a4-sheet" lang="bn">
+                      <div class="app-reg-date-row">
+                        তারিখঃ <span id="app-reg-p-date"></span>
+                      </div>
+
+                      <div class="app-reg-to-block">
+                        <div>বরাবর,</div>
+                        <div class="app-reg-strong">ব্রাঞ্চ ইনচার্জ</div>
+                        <div>জি৪এস সিকিউর সলিউশনস বাংলাদেশ (প্রাঃ) লিঃ</div>
+                        <div>কুমিল্লা ব্রাঞ্চ, ৪৪/এ, জজ কোর্ট রোড, কুমিল্লা-৩৫০০।</div>
+                      </div>
+
+                      <div class="app-reg-subject">
+                        বিষয়ঃ চাকরি হতে অব্যাহতি (পদত্যাগ) প্রদানের আবেদন।
+                      </div>
+
+                      <div class="app-reg-salutation">জনাব,</div>
+
+                      <p id="app-reg-p-body-1" class="app-reg-para"></p>
+                      <p id="app-reg-p-body-2" class="app-reg-para"></p>
+
+                      <p class="app-reg-para app-reg-closing-para">
+                        অতএব, মহোদয় সমীপে বিনীত নিবেদন এই যে, উপরোক্ত বিষয়টি সদয় বিবেচনা করে আমাকে চাকরি হতে অব্যাহতি প্রদান পূর্বক বাধিত করিবেন।
+                      </p>
+
+                      <div class="app-reg-sig-wrap">
+                        <div class="app-reg-sig-block">
+                          <div class="app-reg-sig-heading">বিনীত নিবেদক,</div>
+                          <div class="app-reg-sig-space"></div>
+                          <div class="app-reg-sig-line">স্বাক্ষরঃ ........................................</div>
+                          <div class="app-reg-sig-meta">নামঃ <span id="app-reg-p-sig-name"></span></div>
+                          <div class="app-reg-sig-meta">পদবিঃ <span id="app-reg-p-sig-desig"></span></div>
+                          <div class="app-reg-sig-meta">ক্লক নংঃ <span id="app-reg-p-sig-clock"></span></div>
+                          <div class="app-reg-sig-meta">মোবাইল নংঃ <span id="app-reg-p-sig-mobile"></span></div>
+                          <div class="app-reg-sig-meta">তারিখঃ <span id="app-reg-p-sig-date"></span></div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </section>
+              </div>
+            </div>
+
+            <!-- Selected Application Placeholder Panel (for other application types) -->
+            <section id="apps-detail-panel" class="ata-card apps-detail-card hidden" aria-live="polite">
+              <div class="apps-detail-head">
+                <div id="apps-detail-icon" class="tools-card-icon-wrap apps-icon-regular" aria-hidden="true"></div>
+                <div class="apps-detail-copy">
+                  <h3 id="apps-detail-title" class="apps-detail-title">Regular Resign</h3>
+                  <p id="apps-detail-desc" class="apps-detail-desc">Standard guard resignation application.</p>
+                </div>
+              </div>
+              <p class="apps-detail-note" data-i18n="apps.templatePending">
+                This application form is ready to be configured. Upload or share the official format/paper whenever you are ready to build the printable sheet.
+              </p>
+              <div class="apps-detail-actions">
+                <a href="#tools-clearance-cert" id="apps-shortcut-clearance" class="btn btn-primary btn-compact hidden" data-i18n="apps.openClearance">Open Clearance Certificate</a>
+                <a
+                  href="https://github.com/g4scumilla/PDF-Upload-Library/releases/download/pdf-library-v1/Rank_Down_Form_Updated.pdf"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  download="Rank_Down_Form_Updated.pdf"
+                  id="apps-shortcut-rankdown-pdf"
+                  class="btn btn-primary btn-compact hidden"
+                  data-i18n="apps.downloadRankDownPdf"
+                >Download Rank Down Form PDF</a>
+                <button type="button" id="apps-detail-back-btn" class="btn btn-mint-outline btn-compact" data-i18n="apps.backToApps">Back to Applications</button>
+              </div>
+            </section>
           </div>
         </div>
       </section>

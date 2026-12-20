@@ -67,6 +67,10 @@ import {
   refreshClearanceCertLanguage
 } from './clearanceCert.js';
 import {
+  initApplicationsModule,
+  refreshApplicationsLanguage
+} from './applications.js';
+import {
   initTrainingModule,
   refreshTrainingLanguage
 } from './training.js';
@@ -170,6 +174,9 @@ const els = {
   toolsClearanceCertLink: document.getElementById('tools-clearance-cert-link'),
   toolsClearanceCertView: document.getElementById('tools-clearance-cert-view'),
   toolsClearanceCertBackBtn: document.getElementById('cc-back-btn'),
+  toolsApplicationsLink: document.getElementById('tools-applications-link'),
+  toolsApplicationsView: document.getElementById('tools-applications-view'),
+  toolsApplicationsBackBtn: document.getElementById('apps-back-btn'),
   toolsFaqLink: document.getElementById('tools-faq-link'),
   toolsFaqView: document.getElementById('tools-faq-view'),
   toolsFaqBackBtn: document.getElementById('tools-faq-back-btn'),
@@ -510,6 +517,14 @@ function init() {
     recordMasterlog
   });
   initClearanceCertModule({
+    appState: state,
+    getApiUrl: getConfiguredUrl,
+    loadDirectory: loadSheetReferenceData,
+    t,
+    getLang: getCurrentLang,
+    recordMasterlog
+  });
+  initApplicationsModule({
     appState: state,
     getApiUrl: getConfiguredUrl,
     loadDirectory: loadSheetReferenceData,
@@ -1352,6 +1367,49 @@ function initToolsMenu() {
     els.toolsClearanceCertBackBtn.addEventListener('click', (event) => {
       event.preventDefault();
       navigateToHash('#tools');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  if (els.toolsApplicationsLink) {
+    els.toolsApplicationsLink.addEventListener('click', (event) => {
+      event.preventDefault();
+      navigateToHash('#tools-applications');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  if (els.toolsApplicationsBackBtn) {
+    els.toolsApplicationsBackBtn.addEventListener('click', (event) => {
+      event.preventDefault();
+      const curHash = String(window.location.hash || '').toLowerCase();
+      navigateToHash(curHash.startsWith('#tools-applications-') ? '#tools-applications' : '#tools');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  document.querySelectorAll('[data-app-open]').forEach((card) => {
+    card.addEventListener('click', (event) => {
+      event.preventDefault();
+      const slug = card.getAttribute('data-app-open') || '';
+      navigateToHash(slug ? `#tools-applications-${slug}` : '#tools-applications');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  });
+
+  const appsDetailBackBtn = document.getElementById('apps-detail-back-btn');
+  if (appsDetailBackBtn) {
+    appsDetailBackBtn.addEventListener('click', () => {
+      navigateToHash('#tools-applications');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  const appsShortcutClearance = document.getElementById('apps-shortcut-clearance');
+  if (appsShortcutClearance) {
+    appsShortcutClearance.addEventListener('click', (event) => {
+      event.preventDefault();
+      navigateToHash('#tools-clearance-cert');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     });
   }
@@ -4230,6 +4288,10 @@ function applyLanguage(lang) {
   refreshMasterlogsLanguage();
   refreshGuardInfoLanguage();
   refreshClearanceCertLanguage();
+  refreshApplicationsLanguage();
+  if (isApplicationsRouteHash(window.location.hash)) {
+    syncApplicationsView(window.location.hash);
+  }
 
   if (state.portalStage === 'preview' && state.currentRecord) {
     const lookupPayload = state.lastLookupData || {
@@ -4336,6 +4398,7 @@ function canGoBackInPortal() {
     hash === '#tools-recruitment-bill' ||
     hash === '#tools-nominal-roll' ||
     hash === '#tools-clearance-cert' ||
+    isApplicationsRouteHash(hash) ||
     hash === '#tools-script-runner' ||
     hash === '#tools-guard-info' ||
     isBackupRouteHash(hash) ||
@@ -4362,6 +4425,122 @@ function getBackupPanelFromHash(hash) {
 
 function isBackupRouteHash(hash) {
   return getBackupPanelFromHash(hash) !== null;
+}
+
+const APPLICATION_TYPES = {
+  'regular-resign': {
+    titleKey: 'apps.regular.title',
+    subKey: 'apps.regular.sub',
+    fallbackTitle: 'Regular Resign',
+    fallbackSub: 'Standard guard resignation application.',
+    iconClass: 'apps-icon-regular',
+    showClearance: true,
+    iconSvg:
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="9" y1="13" x2="15" y2="13"></line><line x1="9" y1="17" x2="13" y2="17"></line></svg>'
+  },
+  'advance-resign': {
+    titleKey: 'apps.advance.title',
+    subKey: 'apps.advance.sub',
+    fallbackTitle: 'Advance Resign',
+    fallbackSub: 'Advance notice resignation application.',
+    iconClass: 'apps-icon-advance',
+    showClearance: true,
+    iconSvg:
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line><path d="M12 14v4"></path><path d="m10 16 2 2 2-2"></path></svg>'
+  },
+  'missing-guard-resign': {
+    titleKey: 'apps.missing.title',
+    subKey: 'apps.missing.sub',
+    fallbackTitle: 'Missing Guard Resign',
+    fallbackSub: 'Resignation application for missing/absconded guard.',
+    iconClass: 'apps-icon-missing',
+    showClearance: true,
+    iconSvg:
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="8.5" cy="7" r="4"></circle><line x1="18" y1="8" x2="23" y2="13"></line><line x1="23" y1="8" x2="18" y2="13"></line></svg>'
+  },
+  rankdown: {
+    titleKey: 'apps.rankdown.title',
+    subKey: 'apps.rankdown.sub',
+    fallbackTitle: 'RankDown Application',
+    fallbackSub: 'Designation rank-down application & form.',
+    iconClass: 'apps-icon-rankdown',
+    showRankDownPdf: true,
+    iconSvg:
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 18 13.5 8.5 8.5 13.5 1 6"></polyline><polyline points="17 18 23 18 23 12"></polyline></svg>'
+  },
+  'rejoin-missing-guard': {
+    titleKey: 'apps.rejoin.title',
+    subKey: 'apps.rejoin.sub',
+    fallbackTitle: 'Rejoin Application - Missing Guard',
+    fallbackSub: 'Rejoin request for a previously missing guard.',
+    iconClass: 'apps-icon-rejoin',
+    iconSvg:
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="8.5" cy="7" r="4"></circle><polyline points="17 11 19 13 23 9"></polyline></svg>'
+  }
+};
+
+function getApplicationSlugFromHash(hash) {
+  const normalized = String(hash || '').toLowerCase();
+  if (normalized === '#tools-applications') return '';
+  if (normalized.startsWith('#tools-applications-')) {
+    const slug = normalized.slice('#tools-applications-'.length);
+    return APPLICATION_TYPES[slug] ? slug : '';
+  }
+  return null;
+}
+
+function isApplicationsRouteHash(hash) {
+  return getApplicationSlugFromHash(hash) !== null;
+}
+
+function syncApplicationsView(hash) {
+  const slug = getApplicationSlugFromHash(hash) || '';
+  const grid = document.getElementById('apps-menu-grid');
+  const regPanel = document.getElementById('apps-regular-resign-panel');
+  const detail = document.getElementById('apps-detail-panel');
+  const headTitle = document.getElementById('apps-header-title');
+  const headSub = document.getElementById('apps-header-sub');
+  const cfg = slug ? APPLICATION_TYPES[slug] : null;
+
+  if (!cfg) {
+    if (grid) grid.classList.remove('hidden');
+    if (regPanel) regPanel.classList.add('hidden');
+    if (detail) detail.classList.add('hidden');
+    if (headTitle) headTitle.textContent = t('tools.apps.title') || 'Applications';
+    if (headSub) headSub.textContent = t('tools.apps.viewSub') || 'Select an application type below.';
+    return;
+  }
+
+  const title = t(cfg.titleKey) || cfg.fallbackTitle;
+  const sub = t(cfg.subKey) || cfg.fallbackSub;
+  if (grid) grid.classList.add('hidden');
+  if (headTitle) headTitle.textContent = title;
+  if (headSub) headSub.textContent = sub;
+
+  if (slug === 'regular-resign') {
+    if (regPanel) regPanel.classList.remove('hidden');
+    if (detail) detail.classList.add('hidden');
+    window.dispatchEvent(new CustomEvent('g4s:open-regular-resign'));
+    return;
+  }
+
+  if (regPanel) regPanel.classList.add('hidden');
+  if (detail) detail.classList.remove('hidden');
+
+  const iconEl = document.getElementById('apps-detail-icon');
+  const titleEl = document.getElementById('apps-detail-title');
+  const descEl = document.getElementById('apps-detail-desc');
+  const clearanceBtn = document.getElementById('apps-shortcut-clearance');
+  const rankdownBtn = document.getElementById('apps-shortcut-rankdown-pdf');
+
+  if (iconEl) {
+    iconEl.className = `tools-card-icon-wrap ${cfg.iconClass}`;
+    iconEl.innerHTML = cfg.iconSvg;
+  }
+  if (titleEl) titleEl.textContent = title;
+  if (descEl) descEl.textContent = sub;
+  if (clearanceBtn) clearanceBtn.classList.toggle('hidden', !cfg.showClearance);
+  if (rankdownBtn) rankdownBtn.classList.toggle('hidden', !cfg.showRankDownPdf);
 }
 
 function handleNavBack() {
@@ -4417,6 +4596,7 @@ function handleNavBack() {
     hash === '#tools-recruitment-bill' ||
     hash === '#tools-nominal-roll' ||
     hash === '#tools-clearance-cert' ||
+    hash === '#tools-applications' ||
     hash === '#tools-script-runner' ||
     hash === '#tools-guard-info' ||
     hash === '#tools-backup' ||
@@ -4427,6 +4607,11 @@ function handleNavBack() {
     hash === '#tools-contact'
   ) {
     navigateToHash('#tools');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    return;
+  }
+  if (isApplicationsRouteHash(hash)) {
+    navigateToHash('#tools-applications');
     window.scrollTo({ top: 0, behavior: 'smooth' });
     return;
   }
@@ -4493,6 +4678,7 @@ function syncMobileBottomNav(hash) {
     normalized === '#tools-recruitment-bill' ||
     normalized === '#tools-nominal-roll' ||
     normalized === '#tools-clearance-cert' ||
+    isApplicationsRouteHash(normalized) ||
     normalized === '#tools-script-runner' ||
     normalized === '#tools-guard-info' ||
     isBackupRouteHash(normalized) ||
@@ -5036,6 +5222,7 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
     hash === '#tools-recruitment-bill' ||
     hash === '#tools-nominal-roll' ||
     hash === '#tools-clearance-cert' ||
+    isApplicationsRouteHash(hash) ||
     hash === '#tools-script-runner' ||
     hash === '#tools-guard-info' ||
     isBackupRouteHash(hash) ||
@@ -5080,6 +5267,7 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
       hash === '#tools-recruitment-bill' ||
       hash === '#tools-nominal-roll' ||
       hash === '#tools-clearance-cert' ||
+      isApplicationsRouteHash(hash) ||
       hash === '#tools-script-runner' ||
       hash === '#tools-guard-info' ||
       isBackupRouteHash(hash) ||
@@ -5107,6 +5295,7 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
   hideElement(els.toolsRecruitmentBillView);
   hideElement(els.toolsNominalRollView);
   hideElement(els.toolsClearanceCertView);
+  hideElement(els.toolsApplicationsView);
   hideElement(els.toolsScriptRunnerView);
   hideElement(els.toolsGuardInfoView);
   hideElement(els.toolsIdCardView);
@@ -5210,6 +5399,12 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
     window.dispatchEvent(new CustomEvent('g4s:open-clearance-cert'));
     activeViewEl = els.toolsClearanceCertView;
     activeRouteKey = `clearance-cert:${anyLoggedIn ? 'in' : 'guest'}`;
+  } else if (isApplicationsRouteHash(hash)) {
+    const appSlug = getApplicationSlugFromHash(hash) || 'menu';
+    showElement(els.toolsApplicationsView);
+    syncApplicationsView(hash);
+    activeViewEl = els.toolsApplicationsView;
+    activeRouteKey = `applications:${appSlug}:${anyLoggedIn ? 'in' : 'guest'}`;
   } else if (hash === '#tools-script-runner') {
     showElement(els.toolsScriptRunnerView);
     window.dispatchEvent(new CustomEvent('g4s:open-script-runner'));
