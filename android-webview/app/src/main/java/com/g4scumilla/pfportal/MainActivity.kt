@@ -4,6 +4,7 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.DownloadManager
+import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -56,6 +57,8 @@ import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import org.json.JSONArray
@@ -92,8 +95,32 @@ class MainActivity : AppCompatActivity() {
     private var startupLaunchTimeMs: Long = 0L
     private lateinit var offlineSubtitleView: TextView
     private lateinit var offlineRetryButton: Button
+    private lateinit var biometricLockOverlay: LinearLayout
+    private lateinit var biometricLockStatusView: TextView
+    private lateinit var biometricUnlockButton: Button
+    private lateinit var biometricSetupOverlay: LinearLayout
+    private lateinit var biometricSetupSubtitleView: TextView
+    private lateinit var biometricSetupPrimaryBtn: Button
+    private lateinit var biometricSetupSkipBtn: Button
+    private var isSessionUnlocked: Boolean = false
+    private var isBiometricPromptShowing: Boolean = false
+    private var suppressNextBackgroundLock: Boolean = false
+    private var lastBackgroundedAtMs: Long = 0L
+    private var awaitingFingerprintEnrollReturn: Boolean = false
 
     private val portalBaseUri: Uri by lazy { Uri.parse(BuildConfig.PORTAL_URL) }
+
+    companion object {
+        private const val BIOMETRIC_PREFS_NAME = "g4s_biometric_prefs"
+        private const val KEY_BIOMETRIC_ENABLED = "biometric_enabled"
+        private const val KEY_BIOMETRIC_SETUP_ANSWERED = "biometric_setup_answered"
+        private const val LOCK_RECHECK_TIMEOUT_MS = 12_000L
+    }
+
+    private val biometricEnrollLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+            handleBiometricEnrollReturn()
+        }
 
     private val notificationPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -258,6 +285,7 @@ class MainActivity : AppCompatActivity() {
         captureNotificationTapIntent(intent)
 
         startupLaunchTimeMs = SystemClock.elapsedRealtime()
+        isSessionUnlocked = !isBiometricEnabled()
 
         val root = FrameLayout(this).apply {
             layoutParams = ViewGroup.LayoutParams(
@@ -277,16 +305,30 @@ class MainActivity : AppCompatActivity() {
         startupOverlay = createStartupOverlay()
         offlineOverlay = createOfflineOverlay()
         offlineOverlay.visibility = View.GONE
+        biometricLockOverlay = createBiometricLockOverlay()
+        biometricLockOverlay.visibility = if (isBiometricEnabled()) View.VISIBLE else View.GONE
+        biometricSetupOverlay = createBiometricSetupOverlay()
+        biometricSetupOverlay.visibility = View.GONE
 
         root.addView(webView)
-        root.addView(startupOverlay)
         root.addView(offlineOverlay)
+        root.addView(biometricLockOverlay)
+        root.addView(biometricSetupOverlay)
+        root.addView(startupOverlay)
         setContentView(root)
 
         configureWebView()
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
+                if (::biometricLockOverlay.isInitialized && biometricLockOverlay.visibility == View.VISIBLE) {
+                    finish()
+                    return
+                }
+                if (::biometricSetupOverlay.isInitialized && biometricSetupOverlay.visibility == View.VISIBLE) {
+                    moveTaskToBack(true)
+                    return
+                }
                 if (webView.canGoBack()) {
                     webView.goBack()
                 } else {
@@ -303,10 +345,14 @@ class MainActivity : AppCompatActivity() {
             if (!isNetworkAvailable() && (webView.url.isNullOrBlank() || webView.url == "about:blank" || webView.url?.startsWith("chrome-error://") == true)) {
                 showOfflineState()
             }
+            mainHandler.post { evaluateBiometricGateOnReady() }
         } else if (!isNetworkAvailable()) {
             startupDismissed = true
             startupOverlay.visibility = View.GONE
             showOfflineState(BuildConfig.PORTAL_URL)
+            if (isBiometricEnabled() && !isSessionUnlocked) {
+                mainHandler.post { evaluateBiometricGateOnReady() }
+            }
         } else {
             webView.alpha = 0f
             webView.loadUrl(BuildConfig.PORTAL_URL)
@@ -327,6 +373,27 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         cleanupUpdateArtifactsIfInstalled()
         NotificationPollJobService.schedule(this)
+
+        if (awaitingFingerprintEnrollReturn) {
+            handleBiometricEnrollReturn()
+        }
+
+        if (isBiometricEnabled()) {
+            val bgMs = if (lastBackgroundedAtMs > 0L) {
+                SystemClock.elapsedRealtime() - lastBackgroundedAtMs
+            } else {
+                0L
+            }
+            if (!suppressNextBackgroundLock && bgMs >= LOCK_RECHECK_TIMEOUT_MS) {
+                isSessionUnlocked = false
+            }
+            if (!isSessionUnlocked && startupDismissed) {
+                showBiometricLockOverlay(autoPrompt = true)
+            }
+        }
+        suppressNextBackgroundLock = false
+        lastBackgroundedAtMs = 0L
+        dispatchBiometricStatusToJs()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -341,6 +408,9 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStop() {
         super.onStop()
+        if (!isChangingConfigurations) {
+            lastBackgroundedAtMs = SystemClock.elapsedRealtime()
+        }
         runCatching { CookieManager.getInstance().flush() }
     }
 
@@ -432,6 +502,8 @@ class MainActivity : AppCompatActivity() {
                 view?.evaluateJavascript(printHookJs, null)
                 pageReadyForNotificationDispatch = true
                 flushPendingNotificationTapToJs()
+                dispatchBiometricStatusToJs()
+                evaluateBiometricGateOnReady()
             }
 
             override fun onReceivedError(
@@ -835,6 +907,53 @@ class MainActivity : AppCompatActivity() {
                 forceShow = true
             )
         }
+
+        @android.webkit.JavascriptInterface
+        fun getBiometricStatusJson(): String {
+            return buildBiometricStatusJson().toString()
+        }
+
+        @android.webkit.JavascriptInterface
+        fun enableBiometricLock() {
+            runOnUiThread {
+                when (getBiometricCapability()) {
+                    BiometricManager.BIOMETRIC_SUCCESS -> promptEnableBiometricLock()
+                    BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED -> openDeviceBiometricEnrollSettings()
+                    else -> Toast.makeText(
+                        this@MainActivity,
+                        "Fingerprint sensor is not available on this phone.",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+        }
+
+        @android.webkit.JavascriptInterface
+        fun disableBiometricLock() {
+            runOnUiThread {
+                if (!isBiometricEnabled()) {
+                    dispatchBiometricStatusToJs()
+                    return@runOnUiThread
+                }
+                promptDisableBiometricLock()
+            }
+        }
+
+        @android.webkit.JavascriptInterface
+        fun promptBiometricSetupIfNeeded() {
+            runOnUiThread {
+                if (!isBiometricEnabled() && !isBiometricSetupAnswered() && !mainFrameLoadFailed && canOfferBiometricSetup()) {
+                    showBiometricSetupOverlay()
+                }
+            }
+        }
+
+        @android.webkit.JavascriptInterface
+        fun openBiometricEnrollSettings() {
+            runOnUiThread {
+                openDeviceBiometricEnrollSettings()
+            }
+        }
     }
 
     private fun requestPostNotificationsIfNeeded() {
@@ -1094,6 +1213,7 @@ class MainActivity : AppCompatActivity() {
         val slot = pendingContactSlot ?: "p1"
         val phoneIntent = Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI)
         try {
+            suppressNextBackgroundLock = true
             contactPickerLauncher.launch(phoneIntent)
             return
         } catch (_: Exception) {
@@ -1101,6 +1221,7 @@ class MainActivity : AppCompatActivity() {
         }
         val contactIntent = Intent(Intent.ACTION_PICK, ContactsContract.Contacts.CONTENT_URI)
         try {
+            suppressNextBackgroundLock = true
             contactPickerLauncher.launch(contactIntent)
         } catch (_: Exception) {
             pendingContactSlot = null
@@ -1218,6 +1339,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         try {
+            suppressNextBackgroundLock = true
             fileChooserLauncher.launch(chooser)
         } catch (_: Exception) {
             filePathCallback?.onReceiveValue(null)
@@ -1405,8 +1527,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun openExternalUri(uri: Uri) {
         try {
+            suppressNextBackgroundLock = true
             startActivity(Intent(Intent.ACTION_VIEW, uri))
         } catch (_: Exception) {
+            suppressNextBackgroundLock = false
             Toast.makeText(this, "No app available to open link", Toast.LENGTH_SHORT).show()
         }
     }
@@ -1585,8 +1709,11 @@ class MainActivity : AppCompatActivity() {
                         .setInterpolator(smoothCurve)
                         .withEndAction {
                             startupOverlay.visibility = View.GONE
+                            evaluateBiometricGateOnReady()
                         }
                         .start()
+                } else {
+                    evaluateBiometricGateOnReady()
                 }
             }, waitMs)
         }
@@ -1665,5 +1792,599 @@ class MainActivity : AppCompatActivity() {
         layout.addView(offlineSubtitleView)
         layout.addView(offlineRetryButton)
         return layout
+    }
+
+    private fun getBiometricPrefs() =
+        getSharedPreferences(BIOMETRIC_PREFS_NAME, Context.MODE_PRIVATE)
+
+    private fun isBiometricEnabled(): Boolean =
+        getBiometricPrefs().getBoolean(KEY_BIOMETRIC_ENABLED, false)
+
+    private fun setBiometricEnabledPref(enabled: Boolean) {
+        getBiometricPrefs().edit()
+            .putBoolean(KEY_BIOMETRIC_ENABLED, enabled)
+            .putBoolean(KEY_BIOMETRIC_SETUP_ANSWERED, true)
+            .apply()
+    }
+
+    private fun isBiometricSetupAnswered(): Boolean =
+        getBiometricPrefs().getBoolean(KEY_BIOMETRIC_SETUP_ANSWERED, false)
+
+    private fun setBiometricSetupAnsweredPref(answered: Boolean) {
+        getBiometricPrefs().edit()
+            .putBoolean(KEY_BIOMETRIC_SETUP_ANSWERED, answered)
+            .apply()
+    }
+
+    private fun getBiometricCapability(): Int {
+        return runCatching {
+            BiometricManager.from(this)
+                .canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK)
+        }.getOrDefault(BiometricManager.BIOMETRIC_ERROR_UNSUPPORTED)
+    }
+
+    private fun canOfferBiometricSetup(): Boolean {
+        val cap = getBiometricCapability()
+        return cap == BiometricManager.BIOMETRIC_SUCCESS ||
+            cap == BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED
+    }
+
+    private fun canUseDeviceCredentialFallback(): Boolean {
+        val km = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager ?: return false
+        return runCatching { km.isDeviceSecure }.getOrDefault(false)
+    }
+
+    private fun buildBiometricStatusJson(): JSONObject {
+        val cap = getBiometricCapability()
+        val available = cap == BiometricManager.BIOMETRIC_SUCCESS ||
+            cap == BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED
+        val enrolled = cap == BiometricManager.BIOMETRIC_SUCCESS
+        val enabled = isBiometricEnabled() && enrolled
+        if (isBiometricEnabled() && !enrolled) {
+            setBiometricEnabledPref(false)
+        }
+        return JSONObject().apply {
+            put("available", available)
+            put("enrolled", enrolled)
+            put("enabled", enabled)
+            put("answered", isBiometricSetupAnswered())
+            put("capability", cap)
+        }
+    }
+
+    private fun dispatchBiometricStatusToJs() {
+        val payload = buildBiometricStatusJson().toString()
+        val js = "if (typeof window.__onAndroidBiometricStatus === 'function') { window.__onAndroidBiometricStatus($payload); }"
+        webView.post {
+            webView.evaluateJavascript(js, null)
+        }
+    }
+
+    private fun buildBiometricPromptInfo(
+        title: String,
+        subtitle: String,
+        allowDeviceCredential: Boolean
+    ): BiometricPrompt.PromptInfo {
+        val builder = BiometricPrompt.PromptInfo.Builder()
+            .setTitle(title)
+            .setSubtitle(subtitle)
+            .setConfirmationRequired(false)
+
+        if (allowDeviceCredential && canUseDeviceCredentialFallback()) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                builder.setAllowedAuthenticators(
+                    BiometricManager.Authenticators.BIOMETRIC_WEAK or
+                        BiometricManager.Authenticators.DEVICE_CREDENTIAL
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                builder.setDeviceCredentialAllowed(true)
+            }
+        } else {
+            builder.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_WEAK)
+            builder.setNegativeButtonText("Cancel")
+        }
+        return builder.build()
+    }
+
+    private fun evaluateBiometricGateOnReady() {
+        if (!startupDismissed) return
+
+        val enabled = isBiometricEnabled()
+        val cap = getBiometricCapability()
+
+        if (enabled && cap != BiometricManager.BIOMETRIC_SUCCESS) {
+            setBiometricEnabledPref(false)
+            isSessionUnlocked = true
+            dispatchBiometricStatusToJs()
+        }
+
+        if (isBiometricEnabled() && !isSessionUnlocked) {
+            biometricSetupOverlay.visibility = View.GONE
+            showBiometricLockOverlay(autoPrompt = true)
+            return
+        }
+
+        biometricLockOverlay.visibility = View.GONE
+
+        if (!isBiometricEnabled() && !isBiometricSetupAnswered() && !mainFrameLoadFailed && canOfferBiometricSetup()) {
+            showBiometricSetupOverlay()
+        } else {
+            biometricSetupOverlay.visibility = View.GONE
+        }
+    }
+
+    private fun showBiometricLockOverlay(autoPrompt: Boolean) {
+        if (!::biometricLockOverlay.isInitialized) return
+        biometricSetupOverlay.visibility = View.GONE
+        biometricLockStatusView.text = "Scan your fingerprint to continue."
+        biometricLockOverlay.visibility = View.VISIBLE
+        if (autoPrompt) {
+            mainHandler.postDelayed({ promptBiometricUnlock() }, 120L)
+        }
+    }
+
+    private fun showBiometricSetupOverlay() {
+        if (!::biometricSetupOverlay.isInitialized) return
+        val cap = getBiometricCapability()
+        if (cap == BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED) {
+            biometricSetupSubtitleView.text =
+                "Your phone supports Fingerprint Lock, but no fingerprint is added yet. Register one in Settings or skip for now."
+            biometricSetupPrimaryBtn.text = "Set Fingerprint in Settings"
+        } else {
+            biometricSetupSubtitleView.text =
+                "Lock G4S Cumilla with your fingerprint so only you can open it on this device. Optional — you can skip anytime."
+            biometricSetupPrimaryBtn.text = "Enable Fingerprint Lock"
+        }
+        biometricSetupOverlay.visibility = View.VISIBLE
+    }
+
+    private fun openDeviceBiometricEnrollSettings() {
+        suppressNextBackgroundLock = true
+        awaitingFingerprintEnrollReturn = true
+        val enrollIntent = when {
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> {
+                Intent(Settings.ACTION_BIOMETRIC_ENROLL).apply {
+                    putExtra(
+                        Settings.EXTRA_BIOMETRIC_AUTHENTICATORS_ALLOWED,
+                        BiometricManager.Authenticators.BIOMETRIC_WEAK
+                    )
+                }
+            }
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.P -> {
+                @Suppress("DEPRECATION")
+                Intent(Settings.ACTION_FINGERPRINT_ENROLL)
+            }
+            else -> Intent(Settings.ACTION_SECURITY_SETTINGS)
+        }
+        runCatching {
+            biometricEnrollLauncher.launch(enrollIntent)
+        }.onFailure {
+            runCatching {
+                biometricEnrollLauncher.launch(Intent(Settings.ACTION_SECURITY_SETTINGS))
+            }.onFailure {
+                awaitingFingerprintEnrollReturn = false
+                suppressNextBackgroundLock = false
+                Toast.makeText(
+                    this,
+                    "Please open Android Settings > Security to register a fingerprint.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+    }
+
+    private fun handleBiometricEnrollReturn() {
+        awaitingFingerprintEnrollReturn = false
+        val cap = getBiometricCapability()
+        if (::biometricSetupOverlay.isInitialized && biometricSetupOverlay.visibility == View.VISIBLE) {
+            showBiometricSetupOverlay()
+            if (cap == BiometricManager.BIOMETRIC_SUCCESS) {
+                mainHandler.postDelayed({ promptEnableBiometricLock() }, 200L)
+            }
+        } else if (cap == BiometricManager.BIOMETRIC_SUCCESS && !isBiometricEnabled()) {
+            dispatchBiometricStatusToJs()
+        }
+    }
+
+    private fun promptBiometricUnlock() {
+        if (isBiometricPromptShowing || isSessionUnlocked || !isBiometricEnabled()) return
+        if (getBiometricCapability() != BiometricManager.BIOMETRIC_SUCCESS) {
+            isSessionUnlocked = true
+            setBiometricEnabledPref(false)
+            biometricLockOverlay.visibility = View.GONE
+            dispatchBiometricStatusToJs()
+            return
+        }
+
+        isBiometricPromptShowing = true
+        val prompt = BiometricPrompt(
+            this,
+            ContextCompat.getMainExecutor(this),
+            object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                    isBiometricPromptShowing = false
+                    isSessionUnlocked = true
+                    biometricLockOverlay.visibility = View.GONE
+                    dispatchBiometricStatusToJs()
+                }
+
+                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                    isBiometricPromptShowing = false
+                    if (!isSessionUnlocked && ::biometricLockStatusView.isInitialized) {
+                        biometricLockStatusView.text =
+                            "Fingerprint check paused. Tap Unlock to try again."
+                    }
+                }
+
+                override fun onAuthenticationFailed() {
+                    if (::biometricLockStatusView.isInitialized) {
+                        biometricLockStatusView.text = "Fingerprint not recognized. Try again."
+                    }
+                }
+            }
+        )
+
+        runCatching {
+            val info = buildBiometricPromptInfo(
+                title = "Unlock G4S Cumilla",
+                subtitle = "Verify your fingerprint to open the portal",
+                allowDeviceCredential = true
+            )
+            prompt.authenticate(info)
+        }.onFailure {
+            isBiometricPromptShowing = false
+            isSessionUnlocked = true
+            biometricLockOverlay.visibility = View.GONE
+        }
+    }
+
+    private fun promptEnableBiometricLock() {
+        if (isBiometricPromptShowing) return
+        if (getBiometricCapability() != BiometricManager.BIOMETRIC_SUCCESS) {
+            openDeviceBiometricEnrollSettings()
+            return
+        }
+
+        isBiometricPromptShowing = true
+        val prompt = BiometricPrompt(
+            this,
+            ContextCompat.getMainExecutor(this),
+            object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                    isBiometricPromptShowing = false
+                    setBiometricEnabledPref(true)
+                    isSessionUnlocked = true
+                    biometricSetupOverlay.visibility = View.GONE
+                    biometricLockOverlay.visibility = View.GONE
+                    Toast.makeText(
+                        this@MainActivity,
+                        "Fingerprint Lock enabled for G4S Cumilla.",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    dispatchBiometricStatusToJs()
+                }
+
+                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                    isBiometricPromptShowing = false
+                    if (errorCode != BiometricPrompt.ERROR_USER_CANCELED &&
+                        errorCode != BiometricPrompt.ERROR_NEGATIVE_BUTTON &&
+                        errorCode != BiometricPrompt.ERROR_CANCELED
+                    ) {
+                        Toast.makeText(
+                            this@MainActivity,
+                            errString,
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                    dispatchBiometricStatusToJs()
+                }
+            }
+        )
+
+        runCatching {
+            val info = buildBiometricPromptInfo(
+                title = "Set Fingerprint Lock",
+                subtitle = "Touch the sensor to enable fingerprint protection",
+                allowDeviceCredential = false
+            )
+            prompt.authenticate(info)
+        }.onFailure {
+            isBiometricPromptShowing = false
+            Toast.makeText(
+                this,
+                "Could not open fingerprint prompt on this phone.",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+
+    private fun promptDisableBiometricLock() {
+        if (isBiometricPromptShowing) return
+        if (getBiometricCapability() != BiometricManager.BIOMETRIC_SUCCESS) {
+            setBiometricEnabledPref(false)
+            isSessionUnlocked = true
+            dispatchBiometricStatusToJs()
+            return
+        }
+
+        isBiometricPromptShowing = true
+        val prompt = BiometricPrompt(
+            this,
+            ContextCompat.getMainExecutor(this),
+            object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                    isBiometricPromptShowing = false
+                    setBiometricEnabledPref(false)
+                    isSessionUnlocked = true
+                    Toast.makeText(
+                        this@MainActivity,
+                        "Fingerprint Lock turned off.",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    dispatchBiometricStatusToJs()
+                }
+
+                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                    isBiometricPromptShowing = false
+                    dispatchBiometricStatusToJs()
+                }
+            }
+        )
+
+        runCatching {
+            val info = buildBiometricPromptInfo(
+                title = "Turn Off Fingerprint Lock",
+                subtitle = "Confirm your fingerprint to disable app lock",
+                allowDeviceCredential = true
+            )
+            prompt.authenticate(info)
+        }.onFailure {
+            isBiometricPromptShowing = false
+        }
+    }
+
+    private fun createBiometricCardContainer(): LinearLayout {
+        val cardBg = GradientDrawable().apply {
+            setColor(Color.WHITE)
+            cornerRadius = dpToPx(20).toFloat()
+            setStroke(dpToPx(1), Color.parseColor("#A7F3D0"))
+        }
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            background = cardBg
+            elevation = dpToPx(8).toFloat()
+            setPadding(dpToPx(22), dpToPx(24), dpToPx(22), dpToPx(22))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                val maxMargin = dpToPx(20)
+                setMargins(maxMargin, 0, maxMargin, 0)
+            }
+        }
+    }
+
+    private fun createFingerprintIconBadge(): FrameLayout {
+        val badgeBg = GradientDrawable().apply {
+            setColor(Color.parseColor("#ECFDF5"))
+            cornerRadius = dpToPx(18).toFloat()
+            setStroke(dpToPx(1), Color.parseColor("#A7F3D0"))
+        }
+        val wrap = FrameLayout(this).apply {
+            background = badgeBg
+            setPadding(dpToPx(14), dpToPx(14), dpToPx(14), dpToPx(14))
+            layoutParams = LinearLayout.LayoutParams(dpToPx(64), dpToPx(64))
+        }
+        val icon = ImageView(this).apply {
+            setImageResource(R.drawable.ic_fingerprint_lock)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        }
+        wrap.addView(icon)
+        return wrap
+    }
+
+    private fun createBiometricLockOverlay(): LinearLayout {
+        val rootBg = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(
+                Color.parseColor("#E9F7F3"),
+                Color.parseColor("#F4FAF8"),
+                Color.WHITE
+            )
+        )
+        val overlay = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            background = rootBg
+            isClickable = true
+            isFocusable = true
+            setPadding(dpToPx(16), dpToPx(24), dpToPx(16), dpToPx(24))
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        }
+
+        val card = createBiometricCardContainer()
+        val iconBadge = createFingerprintIconBadge()
+
+        val titleView = TextView(this).apply {
+            text = "G4S Cumilla Locked"
+            textSize = 19f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.parseColor("#064E3B"))
+            gravity = Gravity.CENTER
+            setPadding(0, dpToPx(14), 0, dpToPx(6))
+        }
+
+        biometricLockStatusView = TextView(this).apply {
+            text = "Scan your fingerprint to continue."
+            textSize = 13.5f
+            setTextColor(Color.parseColor("#475569"))
+            gravity = Gravity.CENTER
+            setPadding(0, 0, 0, dpToPx(18))
+        }
+
+        val btnBg = GradientDrawable().apply {
+            setColor(Color.parseColor("#059669"))
+            cornerRadius = dpToPx(12).toFloat()
+        }
+        biometricUnlockButton = Button(this).apply {
+            text = "Unlock with Fingerprint"
+            isAllCaps = false
+            textSize = 14.5f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            background = btnBg
+            setPadding(dpToPx(20), dpToPx(12), dpToPx(20), dpToPx(12))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+            setOnClickListener { promptBiometricUnlock() }
+        }
+
+        card.addView(iconBadge)
+        card.addView(titleView)
+        card.addView(biometricLockStatusView)
+        card.addView(biometricUnlockButton)
+        overlay.addView(card)
+        return overlay
+    }
+
+    private fun createBiometricSetupOverlay(): LinearLayout {
+        val rootBg = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(
+                Color.parseColor("#E9F7F3"),
+                Color.parseColor("#F4FAF8"),
+                Color.WHITE
+            )
+        )
+        val overlay = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            background = rootBg
+            isClickable = true
+            isFocusable = true
+            setPadding(dpToPx(16), dpToPx(24), dpToPx(16), dpToPx(24))
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        }
+
+        val card = createBiometricCardContainer()
+        val iconBadge = createFingerprintIconBadge()
+
+        val badgeBg = GradientDrawable().apply {
+            setColor(Color.parseColor("#ECFDF5"))
+            cornerRadius = dpToPx(99).toFloat()
+            setStroke(dpToPx(1), Color.parseColor("#6EE7B7"))
+        }
+        val tagView = TextView(this).apply {
+            text = "APP SECURITY  •  OPTIONAL"
+            textSize = 10.5f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.parseColor("#047857"))
+            background = badgeBg
+            setPadding(dpToPx(10), dpToPx(4), dpToPx(10), dpToPx(4))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = dpToPx(12)
+            }
+        }
+
+        val titleView = TextView(this).apply {
+            text = "Set Up Fingerprint Lock"
+            textSize = 19f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.parseColor("#064E3B"))
+            gravity = Gravity.CENTER
+            setPadding(0, dpToPx(10), 0, dpToPx(6))
+        }
+
+        biometricSetupSubtitleView = TextView(this).apply {
+            text = "Lock G4S Cumilla with your fingerprint so only you can open it on this device. Optional — you can skip anytime."
+            textSize = 13.5f
+            setTextColor(Color.parseColor("#475569"))
+            gravity = Gravity.CENTER
+            setPadding(0, 0, 0, dpToPx(18))
+        }
+
+        val primaryBg = GradientDrawable().apply {
+            setColor(Color.parseColor("#059669"))
+            cornerRadius = dpToPx(12).toFloat()
+        }
+        biometricSetupPrimaryBtn = Button(this).apply {
+            text = "Enable Fingerprint Lock"
+            isAllCaps = false
+            textSize = 14.5f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            background = primaryBg
+            setPadding(dpToPx(20), dpToPx(12), dpToPx(20), dpToPx(12))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+            setOnClickListener {
+                if (getBiometricCapability() == BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED) {
+                    openDeviceBiometricEnrollSettings()
+                } else {
+                    promptEnableBiometricLock()
+                }
+            }
+        }
+
+        val skipBg = GradientDrawable().apply {
+            setColor(Color.parseColor("#F8FAFC"))
+            cornerRadius = dpToPx(12).toFloat()
+            setStroke(dpToPx(1), Color.parseColor("#CBD5E1"))
+        }
+        biometricSetupSkipBtn = Button(this).apply {
+            text = "Skip for Now (Optional)"
+            isAllCaps = false
+            textSize = 13.5f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.parseColor("#334155"))
+            background = skipBg
+            setPadding(dpToPx(18), dpToPx(11), dpToPx(18), dpToPx(11))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = dpToPx(10)
+            }
+            setOnClickListener {
+                setBiometricEnabledPref(false)
+                setBiometricSetupAnsweredPref(true)
+                isSessionUnlocked = true
+                biometricSetupOverlay.visibility = View.GONE
+                dispatchBiometricStatusToJs()
+                Toast.makeText(
+                    this@MainActivity,
+                    "Skipped. You can enable Fingerprint Lock anytime in Profile.",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+
+        card.addView(iconBadge)
+        card.addView(tagView)
+        card.addView(titleView)
+        card.addView(biometricSetupSubtitleView)
+        card.addView(biometricSetupPrimaryBtn)
+        card.addView(biometricSetupSkipBtn)
+        overlay.addView(card)
+        return overlay
     }
 }

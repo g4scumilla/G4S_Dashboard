@@ -727,6 +727,18 @@ function init() {
     lastAuthLoggedInState = nowLoggedIn;
     if (justLoggedIn) {
       showAppSplashOverlay('post-login', 440);
+      try {
+        if (
+          window.AndroidAppBridge &&
+          typeof window.AndroidAppBridge.promptBiometricSetupIfNeeded === 'function'
+        ) {
+          setTimeout(() => {
+            try {
+              window.AndroidAppBridge.promptBiometricSetupIfNeeded();
+            } catch (_) {}
+          }, 520);
+        }
+      } catch (_) {}
     }
     syncToolsRoute();
     syncAppNotificationSubscription();
@@ -5523,6 +5535,9 @@ async function refreshToolsProfileView({ skipCloudFetch = false } = {}) {
   if (summaryRoleChip) summaryRoleChip.classList.toggle('hidden', !adminOn || officerOn);
   if (summaryEmailChip) summaryEmailChip.classList.toggle('hidden', !adminOn || officerOn);
   setToolsProfilePanel(toolsProfilePanelMode);
+  if (typeof renderProfileBiometricControl === 'function') {
+    renderProfileBiometricControl();
+  }
 
   let officerInfo = null;
   let adminInfo = null;
@@ -7047,6 +7062,95 @@ function initAndroidAppEnvironment() {
 
   renderAndroidAppUpdateUI();
   checkForAppUpdate({ manual: false });
+  initAndroidBiometricControl();
+}
+
+let androidBiometricStatusState = null;
+
+function readAndroidBiometricStatus() {
+  try {
+    if (
+      window.AndroidAppBridge &&
+      typeof window.AndroidAppBridge.getBiometricStatusJson === 'function'
+    ) {
+      const parsed = JSON.parse(window.AndroidAppBridge.getBiometricStatusJson());
+      if (parsed && typeof parsed === 'object') {
+        androidBiometricStatusState = parsed;
+        return parsed;
+      }
+    }
+  } catch (_) {
+    // Ignore bridge read failures
+  }
+  return androidBiometricStatusState;
+}
+
+function renderProfileBiometricControl(nextStatus) {
+  if (nextStatus && typeof nextStatus === 'object') {
+    androidBiometricStatusState = nextStatus;
+  }
+  const btn = document.getElementById('tools-profile-biometric-btn');
+  const label = document.getElementById('tools-profile-biometric-label');
+  if (!btn) return;
+
+  const isRunningInApp = appEnvState.isApp || detectAndroidAppContext().isApp;
+  const anyLoggedIn = isOfficerLoggedIn() || isAttendanceAdminLoggedIn();
+  if (!isRunningInApp || !anyLoggedIn) {
+    btn.classList.add('hidden');
+    return;
+  }
+
+  const status = nextStatus || readAndroidBiometricStatus();
+  if (!status || !status.available) {
+    btn.classList.add('hidden');
+    return;
+  }
+
+  btn.classList.remove('hidden');
+  const enabled = Boolean(status.enabled);
+  const enrolled = Boolean(status.enrolled);
+  btn.classList.toggle('is-open', enabled);
+  btn.setAttribute('aria-pressed', enabled ? 'true' : 'false');
+
+  if (label) {
+    if (enabled) {
+      label.textContent = 'Fingerprint: On';
+    } else if (enrolled) {
+      label.textContent = 'Set Fingerprint';
+    } else {
+      label.textContent = 'Add Fingerprint';
+    }
+  }
+  btn.title = enabled
+    ? 'Fingerprint Lock is enabled — tap to turn off'
+    : enrolled
+      ? 'Tap to enable Fingerprint Lock for this app (Optional)'
+      : 'No fingerprint saved on this phone yet — tap to open Security Settings';
+}
+
+function initAndroidBiometricControl() {
+  window.__onAndroidBiometricStatus = (payload) => {
+    renderProfileBiometricControl(payload);
+  };
+
+  const btn = document.getElementById('tools-profile-biometric-btn');
+  if (btn && btn.dataset.bioWired !== '1') {
+    btn.dataset.bioWired = '1';
+    btn.addEventListener('click', () => {
+      const bridge = window.AndroidAppBridge;
+      if (!bridge) return;
+      const status = readAndroidBiometricStatus();
+      if (status && status.enabled && typeof bridge.disableBiometricLock === 'function') {
+        bridge.disableBiometricLock();
+      } else if (typeof bridge.enableBiometricLock === 'function') {
+        bridge.enableBiometricLock();
+      } else if (typeof bridge.openBiometricEnrollSettings === 'function') {
+        bridge.openBiometricEnrollSettings();
+      }
+    });
+  }
+
+  renderProfileBiometricControl();
 }
 
 const STORAGE_NOTIF_LAST_SEEN_KEY = 'g4s_notif_last_seen_ms_v1';
