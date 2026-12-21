@@ -510,40 +510,67 @@
 
 #brimp-root .nexus-footer > span:hover { background: var(--accent-soft); }
 
-/* ==================== REDECORATED CENTRAL VAULT HERO CARD ==================== */
+/* ==================== COMPACT MINIMAL CENTRAL VAULT CARD ==================== */
 #brimp-root .brimp-vault-hero {
     position: relative;
     overflow: hidden;
-    border-radius: 16px;
-    border: 1px solid rgba(110, 231, 183, 0.32);
-    background: linear-gradient(135deg, #064e3b 0%, #047857 54%, #059669 100%);
-    box-shadow: 0 8px 20px -10px rgba(6, 78, 59, 0.45);
+    border-radius: 13px;
+    border: 1px solid rgba(52, 211, 153, 0.35);
+    background: linear-gradient(135deg, #064e3b 0%, #047857 62%, #059669 100%);
     color: #ffffff;
 }
 
 #brimp-root[data-theme="dark"] .brimp-vault-hero {
     border-color: rgba(52, 211, 153, 0.28);
-    background: linear-gradient(135deg, #052e23 0%, #064e3b 52%, #047857 100%);
-    box-shadow: 0 10px 24px -12px rgba(0, 0, 0, 0.55);
+    background: linear-gradient(135deg, #052e23 0%, #064e3b 60%, #047857 100%);
 }
 
-#brimp-root .brimp-vault-hero::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    background-image: radial-gradient(circle at 92% 14%, rgba(167, 243, 208, 0.2) 0%, transparent 42%),
-        linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, transparent 48%);
+#brimp-root .brimp-post-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 11px 5px 6px;
+    border-radius: 9px;
+    background: #ffffff;
+    color: #065f46;
+    border: 1px solid rgba(255, 255, 255, 0.9);
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition: background 0.15s ease, transform 0.15s ease;
+}
+
+#brimp-root .brimp-post-btn:hover {
+    background: #ecfdf5;
+}
+
+#brimp-root .brimp-post-btn:active {
+    transform: scale(0.98);
+}
+
+#brimp-root .brimp-post-btn-icon {
+    width: 20px;
+    height: 20px;
+    border-radius: 6px;
+    background: #059669;
+    color: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    flex-shrink: 0;
 }
 
 #brimp-root .brimp-stat-in {
-    border: 1px solid rgba(5, 150, 105, 0.28);
-    background: linear-gradient(180deg, rgba(16, 185, 129, 0.06) 0%, var(--bg-card) 100%);
+    border: 1px solid rgba(5, 150, 105, 0.3);
+    background: var(--bg-card);
 }
 
 #brimp-root .brimp-stat-out {
-    border: 1px solid rgba(220, 38, 38, 0.25);
-    background: linear-gradient(180deg, rgba(220, 38, 38, 0.05) 0%, var(--bg-card) 100%);
+    border: 1px solid rgba(220, 38, 38, 0.28);
+    background: var(--bg-card);
 }
 
 /* ==================== FLAT G4S-NATIVE DIRECTORY & TRANSACTION CARDS ==================== */

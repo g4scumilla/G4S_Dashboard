@@ -269,6 +269,7 @@ const els = {
   endpointManageWrap: document.getElementById('endpoint-manage-wrap'),
   changeEndpointBtn: document.getElementById('change-endpoint-btn'),
 
+  topbarLiveBtn: document.getElementById('topbar-live-btn'),
   topbarSignoutBtn: document.getElementById('topbar-signout-btn'),
   toolsPage: document.getElementById('tools-page'),
   toolsPageTitle: document.getElementById('tools-page-title'),
@@ -600,6 +601,7 @@ function init() {
   initToolsMenuSearch();
   initLimitationsView();
   initMobileBottomNav();
+  initTopbarLiveButton();
   initSignOutConfirmModal();
   initAndroidAppEnvironment();
   initClockAutocomplete();
@@ -5075,6 +5077,93 @@ function executeConfirmedSignOut() {
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
+const brimpTopbarSyncState = {
+  isOnline: typeof navigator !== 'undefined' ? navigator.onLine !== false : true,
+  firebaseConnected: true,
+  syncPolling: false,
+  pendingCount: 0
+};
+
+function syncTopbarLiveButton(partialDetail) {
+  if (partialDetail && typeof partialDetail === 'object') {
+    if (typeof partialDetail.isOnline === 'boolean') {
+      brimpTopbarSyncState.isOnline = partialDetail.isOnline;
+    }
+    if (typeof partialDetail.firebaseConnected === 'boolean') {
+      brimpTopbarSyncState.firebaseConnected = partialDetail.firebaseConnected;
+    }
+    if (typeof partialDetail.syncPolling === 'boolean') {
+      brimpTopbarSyncState.syncPolling = partialDetail.syncPolling;
+    }
+    if (typeof partialDetail.pendingCount === 'number') {
+      brimpTopbarSyncState.pendingCount = partialDetail.pendingCount;
+    }
+  }
+  const btn = els.topbarLiveBtn || document.getElementById('topbar-live-btn');
+  if (!btn) return;
+  const labelEl = btn.querySelector('.topbar-live-label');
+  const { isOnline, firebaseConnected, syncPolling, pendingCount } = brimpTopbarSyncState;
+  const isOffline = !isOnline || !firebaseConnected;
+  const isSyncing = isOnline && (syncPolling || pendingCount > 0);
+
+  btn.classList.toggle('is-offline', isOffline);
+  btn.classList.toggle('is-syncing', !isOffline && isSyncing);
+
+  let labelText = 'Live';
+  let titleText = 'BRIMP Live Vault — Synced';
+  if (!isOnline) {
+    labelText = pendingCount > 0 ? `Offline (${pendingCount})` : 'Offline';
+    titleText =
+      pendingCount > 0
+        ? `Offline — ${pendingCount} pending change${pendingCount === 1 ? '' : 's'} queued`
+        : 'Offline Mode — Changes saved locally';
+  } else if (!firebaseConnected) {
+    labelText = pendingCount > 0 ? `Queue (${pendingCount})` : 'Reconnecting';
+    titleText = 'Waiting for BRIMP Firestore connection';
+  } else if (pendingCount > 0) {
+    labelText = `Syncing (${pendingCount})`;
+    titleText = `Syncing ${pendingCount} pending BRIMP transaction${pendingCount === 1 ? '' : 's'}`;
+  } else if (syncPolling) {
+    labelText = 'Live';
+    titleText = 'BRIMP Live Vault — Checking sync';
+  }
+
+  if (labelEl) {
+    labelEl.textContent = labelText;
+  }
+  btn.title = titleText;
+  btn.setAttribute('aria-label', titleText);
+}
+
+function initTopbarLiveButton() {
+  const btn = els.topbarLiveBtn || document.getElementById('topbar-live-btn');
+  if (!btn) return;
+  els.topbarLiveBtn = btn;
+
+  syncTopbarLiveButton();
+
+  window.addEventListener('g4s:brimp-sync-status', (event) => {
+    syncTopbarLiveButton(event && event.detail ? event.detail : {});
+  });
+  window.addEventListener('online', () => {
+    syncTopbarLiveButton({ isOnline: true });
+  });
+  window.addEventListener('offline', () => {
+    syncTopbarLiveButton({ isOnline: false });
+  });
+
+  btn.addEventListener('click', () => {
+    if (!isDeveloperLoggedIn()) return;
+    window.dispatchEvent(new CustomEvent('g4s:brimp-force-sync'));
+    const curHash = String(window.location.hash || '').trim().toLowerCase();
+    if (!isBrimpRouteHash(curHash)) {
+      navigateToHash('#tools-brimp');
+    } else {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  });
+}
+
 function initSignOutConfirmModal() {
   window.g4sRequestSignOut = openSignOutConfirmModal;
 
@@ -5139,6 +5228,12 @@ function syncAppAuthChrome(anyLoggedIn) {
   const topbarNav = document.querySelector('.topbar-nav');
   if (topbarNav) {
     topbarNav.classList.toggle('hidden', !anyLoggedIn);
+  }
+  if (els.topbarLiveBtn) {
+    els.topbarLiveBtn.classList.toggle('hidden', !(anyLoggedIn && devOn));
+    if (anyLoggedIn && devOn) {
+      syncTopbarLiveButton();
+    }
   }
   if (els.topbarSignoutBtn) {
     els.topbarSignoutBtn.classList.toggle('hidden', !anyLoggedIn);

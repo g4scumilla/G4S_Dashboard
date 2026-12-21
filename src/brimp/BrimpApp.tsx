@@ -820,6 +820,66 @@ export default function App({
     };
   }, [canReadVault]);
 
+  // Broadcast BRIMP live sync state to topbar Live button (Developer-only UI)
+  useEffect(() => {
+    window.dispatchEvent(
+      new CustomEvent('g4s:brimp-sync-status', {
+        detail: {
+          isOnline,
+          firebaseConnected,
+          syncPolling,
+          pendingCount: pendingQueue.length,
+        },
+      })
+    );
+  }, [isOnline, firebaseConnected, syncPolling, pendingQueue.length, isLoggedIn]);
+
+  // Handle manual Live button click from the top header
+  useEffect(() => {
+    if (!isLoggedIn) return;
+    const onForceSync = async () => {
+      if (!navigator.onLine) {
+        setIsOnline(false);
+        showToast('Offline Mode active. Queued edits will sync automatically once online.', 'info');
+        return;
+      }
+      setIsOnline(true);
+      setSyncPolling(true);
+      if (pendingQueue.length > 0 && !isFlushingRef.current) {
+        isFlushingRef.current = true;
+        const remaining: OfflineMutation[] = [];
+        for (const item of pendingQueue) {
+          try {
+            await executeMutation(item);
+          } catch {
+            remaining.push(item);
+          }
+        }
+        setPendingQueue(remaining);
+        saveJson(LS_QUEUE, remaining);
+        isFlushingRef.current = false;
+        if (remaining.length === 0) {
+          setFirebaseConnected(true);
+          showToast('BRIMP Vault synced with Firestore!', 'success');
+        } else {
+          setFirebaseConnected(false);
+          showToast(`${remaining.length} transaction(s) still pending sync.`, 'info');
+        }
+      } else {
+        showToast(
+          firebaseConnected ? 'BRIMP Vault is Live & synced.' : 'Reconnecting to Firestore...',
+          firebaseConnected ? 'success' : 'info'
+        );
+      }
+      setTimeout(() => setSyncPolling(false), 500);
+    };
+
+    window.addEventListener('g4s:brimp-force-sync', onForceSync);
+    return () => {
+      window.removeEventListener('g4s:brimp-force-sync', onForceSync);
+    };
+  }, [isLoggedIn, pendingQueue, executeMutation, firebaseConnected, showToast]);
+
   // Match Logged-In Officer/Admin to their personal BRIMP staff account (read-only)
   const matchedOfficerAccount = useMemo(() => {
     if (!isOfficerView || !devUser) return null;
@@ -1757,19 +1817,19 @@ export default function App({
 
               {matchedOfficerAccount ? (
                 <>
-                  {/* Hero Balance & Totals Grid */}
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                    <div className="md:col-span-2 w-full brimp-vault-hero p-4 flex flex-col justify-between gap-3">
-                      <div className="relative z-10 flex items-start justify-between gap-3">
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <span className="w-9 h-9 rounded-xl bg-white/15 border border-white/25 flex items-center justify-center text-emerald-50 shrink-0">
-                            <i className="fa-solid fa-wallet text-sm"></i>
+                  {/* Compact Minimal Balance & Totals Grid */}
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+                    <div className="md:col-span-2 w-full brimp-vault-hero px-3.5 py-3 flex flex-col justify-between gap-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="w-7 h-7 rounded-lg bg-white/15 border border-white/25 flex items-center justify-center text-white shrink-0">
+                            <i className="fa-solid fa-wallet text-xs"></i>
                           </span>
                           <div className="min-w-0">
-                            <p className="text-[11px] font-semibold text-emerald-100">
-                              Balance with Central Vault
+                            <p className="text-[11.5px] font-bold text-white leading-tight truncate">
+                              Central Vault Balance
                             </p>
-                            <p className="text-[11.5px] font-medium text-emerald-50/85 truncate">
+                            <p className="text-[10.5px] text-emerald-100/80 leading-tight truncate">
                               {matchedOfficerAccount.staff.name}
                               {matchedOfficerAccount.staff.desig
                                 ? ` · ${matchedOfficerAccount.staff.desig}`
@@ -1777,7 +1837,7 @@ export default function App({
                             </p>
                           </div>
                         </div>
-                        <span className="px-2.5 py-1 rounded-lg bg-white/12 border border-white/25 text-[11px] font-bold text-emerald-50 whitespace-nowrap shrink-0">
+                        <span className="px-2 py-0.5 rounded-md bg-white/15 border border-white/25 text-[10.5px] font-bold text-white whitespace-nowrap shrink-0">
                           {matchedOfficerAccount.balance > 0
                             ? 'অফিস থেকে পাওনা'
                             : matchedOfficerAccount.balance < 0
@@ -1786,31 +1846,31 @@ export default function App({
                         </span>
                       </div>
 
-                      <div>
-                        <div className="text-2xl sm:text-3xl font-extrabold tracking-tight tabular-nums leading-tight">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <div className="text-xl sm:text-2xl font-extrabold tracking-tight tabular-nums leading-tight">
                           {matchedOfficerAccount.balance < 0 ? '-' : ''}৳
                           {Math.abs(matchedOfficerAccount.balance).toLocaleString('en-BD', {
                             minimumFractionDigits: 2,
                             maximumFractionDigits: 2,
                           })}
                         </div>
-                        <p className="text-[11px] text-emerald-100/90 mt-1">
+                        <p className="text-[10.5px] text-emerald-100/85 truncate text-right">
                           {matchedOfficerAccount.balance > 0
-                            ? 'Credit balance held for you at the office vault.'
+                            ? 'Office owes you'
                             : matchedOfficerAccount.balance < 0
-                            ? 'Advance due back to the office vault.'
-                            : 'Your account is settled with the office.'}
+                            ? 'Due to office'
+                            : 'Settled'}
                         </p>
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 md:grid-cols-1 gap-2.5">
-                      <div className="brimp-stat-in px-3.5 py-3 rounded-[14px] flex items-center justify-between gap-2.5">
+                    <div className="grid grid-cols-2 md:grid-cols-1 gap-2">
+                      <div className="brimp-stat-in px-3 py-2 rounded-[12px] flex items-center justify-between gap-2">
                         <div className="min-w-0">
-                          <p className="text-[11px] font-semibold text-[var(--text-secondary)]">
+                          <p className="text-[10.5px] font-semibold text-[var(--text-secondary)]">
                             অফিসে জমা · In
                           </p>
-                          <p className="text-lg font-extrabold text-[var(--accent)] tabular-nums mt-0.5">
+                          <p className="text-[15px] font-extrabold text-[var(--accent)] tabular-nums leading-tight mt-0.5">
                             ৳
                             {matchedOfficerAccount.totalIn.toLocaleString('en-BD', {
                               minimumFractionDigits: 0,
@@ -1818,16 +1878,16 @@ export default function App({
                             })}
                           </p>
                         </div>
-                        <span className="w-8 h-8 rounded-lg bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent)] flex items-center justify-center shrink-0">
-                          <i className="fa-solid fa-arrow-down-long text-xs"></i>
+                        <span className="w-7 h-7 rounded-lg bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent)] flex items-center justify-center shrink-0">
+                          <i className="fa-solid fa-arrow-down-long text-[11px]"></i>
                         </span>
                       </div>
-                      <div className="brimp-stat-out px-3.5 py-3 rounded-[14px] flex items-center justify-between gap-2.5">
+                      <div className="brimp-stat-out px-3 py-2 rounded-[12px] flex items-center justify-between gap-2">
                         <div className="min-w-0">
-                          <p className="text-[11px] font-semibold text-[var(--text-secondary)]">
+                          <p className="text-[10.5px] font-semibold text-[var(--text-secondary)]">
                             উত্তোলন · Out
                           </p>
-                          <p className="text-lg font-extrabold text-[var(--danger)] tabular-nums mt-0.5">
+                          <p className="text-[15px] font-extrabold text-[var(--danger)] tabular-nums leading-tight mt-0.5">
                             ৳
                             {matchedOfficerAccount.totalOut.toLocaleString('en-BD', {
                               minimumFractionDigits: 0,
@@ -1835,8 +1895,8 @@ export default function App({
                             })}
                           </p>
                         </div>
-                        <span className="w-8 h-8 rounded-lg bg-[var(--danger-soft)] border border-[rgba(220,38,38,0.28)] text-[var(--danger)] flex items-center justify-center shrink-0">
-                          <i className="fa-solid fa-arrow-up-long text-xs"></i>
+                        <span className="w-7 h-7 rounded-lg bg-[var(--danger-soft)] border border-[rgba(220,38,38,0.28)] text-[var(--danger)] flex items-center justify-center shrink-0">
+                          <i className="fa-solid fa-arrow-up-long text-[11px]"></i>
                         </span>
                       </div>
                     </div>
@@ -2042,21 +2102,21 @@ export default function App({
         {/* DASHBOARD PAGE */}
         {isLoggedIn && activePage === 'dashboard-page' && (
           <div id="dashboard-page" className="page">
-            {/* Redecorated Central Vault Balance & Monthly Cashflow Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-3">
-              <div className="md:col-span-2 brimp-vault-hero p-4 sm:p-5 flex flex-col justify-between gap-4">
-                <div className="relative z-10 flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <span className="w-10 h-10 rounded-xl bg-white/15 border border-white/25 flex items-center justify-center text-white shrink-0">
-                      <i className="fa-solid fa-building-columns text-base"></i>
+            {/* Compact Minimal Central Vault & Monthly Cashflow Grid */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 mb-2.5">
+              <div className="md:col-span-2 brimp-vault-hero px-3.5 py-3 flex flex-col justify-between gap-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="w-7 h-7 rounded-lg bg-white/15 border border-white/25 flex items-center justify-center text-white shrink-0">
+                      <i className="fa-solid fa-building-columns text-xs"></i>
                     </span>
                     <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <p className="text-[12px] font-bold text-emerald-50 truncate">
-                          Central Vault Balance
+                      <div className="flex items-center gap-1.5">
+                        <p className="text-[12px] font-bold text-white leading-tight truncate">
+                          Central Vault
                         </p>
                         <span
-                          className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-emerald-100/90"
+                          className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-100/90"
                           title={
                             isOnline && firebaseConnected
                               ? 'Synced with portal Firestore database'
@@ -2084,18 +2144,16 @@ export default function App({
                           </span>
                         </span>
                       </div>
-                      <p className="text-[11px] text-emerald-100/80 truncate mt-0.5" id="month-label">
-                        {getDhakaMonthLabel()} · G4S Cumilla Branch
+                      <p className="text-[10.5px] text-emerald-100/80 leading-tight truncate" id="month-label">
+                        {getDhakaMonthLabel()} · G4S Cumilla
                       </p>
                     </div>
                   </div>
                   <span
-                    className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold whitespace-nowrap shrink-0 ${
+                    className={`px-2 py-0.5 rounded-md border text-[10.5px] font-bold whitespace-nowrap shrink-0 ${
                       logsWithBalData.centralBalance > 0
-                        ? 'bg-red-500/20 border-red-300/40 text-red-50'
-                        : logsWithBalData.centralBalance < 0
-                        ? 'bg-white/15 border-emerald-200/40 text-emerald-50'
-                        : 'bg-white/12 border-white/25 text-emerald-50'
+                        ? 'bg-red-500/25 border-red-200/45 text-white'
+                        : 'bg-white/15 border-white/25 text-white'
                     }`}
                   >
                     {logsWithBalData.centralBalance > 0
@@ -2106,71 +2164,70 @@ export default function App({
                   </span>
                 </div>
 
-                <div className="relative z-10 pt-3 border-t border-white/15 flex flex-wrap items-end justify-between gap-3">
-                  <div>
-                    <p className="text-[10.5px] font-medium text-emerald-100/80 mb-0.5">
-                      Available Balance
-                    </p>
-                    <div className="flex items-baseline gap-1.5">
-                      <span
-                        className="text-sm font-bold text-emerald-100"
-                        id="card-curr-label"
-                      >
-                        BDT
-                      </span>
-                      <h2
-                        className="text-[28px] sm:text-[32px] font-extrabold tracking-tight text-white tabular-nums leading-none"
-                        id="cb-display"
-                      >
-                        {Math.abs(logsWithBalData.centralBalance).toLocaleString(
-                          'en-BD',
-                          { minimumFractionDigits: 2 }
-                        )}
-                      </h2>
-                    </div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-baseline gap-1.5">
+                    <span
+                      className="text-xs font-bold text-emerald-100"
+                      id="card-curr-label"
+                    >
+                      BDT
+                    </span>
+                    <h2
+                      className="text-[22px] sm:text-[26px] font-extrabold tracking-tight text-white tabular-nums leading-none"
+                      id="cb-display"
+                    >
+                      {Math.abs(logsWithBalData.centralBalance).toLocaleString(
+                        'en-BD',
+                        { minimumFractionDigits: 2 }
+                      )}
+                    </h2>
                   </div>
                   <button
+                    type="button"
                     onClick={() => showPage('entry-page')}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white text-[#065f46] text-xs font-bold border border-emerald-100 hover:bg-emerald-50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                    className="brimp-post-btn"
+                    title="Post Transaction"
                   >
-                    <i className="fas fa-plus text-[11px]"></i>
+                    <span className="brimp-post-btn-icon" aria-hidden="true">
+                      <i className="fa-solid fa-plus"></i>
+                    </span>
                     <span>Post Entry</span>
                   </button>
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 md:grid-cols-1 gap-2.5">
-                <div className="brimp-stat-in px-3.5 py-3 rounded-[14px] flex items-center justify-between gap-2.5">
+              <div className="grid grid-cols-2 md:grid-cols-1 gap-2">
+                <div className="brimp-stat-in px-3 py-2 rounded-[12px] flex items-center justify-between gap-2">
                   <div className="min-w-0">
-                    <span className="text-[11px] font-semibold text-[var(--text-secondary)] block">
-                      Monthly In · অফিসে জমা
+                    <span className="text-[10.5px] font-semibold text-[var(--text-secondary)] block truncate">
+                      In · অফিসে জমা
                     </span>
                     <p
-                      className="text-lg font-extrabold text-[var(--accent)] tabular-nums mt-0.5 whitespace-nowrap"
+                      className="text-[15px] font-extrabold text-[var(--accent)] tabular-nums leading-tight mt-0.5 whitespace-nowrap"
                       id="month-received"
                     >
                       {fmt(logsWithBalData.monthlyIn)}
                     </p>
                   </div>
-                  <span className="w-8 h-8 rounded-lg bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent)] flex items-center justify-center shrink-0">
-                    <i className="fa-solid fa-arrow-down-long text-xs"></i>
+                  <span className="w-7 h-7 rounded-lg bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent)] flex items-center justify-center shrink-0">
+                    <i className="fa-solid fa-arrow-down-long text-[11px]"></i>
                   </span>
                 </div>
 
-                <div className="brimp-stat-out px-3.5 py-3 rounded-[14px] flex items-center justify-between gap-2.5">
+                <div className="brimp-stat-out px-3 py-2 rounded-[12px] flex items-center justify-between gap-2">
                   <div className="min-w-0">
-                    <span className="text-[11px] font-semibold text-[var(--text-secondary)] block">
-                      Monthly Out · উত্তোলন
+                    <span className="text-[10.5px] font-semibold text-[var(--text-secondary)] block truncate">
+                      Out · উত্তোলন
                     </span>
                     <p
-                      className="text-lg font-extrabold text-[var(--danger)] tabular-nums mt-0.5 whitespace-nowrap"
+                      className="text-[15px] font-extrabold text-[var(--danger)] tabular-nums leading-tight mt-0.5 whitespace-nowrap"
                       id="month-advanced"
                     >
                       {fmt(logsWithBalData.monthlyOut)}
                     </p>
                   </div>
-                  <span className="w-8 h-8 rounded-lg bg-[var(--danger-soft)] border border-[rgba(220,38,38,0.28)] text-[var(--danger)] flex items-center justify-center shrink-0">
-                    <i className="fa-solid fa-arrow-up-long text-xs"></i>
+                  <span className="w-7 h-7 rounded-lg bg-[var(--danger-soft)] border border-[rgba(220,38,38,0.28)] text-[var(--danger)] flex items-center justify-center shrink-0">
+                    <i className="fa-solid fa-arrow-up-long text-[11px]"></i>
                   </span>
                 </div>
               </div>
@@ -2565,8 +2622,14 @@ export default function App({
                 </button>
               </div>
 
-              <button onClick={handlePostTxn} className="btn-action py-4">
-                <i className="fa-solid fa-cloud-arrow-up"></i> Execute Transaction
+              <button
+                onClick={handlePostTxn}
+                className="btn-action !py-3 !text-[13px] !rounded-xl shadow-sm"
+              >
+                <span className="w-5 h-5 rounded-md bg-white/20 flex items-center justify-center text-[11px]">
+                  <i className="fa-solid fa-paper-plane"></i>
+                </span>
+                <span>Post Transaction</span>
               </button>
             </div>
           </div>

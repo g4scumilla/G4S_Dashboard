@@ -301,6 +301,74 @@ html.dark body {
   border-color: rgba(254, 202, 202, 0.78);
 }
 
+.btn-topbar-live {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 33px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(167, 243, 208, 0.45);
+  background-color: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  font-family: var(--font-sans);
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 150ms ease, border-color 150ms ease, transform 120ms ease;
+}
+
+.btn-topbar-live:hover {
+  background-color: rgba(255, 255, 255, 0.25);
+  border-color: rgba(255, 255, 255, 0.58);
+}
+
+.btn-topbar-live:active {
+  transform: scale(0.96);
+}
+
+.topbar-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background-color: #6ee7b7;
+  box-shadow: 0 0 0 2px rgba(110, 231, 183, 0.28);
+  flex-shrink: 0;
+}
+
+@keyframes topbar-live-pulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.5;
+    transform: scale(0.84);
+  }
+}
+
+.btn-topbar-live.is-syncing .topbar-live-dot {
+  background-color: #fde68a;
+  box-shadow: 0 0 0 2px rgba(253, 230, 138, 0.28);
+  animation: topbar-live-pulse 1s ease-in-out infinite;
+}
+
+.btn-topbar-live.is-offline {
+  background-color: rgba(245, 158, 11, 0.24);
+  border-color: rgba(253, 211, 77, 0.58);
+  color: #fef3c7;
+}
+
+.btn-topbar-live.is-offline .topbar-live-dot {
+  background-color: #fcd34d;
+  box-shadow: none;
+  animation: none;
+}
+
 /* Compact Bordered EN / BN Language Menu */
 .lang-menu-wrap {
   position: relative;
@@ -5065,6 +5133,19 @@ html.dark .mobile-bottom-nav {
     width: 30px;
     height: 30px;
     border-radius: 9px;
+  }
+
+  .btn-topbar-live {
+    height: 30px;
+    padding: 0 8px;
+    font-size: 0.7rem;
+    gap: 5px;
+    border-radius: 9px;
+  }
+
+  .topbar-live-dot {
+    width: 6px;
+    height: 6px;
   }
 
   .btn-topbar-lang {
@@ -11287,6 +11368,7 @@ body[data-auth="guest"] {
 }
 
 body[data-auth="guest"] .topbar-nav,
+body[data-auth="guest"] #topbar-live-btn,
 body[data-auth="guest"] #topbar-signout-btn,
 body[data-auth="guest"] #mobile-bottom-nav {
   display: none !important;
@@ -17481,6 +17563,39 @@ body.app-shell-revealing .main-shell {
   color: #dc2626;
 }
 
+.topbar .btn-topbar-live {
+  border-color: #6ee7b7;
+  background-color: rgba(255, 255, 255, 0.85);
+  color: #065f46;
+}
+
+.topbar .btn-topbar-live:hover {
+  background-color: #ffffff;
+  border-color: #34d399;
+  color: #064e3b;
+}
+
+.topbar .btn-topbar-live .topbar-live-dot {
+  background-color: #10b981;
+  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.22);
+}
+
+.topbar .btn-topbar-live.is-syncing .topbar-live-dot {
+  background-color: #f59e0b;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.22);
+}
+
+.topbar .btn-topbar-live.is-offline {
+  background-color: #fffbeb;
+  border-color: #fcd34d;
+  color: #92400e;
+}
+
+.topbar .btn-topbar-live.is-offline .topbar-live-dot {
+  background-color: #f59e0b;
+  box-shadow: none;
+}
+
 .topbar .notice-card {
   box-shadow: 0 1px 4px -2px rgba(6, 78, 59, 0.12);
 }
@@ -17538,6 +17653,39 @@ html.dark .topbar .btn-topbar-signout:hover {
   background-color: rgba(220, 38, 38, 0.28);
   border-color: rgba(248, 113, 113, 0.55);
   color: #fecaca;
+}
+
+html.dark .topbar .btn-topbar-live {
+  border-color: rgba(110, 231, 183, 0.34);
+  background-color: rgba(16, 185, 129, 0.14);
+  color: #ecfdf5;
+}
+
+html.dark .topbar .btn-topbar-live:hover {
+  background-color: rgba(16, 185, 129, 0.24);
+  border-color: rgba(110, 231, 183, 0.56);
+  color: #ffffff;
+}
+
+html.dark .topbar .btn-topbar-live .topbar-live-dot {
+  background-color: #34d399;
+  box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.25);
+}
+
+html.dark .topbar .btn-topbar-live.is-syncing .topbar-live-dot {
+  background-color: #fbbf24;
+  box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.26);
+}
+
+html.dark .topbar .btn-topbar-live.is-offline {
+  background-color: rgba(245, 158, 11, 0.2);
+  border-color: rgba(251, 191, 36, 0.45);
+  color: #fde68a;
+}
+
+html.dark .topbar .btn-topbar-live.is-offline .topbar-live-dot {
+  background-color: #fbbf24;
+  box-shadow: none;
 }
 /* End TRIAL: Light Emerald Top Header */
 
