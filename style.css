@@ -24360,6 +24360,198 @@ html.dark .nr-col-chip.is-active .nr-col-chip-count {
   color: #a7f3d0;
 }
 
+/* Nominal Roll Column Rearrangement List */
+.nr-cols-order-wrap {
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.nr-cols-order-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+.nr-cols-order-hint {
+  font-size: 0.67rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.nr-cols-order-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.nr-col-order-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 4px 7px;
+  border-radius: 8px;
+  border: 1.5px solid var(--border-subtle);
+  background: var(--surface-card, #ffffff);
+  color: var(--text-primary);
+  transition: border-color 0.14s ease, background 0.14s ease, opacity 0.14s ease;
+}
+
+.nr-col-order-item.is-fixed {
+  background: rgba(15, 23, 42, 0.045);
+  border-color: rgba(15, 23, 42, 0.16);
+}
+
+.nr-col-order-item.is-draggable {
+  cursor: grab;
+}
+
+.nr-col-order-item.is-draggable:active {
+  cursor: grabbing;
+}
+
+.nr-col-order-item.is-dragging {
+  opacity: 0.45;
+  border-style: dashed;
+  border-color: var(--accent-emerald);
+}
+
+.nr-col-order-item.is-drag-over {
+  border-color: var(--accent-emerald);
+  background: var(--accent-emerald-soft);
+}
+
+.nr-col-order-pos {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  background: rgba(15, 23, 42, 0.08);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.nr-col-order-grip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  flex-shrink: 0;
+  opacity: 0.72;
+}
+
+.nr-col-order-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 0.75rem;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nr-col-order-tag {
+  font-size: 0.62rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  padding: 2px 6px;
+  border-radius: 5px;
+  border: 1px solid var(--border-subtle);
+  flex-shrink: 0;
+}
+
+.nr-col-order-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.nr-col-order-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface, #f8fafc);
+  color: var(--text-primary);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.nr-col-order-btn:hover:not(:disabled) {
+  border-color: var(--accent-emerald);
+  background: var(--accent-emerald-soft);
+  color: #065f46;
+}
+
+.nr-col-order-btn:disabled {
+  opacity: 0.32;
+  cursor: not-allowed;
+}
+
+.nr-col-order-btn.is-remove:hover:not(:disabled) {
+  border-color: #ef4444;
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+html.dark .nr-col-order-item {
+  background: rgba(15, 23, 42, 0.58);
+  border-color: rgba(148, 163, 184, 0.28);
+  color: #e2e8f0;
+}
+
+html.dark .nr-col-order-item.is-fixed {
+  background: rgba(148, 163, 184, 0.12);
+  border-color: rgba(148, 163, 184, 0.3);
+}
+
+html.dark .nr-col-order-item.is-drag-over {
+  background: rgba(16, 185, 129, 0.18);
+  border-color: #10b981;
+}
+
+html.dark .nr-col-order-pos {
+  background: rgba(148, 163, 184, 0.18);
+  color: #f8fafc;
+}
+
+html.dark .nr-col-order-btn {
+  background: rgba(30, 41, 59, 0.85);
+  border-color: rgba(148, 163, 184, 0.32);
+  color: #e2e8f0;
+}
+
+html.dark .nr-col-order-btn:hover:not(:disabled) {
+  background: rgba(16, 185, 129, 0.2);
+  border-color: #10b981;
+  color: #6ee7b7;
+}
+
+html.dark .nr-col-order-btn.is-remove:hover:not(:disabled) {
+  background: rgba(127, 29, 29, 0.4);
+  border-color: #f87171;
+  color: #fecaca;
+}
+
+
 
 /* ============================================================================
    Guard Info Admin Lookup View (#tools-guard-info-view)

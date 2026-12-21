@@ -251,6 +251,8 @@ const nrState = {
   updateDate: '',
   rows: [],
   selectedOptionalCols: [...NR_DEFAULT_OPTIONAL_KEYS], // Ordered list of active optional column keys
+  columnOrder: [...NR_MANDATORY_KEYS, ...NR_DEFAULT_OPTIONAL_KEYS], // Exact display/export order (Sl locked first)
+  dragColKey: '',
   dynamicColumns: [], // Extra columns discovered from backend [{ key, label, pdfWidth, excelWidth, isText }]
   discoveredKeys: new Set(), // Optional keys confirmed present in backend schema/data
   guardFieldsCache: new Map(), // stripped/exact clock -> { [colKey]: value }
@@ -302,6 +304,14 @@ function findOptionalDefByKey(key) {
   const k = String(key || '').trim();
   if (!k) return null;
   return getAllOptionalDefs().find((d) => d.key === k) || null;
+}
+
+function getColumnDefByKey(key) {
+  const k = String(key || '').trim();
+  if (!k) return null;
+  const mand = NR_MANDATORY_DEFS.find((d) => d.key === k);
+  if (mand) return mand;
+  return findOptionalDefByKey(k);
 }
 
 function matchColumnDefByHeaderOrKey(rawHeaderOrKey, rawLabel = '') {
@@ -372,17 +382,53 @@ function ensureDynamicColumn(rawKey, rawLabel) {
   return def;
 }
 
-function getActiveColumnDefs() {
-  const cols = [...NR_MANDATORY_DEFS];
-  const seen = new Set(NR_MANDATORY_KEYS);
-  (nrState.selectedOptionalCols || []).forEach((k) => {
+function normalizeColumnOrder(orderKeys, optionalSetKeys = null) {
+  const source = Array.isArray(orderKeys) ? orderKeys : [];
+  const allowedOptional = optionalSetKeys
+    ? new Set(Array.from(optionalSetKeys).filter((k) => k && !NR_MANDATORY_KEYS.includes(k)))
+    : null;
+
+  const seen = new Set(['sl']);
+  const result = ['sl'];
+
+  source.forEach((rawKey) => {
+    const k = String(rawKey || '').trim();
     if (!k || seen.has(k)) return;
-    const def = findOptionalDefByKey(k);
-    if (!def || def.mandatory) return;
-    seen.add(def.key);
-    cols.push(def);
+    if (!getColumnDefByKey(k)) return;
+    if (!NR_MANDATORY_KEYS.includes(k) && allowedOptional && !allowedOptional.has(k)) return;
+    seen.add(k);
+    result.push(k);
   });
-  return cols;
+
+  // Ensure mandatory columns (Clock, Name, Rank) are always present
+  NR_MANDATORY_KEYS.forEach((k) => {
+    if (!seen.has(k)) {
+      seen.add(k);
+      result.push(k);
+    }
+  });
+
+  // Append any newly enabled optional columns not yet in source
+  if (allowedOptional) {
+    allowedOptional.forEach((k) => {
+      if (seen.has(k) || !findOptionalDefByKey(k)) return;
+      seen.add(k);
+      // Keep Remarks at the end if it is currently the last column
+      if (k !== 'remarks' && result[result.length - 1] === 'remarks') {
+        result.splice(result.length - 1, 0, k);
+      } else {
+        result.push(k);
+      }
+    });
+  }
+
+  return result;
+}
+
+function getActiveColumnDefs() {
+  const order = normalizeColumnOrder(nrState.columnOrder, nrState.selectedOptionalCols);
+  nrState.columnOrder = order;
+  return order.map((k) => getColumnDefByKey(k)).filter(Boolean);
 }
 
 function getOrderedOptionalSelection(keysList) {
@@ -559,6 +605,7 @@ function saveDraft() {
         clientAddress: nrState.clientAddress,
         updateDate: ensureTodayDate(),
         selectedOptionalCols: nrState.selectedOptionalCols,
+        columnOrder: nrState.columnOrder,
         dynamicColumns: nrState.dynamicColumns,
         rows: nrState.rows
       })
@@ -641,6 +688,14 @@ function loadDraft() {
       } else {
         nrState.selectedOptionalCols = [...NR_DEFAULT_OPTIONAL_KEYS];
       }
+      if (Array.isArray(parsed.columnOrder)) {
+        nrState.columnOrder = normalizeColumnOrder(parsed.columnOrder, nrState.selectedOptionalCols);
+      } else {
+        nrState.columnOrder = normalizeColumnOrder(
+          [...NR_MANDATORY_KEYS, ...nrState.selectedOptionalCols],
+          nrState.selectedOptionalCols
+        );
+      }
       ensureTodayDate();
       nrState.rows = Array.isArray(parsed.rows)
         ? parsed.rows.map((r) => normalizeRowObject(r))
@@ -699,6 +754,7 @@ function startNewClient() {
   ensureTodayDate();
   nrState.rows = [];
   nrState.selectedOptionalCols = [...NR_DEFAULT_OPTIONAL_KEYS];
+  nrState.columnOrder = [...NR_MANDATORY_KEYS, ...NR_DEFAULT_OPTIONAL_KEYS];
   syncHeaderInputs();
   saveDraft();
   renderColumnsPicker();
@@ -1815,6 +1871,42 @@ function getColumnAvailabilityCount() {
   return count;
 }
 
+function applyColumnOrderChange(newOrder, msg) {
+  nrState.columnOrder = normalizeColumnOrder(newOrder, nrState.selectedOptionalCols);
+  nrState.selectedOptionalCols = nrState.columnOrder.filter((k) => !NR_MANDATORY_KEYS.includes(k));
+  saveDraft();
+  renderColumnsPicker();
+  renderRows();
+  if (msg) showBanner('success', msg);
+  if (nrState.rows.length > 0 && nrState.clientName.trim()) {
+    queueRealtimeSheetSync(tr('nr.colsSyncedOk', 'Updated columns & saved to Google Sheet.'), false);
+  }
+}
+
+function moveColumnByKey(colKey, delta) {
+  const order = normalizeColumnOrder(nrState.columnOrder, nrState.selectedOptionalCols);
+  const idx = order.indexOf(colKey);
+  if (idx <= 0) return; // Never move Sl (index 0)
+  const target = idx + delta;
+  if (target < 1 || target >= order.length) return;
+  const copy = order.slice();
+  const [item] = copy.splice(idx, 1);
+  copy.splice(target, 0, item);
+  applyColumnOrderChange(copy, tr('nr.colsOrderMovedOk', 'Column order updated.'));
+}
+
+function reorderColumnBeforeTarget(sourceKey, targetKey) {
+  if (!sourceKey || !targetKey || sourceKey === targetKey || sourceKey === 'sl' || targetKey === 'sl') return;
+  const order = normalizeColumnOrder(nrState.columnOrder, nrState.selectedOptionalCols);
+  const fromIdx = order.indexOf(sourceKey);
+  const toIdx = order.indexOf(targetKey);
+  if (fromIdx <= 0 || toIdx <= 0) return;
+  const copy = order.slice();
+  const [item] = copy.splice(fromIdx, 1);
+  copy.splice(toIdx, 0, item);
+  applyColumnOrderChange(copy, tr('nr.colsOrderMovedOk', 'Column order updated.'));
+}
+
 function toggleOptionalColumn(colKey) {
   const def = findOptionalDefByKey(colKey);
   if (!def || def.mandatory) return;
@@ -1823,7 +1915,10 @@ function toggleOptionalColumn(colKey) {
   if (turningOn) active.add(def.key);
   else active.delete(def.key);
 
-  nrState.selectedOptionalCols = getOrderedOptionalSelection(Array.from(active));
+  const nextOptionalList = Array.from(active);
+  const nextOrder = normalizeColumnOrder(nrState.columnOrder, nextOptionalList);
+  nrState.columnOrder = nextOrder;
+  nrState.selectedOptionalCols = nextOrder.filter((k) => !NR_MANDATORY_KEYS.includes(k));
   saveDraft();
   renderColumnsPicker();
   renderRows();
@@ -1838,6 +1933,7 @@ function toggleOptionalColumn(colKey) {
 
 function resetColumnsToDefault() {
   nrState.selectedOptionalCols = [...NR_DEFAULT_OPTIONAL_KEYS];
+  nrState.columnOrder = [...NR_MANDATORY_KEYS, ...NR_DEFAULT_OPTIONAL_KEYS];
   saveDraft();
   renderColumnsPicker();
   renderRows();
@@ -1845,6 +1941,132 @@ function resetColumnsToDefault() {
   if (nrState.rows.length > 0 && nrState.clientName.trim()) {
     queueRealtimeSheetSync(tr('nr.colsSyncedOk', 'Updated columns & saved to Google Sheet.'), false);
   }
+}
+
+function renderColumnsOrderList() {
+  const listEl = nrState.els.colsOrderList;
+  if (!listEl) return;
+
+  const activeCols = getActiveColumnDefs();
+  listEl.innerHTML = '';
+
+  activeCols.forEach((col, idx) => {
+    const isSl = col.key === 'sl';
+    const isMand = Boolean(col.mandatory);
+    const item = document.createElement('div');
+    item.className = 'nr-col-order-item' + (isSl ? ' is-fixed' : ' is-draggable');
+    item.setAttribute('role', 'listitem');
+    item.dataset.colKey = col.key;
+
+    if (!isSl) {
+      item.draggable = true;
+      item.addEventListener('dragstart', (evt) => {
+        nrState.dragColKey = col.key;
+        item.classList.add('is-dragging');
+        try {
+          evt.dataTransfer.effectAllowed = 'move';
+          evt.dataTransfer.setData('text/plain', col.key);
+        } catch (_) {}
+      });
+      item.addEventListener('dragend', () => {
+        nrState.dragColKey = '';
+        item.classList.remove('is-dragging');
+        listEl.querySelectorAll('.is-drag-over').forEach((n) => n.classList.remove('is-drag-over'));
+      });
+      item.addEventListener('dragover', (evt) => {
+        if (!nrState.dragColKey || nrState.dragColKey === col.key) return;
+        evt.preventDefault();
+        item.classList.add('is-drag-over');
+      });
+      item.addEventListener('dragleave', () => {
+        item.classList.remove('is-drag-over');
+      });
+      item.addEventListener('drop', (evt) => {
+        evt.preventDefault();
+        item.classList.remove('is-drag-over');
+        const srcKey = nrState.dragColKey || (evt.dataTransfer && evt.dataTransfer.getData('text/plain')) || '';
+        nrState.dragColKey = '';
+        if (srcKey && srcKey !== col.key) {
+          reorderColumnBeforeTarget(srcKey, col.key);
+        }
+      });
+    }
+
+    const pos = document.createElement('span');
+    pos.className = 'nr-col-order-pos';
+    pos.textContent = String(idx + 1);
+    item.appendChild(pos);
+
+    if (!isSl) {
+      const grip = document.createElement('span');
+      grip.className = 'nr-col-order-grip';
+      grip.setAttribute('aria-hidden', 'true');
+      grip.innerHTML =
+        '<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>';
+      item.appendChild(grip);
+    }
+
+    const name = document.createElement('span');
+    name.className = 'nr-col-order-name';
+    name.textContent = col.label;
+    item.appendChild(name);
+
+    if (isSl) {
+      const fixedTag = document.createElement('span');
+      fixedTag.className = 'nr-col-order-tag';
+      fixedTag.textContent = tr('nr.colsOrderFixed', 'Fixed');
+      item.appendChild(fixedTag);
+    } else {
+      if (isMand) {
+        const reqTag = document.createElement('span');
+        reqTag.className = 'nr-col-order-tag';
+        reqTag.textContent = tr('nr.colsMandatoryTag', 'Required');
+        item.appendChild(reqTag);
+      }
+
+      const actions = document.createElement('div');
+      actions.className = 'nr-col-order-actions';
+
+      const upBtn = document.createElement('button');
+      upBtn.type = 'button';
+      upBtn.className = 'nr-col-order-btn';
+      upBtn.disabled = idx <= 1;
+      upBtn.title = tr('nr.colsOrderMoveUp', 'Move column earlier');
+      upBtn.setAttribute('aria-label', `${col.label}: ${tr('nr.colsOrderMoveUp', 'Move column earlier')}`);
+      upBtn.innerHTML =
+        '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg>';
+      upBtn.addEventListener('click', () => moveColumnByKey(col.key, -1));
+
+      const downBtn = document.createElement('button');
+      downBtn.type = 'button';
+      downBtn.className = 'nr-col-order-btn';
+      downBtn.disabled = idx >= activeCols.length - 1;
+      downBtn.title = tr('nr.colsOrderMoveDown', 'Move column later');
+      downBtn.setAttribute('aria-label', `${col.label}: ${tr('nr.colsOrderMoveDown', 'Move column later')}`);
+      downBtn.innerHTML =
+        '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';
+      downBtn.addEventListener('click', () => moveColumnByKey(col.key, 1));
+
+      actions.appendChild(upBtn);
+      actions.appendChild(downBtn);
+
+      if (!isMand) {
+        const rmBtn = document.createElement('button');
+        rmBtn.type = 'button';
+        rmBtn.className = 'nr-col-order-btn is-remove';
+        rmBtn.title = tr('nr.remove', 'Remove');
+        rmBtn.setAttribute('aria-label', `${tr('nr.remove', 'Remove')} ${col.label}`);
+        rmBtn.innerHTML =
+          '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
+        rmBtn.addEventListener('click', () => toggleOptionalColumn(col.key));
+        actions.appendChild(rmBtn);
+      }
+
+      item.appendChild(actions);
+    }
+
+    listEl.appendChild(item);
+  });
 }
 
 function renderColumnsPicker() {
@@ -1938,6 +2160,7 @@ function renderColumnsPicker() {
       statusEl.classList.remove('is-loading');
     }
   }
+  renderColumnsOrderList();
 }
 
 function renderRows() {
@@ -2085,21 +2308,27 @@ async function openSavedClient(sheetName) {
     // Update Date is always today's date
     ensureTodayDate();
 
-    // Restore columns from saved sheet header if present
+    // Restore columns & exact saved order from sheet header if present
     if (Array.isArray(rec.columns) && rec.columns.length > 0) {
+      const restoredOrder = [];
       const restoredOpt = [];
       rec.columns.forEach((col) => {
         const keyOrLabel = typeof col === 'string' ? col : (col.key || col.label || '');
         const lbl = typeof col === 'string' ? col : (col.label || col.key || '');
         const def = ensureDynamicColumn(keyOrLabel, lbl);
-        if (def && !def.mandatory && !restoredOpt.includes(def.key)) {
-          restoredOpt.push(def.key);
-          nrState.discoveredKeys.add(def.key);
+        if (def && !restoredOrder.includes(def.key)) {
+          restoredOrder.push(def.key);
+          if (!def.mandatory) {
+            restoredOpt.push(def.key);
+            nrState.discoveredKeys.add(def.key);
+          }
         }
       });
-      nrState.selectedOptionalCols = getOrderedOptionalSelection(restoredOpt);
+      nrState.selectedOptionalCols = restoredOpt;
+      nrState.columnOrder = normalizeColumnOrder(restoredOrder, restoredOpt);
     } else {
       nrState.selectedOptionalCols = [...NR_DEFAULT_OPTIONAL_KEYS];
+      nrState.columnOrder = [...NR_MANDATORY_KEYS, ...NR_DEFAULT_OPTIONAL_KEYS];
     }
 
     nrState.rows = Array.isArray(rec.rows)
@@ -3088,6 +3317,7 @@ export function initNominalRollModule(deps = {}) {
     headerFields: $('nr-header-fields'),
     colsMandatory: $('nr-cols-mandatory'),
     colsOptional: $('nr-cols-optional'),
+    colsOrderList: $('nr-cols-order-list'),
     colsStatus: $('nr-cols-status'),
     colsResetBtn: $('nr-cols-reset-btn'),
     tableWrap: $('nr-table-wrap'),
