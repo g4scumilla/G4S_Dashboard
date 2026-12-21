@@ -299,12 +299,12 @@
     background: var(--bg-card);
     padding: 9px 12px;
     margin: 0 0 12px 0;
-    border: 1px solid var(--border-color);
+    border: 1px solid var(--border-strong);
     border-radius: 12px;
     display: flex;
     align-items: center;
     gap: 10px;
-    box-shadow: none;
+    box-shadow: 0 1px 2px rgba(6, 78, 59, 0.04);
 }
 
 /* ==================== QUICK SHORTCUT STRIP ==================== */
@@ -328,19 +328,29 @@
     gap: 7px;
     padding: 9px 10px;
     border-radius: 11px;
-    border: 1px solid var(--border-color);
+    border: 1px solid var(--border-strong);
     background: var(--bg-card);
     color: var(--text-primary);
     font-size: 12px;
     font-weight: 700;
     cursor: pointer;
+    box-shadow: 0 1px 2px rgba(6, 78, 59, 0.04);
     transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
     white-space: nowrap;
 }
 
 #brimp-root .brimp-quick-btn i {
+    width: 22px;
+    height: 22px;
+    border-radius: 7px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--accent-soft);
+    border: 1px solid var(--accent-border);
     color: var(--accent);
-    font-size: 12px;
+    font-size: 10.5px;
+    flex-shrink: 0;
 }
 
 #brimp-root .brimp-quick-btn:hover {
