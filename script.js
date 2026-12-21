@@ -92,15 +92,73 @@ import {
 
 let brimpMounted = false;
 let brimpMountPromise = null;
+let brimpMountMod = null;
+
+function getCurrentBrimpDevUser() {
+  if (isDeveloperLoggedIn()) {
+    const admin = getActiveAdminUser();
+    if (!admin) return null;
+    return {
+      username: String(admin.username || admin.usernameKey || 'developer').trim(),
+      displayName: String(admin.displayName || admin.fullName || admin.username || 'Developer').trim(),
+      email: String(admin.email || '').trim(),
+      phone: String(admin.phone || '').trim(),
+      designation: String(admin.designation || 'Developer').trim(),
+      role: 'developer'
+    };
+  }
+  if (isOfficerLoggedIn()) {
+    const officer = getActiveOfficerUser();
+    if (!officer) return null;
+    return {
+      username: String(officer.personnelCode || officer.userId || '').trim(),
+      personnelCode: String(officer.personnelCode || '').trim(),
+      displayName: String(officer.fullName || officer.personnelCode || 'Officer').trim(),
+      email: String(officer.email || '').trim(),
+      phone: String(officer.phone || '').trim(),
+      designation: String(officer.designation || 'Officer').trim(),
+      role: 'officer'
+    };
+  }
+  if (isAttendanceAdminLoggedIn()) {
+    const admin = getActiveAdminUser();
+    if (!admin) return null;
+    return {
+      username: String(admin.username || admin.usernameKey || 'admin').trim(),
+      displayName: String(admin.displayName || admin.fullName || admin.username || 'Admin').trim(),
+      email: String(admin.email || '').trim(),
+      phone: String(admin.phone || '').trim(),
+      designation: String(admin.designation || 'Admin').trim(),
+      role: String(admin.role || 'admin')
+    };
+  }
+  return null;
+}
+
+function syncBrimpDevSession() {
+  const container = document.getElementById('brimp-react-root');
+  if (!container || !brimpMountMod || typeof brimpMountMod.mountBrimpApp !== 'function') return;
+  brimpMountMod.mountBrimpApp(container, getCurrentBrimpDevUser());
+}
+
+window.addEventListener('g4s:admin-auth-changed', syncBrimpDevSession);
+window.addEventListener('g4s:admin-session-restored', syncBrimpDevSession);
+window.addEventListener('g4s:admin-profile-synced', syncBrimpDevSession);
+window.addEventListener('g4s:officer-auth-changed', syncBrimpDevSession);
+
 function ensureBrimpMounted() {
-  if (brimpMounted) return;
   const container = document.getElementById('brimp-react-root');
   if (!container) return;
+  if (brimpMounted && brimpMountMod) {
+    syncBrimpDevSession();
+    return;
+  }
   if (!brimpMountPromise) {
     brimpMountPromise = import('./src/brimp/mountBrimp.tsx')
       .then((mod) => {
         if (mod && typeof mod.mountBrimpApp === 'function') {
-          mod.mountBrimpApp(container);
+          brimpMountMod = mod;
+          mod.mountBrimpApp(container, getCurrentBrimpDevUser());
           brimpMounted = true;
         }
       })
@@ -4879,7 +4937,8 @@ function syncMobileBottomNav(hash) {
     normalized === '#tools-about' ||
     normalized === '#tools-contact';
 
-  const activeRoute = isTools ? 'tools' : 'portal';
+  const isDevHome = isDeveloperLoggedIn() && !isOfficerLoggedIn() && normalized === '#tools-brimp';
+  const activeRoute = isDevHome ? 'portal' : isTools ? 'tools' : 'portal';
 
   if (els.mobileBottomNav) {
     els.mobileBottomNav.querySelectorAll('.bottom-nav-item[data-route]').forEach((item) => {
@@ -5029,6 +5088,10 @@ function syncAppAuthChrome(anyLoggedIn) {
   if (toolsAdminSection) {
     toolsAdminSection.classList.toggle('hidden', officerOnly);
   }
+  const toolsDevSection = document.getElementById('tools-developer-section');
+  if (toolsDevSection) {
+    toolsDevSection.classList.toggle('hidden', nonDev);
+  }
   if (els.toolsBrimpLink) {
     els.toolsBrimpLink.classList.toggle('hidden', nonDev);
   }
@@ -5072,6 +5135,13 @@ function syncAppAuthChrome(anyLoggedIn) {
   if (toolsFilterAdminTab) {
     toolsFilterAdminTab.classList.toggle('hidden', officerOnly);
     if (officerOnly && activeToolsMenuFilter === 'admin') {
+      setActiveToolsMenuFilter('all');
+    }
+  }
+  const toolsFilterDevTab = document.getElementById('tools-filter-dev-tab');
+  if (toolsFilterDevTab) {
+    toolsFilterDevTab.classList.toggle('hidden', nonDev);
+    if (nonDev && activeToolsMenuFilter === 'dev') {
       setActiveToolsMenuFilter('all');
     }
   }
@@ -5376,11 +5446,12 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
     !officerOn &&
     adminOn
   ) {
+    const defaultAdminHome = devOn ? '#tools-brimp' : '#tools-attendance-admin';
     try {
-      history.replaceState(null, '', '#tools-attendance-admin');
-      hash = '#tools-attendance-admin';
+      history.replaceState(null, '', defaultAdminHome);
+      hash = defaultAdminHome;
     } catch (_) {
-      window.location.hash = '#tools-attendance-admin';
+      window.location.hash = defaultAdminHome;
       return;
     }
   } else if (
@@ -5399,7 +5470,6 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
       hash === '#tools-recruitment-bill' ||
       hash === '#tools-script-runner' ||
       hash === '#tools-guard-info' ||
-      hash === '#tools-brimp' ||
       isBackupRouteHash(hash))
   ) {
     try {
@@ -5412,8 +5482,7 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
   } else if (
     anyLoggedIn &&
     !devOn &&
-    (hash === '#tools-brimp' ||
-      hash === '#tools-user-management' ||
+    (hash === '#tools-user-management' ||
       hash === '#tools-users' ||
       hash === '#tools-push-notifications' ||
       hash === '#tools-notifications' ||
@@ -5652,9 +5721,31 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
     activeRouteKey = `finance:${finSlug}:${anyLoggedIn ? 'in' : 'guest'}`;
   } else if (hash === '#tools-brimp') {
     showElement(els.toolsBrimpView);
+    const brimpBackBtn = document.getElementById('brimp-back-btn');
+    const brimpHeaderEl = els.toolsBrimpView ? els.toolsBrimpView.querySelector('.ata-header-copy') : null;
+    if (brimpBackBtn) {
+      brimpBackBtn.setAttribute('href', devOn ? '#tools' : '#tools-finance');
+    }
+    if (brimpHeaderEl) {
+      const eyebrowEl = brimpHeaderEl.querySelector('.menu-mod-eyebrow');
+      const titleEl = brimpHeaderEl.querySelector('.ata-header-title');
+      const subEl = brimpHeaderEl.querySelector('.ata-header-sub');
+      if (eyebrowEl) {
+        eyebrowEl.setAttribute('data-i18n', devOn ? 'menuHeader.eyebrow.brimp' : 'fin.myImprest.eyebrow');
+        eyebrowEl.textContent = devOn ? t('menuHeader.eyebrow.brimp') : t('fin.myImprest.eyebrow');
+      }
+      if (titleEl) {
+        titleEl.setAttribute('data-i18n', devOn ? 'tools.brimp.title' : 'fin.myImprest.title');
+        titleEl.textContent = devOn ? t('tools.brimp.title') : t('fin.myImprest.title');
+      }
+      if (subEl) {
+        subEl.setAttribute('data-i18n', devOn ? 'tools.brimp.viewSub' : 'fin.myImprest.viewSub');
+        subEl.textContent = devOn ? t('tools.brimp.viewSub') : t('fin.myImprest.viewSub');
+      }
+    }
     ensureBrimpMounted();
     activeViewEl = els.toolsBrimpView;
-    activeRouteKey = `brimp:${anyLoggedIn ? 'in' : 'guest'}`;
+    activeRouteKey = `brimp:${devOn ? 'dev' : anyLoggedIn ? 'officer' : 'guest'}`;
   } else if (hash === '#tools-script-runner') {
     showElement(els.toolsScriptRunnerView);
     window.dispatchEvent(new CustomEvent('g4s:open-script-runner'));

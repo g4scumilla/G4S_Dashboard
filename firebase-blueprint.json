@@ -124,6 +124,50 @@
         "updatedAtMs": { "type": "integer" }
       },
       "required": ["id", "dateKey", "readUnits", "writeUnits", "deleteUnits", "readOps", "writeOps", "deleteOps", "egressBytes", "updatedAtMs"]
+    },
+    "BrimpStaff": {
+      "title": "BRIMP Staff",
+      "description": "Branch imprest staff profile and current running balance",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "desig": { "type": "string", "maxLength": 100 },
+        "phone": { "type": "string", "maxLength": 50 },
+        "email": { "type": "string", "maxLength": 150 },
+        "balance": { "type": "number" },
+        "updatedAtMs": { "type": "integer" }
+      },
+      "required": ["id", "name", "desig", "phone", "email", "balance", "updatedAtMs"]
+    },
+    "BrimpLog": {
+      "title": "BRIMP Transaction Log",
+      "description": "Imprest cash transaction entry linked to a BRIMP staff profile",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "staffId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "staffName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "amount": { "type": "number" },
+        "type": { "type": "string", "enum": ["income", "expense"] },
+        "date": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "cat": { "type": "string", "maxLength": 120 },
+        "note": { "type": "string", "maxLength": 600 },
+        "ts": { "type": "integer" }
+      },
+      "required": ["id", "staffId", "staffName", "amount", "type", "date", "cat", "note", "ts"]
+    },
+    "BrimpNotice": {
+      "title": "BRIMP Notice",
+      "description": "Dashboard notice banner configuration for BRIMP",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "text": { "type": "string", "maxLength": 600 },
+        "urgent": { "type": "boolean" },
+        "updatedAtMs": { "type": "integer" }
+      },
+      "required": ["id", "text", "urgent", "updatedAtMs"]
     }
   },
   "firestore": {
@@ -146,6 +190,18 @@
     "/quota_metrics/{dateKey}": {
       "schema": "QuotaMetric",
       "description": "Monotonic cross-device daily read/write/delete billing unit counters (Pacific Time day)"
+    },
+    "/brimp_staff/{staffId}": {
+      "schema": "BrimpStaff",
+      "description": "BRIMP staff profiles and imprest running balances (developer module)"
+    },
+    "/brimp_logs/{logId}": {
+      "schema": "BrimpLog",
+      "description": "BRIMP imprest income/expense transaction ledger entries (developer module)"
+    },
+    "/brimp_settings/{settingId}": {
+      "schema": "BrimpNotice",
+      "description": "BRIMP settings documents including dashboard notice banner (developer module)"
     }
   }
 }

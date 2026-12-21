@@ -31,9 +31,11 @@ import {
   type SetOptions
 } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
+import { getBrimpDb } from './brimp/brimpFirebaseConfig';
 
 const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+export const brimpDb = getBrimpDb();
 export const auth = getAuth(app);
 
 export enum OperationType {
@@ -2376,3 +2378,256 @@ export async function getFirestoreQuotaSummary(options: { forceRefresh?: boolean
     syncError: sourceMode === 'browser_local_fallback' ? (readErr || lastQuotaSyncError) : null
   };
 }
+
+// ============================================================================
+// BRIMP (Branch Imprest Account Vault) — Shared Portal Firestore Sync
+// ============================================================================
+export interface BrimpStaffDoc {
+  id: string;
+  name: string;
+  desig: string;
+  phone: string;
+  email: string;
+  balance: number;
+  updatedAtMs: number;
+}
+
+export interface BrimpLogDoc {
+  id: string;
+  staffId: string;
+  staffName: string;
+  amount: number;
+  type: 'income' | 'expense';
+  date: string;
+  cat: string;
+  note: string;
+  ts: number;
+}
+
+export interface BrimpNoticeDoc {
+  id: string;
+  text: string;
+  urgent: boolean;
+  updatedAtMs: number;
+}
+
+const BRIMP_ID_RE = /^[a-zA-Z0-9_-]+$/;
+const BRIMP_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function sanitizeBrimpId(rawId: string, fallbackPrefix: string): string {
+  const cleaned = String(rawId || '')
+    .trim()
+    .replace(/[^a-zA-Z0-9_-]/g, '_')
+    .slice(0, 128);
+  if (cleaned && BRIMP_ID_RE.test(cleaned)) return cleaned;
+  return `${fallbackPrefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+}
+
+function clampBrimpTimestamp(rawMs: unknown): number {
+  const n = Math.round(Number(rawMs));
+  if (Number.isFinite(n) && n >= 1700000000000 && n <= 4102444800000) return n;
+  return Date.now();
+}
+
+function clampBrimpNumber(rawVal: unknown, min: number, max: number): number {
+  const n = Number(rawVal);
+  if (!Number.isFinite(n)) return 0;
+  return Math.min(max, Math.max(min, n));
+}
+
+function sanitizeBrimpDate(rawDate: string): string {
+  const s = String(rawDate || '').trim();
+  if (BRIMP_DATE_RE.test(s)) return s;
+  return new Date().toISOString().slice(0, 10);
+}
+
+export async function saveBrimpStaffToFirestore(
+  staffId: string,
+  input: Omit<BrimpStaffDoc, 'id' | 'updatedAtMs'>
+): Promise<BrimpStaffDoc> {
+  const id = sanitizeBrimpId(staffId, 'staff');
+  const payload: BrimpStaffDoc = {
+    id,
+    name: String(input.name || 'Unnamed Staff').trim().slice(0, 120) || 'Unnamed Staff',
+    desig: String(input.desig || '').trim().slice(0, 100),
+    phone: String(input.phone || '').trim().slice(0, 50),
+    email: String(input.email || '').trim().slice(0, 150),
+    balance: clampBrimpNumber(input.balance, -1000000000, 1000000000),
+    updatedAtMs: clampBrimpTimestamp(Date.now())
+  };
+  const path = `brimp_staff/${id}`;
+  try {
+    await trackedSetDoc(doc(brimpDb, 'brimp_staff', id), payload);
+    return payload;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function deleteBrimpStaffFromFirestore(staffId: string): Promise<void> {
+  const id = sanitizeBrimpId(staffId, 'staff');
+  const path = `brimp_staff/${id}`;
+  try {
+    await trackedDeleteDoc(doc(brimpDb, 'brimp_staff', id));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export function subscribeToBrimpStaffInFirestore(
+  onNext: (staffMap: Record<string, Omit<BrimpStaffDoc, 'id' | 'updatedAtMs'>>) => void,
+  onError?: (err: unknown) => void
+): () => void {
+  const path = 'brimp_staff';
+  const q = query(
+    collection(brimpDb, path),
+    where('updatedAtMs', '>=', 1700000000000),
+    limit(500)
+  );
+  return trackedOnSnapshotQuery(
+    q,
+    path,
+    (snap) => {
+      const map: Record<string, Omit<BrimpStaffDoc, 'id' | 'updatedAtMs'>> = {};
+      snap.forEach((docSnap) => {
+        const d = docSnap.data() as Partial<BrimpStaffDoc>;
+        map[docSnap.id] = {
+          name: String(d.name || ''),
+          desig: String(d.desig || ''),
+          phone: String(d.phone || ''),
+          email: String(d.email || ''),
+          balance: Number(d.balance || 0)
+        };
+      });
+      onNext(map);
+    },
+    (err) => {
+      if (onError) onError(err);
+      else console.warn('BRIMP staff listener error:', err);
+    }
+  );
+}
+
+export async function saveBrimpLogToFirestore(
+  logId: string,
+  input: Omit<BrimpLogDoc, 'id'>
+): Promise<BrimpLogDoc> {
+  const id = sanitizeBrimpId(logId, 'txn');
+  const payload: BrimpLogDoc = {
+    id,
+    staffId: String(input.staffId || 'unknown').trim().slice(0, 128) || 'unknown',
+    staffName: String(input.staffName || 'Unknown').trim().slice(0, 120) || 'Unknown',
+    amount: clampBrimpNumber(input.amount, 0, 1000000000),
+    type: input.type === 'income' ? 'income' : 'expense',
+    date: sanitizeBrimpDate(input.date),
+    cat: String(input.cat || '').trim().slice(0, 120),
+    note: String(input.note || '').trim().slice(0, 600),
+    ts: clampBrimpTimestamp(input.ts)
+  };
+  const path = `brimp_logs/${id}`;
+  try {
+    await trackedSetDoc(doc(brimpDb, 'brimp_logs', id), payload);
+    return payload;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function deleteBrimpLogFromFirestore(logId: string): Promise<void> {
+  const id = sanitizeBrimpId(logId, 'txn');
+  const path = `brimp_logs/${id}`;
+  try {
+    await trackedDeleteDoc(doc(brimpDb, 'brimp_logs', id));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export function subscribeToBrimpLogsInFirestore(
+  onNext: (logsMap: Record<string, Omit<BrimpLogDoc, 'id'>>) => void,
+  onError?: (err: unknown) => void
+): () => void {
+  const path = 'brimp_logs';
+  const q = query(
+    collection(brimpDb, path),
+    where('ts', '>=', 1700000000000),
+    orderBy('ts', 'desc'),
+    limit(1000)
+  );
+  return trackedOnSnapshotQuery(
+    q,
+    path,
+    (snap) => {
+      const map: Record<string, Omit<BrimpLogDoc, 'id'>> = {};
+      snap.forEach((docSnap) => {
+        const d = docSnap.data() as Partial<BrimpLogDoc>;
+        map[docSnap.id] = {
+          staffId: String(d.staffId || ''),
+          staffName: String(d.staffName || ''),
+          amount: Number(d.amount || 0),
+          type: d.type === 'income' ? 'income' : 'expense',
+          date: String(d.date || ''),
+          cat: String(d.cat || ''),
+          note: String(d.note || ''),
+          ts: Number(d.ts || Date.now())
+        };
+      });
+      onNext(map);
+    },
+    (err) => {
+      if (onError) onError(err);
+      else console.warn('BRIMP logs listener error:', err);
+    }
+  );
+}
+
+export async function saveBrimpNoticeToFirestore(
+  input: { text: string; urgent: boolean }
+): Promise<BrimpNoticeDoc> {
+  const payload: BrimpNoticeDoc = {
+    id: 'notice',
+    text: String(input.text || '').trim().slice(0, 600),
+    urgent: Boolean(input.urgent),
+    updatedAtMs: clampBrimpTimestamp(Date.now())
+  };
+  const path = 'brimp_settings/notice';
+  try {
+    await trackedSetDoc(doc(brimpDb, 'brimp_settings', 'notice'), payload);
+    return payload;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function deleteBrimpNoticeFromFirestore(): Promise<void> {
+  const path = 'brimp_settings/notice';
+  try {
+    await trackedDeleteDoc(doc(brimpDb, 'brimp_settings', 'notice'));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export function subscribeToBrimpNoticeInFirestore(
+  onNext: (notice: { text: string; urgent: boolean } | null) => void,
+  onError?: (err: unknown) => void
+): () => void {
+  const ref = doc(brimpDb, 'brimp_settings', 'notice');
+  return trackedOnSnapshotDoc(
+    ref,
+    (snap) => {
+      if (!snap.exists()) {
+        onNext(null);
+        return;
+      }
+      const d = snap.data() as Partial<BrimpNoticeDoc>;
+      const text = String(d.text || '').trim();
+      onNext(text ? { text, urgent: Boolean(d.urgent) } : null);
+    },
+    (err) => {
+      if (onError) onError(err);
+      else console.warn('BRIMP notice listener error:', err);
+    }
+  );
+}
+

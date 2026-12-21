@@ -1,23 +1,5 @@
 import React, { useEffect, useRef, useState, useMemo, useCallback } from 'react';
 import {
-  signInWithEmailAndPassword,
-  onAuthStateChanged,
-  signOut,
-  sendPasswordResetEmail,
-  updatePassword,
-  EmailAuthProvider,
-  reauthenticateWithCredential,
-  User,
-} from 'firebase/auth';
-import {
-  ref,
-  push,
-  onValue,
-  update,
-  remove,
-  set,
-} from 'firebase/database';
-import {
   EMBEDDED_AVATAR_B64,
   EMBEDDED_CARBON_B64,
   EMBEDDED_LOGO_B64,
@@ -29,15 +11,187 @@ import {
   triggerAndroidPrint,
 } from './exportHelper';
 import {
-  getActiveBrimpFirebaseConfig,
-  getBrimpFirebaseServices,
-  isBrimpFirebaseConfigValid,
-  parseBrimpFirebaseSnippet,
-  reinitBrimpFirebaseServices,
-  resetBrimpFirebaseServices,
-  type BrimpFirebaseConfig,
-  type BrimpFirebaseServices,
-} from './brimpFirebaseConfig';
+  deleteBrimpLogFromFirestore,
+  deleteBrimpNoticeFromFirestore,
+  deleteBrimpStaffFromFirestore,
+  saveBrimpLogToFirestore,
+  saveBrimpNoticeToFirestore,
+  saveBrimpStaffToFirestore,
+  subscribeToBrimpLogsInFirestore,
+  subscribeToBrimpNoticeInFirestore,
+  subscribeToBrimpStaffInFirestore,
+} from '../firebaseClient';
+
+export interface BrimpDevUser {
+  username: string;
+  displayName: string;
+  email?: string;
+  phone?: string;
+  personnelCode?: string;
+  designation?: string;
+  role: string;
+}
+
+const normalizePhoneTail = (raw?: string) => {
+  const digits = String(raw || '').replace(/\D/g, '');
+  return digits.length > 10 ? digits.slice(-10) : digits;
+};
+
+const cleanImportId = (raw: string, prefix: string, idx: number) => {
+  const s = String(raw || '')
+    .trim()
+    .replace(/[^a-zA-Z0-9_-]/g, '_')
+    .replace(/_+/g, '_')
+    .slice(0, 128);
+  return s && /^[a-zA-Z0-9_-]+$/.test(s) ? s : `${prefix}_${Date.now()}_${idx}`;
+};
+
+const parseImportDate = (rawDate: unknown, tsMs: number) => {
+  const s = String(rawDate || '').trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const d = new Date(tsMs);
+  if (!Number.isNaN(d.getTime())) {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+      d.getDate()
+    ).padStart(2, '0')}`;
+  }
+  return new Date().toISOString().slice(0, 10);
+};
+
+const parseImportTs = (rawTs: unknown, rawDate: unknown) => {
+  const n = Math.round(Number(rawTs));
+  if (Number.isFinite(n)) {
+    const ms = n > 0 && n < 10000000000 ? n * 1000 : n;
+    if (ms >= 1700000000000 && ms <= 4102444800000) return ms;
+  }
+  const s = String(rawDate || '').trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+    const parsed = Date.parse(`${s}T12:00:00Z`);
+    if (Number.isFinite(parsed) && parsed >= 1700000000000 && parsed <= 4102444800000) {
+      return parsed;
+    }
+  }
+  return Date.now();
+};
+
+interface ParsedBrimpImport {
+  staff: Record<string, StaffMember>;
+  logs: Record<string, Omit<TransactionLog, 'key'>>;
+  notice: NoticeData | null;
+  sourceLabel: string;
+}
+
+function extractBrimpBackupFromJson(root: unknown): ParsedBrimpImport | null {
+  if (!root || typeof root !== 'object') return null;
+  const obj = root as Record<string, unknown>;
+
+  let rawStaff: Record<string, unknown> = {};
+  let rawLogs: Record<string, unknown> = {};
+  let rawNotice: unknown = null;
+  let sourceLabel = 'Direct Backup JSON';
+
+  const pickNode = (node: Record<string, unknown>) => {
+    if (node.staff && typeof node.staff === 'object') {
+      rawStaff = { ...rawStaff, ...(node.staff as Record<string, unknown>) };
+    }
+    if (node.brimp_staff && typeof node.brimp_staff === 'object') {
+      rawStaff = { ...rawStaff, ...(node.brimp_staff as Record<string, unknown>) };
+    }
+    if (node.logs && typeof node.logs === 'object') {
+      rawLogs = { ...rawLogs, ...(node.logs as Record<string, unknown>) };
+    }
+    if (node.brimp_logs && typeof node.brimp_logs === 'object') {
+      rawLogs = { ...rawLogs, ...(node.brimp_logs as Record<string, unknown>) };
+    }
+    if (node.notice && typeof node.notice === 'object') {
+      rawNotice = node.notice;
+    } else if (
+      node.brimp_settings &&
+      typeof node.brimp_settings === 'object' &&
+      (node.brimp_settings as Record<string, unknown>).notice
+    ) {
+      rawNotice = (node.brimp_settings as Record<string, unknown>).notice;
+    }
+  };
+
+  if (obj.users && typeof obj.users === 'object' && !obj.staff && !obj.logs) {
+    sourceLabel = 'Firebase Realtime Database Root Export (users/*)';
+    Object.values(obj.users as Record<string, unknown>).forEach((u) => {
+      if (u && typeof u === 'object') pickNode(u as Record<string, unknown>);
+    });
+  } else if (obj.data && typeof obj.data === 'object' && !obj.staff && !obj.logs) {
+    sourceLabel = 'Wrapped Data Backup JSON';
+    pickNode(obj.data as Record<string, unknown>);
+  } else {
+    pickNode(obj);
+    if (obj.format === 'brimp_vault_backup') sourceLabel = 'BRIMP Vault Backup';
+    else if (obj.brimp_staff || obj.brimp_logs) sourceLabel = 'Firestore Export JSON';
+  }
+
+  const staffIdMap = new Map<string, string>();
+  const staff: Record<string, StaffMember> = {};
+  let sIdx = 0;
+  for (const [origKey, val] of Object.entries(rawStaff)) {
+    if (!val || typeof val !== 'object') continue;
+    const s = val as Record<string, unknown>;
+    const cleanId = cleanImportId(origKey, 'staff', ++sIdx);
+    staffIdMap.set(origKey, cleanId);
+    const balRaw = Number(s.balance);
+    staff[cleanId] = {
+      name: String(s.name || 'Unnamed Staff').trim().slice(0, 120) || 'Unnamed Staff',
+      desig: String(s.desig || s.designation || '').trim().slice(0, 100),
+      phone: String(s.phone || s.mobile || '').trim().slice(0, 50),
+      email: String(s.email || '').trim().slice(0, 150),
+      balance: Number.isFinite(balRaw)
+        ? Math.min(1000000000, Math.max(-1000000000, balRaw))
+        : 0,
+    };
+  }
+
+  const logs: Record<string, Omit<TransactionLog, 'key'>> = {};
+  let lIdx = 0;
+  for (const [origKey, val] of Object.entries(rawLogs)) {
+    if (!val || typeof val !== 'object') continue;
+    const l = val as Record<string, unknown>;
+    const cleanId = cleanImportId(origKey, 'txn', ++lIdx);
+    const origStaffId = String(l.staffId || '').trim();
+    const mappedStaffId = staffIdMap.get(origStaffId) || cleanImportId(origStaffId, 'staff', lIdx);
+    const ts = parseImportTs(l.ts, l.date);
+    const typeRaw = String(l.type || '').trim().toLowerCase();
+    const type: 'income' | 'expense' =
+      typeRaw === 'income' || typeRaw === 'in' || typeRaw === 'credit' || typeRaw === 'deposit'
+        ? 'income'
+        : 'expense';
+    const amtRaw = Number(l.amount);
+    logs[cleanId] = {
+      staffId: mappedStaffId,
+      staffName:
+        String(l.staffName || staff[mappedStaffId]?.name || 'Unknown').trim().slice(0, 120) ||
+        'Unknown',
+      amount: Number.isFinite(amtRaw) ? Math.min(1000000000, Math.max(0, amtRaw)) : 0,
+      type,
+      date: parseImportDate(l.date, ts),
+      cat: String(l.cat || l.category || '').trim().slice(0, 120),
+      note: String(l.note || '').trim().slice(0, 600),
+      ts,
+    };
+  }
+
+  let notice: NoticeData | null = null;
+  if (rawNotice && typeof rawNotice === 'object') {
+    const n = rawNotice as Record<string, unknown>;
+    const text = String(n.text || '').trim().slice(0, 600);
+    if (text) {
+      notice = { text, urgent: Boolean(n.urgent) };
+    }
+  }
+
+  if (Object.keys(staff).length === 0 && Object.keys(logs).length === 0 && !notice) {
+    return null;
+  }
+
+  return { staff, logs, notice, sourceLabel };
+}
 
 // ==================== TYPES ====================
 export interface StaffMember {
@@ -71,26 +225,18 @@ export interface OfflineMutation {
   id: string;
   kind:
     | 'set_staff'
-    | 'update_staff'
     | 'remove_staff'
     | 'set_log'
     | 'remove_log'
     | 'set_notice'
     | 'remove_notice';
-  path: string;
+  targetId: string;
   payload?: unknown;
   ts: number;
 }
 
-interface OfflineSession {
-  uid: string;
-  email: string;
-}
-
-type ThemeMode = 'light' | 'dark' | 'system';
 
 type PageId =
-  | 'login-page'
   | 'dashboard-page'
   | 'entry-page'
   | 'users-page'
@@ -103,13 +249,10 @@ type PageId =
   | 'reports-page';
 
 // ==================== LOCAL STORAGE KEYS ====================
-const LS_SESSION = 'g4s_imprest_session_v1';
 const LS_STAFF = 'g4s_imprest_staff_v1';
 const LS_LOGS = 'g4s_imprest_logs_v1';
 const LS_NOTICE = 'g4s_imprest_notice_v1';
 const LS_QUEUE = 'g4s_imprest_offline_queue_v1';
-const LS_THEME = 'g4s_imprest_theme_v1';
-const LS_VAULT_CRED = 'g4s_imprest_cred_v1';
 
 // ==================== HELPERS ====================
 const getDhakaDateObj = () =>
@@ -167,68 +310,46 @@ const saveJson = (key: string, val: unknown) => {
   }
 };
 
-export default function App() {
-  // Theme State (Light / Dark / System Default) scoped to #brimp-root
-  const [themeMode, setThemeMode] = useState<ThemeMode>(() => {
-    const saved = localStorage.getItem(LS_THEME) as ThemeMode | null;
-    return saved === 'light' || saved === 'dark' || saved === 'system'
-      ? saved
-      : 'system';
-  });
-  const [resolvedTheme, setResolvedTheme] = useState<'light' | 'dark'>('light');
+export default function App({ devUser = null }: { devUser?: BrimpDevUser | null }) {
+  // Follow the main portal's active theme automatically
+  const [resolvedTheme, setResolvedTheme] = useState<'light' | 'dark'>(() =>
+    typeof document !== 'undefined' && document.documentElement.classList.contains('dark')
+      ? 'dark'
+      : 'light'
+  );
 
   useEffect(() => {
-    localStorage.setItem(LS_THEME, themeMode);
-    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
-
     const applyTheme = () => {
-      const portalDark = document.documentElement.classList.contains('dark');
-      const resolved =
-        themeMode === 'system'
-          ? portalDark || mediaQuery.matches
-            ? 'dark'
-            : 'light'
-          : themeMode;
-      setResolvedTheme(resolved);
+      setResolvedTheme(
+        document.documentElement.classList.contains('dark') ? 'dark' : 'light'
+      );
     };
 
     applyTheme();
-    mediaQuery.addEventListener('change', applyTheme);
     const obs = new MutationObserver(applyTheme);
     obs.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
-    return () => {
-      mediaQuery.removeEventListener('change', applyTheme);
-      obs.disconnect();
-    };
-  }, [themeMode]);
+    return () => obs.disconnect();
+  }, []);
 
-  // Isolated Per-User Firebase Services State
-  const [fbServices, setFbServices] = useState<BrimpFirebaseServices | null>(() =>
-    getBrimpFirebaseServices()
-  );
-  const [fbModalOpen, setFbModalOpen] = useState(false);
-  const [fbSnippetText, setFbSnippetText] = useState('');
-  const [fbForm, setFbForm] = useState<BrimpFirebaseConfig>(() =>
-    getActiveBrimpFirebaseConfig()
-  );
-  const [fbSaving, setFbSaving] = useState(false);
-  const [fbConfigError, setFbConfigError] = useState('');
-
-  // Auth & Connectivity State
-  const [authChecking, setAuthChecking] = useState(true);
-  const [session, setSession] = useState<OfflineSession | null>(() =>
-    loadJson<OfflineSession | null>(LS_SESSION, null)
-  );
+  // Portal Session (Developer = full vault, Officer/Admin = read-only personal balance)
+  const isDeveloper = Boolean(devUser && devUser.role === 'developer');
+  const isOfficerView = Boolean(devUser && devUser.role !== 'developer');
+  const canReadVault = isDeveloper || isOfficerView;
+  const isLoggedIn = isDeveloper;
+  const [officerSearch, setOfficerSearch] = useState('');
   const [isOnline, setIsOnline] = useState<boolean>(
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
-  const [firebaseConnected, setFirebaseConnected] = useState<boolean>(false);
+  const [firebaseConnected, setFirebaseConnected] = useState<boolean>(true);
   const [syncPolling, setSyncPolling] = useState<boolean>(false);
 
-  // Offline Queue
-  const [pendingQueue, setPendingQueue] = useState<OfflineMutation[]>(() =>
-    loadJson<OfflineMutation[]>(LS_QUEUE, [])
-  );
+  // Offline Queue (normalized to Firestore mutation format)
+  const [pendingQueue, setPendingQueue] = useState<OfflineMutation[]>(() => {
+    const raw = loadJson<OfflineMutation[]>(LS_QUEUE, []);
+    return Array.isArray(raw)
+      ? raw.filter((item) => item && typeof item.targetId === 'string' && item.kind)
+      : [];
+  });
   const isFlushingRef = useRef(false);
 
   // App Navigation & UI State
@@ -251,33 +372,6 @@ export default function App() {
       urgent: false,
     })
   );
-
-  // Login & Password Management State
-  const [loginEmail, setLoginEmail] = useState('');
-  const [loginPassword, setLoginPassword] = useState('');
-  const [showLoginPassword, setShowLoginPassword] = useState(false);
-  const [loginLoading, setLoginLoading] = useState(false);
-  const [loginError, setLoginError] = useState<{
-    field: 'email' | 'password';
-    message: string;
-  } | null>(null);
-  const [forgotPassModalOpen, setForgotPassModalOpen] = useState(false);
-  const [forgotPassEmail, setForgotPassEmail] = useState('');
-  const [forgotPassLoading, setForgotPassLoading] = useState(false);
-  const [forgotPassError, setForgotPassError] = useState('');
-  const [changePassModalOpen, setChangePassModalOpen] = useState(false);
-  const [changePassEmail, setChangePassEmail] = useState('');
-  const [currentPassInput, setCurrentPassInput] = useState('');
-  const [newPassInput, setNewPassInput] = useState('');
-  const [confirmPassInput, setConfirmPassInput] = useState('');
-  const [showCurrentPass, setShowCurrentPass] = useState(false);
-  const [showNewPass, setShowNewPass] = useState(false);
-  const [showConfirmPass, setShowConfirmPass] = useState(false);
-  const [changePassLoading, setChangePassLoading] = useState(false);
-  const [changePassError, setChangePassError] = useState<{
-    field: 'email' | 'password';
-    message: string;
-  } | null>(null);
 
   // New Entry Form State
   const [staffSearchQuery, setStaffSearchQuery] = useState('');
@@ -333,6 +427,15 @@ export default function App() {
   const [exportingMemo, setExportingMemo] = useState(false);
   const [exportingSummary, setExportingSummary] = useState(false);
 
+  // JSON Export / Old-App Import State
+  const importFileRef = useRef<HTMLInputElement | null>(null);
+  const [importPreview, setImportPreview] = useState<ParsedBrimpImport | null>(null);
+  const [importRecalcBalances, setImportRecalcBalances] = useState(false);
+  const [importRunning, setImportRunning] = useState(false);
+  const [importProgress, setImportProgress] = useState<{ done: number; total: number } | null>(
+    null
+  );
+
   // Toast & Confirm Dialog State
   const [toastMsg, setToastMsg] = useState<{
     text: string;
@@ -342,6 +445,212 @@ export default function App() {
     message: string;
     onConfirm: () => void;
   } | null>(null);
+
+  const handleExportVaultJson = () => {
+    try {
+      const payload = {
+        format: 'brimp_vault_backup',
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        staff: staffData,
+        logs: logsMap,
+        notice,
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], {
+        type: 'application/json',
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `brimp-vault-backup-${getDhakaDate()}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast('Vault JSON backup exported.', 'success');
+    } catch (err) {
+      console.error('BRIMP export error:', err);
+      showToast('Failed to export JSON backup.', 'error');
+    }
+  };
+
+  const handleImportFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsedJson = JSON.parse(text);
+      const extracted = extractBrimpBackupFromJson(parsedJson);
+      if (!extracted) {
+        showToast(
+          'No BRIMP staff, logs, or notice records found in that JSON file.',
+          'error'
+        );
+        return;
+      }
+      setImportRecalcBalances(false);
+      setImportPreview(extracted);
+    } catch (err) {
+      console.error('BRIMP import parse error:', err);
+      showToast('Invalid JSON file. Please export valid JSON from your old app.', 'error');
+    }
+  };
+
+  const handleConfirmImport = async () => {
+    if (!isLoggedIn || !importPreview || importRunning) return;
+    setImportRunning(true);
+
+    const mergedStaff: Record<string, StaffMember> = {
+      ...staffData,
+      ...importPreview.staff,
+    };
+    const mergedLogs: Record<string, Omit<TransactionLog, 'key'>> = {
+      ...logsMap,
+      ...importPreview.logs,
+    };
+
+    if (importRecalcBalances) {
+      const totals: Record<string, number> = {};
+      Object.values(mergedLogs).forEach((l) => {
+        const amt = Number(l.amount || 0);
+        totals[l.staffId] = (totals[l.staffId] || 0) + (l.type === 'income' ? amt : -amt);
+      });
+      Object.keys(importPreview.staff).forEach((sid) => {
+        if (mergedStaff[sid]) {
+          mergedStaff[sid] = {
+            ...mergedStaff[sid],
+            balance: Number((totals[sid] || 0).toFixed(2)),
+          };
+        }
+      });
+    }
+
+    const staffEntries = Object.keys(importPreview.staff).map((sid) => [
+      sid,
+      mergedStaff[sid],
+    ]) as [string, StaffMember][];
+    const logEntries = Object.entries(importPreview.logs);
+    const total =
+      staffEntries.length + logEntries.length + (importPreview.notice ? 1 : 0);
+    setImportProgress({ done: 0, total });
+
+    setStaffData(mergedStaff);
+    saveJson(LS_STAFF, mergedStaff);
+    setLogsMap(mergedLogs);
+    saveJson(LS_LOGS, mergedLogs);
+    if (importPreview.notice) {
+      setNotice(importPreview.notice);
+      setNoticeTextInput(importPreview.notice.text);
+      setNoticeUrgentInput(importPreview.notice.urgent);
+      saveJson(LS_NOTICE, importPreview.notice);
+    }
+
+    let done = 0;
+    let failed = 0;
+    const queued: OfflineMutation[] = [];
+
+    const runChunk = async (tasks: (() => Promise<void>)[]) => {
+      const CHUNK = 8;
+      for (let i = 0; i < tasks.length; i += CHUNK) {
+        await Promise.all(tasks.slice(i, i + CHUNK).map((fn) => fn()));
+        setImportProgress({ done, total });
+      }
+    };
+
+    const staffTasks = staffEntries.map(([sid, s]) => async () => {
+      try {
+        if (isOnline) {
+          await saveBrimpStaffToFirestore(sid, s);
+        } else {
+          throw new Error('offline');
+        }
+      } catch {
+        failed += 1;
+        queued.push({
+          id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          kind: 'set_staff',
+          targetId: sid,
+          payload: s,
+          ts: Date.now(),
+        });
+      } finally {
+        done += 1;
+      }
+    });
+
+    const logTasks = logEntries.map(([lid, l]) => async () => {
+      try {
+        if (isOnline) {
+          await saveBrimpLogToFirestore(lid, l);
+        } else {
+          throw new Error('offline');
+        }
+      } catch {
+        failed += 1;
+        queued.push({
+          id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          kind: 'set_log',
+          targetId: lid,
+          payload: l,
+          ts: Date.now(),
+        });
+      } finally {
+        done += 1;
+      }
+    });
+
+    await runChunk(staffTasks);
+    await runChunk(logTasks);
+
+    if (importPreview.notice) {
+      try {
+        if (isOnline) {
+          await saveBrimpNoticeToFirestore(importPreview.notice);
+        } else {
+          throw new Error('offline');
+        }
+      } catch {
+        failed += 1;
+        queued.push({
+          id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          kind: 'set_notice',
+          targetId: 'notice',
+          payload: importPreview.notice,
+          ts: Date.now(),
+        });
+      } finally {
+        done += 1;
+        setImportProgress({ done, total });
+      }
+    }
+
+    if (queued.length > 0) {
+      setPendingQueue((prev) => {
+        const next = [...prev, ...queued];
+        saveJson(LS_QUEUE, next);
+        return next;
+      });
+    } else {
+      setFirebaseConnected(true);
+    }
+
+    setImportRunning(false);
+    setImportProgress(null);
+    setImportPreview(null);
+
+    if (failed === 0) {
+      showToast(
+        `Imported ${staffEntries.length} staff & ${logEntries.length} logs to Firestore!`,
+        'success'
+      );
+    } else {
+      showToast(
+        `Imported locally (${failed} queued to sync when online).`,
+        'info'
+      );
+    }
+  };
 
   const showToast = useCallback(
     (text: string, type: 'success' | 'error' | 'info' = 'info') => {
@@ -381,109 +690,23 @@ export default function App() {
     };
   }, [showToast]);
 
-  // Monitor Firebase `.info/connected`
-  useEffect(() => {
-    if (!fbServices) {
-      setFirebaseConnected(false);
-      return;
+  const executeMutation = useCallback(async (item: OfflineMutation) => {
+    if (item.kind === 'set_staff') {
+      await saveBrimpStaffToFirestore(item.targetId, item.payload as StaffMember);
+    } else if (item.kind === 'remove_staff') {
+      await deleteBrimpStaffFromFirestore(item.targetId);
+    } else if (item.kind === 'set_log') {
+      await saveBrimpLogToFirestore(item.targetId, item.payload as Omit<TransactionLog, 'key'>);
+    } else if (item.kind === 'remove_log') {
+      await deleteBrimpLogFromFirestore(item.targetId);
+    } else if (item.kind === 'set_notice') {
+      await saveBrimpNoticeToFirestore(item.payload as NoticeData);
+    } else if (item.kind === 'remove_notice') {
+      await deleteBrimpNoticeFromFirestore();
     }
-    const connectedRef = ref(fbServices.db, '.info/connected');
-    const unsub = onValue(connectedRef, (snap) => {
-      setFirebaseConnected(Boolean(snap.val()));
-    });
-    return () => unsub();
-  }, [fbServices]);
+  }, []);
 
-  // Auth State Listener with persistent offline-first fallback
-  useEffect(() => {
-    if (!fbServices) {
-      setAuthChecking(false);
-      return;
-    }
-    const cached = loadJson<OfflineSession | null>(LS_SESSION, null);
-    if (cached) {
-      setSession(cached);
-      setAuthChecking(false);
-    }
-
-    const timeoutId = setTimeout(() => {
-      setAuthChecking(false);
-    }, 900);
-
-    const unsub = onAuthStateChanged(fbServices.auth, (user: User | null) => {
-      clearTimeout(timeoutId);
-      if (user) {
-        const sess: OfflineSession = {
-          uid: user.uid,
-          email: user.email || '',
-        };
-        setSession(sess);
-        saveJson(LS_SESSION, sess);
-        localStorage.setItem('brimp_last_uid', user.uid);
-        setAuthChecking(false);
-      } else {
-        const currentCached = loadJson<OfflineSession | null>(LS_SESSION, null);
-        if (currentCached) {
-          setSession(currentCached);
-        }
-        setAuthChecking(false);
-      }
-    });
-
-    return () => {
-      clearTimeout(timeoutId);
-      unsub();
-    };
-  }, [fbServices]);
-
-  // Silent background Firebase re-authentication when online
-  useEffect(() => {
-    if (!fbServices || !isOnline || !session) return;
-    if (fbServices.auth.currentUser && fbServices.auth.currentUser.uid === session.uid) return;
-
-    const savedCred = loadJson<{ email: string; pass: string } | null>(
-      LS_VAULT_CRED,
-      null
-    );
-    if (!savedCred?.email || !savedCred?.pass) return;
-
-    let cancelled = false;
-    signInWithEmailAndPassword(fbServices.auth, savedCred.email, savedCred.pass)
-      .then((cred) => {
-        if (cancelled) return;
-        const realUid = cred.user.uid;
-        localStorage.setItem('brimp_last_uid', realUid);
-        const updatedSess: OfflineSession = {
-          uid: realUid,
-          email: cred.user.email || savedCred.email,
-        };
-        setSession(updatedSess);
-        saveJson(LS_SESSION, updatedSess);
-
-        // Rewrite any queued offline mutations that used 'offline_admin_vault' to realUid
-        setPendingQueue((prev) => {
-          if (prev.length === 0) return prev;
-          const migrated = prev.map((m) => ({
-            ...m,
-            path: m.path.replace(
-              /^users\/offline_admin_vault\//,
-              `users/${realUid}/`
-            ),
-          }));
-          saveJson(LS_QUEUE, migrated);
-          return migrated;
-        });
-      })
-      .catch(() => {
-        // Keep local offline session intact if network is still unstable
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [fbServices, isOnline, session]);
-
-  // Enqueue or Execute Firebase Mutation
+  // Enqueue or Execute Firestore Mutation
   const mutateVault = useCallback(
     async (mutation: Omit<OfflineMutation, 'id' | 'ts'>) => {
       const item: OfflineMutation = {
@@ -492,33 +715,14 @@ export default function App() {
         ts: Date.now(),
       };
 
-      if (
-        fbServices &&
-        isOnline &&
-        firebaseConnected &&
-        fbServices.auth.currentUser &&
-        !item.path.startsWith('users/offline_admin_vault/')
-      ) {
+      if (isLoggedIn && isOnline) {
         try {
-          const targetRef = ref(fbServices.db, item.path);
-          if (
-            item.kind === 'set_staff' ||
-            item.kind === 'set_log' ||
-            item.kind === 'set_notice'
-          ) {
-            await set(targetRef, item.payload);
-          } else if (item.kind === 'update_staff') {
-            await update(targetRef, item.payload as object);
-          } else if (
-            item.kind === 'remove_staff' ||
-            item.kind === 'remove_log' ||
-            item.kind === 'remove_notice'
-          ) {
-            await remove(targetRef);
-          }
+          await executeMutation(item);
+          setFirebaseConnected(true);
           return;
         } catch (err) {
-          console.warn('Direct Firebase write failed, queueing offline:', err);
+          console.warn('Direct Firestore write failed, queueing offline:', err);
+          setFirebaseConnected(false);
         }
       }
 
@@ -528,52 +732,22 @@ export default function App() {
         return next;
       });
     },
-    [fbServices, isOnline, firebaseConnected]
+    [isLoggedIn, isOnline, executeMutation]
   );
 
-  // Flush Pending Offline Queue when Online & Connected
+  // Flush Pending Offline Queue when Online & Logged In as Developer
   useEffect(() => {
-    if (
-      !fbServices ||
-      !isOnline ||
-      !session ||
-      !fbServices.auth.currentUser ||
-      session.uid === 'offline_admin_vault' ||
-      pendingQueue.length === 0 ||
-      isFlushingRef.current
-    )
+    if (!isLoggedIn || !isOnline || pendingQueue.length === 0 || isFlushingRef.current) {
       return;
+    }
 
     const flushQueue = async () => {
       isFlushingRef.current = true;
       const remaining: OfflineMutation[] = [];
-      const realUid = fbServices.auth.currentUser?.uid || session.uid;
 
-      for (const rawItem of pendingQueue) {
-        const item: OfflineMutation = {
-          ...rawItem,
-          path: rawItem.path.replace(
-            /^users\/offline_admin_vault\//,
-            `users/${realUid}/`
-          ),
-        };
+      for (const item of pendingQueue) {
         try {
-          const targetRef = ref(fbServices.db, item.path);
-          if (
-            item.kind === 'set_staff' ||
-            item.kind === 'set_log' ||
-            item.kind === 'set_notice'
-          ) {
-            await set(targetRef, item.payload);
-          } else if (item.kind === 'update_staff') {
-            await update(targetRef, item.payload as object);
-          } else if (
-            item.kind === 'remove_staff' ||
-            item.kind === 'remove_log' ||
-            item.kind === 'remove_notice'
-          ) {
-            await remove(targetRef);
-          }
+          await executeMutation(item);
         } catch {
           remaining.push(item);
         }
@@ -584,23 +758,22 @@ export default function App() {
       isFlushingRef.current = false;
 
       if (remaining.length === 0) {
-        showToast('All offline transactions synced to Firebase Cloud!', 'success');
+        setFirebaseConnected(true);
+        showToast('All offline transactions synced to Firestore!', 'success');
       }
     };
 
     flushQueue();
-  }, [fbServices, isOnline, firebaseConnected, session, pendingQueue, showToast]);
+  }, [isLoggedIn, isOnline, pendingQueue, executeMutation, showToast]);
 
-  // Subscribe to Firebase Realtime Database when logged in with real UID
+  // Subscribe to Shared Portal Firestore when Developer or Officer is Logged In
   useEffect(() => {
-    if (!fbServices || !session?.uid || session.uid === 'offline_admin_vault') return;
-    const uid = session.uid;
+    if (!canReadVault) return;
 
-    const unsubNotice = onValue(
-      ref(fbServices.db, `users/${uid}/settings/notice`),
-      (snap) => {
+    const unsubNotice = subscribeToBrimpNoticeInFirestore(
+      (data) => {
+        setFirebaseConnected(true);
         if (isFlushingRef.current) return;
-        const data = snap.val() as NoticeData | null;
         if (data && data.text) {
           setNotice(data);
           setNoticeTextInput(data.text);
@@ -612,32 +785,106 @@ export default function App() {
           setNoticeUrgentInput(false);
           localStorage.removeItem(LS_NOTICE);
         }
-      }
+      },
+      () => setFirebaseConnected(false)
     );
 
-    const unsubStaff = onValue(ref(fbServices.db, `users/${uid}/staff`), (snap) => {
-      if (isFlushingRef.current) return;
-      const data = (snap.val() || {}) as Record<string, StaffMember>;
-      setStaffData(data);
-      saveJson(LS_STAFF, data);
-    });
+    const unsubStaff = subscribeToBrimpStaffInFirestore(
+      (data) => {
+        setFirebaseConnected(true);
+        if (isFlushingRef.current) return;
+        setStaffData(data);
+        saveJson(LS_STAFF, data);
+      },
+      () => setFirebaseConnected(false)
+    );
 
-    const unsubLogs = onValue(ref(fbServices.db, `users/${uid}/logs`), (snap) => {
-      if (isFlushingRef.current) return;
-      const data = (snap.val() || {}) as Record<
-        string,
-        Omit<TransactionLog, 'key'>
-      >;
-      setLogsMap(data);
-      saveJson(LS_LOGS, data);
-    });
+    const unsubLogs = subscribeToBrimpLogsInFirestore(
+      (data) => {
+        setFirebaseConnected(true);
+        if (isFlushingRef.current) return;
+        setLogsMap(data);
+        saveJson(LS_LOGS, data);
+      },
+      () => setFirebaseConnected(false)
+    );
 
     return () => {
       unsubNotice();
       unsubStaff();
       unsubLogs();
     };
-  }, [fbServices, session?.uid]);
+  }, [canReadVault]);
+
+  // Match Logged-In Officer/Admin to their personal BRIMP staff account (read-only)
+  const matchedOfficerAccount = useMemo(() => {
+    if (!isOfficerView || !devUser) return null;
+    const targetCode = String(devUser.personnelCode || devUser.username || '')
+      .trim()
+      .toLowerCase();
+    const targetPhone = normalizePhoneTail(devUser.phone);
+    const targetEmail = String(devUser.email || '').trim().toLowerCase();
+    const targetName = String(devUser.displayName || '').trim().toLowerCase();
+
+    const entries = Object.entries(staffData);
+    let matched: [string, StaffMember] | undefined;
+
+    if (targetCode) {
+      matched = entries.find(([id]) => id.trim().toLowerCase() === targetCode);
+    }
+    if (!matched && targetPhone.length >= 7) {
+      matched = entries.find(([, s]) => {
+        const sp = normalizePhoneTail(s.phone);
+        return sp.length >= 7 && sp === targetPhone;
+      });
+    }
+    if (!matched && targetEmail) {
+      matched = entries.find(
+        ([, s]) => String(s.email || '').trim().toLowerCase() === targetEmail
+      );
+    }
+    if (!matched && targetName) {
+      matched = entries.find(
+        ([, s]) => String(s.name || '').trim().toLowerCase() === targetName
+      );
+    }
+    if (!matched) return null;
+
+    const [staffId, staff] = matched;
+    const ascLogs = Object.entries(logsMap)
+      .map(([key, val]) => ({ key, ...val }))
+      .filter((l) => l.staffId === staffId)
+      .sort((a, b) => (a.ts || 0) - (b.ts || 0));
+
+    let running = 0;
+    let totalIn = 0;
+    let totalOut = 0;
+    const withBal = ascLogs.map((l) => {
+      const amt = Number(l.amount || 0);
+      if (l.type === 'income') {
+        running += amt;
+        totalIn += amt;
+      } else {
+        running -= amt;
+        totalOut += amt;
+      }
+      return { ...l, amount: amt, runningBal: running };
+    });
+
+    const latestDesc = [...withBal].reverse();
+    const balance = Number.isFinite(Number(staff.balance))
+      ? Number(staff.balance)
+      : running;
+
+    return {
+      staffId,
+      staff,
+      balance,
+      totalIn,
+      totalOut,
+      logs: latestDesc,
+    };
+  }, [isOfficerView, devUser, staffData, logsMap]);
 
   // Derived Sorted Staff Keys & G4S ID Helper
   const sortedStaffKeys = useMemo(() => Object.keys(staffData).sort(), [staffData]);
@@ -703,344 +950,15 @@ export default function App() {
     []
   );
 
-  // ==================== FIREBASE CONFIG HANDLERS ====================
-  const openFirebaseConfigModal = () => {
-    setFbForm(getActiveBrimpFirebaseConfig());
-    setFbSnippetText('');
-    setFbConfigError('');
-    setFbModalOpen(true);
-  };
-
-  const handleApplyFirebaseSnippet = () => {
-    const parsed = parseBrimpFirebaseSnippet(fbSnippetText);
-    if (!parsed) {
-      setFbConfigError('Could not read Firebase fields from that text. Paste the firebaseConfig { ... } block from Firebase Console.');
-      return;
-    }
-    setFbForm((prev) => ({ ...prev, ...parsed }));
-    setFbConfigError('');
-    showToast('Firebase fields filled from snippet! Tap Save & Connect.', 'info');
-  };
-
-  const handleSaveFirebaseConfig = async () => {
-    setFbConfigError('');
-    if (!isBrimpFirebaseConfigValid(fbForm)) {
-      setFbConfigError('Please fill apiKey, authDomain, databaseURL, projectId, and appId.');
-      return;
-    }
-    setFbSaving(true);
-    try {
-      const nextServices = await reinitBrimpFirebaseServices(fbForm);
-      setFbServices(nextServices);
-      setFbModalOpen(false);
-      showToast(`Connected BRIMP to Firebase project: ${nextServices.config.projectId}`, 'success');
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Failed to initialize Firebase.';
-      setFbConfigError(msg);
-      showToast(msg, 'error');
-    } finally {
-      setFbSaving(false);
-    }
-  };
-
-  const handleResetFirebaseConfig = async () => {
-    setFbSaving(true);
-    try {
-      if (fbServices && isOnline) {
-        try {
-          await signOut(fbServices.auth);
-        } catch {
-          // Ignore signOut failures while resetting
-        }
-      }
-      const fallback = await resetBrimpFirebaseServices();
-      setFbServices(fallback);
-      setSession(null);
-      localStorage.removeItem(LS_SESSION);
-      localStorage.removeItem(LS_VAULT_CRED);
-      setFbForm(getActiveBrimpFirebaseConfig());
-      setFbModalOpen(false);
-      showToast('BRIMP Firebase configuration cleared.', 'info');
-    } finally {
-      setFbSaving(false);
-    }
-  };
-
   // ==================== ACTIONS ====================
-  const AUTHORIZED_VAULT_EMAIL = (fbServices?.config.authorizedEmail || '').trim().toLowerCase();
-
-  const handleLogin = async () => {
-    setLoginError(null);
-    if (!fbServices) {
-      openFirebaseConfigModal();
-      showToast('Set your own Firebase config first to connect.', 'info');
-      return;
-    }
-    const trimmedEmail = loginEmail.trim().toLowerCase();
-
-    if (!trimmedEmail && !loginPassword) {
-      showToast('Please enter both System Email and Vault Password.', 'error');
-      return;
-    }
-    if (!trimmedEmail) {
-      setLoginError({
-        field: 'email',
-        message: 'Email wrong! Please enter your System Email.',
-      });
-      showToast('Email wrong! Please enter your System Email.', 'error');
-      return;
-    }
-    if (AUTHORIZED_VAULT_EMAIL && trimmedEmail !== AUTHORIZED_VAULT_EMAIL) {
-      setLoginEmail('');
-      setLoginError({
-        field: 'email',
-        message: 'Email wrong! Please enter the authorized System Email.',
-      });
-      showToast('Email wrong! Cleared wrong email.', 'error');
-      return;
-    }
-    if (!loginPassword) {
-      setLoginError({
-        field: 'password',
-        message: 'Password wrong! Please enter your Vault Password.',
-      });
-      showToast('Password wrong! Please enter your Vault Password.', 'error');
-      return;
-    }
-
-    setLoginLoading(true);
-    try {
-      const cred = await signInWithEmailAndPassword(
-        fbServices.auth,
-        trimmedEmail,
-        loginPassword
-      );
-      const sess: OfflineSession = {
-        uid: cred.user.uid,
-        email: cred.user.email || trimmedEmail,
-      };
-      setSession(sess);
-      saveJson(LS_SESSION, sess);
-      saveJson(LS_VAULT_CRED, { email: trimmedEmail, pass: loginPassword });
-      localStorage.setItem('brimp_last_email', sess.email);
-      localStorage.setItem('brimp_last_uid', cred.user.uid);
-      setLoginError(null);
-      setActivePage('dashboard-page');
-      setActiveNav('nav-home');
-      showToast('Vault unlocked and synced!', 'success');
-    } catch (err: unknown) {
-      const code = (err as { code?: string })?.code || '';
-      if (!navigator.onLine || code === 'auth/network-request-failed') {
-        const savedCred = loadJson<{ email: string; pass: string } | null>(
-          LS_VAULT_CRED,
-          null
-        );
-        if (savedCred && savedCred.pass && savedCred.pass !== loginPassword) {
-          setLoginPassword('');
-          setLoginError({
-            field: 'password',
-            message: 'Password wrong! Please enter the correct Vault Password.',
-          });
-          showToast('Password wrong! Cleared wrong password.', 'error');
-          return;
-        }
-        const fallbackUid =
-          localStorage.getItem('brimp_last_uid') || 'offline_admin_vault';
-        const sess: OfflineSession = {
-          uid: fallbackUid,
-          email: trimmedEmail,
-        };
-        setSession(sess);
-        saveJson(LS_SESSION, sess);
-        saveJson(LS_VAULT_CRED, { email: trimmedEmail, pass: loginPassword });
-        setLoginError(null);
-        setActivePage('dashboard-page');
-        setActiveNav('nav-home');
-        showToast('Unlocked in Offline Mode using local vault cache.', 'info');
-      } else if (
-        code === 'auth/user-not-found' ||
-        code === 'auth/invalid-email'
-      ) {
-        setLoginEmail('');
-        setLoginError({
-          field: 'email',
-          message: 'Email wrong! Please enter the correct System Email.',
-        });
-        showToast('Email wrong! Cleared wrong email.', 'error');
-      } else {
-        setLoginPassword('');
-        setLoginError({
-          field: 'password',
-          message: 'Password wrong! Please enter the correct Vault Password.',
-        });
-        showToast('Password wrong! Cleared wrong password.', 'error');
-      }
-    } finally {
-      setLoginLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    if (session?.uid && session.uid !== 'offline_admin_vault') {
-      localStorage.setItem('brimp_last_uid', session.uid);
-    }
-  }, [session?.uid]);
-
-  const handleLogout = async () => {
-    try {
-      if (fbServices && isOnline) await signOut(fbServices.auth);
-    } catch {
-      // Ignore offline signOut errors
-    }
-    setSession(null);
-    localStorage.removeItem(LS_SESSION);
-    localStorage.removeItem(LS_VAULT_CRED);
-    setActivePage('login-page');
-    showToast('Session terminated.', 'info');
-  };
-
-  const handleForgotPassword = async () => {
-    setForgotPassError('');
-    if (!fbServices) {
-      showToast('Configure Firebase first.', 'error');
-      return;
-    }
-    const emailTarget = forgotPassEmail.trim().toLowerCase();
-    if (!emailTarget) {
-      const msg = 'Please enter your registered email address.';
-      setForgotPassError(msg);
-      showToast(msg, 'error');
-      return;
-    }
-    if (AUTHORIZED_VAULT_EMAIL && emailTarget !== AUTHORIZED_VAULT_EMAIL) {
-      setForgotPassEmail('');
-      const msg = 'Email does not match the authorized vault email.';
-      setForgotPassError(msg);
-      showToast('Email wrong! Cleared wrong email.', 'error');
-      return;
-    }
-    if (!navigator.onLine) {
-      showToast('Internet connection is required to send a password reset email.', 'error');
-      return;
-    }
-    setForgotPassLoading(true);
-    try {
-      await sendPasswordResetEmail(fbServices.auth, emailTarget);
-      setForgotPassModalOpen(false);
-      setForgotPassError('');
-      showToast(`Password reset link sent to ${emailTarget}! Check your inbox/spam.`, 'success');
-    } catch (err: unknown) {
-      const code = (err as { code?: string })?.code || '';
-      if (code === 'auth/user-not-found' || code === 'auth/invalid-email') {
-        setForgotPassEmail('');
-        const msg = 'Account not found for that email address.';
-        setForgotPassError(msg);
-        showToast('Email wrong! Cleared wrong email.', 'error');
-      } else {
-        const msg = (err as { message?: string })?.message || 'Failed to send reset email.';
-        showToast(msg.replace('Firebase: ', ''), 'error');
-      }
-    } finally {
-      setForgotPassLoading(false);
-    }
-  };
-
-  const handleChangePassword = async () => {
-    setChangePassError(null);
-    if (!fbServices) {
-      showToast('Configure Firebase first.', 'error');
-      return;
-    }
-    const emailTarget = (session?.email || changePassEmail || loginEmail)
-      .trim()
-      .toLowerCase();
-    if (!emailTarget) {
-      setChangePassError({
-        field: 'email',
-        message: 'Email wrong! Please enter your System Email.',
-      });
-      showToast('Email wrong! Please enter your System Email.', 'error');
-      return;
-    }
-    if (AUTHORIZED_VAULT_EMAIL && emailTarget !== AUTHORIZED_VAULT_EMAIL) {
-      setChangePassEmail('');
-      setChangePassError({
-        field: 'email',
-        message: 'Email wrong! Please enter the authorized System Email.',
-      });
-      showToast('Email wrong! Cleared wrong email.', 'error');
-      return;
-    }
-    if (!currentPassInput || !newPassInput) {
-      showToast('Please enter both Current Password and New Password.', 'error');
-      return;
-    }
-    if (newPassInput.length < 6) {
-      showToast('New password must be at least 6 characters.', 'error');
-      return;
-    }
-    if (newPassInput !== confirmPassInput) {
-      showToast('New Password and Confirm Password do not match.', 'error');
-      return;
-    }
-    if (!navigator.onLine) {
-      showToast('Internet connection is required to update your vault password.', 'error');
-      return;
-    }
-
-    setChangePassLoading(true);
-    try {
-      let targetUser = fbServices.auth.currentUser;
-      if (targetUser && targetUser.email?.toLowerCase() === emailTarget.toLowerCase()) {
-        const credential = EmailAuthProvider.credential(emailTarget, currentPassInput);
-        await reauthenticateWithCredential(targetUser, credential);
-      } else {
-        const userCred = await signInWithEmailAndPassword(fbServices.auth, emailTarget, currentPassInput);
-        targetUser = userCred.user;
-      }
-
-      await updatePassword(targetUser, newPassInput);
-      setChangePassModalOpen(false);
-      setCurrentPassInput('');
-      setNewPassInput('');
-      setConfirmPassInput('');
-      setChangePassError(null);
-      showToast('Vault password updated successfully!', 'success');
-    } catch (err: unknown) {
-      const code = (err as { code?: string })?.code || '';
-      if (code === 'auth/user-not-found' || code === 'auth/invalid-email') {
-        setChangePassEmail('');
-        setChangePassError({
-          field: 'email',
-          message: 'Email wrong! Please enter the correct System Email.',
-        });
-        showToast('Email wrong! Cleared wrong email.', 'error');
-      } else if (code === 'auth/wrong-password' || code === 'auth/invalid-credential') {
-        setCurrentPassInput('');
-        setChangePassError({
-          field: 'password',
-          message: 'Password wrong! Current Vault Password is incorrect.',
-        });
-        showToast('Password wrong! Cleared wrong password.', 'error');
-      } else {
-        const msg = (err as { message?: string })?.message || 'Could not update password.';
-        showToast(msg.replace('Firebase: ', ''), 'error');
-      }
-    } finally {
-      setChangePassLoading(false);
-    }
-  };
-
   const handleSaveUser = async () => {
     if (!newStaffName.trim()) {
       showToast('Name is required', 'error');
       return;
     }
-    if (!session) return;
+    if (!isLoggedIn) return;
 
-    const newKey =
-      (fbServices ? push(ref(fbServices.db, `users/${session.uid}/staff`)).key : null) ||
-      `staff_${Date.now()}`;
+    const newKey = `staff_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
     const newMember: StaffMember = {
       name: newStaffName.trim(),
       desig: newStaffDes.trim() || 'Personnel',
@@ -1061,7 +979,7 @@ export default function App() {
 
     await mutateVault({
       kind: 'set_staff',
-      path: `users/${session.uid}/staff/${newKey}`,
+      targetId: newKey,
       payload: newMember,
     });
     showToast('Personnel registered.', 'success');
@@ -1078,24 +996,24 @@ export default function App() {
   };
 
   const handleUpdateStaff = async () => {
-    if (!editingStaffId || !session) return;
+    if (!editingStaffId || !isLoggedIn) return;
     if (!editStaffName.trim()) {
       showToast('Name is required', 'error');
       return;
     }
     const existing = staffData[editingStaffId];
-    const updatedFields = {
+    if (!existing) return;
+    const mergedMember: StaffMember = {
+      ...existing,
       name: editStaffName.trim(),
       desig: editStaffDes.trim() || 'Personnel',
       phone: editStaffPhone.trim() || 'N/A',
       email: editStaffEmail.trim() || 'N/A',
+      balance: Number(existing.balance || 0),
     };
     const updatedStaff = {
       ...staffData,
-      [editingStaffId]: {
-        ...existing,
-        ...updatedFields,
-      },
+      [editingStaffId]: mergedMember,
     };
     setStaffData(updatedStaff);
     saveJson(LS_STAFF, updatedStaff);
@@ -1103,15 +1021,15 @@ export default function App() {
     setEditingStaffId(null);
 
     await mutateVault({
-      kind: 'update_staff',
-      path: `users/${session.uid}/staff/${targetId}`,
-      payload: updatedFields,
+      kind: 'set_staff',
+      targetId,
+      payload: mergedMember,
     });
     showToast('Personnel profile updated.', 'success');
   };
 
   const handleDeleteStaff = (sid: string) => {
-    if (!session) return;
+    if (!isLoggedIn) return;
     setConfirmDialog({
       message: 'Delete staff member?',
       onConfirm: async () => {
@@ -1122,7 +1040,7 @@ export default function App() {
         saveJson(LS_STAFF, next);
         await mutateVault({
           kind: 'remove_staff',
-          path: `users/${session.uid}/staff/${sid}`,
+          targetId: sid,
         });
         showToast('Staff member deleted.', 'info');
       },
@@ -1130,7 +1048,7 @@ export default function App() {
   };
 
   const handlePostTxn = async () => {
-    if (!session) return;
+    if (!isLoggedIn) return;
     const amt = Number(entryAmt);
     if (!selectedStaff || !amt || !entryDate) {
       showToast('Select staff and fill all fields', 'error');
@@ -1148,9 +1066,7 @@ export default function App() {
         ? Number(staff.balance || 0) + amt
         : Number(staff.balance || 0) - amt;
 
-    const newKey =
-      (fbServices ? push(ref(fbServices.db, `users/${session.uid}/logs`)).key : null) ||
-      `txn_${Date.now()}`;
+    const newKey = `txn_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
     const ts = Date.now();
     const logRecord: Omit<TransactionLog, 'key'> = {
       staffId: sid,
@@ -1162,11 +1078,12 @@ export default function App() {
       note: entryNote,
       ts,
     };
+    const nextStaffMember: StaffMember = { ...staff, balance: newBal };
 
     const nextLogs = { ...logsMap, [newKey]: logRecord };
     const nextStaff = {
       ...staffData,
-      [sid]: { ...staff, balance: newBal },
+      [sid]: nextStaffMember,
     };
     setLogsMap(nextLogs);
     setStaffData(nextStaff);
@@ -1188,13 +1105,13 @@ export default function App() {
 
     await mutateVault({
       kind: 'set_log',
-      path: `users/${session.uid}/logs/${newKey}`,
+      targetId: newKey,
       payload: logRecord,
     });
     await mutateVault({
-      kind: 'update_staff',
-      path: `users/${session.uid}/staff/${sid}`,
-      payload: { balance: newBal },
+      kind: 'set_staff',
+      targetId: sid,
+      payload: nextStaffMember,
     });
   };
 
@@ -1204,21 +1121,22 @@ export default function App() {
     amt: number,
     type: 'income' | 'expense'
   ) => {
-    if (!session) return;
+    if (!isLoggedIn) return;
     setConfirmDialog({
       message: 'Remove this transaction?',
       onConfirm: async () => {
         setConfirmDialog(null);
         const staff = staffData[sid];
-        let newBal = 0;
+        let nextStaffMember: StaffMember | null = null;
         if (staff) {
-          newBal =
+          const newBal =
             type === 'income'
               ? Number(staff.balance || 0) - Number(amt)
               : Number(staff.balance || 0) + Number(amt);
+          nextStaffMember = { ...staff, balance: newBal };
           const nextStaff = {
             ...staffData,
-            [sid]: { ...staff, balance: newBal },
+            [sid]: nextStaffMember,
           };
           setStaffData(nextStaff);
           saveJson(LS_STAFF, nextStaff);
@@ -1229,16 +1147,16 @@ export default function App() {
         setLogsMap(nextLogs);
         saveJson(LS_LOGS, nextLogs);
 
-        if (staff) {
+        if (nextStaffMember) {
           await mutateVault({
-            kind: 'update_staff',
-            path: `users/${session.uid}/staff/${sid}`,
-            payload: { balance: newBal },
+            kind: 'set_staff',
+            targetId: sid,
+            payload: nextStaffMember,
           });
         }
         await mutateVault({
           kind: 'remove_log',
-          path: `users/${session.uid}/logs/${tid}`,
+          targetId: tid,
         });
         showToast('Transaction reversed and removed.', 'info');
       },
@@ -1246,7 +1164,7 @@ export default function App() {
   };
 
   const handleSaveNotice = async () => {
-    if (!session) return;
+    if (!isLoggedIn) return;
     if (!noticeTextInput.trim()) {
       showToast('Please enter some text for the notice', 'error');
       return;
@@ -1259,21 +1177,21 @@ export default function App() {
     saveJson(LS_NOTICE, nextNotice);
     await mutateVault({
       kind: 'set_notice',
-      path: `users/${session.uid}/settings/notice`,
+      targetId: 'notice',
       payload: nextNotice,
     });
     showToast('Notice published successfully to Dashboard!', 'success');
   };
 
   const handleDeleteNotice = async () => {
-    if (!session) return;
+    if (!isLoggedIn) return;
     setNotice(null);
     setNoticeTextInput('');
     setNoticeUrgentInput(false);
     localStorage.removeItem(LS_NOTICE);
     await mutateVault({
       kind: 'remove_notice',
-      path: `users/${session.uid}/settings/notice`,
+      targetId: 'notice',
     });
     showToast('Notice removed from Dashboard.', 'info');
   };
@@ -1608,209 +1526,124 @@ export default function App() {
     };
   }, [logsWithBalData.logsList, reportStaffId, reportStart, reportEnd]);
 
-  // Auth Guard Loading Screen (scoped inside #brimp-root)
-  if (authChecking) {
-    return (
-      <div id="brimp-root" data-theme={resolvedTheme}>
-        <div
-          id="auth-guard"
-          className="w-full min-h-[340px] flex items-center justify-center p-8"
-        >
-          <div className="flex flex-col items-center">
-            <div className="w-12 h-12 border-4 border-[var(--accent)] border-t-transparent rounded-full animate-spin mb-4"></div>
-            <p className="text-[10px] font-bold text-[var(--text-secondary)] uppercase tracking-widest">
-              Securing Connection...
-            </p>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  const isLoggedIn = Boolean(session);
-  const isAdminEmail = AUTHORIZED_VAULT_EMAIL
-    ? session?.email?.toLowerCase() === AUTHORIZED_VAULT_EMAIL ||
-      session?.uid === 'offline_admin_vault'
-    : true;
+  const isAdminEmail = isLoggedIn;
 
   return (
     <div id="brimp-root" data-theme={resolvedTheme}>
-      {/* FIREBASE CONFIGURATION MODAL */}
-      {fbModalOpen && (
+
+      {/* IMPORT OLD APP JSON PREVIEW MODAL */}
+      {importPreview && (
         <div className="modal-backdrop active">
           <div className="modal-card !max-w-md">
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-[rgba(16,185,129,0.12)] text-[var(--accent)] flex items-center justify-center">
-                  <i className="fa-solid fa-fire text-base"></i>
+                <div className="w-10 h-10 rounded-xl bg-[rgba(16,185,129,0.12)] text-[var(--accent)] flex items-center justify-center shrink-0">
+                  <i className="fa-solid fa-file-import text-base"></i>
                 </div>
                 <div>
                   <h3 className="text-sm font-extrabold text-[var(--text-primary)] leading-tight">
-                    Set Your Own Firebase
+                    Ready to Import Vault Data
                   </h3>
-                  <p className="text-[10px] text-[var(--text-secondary)]">
-                    Auth + Realtime Database config for BRIMP
+                  <p className="text-[10.5px] font-semibold text-[var(--text-secondary)]">
+                    {importPreview.sourceLabel}
                   </p>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => setFbModalOpen(false)}
-                className="w-8 h-8 rounded-full bg-[var(--bg-main)] border border-[var(--border-color)] flex items-center justify-center text-[var(--text-secondary)] cursor-pointer"
-              >
-                <i className="fa-solid fa-xmark text-sm"></i>
-              </button>
+              {!importRunning && (
+                <button
+                  type="button"
+                  onClick={() => setImportPreview(null)}
+                  className="w-8 h-8 rounded-full bg-[var(--bg-main)] border border-[var(--border-color)] flex items-center justify-center text-[var(--text-secondary)] cursor-pointer"
+                >
+                  <i className="fa-solid fa-xmark text-sm"></i>
+                </button>
+              )}
             </div>
 
-            {fbConfigError && (
-              <div className="mb-3 px-3 py-2 rounded-xl bg-[rgba(239,68,68,0.1)] border border-[rgba(239,68,68,0.35)] text-[var(--danger)] text-[11px] font-bold">
-                <i className="fa-solid fa-triangle-exclamation mr-1"></i>
-                {fbConfigError}
+            <div className="grid grid-cols-3 gap-2 my-4">
+              <div className="p-3 rounded-2xl bg-[var(--bg-main)] border border-[var(--border-color)] text-center">
+                <p className="text-lg font-extrabold text-[var(--accent)] font-mono">
+                  {Object.keys(importPreview.staff).length}
+                </p>
+                <p className="text-[10px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">
+                  Staff
+                </p>
+              </div>
+              <div className="p-3 rounded-2xl bg-[var(--bg-main)] border border-[var(--border-color)] text-center">
+                <p className="text-lg font-extrabold text-[var(--accent-secondary)] font-mono">
+                  {Object.keys(importPreview.logs).length}
+                </p>
+                <p className="text-[10px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">
+                  Logs
+                </p>
+              </div>
+              <div className="p-3 rounded-2xl bg-[var(--bg-main)] border border-[var(--border-color)] text-center">
+                <p className="text-lg font-extrabold text-[var(--warning)] font-mono">
+                  {importPreview.notice ? 'Yes' : 'No'}
+                </p>
+                <p className="text-[10px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">
+                  Notice
+                </p>
+              </div>
+            </div>
+
+            <label className="flex items-start gap-2.5 p-3 rounded-xl bg-[var(--bg-main)] border border-[var(--border-color)] cursor-pointer mb-4">
+              <input
+                type="checkbox"
+                checked={importRecalcBalances}
+                onChange={(e) => setImportRecalcBalances(e.target.checked)}
+                disabled={importRunning}
+                className="mt-0.5 accent-[var(--accent)]"
+              />
+              <span className="text-[11px] font-semibold text-[var(--text-primary)] leading-snug">
+                Recalculate staff balances from imported logs
+                <span className="block text-[10px] font-normal text-[var(--text-secondary)] mt-0.5">
+                  Leave unchecked to keep exact balances saved in your old app JSON.
+                </span>
+              </span>
+            </label>
+
+            {importRunning && importProgress && (
+              <div className="mb-4 space-y-1.5">
+                <div className="flex items-center justify-between text-[11px] font-bold text-[var(--text-secondary)]">
+                  <span>Syncing to Firestore...</span>
+                  <span className="font-mono text-[var(--accent)]">
+                    {importProgress.done} / {importProgress.total}
+                  </span>
+                </div>
+                <div className="w-full h-2 rounded-full bg-[var(--bg-main)] overflow-hidden border border-[var(--border-color)]">
+                  <div
+                    className="h-full bg-[var(--accent)] transition-all duration-200"
+                    style={{
+                      width: `${
+                        importProgress.total > 0
+                          ? Math.round((importProgress.done / importProgress.total) * 100)
+                          : 0
+                      }%`,
+                    }}
+                  ></div>
+                </div>
               </div>
             )}
 
-            <div className="space-y-3 text-left">
-              <div className="p-3 rounded-2xl bg-[var(--bg-main)] border border-[var(--border-color)]">
-                <label className="block text-[10px] font-bold uppercase tracking-wider text-[var(--accent)] mb-1.5">
-                  Quick Paste (Firebase Console Snippet or JSON)
-                </label>
-                <textarea
-                  rows={3}
-                  placeholder={'Paste `const firebaseConfig = { apiKey: "...", ... };` here'}
-                  value={fbSnippetText}
-                  onChange={(e) => setFbSnippetText(e.target.value)}
-                  className="form-input !py-2 !px-3 !text-[11px] font-mono"
-                />
-                <button
-                  type="button"
-                  onClick={handleApplyFirebaseSnippet}
-                  className="mt-2 py-1.5 px-3 rounded-xl bg-[rgba(16,185,129,0.12)] border border-[rgba(16,185,129,0.3)] text-[var(--accent)] text-[11px] font-bold cursor-pointer"
-                >
-                  <i className="fa-solid fa-wand-magic-sparkles mr-1"></i>
-                  Auto-Fill Fields From Paste
-                </button>
-              </div>
-
-              <div className="grid grid-cols-1 gap-2.5">
-                <div>
-                  <label className="form-label !mb-1">API Key *</label>
-                  <input
-                    type="text"
-                    value={fbForm.apiKey}
-                    onChange={(e) => setFbForm((p) => ({ ...p, apiKey: e.target.value }))}
-                    placeholder="AIzaSy..."
-                    className="form-input !py-2.5 !text-xs font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="form-label !mb-1">Auth Domain *</label>
-                  <input
-                    type="text"
-                    value={fbForm.authDomain}
-                    onChange={(e) => setFbForm((p) => ({ ...p, authDomain: e.target.value }))}
-                    placeholder="your-project.firebaseapp.com"
-                    className="form-input !py-2.5 !text-xs font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="form-label !mb-1">Realtime Database URL *</label>
-                  <input
-                    type="text"
-                    value={fbForm.databaseURL}
-                    onChange={(e) => setFbForm((p) => ({ ...p, databaseURL: e.target.value }))}
-                    placeholder="https://your-project-default-rtdb.firebaseio.com"
-                    className="form-input !py-2.5 !text-xs font-mono"
-                  />
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="form-label !mb-1">Project ID *</label>
-                    <input
-                      type="text"
-                      value={fbForm.projectId}
-                      onChange={(e) => setFbForm((p) => ({ ...p, projectId: e.target.value }))}
-                      placeholder="your-project"
-                      className="form-input !py-2.5 !text-xs font-mono"
-                    />
-                  </div>
-                  <div>
-                    <label className="form-label !mb-1">Messaging Sender ID</label>
-                    <input
-                      type="text"
-                      value={fbForm.messagingSenderId}
-                      onChange={(e) => setFbForm((p) => ({ ...p, messagingSenderId: e.target.value }))}
-                      placeholder="1234567890"
-                      className="form-input !py-2.5 !text-xs font-mono"
-                    />
-                  </div>
-                </div>
-                <div>
-                  <label className="form-label !mb-1">Storage Bucket</label>
-                  <input
-                    type="text"
-                    value={fbForm.storageBucket}
-                    onChange={(e) => setFbForm((p) => ({ ...p, storageBucket: e.target.value }))}
-                    placeholder="your-project.firebasestorage.app"
-                    className="form-input !py-2.5 !text-xs font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="form-label !mb-1">App ID *</label>
-                  <input
-                    type="text"
-                    value={fbForm.appId}
-                    onChange={(e) => setFbForm((p) => ({ ...p, appId: e.target.value }))}
-                    placeholder="1:1234567890:web:..."
-                    className="form-input !py-2.5 !text-xs font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="form-label !mb-1">
-                    Allowed Login Email (Optional)
-                  </label>
-                  <input
-                    type="email"
-                    value={fbForm.authorizedEmail || ''}
-                    onChange={(e) => setFbForm((p) => ({ ...p, authorizedEmail: e.target.value }))}
-                    placeholder="Leave blank to allow any user in your Firebase Auth"
-                    className="form-input !py-2.5 !text-xs"
-                  />
-                </div>
-              </div>
-
-              <div className="p-2.5 rounded-xl bg-[rgba(14,165,233,0.08)] border border-[rgba(14,165,233,0.2)] text-[10.5px] text-[var(--text-secondary)] leading-relaxed">
-                <strong className="text-[var(--text-primary)]">Setup Checklist (Firebase Spark Free Plan):</strong>{' '}
-                Enable <b>Authentication → Email/Password</b>, add a user, enable <b>Realtime Database</b>, and allow{' '}
-                <code>users/$uid</code> read/write when <code>auth.uid === $uid</code>.
-              </div>
-
-              <div className="flex gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={handleResetFirebaseConfig}
-                  disabled={fbSaving}
-                  className="btn-action btn-danger !w-auto !px-3 !py-2.5 !text-xs"
-                  title="Clear saved Firebase config"
-                >
-                  Clear
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setFbModalOpen(false)}
-                  className="btn-action btn-outline flex-1 !py-2.5 !text-xs"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={handleSaveFirebaseConfig}
-                  disabled={fbSaving}
-                  className="btn-action flex-1 !py-2.5 !text-xs"
-                >
-                  <i className="fa-solid fa-plug-circle-check"></i>{' '}
-                  {fbSaving ? 'Connecting...' : 'Save & Connect'}
-                </button>
-              </div>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                disabled={importRunning}
+                onClick={() => setImportPreview(null)}
+                className="btn-action btn-outline flex-1 !py-2.5 !text-xs"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={importRunning}
+                onClick={handleConfirmImport}
+                className="btn-action flex-1 !py-2.5 !text-xs"
+              >
+                <i className="fa-solid fa-cloud-arrow-up"></i>{' '}
+                {importRunning ? 'Importing...' : 'Merge & Import'}
+              </button>
             </div>
           </div>
         </div>
@@ -1870,307 +1703,6 @@ export default function App() {
         </div>
       )}
 
-      {/* FORGOT PASSWORD MODAL */}
-      {forgotPassModalOpen && (
-        <div className="modal-backdrop active">
-          <div className="modal-card !max-w-sm !p-0 overflow-hidden border border-[rgba(16,185,129,0.35)] shadow-[0_20px_50px_-12px_rgba(15,23,42,0.25)]">
-            <div className="h-1.5 w-full bg-gradient-to-r from-[#10b981] via-[#0ea5e9] to-[#10b981]"></div>
-            <div className="p-6">
-              <div className="flex justify-between items-start border-b border-[var(--border-color)] pb-3.5 mb-4">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-[rgba(16,185,129,0.18)] to-[rgba(14,165,233,0.08)] border border-[rgba(16,185,129,0.3)] flex items-center justify-center text-[var(--accent)] shrink-0">
-                    <i className="fa-solid fa-envelope-open-text text-base"></i>
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-extrabold text-[var(--text-primary)] leading-tight">
-                      Forgot Password
-                    </h3>
-                    <p className="text-[10.5px] font-medium text-[var(--text-secondary)] mt-0.5">
-                      Password Reset Link Request
-                    </p>
-                  </div>
-                </div>
-                <button
-                  onClick={() => {
-                    setForgotPassModalOpen(false);
-                    setForgotPassError('');
-                  }}
-                  className="w-8 h-8 rounded-xl bg-[var(--bg-main)] border border-[var(--border-color)] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--danger)] cursor-pointer transition-colors"
-                >
-                  <i className="fa-solid fa-xmark text-sm"></i>
-                </button>
-              </div>
-
-              <div className="mb-4 p-3.5 rounded-2xl bg-[var(--bg-main)] border border-[var(--border-color)] space-y-2">
-                <p className="text-xs font-semibold text-[var(--text-primary)] leading-relaxed">
-                  Enter the email for the password reset link:
-                </p>
-                <div className="flex items-center gap-2 pt-1 border-t border-dashed border-[var(--border-color)]">
-                  <span className="text-[10.5px] font-extrabold uppercase tracking-wider text-[var(--text-secondary)]">
-                    Hints:
-                  </span>
-                  <span className="text-xs font-mono font-bold text-[var(--accent)] tracking-wide">
-                    the..........i@gmail.com
-                  </span>
-                </div>
-              </div>
-
-              {forgotPassError && (
-                <div className="mb-3.5 px-3.5 py-2.5 rounded-xl bg-[rgba(239,68,68,0.1)] border border-[rgba(239,68,68,0.3)] flex items-center gap-2 text-[var(--danger)] text-[11px] font-bold">
-                  <i className="fa-solid fa-triangle-exclamation shrink-0"></i>
-                  <span>{forgotPassError}</span>
-                </div>
-              )}
-
-              <div className="form-group !mb-5">
-                <label className="form-label">System Email</label>
-                <div className="relative">
-                  <i
-                    className={`fa-solid fa-envelope absolute left-4 top-1/2 -translate-y-1/2 text-xs ${
-                      forgotPassError
-                        ? 'text-[var(--danger)]'
-                        : 'text-[var(--text-secondary)]'
-                    }`}
-                  ></i>
-                  <input
-                    type="email"
-                    placeholder="Enter registered email address"
-                    value={forgotPassEmail}
-                    onChange={(e) => {
-                      setForgotPassEmail(e.target.value);
-                      if (forgotPassError) setForgotPassError('');
-                    }}
-                    onKeyDown={(e) => e.key === 'Enter' && handleForgotPassword()}
-                    className={`form-input !pl-10 ${
-                      forgotPassError
-                        ? '!border-[var(--danger)] !bg-[rgba(239,68,68,0.04)]'
-                        : ''
-                    }`}
-                  />
-                </div>
-              </div>
-
-              <div className="flex gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setForgotPassModalOpen(false);
-                    setForgotPassError('');
-                  }}
-                  className="btn-action btn-outline flex-1 !py-2.5"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={handleForgotPassword}
-                  disabled={forgotPassLoading}
-                  className="btn-action flex-1 !py-2.5 shadow-[0_8px_20px_-4px_rgba(16,185,129,0.35)]"
-                >
-                  <i className="fa-solid fa-paper-plane"></i>{' '}
-                  {forgotPassLoading ? 'Sending...' : 'Send Reset Link'}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* CHANGE PASSWORD MODAL */}
-      {changePassModalOpen && (
-        <div className="modal-backdrop active">
-          <div className="modal-card !max-w-sm !p-0 overflow-hidden border border-[rgba(16,185,129,0.38)] shadow-[0_20px_50px_-12px_rgba(15,23,42,0.28)]">
-            <div className="h-1.5 w-full bg-gradient-to-r from-[#10b981] via-[#0ea5e9] to-[#10b981]"></div>
-            <div className="p-6">
-              <div className="flex justify-between items-start border-b border-[var(--border-color)] pb-3.5 mb-4">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-[rgba(16,185,129,0.18)] to-[rgba(14,165,233,0.1)] border border-[rgba(16,185,129,0.32)] flex items-center justify-center text-[var(--accent)] shrink-0 shadow-sm">
-                    <i className="fa-solid fa-user-shield text-base"></i>
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-extrabold text-[var(--text-primary)] leading-tight">
-                      Change Vault Password
-                    </h3>
-                    <p className="text-[10.5px] font-medium text-[var(--text-secondary)] mt-0.5">
-                      Update your encrypted security key
-                    </p>
-                  </div>
-                </div>
-                <button
-                  onClick={() => {
-                    setChangePassModalOpen(false);
-                    setChangePassError(null);
-                  }}
-                  className="w-8 h-8 rounded-xl bg-[var(--bg-main)] border border-[var(--border-color)] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--danger)] cursor-pointer transition-colors"
-                >
-                  <i className="fa-solid fa-xmark text-sm"></i>
-                </button>
-              </div>
-
-              {session?.email && (
-                <div className="mb-4 px-3.5 py-2.5 rounded-xl bg-[var(--bg-main)] border border-[var(--border-color)] flex items-center justify-between">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
-                    Active Account
-                  </span>
-                  <span className="text-[11px] font-mono font-bold text-[var(--accent)]">
-                    {session.email}
-                  </span>
-                </div>
-              )}
-
-              {changePassError && (
-                <div className="mb-3.5 px-3.5 py-2.5 rounded-xl bg-[rgba(239,68,68,0.1)] border border-[rgba(239,68,68,0.3)] flex items-center gap-2 text-[var(--danger)] text-[11px] font-bold">
-                  <i className="fa-solid fa-triangle-exclamation shrink-0"></i>
-                  <span>{changePassError.message}</span>
-                </div>
-              )}
-
-              {!session && (
-                <div className="form-group !mb-3.5">
-                  <label className="form-label">System Email</label>
-                  <div className="relative">
-                    <i
-                      className={`fa-solid fa-envelope absolute left-4 top-1/2 -translate-y-1/2 text-xs ${
-                        changePassError?.field === 'email'
-                          ? 'text-[var(--danger)]'
-                          : 'text-[var(--text-secondary)]'
-                      }`}
-                    ></i>
-                    <input
-                      type="email"
-                      placeholder="Enter registered email"
-                      value={changePassEmail}
-                      onChange={(e) => {
-                        setChangePassEmail(e.target.value);
-                        if (changePassError?.field === 'email')
-                          setChangePassError(null);
-                      }}
-                      className={`form-input !pl-10 !py-3 !text-xs ${
-                        changePassError?.field === 'email'
-                          ? '!border-[var(--danger)] !bg-[rgba(239,68,68,0.04)]'
-                          : ''
-                      }`}
-                    />
-                  </div>
-                </div>
-              )}
-
-              <div className="form-group !mb-3.5">
-                <label className="form-label">Current Password</label>
-                <div className="relative">
-                  <i
-                    className={`fa-solid fa-lock absolute left-4 top-1/2 -translate-y-1/2 text-xs ${
-                      changePassError?.field === 'password'
-                        ? 'text-[var(--danger)]'
-                        : 'text-[var(--text-secondary)]'
-                    }`}
-                  ></i>
-                  <input
-                    type={showCurrentPass ? 'text' : 'password'}
-                    placeholder="Enter current password"
-                    value={currentPassInput}
-                    onChange={(e) => {
-                      setCurrentPassInput(e.target.value);
-                      if (changePassError?.field === 'password')
-                        setChangePassError(null);
-                    }}
-                    className={`form-input !pl-10 !pr-10 !py-3 !text-xs ${
-                      changePassError?.field === 'password'
-                        ? '!border-[var(--danger)] !bg-[rgba(239,68,68,0.04)]'
-                        : ''
-                    }`}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowCurrentPass((p) => !p)}
-                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[var(--text-secondary)] hover:text-[var(--text-primary)] text-xs bg-transparent border-none cursor-pointer"
-                  >
-                    <i
-                      className={`fa-solid ${
-                        showCurrentPass ? 'fa-eye-slash' : 'fa-eye'
-                      }`}
-                    ></i>
-                  </button>
-                </div>
-              </div>
-
-              <div className="form-group !mb-3.5">
-                <label className="form-label">New Password</label>
-                <div className="relative">
-                  <i className="fa-solid fa-key absolute left-4 top-1/2 -translate-y-1/2 text-[var(--text-secondary)] text-xs"></i>
-                  <input
-                    type={showNewPass ? 'text' : 'password'}
-                    placeholder="Minimum 6 characters"
-                    value={newPassInput}
-                    onChange={(e) => setNewPassInput(e.target.value)}
-                    className="form-input !pl-10 !pr-10 !py-3 !text-xs"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowNewPass((p) => !p)}
-                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[var(--text-secondary)] hover:text-[var(--text-primary)] text-xs bg-transparent border-none cursor-pointer"
-                  >
-                    <i
-                      className={`fa-solid ${
-                        showNewPass ? 'fa-eye-slash' : 'fa-eye'
-                      }`}
-                    ></i>
-                  </button>
-                </div>
-              </div>
-
-              <div className="form-group !mb-5">
-                <label className="form-label">Confirm New Password</label>
-                <div className="relative">
-                  <i className="fa-solid fa-shield-halved absolute left-4 top-1/2 -translate-y-1/2 text-[var(--text-secondary)] text-xs"></i>
-                  <input
-                    type={showConfirmPass ? 'text' : 'password'}
-                    placeholder="Re-enter new password"
-                    value={confirmPassInput}
-                    onChange={(e) => setConfirmPassInput(e.target.value)}
-                    onKeyDown={(e) => e.key === 'Enter' && handleChangePassword()}
-                    className="form-input !pl-10 !pr-10 !py-3 !text-xs"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowConfirmPass((p) => !p)}
-                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[var(--text-secondary)] hover:text-[var(--text-primary)] text-xs bg-transparent border-none cursor-pointer"
-                  >
-                    <i
-                      className={`fa-solid ${
-                        showConfirmPass ? 'fa-eye-slash' : 'fa-eye'
-                      }`}
-                    ></i>
-                  </button>
-                </div>
-              </div>
-
-              <div className="flex gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setChangePassModalOpen(false);
-                    setChangePassError(null);
-                  }}
-                  className="btn-action btn-outline flex-1 !py-2.5"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={handleChangePassword}
-                  disabled={changePassLoading}
-                  className="btn-action flex-1 !py-2.5 shadow-[0_8px_20px_-4px_rgba(16,185,129,0.35)]"
-                >
-                  <i className="fa-solid fa-check"></i>{' '}
-                  {changePassLoading ? 'Updating...' : 'Update Password'}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
       <div className="app-shell">
         {/* GLOBAL HEADER */}
         {isLoggedIn && (
@@ -2179,30 +1711,34 @@ export default function App() {
               <div className="header-left-group">
                 <img
                   src={EMBEDDED_AVATAR_B64}
-                  alt="Abdullahil Kuafi"
+                  alt={devUser?.displayName || 'Developer'}
                   className="android-header-avatar"
                 />
                 <span className="android-header-title text-[var(--text-primary)]">
-                  Abdullahil Kuafi
+                  {devUser?.displayName || 'Developer'}
                 </span>
               </div>
               <div className="header-actions-right">
                 <span
-                  className={`live-sync-indicator ${!isOnline ? 'offline' : ''}`}
+                  className={`live-sync-indicator ${
+                    !isOnline || !firebaseConnected ? 'offline' : ''
+                  }`}
                   title={
-                    isOnline
-                      ? 'Auto Cloud Sync with Firebase Realtime DB'
+                    isOnline && firebaseConnected
+                      ? 'Synced with existing portal Firestore database'
                       : 'Offline Mode — Changes queued locally'
                   }
                 >
                   <span
                     className={`sync-dot ${
-                      syncPolling && isOnline ? 'polling' : ''
+                      syncPolling && isOnline && firebaseConnected
+                        ? 'polling'
+                        : ''
                     }`}
                     id="live-sync-dot"
                   ></span>
                   <span id="live-sync-text">
-                    {!isOnline
+                    {!isOnline || !firebaseConnected
                       ? pendingQueue.length > 0
                         ? `Offline (${pendingQueue.length})`
                         : 'Offline'
@@ -2211,15 +1747,6 @@ export default function App() {
                       : 'Live'}
                   </span>
                 </span>
-
-                <button
-                  type="button"
-                  className="header-icon-btn"
-                  onClick={openFirebaseConfigModal}
-                  title="Firebase Config"
-                >
-                  <i className="fa-solid fa-fire text-[var(--accent)]"></i>
-                </button>
 
                 <div
                   className={`header-search-container ${
@@ -2279,225 +1806,303 @@ export default function App() {
           </header>
         )}
 
-        {/* LOGIN PAGE — FULL-SCREEN CENTERED VIEWPORT */}
-        {!isLoggedIn && (
-          <div id="login-page" className="page relative w-full">
-            <div className="w-full max-w-[400px] mx-auto bg-[var(--bg-card)] border border-[var(--border-color)] px-6 py-7 rounded-[28px] shadow-[0_20px_50px_-12px_rgba(15,23,42,0.12)] relative overflow-hidden">
-              {/* Top Accent Bar */}
-              <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[#10b981] via-[#0ea5e9] to-[#10b981]"></div>
-
-              {/* Ambient Corner Glow */}
-              <div className="absolute -top-16 -right-16 w-36 h-36 rounded-full bg-[rgba(16,185,129,0.08)] blur-2xl pointer-events-none"></div>
-              <div className="absolute -bottom-16 -left-16 w-36 h-36 rounded-full bg-[rgba(14,165,233,0.08)] blur-2xl pointer-events-none"></div>
-
-              {/* Brand Header */}
-              <div className="relative z-10 text-center mb-5">
-                <div className="w-16 h-16 bg-white rounded-2xl mx-auto flex items-center justify-center mb-3.5 border border-[rgba(16,185,129,0.25)] shadow-[0_8px_20px_-4px_rgba(16,185,129,0.18)] p-2.5">
-                  <img
-                    src={EMBEDDED_LOGO_B64}
-                    alt="G4S Logo"
-                    className="w-full h-full object-contain"
-                  />
-                </div>
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[rgba(16,185,129,0.1)] border border-[rgba(16,185,129,0.2)] mb-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent)] animate-pulse"></span>
-                  <span className="text-[9px] font-extrabold text-[var(--accent)] uppercase tracking-widest">
-                    Encrypted Cloud Vault
-                  </span>
-                </div>
-                <h2 className="text-[19px] font-extrabold tracking-tight text-[var(--text-primary)] leading-snug">
-                  G4S Imprest | Cumilla Branch
-                </h2>
-                <p className="text-[11px] font-medium text-[var(--text-secondary)] mt-0.5">
-                  Sign in with your authorized credentials to continue
-                </p>
-              </div>
-
-              {/* Firebase Connection Banner */}
-              <div className="relative z-10 mb-4">
-                {fbServices ? (
-                  <div className="px-3.5 py-2.5 rounded-2xl bg-[rgba(16,185,129,0.08)] border border-[rgba(16,185,129,0.28)] flex items-center justify-between gap-2">
-                    <div className="text-left min-w-0">
-                      <p className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--accent)]">
-                        Firebase Connected
-                      </p>
-                      <p className="text-[11px] font-bold text-[var(--text-primary)] truncate font-mono">
-                        {fbServices.config.projectId}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={openFirebaseConfigModal}
-                      className="px-2.5 py-1.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] text-[10px] font-bold text-[var(--text-primary)] shrink-0 cursor-pointer"
-                    >
-                      <i className="fa-solid fa-sliders mr-1 text-[var(--accent)]"></i>
-                      Edit
-                    </button>
+        {/* OFFICER READ-ONLY MY IMPREST BALANCE VIEW */}
+        {isOfficerView && (
+          <div id="brimp-officer-view" className="page py-2 space-y-4 !pb-10">
+            <div className="w-full space-y-4">
+              {/* Top Profile & Sync Strip */}
+              <div className="flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] shadow-sm">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-xl bg-[rgba(16,185,129,0.12)] border border-[rgba(16,185,129,0.25)] text-[var(--accent)] flex items-center justify-center shrink-0">
+                    <i className="fa-solid fa-wallet text-base"></i>
                   </div>
-                ) : (
-                  <div className="p-3.5 rounded-2xl bg-[rgba(245,158,11,0.1)] border border-[rgba(245,158,11,0.35)] text-left">
-                    <p className="text-xs font-extrabold text-[var(--warning)] flex items-center gap-1.5">
-                      <i className="fa-solid fa-fire"></i>
-                      Set Your Own Firebase First
+                  <div className="min-w-0">
+                    <p className="text-sm font-extrabold text-[var(--text-primary)] truncate leading-tight">
+                      {devUser?.displayName || 'Officer'}
                     </p>
-                    <p className="text-[11px] text-[var(--text-secondary)] mt-1 leading-snug">
-                      Paste your Firebase Web App &amp; Realtime Database config to unlock BRIMP.
+                    <p className="text-[11px] font-semibold text-[var(--text-secondary)] truncate">
+                      {devUser?.personnelCode || devUser?.username || ''}
+                      {devUser?.designation ? ` · ${devUser.designation}` : ''}
                     </p>
-                    <button
-                      type="button"
-                      onClick={openFirebaseConfigModal}
-                      className="mt-2.5 btn-action !py-2 !text-xs"
-                    >
-                      <i className="fa-solid fa-gear"></i> Configure Firebase Now
-                    </button>
                   </div>
-                )}
-              </div>
-
-              {/* Login Form */}
-              <div className="relative z-10 space-y-3.5 text-left">
-                {loginError && (
-                  <div className="px-3.5 py-2.5 rounded-xl bg-[rgba(239,68,68,0.1)] border border-[rgba(239,68,68,0.35)] flex items-center gap-2 text-[var(--danger)] text-xs font-bold">
-                    <i className="fa-solid fa-circle-exclamation shrink-0"></i>
-                    <span>{loginError.message}</span>
-                  </div>
-                )}
-
-                <div>
-                  <label className="block text-[10px] font-bold uppercase tracking-wider text-[var(--text-secondary)] mb-1.5 ml-1">
-                    System Email
-                  </label>
-                  <div className="relative">
-                    <i
-                      className={`fa-solid fa-envelope absolute left-4 top-1/2 -translate-y-1/2 text-xs ${
-                        loginError?.field === 'email'
-                          ? 'text-[var(--danger)]'
-                          : 'text-[var(--text-secondary)]'
-                      }`}
-                    ></i>
-                    <input
-                      id="email"
-                      type="email"
-                      placeholder="Enter registered email"
-                      value={loginEmail}
-                      onChange={(e) => {
-                        setLoginEmail(e.target.value);
-                        if (loginError?.field === 'email') setLoginError(null);
-                      }}
-                      onKeyDown={(e) => e.key === 'Enter' && handleLogin()}
-                      className={`form-input !pl-10 !py-3 !text-xs ${
-                        loginError?.field === 'email'
-                          ? '!border-[var(--danger)] !bg-[rgba(239,68,68,0.04)]'
-                          : ''
-                      }`}
-                    />
-                  </div>
-                  {loginError?.field === 'email' && (
-                    <p className="text-[10px] font-bold text-[var(--danger)] mt-1 ml-1">
-                      <i className="fa-solid fa-xmark mr-1"></i>Email wrong
-                    </p>
-                  )}
                 </div>
-
-                <div>
-                  <label className="block text-[10px] font-bold uppercase tracking-wider text-[var(--text-secondary)] mb-1.5 ml-1">
-                    Vault Password
-                  </label>
-                  <div className="relative">
-                    <i
-                      className={`fa-solid fa-lock absolute left-4 top-1/2 -translate-y-1/2 text-xs ${
-                        loginError?.field === 'password'
-                          ? 'text-[var(--danger)]'
-                          : 'text-[var(--text-secondary)]'
-                      }`}
-                    ></i>
-                    <input
-                      id="password"
-                      type={showLoginPassword ? 'text' : 'password'}
-                      placeholder="Enter vault password"
-                      value={loginPassword}
-                      onChange={(e) => {
-                        setLoginPassword(e.target.value);
-                        if (loginError?.field === 'password') setLoginError(null);
-                      }}
-                      onKeyDown={(e) => e.key === 'Enter' && handleLogin()}
-                      className={`form-input !pl-10 !pr-10 !py-3 !text-xs ${
-                        loginError?.field === 'password'
-                          ? '!border-[var(--danger)] !bg-[rgba(239,68,68,0.04)]'
-                          : ''
-                      }`}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowLoginPassword((prev) => !prev)}
-                      className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[var(--text-secondary)] hover:text-[var(--text-primary)] text-xs bg-transparent border-none cursor-pointer"
-                      title={showLoginPassword ? 'Hide Password' : 'Show Password'}
-                    >
-                      <i
-                        className={`fa-solid ${
-                          showLoginPassword ? 'fa-eye-slash' : 'fa-eye'
-                        }`}
-                      ></i>
-                    </button>
-                  </div>
-                  {loginError?.field === 'password' && (
-                    <p className="text-[10px] font-bold text-[var(--danger)] mt-1 ml-1">
-                      <i className="fa-solid fa-xmark mr-1"></i>Password wrong
-                    </p>
-                  )}
-                </div>
-
-                <div className="flex items-center justify-between text-[11px] font-bold pt-0.5 pb-1 px-0.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setForgotPassEmail('');
-                      setForgotPassError('');
-                      setForgotPassModalOpen(true);
-                    }}
-                    className="text-[var(--accent)] hover:underline cursor-pointer bg-transparent border-none flex items-center gap-1"
-                  >
-                    <i className="fa-solid fa-envelope-open-text text-[10px]"></i>
-                    Forgot Password?
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setChangePassEmail(loginEmail);
-                      setCurrentPassInput('');
-                      setNewPassInput('');
-                      setConfirmPassInput('');
-                      setChangePassError(null);
-                      setChangePassModalOpen(true);
-                    }}
-                    className="text-[var(--accent-secondary)] hover:underline cursor-pointer bg-transparent border-none flex items-center gap-1"
-                  >
-                    <i className="fa-solid fa-key text-[10px]"></i>
-                    Change Password
-                  </button>
-                </div>
-
-                <button
-                  onClick={handleLogin}
-                  disabled={loginLoading}
-                  className="btn-action !py-3.5 !rounded-xl shadow-[0_8px_20px_-4px_rgba(16,185,129,0.4)]"
+                <span
+                  className={`live-sync-indicator shrink-0 ${
+                    !isOnline || !firebaseConnected ? 'offline' : ''
+                  }`}
                 >
-                  <i className="fa-solid fa-shield-halved"></i>{' '}
-                  {loginLoading ? 'Unlocking Vault...' : 'Unlock Vault'}
-                </button>
+                  <span
+                    className={`sync-dot ${
+                      syncPolling && isOnline && firebaseConnected ? 'polling' : ''
+                    }`}
+                  ></span>
+                  <span>{isOnline && firebaseConnected ? 'Live' : 'Offline'}</span>
+                </span>
               </div>
 
-              {/* Footer Security Note */}
-              <div className="relative z-10 mt-5 pt-3.5 border-t border-[var(--border-color)] flex items-center justify-between text-[9.5px] font-semibold text-[var(--text-secondary)]">
-                <span className="flex items-center gap-1.5">
-                  <i className="fa-solid fa-cloud-bolt text-[var(--accent)]"></i>
-                  Firebase Real-Time Sync
-                </span>
-                <span className="flex items-center gap-1">
-                  <i className="fa-solid fa-location-dot text-[var(--accent-secondary)]"></i>
-                  Cumilla Branch
+              {/* Office Notice */}
+              {notice && notice.text && (
+                <div
+                  className={`px-4 py-2.5 rounded-2xl border flex items-center gap-2.5 text-xs font-bold ${
+                    notice.urgent
+                      ? 'bg-[rgba(239,68,68,0.08)] border-[rgba(239,68,68,0.3)] text-[var(--danger)]'
+                      : 'bg-[rgba(14,165,233,0.08)] border-[rgba(14,165,233,0.25)] text-[var(--text-primary)]'
+                  }`}
+                >
+                  <i
+                    className={`fa-solid ${
+                      notice.urgent ? 'fa-bullhorn text-[var(--danger)]' : 'fa-circle-info text-[var(--accent-secondary)]'
+                    } shrink-0`}
+                  ></i>
+                  <span className="leading-snug">{notice.text}</span>
+                </div>
+              )}
+
+              {matchedOfficerAccount ? (
+                <>
+                  {/* Hero Balance & Totals Grid */}
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div className="md:col-span-2 w-full bg-gradient-to-br from-[#1e202e] via-[#2a2d3e] to-[#12131c] rounded-[24px] p-6 shadow-[0_15px_35px_-5px_rgba(15,23,42,0.3)] text-white border border-[rgba(255,255,255,0.1)] relative overflow-hidden flex flex-col justify-between">
+                      <div className="flex items-start justify-between gap-3 mb-5">
+                        <div>
+                          <p className="text-[10px] font-bold uppercase tracking-widest text-slate-300">
+                            Balance with Central Vault
+                          </p>
+                          <p className="text-xs font-semibold text-slate-400 mt-0.5">
+                            {matchedOfficerAccount.staff.name}
+                            {matchedOfficerAccount.staff.desig
+                              ? ` · ${matchedOfficerAccount.staff.desig}`
+                              : ''}
+                          </p>
+                        </div>
+                        <span
+                          className={`px-2.5 py-1 rounded-full text-[10px] font-extrabold tracking-wide shrink-0 ${
+                            matchedOfficerAccount.balance > 0
+                              ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30'
+                              : matchedOfficerAccount.balance < 0
+                              ? 'bg-amber-500/20 text-amber-300 border border-amber-400/30'
+                              : 'bg-slate-500/20 text-slate-200 border border-slate-400/30'
+                          }`}
+                        >
+                          {matchedOfficerAccount.balance > 0
+                            ? 'অফিস থেকে পাওনা'
+                            : matchedOfficerAccount.balance < 0
+                            ? 'অফিসের পাওনা'
+                            : 'Settled'}
+                        </span>
+                      </div>
+
+                      <div>
+                        <div className="text-3xl font-extrabold tracking-tight font-mono">
+                          {matchedOfficerAccount.balance < 0 ? '-' : ''}৳
+                          {Math.abs(matchedOfficerAccount.balance).toLocaleString('en-BD', {
+                            minimumFractionDigits: 2,
+                            maximumFractionDigits: 2,
+                          })}
+                        </div>
+                        <p className="text-[11px] text-slate-300 mt-1.5">
+                          {matchedOfficerAccount.balance > 0
+                            ? 'Office owes you / Credit balance in vault'
+                            : matchedOfficerAccount.balance < 0
+                            ? 'Cash advance due back to office vault'
+                            : 'Your account is completely settled with the office.'}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 md:grid-cols-1 gap-3">
+                      <div className="p-4 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] flex flex-col justify-center">
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
+                          অফিসে জমা (In)
+                        </p>
+                        <p className="text-xl font-extrabold text-[var(--accent)] font-mono mt-1">
+                          ৳
+                          {matchedOfficerAccount.totalIn.toLocaleString('en-BD', {
+                            minimumFractionDigits: 0,
+                            maximumFractionDigits: 2,
+                          })}
+                        </p>
+                      </div>
+                      <div className="p-4 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] flex flex-col justify-center">
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
+                          উত্তোলন / অগ্রিম (Out)
+                        </p>
+                        <p className="text-xl font-extrabold text-[var(--danger)] font-mono mt-1">
+                          ৳
+                          {matchedOfficerAccount.totalOut.toLocaleString('en-BD', {
+                            minimumFractionDigits: 0,
+                            maximumFractionDigits: 2,
+                          })}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Transaction History */}
+                  <div className="p-4 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="text-sm font-extrabold text-[var(--text-primary)] flex items-center gap-2">
+                        <i className="fa-solid fa-clock-rotate-left text-[var(--accent)]"></i>
+                        My Transactions ({matchedOfficerAccount.logs.length})
+                      </h3>
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
+                        Read-Only
+                      </span>
+                    </div>
+
+                    <div className="relative">
+                      <i className="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-[11px] text-[var(--text-secondary)]"></i>
+                      <input
+                        type="text"
+                        placeholder="Search by date, category or note..."
+                        value={officerSearch}
+                        onChange={(e) => setOfficerSearch(e.target.value)}
+                        className="form-input !pl-9 !py-2.5 !text-xs"
+                      />
+                    </div>
+
+                    {(() => {
+                      const q = officerSearch.trim().toLowerCase();
+                      const filtered = q
+                        ? matchedOfficerAccount.logs.filter(
+                            (l) =>
+                              String(l.date || '').toLowerCase().includes(q) ||
+                              String(l.cat || '').toLowerCase().includes(q) ||
+                              String(l.note || '').toLowerCase().includes(q) ||
+                              String(l.key || '').toLowerCase().includes(q)
+                          )
+                        : matchedOfficerAccount.logs;
+
+                      if (filtered.length === 0) {
+                        return (
+                          <div className="py-8 text-center text-xs font-semibold text-[var(--text-secondary)]">
+                            No transactions found yet.
+                          </div>
+                        );
+                      }
+
+                      return (
+                        <div className="space-y-2 max-h-[420px] overflow-y-auto pr-1">
+                          {filtered.map((l) => {
+                            const isIn = l.type === 'income';
+                            return (
+                              <div
+                                key={l.key}
+                                className="p-3 rounded-xl bg-[var(--bg-main)] border border-[var(--border-color)] flex items-start justify-between gap-3"
+                              >
+                                <div className="min-w-0">
+                                  <div className="flex items-center gap-2 flex-wrap">
+                                    <span className="text-xs font-extrabold text-[var(--text-primary)]">
+                                      {l.cat || (isIn ? 'অফিসে জমা' : 'অফিস থেকে উত্তোলন')}
+                                    </span>
+                                    <span
+                                      className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase ${
+                                        isIn
+                                          ? 'bg-[rgba(16,185,129,0.12)] text-[var(--accent)]'
+                                          : 'bg-[rgba(239,68,68,0.12)] text-[var(--danger)]'
+                                      }`}
+                                    >
+                                      {isIn ? 'অফিসে জমা' : 'উত্তোলন'}
+                                    </span>
+                                  </div>
+                                  {l.note && (
+                                    <p className="text-[11px] text-[var(--text-secondary)] mt-0.5 break-words">
+                                      {l.note}
+                                    </p>
+                                  )}
+                                  <p className="text-[10px] font-mono text-[var(--text-secondary)] mt-1">
+                                    {l.date} · Ref: {l.key}
+                                  </p>
+                                </div>
+                                <div className="text-right shrink-0">
+                                  <p
+                                    className={`text-sm font-extrabold font-mono ${
+                                      isIn ? 'text-[var(--accent)]' : 'text-[var(--danger)]'
+                                    }`}
+                                  >
+                                    {isIn ? '+' : '-'}৳
+                                    {Number(l.amount || 0).toLocaleString('en-BD', {
+                                      minimumFractionDigits: 0,
+                                      maximumFractionDigits: 2,
+                                    })}
+                                  </p>
+                                  <p className="text-[10px] font-mono text-[var(--text-secondary)] mt-0.5">
+                                    Bal: {l.runningBal < 0 ? '-' : ''}৳
+                                    {Math.abs(l.runningBal).toLocaleString('en-BD', {
+                                      minimumFractionDigits: 0,
+                                      maximumFractionDigits: 2,
+                                    })}
+                                  </p>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      );
+                    })()}
+                  </div>
+                </>
+              ) : (
+                <div className="p-6 rounded-3xl bg-[var(--bg-card)] border border-[var(--border-color)] text-center space-y-3">
+                  <div className="w-14 h-14 rounded-2xl bg-[rgba(245,158,11,0.12)] text-[var(--warning)] flex items-center justify-center mx-auto">
+                    <i className="fa-solid fa-link-slash text-xl"></i>
+                  </div>
+                  <h3 className="text-base font-extrabold text-[var(--text-primary)]">
+                    Imprest Account Not Linked Yet
+                  </h3>
+                  <p className="text-xs text-[var(--text-secondary)] leading-relaxed max-w-sm mx-auto">
+                    No matching petty cash ledger was found for your portal login. Please ask the office (central vault) to add your matching mobile number or name in BRIMP.
+                  </p>
+                  <div className="p-3 rounded-2xl bg-[var(--bg-main)] border border-[var(--border-color)] text-left text-xs space-y-1 max-w-xs mx-auto">
+                    <p>
+                      <span className="font-bold text-[var(--text-secondary)]">Name:</span>{' '}
+                      <span className="font-extrabold text-[var(--text-primary)]">
+                        {devUser?.displayName || '—'}
+                      </span>
+                    </p>
+                    <p>
+                      <span className="font-bold text-[var(--text-secondary)]">ID / Clock:</span>{' '}
+                      <span className="font-mono font-bold text-[var(--text-primary)]">
+                        {devUser?.personnelCode || devUser?.username || '—'}
+                      </span>
+                    </p>
+                    <p>
+                      <span className="font-bold text-[var(--text-secondary)]">Phone:</span>{' '}
+                      <span className="font-mono font-bold text-[var(--text-primary)]">
+                        {devUser?.phone || 'Not set'}
+                      </span>
+                    </p>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* ACCESS GUARD (Logged out) */}
+        {!canReadVault && (
+          <div id="brimp-access-guard" className="page relative w-full py-10">
+            <div className="w-full max-w-[400px] mx-auto bg-[var(--bg-card)] border border-[var(--border-color)] px-6 py-8 rounded-[28px] shadow-[0_20px_50px_-12px_rgba(15,23,42,0.12)] text-center relative overflow-hidden">
+              <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[#10b981] via-[#0ea5e9] to-[#10b981]"></div>
+              <div className="w-16 h-16 bg-white rounded-2xl mx-auto flex items-center justify-center mb-4 border border-[rgba(16,185,129,0.25)] p-2.5">
+                <img
+                  src={EMBEDDED_LOGO_B64}
+                  alt="G4S Logo"
+                  className="w-full h-full object-contain"
+                />
+              </div>
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[rgba(239,68,68,0.1)] border border-[rgba(239,68,68,0.2)] mb-2">
+                <i className="fa-solid fa-lock text-[9px] text-[var(--danger)]"></i>
+                <span className="text-[9px] font-extrabold text-[var(--danger)] uppercase tracking-widest">
+                  Login Required
                 </span>
               </div>
+              <h2 className="text-[18px] font-extrabold tracking-tight text-[var(--text-primary)] leading-snug">
+                Sign In to View Imprest
+              </h2>
+              <p className="text-xs font-medium text-[var(--text-secondary)] mt-1.5 leading-relaxed">
+                Use your portal login to access BRIMP (Developer) or view your personal imprest balance (Officers).
+              </p>
             </div>
           </div>
         )}
@@ -3147,56 +2752,6 @@ export default function App() {
               </h2>
             </div>
 
-            {/* APPEARANCE / THEME SELECTOR CARD */}
-            <div className="tools-section-card">
-              <div className="flex items-center justify-between mb-3">
-                <div className="flex items-center gap-3">
-                  <div className="setting-icon">
-                    <i className="fa-solid fa-circle-half-stroke"></i>
-                  </div>
-                  <div className="setting-info">
-                    <h4>Appearance</h4>
-                    <p>Select Dark, White, or Device Default theme</p>
-                  </div>
-                </div>
-              </div>
-              <div className="grid grid-cols-3 gap-2 bg-[var(--bg-main)] p-1.5 rounded-2xl border border-[var(--border-color)]">
-                <button
-                  type="button"
-                  onClick={() => setThemeMode('light')}
-                  className={`py-2.5 px-2 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                    themeMode === 'light'
-                      ? 'bg-[var(--accent)] text-white shadow-sm'
-                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                  }`}
-                >
-                  <i className="fa-solid fa-sun"></i> White
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setThemeMode('dark')}
-                  className={`py-2.5 px-2 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                    themeMode === 'dark'
-                      ? 'bg-[var(--accent)] text-white shadow-sm'
-                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                  }`}
-                >
-                  <i className="fa-solid fa-moon"></i> Dark
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setThemeMode('system')}
-                  className={`py-2.5 px-2 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                    themeMode === 'system'
-                      ? 'bg-[var(--accent)] text-white shadow-sm'
-                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                  }`}
-                >
-                  <i className="fa-solid fa-mobile-screen"></i> Default
-                </button>
-              </div>
-            </div>
-
             <div className="tools-section-card">
               <div
                 onClick={() => showPage('summary-page')}
@@ -3297,62 +2852,73 @@ export default function App() {
                 </div>
               )}
 
+              <div className="setting-row !cursor-default">
+                <div className="setting-info flex items-center gap-4">
+                  <div className="setting-icon !bg-[rgba(16,185,129,0.12)] !text-[var(--accent)]">
+                    <i className="fa-solid fa-cloud-bolt"></i>
+                  </div>
+                  <div>
+                    <h4>Database Sync</h4>
+                    <p>
+                      {firebaseConnected && isOnline
+                        ? `Connected to portal Firestore · @${devUser?.username || 'developer'}`
+                        : 'Offline cache active · Auto-syncs when online'}
+                    </p>
+                  </div>
+                </div>
+                <span
+                  className={`px-2.5 py-1 rounded-lg text-[10px] font-extrabold uppercase tracking-wider shrink-0 ${
+                    firebaseConnected && isOnline
+                      ? 'bg-[rgba(16,185,129,0.12)] text-[var(--accent)]'
+                      : 'bg-[rgba(245,158,11,0.12)] text-[var(--warning)]'
+                  }`}
+                >
+                  {firebaseConnected && isOnline ? 'Live' : 'Offline'}
+                </span>
+              </div>
+            </div>
+
+            {/* DATA EXPORT & OLD-APP IMPORT (JSON) */}
+            <div className="tools-section-card mt-4">
+              <input
+                ref={importFileRef}
+                type="file"
+                accept=".json,application/json"
+                onChange={handleImportFileSelected}
+                className="hidden"
+              />
               <div
-                onClick={openFirebaseConfigModal}
+                onClick={() => importFileRef.current?.click()}
                 className="setting-row"
               >
                 <div className="setting-info flex items-center gap-4">
-                  <div className="setting-icon !bg-[rgba(245,158,11,0.12)] !text-[var(--warning)]">
-                    <i className="fa-solid fa-fire"></i>
+                  <div className="setting-icon !bg-[rgba(14,165,233,0.12)] !text-[var(--accent-secondary)]">
+                    <i className="fa-solid fa-file-import"></i>
                   </div>
                   <div>
-                    <h4>Firebase Configuration</h4>
-                    <p>
-                      {fbServices
-                        ? `Connected: ${fbServices.config.projectId}`
-                        : 'Set your own Firebase project'}
-                    </p>
+                    <h4>Import Old App JSON</h4>
+                    <p>Supports Firebase Realtime DB root export or BRIMP JSON backup</p>
                   </div>
                 </div>
                 <i className="fas fa-chevron-right text-[var(--text-secondary)]"></i>
               </div>
 
               <div
-                onClick={() => {
-                  setChangePassEmail(session?.email || '');
-                  setCurrentPassInput('');
-                  setNewPassInput('');
-                  setConfirmPassInput('');
-                  setChangePassError(null);
-                  setChangePassModalOpen(true);
-                }}
-                className="mt-3 p-3.5 rounded-2xl bg-gradient-to-r from-[rgba(16,185,129,0.1)] via-[rgba(14,165,233,0.06)] to-[rgba(16,185,129,0.1)] border border-[rgba(16,185,129,0.35)] flex items-center justify-between cursor-pointer transition-all hover:border-[var(--accent)] shadow-sm"
+                onClick={handleExportVaultJson}
+                className="setting-row"
               >
-                <div className="flex items-center gap-3.5">
-                  <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#10b981] to-[#0ea5e9] text-white flex items-center justify-center shadow-sm shrink-0">
-                    <i className="fas fa-user-shield text-sm"></i>
+                <div className="setting-info flex items-center gap-4">
+                  <div className="setting-icon !bg-[rgba(16,185,129,0.12)] !text-[var(--accent)]">
+                    <i className="fa-solid fa-file-export"></i>
                   </div>
                   <div>
-                    <h4 className="text-sm font-extrabold text-[var(--text-primary)] leading-tight">
-                      Change Vault Password
-                    </h4>
-                    <p className="text-[11px] font-medium text-[var(--text-secondary)] mt-0.5">
-                      Update your encrypted login security key
-                    </p>
+                    <h4>Export Vault JSON Backup</h4>
+                    <p>Download all current staff, logs &amp; notice as JSON</p>
                   </div>
                 </div>
-                <span className="px-3 py-1.5 rounded-xl bg-[var(--bg-card)] border border-[rgba(16,185,129,0.3)] text-[10px] font-extrabold uppercase tracking-wider text-[var(--accent)] flex items-center gap-1 shrink-0">
-                  Update <i className="fas fa-chevron-right text-[8px]"></i>
-                </span>
+                <i className="fas fa-chevron-right text-[var(--text-secondary)]"></i>
               </div>
             </div>
-
-            <button
-              onClick={handleLogout}
-              className="btn-action btn-danger py-4 mt-6 rounded-[20px]"
-            >
-              <i className="fa-solid fa-power-off"></i> Terminate Session
-            </button>
           </div>
         )}
 

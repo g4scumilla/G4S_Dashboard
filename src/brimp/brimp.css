@@ -81,13 +81,12 @@
     width: 100%;
     display: flex;
     justify-content: center;
-    background: var(--bg-main);
-    background-image: radial-gradient(circle at 50% 0%, rgba(16, 185, 129, 0.08) 0%, transparent 65%);
+    background: transparent;
     color: var(--text-primary);
-    border-radius: 22px;
-    border: 1px solid var(--border-color);
-    overflow-x: hidden;
-    transition: background 0.3s ease, color 0.3s ease;
+    border-radius: 0;
+    border: none;
+    overflow: visible;
+    transition: color 0.3s ease;
     position: relative;
 }
 
@@ -114,17 +113,16 @@
 
 #brimp-root .app-shell {
     width: 100%;
-    max-width: var(--app-max-width);
-    min-height: 62vh;
+    max-width: 100%;
+    min-height: 58vh;
     position: relative;
-    padding: 0 14px;
-    transition: max-width 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+    padding: 0;
 }
 
 #brimp-root .page {
-    min-height: 55vh;
+    min-height: 50vh;
     animation: brimpFadeIn 0.28s ease-out;
-    padding-bottom: 155px;
+    padding-bottom: 132px;
 }
 
 #brimp-root #login-page {
@@ -142,20 +140,18 @@
     to { opacity: 1; transform: translateY(0); }
 }
 
-/* ==================== BRIMP HEADER ==================== */
+/* ==================== BRIMP INLINE TOOLBAR ==================== */
 #brimp-root .app-global-header {
     position: relative;
     z-index: 20;
     display: flex;
     flex-direction: column;
-    background: var(--header-bg);
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
-    border-bottom: 1px solid var(--border-color);
-    margin-bottom: 16px;
-    margin-left: -14px;
-    margin-right: -14px;
-    box-shadow: 0 8px 24px -6px rgba(15, 23, 42, 0.05);
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: 18px;
+    overflow: hidden;
+    margin: 0 0 16px 0;
+    box-shadow: var(--card-shadow);
 }
 
 #brimp-root .header-main-row {
@@ -165,6 +161,10 @@
     padding: 12px 14px;
     border-bottom: 1px solid var(--border-color);
     gap: 8px;
+}
+
+#brimp-root .header-main-row:last-child {
+    border-bottom: none;
 }
 
 #brimp-root .header-left-group {
@@ -347,20 +347,19 @@
 #brimp-root .urgent-notice .notice-update-label { color: var(--danger); }
 #brimp-root .urgent-notice .pulse-dot { background: var(--danger); box-shadow: 0 0 8px var(--danger); }
 
-/* ==================== STICKY PAGE HEADERS ==================== */
+/* ==================== SECTION PAGE HEADERS ==================== */
 #brimp-root .sticky-page-header {
     position: relative;
     z-index: 15;
-    background: var(--sticky-bg);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-    padding: 14px;
-    margin: -16px -14px 20px -14px;
-    border-bottom: 1px solid var(--border-color);
+    background: var(--bg-card);
+    padding: 12px 14px;
+    margin: 0 0 16px 0;
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
     display: flex;
     align-items: center;
     gap: 12px;
-    box-shadow: 0 6px 15px -8px rgba(15, 23, 42, 0.08);
+    box-shadow: var(--card-shadow);
 }
 
 /* ==================== BUTTONS & INPUTS ==================== */

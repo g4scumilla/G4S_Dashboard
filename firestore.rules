@@ -205,5 +205,64 @@ service cloud.firestore {
                     incoming().egressBytes >= existing().egressBytes;
       allow delete: if false;
     }
+
+    function isValidBrimpStaff(data) {
+      return data.keys().hasAll(['id', 'name', 'desig', 'phone', 'email', 'balance', 'updatedAtMs']) &&
+             data.keys().hasOnly(['id', 'name', 'desig', 'phone', 'email', 'balance', 'updatedAtMs']) &&
+             isValidId(data.id) &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             data.desig is string && data.desig.size() <= 100 &&
+             data.phone is string && data.phone.size() <= 50 &&
+             data.email is string && data.email.size() <= 150 &&
+             data.balance is number && data.balance >= -1000000000 && data.balance <= 1000000000 &&
+             data.updatedAtMs is int && data.updatedAtMs >= 1700000000000 && data.updatedAtMs <= 4102444800000;
+    }
+
+    function isValidBrimpLog(data) {
+      return data.keys().hasAll(['id', 'staffId', 'staffName', 'amount', 'type', 'date', 'cat', 'note', 'ts']) &&
+             data.keys().hasOnly(['id', 'staffId', 'staffName', 'amount', 'type', 'date', 'cat', 'note', 'ts']) &&
+             isValidId(data.id) &&
+             data.staffId is string && data.staffId.size() >= 1 && data.staffId.size() <= 128 &&
+             data.staffName is string && data.staffName.size() >= 1 && data.staffName.size() <= 120 &&
+             data.amount is number && data.amount >= 0 && data.amount <= 1000000000 &&
+             data.type is string && data.type in ['income', 'expense'] &&
+             isValidDateKey(data.date) &&
+             data.cat is string && data.cat.size() <= 120 &&
+             data.note is string && data.note.size() <= 600 &&
+             data.ts is int && data.ts >= 1700000000000 && data.ts <= 4102444800000;
+    }
+
+    function isValidBrimpNotice(data) {
+      return data.keys().hasAll(['id', 'text', 'urgent', 'updatedAtMs']) &&
+             data.keys().hasOnly(['id', 'text', 'urgent', 'updatedAtMs']) &&
+             isValidId(data.id) && data.id.size() <= 64 &&
+             data.text is string && data.text.size() <= 600 &&
+             data.urgent is bool &&
+             data.updatedAtMs is int && data.updatedAtMs >= 1700000000000 && data.updatedAtMs <= 4102444800000;
+    }
+
+    match /brimp_staff/{staffId} {
+      allow get: if isValidId(staffId);
+      allow list: if resource.data.updatedAtMs >= 1700000000000;
+      allow create: if isValidId(staffId) && isValidBrimpStaff(incoming()) && incoming().id == staffId;
+      allow update: if isValidId(staffId) && isValidBrimpStaff(incoming()) && incoming().id == existing().id;
+      allow delete: if isValidId(staffId);
+    }
+
+    match /brimp_logs/{logId} {
+      allow get: if isValidId(logId);
+      allow list: if resource.data.ts >= 1700000000000;
+      allow create: if isValidId(logId) && isValidBrimpLog(incoming()) && incoming().id == logId;
+      allow update: if isValidId(logId) && isValidBrimpLog(incoming()) && incoming().id == existing().id;
+      allow delete: if isValidId(logId);
+    }
+
+    match /brimp_settings/{settingId} {
+      allow get: if isValidId(settingId) && settingId.size() <= 64;
+      allow list: if false;
+      allow create: if isValidId(settingId) && settingId.size() <= 64 && isValidBrimpNotice(incoming()) && incoming().id == settingId;
+      allow update: if isValidId(settingId) && settingId.size() <= 64 && isValidBrimpNotice(incoming()) && incoming().id == existing().id;
+      allow delete: if isValidId(settingId) && settingId.size() <= 64;
+    }
   }
 }

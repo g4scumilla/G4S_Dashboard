@@ -17541,9 +17541,9 @@ html.dark .topbar .btn-topbar-signout:hover {
 }
 /* End TRIAL: Light Emerald Top Header */
 
-/* Admin-Only Limitations Menu & View */
+/* Developer-Only Limitations Menu & View */
 @media (min-width: 600px) {
-  #tools-admin-section #tools-limitations-link {
+  #tools-developer-section #tools-limitations-link {
     grid-column: 1 / -1;
   }
 }
@@ -21945,24 +21945,28 @@ html.dark .tools-contact-phone-num {
   order: 1;
 }
 
-#tools-menu-view.is-admin-first > [data-tools-section='ops'] {
+#tools-menu-view.is-admin-first > [data-tools-section='dev'] {
   order: 2;
 }
 
-#tools-menu-view.is-admin-first > [data-tools-section='account'] {
+#tools-menu-view.is-admin-first > [data-tools-section='ops'] {
   order: 3;
 }
 
-#tools-menu-view.is-admin-first > [data-tools-section='help'] {
+#tools-menu-view.is-admin-first > [data-tools-section='account'] {
   order: 4;
 }
 
-#tools-menu-view.is-admin-first > [data-tools-section='app'] {
+#tools-menu-view.is-admin-first > [data-tools-section='help'] {
   order: 5;
 }
 
-#tools-menu-view.is-admin-first > #tools-menu-search-empty {
+#tools-menu-view.is-admin-first > [data-tools-section='app'] {
   order: 6;
+}
+
+#tools-menu-view.is-admin-first > #tools-menu-search-empty {
+  order: 7;
 }
 
 #tools-menu-view.is-admin-first .tools-menu-filter-tabs [data-tools-filter='all'] {
@@ -21973,26 +21977,57 @@ html.dark .tools-contact-phone-num {
   order: 1;
 }
 
-#tools-menu-view.is-admin-first .tools-menu-filter-tabs [data-tools-filter='ops'] {
+#tools-menu-view.is-admin-first .tools-menu-filter-tabs [data-tools-filter='dev'] {
   order: 2;
 }
 
-#tools-menu-view.is-admin-first .tools-menu-filter-tabs [data-tools-filter='account'] {
+#tools-menu-view.is-admin-first .tools-menu-filter-tabs [data-tools-filter='ops'] {
   order: 3;
 }
 
-#tools-menu-view.is-admin-first .tools-menu-filter-tabs [data-tools-filter='help'] {
+#tools-menu-view.is-admin-first .tools-menu-filter-tabs [data-tools-filter='account'] {
   order: 4;
 }
 
-#tools-admin-section .tools-card-heading-group {
+#tools-menu-view.is-admin-first .tools-menu-filter-tabs [data-tools-filter='help'] {
+  order: 5;
+}
+
+#tools-admin-section .tools-card-heading-group,
+#tools-developer-section .tools-card-heading-group {
   min-width: 0;
 }
 
-#tools-admin-section .tools-card-sub {
+#tools-admin-section .tools-card-sub,
+#tools-developer-section .tools-card-sub {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* Dedicated Developer Controls Section Accent */
+.tools-section-kicker-dev {
+  color: #6d28d9;
+}
+
+.tools-section-kicker-dev .tools-section-icon {
+  color: #7c3aed;
+}
+
+html.dark .tools-section-kicker-dev {
+  color: #c4b5fd;
+}
+
+html.dark .tools-section-kicker-dev .tools-section-icon {
+  color: #a78bfa;
+}
+
+#tools-developer-section .tools-section-rule {
+  background: linear-gradient(90deg, rgba(124, 58, 237, 0.38), transparent);
+}
+
+html.dark #tools-developer-section .tools-section-rule {
+  background: linear-gradient(90deg, rgba(167, 139, 250, 0.42), transparent);
 }
 
 /* ============================================================================

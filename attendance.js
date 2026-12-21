@@ -3312,7 +3312,7 @@ export function initAttendanceModule(portalRef) {
           target: 'Attendance Admin',
           details: `${loggedLabel} authenticated via Officer Attendance Admin switch.`
         });
-        window.location.hash = '#tools-attendance-admin';
+        window.location.hash = loggedRole === 'developer' ? '#tools-brimp' : '#tools-attendance-admin';
         window.scrollTo({ top: 0, behavior: 'smooth' });
         showAttBanner(`Signed in as ${loggedLabel} (${res.user.displayName || res.user.username}).`, false, null, {
           toast: true,
