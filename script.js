@@ -75,6 +75,9 @@ import {
   refreshFinanceLanguage
 } from './finance.js';
 import {
+  initSmartFeedbackToasts
+} from './feedbackToast.js';
+import {
   initTrainingModule,
   refreshTrainingLanguage
 } from './training.js';
@@ -565,6 +568,7 @@ function init() {
     getLang: getCurrentLang,
     recordMasterlog
   });
+  initSmartFeedbackToasts();
   lastAuthLoggedInState = isAnyUserLoggedIn();
   const handleAuthLifecycleUpdate = () => {
     const nowLoggedIn = isAnyUserLoggedIn();
