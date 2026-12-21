@@ -268,11 +268,6 @@ const getDhakaFirstOfMonth = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
 };
 
-const getDhakaMonthLabel = () => {
-  const d = getDhakaDateObj();
-  return d.toLocaleString('default', { month: 'long', year: 'numeric' });
-};
-
 const getDhakaMonthKey = () => {
   const d = getDhakaDateObj();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
@@ -2101,54 +2096,52 @@ export default function App({
           <div id="dashboard-page" className="page">
             {/* Compact Minimal Central Vault & Monthly Cashflow Grid */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 mb-2.5">
-              <div className="md:col-span-2 brimp-vault-hero px-3.5 py-3 flex flex-col justify-between gap-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="brimp-vault-icon">
-                      <i className="fa-solid fa-building-columns text-xs"></i>
-                    </span>
-                    <span className="text-[12.5px] font-bold brimp-vault-title leading-none truncate">
-                      Central Balance
+              {(() => {
+                const displayBal =
+                  logsWithBalData.centralBalance === 0
+                    ? 0
+                    : -logsWithBalData.centralBalance;
+                const statusNote =
+                  displayBal > 0
+                    ? 'You have advanced'
+                    : displayBal < 0
+                    ? 'You owe'
+                    : 'Balanced';
+                return (
+                  <div className="md:col-span-2 brimp-vault-hero px-4 py-4 flex flex-col items-center justify-center text-center gap-2">
+                    <div className="inline-flex items-center justify-center gap-2">
+                      <span className="brimp-vault-icon">
+                        <i className="fa-solid fa-building-columns text-xs"></i>
+                      </span>
+                      <span className="text-[13px] font-bold brimp-vault-title leading-none">
+                        Central Balance
+                      </span>
+                    </div>
+
+                    <h2
+                      className={`text-[26px] sm:text-[29px] font-extrabold tracking-tight tabular-nums leading-none ${
+                        displayBal < 0
+                          ? 'text-[var(--danger)]'
+                          : 'brimp-vault-amount'
+                      }`}
+                      id="cb-display"
+                    >
+                      {displayBal < 0 ? '-' : '+'}BDT{' '}
+                      {Math.abs(displayBal).toLocaleString('en-BD', {
+                        minimumFractionDigits: 2,
+                      })}
+                    </h2>
+
+                    <span
+                      className={`brimp-vault-badge ${
+                        displayBal < 0 ? 'is-due' : ''
+                      }`}
+                    >
+                      {statusNote}
                     </span>
                   </div>
-                  <span className="text-[11px] font-semibold brimp-vault-sub leading-none whitespace-nowrap shrink-0" id="month-label">
-                    {getDhakaMonthLabel()}
-                  </span>
-                </div>
-
-                {(() => {
-                  const displayBal =
-                    logsWithBalData.centralBalance === 0
-                      ? 0
-                      : -logsWithBalData.centralBalance;
-                  return (
-                    <div className="min-w-0 pt-0.5">
-                      <div className="flex items-baseline">
-                        <h2
-                          className={`text-[22px] sm:text-[25px] font-extrabold tracking-tight tabular-nums leading-none ${
-                            displayBal < 0
-                              ? 'text-[var(--danger)]'
-                              : 'brimp-vault-amount'
-                          }`}
-                          id="cb-display"
-                        >
-                          {displayBal < 0 ? '-' : '+'}BDT{' '}
-                          {Math.abs(displayBal).toLocaleString('en-BD', {
-                            minimumFractionDigits: 2,
-                          })}
-                        </h2>
-                      </div>
-                      <p className="text-[11px] font-semibold brimp-vault-sub leading-tight mt-1.5">
-                        {displayBal > 0
-                          ? 'You have advanced'
-                          : displayBal < 0
-                          ? 'You owe'
-                          : 'Balanced'}
-                      </p>
-                    </div>
-                  );
-                })()}
-              </div>
+                );
+              })()}
 
               <div className="grid grid-cols-2 md:grid-cols-1 gap-2.5">
                 <div className="brimp-stat-in px-3.5 py-2.5 rounded-[12px] flex items-center justify-between gap-2">
@@ -2389,7 +2382,9 @@ export default function App({
                         className="w-full py-2.5 px-3.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-strong)] text-[12px] font-bold text-[var(--accent)] hover:border-[var(--accent)] hover:bg-[var(--accent-soft)] transition-colors flex items-center justify-center gap-2 cursor-pointer"
                       >
                         <i className="fa-solid fa-angles-down text-[11px]"></i>
-                        <span>Load {loadCount} More</span>
+                        <span>
+                          {recentLogsLimit === 1 ? 'Recent Transactions' : 'Load More'}
+                        </span>
                       </button>
                     );
                   })()}
