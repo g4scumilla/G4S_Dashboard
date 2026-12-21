@@ -108,6 +108,15 @@ export async function renderElementToCanvas(
       if (brimpRoot) {
         brimpRoot.setAttribute('data-theme', 'light');
       }
+      const stages = Array.from(
+        clonedDoc.querySelectorAll<HTMLElement>('.summary-pdf-stage')
+      );
+      for (const stage of stages) {
+        stage.style.left = '0';
+        stage.style.top = '0';
+        stage.style.position = 'static';
+        stage.style.zIndex = 'auto';
+      }
       const styles = Array.from(clonedDoc.querySelectorAll('style'));
       for (const s of styles) {
         if (s.textContent) {
@@ -124,6 +133,64 @@ export function canvasToPdf(canvas: HTMLCanvasElement, marginMm = 0): jsPDF {
   const pageWidth = pdf.internal.pageSize.getWidth() - marginMm * 2;
   const pageHeight = (canvas.height * pageWidth) / canvas.width;
   pdf.addImage(imgData, 'JPEG', marginMm, marginMm, pageWidth, pageHeight);
+  return pdf;
+}
+
+export function canvasToA4Pdf(canvas: HTMLCanvasElement, marginMm = 10): jsPDF {
+  const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+  const contentWidthMm = pdf.internal.pageSize.getWidth() - marginMm * 2;
+  const contentHeightMm = pdf.internal.pageSize.getHeight() - marginMm * 2;
+  const scaledHeightMm = (canvas.height * contentWidthMm) / canvas.width;
+
+  if (scaledHeightMm <= contentHeightMm + 0.5) {
+    const imgData = canvas.toDataURL('image/jpeg', 0.98);
+    pdf.addImage(imgData, 'JPEG', marginMm, marginMm, contentWidthMm, scaledHeightMm);
+    return pdf;
+  }
+
+  const pageSlicePx = Math.max(
+    1,
+    Math.floor((contentHeightMm * canvas.width) / contentWidthMm)
+  );
+  let yOffsetPx = 0;
+  let pageIndex = 0;
+
+  while (yOffsetPx < canvas.height) {
+    const sliceHeightPx = Math.min(pageSlicePx, canvas.height - yOffsetPx);
+    const sliceCanvas = document.createElement('canvas');
+    sliceCanvas.width = canvas.width;
+    sliceCanvas.height = sliceHeightPx;
+    const ctx = sliceCanvas.getContext('2d');
+    if (!ctx) break;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, sliceCanvas.width, sliceCanvas.height);
+    ctx.drawImage(
+      canvas,
+      0,
+      yOffsetPx,
+      canvas.width,
+      sliceHeightPx,
+      0,
+      0,
+      canvas.width,
+      sliceHeightPx
+    );
+
+    if (pageIndex > 0) pdf.addPage('a4', 'portrait');
+    const sliceHeightMm = (sliceHeightPx * contentWidthMm) / canvas.width;
+    pdf.addImage(
+      sliceCanvas.toDataURL('image/jpeg', 0.98),
+      'JPEG',
+      marginMm,
+      marginMm,
+      contentWidthMm,
+      sliceHeightMm
+    );
+
+    yOffsetPx += sliceHeightPx;
+    pageIndex += 1;
+  }
+
   return pdf;
 }
 

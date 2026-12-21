@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState, useMemo, useCallback } from 'react';
 import { EMBEDDED_LOGO_B64 } from './embeddedAssets';
 import {
+  canvasToA4Pdf,
   canvasToPdf,
   downloadDataUri,
   renderElementToCanvas,
@@ -1434,7 +1435,7 @@ export default function App({
     try {
       showToast('Generating Balance Summary PDF...', 'info');
       const canvas = await renderElementToCanvas(element, 794);
-      const pdf = canvasToPdf(canvas, 10);
+      const pdf = canvasToA4Pdf(canvas, 10);
       const filename = `Balance_Summary_${getDhakaDate()}.pdf`;
 
       const blob = pdf.output('blob');
@@ -2907,48 +2908,47 @@ export default function App({
               </div>
             </div>
 
-            {/* PRINTABLE / EXPORTABLE BALANCE SUMMARY SHEET */}
-            <div className="bg-white rounded-[14px] overflow-hidden border border-[var(--border-color)] mb-6">
-              <div className="report-scroll-container">
-                <div
-                  id="summary-pdf-content"
-                  className="p-6 text-[10px] min-w-[600px] relative font-sans overflow-hidden bg-white"
-                >
-                  <img
-                    src={EMBEDDED_LOGO_B64}
-                    alt=""
-                    aria-hidden="true"
-                    style={{
-                      position: 'absolute',
-                      top: '50%',
-                      left: '50%',
-                      transform: 'translate(-50%, -50%)',
-                      width: '260px',
-                      height: 'auto',
-                      opacity: 0.06,
-                      pointerEvents: 'none',
-                      zIndex: 0,
-                    }}
-                  />
-                  <div className="relative z-10">
-                    <div className="flex justify-between items-start mb-2">
-                      <img
-                        src={EMBEDDED_LOGO_B64}
-                        alt="G4S Logo"
-                        className="h-10 w-auto object-contain"
-                      />
-                      <div className="text-right flex-1">
-                        <h1 className="font-black text-sm mb-0.5 uppercase tracking-widest text-slate-800">
-                          Imprest Account, G4S Cumilla Branch
-                        </h1>
-                        <p className="font-bold text-slate-500 mb-0.5 text-[9px]">
-                          44/A, Judge Court Road, Cumilla -3500
-                        </p>
-                      </div>
+            {/* OFF-SCREEN A4 BALANCE SUMMARY SHEET (PDF / print only, no auto preview) */}
+            <div className="summary-pdf-stage" aria-hidden="true">
+              <div
+                id="summary-pdf-content"
+                className="p-8 text-[10px] w-[794px] min-h-[1122px] box-border relative font-sans overflow-hidden bg-white"
+              >
+                <img
+                  src={EMBEDDED_LOGO_B64}
+                  alt=""
+                  aria-hidden="true"
+                  style={{
+                    position: 'absolute',
+                    top: '50%',
+                    left: '50%',
+                    transform: 'translate(-50%, -50%)',
+                    width: '260px',
+                    height: 'auto',
+                    opacity: 0.06,
+                    pointerEvents: 'none',
+                    zIndex: 0,
+                  }}
+                />
+                <div className="relative z-10">
+                  <div className="flex justify-between items-start mb-2">
+                    <img
+                      src={EMBEDDED_LOGO_B64}
+                      alt="G4S Logo"
+                      className="h-10 w-auto object-contain"
+                    />
+                    <div className="text-right flex-1">
+                      <h1 className="font-black text-sm mb-0.5 uppercase tracking-widest text-slate-800">
+                        Imprest Account, G4S Cumilla Branch
+                      </h1>
+                      <p className="font-bold text-slate-500 mb-0.5 text-[9px]">
+                        44/A, Judge Court Road, Cumilla -3500
+                      </p>
                     </div>
-                    <p className="text-center text-[10px] text-slate-600 mb-4 font-bold border-b border-slate-200 pb-2 uppercase">
-                      PERSONNEL & CENTRAL BALANCE SUMMARY AS ON {getDhakaDate()}
-                    </p>
+                  </div>
+                  <p className="text-center text-[10px] text-slate-600 mb-4 font-bold border-b border-slate-200 pb-2 uppercase">
+                    PERSONNEL & CENTRAL BALANCE SUMMARY AS ON {getDhakaDate()}
+                  </p>
 
                   <table className="w-full border-collapse border border-slate-200">
                     <thead>
@@ -3011,14 +3011,13 @@ export default function App({
                     </tbody>
                   </table>
 
-                    <div className="mt-6 border-t-2 border-slate-300 pt-4 text-right pb-2">
-                      <p className="text-xs uppercase font-black text-slate-900">
-                        Total Central Balance:{' '}
-                        <span className="text-blue-700">
-                          {fmt(logsWithBalData.centralBalance)}
-                        </span>
-                      </p>
-                    </div>
+                  <div className="mt-6 border-t-2 border-slate-300 pt-4 text-right pb-2">
+                    <p className="text-xs uppercase font-black text-slate-900">
+                      Total Central Balance:{' '}
+                      <span className="text-blue-700">
+                        {fmt(logsWithBalData.centralBalance)}
+                      </span>
+                    </p>
                   </div>
                 </div>
               </div>
