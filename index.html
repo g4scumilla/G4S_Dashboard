@@ -1169,6 +1169,41 @@
                   </button>
                 </div>
               </div>
+
+              <button
+                type="button"
+                id="tools-fingerprint-menu-card"
+                class="tools-pref-card tools-fp-menu-btn hidden"
+                aria-haspopup="dialog"
+                aria-controls="fingerprint-mod-modal"
+                data-search-keywords="fingerprint biometric lock security auto lock pin backup modify settings ফিংগারপ্রিন্ট লক সিকিউরিটি"
+              >
+                <span class="tools-fp-menu-left">
+                  <span class="tools-fp-menu-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"></path>
+                      <path d="M14 13.12c0 2.38 0 6.38-1 8.88"></path>
+                      <path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"></path>
+                      <path d="M2 12a10 10 0 0 1 18-6"></path>
+                      <path d="M2 16h.01"></path>
+                      <path d="M21.8 16c.2-2 .131-5.354 0-6"></path>
+                      <path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"></path>
+                      <path d="M8.65 22c.21-.66.45-1.32.57-2"></path>
+                      <path d="M9 6.8a6 6 0 0 1 9 5.2v2"></path>
+                    </svg>
+                  </span>
+                  <span class="tools-fp-menu-copy">
+                    <span class="tools-fp-menu-title">Fingerprint Lock</span>
+                    <span id="tools-fp-menu-sub" class="tools-fp-menu-sub">Manage app lock &amp; phone fingerprint</span>
+                  </span>
+                </span>
+                <span class="tools-fp-menu-right">
+                  <span id="tools-fp-menu-badge" class="tools-fp-menu-badge">Off</span>
+                  <svg class="tools-fp-menu-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                    <path d="m9 18 6-6-6-6"></path>
+                  </svg>
+                </span>
+              </button>
             </div>
           </section>
 
@@ -9413,6 +9448,88 @@ Best regards,</textarea>
           <button type="button" id="rb-row-delete-btn" class="btn btn-secondary btn-compact ata-touch-btn nr-row-del-confirm">
             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
             <span data-i18n="nr.rowDelBtn">Delete</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Fingerprint Modification Menu Modal (Android APK) -->
+    <div id="fingerprint-mod-modal" class="fp-mod-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="fp-mod-title">
+      <div class="fp-mod-card">
+        <div class="fp-mod-head">
+          <div class="fp-mod-head-left">
+            <span class="fp-mod-head-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"></path>
+                <path d="M14 13.12c0 2.38 0 6.38-1 8.88"></path>
+                <path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"></path>
+                <path d="M2 12a10 10 0 0 1 18-6"></path>
+                <path d="M2 16h.01"></path>
+                <path d="M21.8 16c.2-2 .131-5.354 0-6"></path>
+                <path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"></path>
+                <path d="M8.65 22c.21-.66.45-1.32.57-2"></path>
+                <path d="M9 6.8a6 6 0 0 1 9 5.2v2"></path>
+              </svg>
+            </span>
+            <div>
+              <h3 id="fp-mod-title" class="fp-mod-title">Fingerprint Settings</h3>
+              <p class="fp-mod-sub">Modify app lock &amp; device fingerprint options</p>
+            </div>
+          </div>
+          <button type="button" id="fp-mod-close-btn" class="fp-mod-close" aria-label="Close">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </button>
+        </div>
+
+        <div class="fp-mod-body">
+          <div id="fp-mod-status-box" class="fp-mod-status-box">
+            <div class="fp-mod-status-row">
+              <span id="fp-mod-status-heading" class="fp-mod-status-heading">Fingerprint Lock is Off</span>
+              <span id="fp-mod-status-badge" class="fp-mod-status-badge">Off</span>
+            </div>
+            <p id="fp-mod-status-note" class="fp-mod-status-note">Enable optional fingerprint protection for G4S Cumilla on this phone.</p>
+          </div>
+
+          <div class="fp-mod-actions-row">
+            <button type="button" id="fp-mod-toggle-lock-btn" class="fp-mod-primary-btn">
+              <span id="fp-mod-toggle-lock-label">Enable Fingerprint Lock</span>
+            </button>
+            <button type="button" id="fp-mod-lock-now-btn" class="fp-mod-secondary-btn hidden">
+              Lock App Now
+            </button>
+          </div>
+
+          <div class="fp-mod-section">
+            <div class="fp-mod-section-head">
+              <span class="fp-mod-section-title">Require Fingerprint Every</span>
+              <span id="fp-mod-timeout-current" class="fp-mod-section-val">24 Hours</span>
+            </div>
+            <div class="fp-mod-timeout-grid" role="group" aria-label="Fingerprint verification interval">
+              <button type="button" class="fp-mod-timeout-btn" data-fp-timeout="21600000">6 Hours</button>
+              <button type="button" class="fp-mod-timeout-btn" data-fp-timeout="43200000">12 Hours</button>
+              <button type="button" class="fp-mod-timeout-btn is-active" data-fp-timeout="86400000">24 Hours</button>
+              <button type="button" class="fp-mod-timeout-btn" data-fp-timeout="172800000">48 Hours</button>
+            </div>
+          </div>
+
+          <button type="button" id="fp-mod-credential-toggle" class="fp-mod-toggle-row" aria-pressed="true">
+            <span class="fp-mod-toggle-copy">
+              <span class="fp-mod-toggle-title">Allow Phone PIN / Pattern Backup</span>
+              <span id="fp-mod-credential-sub" class="fp-mod-toggle-sub">Use your phone lock if fingerprint does not match</span>
+            </span>
+            <span id="fp-mod-credential-pill" class="fp-mod-switch is-on">On</span>
+          </button>
+
+          <button type="button" id="fp-mod-device-settings-btn" class="fp-mod-settings-btn">
+            <span class="fp-mod-toggle-copy">
+              <span class="fp-mod-toggle-title">Manage Phone Fingerprints</span>
+              <span class="fp-mod-toggle-sub">Add, rename, or remove fingerprints in Android Settings</span>
+            </span>
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true">
+              <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+              <polyline points="15 3 21 3 21 9"></polyline>
+              <line x1="10" y1="14" x2="21" y2="3"></line>
+            </svg>
           </button>
         </div>
       </div>

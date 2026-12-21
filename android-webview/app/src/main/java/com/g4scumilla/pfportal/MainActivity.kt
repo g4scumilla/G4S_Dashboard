@@ -114,7 +114,10 @@ class MainActivity : AppCompatActivity() {
         private const val BIOMETRIC_PREFS_NAME = "g4s_biometric_prefs"
         private const val KEY_BIOMETRIC_ENABLED = "biometric_enabled"
         private const val KEY_BIOMETRIC_SETUP_ANSWERED = "biometric_setup_answered"
-        private const val LOCK_RECHECK_TIMEOUT_MS = 12_000L
+        private const val KEY_BIOMETRIC_LOCK_TIMEOUT_MS = "biometric_lock_timeout_ms"
+        private const val KEY_BIOMETRIC_ALLOW_CREDENTIAL = "biometric_allow_credential"
+        private const val KEY_LAST_BIOMETRIC_AUTH_MS = "last_biometric_auth_ms"
+        private const val DEFAULT_LOCK_RECHECK_TIMEOUT_MS = 86_400_000L // 24 hours
     }
 
     private val biometricEnrollLauncher =
@@ -379,13 +382,8 @@ class MainActivity : AppCompatActivity() {
         }
 
         if (isBiometricEnabled()) {
-            val bgMs = if (lastBackgroundedAtMs > 0L) {
-                SystemClock.elapsedRealtime() - lastBackgroundedAtMs
-            } else {
-                0L
-            }
-            if (!suppressNextBackgroundLock && bgMs >= LOCK_RECHECK_TIMEOUT_MS) {
-                isSessionUnlocked = false
+            if (!suppressNextBackgroundLock) {
+                isSessionUnlocked = isBiometricWindowValid()
             }
             if (!isSessionUnlocked && startupDismissed) {
                 showBiometricLockOverlay(autoPrompt = true)
@@ -952,6 +950,42 @@ class MainActivity : AppCompatActivity() {
         fun openBiometricEnrollSettings() {
             runOnUiThread {
                 openDeviceBiometricEnrollSettings()
+            }
+        }
+
+        @android.webkit.JavascriptInterface
+        fun setBiometricLockTimeoutMs(timeoutMs: Long) {
+            runOnUiThread {
+                val allowedTimeouts = setOf(21_600_000L, 43_200_000L, 86_400_000L, 172_800_000L)
+                val safeTimeout = if (timeoutMs in allowedTimeouts) timeoutMs else DEFAULT_LOCK_RECHECK_TIMEOUT_MS
+                setBiometricLockTimeoutMsPref(safeTimeout)
+                dispatchBiometricStatusToJs()
+            }
+        }
+
+        @android.webkit.JavascriptInterface
+        fun setBiometricAllowCredential(allowed: Boolean) {
+            runOnUiThread {
+                setBiometricAllowCredentialPref(allowed)
+                dispatchBiometricStatusToJs()
+            }
+        }
+
+        @android.webkit.JavascriptInterface
+        fun lockAppNow() {
+            runOnUiThread {
+                if (!isBiometricEnabled() || getBiometricCapability() != BiometricManager.BIOMETRIC_SUCCESS) {
+                    Toast.makeText(
+                        this@MainActivity,
+                        "Enable Fingerprint Lock first.",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    dispatchBiometricStatusToJs()
+                    return@runOnUiThread
+                }
+                setLastBiometricAuthAtMs(0L)
+                isSessionUnlocked = false
+                showBiometricLockOverlay(autoPrompt = true)
             }
         }
     }
@@ -1816,6 +1850,44 @@ class MainActivity : AppCompatActivity() {
             .apply()
     }
 
+    private fun getBiometricLockTimeoutMs(): Long {
+        val stored = getBiometricPrefs().getLong(KEY_BIOMETRIC_LOCK_TIMEOUT_MS, DEFAULT_LOCK_RECHECK_TIMEOUT_MS)
+        val valid = setOf(21_600_000L, 43_200_000L, 86_400_000L, 172_800_000L)
+        return if (stored in valid) stored else DEFAULT_LOCK_RECHECK_TIMEOUT_MS
+    }
+
+    private fun setBiometricLockTimeoutMsPref(timeoutMs: Long) {
+        getBiometricPrefs().edit()
+            .putLong(KEY_BIOMETRIC_LOCK_TIMEOUT_MS, timeoutMs)
+            .apply()
+    }
+
+    private fun getLastBiometricAuthAtMs(): Long =
+        getBiometricPrefs().getLong(KEY_LAST_BIOMETRIC_AUTH_MS, 0L)
+
+    private fun setLastBiometricAuthAtMs(ms: Long) {
+        getBiometricPrefs().edit()
+            .putLong(KEY_LAST_BIOMETRIC_AUTH_MS, ms)
+            .apply()
+    }
+
+    private fun isBiometricWindowValid(): Boolean {
+        val lastAuth = getLastBiometricAuthAtMs()
+        if (lastAuth <= 0L) return false
+        val elapsed = System.currentTimeMillis() - lastAuth
+        if (elapsed < 0L) return false
+        return elapsed < getBiometricLockTimeoutMs()
+    }
+
+    private fun isBiometricAllowCredential(): Boolean =
+        getBiometricPrefs().getBoolean(KEY_BIOMETRIC_ALLOW_CREDENTIAL, true)
+
+    private fun setBiometricAllowCredentialPref(allowed: Boolean) {
+        getBiometricPrefs().edit()
+            .putBoolean(KEY_BIOMETRIC_ALLOW_CREDENTIAL, allowed)
+            .apply()
+    }
+
     private fun getBiometricCapability(): Int {
         return runCatching {
             BiometricManager.from(this)
@@ -1848,6 +1920,9 @@ class MainActivity : AppCompatActivity() {
             put("enrolled", enrolled)
             put("enabled", enabled)
             put("answered", isBiometricSetupAnswered())
+            put("lockTimeoutMs", getBiometricLockTimeoutMs())
+            put("allowDeviceCredential", isBiometricAllowCredential())
+            put("deviceSecure", canUseDeviceCredentialFallback())
             put("capability", cap)
         }
     }
@@ -1899,10 +1974,13 @@ class MainActivity : AppCompatActivity() {
             dispatchBiometricStatusToJs()
         }
 
-        if (isBiometricEnabled() && !isSessionUnlocked) {
-            biometricSetupOverlay.visibility = View.GONE
-            showBiometricLockOverlay(autoPrompt = true)
-            return
+        if (isBiometricEnabled()) {
+            isSessionUnlocked = isBiometricWindowValid()
+            if (!isSessionUnlocked) {
+                biometricSetupOverlay.visibility = View.GONE
+                showBiometricLockOverlay(autoPrompt = true)
+                return
+            }
         }
 
         biometricLockOverlay.visibility = View.GONE
@@ -2004,6 +2082,7 @@ class MainActivity : AppCompatActivity() {
             object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                     isBiometricPromptShowing = false
+                    setLastBiometricAuthAtMs(System.currentTimeMillis())
                     isSessionUnlocked = true
                     biometricLockOverlay.visibility = View.GONE
                     dispatchBiometricStatusToJs()
@@ -2029,7 +2108,7 @@ class MainActivity : AppCompatActivity() {
             val info = buildBiometricPromptInfo(
                 title = "Unlock G4S Cumilla",
                 subtitle = "Verify your fingerprint to open the portal",
-                allowDeviceCredential = true
+                allowDeviceCredential = isBiometricAllowCredential()
             )
             prompt.authenticate(info)
         }.onFailure {
@@ -2054,6 +2133,7 @@ class MainActivity : AppCompatActivity() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                     isBiometricPromptShowing = false
                     setBiometricEnabledPref(true)
+                    setLastBiometricAuthAtMs(System.currentTimeMillis())
                     isSessionUnlocked = true
                     biometricSetupOverlay.visibility = View.GONE
                     biometricLockOverlay.visibility = View.GONE
@@ -2116,6 +2196,7 @@ class MainActivity : AppCompatActivity() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                     isBiometricPromptShowing = false
                     setBiometricEnabledPref(false)
+                    setLastBiometricAuthAtMs(0L)
                     isSessionUnlocked = true
                     Toast.makeText(
                         this@MainActivity,
@@ -2136,7 +2217,7 @@ class MainActivity : AppCompatActivity() {
             val info = buildBiometricPromptInfo(
                 title = "Turn Off Fingerprint Lock",
                 subtitle = "Confirm your fingerprint to disable app lock",
-                allowDeviceCredential = true
+                allowDeviceCredential = isBiometricAllowCredential()
             )
             prompt.authenticate(info)
         }.onFailure {

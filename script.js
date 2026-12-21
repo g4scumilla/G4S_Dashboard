@@ -5255,6 +5255,9 @@ function syncAppAuthChrome(anyLoggedIn) {
   const nonDev = !devOn;
 
   document.body.dataset.auth = anyLoggedIn ? 'authenticated' : 'guest';
+  if (typeof renderProfileBiometricControl === 'function') {
+    renderProfileBiometricControl();
+  }
   const topbarNav = document.querySelector('.topbar-nav');
   if (topbarNav) {
     topbarNav.classList.toggle('hidden', !anyLoggedIn);
@@ -7106,47 +7109,168 @@ function readAndroidBiometricStatus() {
   return androidBiometricStatusState;
 }
 
+function formatFingerprintTimeoutLabel(timeoutMs) {
+  const num = Number(timeoutMs);
+  if (num === 21600000) return '6 Hours';
+  if (num === 43200000) return '12 Hours';
+  if (num === 172800000) return '48 Hours';
+  return '24 Hours';
+}
+
+function openFingerprintModModal() {
+  const modal = document.getElementById('fingerprint-mod-modal');
+  if (!modal) return;
+  if (modal.parentNode !== document.body) {
+    document.body.appendChild(modal);
+  }
+  renderProfileBiometricControl(readAndroidBiometricStatus());
+  modal.classList.remove('hidden');
+}
+
+function closeFingerprintModModal() {
+  const modal = document.getElementById('fingerprint-mod-modal');
+  if (modal) {
+    modal.classList.add('hidden');
+  }
+}
+
 function renderProfileBiometricControl(nextStatus) {
   if (nextStatus && typeof nextStatus === 'object') {
     androidBiometricStatusState = nextStatus;
   }
   const btn = document.getElementById('tools-profile-biometric-btn');
   const label = document.getElementById('tools-profile-biometric-label');
-  if (!btn) return;
+  const menuCard = document.getElementById('tools-fingerprint-menu-card');
+  const menuSub = document.getElementById('tools-fp-menu-sub');
+  const menuBadge = document.getElementById('tools-fp-menu-badge');
 
   const isRunningInApp = appEnvState.isApp || detectAndroidAppContext().isApp;
   const anyLoggedIn = isOfficerLoggedIn() || isAttendanceAdminLoggedIn();
-  if (!isRunningInApp || !anyLoggedIn) {
-    btn.classList.add('hidden');
-    return;
-  }
-
   const status = nextStatus || readAndroidBiometricStatus();
-  if (!status || !status.available) {
-    btn.classList.add('hidden');
+  const showControls = Boolean(isRunningInApp && anyLoggedIn && status && status.available);
+
+  if (btn) {
+    btn.classList.toggle('hidden', !showControls);
+  }
+  if (menuCard) {
+    menuCard.classList.toggle('hidden', !showControls);
+  }
+  if (!showControls) {
+    closeFingerprintModModal();
     return;
   }
 
-  btn.classList.remove('hidden');
   const enabled = Boolean(status.enabled);
   const enrolled = Boolean(status.enrolled);
-  btn.classList.toggle('is-open', enabled);
-  btn.setAttribute('aria-pressed', enabled ? 'true' : 'false');
+  const rawTimeout = Number(status.lockTimeoutMs);
+  const validTimeouts = [21600000, 43200000, 86400000, 172800000];
+  const timeoutMs = validTimeouts.includes(rawTimeout) ? rawTimeout : 86400000;
+  const allowCred = status.allowDeviceCredential !== false;
+  const timeoutLabel = formatFingerprintTimeoutLabel(timeoutMs);
 
+  if (btn) {
+    btn.classList.toggle('is-open', enabled);
+    btn.setAttribute('aria-pressed', enabled ? 'true' : 'false');
+    btn.title = enabled
+      ? 'Fingerprint Lock is enabled — tap to modify settings'
+      : enrolled
+        ? 'Tap to open Fingerprint Settings'
+        : 'No fingerprint saved on this phone yet — tap to set up';
+  }
   if (label) {
     if (enabled) {
       label.textContent = 'Fingerprint: On';
     } else if (enrolled) {
-      label.textContent = 'Set Fingerprint';
+      label.textContent = 'Fingerprint Settings';
     } else {
       label.textContent = 'Add Fingerprint';
     }
   }
-  btn.title = enabled
-    ? 'Fingerprint Lock is enabled — tap to turn off'
-    : enrolled
-      ? 'Tap to enable Fingerprint Lock for this app (Optional)'
-      : 'No fingerprint saved on this phone yet — tap to open Security Settings';
+
+  if (menuSub) {
+    if (enabled) {
+      menuSub.textContent = `Active · Every ${timeoutLabel}`;
+    } else if (enrolled) {
+      menuSub.textContent = 'Optional app lock · Tap to turn on or modify';
+    } else {
+      menuSub.textContent = 'No phone fingerprint saved · Tap to add in Settings';
+    }
+  }
+  if (menuBadge) {
+    menuBadge.classList.remove('is-on', 'is-warn');
+    if (enabled) {
+      menuBadge.textContent = 'On';
+      menuBadge.classList.add('is-on');
+    } else if (!enrolled) {
+      menuBadge.textContent = 'Setup';
+      menuBadge.classList.add('is-warn');
+    } else {
+      menuBadge.textContent = 'Off';
+    }
+  }
+
+  // Update Fingerprint Modification Modal contents
+  const statusBox = document.getElementById('fp-mod-status-box');
+  const statusHeading = document.getElementById('fp-mod-status-heading');
+  const statusBadge = document.getElementById('fp-mod-status-badge');
+  const statusNote = document.getElementById('fp-mod-status-note');
+  const toggleBtn = document.getElementById('fp-mod-toggle-lock-btn');
+  const toggleLabel = document.getElementById('fp-mod-toggle-lock-label');
+  const lockNowBtn = document.getElementById('fp-mod-lock-now-btn');
+  const timeoutVal = document.getElementById('fp-mod-timeout-current');
+  const credToggle = document.getElementById('fp-mod-credential-toggle');
+  const credPill = document.getElementById('fp-mod-credential-pill');
+
+  if (statusBox) {
+    statusBox.classList.toggle('is-on', enabled);
+  }
+  if (statusHeading) {
+    statusHeading.textContent = enabled
+      ? 'Fingerprint Lock is On'
+      : enrolled
+        ? 'Fingerprint Lock is Off'
+        : 'No Phone Fingerprint Found';
+  }
+  if (statusBadge) {
+    statusBadge.classList.toggle('is-on', enabled);
+    statusBadge.textContent = enabled ? 'On' : enrolled ? 'Off' : 'Not Set';
+  }
+  if (statusNote) {
+    if (enabled) {
+      statusNote.textContent = `G4S Cumilla checks your fingerprint once every ${timeoutLabel}.`;
+    } else if (enrolled) {
+      statusNote.textContent =
+        'Enable optional fingerprint lock so only you can open G4S Cumilla on this device.';
+    } else {
+      statusNote.textContent =
+        'Add a fingerprint in your phone Security Settings first, then turn on app lock.';
+    }
+  }
+  if (toggleBtn && toggleLabel) {
+    toggleBtn.classList.toggle('is-danger', enabled);
+    if (enabled) {
+      toggleLabel.textContent = 'Turn Off Fingerprint Lock';
+    } else if (enrolled) {
+      toggleLabel.textContent = 'Enable Fingerprint Lock';
+    } else {
+      toggleLabel.textContent = 'Set Fingerprint in Settings';
+    }
+  }
+  if (lockNowBtn) {
+    lockNowBtn.classList.toggle('hidden', !enabled);
+  }
+  if (timeoutVal) {
+    timeoutVal.textContent = timeoutLabel;
+  }
+  document.querySelectorAll('[data-fp-timeout]').forEach((tBtn) => {
+    const btnVal = Number(tBtn.getAttribute('data-fp-timeout'));
+    tBtn.classList.toggle('is-active', btnVal === timeoutMs);
+  });
+  if (credToggle && credPill) {
+    credToggle.setAttribute('aria-pressed', allowCred ? 'true' : 'false');
+    credPill.textContent = allowCred ? 'On' : 'Off';
+    credPill.classList.toggle('is-on', allowCred);
+  }
 }
 
 function initAndroidBiometricControl() {
@@ -7154,10 +7278,47 @@ function initAndroidBiometricControl() {
     renderProfileBiometricControl(payload);
   };
 
-  const btn = document.getElementById('tools-profile-biometric-btn');
-  if (btn && btn.dataset.bioWired !== '1') {
-    btn.dataset.bioWired = '1';
-    btn.addEventListener('click', () => {
+  const openButtons = [
+    document.getElementById('tools-profile-biometric-btn'),
+    document.getElementById('tools-fingerprint-menu-card')
+  ];
+  openButtons.forEach((btn) => {
+    if (btn && btn.dataset.bioWired !== '1') {
+      btn.dataset.bioWired = '1';
+      btn.addEventListener('click', () => {
+        openFingerprintModModal();
+      });
+    }
+  });
+
+  const modal = document.getElementById('fingerprint-mod-modal');
+  const closeBtn = document.getElementById('fp-mod-close-btn');
+  const toggleLockBtn = document.getElementById('fp-mod-toggle-lock-btn');
+  const lockNowBtn = document.getElementById('fp-mod-lock-now-btn');
+  const credToggleBtn = document.getElementById('fp-mod-credential-toggle');
+  const deviceSettingsBtn = document.getElementById('fp-mod-device-settings-btn');
+
+  if (closeBtn && closeBtn.dataset.bioWired !== '1') {
+    closeBtn.dataset.bioWired = '1';
+    closeBtn.addEventListener('click', closeFingerprintModModal);
+  }
+  if (modal && modal.dataset.bioWired !== '1') {
+    modal.dataset.bioWired = '1';
+    modal.addEventListener('click', (event) => {
+      if (event.target === modal) {
+        closeFingerprintModModal();
+      }
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && !modal.classList.contains('hidden')) {
+        closeFingerprintModModal();
+      }
+    });
+  }
+
+  if (toggleLockBtn && toggleLockBtn.dataset.bioWired !== '1') {
+    toggleLockBtn.dataset.bioWired = '1';
+    toggleLockBtn.addEventListener('click', () => {
       const bridge = window.AndroidAppBridge;
       if (!bridge) return;
       const status = readAndroidBiometricStatus();
@@ -7166,6 +7327,59 @@ function initAndroidBiometricControl() {
       } else if (typeof bridge.enableBiometricLock === 'function') {
         bridge.enableBiometricLock();
       } else if (typeof bridge.openBiometricEnrollSettings === 'function') {
+        bridge.openBiometricEnrollSettings();
+      }
+    });
+  }
+
+  if (lockNowBtn && lockNowBtn.dataset.bioWired !== '1') {
+    lockNowBtn.dataset.bioWired = '1';
+    lockNowBtn.addEventListener('click', () => {
+      const bridge = window.AndroidAppBridge;
+      closeFingerprintModModal();
+      if (bridge && typeof bridge.lockAppNow === 'function') {
+        bridge.lockAppNow();
+      }
+    });
+  }
+
+  document.querySelectorAll('[data-fp-timeout]').forEach((tBtn) => {
+    if (tBtn.dataset.bioWired === '1') return;
+    tBtn.dataset.bioWired = '1';
+    tBtn.addEventListener('click', () => {
+      const bridge = window.AndroidAppBridge;
+      const ms = Number(tBtn.getAttribute('data-fp-timeout'));
+      if (bridge && typeof bridge.setBiometricLockTimeoutMs === 'function') {
+        bridge.setBiometricLockTimeoutMs(ms);
+      }
+      renderProfileBiometricControl({
+        ...(readAndroidBiometricStatus() || {}),
+        lockTimeoutMs: ms
+      });
+    });
+  });
+
+  if (credToggleBtn && credToggleBtn.dataset.bioWired !== '1') {
+    credToggleBtn.dataset.bioWired = '1';
+    credToggleBtn.addEventListener('click', () => {
+      const bridge = window.AndroidAppBridge;
+      const status = readAndroidBiometricStatus() || {};
+      const nextAllow = status.allowDeviceCredential === false;
+      if (bridge && typeof bridge.setBiometricAllowCredential === 'function') {
+        bridge.setBiometricAllowCredential(nextAllow);
+      }
+      renderProfileBiometricControl({
+        ...status,
+        allowDeviceCredential: nextAllow
+      });
+    });
+  }
+
+  if (deviceSettingsBtn && deviceSettingsBtn.dataset.bioWired !== '1') {
+    deviceSettingsBtn.dataset.bioWired = '1';
+    deviceSettingsBtn.addEventListener('click', () => {
+      const bridge = window.AndroidAppBridge;
+      if (bridge && typeof bridge.openBiometricEnrollSettings === 'function') {
         bridge.openBiometricEnrollSettings();
       }
     });
