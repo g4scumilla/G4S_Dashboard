@@ -99,10 +99,19 @@ class MainActivity : AppCompatActivity() {
     private lateinit var biometricLockStatusView: TextView
     private lateinit var biometricUnlockButton: Button
     private lateinit var biometricSetupOverlay: LinearLayout
+    private lateinit var biometricSetupTitleView: TextView
     private lateinit var biometricSetupSubtitleView: TextView
     private lateinit var biometricSetupPrimaryBtn: Button
     private lateinit var biometricSetupSkipBtn: Button
+    private lateinit var biometricSetupSkip7Btn: Button
+    private lateinit var biometricSetupSkip30Btn: Button
+    private lateinit var biometricSetupSkipMinusBtn: Button
+    private lateinit var biometricSetupSkipPlusBtn: Button
+    private lateinit var biometricSetupSkipDaysValueView: TextView
+    private var selectedSetupSkipDays: Int = DEFAULT_SETUP_SKIP_DAYS
     private var isSessionUnlocked: Boolean = false
+    private var manualLockActive: Boolean = false
+    private var promptedSetupThisSession: Boolean = false
     private var isBiometricPromptShowing: Boolean = false
     private var suppressNextBackgroundLock: Boolean = false
     private var lastBackgroundedAtMs: Long = 0L
@@ -114,10 +123,26 @@ class MainActivity : AppCompatActivity() {
         private const val BIOMETRIC_PREFS_NAME = "g4s_biometric_prefs"
         private const val KEY_BIOMETRIC_ENABLED = "biometric_enabled"
         private const val KEY_BIOMETRIC_SETUP_ANSWERED = "biometric_setup_answered"
+        private const val KEY_BIOMETRIC_SETUP_LAST_PROMPT_AT_MS = "biometric_setup_last_prompt_at_ms"
+        private const val KEY_BIOMETRIC_SETUP_SKIP_DAYS = "biometric_setup_skip_days"
         private const val KEY_BIOMETRIC_LOCK_TIMEOUT_MS = "biometric_lock_timeout_ms"
         private const val KEY_BIOMETRIC_ALLOW_CREDENTIAL = "biometric_allow_credential"
         private const val KEY_LAST_BIOMETRIC_AUTH_MS = "last_biometric_auth_ms"
+        private const val ONE_DAY_MS = 24L * 60L * 60L * 1000L
+        private const val MIN_SETUP_SKIP_DAYS = 7
+        private const val MAX_SETUP_SKIP_DAYS = 30
+        private const val DEFAULT_SETUP_SKIP_DAYS = 7
+        private const val LOCK_TIMEOUT_EVERY_OPEN_MS = 0L
+        private const val LOCK_TIMEOUT_NEVER_MS = -1L
         private const val DEFAULT_LOCK_RECHECK_TIMEOUT_MS = 86_400_000L // 24 hours
+        private val ALLOWED_LOCK_TIMEOUTS_MS = setOf(
+            LOCK_TIMEOUT_NEVER_MS,
+            LOCK_TIMEOUT_EVERY_OPEN_MS,
+            21_600_000L,
+            43_200_000L,
+            86_400_000L,
+            172_800_000L
+        )
     }
 
     private val biometricEnrollLauncher =
@@ -381,9 +406,10 @@ class MainActivity : AppCompatActivity() {
             handleBiometricEnrollReturn()
         }
 
+        val isFromBackground = lastBackgroundedAtMs > 0L && !suppressNextBackgroundLock
         if (isBiometricEnabled()) {
             if (!suppressNextBackgroundLock) {
-                isSessionUnlocked = isBiometricWindowValid()
+                isSessionUnlocked = shouldUnlockWithoutPrompt(isFromBackground)
             }
             if (!isSessionUnlocked && startupDismissed) {
                 showBiometricLockOverlay(autoPrompt = true)
@@ -940,7 +966,7 @@ class MainActivity : AppCompatActivity() {
         @android.webkit.JavascriptInterface
         fun promptBiometricSetupIfNeeded() {
             runOnUiThread {
-                if (!isBiometricEnabled() && !isBiometricSetupAnswered() && !mainFrameLoadFailed && canOfferBiometricSetup()) {
+                if (shouldPromptBiometricSetup()) {
                     showBiometricSetupOverlay()
                 }
             }
@@ -956,8 +982,7 @@ class MainActivity : AppCompatActivity() {
         @android.webkit.JavascriptInterface
         fun setBiometricLockTimeoutMs(timeoutMs: Long) {
             runOnUiThread {
-                val allowedTimeouts = setOf(21_600_000L, 43_200_000L, 86_400_000L, 172_800_000L)
-                val safeTimeout = if (timeoutMs in allowedTimeouts) timeoutMs else DEFAULT_LOCK_RECHECK_TIMEOUT_MS
+                val safeTimeout = if (timeoutMs in ALLOWED_LOCK_TIMEOUTS_MS) timeoutMs else DEFAULT_LOCK_RECHECK_TIMEOUT_MS
                 setBiometricLockTimeoutMsPref(safeTimeout)
                 dispatchBiometricStatusToJs()
             }
@@ -983,6 +1008,7 @@ class MainActivity : AppCompatActivity() {
                     dispatchBiometricStatusToJs()
                     return@runOnUiThread
                 }
+                manualLockActive = true
                 setLastBiometricAuthAtMs(0L)
                 isSessionUnlocked = false
                 showBiometricLockOverlay(autoPrompt = true)
@@ -1850,10 +1876,39 @@ class MainActivity : AppCompatActivity() {
             .apply()
     }
 
+    private fun getBiometricSetupLastPromptAtMs(): Long =
+        getBiometricPrefs().getLong(KEY_BIOMETRIC_SETUP_LAST_PROMPT_AT_MS, 0L)
+
+    private fun setBiometricSetupLastPromptAtMs(ms: Long) {
+        getBiometricPrefs().edit()
+            .putLong(KEY_BIOMETRIC_SETUP_LAST_PROMPT_AT_MS, ms)
+            .apply()
+    }
+
+    private fun getBiometricSetupSkipDays(): Int {
+        val stored = getBiometricPrefs().getInt(KEY_BIOMETRIC_SETUP_SKIP_DAYS, DEFAULT_SETUP_SKIP_DAYS)
+        return stored.coerceIn(MIN_SETUP_SKIP_DAYS, MAX_SETUP_SKIP_DAYS)
+    }
+
+    private fun setBiometricSetupSkipDaysPref(days: Int) {
+        getBiometricPrefs().edit()
+            .putInt(KEY_BIOMETRIC_SETUP_SKIP_DAYS, days.coerceIn(MIN_SETUP_SKIP_DAYS, MAX_SETUP_SKIP_DAYS))
+            .apply()
+    }
+
+    private fun shouldPromptBiometricSetup(): Boolean {
+        if (isBiometricEnabled() || mainFrameLoadFailed || !canOfferBiometricSetup()) return false
+        if (promptedSetupThisSession) return false
+        val lastPromptMs = getBiometricSetupLastPromptAtMs()
+        if (lastPromptMs <= 0L) return true
+        val elapsed = System.currentTimeMillis() - lastPromptMs
+        val intervalMs = getBiometricSetupSkipDays().toLong() * ONE_DAY_MS
+        return elapsed >= intervalMs
+    }
+
     private fun getBiometricLockTimeoutMs(): Long {
         val stored = getBiometricPrefs().getLong(KEY_BIOMETRIC_LOCK_TIMEOUT_MS, DEFAULT_LOCK_RECHECK_TIMEOUT_MS)
-        val valid = setOf(21_600_000L, 43_200_000L, 86_400_000L, 172_800_000L)
-        return if (stored in valid) stored else DEFAULT_LOCK_RECHECK_TIMEOUT_MS
+        return if (stored in ALLOWED_LOCK_TIMEOUTS_MS) stored else DEFAULT_LOCK_RECHECK_TIMEOUT_MS
     }
 
     private fun setBiometricLockTimeoutMsPref(timeoutMs: Long) {
@@ -1872,11 +1927,23 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun isBiometricWindowValid(): Boolean {
+        val timeoutMs = getBiometricLockTimeoutMs()
+        if (timeoutMs == LOCK_TIMEOUT_NEVER_MS) return !manualLockActive
+        if (timeoutMs == LOCK_TIMEOUT_EVERY_OPEN_MS) return false
         val lastAuth = getLastBiometricAuthAtMs()
         if (lastAuth <= 0L) return false
         val elapsed = System.currentTimeMillis() - lastAuth
         if (elapsed < 0L) return false
-        return elapsed < getBiometricLockTimeoutMs()
+        return elapsed < timeoutMs
+    }
+
+    private fun shouldUnlockWithoutPrompt(isFromBackground: Boolean): Boolean {
+        if (manualLockActive) return false
+        return when (getBiometricLockTimeoutMs()) {
+            LOCK_TIMEOUT_NEVER_MS -> true
+            LOCK_TIMEOUT_EVERY_OPEN_MS -> if (isFromBackground) false else isSessionUnlocked
+            else -> isBiometricWindowValid()
+        }
     }
 
     private fun isBiometricAllowCredential(): Boolean =
@@ -1975,7 +2042,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         if (isBiometricEnabled()) {
-            isSessionUnlocked = isBiometricWindowValid()
+            isSessionUnlocked = shouldUnlockWithoutPrompt(isFromBackground = false)
             if (!isSessionUnlocked) {
                 biometricSetupOverlay.visibility = View.GONE
                 showBiometricLockOverlay(autoPrompt = true)
@@ -1985,9 +2052,9 @@ class MainActivity : AppCompatActivity() {
 
         biometricLockOverlay.visibility = View.GONE
 
-        if (!isBiometricEnabled() && !isBiometricSetupAnswered() && !mainFrameLoadFailed && canOfferBiometricSetup()) {
+        if (shouldPromptBiometricSetup()) {
             showBiometricSetupOverlay()
-        } else {
+        } else if (!::biometricSetupOverlay.isInitialized || biometricSetupOverlay.visibility != View.VISIBLE) {
             biometricSetupOverlay.visibility = View.GONE
         }
     }
@@ -2004,17 +2071,78 @@ class MainActivity : AppCompatActivity() {
 
     private fun showBiometricSetupOverlay() {
         if (!::biometricSetupOverlay.isInitialized) return
+        val isReminder = isBiometricSetupAnswered()
         val cap = getBiometricCapability()
-        if (cap == BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED) {
-            biometricSetupSubtitleView.text =
-                "Your phone supports Fingerprint Lock, but no fingerprint is added yet. Register one in Settings or skip for now."
-            biometricSetupPrimaryBtn.text = "Set Fingerprint in Settings"
+        promptedSetupThisSession = true
+        selectedSetupSkipDays = DEFAULT_SETUP_SKIP_DAYS
+        setBiometricSetupSkipDaysPref(DEFAULT_SETUP_SKIP_DAYS)
+        setBiometricSetupLastPromptAtMs(System.currentTimeMillis())
+
+        if (isReminder) {
+            biometricSetupTitleView.text = "Protect G4S Cumilla With Fingerprint"
+            if (cap == BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED) {
+                biometricSetupSubtitleView.text =
+                    "Give your account extra safety in seconds. Add a fingerprint in phone Settings for fast lock, or skip optionally."
+                biometricSetupPrimaryBtn.text = "Set Fingerprint in Settings"
+            } else {
+                biometricSetupSubtitleView.text =
+                    "Stay protected in one touch — lock your provident fund & account data with your fingerprint. Optional — skip anytime."
+                biometricSetupPrimaryBtn.text = "Enable Fingerprint Lock"
+            }
         } else {
-            biometricSetupSubtitleView.text =
-                "Lock G4S Cumilla with your fingerprint so only you can open it on this device. Optional — you can skip anytime."
-            biometricSetupPrimaryBtn.text = "Enable Fingerprint Lock"
+            biometricSetupTitleView.text = "Set Up Fingerprint Lock"
+            if (cap == BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED) {
+                biometricSetupSubtitleView.text =
+                    "Your phone supports Fingerprint Lock, but no fingerprint is added yet. Register one in Settings for quick security, or skip for now."
+                biometricSetupPrimaryBtn.text = "Set Fingerprint in Settings"
+            } else {
+                biometricSetupSubtitleView.text =
+                    "Lock G4S Cumilla with your fingerprint for instant, private access on this device. Optional — you can skip anytime."
+                biometricSetupPrimaryBtn.text = "Enable Fingerprint Lock"
+            }
         }
+        updateBiometricSetupSkipSelectionUi()
         biometricSetupOverlay.visibility = View.VISIBLE
+    }
+
+    private fun updateBiometricSetupSkipSelectionUi() {
+        val safeDays = selectedSetupSkipDays.coerceIn(MIN_SETUP_SKIP_DAYS, MAX_SETUP_SKIP_DAYS)
+        selectedSetupSkipDays = safeDays
+
+        if (::biometricSetupSkipDaysValueView.isInitialized) {
+            biometricSetupSkipDaysValueView.text = "$safeDays Days"
+        }
+        if (::biometricSetupSkipBtn.isInitialized) {
+            biometricSetupSkipBtn.text = "Skip for $safeDays Days (Optional)"
+        }
+        if (::biometricSetupSkip7Btn.isInitialized) {
+            val is7 = safeDays == MIN_SETUP_SKIP_DAYS
+            biometricSetupSkip7Btn.background = GradientDrawable().apply {
+                setColor(Color.parseColor(if (is7) "#ECFDF5" else "#FFFFFF"))
+                cornerRadius = dpToPx(8).toFloat()
+                setStroke(dpToPx(1), Color.parseColor(if (is7) "#059669" else "#CBD5E1"))
+            }
+            biometricSetupSkip7Btn.setTextColor(Color.parseColor(if (is7) "#047857" else "#334155"))
+        }
+        if (::biometricSetupSkip30Btn.isInitialized) {
+            val is30 = safeDays == MAX_SETUP_SKIP_DAYS
+            biometricSetupSkip30Btn.background = GradientDrawable().apply {
+                setColor(Color.parseColor(if (is30) "#ECFDF5" else "#FFFFFF"))
+                cornerRadius = dpToPx(8).toFloat()
+                setStroke(dpToPx(1), Color.parseColor(if (is30) "#059669" else "#CBD5E1"))
+            }
+            biometricSetupSkip30Btn.setTextColor(Color.parseColor(if (is30) "#047857" else "#334155"))
+        }
+        if (::biometricSetupSkipMinusBtn.isInitialized) {
+            val canDec = safeDays > MIN_SETUP_SKIP_DAYS
+            biometricSetupSkipMinusBtn.isEnabled = canDec
+            biometricSetupSkipMinusBtn.alpha = if (canDec) 1f else 0.42f
+        }
+        if (::biometricSetupSkipPlusBtn.isInitialized) {
+            val canInc = safeDays < MAX_SETUP_SKIP_DAYS
+            biometricSetupSkipPlusBtn.isEnabled = canInc
+            biometricSetupSkipPlusBtn.alpha = if (canInc) 1f else 0.42f
+        }
     }
 
     private fun openDeviceBiometricEnrollSettings() {
@@ -2082,6 +2210,8 @@ class MainActivity : AppCompatActivity() {
             object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                     isBiometricPromptShowing = false
+                    suppressNextBackgroundLock = false
+                    manualLockActive = false
                     setLastBiometricAuthAtMs(System.currentTimeMillis())
                     isSessionUnlocked = true
                     biometricLockOverlay.visibility = View.GONE
@@ -2090,6 +2220,7 @@ class MainActivity : AppCompatActivity() {
 
                 override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
                     isBiometricPromptShowing = false
+                    suppressNextBackgroundLock = false
                     if (!isSessionUnlocked && ::biometricLockStatusView.isInitialized) {
                         biometricLockStatusView.text =
                             "Fingerprint check paused. Tap Unlock to try again."
@@ -2110,9 +2241,12 @@ class MainActivity : AppCompatActivity() {
                 subtitle = "Verify your fingerprint to open the portal",
                 allowDeviceCredential = isBiometricAllowCredential()
             )
+            suppressNextBackgroundLock = true
             prompt.authenticate(info)
         }.onFailure {
             isBiometricPromptShowing = false
+            suppressNextBackgroundLock = false
+            manualLockActive = false
             isSessionUnlocked = true
             biometricLockOverlay.visibility = View.GONE
         }
@@ -2132,6 +2266,8 @@ class MainActivity : AppCompatActivity() {
             object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                     isBiometricPromptShowing = false
+                    suppressNextBackgroundLock = false
+                    manualLockActive = false
                     setBiometricEnabledPref(true)
                     setLastBiometricAuthAtMs(System.currentTimeMillis())
                     isSessionUnlocked = true
@@ -2147,6 +2283,7 @@ class MainActivity : AppCompatActivity() {
 
                 override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
                     isBiometricPromptShowing = false
+                    suppressNextBackgroundLock = false
                     if (errorCode != BiometricPrompt.ERROR_USER_CANCELED &&
                         errorCode != BiometricPrompt.ERROR_NEGATIVE_BUTTON &&
                         errorCode != BiometricPrompt.ERROR_CANCELED
@@ -2168,9 +2305,11 @@ class MainActivity : AppCompatActivity() {
                 subtitle = "Touch the sensor to enable fingerprint protection",
                 allowDeviceCredential = false
             )
+            suppressNextBackgroundLock = true
             prompt.authenticate(info)
         }.onFailure {
             isBiometricPromptShowing = false
+            suppressNextBackgroundLock = false
             Toast.makeText(
                 this,
                 "Could not open fingerprint prompt on this phone.",
@@ -2182,6 +2321,7 @@ class MainActivity : AppCompatActivity() {
     private fun promptDisableBiometricLock() {
         if (isBiometricPromptShowing) return
         if (getBiometricCapability() != BiometricManager.BIOMETRIC_SUCCESS) {
+            manualLockActive = false
             setBiometricEnabledPref(false)
             isSessionUnlocked = true
             dispatchBiometricStatusToJs()
@@ -2195,7 +2335,11 @@ class MainActivity : AppCompatActivity() {
             object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                     isBiometricPromptShowing = false
+                    suppressNextBackgroundLock = false
+                    manualLockActive = false
                     setBiometricEnabledPref(false)
+                    setBiometricSetupSkipDaysPref(DEFAULT_SETUP_SKIP_DAYS)
+                    setBiometricSetupLastPromptAtMs(System.currentTimeMillis())
                     setLastBiometricAuthAtMs(0L)
                     isSessionUnlocked = true
                     Toast.makeText(
@@ -2208,6 +2352,7 @@ class MainActivity : AppCompatActivity() {
 
                 override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
                     isBiometricPromptShowing = false
+                    suppressNextBackgroundLock = false
                     dispatchBiometricStatusToJs()
                 }
             }
@@ -2219,9 +2364,11 @@ class MainActivity : AppCompatActivity() {
                 subtitle = "Confirm your fingerprint to disable app lock",
                 allowDeviceCredential = isBiometricAllowCredential()
             )
+            suppressNextBackgroundLock = true
             prompt.authenticate(info)
         }.onFailure {
             isBiometricPromptShowing = false
+            suppressNextBackgroundLock = false
         }
     }
 
@@ -2384,7 +2531,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        val titleView = TextView(this).apply {
+        biometricSetupTitleView = TextView(this).apply {
             text = "Set Up Fingerprint Lock"
             textSize = 19f
             typeface = Typeface.DEFAULT_BOLD
@@ -2394,7 +2541,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         biometricSetupSubtitleView = TextView(this).apply {
-            text = "Lock G4S Cumilla with your fingerprint so only you can open it on this device. Optional — you can skip anytime."
+            text = "Lock G4S Cumilla with your fingerprint for instant, private access on this device. Optional — you can skip anytime."
             textSize = 13.5f
             setTextColor(Color.parseColor("#475569"))
             gravity = Gravity.CENTER
@@ -2426,13 +2573,168 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        val skipSectionBg = GradientDrawable().apply {
+            setColor(Color.parseColor("#F8FAFC"))
+            cornerRadius = dpToPx(12).toFloat()
+            setStroke(dpToPx(1), Color.parseColor("#E2E8F0"))
+        }
+        val skipPickerCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = skipSectionBg
+            setPadding(dpToPx(10), dpToPx(9), dpToPx(10), dpToPx(10))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = dpToPx(10)
+            }
+        }
+
+        val skipPickerLabel = TextView(this).apply {
+            text = "Remind again after (7–30 days)"
+            textSize = 11.5f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.parseColor("#475569"))
+            gravity = Gravity.CENTER
+            setPadding(0, 0, 0, dpToPx(7))
+        }
+
+        val skipControlsRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        }
+
+        biometricSetupSkip7Btn = Button(this).apply {
+            text = "7 Days"
+            isAllCaps = false
+            textSize = 12f
+            typeface = Typeface.DEFAULT_BOLD
+            minHeight = 0
+            minimumHeight = 0
+            minWidth = 0
+            minimumWidth = 0
+            setPadding(dpToPx(11), dpToPx(7), dpToPx(11), dpToPx(7))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                marginEnd = dpToPx(6)
+            }
+            setOnClickListener {
+                selectedSetupSkipDays = MIN_SETUP_SKIP_DAYS
+                updateBiometricSetupSkipSelectionUi()
+            }
+        }
+
+        val stepBtnBgMinus = GradientDrawable().apply {
+            setColor(Color.WHITE)
+            cornerRadius = dpToPx(8).toFloat()
+            setStroke(dpToPx(1), Color.parseColor("#CBD5E1"))
+        }
+        biometricSetupSkipMinusBtn = Button(this).apply {
+            text = "−"
+            isAllCaps = false
+            textSize = 15f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.parseColor("#334155"))
+            background = stepBtnBgMinus
+            minHeight = 0
+            minimumHeight = 0
+            minWidth = 0
+            minimumWidth = 0
+            setPadding(dpToPx(10), dpToPx(5), dpToPx(10), dpToPx(5))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+            setOnClickListener {
+                selectedSetupSkipDays = (selectedSetupSkipDays - 1).coerceIn(MIN_SETUP_SKIP_DAYS, MAX_SETUP_SKIP_DAYS)
+                updateBiometricSetupSkipSelectionUi()
+            }
+        }
+
+        biometricSetupSkipDaysValueView = TextView(this).apply {
+            text = "7 Days"
+            textSize = 12.5f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.parseColor("#0F172A"))
+            gravity = Gravity.CENTER
+            setPadding(dpToPx(8), 0, dpToPx(8), 0)
+            layoutParams = LinearLayout.LayoutParams(
+                0,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                1f
+            )
+        }
+
+        val stepBtnBgPlus = GradientDrawable().apply {
+            setColor(Color.WHITE)
+            cornerRadius = dpToPx(8).toFloat()
+            setStroke(dpToPx(1), Color.parseColor("#CBD5E1"))
+        }
+        biometricSetupSkipPlusBtn = Button(this).apply {
+            text = "+"
+            isAllCaps = false
+            textSize = 15f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.parseColor("#334155"))
+            background = stepBtnBgPlus
+            minHeight = 0
+            minimumHeight = 0
+            minWidth = 0
+            minimumWidth = 0
+            setPadding(dpToPx(10), dpToPx(5), dpToPx(10), dpToPx(5))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                marginEnd = dpToPx(6)
+            }
+            setOnClickListener {
+                selectedSetupSkipDays = (selectedSetupSkipDays + 1).coerceIn(MIN_SETUP_SKIP_DAYS, MAX_SETUP_SKIP_DAYS)
+                updateBiometricSetupSkipSelectionUi()
+            }
+        }
+
+        biometricSetupSkip30Btn = Button(this).apply {
+            text = "30 Days"
+            isAllCaps = false
+            textSize = 12f
+            typeface = Typeface.DEFAULT_BOLD
+            minHeight = 0
+            minimumHeight = 0
+            minWidth = 0
+            minimumWidth = 0
+            setPadding(dpToPx(11), dpToPx(7), dpToPx(11), dpToPx(7))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+            setOnClickListener {
+                selectedSetupSkipDays = MAX_SETUP_SKIP_DAYS
+                updateBiometricSetupSkipSelectionUi()
+            }
+        }
+
+        skipControlsRow.addView(biometricSetupSkip7Btn)
+        skipControlsRow.addView(biometricSetupSkipMinusBtn)
+        skipControlsRow.addView(biometricSetupSkipDaysValueView)
+        skipControlsRow.addView(biometricSetupSkipPlusBtn)
+        skipControlsRow.addView(biometricSetupSkip30Btn)
+        skipPickerCard.addView(skipPickerLabel)
+        skipPickerCard.addView(skipControlsRow)
+
         val skipBg = GradientDrawable().apply {
             setColor(Color.parseColor("#F8FAFC"))
             cornerRadius = dpToPx(12).toFloat()
             setStroke(dpToPx(1), Color.parseColor("#CBD5E1"))
         }
         biometricSetupSkipBtn = Button(this).apply {
-            text = "Skip for Now (Optional)"
+            text = "Skip for 7 Days (Optional)"
             isAllCaps = false
             textSize = 13.5f
             typeface = Typeface.DEFAULT_BOLD
@@ -2446,14 +2748,17 @@ class MainActivity : AppCompatActivity() {
                 topMargin = dpToPx(10)
             }
             setOnClickListener {
+                val chosenDays = selectedSetupSkipDays.coerceIn(MIN_SETUP_SKIP_DAYS, MAX_SETUP_SKIP_DAYS)
                 setBiometricEnabledPref(false)
                 setBiometricSetupAnsweredPref(true)
+                setBiometricSetupSkipDaysPref(chosenDays)
+                setBiometricSetupLastPromptAtMs(System.currentTimeMillis())
                 isSessionUnlocked = true
                 biometricSetupOverlay.visibility = View.GONE
                 dispatchBiometricStatusToJs()
                 Toast.makeText(
                     this@MainActivity,
-                    "Skipped. You can enable Fingerprint Lock anytime in Profile.",
+                    "Skipped for $chosenDays days. You can enable Fingerprint Lock anytime in Tools.",
                     Toast.LENGTH_SHORT
                 ).show()
             }
@@ -2461,10 +2766,12 @@ class MainActivity : AppCompatActivity() {
 
         card.addView(iconBadge)
         card.addView(tagView)
-        card.addView(titleView)
+        card.addView(biometricSetupTitleView)
         card.addView(biometricSetupSubtitleView)
         card.addView(biometricSetupPrimaryBtn)
+        card.addView(skipPickerCard)
         card.addView(biometricSetupSkipBtn)
+        updateBiometricSetupSkipSelectionUi()
         overlay.addView(card)
         return overlay
     }

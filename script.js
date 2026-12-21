@@ -7111,6 +7111,8 @@ function readAndroidBiometricStatus() {
 
 function formatFingerprintTimeoutLabel(timeoutMs) {
   const num = Number(timeoutMs);
+  if (num === 0) return 'Every Open';
+  if (num === -1) return 'Never';
   if (num === 21600000) return '6 Hours';
   if (num === 43200000) return '12 Hours';
   if (num === 172800000) return '48 Hours';
@@ -7163,7 +7165,7 @@ function renderProfileBiometricControl(nextStatus) {
   const enabled = Boolean(status.enabled);
   const enrolled = Boolean(status.enrolled);
   const rawTimeout = Number(status.lockTimeoutMs);
-  const validTimeouts = [21600000, 43200000, 86400000, 172800000];
+  const validTimeouts = [-1, 0, 21600000, 43200000, 86400000, 172800000];
   const timeoutMs = validTimeouts.includes(rawTimeout) ? rawTimeout : 86400000;
   const allowCred = status.allowDeviceCredential !== false;
   const timeoutLabel = formatFingerprintTimeoutLabel(timeoutMs);
@@ -7189,7 +7191,13 @@ function renderProfileBiometricControl(nextStatus) {
 
   if (menuSub) {
     if (enabled) {
-      menuSub.textContent = `Active · Every ${timeoutLabel}`;
+      if (timeoutMs === 0) {
+        menuSub.textContent = 'Active · Every App Open';
+      } else if (timeoutMs === -1) {
+        menuSub.textContent = 'Enabled · Auto-prompt off (Never)';
+      } else {
+        menuSub.textContent = `Active · Every ${timeoutLabel}`;
+      }
     } else if (enrolled) {
       menuSub.textContent = 'Optional app lock · Tap to turn on or modify';
     } else {
@@ -7237,7 +7245,13 @@ function renderProfileBiometricControl(nextStatus) {
   }
   if (statusNote) {
     if (enabled) {
-      statusNote.textContent = `G4S Cumilla checks your fingerprint once every ${timeoutLabel}.`;
+      if (timeoutMs === 0) {
+        statusNote.textContent = 'Asks for your fingerprint every time you open G4S Cumilla.';
+      } else if (timeoutMs === -1) {
+        statusNote.textContent = 'Automatic fingerprint prompt is turned off; lock anytime with Lock App Now.';
+      } else {
+        statusNote.textContent = `G4S Cumilla checks your fingerprint once every ${timeoutLabel}.`;
+      }
     } else if (enrolled) {
       statusNote.textContent =
         'Enable optional fingerprint lock so only you can open G4S Cumilla on this device.';
