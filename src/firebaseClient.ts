@@ -611,6 +611,15 @@ function trackedOnSnapshotDoc<T = DocumentData>(
   );
 }
 
+export type UserRole = 'developer' | 'admin' | 'officer';
+
+export function normalizeUserRole(rawRole: unknown): UserRole {
+  const r = String(rawRole || '').trim().toLowerCase();
+  if (r === 'developer') return 'developer';
+  if (r === 'admin') return 'admin';
+  return 'officer';
+}
+
 export interface UserProfileData {
   id: string;
   personnelCode: string;
@@ -622,7 +631,7 @@ export interface UserProfileData {
   email?: string;
   loginCode?: string;
   pinHash?: string;
-  role: 'admin' | 'officer';
+  role: UserRole;
   emailSettings?: {
     to: string[];
     cc: string[];
@@ -661,9 +670,11 @@ function dedupeUserProfilesList(items: UserProfileData[]): UserProfileData[] {
     }
     const prevUpdated = Date.parse(prev.updatedAt || prev.createdAt || '') || 0;
     const nextUpdated = Date.parse(item.updatedAt || item.createdAt || '') || 0;
+    const isReservedNext = item.id === 'developer' || item.id === 'admin';
+    const isReservedPrev = prev.id === 'developer' || prev.id === 'admin';
     const preferNext =
-      (item.id === 'admin' && prev.id !== 'admin') ||
-      (prev.id !== 'admin' && nextUpdated >= prevUpdated);
+      (isReservedNext && !isReservedPrev) ||
+      (!isReservedPrev && nextUpdated >= prevUpdated);
     if (preferNext) {
       byKey.set(matchKey, item);
     }
@@ -686,7 +697,7 @@ export async function saveUserProfileToFirestore(
     const nowIso = new Date().toISOString();
     let userDocRef = doc(db, 'users', cleanId);
 
-    let existingRole: 'admin' | 'officer' | null = null;
+    let existingRole: UserRole | null = null;
     let existingCreatedAt = '';
     try {
       let existingSnap = await trackedGetDoc(userDocRef);
@@ -702,14 +713,14 @@ export async function saveUserProfileToFirestore(
       }
       if (existingSnap.exists()) {
         const existingData = existingSnap.data();
-        existingRole = existingData?.role === 'admin' ? 'admin' : 'officer';
+        existingRole = normalizeUserRole(existingData?.role);
         existingCreatedAt = existingData?.createdAt || '';
       }
     } catch (_) {
       // Proceed with create payload
     }
 
-    const requestedRole = profile.role === 'admin' ? 'admin' : 'officer';
+    const requestedRole = normalizeUserRole(profile.role);
     const finalRole = options.allowRoleOverride ? requestedRole : (existingRole || requestedRole);
 
     const payload: UserProfileData = {
@@ -808,7 +819,7 @@ export async function listUsersFromFirestore(): Promise<UserProfileData[]> {
   try {
     const q = query(
       collection(db, 'users'),
-      where('role', 'in', ['admin', 'officer']),
+      where('role', 'in', ['developer', 'admin', 'officer']),
       limit(100)
     );
     const snap = await trackedGetDocs(q, 'users');
@@ -837,7 +848,7 @@ export function subscribeToUsersDirectoryInFirestore(
   try {
     const q = query(
       collection(db, 'users'),
-      where('role', 'in', ['admin', 'officer']),
+      where('role', 'in', ['developer', 'admin', 'officer']),
       limit(100)
     );
     return trackedOnSnapshotQuery(
@@ -870,7 +881,7 @@ export function subscribeToUsersDirectoryInFirestore(
 export async function deleteUserFromFirestore(userId: string): Promise<boolean> {
   try {
     const cleanId = String(userId || '').trim().replace(/[^a-zA-Z0-9_-]/g, '_');
-    if (!cleanId || cleanId === 'admin') return false;
+    if (!cleanId || cleanId === 'admin' || cleanId === 'developer') return false;
 
     try {
       await trackedDeleteDoc(doc(db, 'users', cleanId, 'settings', 'email'));
@@ -905,8 +916,8 @@ export async function saveUserEmailSettingsToFirestore(userId: string, emailSett
     await trackedSetDoc(userDocRef, {
       id: cleanId,
       personnelCode: existingData?.personnelCode || cleanId,
-      fullName: existingData?.fullName || (cleanId === 'admin' ? 'System Administrator' : cleanId),
-      role: existingData?.role || (cleanId === 'admin' ? 'admin' : 'officer'),
+      fullName: existingData?.fullName || (cleanId === 'developer' ? 'Lead Developer' : cleanId === 'admin' ? 'System Administrator' : cleanId),
+      role: existingData?.role || (cleanId === 'developer' ? 'developer' : cleanId === 'admin' ? 'admin' : 'officer'),
       emailSettings: {
         to: cleanTo,
         cc: cleanCc,
@@ -999,6 +1010,34 @@ export async function seedAdminUserInFirestore() {
   }
 }
 
+export async function seedDeveloperUserInFirestore() {
+  try {
+    const devRef = doc(db, 'users', 'developer');
+    const existingSnap = await trackedGetDoc(devRef);
+    if (existingSnap.exists()) {
+      return;
+    }
+    await trackedSetDoc(devRef, {
+      id: 'developer',
+      personnelCode: 'developer',
+      fullName: 'Lead Developer',
+      designation: 'Developer',
+      dutyPost: '',
+      branchUnit: 'Cumilla Branch',
+      phone: '',
+      email: '',
+      loginCode: 'developer',
+      pinHash: 'c28ad65ed785df0c264fc41c010d29579677305559d698e533c99732c42cd4cd',
+      role: 'developer',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: new Date().toISOString()
+    });
+    console.log('Developer user seeded in Firestore successfully.');
+  } catch (err) {
+    console.log('Firestore developer seed note:', err);
+  }
+}
+
 export type MasterlogCategory =
   | 'pf_portal'
   | 'id_card'
@@ -1011,7 +1050,7 @@ export type MasterlogCategory =
   | 'system';
 
 export type MasterlogStatus = 'success' | 'info' | 'warning' | 'error';
-export type MasterlogActorRole = 'admin' | 'officer' | 'user' | 'system';
+export type MasterlogActorRole = 'developer' | 'admin' | 'officer' | 'user' | 'system';
 
 export interface MasterlogMeta {
   clockNumber?: string;
@@ -1053,7 +1092,7 @@ const VALID_MASTERLOG_CATEGORIES = new Set<string>([
 ]);
 
 const VALID_MASTERLOG_STATUSES = new Set<string>(['success', 'info', 'warning', 'error']);
-const VALID_MASTERLOG_ROLES = new Set<string>(['admin', 'officer', 'user', 'system']);
+const VALID_MASTERLOG_ROLES = new Set<string>(['developer', 'admin', 'officer', 'user', 'system']);
 
 function clipMasterlogStr(val: unknown, maxLen: number): string {
   return String(val ?? '').replace(/\s+/g, ' ').trim().slice(0, maxLen);
@@ -1447,7 +1486,7 @@ export async function getFirestoreBackupCounts(): Promise<{
 }> {
   try {
     const [usersSnap, mlogsSnap, notifSnap] = await Promise.all([
-      trackedGetCountFromServer(query(collection(db, 'users'), where('role', 'in', ['admin', 'officer']))),
+      trackedGetCountFromServer(query(collection(db, 'users'), where('role', 'in', ['developer', 'admin', 'officer']))),
       trackedGetCountFromServer(query(collection(db, 'masterlogs'), where('createdAtMs', '>=', 1700000000000))),
       trackedGetCountFromServer(query(collection(db, 'app_notifications'), where('createdAtMs', '>=', 1700000000000)))
     ]);
@@ -1472,13 +1511,13 @@ export async function exportAllFirestoreBackup(
     const uq: Query<DocumentData> = userCursor
       ? query(
           collection(db, 'users'),
-          where('role', 'in', ['admin', 'officer']),
+          where('role', 'in', ['developer', 'admin', 'officer']),
           startAfter(userCursor),
           limit(200)
         )
       : query(
           collection(db, 'users'),
-          where('role', 'in', ['admin', 'officer']),
+          where('role', 'in', ['developer', 'admin', 'officer']),
           limit(200)
         );
     const snap: QuerySnapshot<DocumentData> = await trackedGetDocs(uq, 'users');
@@ -1669,7 +1708,7 @@ function sanitizeBackupUserRecord(raw: Partial<UserProfileData>): UserProfileDat
     id: cleanId,
     personnelCode: String(raw?.personnelCode || cleanId).trim().slice(0, 50) || cleanId,
     fullName: String(raw?.fullName || cleanId).trim().slice(0, 150) || cleanId,
-    role: raw?.role === 'admin' ? 'admin' : 'officer',
+    role: normalizeUserRole(raw?.role),
     createdAt: String(raw?.createdAt || nowIso).slice(0, 50),
     updatedAt: String(raw?.updatedAt || nowIso).slice(0, 50)
   };
@@ -2069,11 +2108,11 @@ export async function measureFirestoreStorageSummary(forceRefresh = false): Prom
 
   const [usersCountSnap, mlogsCountSnap, notifCountSnap, quotaCountSnap, usersSampleSnap, mlogsSampleSnap, notifSampleSnap, quotaSampleSnap] =
     await Promise.all([
-      trackedGetCountFromServer(query(collection(db, 'users'), where('role', 'in', ['admin', 'officer']))),
+      trackedGetCountFromServer(query(collection(db, 'users'), where('role', 'in', ['developer', 'admin', 'officer']))),
       trackedGetCountFromServer(query(collection(db, 'masterlogs'), where('createdAtMs', '>=', 1700000000000))),
       trackedGetCountFromServer(query(collection(db, 'app_notifications'), where('createdAtMs', '>=', 1700000000000))),
       trackedGetCountFromServer(query(collection(db, 'quota_metrics'), where('updatedAtMs', '>=', 1700000000000))).catch(() => null),
-      trackedGetDocs(query(collection(db, 'users'), where('role', 'in', ['admin', 'officer']), limit(100)), 'users'),
+      trackedGetDocs(query(collection(db, 'users'), where('role', 'in', ['developer', 'admin', 'officer']), limit(100)), 'users'),
       trackedGetDocs(
         query(collection(db, 'masterlogs'), where('createdAtMs', '>=', 1700000000000), orderBy('createdAtMs', 'desc'), limit(40)),
         'masterlogs'

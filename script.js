@@ -30,6 +30,7 @@ import {
   refreshAttendanceAdminData,
   refreshAttendanceAdminLanguage,
   isAttendanceAdminLoggedIn,
+  isDeveloperLoggedIn,
   getActiveAdminUser,
   waitForAdminSessionRestore,
   refreshAdminToolsProfileView,
@@ -39,6 +40,7 @@ import {
 } from './attendanceAdmin.js';
 import {
   seedAdminUserInFirestore,
+  seedDeveloperUserInFirestore,
   testConnection,
   subscribeToLatestAppNotifications
 } from './src/firebaseClient.ts';
@@ -87,6 +89,27 @@ import {
   refreshMasterlogsLanguage,
   recordMasterlog
 } from './masterlogs.js';
+
+let brimpMounted = false;
+let brimpMountPromise = null;
+function ensureBrimpMounted() {
+  if (brimpMounted) return;
+  const container = document.getElementById('brimp-react-root');
+  if (!container) return;
+  if (!brimpMountPromise) {
+    brimpMountPromise = import('./src/brimp/mountBrimp.tsx')
+      .then((mod) => {
+        if (mod && typeof mod.mountBrimpApp === 'function') {
+          mod.mountBrimpApp(container);
+          brimpMounted = true;
+        }
+      })
+      .catch((err) => {
+        brimpMountPromise = null;
+        console.error('Failed to load BRIMP module:', err);
+      });
+  }
+}
 
 const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwBMnDoMwWe6hfbB-pCsxMgfk-TZDI1yXfxovpT9VSoF4gteW5HxNx0j_T30m7pxtisKA/exec';
 
@@ -185,6 +208,9 @@ const els = {
   toolsFinanceView: document.getElementById('tools-finance-view'),
   toolsFinanceBackBtn: document.getElementById('fin-back-btn'),
   toolsFinanceRecruitmentLink: document.getElementById('tools-finance-recruitment-link'),
+  toolsBrimpLink: document.getElementById('tools-brimp-link'),
+  toolsBrimpView: document.getElementById('tools-brimp-view'),
+  toolsBrimpBackBtn: document.getElementById('brimp-back-btn'),
   toolsFaqLink: document.getElementById('tools-faq-link'),
   toolsFaqView: document.getElementById('tools-faq-view'),
   toolsFaqBackBtn: document.getElementById('tools-faq-back-btn'),
@@ -511,7 +537,7 @@ function init() {
     recordMasterlog
   });
   initScriptRunnerModule({
-    isAdminLoggedIn: isAttendanceAdminLoggedIn,
+    isAdminLoggedIn: isDeveloperLoggedIn,
     t
   });
   initGuardInfoModule({
@@ -909,6 +935,7 @@ function init() {
   state.sheetSyncPromise = loadSheetReferenceData();
   testConnection();
   seedAdminUserInFirestore();
+  seedDeveloperUserInFirestore();
 }
 
 function syncClockClearButton() {
@@ -1446,6 +1473,22 @@ function initToolsMenu() {
     els.toolsFinanceLink.addEventListener('click', (event) => {
       event.preventDefault();
       navigateToHash('#tools-finance');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  if (els.toolsBrimpLink) {
+    els.toolsBrimpLink.addEventListener('click', (event) => {
+      event.preventDefault();
+      navigateToHash('#tools-brimp');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  if (els.toolsBrimpBackBtn) {
+    els.toolsBrimpBackBtn.addEventListener('click', (event) => {
+      event.preventDefault();
+      navigateToHash('#tools');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     });
   }
@@ -4459,6 +4502,7 @@ function canGoBackInPortal() {
     hash === '#tools-clearance-cert' ||
     isApplicationsRouteHash(hash) ||
     isFinanceRouteHash(hash) ||
+    hash === '#tools-brimp' ||
     hash === '#tools-script-runner' ||
     hash === '#tools-guard-info' ||
     isBackupRouteHash(hash) ||
@@ -4731,6 +4775,7 @@ function handleNavBack() {
     hash === '#tools-clearance-cert' ||
     hash === '#tools-applications' ||
     hash === '#tools-finance' ||
+    hash === '#tools-brimp' ||
     hash === '#tools-script-runner' ||
     hash === '#tools-guard-info' ||
     hash === '#tools-backup' ||
@@ -4824,6 +4869,7 @@ function syncMobileBottomNav(hash) {
     normalized === '#tools-clearance-cert' ||
     isApplicationsRouteHash(normalized) ||
     isFinanceRouteHash(normalized) ||
+    normalized === '#tools-brimp' ||
     normalized === '#tools-script-runner' ||
     normalized === '#tools-guard-info' ||
     isBackupRouteHash(normalized) ||
@@ -4858,7 +4904,8 @@ function getSignedInAccountSummary() {
   }
   if (admin && admin.username) {
     const admName = String(admin.displayName || admin.username).trim();
-    parts.push(`${admName} (Admin)`);
+    const admRoleLabel = admin.role === 'developer' ? 'Developer' : 'HR Admin';
+    parts.push(`${admName} (${admRoleLabel})`);
   }
   return parts.join(' & ') || '--';
 }
@@ -4959,7 +5006,9 @@ function isAnyUserLoggedIn() {
 function syncAppAuthChrome(anyLoggedIn) {
   const officerOn = isOfficerLoggedIn();
   const adminOn = isAttendanceAdminLoggedIn();
+  const devOn = isDeveloperLoggedIn();
   const officerOnly = officerOn && !adminOn;
+  const nonDev = !devOn;
 
   document.body.dataset.auth = anyLoggedIn ? 'authenticated' : 'guest';
   const topbarNav = document.querySelector('.topbar-nav');
@@ -4980,29 +5029,41 @@ function syncAppAuthChrome(anyLoggedIn) {
   if (toolsAdminSection) {
     toolsAdminSection.classList.toggle('hidden', officerOnly);
   }
+  if (els.toolsBrimpLink) {
+    els.toolsBrimpLink.classList.toggle('hidden', nonDev);
+  }
   if (els.toolsMasterlogsLink) {
-    els.toolsMasterlogsLink.classList.toggle('hidden', officerOnly);
+    els.toolsMasterlogsLink.classList.toggle('hidden', nonDev);
   }
   if (els.toolsLimitationsLink) {
-    els.toolsLimitationsLink.classList.toggle('hidden', officerOnly);
+    els.toolsLimitationsLink.classList.toggle('hidden', nonDev);
   }
   if (els.toolsBackupLink) {
-    els.toolsBackupLink.classList.toggle('hidden', officerOnly);
+    els.toolsBackupLink.classList.toggle('hidden', nonDev);
   }
   if (els.toolsAttendanceSettingsLink) {
     els.toolsAttendanceSettingsLink.classList.toggle('hidden', officerOnly);
   }
   if (els.toolsUserManagementLink) {
-    els.toolsUserManagementLink.classList.toggle('hidden', officerOnly);
+    els.toolsUserManagementLink.classList.toggle('hidden', nonDev);
   }
   if (els.toolsPushNotificationsLink) {
-    els.toolsPushNotificationsLink.classList.toggle('hidden', officerOnly);
+    els.toolsPushNotificationsLink.classList.toggle('hidden', nonDev);
   }
+  if (els.toolsScriptRunnerLink) {
+    els.toolsScriptRunnerLink.classList.toggle('hidden', nonDev);
+  }
+  document.querySelectorAll('.rb-import-bank-link').forEach((el) => {
+    el.classList.toggle('hidden', nonDev);
+  });
   if (els.toolsAttendanceAdminLink) {
     els.toolsAttendanceAdminLink.classList.toggle('hidden', officerOnly);
   }
   if (els.toolsGuardInfoLink) {
     els.toolsGuardInfoLink.classList.toggle('hidden', officerOnly);
+  }
+  if (els.toolsPfExportLink) {
+    els.toolsPfExportLink.classList.toggle('hidden', officerOnly);
   }
   if (els.toolsFinanceRecruitmentLink) {
     els.toolsFinanceRecruitmentLink.classList.toggle('hidden', officerOnly);
@@ -5240,20 +5301,22 @@ async function refreshToolsProfileView({ skipCloudFetch = false } = {}) {
   const primary = officerInfo || adminInfo;
   if (primary && summaryCard) {
     const isOffPrimary = Boolean(officerInfo);
+    const isDevAdmin = !isOffPrimary && adminInfo?.role === 'developer';
+    const adminRoleShort = t(isDevAdmin ? 'tools.profile.roleDevShort' : 'tools.profile.roleAdminShort');
     if (summaryName) {
-      summaryName.textContent = primary.fullName || (isOffPrimary ? 'Officer' : t('tools.profile.roleAdminShort'));
+      summaryName.textContent = primary.fullName || (isOffPrimary ? 'Officer' : adminRoleShort);
     }
     if (summaryRole) {
       if (isOffPrimary) {
         summaryRole.textContent = '';
         summaryRole.className = 'menu-flag menu-flag-form hidden';
       } else {
-        summaryRole.textContent = t('tools.profile.roleAdminShort');
+        summaryRole.textContent = adminRoleShort;
         summaryRole.className = 'menu-flag menu-flag-app';
       }
     }
     if (summaryRoleText) {
-      summaryRoleText.textContent = t('tools.profile.roleAdminShort');
+      summaryRoleText.textContent = adminRoleShort;
     }
     if (summaryUsername) {
       summaryUsername.textContent = adminInfo?.username || '--';
@@ -5270,7 +5333,7 @@ async function refreshToolsProfileView({ skipCloudFetch = false } = {}) {
       summaryBranch.textContent = primary.branchUnit || 'Cumilla Branch';
     }
     if (summaryRank) {
-      summaryRank.textContent = primary.designation || (isOffPrimary ? 'Patrol Officer' : t('tools.profile.roleAdminShort'));
+      summaryRank.textContent = primary.designation || (isOffPrimary ? 'Patrol Officer' : adminRoleShort);
     }
     if (summaryZone) {
       summaryZone.textContent = primary.dutyPost || '--';
@@ -5287,6 +5350,7 @@ async function refreshToolsProfileView({ skipCloudFetch = false } = {}) {
 function syncToolsRoute({ suppressGuestNotice = false } = {}) {
   const officerOn = isOfficerLoggedIn();
   const adminOn = isAttendanceAdminLoggedIn();
+  const devOn = isDeveloperLoggedIn();
   const anyLoggedIn = officerOn || adminOn;
   syncAppAuthChrome(anyLoggedIn);
 
@@ -5335,6 +5399,27 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
       hash === '#tools-recruitment-bill' ||
       hash === '#tools-script-runner' ||
       hash === '#tools-guard-info' ||
+      hash === '#tools-brimp' ||
+      isBackupRouteHash(hash))
+  ) {
+    try {
+      history.replaceState(null, '', '#tools');
+      hash = '#tools';
+    } catch (_) {
+      window.location.hash = '#tools';
+      return;
+    }
+  } else if (
+    anyLoggedIn &&
+    !devOn &&
+    (hash === '#tools-brimp' ||
+      hash === '#tools-user-management' ||
+      hash === '#tools-users' ||
+      hash === '#tools-push-notifications' ||
+      hash === '#tools-notifications' ||
+      hash === '#tools-masterlogs' ||
+      hash === '#tools-limitations' ||
+      hash === '#tools-script-runner' ||
       isBackupRouteHash(hash))
   ) {
     try {
@@ -5372,6 +5457,7 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
     hash === '#tools-clearance-cert' ||
     isApplicationsRouteHash(hash) ||
     isFinanceRouteHash(hash) ||
+    hash === '#tools-brimp' ||
     hash === '#tools-script-runner' ||
     hash === '#tools-guard-info' ||
     isBackupRouteHash(hash) ||
@@ -5418,6 +5504,7 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
       hash === '#tools-clearance-cert' ||
       isApplicationsRouteHash(hash) ||
       isFinanceRouteHash(hash) ||
+      hash === '#tools-brimp' ||
       hash === '#tools-script-runner' ||
       hash === '#tools-guard-info' ||
       isBackupRouteHash(hash) ||
@@ -5447,6 +5534,7 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
   hideElement(els.toolsClearanceCertView);
   hideElement(els.toolsApplicationsView);
   hideElement(els.toolsFinanceView);
+  hideElement(els.toolsBrimpView);
   hideElement(els.toolsScriptRunnerView);
   hideElement(els.toolsGuardInfoView);
   hideElement(els.toolsIdCardView);
@@ -5562,6 +5650,11 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
     syncFinanceView(hash);
     activeViewEl = els.toolsFinanceView;
     activeRouteKey = `finance:${finSlug}:${anyLoggedIn ? 'in' : 'guest'}`;
+  } else if (hash === '#tools-brimp') {
+    showElement(els.toolsBrimpView);
+    ensureBrimpMounted();
+    activeViewEl = els.toolsBrimpView;
+    activeRouteKey = `brimp:${anyLoggedIn ? 'in' : 'guest'}`;
   } else if (hash === '#tools-script-runner') {
     showElement(els.toolsScriptRunnerView);
     window.dispatchEvent(new CustomEvent('g4s:open-script-runner'));
@@ -6970,11 +7063,13 @@ function refreshToolsMenuHeader() {
     if (nameEl) nameEl.textContent = fullName;
     if (roleEl) roleEl.textContent = roleText;
   } else if (adminUser) {
-    const fullName = String(adminUser.fullName || adminUser.username || '').trim() || t('tools.menuHeader.roleAdmin');
+    const isDev = adminUser.role === 'developer';
+    const roleLabel = t(isDev ? 'tools.menuHeader.roleDev' : 'tools.menuHeader.roleAdmin');
+    const fullName = String(adminUser.fullName || adminUser.username || '').trim() || roleLabel;
     const username = String(adminUser.username || '').trim();
     const roleText = username
-      ? `${t('tools.menuHeader.roleAdmin')} · @${username}`
-      : t('tools.menuHeader.roleAdmin');
+      ? `${roleLabel} · @${username}`
+      : roleLabel;
     const labelText = `${fullName} (${roleText})`;
     accountLink.setAttribute('href', '#tools-profile');
     accountLink.setAttribute('aria-label', labelText);

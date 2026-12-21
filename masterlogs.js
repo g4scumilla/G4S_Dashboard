@@ -11,7 +11,7 @@ import {
   subscribeToMasterlogsInFirestore
 } from './src/firebaseClient.ts';
 import {
-  isAttendanceAdminLoggedIn,
+  isDeveloperLoggedIn,
   authenticateAdminUser,
   setAttendanceAdminSession,
   signOutAttendanceAdmin,
@@ -105,7 +105,7 @@ function detectActorContext() {
       actor: admin.displayName
         ? `${admin.displayName} (${admin.username || admin.usernameKey})`
         : admin.username || admin.usernameKey,
-      actorRole: 'admin'
+      actorRole: admin.role === 'developer' ? 'developer' : 'admin'
     };
   }
   try {
@@ -117,7 +117,7 @@ function detectActorContext() {
           : officer.fullName || officer.personnelCode;
       return {
         actor: label,
-        actorRole: officer.role === 'admin' ? 'admin' : 'officer'
+        actorRole: officer.role === 'developer' ? 'developer' : officer.role === 'admin' ? 'admin' : 'officer'
       };
     }
   } catch (_) {
@@ -357,7 +357,7 @@ export function recordMasterlog(input = {}) {
     const status = ['success', 'info', 'warning', 'error'].includes(input.status)
       ? input.status
       : 'info';
-    const actorRole = ['admin', 'officer', 'user', 'system'].includes(input.actorRole)
+    const actorRole = ['developer', 'admin', 'officer', 'user', 'system'].includes(input.actorRole)
       ? input.actorRole
       : actorCtx.actorRole;
 
@@ -432,7 +432,7 @@ export function recordMasterlog(input = {}) {
 
     window.dispatchEvent(new CustomEvent('g4s:masterlogs-updated'));
 
-    if (isMasterlogsViewVisible() && isAttendanceAdminLoggedIn()) {
+    if (isMasterlogsViewVisible() && isDeveloperLoggedIn()) {
       applyFiltersAndRender();
     }
     return entry;
@@ -492,7 +492,7 @@ function setMlogGatePinVisible(visible) {
 }
 
 export function renderMasterlogsAuthGate() {
-  const isLoggedIn = isAttendanceAdminLoggedIn();
+  const isLoggedIn = isDeveloperLoggedIn();
   const activeUser = typeof getActiveAdminUser === 'function' ? getActiveAdminUser() : null;
 
   if (mlogEls.adminGate) {
@@ -508,7 +508,7 @@ export function renderMasterlogsAuthGate() {
     mlogEls.headerUserBadge.classList.toggle('hidden', !isLoggedIn);
     if (isLoggedIn && activeUser) {
       mlogEls.headerUserName.textContent =
-        activeUser.displayName || activeUser.username || 'admin';
+        activeUser.displayName || activeUser.username || 'developer';
     }
   }
   const gateBackLink = document.getElementById('mlog-gate-back-link');
@@ -536,7 +536,7 @@ function stopMasterlogsRealtimeSync() {
 }
 
 function startMasterlogsRealtimeSync() {
-  if (!isAttendanceAdminLoggedIn()) {
+  if (!isDeveloperLoggedIn()) {
     stopMasterlogsRealtimeSync();
     return;
   }
@@ -544,7 +544,7 @@ function startMasterlogsRealtimeSync() {
   masterlogsRealtimeUnsubscribe = subscribeToMasterlogsInFirestore(
     { maxResults: 250 },
     (cloudItems) => {
-      if (!isAttendanceAdminLoggedIn()) {
+      if (!isDeveloperLoggedIn()) {
         stopMasterlogsRealtimeSync();
         return;
       }
@@ -578,7 +578,7 @@ export async function refreshMasterlogsData({ forceCloud = true } = {}) {
     mlogState.logs = loadLocalLogs();
   }
   renderMasterlogsAuthGate();
-  if (!isAttendanceAdminLoggedIn()) {
+  if (!isDeveloperLoggedIn()) {
     stopMasterlogsRealtimeSync();
     return;
   }
@@ -1069,14 +1069,29 @@ export function initMasterlogsModule(portalRef) {
         recordMasterlog({
           category: 'auth_users',
           module: 'Masterlogs Auth',
-          action: 'Failed Masterlogs Admin Login',
+          action: 'Failed Masterlogs Developer Login',
           status: 'error',
           actor: rawUser || 'Unknown',
-          actorRole: 'admin',
+          actorRole: 'developer',
           target: 'Masterlogs',
-          details: res.message || 'Invalid admin credentials.'
+          details: res.message || 'Invalid credentials.'
         });
         showMlogBanner(res.message || 'Invalid username or password.', true);
+        return;
+      }
+
+      if (String(res.user?.role || '').toLowerCase() !== 'developer') {
+        recordMasterlog({
+          category: 'auth_users',
+          module: 'Masterlogs Auth',
+          action: 'Blocked Masterlogs Access (Non-Developer)',
+          status: 'warning',
+          actor: `${res.user?.displayName || res.user?.username || rawUser} (${res.user?.username || rawUser})`,
+          actorRole: 'admin',
+          target: 'Masterlogs',
+          details: 'HR Admin credentials cannot access Developer-only Masterlogs.'
+        });
+        showMlogBanner('Developer access required. HR Admin accounts cannot open Masterlogs.', true);
         return;
       }
 
@@ -1086,12 +1101,12 @@ export function initMasterlogsModule(portalRef) {
       recordMasterlog({
         category: 'auth_users',
         module: 'Masterlogs Auth',
-        action: 'Admin Login (Masterlogs)',
+        action: 'Developer Login (Masterlogs)',
         status: 'success',
         actor: `${res.user.displayName || res.user.username} (${res.user.username})`,
-        actorRole: 'admin',
+        actorRole: 'developer',
         target: 'Masterlogs',
-        details: 'Admin authenticated via shared Attendance Admin credentials.'
+        details: 'Developer authenticated for Masterlogs access.'
       });
       await refreshMasterlogsData({ forceCloud: true });
       showMlogBanner(
@@ -1109,18 +1124,19 @@ export function initMasterlogsModule(portalRef) {
         window.g4sRequestSignOut();
         return;
       }
+      const prevRole = getActiveAdminUser()?.role === 'developer' ? 'developer' : 'admin';
       recordMasterlog({
         category: 'auth_users',
         module: 'Masterlogs Auth',
-        action: 'Admin Sign-Out (Masterlogs)',
+        action: 'Developer Sign-Out (Masterlogs)',
         status: 'info',
-        actorRole: 'admin',
+        actorRole: prevRole,
         target: 'Masterlogs',
-        details: 'Admin signed out from Masterlogs session.'
+        details: 'Developer signed out from Masterlogs session.'
       });
       signOutAttendanceAdmin();
       renderMasterlogsAuthGate();
-      showMlogBanner('Signed out of Admin session.', false, { autoDismissMs: 2800 });
+      showMlogBanner('Signed out of Developer session.', false, { autoDismissMs: 2800 });
     });
   }
 
@@ -1203,7 +1219,7 @@ export function initMasterlogsModule(portalRef) {
 
   const syncMasterlogsAuthState = () => {
     renderMasterlogsAuthGate();
-    if (isAttendanceAdminLoggedIn()) {
+    if (isDeveloperLoggedIn()) {
       startMasterlogsRealtimeSync();
       if (isMasterlogsViewVisible()) {
         refreshMasterlogsData({ forceCloud: true });
@@ -1222,7 +1238,7 @@ export function initMasterlogsModule(portalRef) {
   window.addEventListener('online', () => {
     flushPendingMasterlogsToFirestore()
       .then(() => {
-        if (isAttendanceAdminLoggedIn()) {
+        if (isDeveloperLoggedIn()) {
           startMasterlogsRealtimeSync();
         }
       })
@@ -1261,7 +1277,7 @@ export function initMasterlogsModule(portalRef) {
 
   renderMasterlogsAuthGate();
   applyFiltersAndRender();
-  if (isAttendanceAdminLoggedIn()) {
+  if (isDeveloperLoggedIn()) {
     startMasterlogsRealtimeSync();
   }
   flushPendingMasterlogsToFirestore().catch(() => {});

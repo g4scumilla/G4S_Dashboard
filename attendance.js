@@ -248,6 +248,13 @@ function hydrateProfileFromOfficerSession(sessionUser) {
   };
 }
 
+function normalizeAttRole(role) {
+  const clean = String(role || '').trim().toLowerCase();
+  if (clean === 'developer') return 'developer';
+  if (clean === 'admin') return 'admin';
+  return 'officer';
+}
+
 function saveActiveOfficerSession(user, { silent = false } = {}) {
   attState.activeUser = user
     ? {
@@ -258,7 +265,7 @@ function saveActiveOfficerSession(user, { silent = false } = {}) {
         dutyPost: String(user.dutyPost || '').trim(),
         branchUnit: String(user.branchUnit || '').trim(),
         phone: String(user.phone || '').trim(),
-        role: user.role === 'admin' ? 'admin' : 'officer',
+        role: normalizeAttRole(user.role),
         loggedInAt: user.loggedInAt || attState.activeUser?.loggedInAt || new Date().toISOString()
       }
     : null;
@@ -283,7 +290,7 @@ function loadActiveOfficerSession() {
       dutyPost: String(parsed.dutyPost || '').trim(),
       branchUnit: String(parsed.branchUnit || '').trim(),
       phone: String(parsed.phone || '').trim(),
-      role: parsed.role === 'admin' ? 'admin' : 'officer',
+      role: normalizeAttRole(parsed.role),
       loggedInAt: parsed.loggedInAt || new Date().toISOString()
     };
     hydrateProfileFromOfficerSession(attState.activeUser);
@@ -345,8 +352,8 @@ async function authenticateOfficerUser(rawClock, rawPin) {
     return { ok: false, message: 'Please enter both Clock Number and numeric PIN.' };
   }
 
-  const adminBlockedMsg = 'Admin accounts cannot sign in through Officer/User Login. Please use Admin Login instead.';
-  if (userKey === 'admin') {
+  const adminBlockedMsg = 'Admin and Developer accounts cannot sign in through Officer/User Login. Please use Admin / Developer Login instead.';
+  if (userKey === 'admin' || userKey === 'developer') {
     return { ok: false, message: adminBlockedMsg };
   }
 
@@ -361,10 +368,14 @@ async function authenticateOfficerUser(rawClock, rawPin) {
   }
 
   if (matchedUser && matchedUser.personnelCode) {
+    const matchedRole = normalizeAttRole(matchedUser.role);
     const isAdminAccount =
-      matchedUser.role === 'admin' ||
+      matchedRole === 'admin' ||
+      matchedRole === 'developer' ||
       normalizeUserKey(matchedUser.id) === 'admin' ||
-      normalizeUserKey(matchedUser.personnelCode) === 'admin';
+      normalizeUserKey(matchedUser.id) === 'developer' ||
+      normalizeUserKey(matchedUser.personnelCode) === 'admin' ||
+      normalizeUserKey(matchedUser.personnelCode) === 'developer';
     if (isAdminAccount) {
       return { ok: false, message: adminBlockedMsg };
     }
@@ -386,10 +397,14 @@ async function authenticateOfficerUser(rawClock, rawPin) {
     (u) => u && (normalizeUserKey(u.usernameKey) === userKey || normalizeUserKey(u.username) === userKey)
   );
   if (localMatch) {
+    const localRole = normalizeAttRole(localMatch.role);
     const isAdminLocal =
-      localMatch.role === 'admin' ||
+      localRole === 'admin' ||
+      localRole === 'developer' ||
       normalizeUserKey(localMatch.username) === 'admin' ||
-      normalizeUserKey(localMatch.usernameKey) === 'admin';
+      normalizeUserKey(localMatch.username) === 'developer' ||
+      normalizeUserKey(localMatch.usernameKey) === 'admin' ||
+      normalizeUserKey(localMatch.usernameKey) === 'developer';
     if (isAdminLocal) {
       return { ok: false, message: adminBlockedMsg };
     }
@@ -437,7 +452,7 @@ function applyAuthenticatedUserToState(userObj, { silent = false } = {}) {
     id: String(userObj.id || (isSameUser ? prev.id : '') || sanitizeKey(code)),
     personnelCode: code,
     fullName: String(userObj.fullName || (isSameUser ? prev.fullName : '') || code).trim().toUpperCase(),
-    designation: String(userObj.designation || (isSameUser ? prev.designation : '') || (userObj.role === 'admin' ? 'Attendance Admin' : 'Patrol Officer')).trim(),
+    designation: String(userObj.designation || (isSameUser ? prev.designation : '') || (userObj.role === 'developer' ? 'System Developer' : userObj.role === 'admin' ? 'Attendance Admin' : 'Patrol Officer')).trim(),
     dutyPost: resolveOfficerZoneOption(rawZone || 'Lima -3'),
     branchUnit: String(userObj.branchUnit || (isSameUser ? prev.branchUnit : '') || 'Cumilla Branch').trim(),
     phone: String(userObj.phone ?? (isSameUser ? prev.phone : '') ?? '').trim()
@@ -451,7 +466,7 @@ function applyAuthenticatedUserToState(userObj, { silent = false } = {}) {
     dutyPost: attState.profile.dutyPost,
     branchUnit: attState.profile.branchUnit,
     phone: attState.profile.phone,
-    role: userObj.role === 'admin' ? 'admin' : 'officer'
+    role: normalizeAttRole(userObj.role)
   }, { silent });
   saveLocalStore();
 }
@@ -478,7 +493,8 @@ function renderUserAuthGate() {
     if (adminLoggedIn && adminLabel) {
       const adminUser = getActiveAdminUser();
       const name = adminUser?.displayName || adminUser?.username || 'Admin';
-      adminLabel.textContent = `Signed in as Admin: ${name}`;
+      const roleLabel = normalizeAttRole(adminUser?.role) === 'developer' ? 'Developer' : 'Admin';
+      adminLabel.textContent = `Signed in as ${roleLabel}: ${name}`;
     }
   }
   if (!loggedIn) {
@@ -1206,7 +1222,7 @@ function applySyncedOfficerCloudProfile(cloudProf) {
   if (!cloudProf || (!cloudProf.personnelCode && !cloudProf.id)) return null;
   applyAuthenticatedUserToState(cloudProf, { silent: true });
   upsertLocalUserDirectoryEntry(
-    { ...attState.profile, role: cloudProf.role === 'admin' ? 'admin' : 'officer' },
+    { ...attState.profile, role: normalizeAttRole(cloudProf.role) },
     {
       ...(cloudProf.loginCode ? { loginCode: cloudProf.loginCode } : {}),
       ...(cloudProf.pinHash ? { pinHash: cloudProf.pinHash } : {})
@@ -3171,7 +3187,7 @@ export function initAttendanceModule(portalRef) {
       dutyPost: String(restored.dutyPost || '').trim(),
       branchUnit: String(restored.branchUnit || '').trim(),
       phone: String(restored.phone || '').trim(),
-      role: restored.role === 'admin' ? 'admin' : 'officer',
+      role: normalizeAttRole(restored.role),
       loggedInAt: restored.loggedInAt || new Date().toISOString()
     };
     hydrateProfileFromOfficerSession(attState.activeUser);
@@ -3284,19 +3300,21 @@ export function initAttendanceModule(portalRef) {
           return;
         }
         await setAttendanceAdminSession(res.user);
+        const loggedRole = normalizeAttRole(res.user?.role) === 'developer' ? 'developer' : 'admin';
+        const loggedLabel = loggedRole === 'developer' ? 'Developer' : 'Admin';
         window.g4sRecordMasterlog?.({
           category: 'auth_users',
           module: 'Attendance Admin Auth',
-          action: 'Admin Login (Gate)',
+          action: `${loggedLabel} Login (Gate)`,
           status: 'success',
           actor: `${res.user.displayName || res.user.username} (${res.user.username})`,
-          actorRole: 'admin',
+          actorRole: loggedRole,
           target: 'Attendance Admin',
-          details: 'Admin authenticated via Officer Attendance Admin switch.'
+          details: `${loggedLabel} authenticated via Officer Attendance Admin switch.`
         });
         window.location.hash = '#tools-attendance-admin';
         window.scrollTo({ top: 0, behavior: 'smooth' });
-        showAttBanner(`Signed in as Admin (${res.user.displayName || res.user.username}).`, false, null, {
+        showAttBanner(`Signed in as ${loggedLabel} (${res.user.displayName || res.user.username}).`, false, null, {
           toast: true,
           autoDismissMs: 2800
         });

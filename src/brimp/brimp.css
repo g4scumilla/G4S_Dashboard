@@ -1,0 +1,794 @@
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+@import "@fortawesome/fontawesome-free/css/all.min.css";
+
+/* Override Tailwind v4 oklch palette with pure HEX colors so html2canvas 1.4.1 never fails */
+@theme {
+    --color-white: #ffffff;
+    --color-black: #000000;
+    --color-yellow-300: #fde047;
+    --color-emerald-50: #ecfdf5;
+    --color-emerald-100: #d1fae5;
+    --color-emerald-200: #a7f3d0;
+    --color-emerald-700: #047857;
+    --color-teal-600: #0d9488;
+    --color-teal-700: #0f766e;
+    --color-blue-600: #2563eb;
+    --color-blue-700: #1d4ed8;
+    --color-rose-600: #e11d48;
+    --color-rose-700: #be123c;
+    --color-slate-50: #f8fafc;
+    --color-slate-100: #f1f5f9;
+    --color-slate-200: #e2e8f0;
+    --color-slate-300: #cbd5e1;
+    --color-slate-400: #94a3b8;
+    --color-slate-500: #64748b;
+    --color-slate-600: #475569;
+    --color-slate-700: #334155;
+    --color-slate-800: #1e293b;
+    --color-slate-900: #0f172a;
+}
+
+/* ==================== SCOPED CSS VARIABLES (LIGHT THEME DEFAULT) ==================== */
+#brimp-root,
+#brimp-root[data-theme="light"] {
+    --bg-main: #f8fafc;
+    --bg-card: #ffffff;
+    --bg-elevated: #ffffff;
+    --text-primary: #0f172a;
+    --text-secondary: #64748b;
+    --accent: #10b981;
+    --accent-secondary: #0ea5e9;
+    --border-color: rgba(15, 23, 42, 0.1);
+    --danger: #ef4444;
+    --warning: #f59e0b;
+    --header-bg: rgba(255, 255, 255, 0.92);
+    --sticky-bg: rgba(248, 250, 252, 0.94);
+    --nav-bg: rgba(255, 255, 255, 0.95);
+    --app-max-width: 480px;
+    --grid-cols: 3;
+    --grid-gap: 12px;
+    --card-radius: 18px;
+    --card-border: 1px solid var(--border-color);
+    --card-bg: var(--bg-card);
+    --card-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.05), 0 4px 10px -5px rgba(15, 23, 42, 0.02);
+    --card-padding: 12px 8px 14px;
+    --card-align: center;
+}
+
+/* ==================== SCOPED DARK THEME VARIABLES ==================== */
+#brimp-root[data-theme="dark"] {
+    --bg-main: #0b1120;
+    --bg-card: #162032;
+    --bg-elevated: #1e293b;
+    --text-primary: #f1f5f9;
+    --text-secondary: #94a3b8;
+    --accent: #10b981;
+    --accent-secondary: #38bdf8;
+    --border-color: rgba(248, 250, 252, 0.1);
+    --danger: #f87171;
+    --warning: #fbbf24;
+    --header-bg: rgba(15, 23, 42, 0.92);
+    --sticky-bg: rgba(11, 17, 32, 0.94);
+    --nav-bg: rgba(22, 32, 50, 0.96);
+    --card-border: 1px solid var(--border-color);
+    --card-bg: var(--bg-card);
+    --card-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.45), 0 4px 10px -5px rgba(0, 0, 0, 0.3);
+}
+
+#brimp-root {
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    background: var(--bg-main);
+    background-image: radial-gradient(circle at 50% 0%, rgba(16, 185, 129, 0.08) 0%, transparent 65%);
+    color: var(--text-primary);
+    border-radius: 22px;
+    border: 1px solid var(--border-color);
+    overflow-x: hidden;
+    transition: background 0.3s ease, color 0.3s ease;
+    position: relative;
+}
+
+#brimp-root *,
+#brimp-root *::before,
+#brimp-root *::after {
+    box-sizing: border-box;
+    border-style: solid;
+    border-width: 0;
+    -webkit-tap-highlight-color: transparent;
+    font-family: 'Plus Jakarta Sans', 'Hind Siliguri', 'Noto Sans Bengali', sans-serif;
+}
+
+#brimp-root button,
+#brimp-root input,
+#brimp-root select,
+#brimp-root textarea {
+    font: inherit;
+    color: inherit;
+}
+
+@media (min-width: 640px)  { #brimp-root { --app-max-width: 780px; } }
+@media (min-width: 1024px) { #brimp-root { --app-max-width: 1080px; } }
+
+#brimp-root .app-shell {
+    width: 100%;
+    max-width: var(--app-max-width);
+    min-height: 62vh;
+    position: relative;
+    padding: 0 14px;
+    transition: max-width 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+#brimp-root .page {
+    min-height: 55vh;
+    animation: brimpFadeIn 0.28s ease-out;
+    padding-bottom: 155px;
+}
+
+#brimp-root #login-page {
+    min-height: auto;
+    height: auto;
+    padding: 20px 0 28px !important;
+    display: flex !important;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+
+@keyframes brimpFadeIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+/* ==================== BRIMP HEADER ==================== */
+#brimp-root .app-global-header {
+    position: relative;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    background: var(--header-bg);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--border-color);
+    margin-bottom: 16px;
+    margin-left: -14px;
+    margin-right: -14px;
+    box-shadow: 0 8px 24px -6px rgba(15, 23, 42, 0.05);
+}
+
+#brimp-root .header-main-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--border-color);
+    gap: 8px;
+}
+
+#brimp-root .header-left-group {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+#brimp-root .android-header-avatar {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 2px solid var(--accent);
+    box-shadow: 0 4px 12px rgba(16, 185, 129, 0.25);
+    flex-shrink: 0;
+}
+
+#brimp-root .android-header-title {
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: -0.2px;
+    color: var(--text-primary);
+}
+
+#brimp-root .android-header-title a {
+    color: inherit;
+    text-decoration: none;
+}
+
+#brimp-root .header-actions-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+#brimp-root .header-search-container {
+    width: 0;
+    overflow: hidden;
+    transition: width 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+#brimp-root .header-search-container.open {
+    width: 160px;
+}
+
+#brimp-root .header-search-input {
+    width: 100%;
+    padding: 7px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--border-color);
+    background: var(--bg-main);
+    color: var(--text-primary);
+    font-size: 12px;
+    outline: none;
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+#brimp-root .header-icon-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 12px;
+    border: 1px solid var(--border-color);
+    background: var(--bg-card);
+    color: var(--text-primary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 14px;
+    transition: all 0.2s;
+}
+
+#brimp-root .header-icon-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: rgba(16, 185, 129, 0.05);
+}
+
+#brimp-root .live-sync-indicator {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 700;
+    background: rgba(16, 185, 129, 0.1);
+    color: var(--accent);
+    border: 1px solid rgba(16, 185, 129, 0.25);
+}
+
+#brimp-root .live-sync-indicator.offline {
+    background: rgba(245, 158, 11, 0.12);
+    color: var(--warning);
+    border-color: rgba(245, 158, 11, 0.35);
+}
+
+#brimp-root .sync-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--accent);
+    transition: transform 0.2s ease;
+}
+
+#brimp-root .live-sync-indicator.offline .sync-dot {
+    background: var(--warning);
+}
+
+#brimp-root .sync-dot.polling {
+    transform: scale(1.6);
+    box-shadow: 0 0 10px var(--accent);
+}
+
+#brimp-root .header-notice-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    overflow: hidden;
+    width: 100%;
+}
+
+#brimp-root .notice-update-label {
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--accent);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    z-index: 2;
+}
+
+#brimp-root .pulse-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 8px var(--accent);
+    animation: brimpPulseGlow 1.5s infinite;
+}
+
+@keyframes brimpPulseGlow {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.45); opacity: 0.55; }
+}
+
+#brimp-root .notice-marquee-container {
+    flex-grow: 1;
+    overflow: hidden;
+    position: relative;
+    display: flex;
+    align-items: center;
+    width: 100%;
+    mask-image: linear-gradient(to right, transparent, black 15px, black calc(100% - 15px), transparent);
+    -webkit-mask-image: linear-gradient(to right, transparent, black 15px, black calc(100% - 15px), transparent);
+}
+
+#brimp-root .notice-marquee-text {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--text-primary);
+    white-space: nowrap;
+    display: inline-block;
+    padding-left: 100%;
+    animation: brimpScrollRtl 12s linear infinite;
+}
+
+@keyframes brimpScrollRtl {
+    0% { transform: translateX(0); }
+    100% { transform: translateX(-100%); }
+}
+
+#brimp-root .urgent-notice .notice-update-label { color: var(--danger); }
+#brimp-root .urgent-notice .pulse-dot { background: var(--danger); box-shadow: 0 0 8px var(--danger); }
+
+/* ==================== STICKY PAGE HEADERS ==================== */
+#brimp-root .sticky-page-header {
+    position: relative;
+    z-index: 15;
+    background: var(--sticky-bg);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    padding: 14px;
+    margin: -16px -14px 20px -14px;
+    border-bottom: 1px solid var(--border-color);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    box-shadow: 0 6px 15px -8px rgba(15, 23, 42, 0.08);
+}
+
+/* ==================== BUTTONS & INPUTS ==================== */
+#brimp-root .btn-action {
+    padding: 12px 16px;
+    border-radius: 12px;
+    border: 1px solid var(--accent);
+    background: var(--accent);
+    color: white;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition: all 0.2s;
+    width: 100%;
+}
+
+#brimp-root .btn-action:hover {
+    box-shadow: 0 4px 16px rgba(16, 185, 129, 0.25);
+    transform: translateY(-2px);
+}
+
+#brimp-root .btn-outline {
+    background: var(--bg-elevated);
+    border-color: var(--border-color);
+    color: var(--text-primary);
+}
+
+#brimp-root .btn-outline:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+#brimp-root .btn-danger {
+    background: rgba(239, 68, 68, 0.1);
+    border-color: rgba(239, 68, 68, 0.3);
+    color: var(--danger);
+}
+
+#brimp-root .form-group { margin-bottom: 16px; }
+
+#brimp-root .form-label {
+    display: block;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--text-secondary);
+    margin-bottom: 6px;
+    font-weight: 700;
+}
+
+#brimp-root .form-input,
+#brimp-root .form-select {
+    width: 100%;
+    padding: 14px 16px;
+    border-radius: 14px;
+    border: 1px solid var(--border-color);
+    background: var(--bg-main);
+    color: var(--text-primary);
+    font-size: 13px;
+    outline: none;
+    transition: all 0.2s;
+    font-weight: 600;
+}
+
+#brimp-root .form-input:focus,
+#brimp-root .form-select:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.1);
+}
+
+/* ==================== NEXUS CARDS ==================== */
+#brimp-root .nexus-card {
+    background: var(--bg-card);
+    border-radius: var(--card-radius);
+    border: var(--card-border);
+    overflow: hidden;
+    margin-bottom: 16px;
+    box-shadow: var(--card-shadow);
+    transition: transform 0.2s, border-color 0.2s;
+}
+
+#brimp-root .nexus-header {
+    background: var(--bg-main);
+    padding: 12px 16px;
+    display: flex;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border-color);
+    align-items: center;
+}
+
+#brimp-root .nexus-header-label {
+    font-size: 10.5px;
+    font-weight: 800;
+    color: var(--accent);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+#brimp-root .nexus-header-val {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-primary);
+    font-family: monospace;
+}
+
+#brimp-root .nexus-body { padding: 12px 16px; }
+
+#brimp-root .nexus-row {
+    display: flex;
+    font-size: 12px;
+    padding: 8px 0;
+    align-items: flex-start;
+    border-bottom: 1px dashed var(--border-color);
+}
+
+#brimp-root .nexus-row:last-child { border-bottom: none; padding-bottom: 4px; }
+#brimp-root .nexus-key { width: 110px; color: var(--text-secondary); font-weight: 600; flex-shrink: 0; }
+#brimp-root .nexus-val { flex: 1; color: var(--text-primary); font-weight: 700; }
+
+#brimp-root .nexus-footer {
+    display: flex;
+    text-align: center;
+    border-top: 1px solid var(--border-color);
+    background: var(--bg-main);
+}
+
+#brimp-root .nexus-footer > span {
+    flex: 1;
+    padding: 12px;
+    font-size: 10.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+#brimp-root .nexus-footer > span:hover { background: rgba(16, 185, 129, 0.06); }
+
+/* ==================== STAFF DIRECTORY BEAUTIFUL BORDER CARDS ==================== */
+#brimp-root .staff-directory-frame {
+    padding: 14px;
+    border-radius: 26px;
+    border: 1.5px solid rgba(16, 185, 129, 0.35);
+    background: linear-gradient(180deg, rgba(16, 185, 129, 0.04) 0%, rgba(14, 165, 233, 0.02) 100%);
+    box-shadow: 0 14px 34px -8px rgba(16, 185, 129, 0.1), inset 0 0 0 1px rgba(255, 255, 255, 0.4);
+}
+
+#brimp-root[data-theme="dark"] .staff-directory-frame {
+    border-color: rgba(16, 185, 129, 0.4);
+    background: linear-gradient(180deg, rgba(16, 185, 129, 0.06) 0%, rgba(14, 165, 233, 0.03) 100%);
+    box-shadow: 0 14px 34px -8px rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(16, 185, 129, 0.15);
+}
+
+#brimp-root .staff-directory-card {
+    position: relative;
+    background: var(--bg-card);
+    border-radius: 22px;
+    border: 1.5px solid rgba(16, 185, 129, 0.42);
+    box-shadow: 0 12px 28px -6px rgba(16, 185, 129, 0.12), 0 4px 12px -2px rgba(14, 165, 233, 0.08), inset 0 0 0 1px rgba(14, 165, 233, 0.14);
+    overflow: hidden;
+    transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+#brimp-root[data-theme="dark"] .staff-directory-card {
+    border-color: rgba(16, 185, 129, 0.48);
+    box-shadow: 0 12px 30px -6px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(14, 165, 233, 0.18) inset;
+}
+
+#brimp-root .staff-directory-card::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 4px;
+    background: linear-gradient(90deg, #10b981 0%, #0ea5e9 50%, #10b981 100%);
+}
+
+#brimp-root .staff-directory-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--accent);
+    box-shadow: 0 16px 34px -6px rgba(16, 185, 129, 0.2), 0 6px 16px -4px rgba(14, 165, 233, 0.14), inset 0 0 0 1px rgba(16, 185, 129, 0.25);
+}
+
+/* ==================== HOMEPAGE RECENT TRANSACTION SHOWCASE CARDS ==================== */
+#brimp-root .txn-showcase-card {
+    position: relative;
+    background: var(--bg-card);
+    border-radius: 22px;
+    overflow: hidden;
+    transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease;
+}
+
+#brimp-root .txn-showcase-card.txn-income {
+    border: 1.5px solid rgba(16, 185, 129, 0.35);
+    box-shadow: 0 12px 28px -8px rgba(16, 185, 129, 0.14), 0 4px 10px -2px rgba(15, 23, 42, 0.04);
+}
+
+#brimp-root .txn-showcase-card.txn-expense {
+    border: 1.5px solid rgba(239, 68, 68, 0.32);
+    box-shadow: 0 12px 28px -8px rgba(239, 68, 68, 0.14), 0 4px 10px -2px rgba(15, 23, 42, 0.04);
+}
+
+#brimp-root[data-theme="dark"] .txn-showcase-card.txn-income {
+    border-color: rgba(16, 185, 129, 0.42);
+    box-shadow: 0 12px 28px -8px rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(16, 185, 129, 0.12);
+}
+
+#brimp-root[data-theme="dark"] .txn-showcase-card.txn-expense {
+    border-color: rgba(248, 113, 113, 0.4);
+    box-shadow: 0 12px 28px -8px rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(248, 113, 113, 0.12);
+}
+
+#brimp-root .txn-showcase-card:hover {
+    transform: translateY(-2px);
+}
+
+/* ==================== TOOLS SECTION ==================== */
+#brimp-root .tools-section-card {
+    background: var(--bg-card);
+    border: var(--card-border);
+    border-radius: var(--card-radius);
+    padding: 16px;
+    margin-bottom: 16px;
+    box-shadow: var(--card-shadow);
+}
+
+#brimp-root .setting-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 0;
+    border-top: 1px dashed var(--border-color);
+    cursor: pointer;
+    transition: opacity 0.2s;
+}
+
+#brimp-root .setting-row:first-of-type { border-top: none; padding-top: 4px; }
+#brimp-root .setting-row:hover { opacity: 0.8; }
+#brimp-root .setting-info h4 { font-size: 14px; font-weight: 700; color: var(--text-primary); margin-bottom: 2px; }
+#brimp-root .setting-info p { font-size: 11.5px; color: var(--text-secondary); }
+
+#brimp-root .setting-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: rgba(16, 185, 129, 0.1);
+    color: var(--accent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+}
+
+/* ==================== MODALS ==================== */
+#brimp-root .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.6);
+    backdrop-filter: blur(8px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 500;
+    padding: 16px;
+}
+
+#brimp-root .modal-backdrop.active { display: flex; }
+
+#brimp-root .modal-card {
+    width: 100%;
+    max-width: 440px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: 24px;
+    padding: 24px;
+    max-height: 88vh;
+    overflow-y: auto;
+    box-shadow: 0 16px 40px rgba(15, 23, 42, 0.15);
+    position: relative;
+}
+
+#brimp-root .modal-card.no-pad {
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+/* ==================== BRIMP BOTTOM NAV (positioned above portal bottom nav) ==================== */
+#brimp-root .bottom-nav {
+    position: fixed;
+    bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+    left: 50%;
+    transform: translateX(-50%);
+    width: calc(100% - 28px);
+    max-width: calc(var(--app-max-width) - 28px);
+    background: var(--nav-bg);
+    backdrop-filter: blur(24px);
+    border: 1px solid var(--border-color);
+    border-radius: 24px;
+    display: flex;
+    justify-content: space-around;
+    padding: 8px 6px;
+    z-index: 200;
+    box-shadow: 0 12px 30px rgba(15, 23, 42, 0.15);
+}
+
+body[data-auth="guest"] #brimp-root .bottom-nav {
+    bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+}
+
+#brimp-root .nav-item {
+    background: none;
+    border: none;
+    color: var(--text-secondary);
+    font-size: 10px;
+    font-weight: 700;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+    padding: 8px 16px;
+    border-radius: 16px;
+    transition: all 0.2s;
+}
+
+#brimp-root .nav-item i { font-size: 18px; margin-bottom: 2px; }
+#brimp-root .nav-item.active { color: var(--accent); background: rgba(16, 185, 129, 0.12); }
+
+/* Floating FAB positioned above BRIMP bottom nav */
+#brimp-root .brimp-fab {
+    bottom: calc(136px + env(safe-area-inset-bottom, 0px));
+}
+
+body[data-auth="guest"] #brimp-root .brimp-fab {
+    bottom: calc(86px + env(safe-area-inset-bottom, 0px));
+}
+
+/* PDF Overrides - Always White Paper */
+#brimp-root #pdf-content,
+#brimp-root #memo-pdf-content,
+#brimp-root #summary-pdf-content {
+    background: #ffffff !important;
+    color: #000000 !important;
+}
+
+#brimp-root #pdf-content *,
+#brimp-root #memo-pdf-content *,
+#brimp-root #summary-pdf-content * {
+    border-color: #e2e8f0;
+}
+
+#brimp-root #pdf-content .nexus-card,
+#brimp-root #memo-pdf-content .nexus-card,
+#brimp-root #summary-pdf-content .nexus-card {
+    background: #ffffff !important;
+    border: 1px solid #cbd5e1 !important;
+    box-shadow: none !important;
+    border-radius: 8px;
+}
+
+#brimp-root #pdf-content .nexus-header,
+#brimp-root #memo-pdf-content .nexus-header,
+#brimp-root #summary-pdf-content .nexus-header {
+    background: #f8fafc !important;
+    border-bottom: 1px solid #cbd5e1 !important;
+}
+
+#brimp-root #pdf-content .nexus-row,
+#brimp-root #memo-pdf-content .nexus-row,
+#brimp-root #summary-pdf-content .nexus-row {
+    border-bottom: 1px solid #f1f5f9 !important;
+}
+
+#brimp-root .search-item { transition: all 0.2s; border-left: 3px solid transparent; padding: 12px; border-bottom: 1px dashed var(--border-color); }
+#brimp-root .search-item:hover { background: var(--bg-main); border-left-color: var(--accent); cursor: pointer; }
+#brimp-root .report-scroll-container { overflow-x: auto; }
+
+/* Native Android Print / Save-as-PDF Support */
+@media print {
+    body.printing-memo *,
+    body.printing-report *,
+    body.printing-summary * {
+        visibility: hidden !important;
+    }
+    body.printing-memo #brimp-root #memo-pdf-content,
+    body.printing-memo #brimp-root #memo-pdf-content * {
+        visibility: visible !important;
+    }
+    body.printing-memo #brimp-root #memo-pdf-content {
+        position: fixed !important;
+        left: 0 !important;
+        top: 0 !important;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 20px !important;
+        box-shadow: none !important;
+    }
+    body.printing-report #brimp-root #pdf-content,
+    body.printing-report #brimp-root #pdf-content * {
+        visibility: visible !important;
+    }
+    body.printing-report #brimp-root #pdf-content {
+        position: fixed !important;
+        left: 0 !important;
+        top: 0 !important;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 10px !important;
+        box-shadow: none !important;
+    }
+    body.printing-summary #brimp-root #summary-pdf-content,
+    body.printing-summary #brimp-root #summary-pdf-content * {
+        visibility: visible !important;
+    }
+    body.printing-summary #brimp-root #summary-pdf-content {
+        position: fixed !important;
+        left: 0 !important;
+        top: 0 !important;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 15px !important;
+        box-shadow: none !important;
+    }
+}

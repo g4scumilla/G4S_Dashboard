@@ -51,7 +51,7 @@ service cloud.firestore {
              data.id is string && data.id.size() <= 100 &&
              data.personnelCode is string && data.personnelCode.size() <= 50 &&
              data.fullName is string && data.fullName.size() <= 150 &&
-             data.role is string && (data.role == 'admin' || data.role == 'officer') &&
+             data.role is string && data.role in ['developer', 'admin', 'officer'] &&
              isOptString(data, 'designation', 100) &&
              isOptString(data, 'dutyPost', 100) &&
              isOptString(data, 'branchUnit', 100) &&
@@ -99,7 +99,7 @@ service cloud.firestore {
              data.action is string && data.action.size() >= 1 && data.action.size() <= 120 &&
              data.status is string && data.status in ['success', 'info', 'warning', 'error'] &&
              data.actor is string && data.actor.size() >= 1 && data.actor.size() <= 140 &&
-             data.actorRole is string && data.actorRole in ['admin', 'officer', 'user', 'system'] &&
+             data.actorRole is string && data.actorRole in ['developer', 'admin', 'officer', 'user', 'system'] &&
              isOptString(data, 'target', 160) &&
              isOptString(data, 'details', 600) &&
              isOptString(data, 'source', 80) &&
@@ -158,10 +158,10 @@ service cloud.firestore {
 
     match /users/{userId} {
       allow get: if isValidId(userId);
-      allow list: if resource.data.role in ['admin', 'officer'];
+      allow list: if resource.data.role in ['developer', 'admin', 'officer'];
       allow create: if isValidId(userId) && isValidUser(incoming()) && incoming().id == userId;
       allow update: if isValidId(userId) && isValidUser(incoming()) && incoming().id == existing().id;
-      allow delete: if isValidId(userId) && userId != 'admin';
+      allow delete: if isValidId(userId) && userId != 'admin' && userId != 'developer';
 
       match /settings/{settingId} {
         allow get: if isValidId(userId) && isValidId(settingId);

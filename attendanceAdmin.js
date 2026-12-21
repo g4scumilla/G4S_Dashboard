@@ -63,7 +63,7 @@ const ataState = {
   usersDirectory: [],
   usersLoading: false,
   userSearch: '',
-  userRoleFilter: 'all', // 'all' | 'officer' | 'admin'
+  userRoleFilter: 'all', // 'all' | 'officer' | 'admin' | 'developer'
   editingUserId: '',
   confirmDeleteUserId: '',
   notificationsHistory: [],
@@ -522,6 +522,29 @@ async function hashPasscode(usernameKey, passcode) {
   return `fnv_${(h >>> 0).toString(16)}`;
 }
 
+function normalizeStaffRole(rawRole) {
+  const r = String(rawRole || '').trim().toLowerCase();
+  if (r === 'developer') return 'developer';
+  if (r === 'admin') return 'admin';
+  return 'officer';
+}
+
+function isPrivilegedStaffRole(role) {
+  const r = normalizeStaffRole(role);
+  return r === 'admin' || r === 'developer';
+}
+
+function getStaffRoleLabel(role) {
+  const r = normalizeStaffRole(role);
+  if (r === 'developer') return 'Developer';
+  if (r === 'admin') return 'HR Admin';
+  return 'Patrol Officer';
+}
+
+function getActiveActorRole() {
+  return ataState.activeUser ? normalizeStaffRole(ataState.activeUser.role) : 'admin';
+}
+
 export const DEFAULT_FIRST_ADMIN = {
   id: 'admin',
   usernameKey: 'admin',
@@ -537,6 +560,21 @@ export const DEFAULT_FIRST_ADMIN = {
   createdAt: '2026-01-01T00:00:00.000Z'
 };
 
+export const DEFAULT_FIRST_DEVELOPER = {
+  id: 'developer',
+  usernameKey: 'developer',
+  username: 'developer',
+  displayName: 'Lead Developer',
+  designation: 'Developer',
+  dutyPost: '',
+  branchUnit: 'Cumilla Branch',
+  phone: '',
+  email: '',
+  pinHash: 'c28ad65ed785df0c264fc41c010d29579677305559d698e533c99732c42cd4cd',
+  role: 'developer',
+  createdAt: '2026-01-01T00:00:00.000Z'
+};
+
 function loadUsersDirectory() {
   let users = [];
   try {
@@ -547,9 +585,17 @@ function loadUsersDirectory() {
     users = [];
   }
 
-  // Ensure initial admin user always exists in directory
+  let updated = false;
+  // Ensure initial admin and developer users always exist in directory
   if (!users.some((u) => u.usernameKey === 'admin')) {
     users.unshift(DEFAULT_FIRST_ADMIN);
+    updated = true;
+  }
+  if (!users.some((u) => u.usernameKey === 'developer')) {
+    users.unshift(DEFAULT_FIRST_DEVELOPER);
+    updated = true;
+  }
+  if (updated) {
     try {
       localStorage.setItem(STORAGE_ATA_USERS_KEY, JSON.stringify(users));
     } catch (_) {
@@ -571,6 +617,19 @@ let adminSessionRestorePromise = Promise.resolve();
 
 export function isAttendanceAdminLoggedIn() {
   return Boolean(ataState.activeUser && ataState.activeUser.usernameKey);
+}
+
+export function getActiveStaffRole() {
+  if (!ataState.activeUser || !ataState.activeUser.usernameKey) return 'guest';
+  return normalizeStaffRole(ataState.activeUser.role);
+}
+
+export function isDeveloperLoggedIn() {
+  return Boolean(
+    ataState.activeUser &&
+      ataState.activeUser.usernameKey &&
+      normalizeStaffRole(ataState.activeUser.role) === 'developer'
+  );
 }
 
 export function waitForAdminSessionRestore() {
@@ -602,7 +661,7 @@ export function getGuardLocalSnapshot(rawClock) {
       portalUser = {
         personnelCode: u.personnelCode || '',
         fullName: u.fullName || '',
-        role: u.role === 'admin' ? 'admin' : 'officer',
+        role: normalizeStaffRole(u.role),
         designation: u.designation || '',
         dutyPost: u.dutyPost || '',
         branchUnit: u.branchUnit || '',
@@ -666,17 +725,18 @@ export async function authenticateAdminUser(rawUser, pin) {
     const cloudUser = await getUserProfileFromFirestore(rawUser);
     const resolvedCloud = cloudUser || (usernameKey !== rawUser ? await getUserProfileFromFirestore(usernameKey) : null);
     if (resolvedCloud && resolvedCloud.personnelCode) {
-      const resolvedRole = resolvedCloud.role === 'admin' ? 'admin' : 'officer';
+      const resolvedRole = normalizeStaffRole(resolvedCloud.role);
+      const isStaffAdmin = isPrivilegedStaffRole(resolvedRole);
       found = {
         id: resolvedCloud.id || sanitizeKey(resolvedCloud.personnelCode),
         usernameKey: normalizeUsernameKey(resolvedCloud.personnelCode),
         username: resolvedCloud.personnelCode,
         displayName: resolvedCloud.fullName || resolvedCloud.personnelCode,
-        designation: resolvedCloud.designation || found?.designation || (resolvedRole === 'admin' ? 'Admin' : 'Patrol Officer'),
-        dutyPost: resolvedRole === 'admin' ? '' : (resolvedCloud.dutyPost || found?.dutyPost || 'Lima -3'),
+        designation: resolvedCloud.designation || found?.designation || getStaffRoleLabel(resolvedRole),
+        dutyPost: isStaffAdmin ? '' : (resolvedCloud.dutyPost || found?.dutyPost || 'Lima -3'),
         branchUnit: resolvedCloud.branchUnit || found?.branchUnit || 'Cumilla Branch',
         phone: resolvedCloud.phone ?? found?.phone ?? '',
-        email: resolvedRole === 'admin' ? String(resolvedCloud.email ?? found?.email ?? '').trim().toLowerCase() : '',
+        email: isStaffAdmin ? String(resolvedCloud.email ?? found?.email ?? '').trim().toLowerCase() : '',
         pinHash: resolvedCloud.pinHash || found?.pinHash || '',
         loginCode: resolvedCloud.loginCode || found?.loginCode || '',
         role: resolvedRole,
@@ -691,7 +751,7 @@ export async function authenticateAdminUser(rawUser, pin) {
     // Ignore Firestore lookup fallback error
   }
 
-  // Fallback for initial First Admin (admin / admin) when not yet customized
+  // Fallback for initial First Admin (admin / admin) and initial First Developer (developer / developer)
   if (!found && usernameKey === 'admin' && cleanPin === 'admin') {
     const adminUser = { ...DEFAULT_FIRST_ADMIN };
     if (!users.some((u) => u.usernameKey === 'admin')) {
@@ -699,6 +759,14 @@ export async function authenticateAdminUser(rawUser, pin) {
       saveUsersDirectory(users);
     }
     return { ok: true, user: adminUser };
+  }
+  if (!found && usernameKey === 'developer' && cleanPin === 'developer') {
+    const devUser = { ...DEFAULT_FIRST_DEVELOPER };
+    if (!users.some((u) => u.usernameKey === 'developer')) {
+      users.unshift(devUser);
+      saveUsersDirectory(users);
+    }
+    return { ok: true, user: devUser };
   }
 
   if (!found) {
@@ -708,10 +776,10 @@ export async function authenticateAdminUser(rawUser, pin) {
     };
   }
 
-  if (found.role && found.role !== 'admin' && usernameKey !== 'admin') {
+  if (found.role && !isPrivilegedStaffRole(found.role) && usernameKey !== 'admin' && usernameKey !== 'developer') {
     return {
       ok: false,
-      message: 'Admin access required. Patrol Officers must sign in from Officer Attendance.'
+      message: 'Admin or Developer access required. Patrol Officers must sign in from Officer Attendance.'
     };
   }
 
@@ -721,8 +789,14 @@ export async function authenticateAdminUser(rawUser, pin) {
     cleanPin === 'admin' &&
     (!found.loginCode || found.loginCode === 'admin') &&
     (!found.pinHash || found.pinHash === DEFAULT_FIRST_ADMIN.pinHash || found.pinHash === pinHash);
+  const isDefaultDevUnchanged =
+    usernameKey === 'developer' &&
+    cleanPin === 'developer' &&
+    (!found.loginCode || found.loginCode === 'developer') &&
+    (!found.pinHash || found.pinHash === DEFAULT_FIRST_DEVELOPER.pinHash || found.pinHash === pinHash);
   const isMatch =
     isDefaultAdminUnchanged ||
+    isDefaultDevUnchanged ||
     (found.pinHash && found.pinHash === pinHash) ||
     (found.loginCode && String(found.loginCode).trim() === cleanPin) ||
     (found.pin && String(found.pin).trim() === cleanPin);
@@ -739,6 +813,7 @@ export async function authenticateAdminUser(rawUser, pin) {
 
 export function renderAdminAuthGate() {
   const isLoggedIn = isAttendanceAdminLoggedIn();
+  const isDev = isDeveloperLoggedIn();
 
   // Admin Dashboard Gate vs Authenticated content
   if (ataEls.adminGate) {
@@ -766,26 +841,37 @@ export function renderAdminAuthGate() {
   if (ataEls.settingsAuthContent) {
     ataEls.settingsAuthContent.classList.toggle('hidden', !isLoggedIn);
   }
-  // Standalone User Management subview gate
+  // Dashboard embedded Masterlogs tile & panel (Developer only)
+  if (!isDev && ataState.auditExpanded) {
+    ataState.auditExpanded = false;
+  }
+  if (ataEls.auditToggleBtn) {
+    ataEls.auditToggleBtn.classList.toggle('hidden', !isDev);
+  }
+  if (ataEls.auditLogsSection) {
+    ataEls.auditLogsSection.classList.toggle('hidden', !isDev);
+  }
+
+  // Standalone User Management subview gate (Developer only)
   if (ataEls.umGate) {
-    ataEls.umGate.classList.toggle('hidden', isLoggedIn);
+    ataEls.umGate.classList.toggle('hidden', isDev);
   }
   if (ataEls.umAuthContent) {
-    ataEls.umAuthContent.classList.toggle('hidden', !isLoggedIn);
+    ataEls.umAuthContent.classList.toggle('hidden', !isDev);
   }
-  // Standalone Push Notification subview gate
+  // Standalone Push Notification subview gate (Developer only)
   if (ataEls.notifGate) {
-    ataEls.notifGate.classList.toggle('hidden', isLoggedIn);
+    ataEls.notifGate.classList.toggle('hidden', isDev);
   }
   if (ataEls.notifAuthContent) {
-    ataEls.notifAuthContent.classList.toggle('hidden', !isLoggedIn);
+    ataEls.notifAuthContent.classList.toggle('hidden', !isDev);
   }
-  // Standalone Admin Backup subview gate
+  // Standalone Admin Backup subview gate (Developer only)
   if (ataEls.backupGate) {
-    ataEls.backupGate.classList.toggle('hidden', isLoggedIn);
+    ataEls.backupGate.classList.toggle('hidden', isDev);
   }
   if (ataEls.backupAuthContent) {
-    ataEls.backupAuthContent.classList.toggle('hidden', !isLoggedIn);
+    ataEls.backupAuthContent.classList.toggle('hidden', !isDev);
   }
 
   const gateBackLink = $('ata-gate-back-link');
@@ -801,18 +887,19 @@ export function renderAdminAuthGate() {
 
 export function signOutAttendanceAdmin() {
   stopAdminRealtimeSync();
+  const prevRole = getActiveActorRole();
   const prevAdmin = ataState.activeUser
     ? `${ataState.activeUser.displayName || ataState.activeUser.username} (${ataState.activeUser.username || ataState.activeUser.usernameKey})`
     : 'Admin';
   window.g4sRecordMasterlog?.({
     category: 'auth_users',
     module: 'Attendance Admin Auth',
-    action: 'Admin Sign-Out',
+    action: prevRole === 'developer' ? 'Developer Sign-Out' : 'Admin Sign-Out',
     status: 'info',
     actor: prevAdmin,
-    actorRole: 'admin',
-    target: 'Admin Session',
-    details: `${prevAdmin} signed out of Admin session.`
+    actorRole: prevRole,
+    target: prevRole === 'developer' ? 'Developer Session' : 'Admin Session',
+    details: `${prevAdmin} signed out of ${getStaffRoleLabel(prevRole)} session.`
   });
   saveActiveUserSession(null);
   syncEmailDraftFromActiveUser();
@@ -834,7 +921,7 @@ function loadActiveUserSession() {
       usernameKey: source.usernameKey,
       username: source.username || source.usernameKey,
       displayName: source.displayName || source.username || source.usernameKey,
-      role: source.role === 'officer' ? 'officer' : 'admin',
+      role: normalizeStaffRole(source.role),
       loggedInAt: parsed.loggedInAt || new Date().toISOString()
     };
     return;
@@ -857,7 +944,7 @@ function saveActiveUserSession(user) {
         usernameKey: user.usernameKey,
         username: user.username,
         displayName: user.displayName || user.username,
-        role: user.role === 'officer' ? 'officer' : 'admin',
+        role: normalizeStaffRole(user.role || ataState.activeUser?.role),
         loggedInAt: user.loggedInAt || ataState.activeUser?.loggedInAt || new Date().toISOString()
       }
     : null;
@@ -926,7 +1013,7 @@ async function saveEmailsForUser(usernameKey, prefs) {
       module: 'Email Settings',
       action: 'Save Report Email Recipients',
       status: cloudOk ? 'success' : 'warning',
-      actorRole: 'admin',
+      actorRole: getActiveActorRole(),
       target: usernameKey,
       details: `Saved recipients for ${usernameKey}: To(${cleanTo.length}), CC(${cleanCc.length}), BCC(${cleanBcc.length}).`,
       meta: { count: String(cleanTo.length + cleanCc.length + cleanBcc.length) }
@@ -1487,55 +1574,56 @@ function normalizeAtaZoneKey(rawZone) {
 }
 
 function syncUserManageRoleFields(rawRole) {
-  const isAdmin = rawRole === 'admin';
+  const normRole = normalizeStaffRole(rawRole);
+  const isStaffAdmin = isPrivilegedStaffRole(normRole);
   if (ataEls.umCodeLabel) {
-    ataEls.umCodeLabel.textContent = isAdmin ? 'Username' : 'Clock Number (CL#)';
+    ataEls.umCodeLabel.textContent = isStaffAdmin ? 'Username' : 'Clock Number (CL#)';
   }
   if (ataEls.umCode) {
-    ataEls.umCode.inputMode = isAdmin ? 'text' : 'numeric';
-    ataEls.umCode.placeholder = isAdmin ? 'e.g. admin' : 'e.g. 98450';
+    ataEls.umCode.inputMode = isStaffAdmin ? 'text' : 'numeric';
+    ataEls.umCode.placeholder = normRole === 'developer' ? 'e.g. dev2' : isStaffAdmin ? 'e.g. admin' : 'e.g. 98450';
     ataEls.umCode.classList.toggle('tools-input-locked', Boolean(ataEls.umCode.readOnly));
   }
   if (ataEls.umZoneField) {
-    ataEls.umZoneField.classList.toggle('hidden', isAdmin);
+    ataEls.umZoneField.classList.toggle('hidden', isStaffAdmin);
   }
   if (ataEls.umEmailField) {
-    ataEls.umEmailField.classList.toggle('hidden', !isAdmin);
+    ataEls.umEmailField.classList.toggle('hidden', !isStaffAdmin);
   }
   if (ataEls.umPin) {
-    ataEls.umPin.inputMode = isAdmin ? 'text' : 'numeric';
-    ataEls.umPin.maxLength = isAdmin ? 50 : 12;
+    ataEls.umPin.inputMode = isStaffAdmin ? 'text' : 'numeric';
+    ataEls.umPin.maxLength = isStaffAdmin ? 50 : 12;
     if (!ataState.editingUserId) {
-      ataEls.umPin.placeholder = isAdmin ? 'Enter password (4–50 chars)' : 'Enter numeric PIN (4+ digits)';
+      ataEls.umPin.placeholder = isStaffAdmin ? 'Enter password (4–50 chars)' : 'Enter numeric PIN (4+ digits)';
     }
   }
   if (ataEls.umPinHint && !ataState.editingUserId) {
-    ataEls.umPinHint.textContent = isAdmin ? '(4–50 chars)' : '(4+ digits)';
+    ataEls.umPinHint.textContent = isStaffAdmin ? '(4–50 chars)' : '(4+ digits)';
   }
   if (ataEls.umRank && !ataState.editingUserId) {
     const curRank = String(ataEls.umRank.value || '').trim();
-    if (isAdmin && (!curRank || curRank === 'Patrol Officer')) {
-      ataEls.umRank.value = 'Admin';
-    } else if (!isAdmin && (!curRank || curRank === 'Admin' || curRank === 'Attendance Admin')) {
-      ataEls.umRank.value = 'Patrol Officer';
+    const defaultRanks = new Set(['', 'Patrol Officer', 'Admin', 'HR Admin', 'Attendance Admin', 'Developer']);
+    if (defaultRanks.has(curRank)) {
+      ataEls.umRank.value = normRole === 'developer' ? 'Developer' : normRole === 'admin' ? 'HR Admin' : 'Patrol Officer';
     }
-    ataEls.umRank.placeholder = isAdmin ? 'e.g. Admin' : 'e.g. Patrol Officer';
+    ataEls.umRank.placeholder = normRole === 'developer' ? 'e.g. Developer' : isStaffAdmin ? 'e.g. HR Admin' : 'e.g. Patrol Officer';
   }
 }
 
 function mapLocalEntryToDirectoryItem(u) {
   const code = String(u.username || u.personnelCode || u.usernameKey || '').trim();
   const id = sanitizeKey(u.id || code);
-  const role = u.role === 'admin' ? 'admin' : 'officer';
+  const role = normalizeStaffRole(u.role);
+  const isStaffAdmin = isPrivilegedStaffRole(role);
   return {
     id,
     personnelCode: code,
     fullName: String(u.displayName || u.fullName || code).trim(),
-    designation: String(u.designation || (role === 'admin' ? 'Admin' : 'Patrol Officer')).trim(),
-    dutyPost: role === 'admin' ? '' : resolveAtaOfficerZone(u.dutyPost),
+    designation: String(u.designation || getStaffRoleLabel(role)).trim(),
+    dutyPost: isStaffAdmin ? '' : resolveAtaOfficerZone(u.dutyPost),
     branchUnit: String(u.branchUnit || 'Cumilla Branch').trim(),
     phone: String(u.phone || '').trim(),
-    email: role === 'admin' ? String(u.email || '').trim().toLowerCase() : '',
+    email: isStaffAdmin ? String(u.email || '').trim().toLowerCase() : '',
     pinHash: u.pinHash || '',
     loginCode: u.loginCode || '',
     role,
@@ -1560,18 +1648,19 @@ function syncDirectoryItemToLocal(item) {
     }
   });
   const prev = matchingIndexes.length > 0 ? users[matchingIndexes[0]] : {};
-  const role = item.role === 'admin' ? 'admin' : 'officer';
+  const role = normalizeStaffRole(item.role);
+  const isStaffAdmin = isPrivilegedStaffRole(role);
   const next = {
     ...prev,
     id: canonicalId,
     usernameKey,
     username: item.personnelCode,
     displayName: item.fullName,
-    designation: item.designation || prev.designation || (role === 'admin' ? 'Admin' : 'Patrol Officer'),
-    dutyPost: role === 'admin' ? '' : resolveAtaOfficerZone(item.dutyPost || prev.dutyPost),
+    designation: item.designation || prev.designation || getStaffRoleLabel(role),
+    dutyPost: isStaffAdmin ? '' : resolveAtaOfficerZone(item.dutyPost || prev.dutyPost),
     branchUnit: item.branchUnit || prev.branchUnit || 'Cumilla Branch',
     phone: item.phone ?? prev.phone ?? '',
-    email: role === 'admin' ? String(item.email ?? prev.email ?? '').trim().toLowerCase() : '',
+    email: isStaffAdmin ? String(item.email ?? prev.email ?? '').trim().toLowerCase() : '',
     role,
     pinHash: item.pinHash || prev.pinHash || '',
     loginCode: item.loginCode || prev.loginCode || '',
@@ -1588,10 +1677,13 @@ function applySyncedAdminSelfProfile(cloud) {
   const cloudKey = normalizeUsernameKey(cloud.personnelCode || cloud.id);
   if (cloudKey !== ataState.activeUser.usernameKey) return;
 
+  const syncedRole = normalizeStaffRole(cloud.role || ataState.activeUser.role);
   const syncedData = {
     code: cloud.personnelCode,
     name: cloud.fullName || ataState.activeUser.displayName || cloud.personnelCode,
-    rank: cloud.designation || 'Admin',
+    role: syncedRole,
+    roleLabel: getStaffRoleLabel(syncedRole),
+    rank: cloud.designation || getStaffRoleLabel(syncedRole),
     post: '',
     unit: cloud.branchUnit || 'Cumilla Branch',
     phone: cloud.phone || '',
@@ -1600,13 +1692,14 @@ function applySyncedAdminSelfProfile(cloud) {
 
   if (
     ataState.activeUser.displayName !== syncedData.name ||
-    ataState.activeUser.username !== syncedData.code
+    ataState.activeUser.username !== syncedData.code ||
+    ataState.activeUser.role !== syncedRole
   ) {
     ataState.activeUser = {
       ...ataState.activeUser,
       username: syncedData.code,
       displayName: syncedData.name,
-      role: cloud.role === 'officer' ? 'officer' : 'admin'
+      role: syncedRole
     };
     savePersistentSession(STORAGE_ATA_ACTIVE_USER_KEY, ataState.activeUser);
   }
@@ -1622,7 +1715,7 @@ function applySyncedAdminSelfProfile(cloud) {
     email: syncedData.email,
     pinHash: cloud.pinHash || '',
     loginCode: cloud.loginCode || '',
-    role: 'admin',
+    role: syncedRole,
     createdAt: cloud.createdAt || '',
     updatedAt: cloud.updatedAt || ''
   });
@@ -1657,18 +1750,19 @@ function reconcileCloudUsersDirectory(cloudUsers) {
       const key = normalizeUsernameKey(code || id);
       if (!key) return;
       const prev = prevByKey.get(key) || {};
-      const role = cu.role === 'admin' ? 'admin' : 'officer';
+      const role = normalizeStaffRole(cu.role);
+      const isStaffAdmin = isPrivilegedStaffRole(role);
       canonicalByKey.set(key, {
         ...prev,
         ...cu,
         id,
         personnelCode: code,
         fullName: String(cu.fullName || prev.fullName || code).trim(),
-        designation: String(cu.designation || prev.designation || (role === 'admin' ? 'Admin' : 'Patrol Officer')).trim(),
-        dutyPost: role === 'admin' ? '' : resolveAtaOfficerZone(cu.dutyPost || prev.dutyPost),
+        designation: String(cu.designation || prev.designation || getStaffRoleLabel(role)).trim(),
+        dutyPost: isStaffAdmin ? '' : resolveAtaOfficerZone(cu.dutyPost || prev.dutyPost),
         branchUnit: String(cu.branchUnit || prev.branchUnit || 'Cumilla Branch').trim(),
         phone: String(cu.phone ?? prev.phone ?? '').trim(),
-        email: role === 'admin' ? String(cu.email ?? prev.email ?? '').trim().toLowerCase() : '',
+        email: isStaffAdmin ? String(cu.email ?? prev.email ?? '').trim().toLowerCase() : '',
         role,
         pinHash: cu.pinHash || prev.pinHash || '',
         loginCode: cu.loginCode || prev.loginCode || '',
@@ -1677,7 +1771,11 @@ function reconcileCloudUsersDirectory(cloudUsers) {
       });
     });
 
-    // Preserve primary admin & currently signed-in admin if not yet present in cloud results
+    // Preserve primary developer, primary admin & currently signed-in account if not yet present in cloud results
+    if (!canonicalByKey.has('developer')) {
+      const localDev = prevByKey.get('developer') || mapLocalEntryToDirectoryItem(DEFAULT_FIRST_DEVELOPER);
+      canonicalByKey.set('developer', localDev);
+    }
     if (!canonicalByKey.has('admin')) {
       const localAdmin = prevByKey.get('admin') || mapLocalEntryToDirectoryItem(DEFAULT_FIRST_ADMIN);
       canonicalByKey.set('admin', localAdmin);
@@ -1690,7 +1788,7 @@ function reconcileCloudUsersDirectory(cloudUsers) {
       }
     }
 
-    // Replace local directory strictly with canonical Firestore entries (plus primary admin if missing offline)
+    // Replace local directory strictly with canonical Firestore entries
     const nextLocal = Array.from(canonicalByKey.values()).map((item) => ({
       id: item.id,
       usernameKey: normalizeUsernameKey(item.personnelCode || item.id),
@@ -1712,10 +1810,15 @@ function reconcileCloudUsersDirectory(cloudUsers) {
     prevByKey.forEach((v, k) => canonicalByKey.set(k, v));
   }
 
+  const roleWeight = { developer: 0, admin: 1, officer: 2 };
   ataState.usersDirectory = Array.from(canonicalByKey.values()).sort((a, b) => {
-    if (a.id === 'admin') return -1;
-    if (b.id === 'admin') return 1;
-    if (a.role !== b.role) return a.role === 'admin' ? -1 : 1;
+    if (a.id === 'developer') return -1;
+    if (b.id === 'developer') return 1;
+    if (a.id === 'admin' && b.role !== 'developer') return -1;
+    if (b.id === 'admin' && a.role !== 'developer') return 1;
+    const rwA = roleWeight[normalizeStaffRole(a.role)] ?? 2;
+    const rwB = roleWeight[normalizeStaffRole(b.role)] ?? 2;
+    if (rwA !== rwB) return rwA - rwB;
     return String(a.fullName || a.personnelCode).localeCompare(String(b.fullName || b.personnelCode));
   });
   ataState.usersLoading = false;
@@ -1836,10 +1939,12 @@ function getUserInitials(name, code) {
 
 function syncUserRoleTabsUi() {
   const allCount = ataState.usersDirectory.length;
-  const adminCount = ataState.usersDirectory.filter((u) => u.role === 'admin').length;
-  const officerCount = allCount - adminCount;
+  const devCount = ataState.usersDirectory.filter((u) => normalizeStaffRole(u.role) === 'developer').length;
+  const adminCount = ataState.usersDirectory.filter((u) => normalizeStaffRole(u.role) === 'admin').length;
+  const officerCount = allCount - adminCount - devCount;
 
   if (ataEls.umCountAll) ataEls.umCountAll.textContent = String(allCount);
+  if (ataEls.umCountDevelopers) ataEls.umCountDevelopers.textContent = String(devCount);
   if (ataEls.umCountOfficers) ataEls.umCountOfficers.textContent = String(officerCount);
   if (ataEls.umCountAdmins) ataEls.umCountAdmins.textContent = String(adminCount);
 
@@ -1872,9 +1977,10 @@ function renderUsersDirectoryList() {
   }
 
   const filtered = ataState.usersDirectory.filter((u) => {
-    const isAdmin = u.role === 'admin';
-    if (roleFilter === 'admin' && !isAdmin) return false;
-    if (roleFilter === 'officer' && isAdmin) return false;
+    const role = normalizeStaffRole(u.role);
+    if (roleFilter === 'developer' && role !== 'developer') return false;
+    if (roleFilter === 'admin' && role !== 'admin') return false;
+    if (roleFilter === 'officer' && role !== 'officer') return false;
     if (!q) return true;
     const hay = `${u.personnelCode} ${u.fullName} ${u.dutyPost || ''} ${u.designation || ''} ${u.branchUnit || ''} ${u.phone || ''} ${u.email || ''} ${u.role}`.toLowerCase();
     return hay.includes(q);
@@ -1894,12 +2000,14 @@ function renderUsersDirectoryList() {
     empty.className = 'ata-um-empty';
     if (q) {
       empty.textContent = `No users matching "${ataState.userSearch}".`;
+    } else if (roleFilter === 'developer') {
+      empty.textContent = 'No developers found. Tap "+ Add User" to add a Developer.';
     } else if (roleFilter === 'admin') {
-      empty.textContent = 'No admins found. Tap "+ Add User" to add an Admin.';
+      empty.textContent = 'No HR admins found. Tap "+ Add User" to add an HR Admin.';
     } else if (roleFilter === 'officer') {
       empty.textContent = 'No patrol officers yet. Tap "+ Add User" to create one.';
     } else {
-      empty.textContent = 'No users added yet. Tap "+ Add User" to create an Officer or Admin.';
+      empty.textContent = 'No users added yet. Tap "+ Add User" to create an account.';
     }
     ataEls.umList.appendChild(empty);
     return;
@@ -1908,15 +2016,18 @@ function renderUsersDirectoryList() {
   const activeKey = ataState.activeUser?.usernameKey || '';
 
   filtered.forEach((user) => {
-    const isAdmin = user.role === 'admin';
+    const role = normalizeStaffRole(user.role);
+    const isDev = role === 'developer';
+    const isAdmin = role === 'admin';
+    const isStaffAdmin = isPrivilegedStaffRole(role);
     const isSelf = normalizeUsernameKey(user.personnelCode) === activeKey;
 
     const item = document.createElement('div');
-    item.className = `ata-um-item${isAdmin ? ' is-admin-row' : ''}${isSelf ? ' is-self-row' : ''}`;
+    item.className = `ata-um-item${isDev ? ' is-developer-row is-admin-row' : isAdmin ? ' is-admin-row' : ''}${isSelf ? ' is-self-row' : ''}`;
     item.setAttribute('role', 'listitem');
 
     const avatar = document.createElement('div');
-    avatar.className = `ata-um-avatar ${isAdmin ? 'is-admin' : 'is-officer'}`;
+    avatar.className = `ata-um-avatar ${isDev ? 'is-developer' : isAdmin ? 'is-admin' : 'is-officer'}`;
     avatar.setAttribute('aria-hidden', 'true');
     avatar.textContent = getUserInitials(user.fullName, user.personnelCode);
 
@@ -1932,11 +2043,11 @@ function renderUsersDirectoryList() {
 
     const codeEl = document.createElement('span');
     codeEl.className = 'ata-um-item-code';
-    codeEl.textContent = isAdmin ? `@${user.personnelCode}` : `CL# ${user.personnelCode}`;
+    codeEl.textContent = isStaffAdmin ? `@${user.personnelCode}` : `CL# ${user.personnelCode}`;
 
     const roleTag = document.createElement('span');
-    roleTag.className = `ata-um-role-tag ${isAdmin ? 'is-admin' : 'is-officer'}`;
-    roleTag.textContent = isAdmin ? 'Admin' : 'Officer';
+    roleTag.className = `ata-um-role-tag ${isDev ? 'is-developer' : isAdmin ? 'is-admin' : 'is-officer'}`;
+    roleTag.textContent = isDev ? 'Developer' : isAdmin ? 'HR Admin' : 'Officer';
 
     top.append(nameEl, codeEl, roleTag);
 
@@ -1949,9 +2060,9 @@ function renderUsersDirectoryList() {
 
     const meta = document.createElement('div');
     meta.className = 'ata-um-item-meta';
-    meta.textContent = (isAdmin
+    meta.textContent = (isStaffAdmin
       ? [
-          user.designation || 'Admin',
+          user.designation || getStaffRoleLabel(role),
           user.branchUnit || 'Cumilla Branch',
           user.phone,
           user.email
@@ -1971,7 +2082,7 @@ function renderUsersDirectoryList() {
     const actions = document.createElement('div');
     actions.className = 'ata-um-item-actions';
 
-    const isProtected = user.id === 'admin' || isSelf;
+    const isProtected = user.id === 'admin' || user.id === 'developer' || isSelf;
 
     if (!isProtected && ataState.confirmDeleteUserId === user.id) {
       const confirmBtn = document.createElement('button');
@@ -2099,20 +2210,25 @@ function resetUserManageForm() {
   }
   if (ataEls.umName) ataEls.umName.value = '';
   if (ataEls.umRole) {
-    const defaultRole = ataState.userRoleFilter === 'admin' ? 'admin' : 'officer';
+    const defaultRole = ataState.userRoleFilter === 'developer'
+      ? 'developer'
+      : ataState.userRoleFilter === 'admin'
+        ? 'admin'
+        : 'officer';
     ataEls.umRole.value = defaultRole;
     ataEls.umRole.disabled = false;
   }
+  const activeFormRole = normalizeStaffRole(ataEls.umRole?.value);
   if (ataEls.umPin) ataEls.umPin.value = '';
-  if (ataEls.umRank) ataEls.umRank.value = ataEls.umRole?.value === 'admin' ? 'Admin' : 'Patrol Officer';
+  if (ataEls.umRank) ataEls.umRank.value = getStaffRoleLabel(activeFormRole);
   if (ataEls.umPost) ataEls.umPost.value = 'Lima -3';
   if (ataEls.umEmail) ataEls.umEmail.value = '';
   if (ataEls.umUnit) ataEls.umUnit.value = 'Cumilla Branch';
   if (ataEls.umPhone) ataEls.umPhone.value = '';
   if (ataEls.umFormTitle) ataEls.umFormTitle.textContent = 'Add User';
-  if (ataEls.umFormSub) ataEls.umFormSub.textContent = 'Create an Officer or Admin synced with Firebase.';
+  if (ataEls.umFormSub) ataEls.umFormSub.textContent = 'Create a Developer, HR Admin, or Officer synced with Firebase.';
   if (ataEls.umSubmitLbl) ataEls.umSubmitLbl.textContent = 'Add User';
-  syncUserManageRoleFields(ataEls.umRole?.value === 'admin' ? 'admin' : 'officer');
+  syncUserManageRoleFields(activeFormRole);
   closeUserManageModal();
 }
 
@@ -2140,17 +2256,19 @@ function revealUserManageForm({ focusTarget } = {}) {
 }
 
 function openAddUserForm() {
+  if (!isDeveloperLoggedIn()) return;
   hideAtaBanner();
   resetUserManageForm();
   revealUserManageForm({ focusTarget: ataEls.umCode });
 }
 
 function startEditingUser(user) {
-  if (!user) return;
+  if (!user || !isDeveloperLoggedIn()) return;
   hideAtaBanner();
   showUmFormAlert('');
   setUmPinVisible(false);
-  const isEditAdmin = user.role === 'admin';
+  const editRole = normalizeStaffRole(user.role);
+  const isStaffAdmin = isPrivilegedStaffRole(editRole);
   ataState.editingUserId = user.id;
   ataState.confirmDeleteUserId = '';
   if (ataEls.umEditId) ataEls.umEditId.value = user.id;
@@ -2161,23 +2279,23 @@ function startEditingUser(user) {
   }
   if (ataEls.umName) ataEls.umName.value = user.fullName || '';
   if (ataEls.umRole) {
-    ataEls.umRole.value = isEditAdmin ? 'admin' : 'officer';
-    ataEls.umRole.disabled = user.id === 'admin';
+    ataEls.umRole.value = editRole;
+    ataEls.umRole.disabled = user.id === 'admin' || user.id === 'developer';
   }
-  syncUserManageRoleFields(isEditAdmin ? 'admin' : 'officer');
+  syncUserManageRoleFields(editRole);
   if (ataEls.umPin) {
     ataEls.umPin.value = '';
-    ataEls.umPin.placeholder = isEditAdmin ? 'Leave blank to keep current password' : 'Leave blank to keep current PIN';
+    ataEls.umPin.placeholder = isStaffAdmin ? 'Leave blank to keep current password' : 'Leave blank to keep current PIN';
   }
   if (ataEls.umPinHint) ataEls.umPinHint.textContent = '(leave blank to keep current)';
-  if (ataEls.umRank) ataEls.umRank.value = user.designation || (isEditAdmin ? 'Admin' : 'Patrol Officer');
+  if (ataEls.umRank) ataEls.umRank.value = user.designation || getStaffRoleLabel(editRole);
   if (ataEls.umPost) ataEls.umPost.value = resolveAtaOfficerZone(user.dutyPost);
-  if (ataEls.umEmail) ataEls.umEmail.value = isEditAdmin ? (user.email || '') : '';
+  if (ataEls.umEmail) ataEls.umEmail.value = isStaffAdmin ? (user.email || '') : '';
   if (ataEls.umUnit) ataEls.umUnit.value = user.branchUnit || 'Cumilla Branch';
   if (ataEls.umPhone) ataEls.umPhone.value = user.phone || '';
   if (ataEls.umFormTitle) {
-    ataEls.umFormTitle.textContent = isEditAdmin
-      ? `Edit Admin · @${user.personnelCode || user.id}`
+    ataEls.umFormTitle.textContent = isStaffAdmin
+      ? `Edit ${getStaffRoleLabel(editRole)} · @${user.personnelCode || user.id}`
       : `Edit Officer · CL# ${user.personnelCode || user.id}`;
   }
   if (ataEls.umFormSub) ataEls.umFormSub.textContent = 'Update details or leave PIN blank to keep current.';
@@ -2189,38 +2307,39 @@ async function handleUserManageSubmit(event) {
   event.preventDefault();
   hideAtaBanner();
   showUmFormAlert('');
-  if (!isAttendanceAdminLoggedIn()) return;
+  if (!isDeveloperLoggedIn()) return;
 
   const editId = String(ataEls.umEditId?.value || ataState.editingUserId || '').trim();
   const code = String(ataEls.umCode?.value || '').trim();
   const fullName = String(ataEls.umName?.value || '').trim().toUpperCase();
-  const rawRole = ataEls.umRole?.value === 'admin' ? 'admin' : 'officer';
+  const rawRole = normalizeStaffRole(ataEls.umRole?.value);
+  const targetId = editId || sanitizeKey(code);
+  const finalRole = targetId === 'developer' ? 'developer' : targetId === 'admin' ? 'admin' : rawRole;
+  const isStaffAdmin = isPrivilegedStaffRole(finalRole);
   const pin = String(ataEls.umPin?.value || '').trim();
-  const designation = String(ataEls.umRank?.value || '').trim() || (rawRole === 'admin' ? 'Admin' : 'Patrol Officer');
-  const dutyPost = rawRole === 'admin' ? '' : resolveAtaOfficerZone(ataEls.umPost?.value);
-  const email = rawRole === 'admin' ? String(ataEls.umEmail?.value || '').trim().toLowerCase() : '';
+  const designation = String(ataEls.umRank?.value || '').trim() || getStaffRoleLabel(finalRole);
+  const dutyPost = isStaffAdmin ? '' : resolveAtaOfficerZone(ataEls.umPost?.value);
+  const email = isStaffAdmin ? String(ataEls.umEmail?.value || '').trim().toLowerCase() : '';
   const branchUnit = String(ataEls.umUnit?.value || '').trim() || 'Cumilla Branch';
   const phone = String(ataEls.umPhone?.value || '').trim();
 
   if (code.length < 2 || fullName.length < 2) {
     showUmFormAlert(
-      rawRole === 'admin'
+      isStaffAdmin
         ? 'Username and Full Name are required (at least 2 characters).'
         : 'Clock Number (CL#) and Full Name are required (at least 2 characters).'
     );
     return;
   }
 
-  if (rawRole === 'admin' && email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+  if (isStaffAdmin && email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     showUmFormAlert('Please enter a valid email address.');
     if (ataEls.umEmail) ataEls.umEmail.focus();
     return;
   }
 
-  const targetId = editId || sanitizeKey(code);
-  const finalRole = targetId === 'admin' ? 'admin' : rawRole;
-  const finalDutyPost = finalRole === 'admin' ? '' : dutyPost;
-  const finalEmail = finalRole === 'admin' ? email : '';
+  const finalDutyPost = isStaffAdmin ? '' : dutyPost;
+  const finalEmail = isStaffAdmin ? email : '';
   const userKey = normalizeUsernameKey(code);
   const existing = ataState.usersDirectory.find(
     (u) => u.id === targetId || normalizeUsernameKey(u.personnelCode) === userKey
@@ -2228,15 +2347,15 @@ async function handleUserManageSubmit(event) {
 
   if (!editId && pin.length < 4) {
     showUmFormAlert(
-      finalRole === 'admin'
-        ? 'Please enter an Admin PIN / Password of at least 4 characters (letters, digits, or symbols).'
+      isStaffAdmin
+        ? 'Please enter a Password / PIN of at least 4 characters (letters, digits, or symbols).'
         : 'Please enter a numeric PIN of at least 4 digits (0–9 only) for the user.'
     );
     if (ataEls.umPin) ataEls.umPin.focus();
     return;
   }
 
-  if (finalRole !== 'admin' && pin && !/^\d+$/.test(pin)) {
+  if (!isStaffAdmin && pin && !/^\d+$/.test(pin)) {
     showUmFormAlert('User PIN must contain digits 0–9 only.');
     if (ataEls.umPin) ataEls.umPin.focus();
     return;
@@ -2244,16 +2363,16 @@ async function handleUserManageSubmit(event) {
 
   if (editId && pin && pin.length < 4) {
     showUmFormAlert(
-      finalRole === 'admin'
-        ? 'New Admin PIN / Password must be at least 4 characters.'
+      isStaffAdmin
+        ? 'New Password / PIN must be at least 4 characters.'
         : 'New numeric PIN must be at least 4 digits (0–9 only).'
     );
     if (ataEls.umPin) ataEls.umPin.focus();
     return;
   }
 
-  if (finalRole === 'admin' && pin && pin.length > 50) {
-    showUmFormAlert('Admin PIN / Password must be 50 characters or fewer.');
+  if (isStaffAdmin && pin && pin.length > 50) {
+    showUmFormAlert('Password / PIN must be 50 characters or fewer.');
     if (ataEls.umPin) ataEls.umPin.focus();
     return;
   }
@@ -2307,7 +2426,8 @@ async function handleUserManageSubmit(event) {
       saveActiveUserSession({
         usernameKey: userKey,
         username: code,
-        displayName: fullName
+        displayName: fullName,
+        role: finalRole
       });
       renderAdminAuthGate();
       applySyncedAdminSelfProfile({
@@ -2327,16 +2447,16 @@ async function handleUserManageSubmit(event) {
 
     resetUserManageForm();
     await loadAndRenderUsersDirectory();
-    const idTag = finalRole === 'admin' ? `@${code}` : `CL# ${code}`;
+    const idTag = isStaffAdmin ? `@${code}` : `CL# ${code}`;
     window.g4sRecordMasterlog?.({
       category: 'auth_users',
       module: 'User Management',
       action: editId ? 'Update User Account' : 'Create User Account',
       status: saved ? 'success' : 'warning',
-      actorRole: 'admin',
+      actorRole: getActiveActorRole(),
       target: `${code} · ${fullName}`,
-      details: `${editId ? 'Updated' : 'Created'} ${finalRole.toUpperCase()} account for ${fullName} (${idTag}${finalRole === 'admin' ? '' : `, Zone: ${finalDutyPost}`}).`,
-      meta: finalRole === 'admin' ? { method: 'admin_username' } : { clockNumber: code, zone: finalDutyPost }
+      details: `${editId ? 'Updated' : 'Created'} ${finalRole.toUpperCase()} account for ${fullName} (${idTag}${isStaffAdmin ? '' : `, Zone: ${finalDutyPost}`}).`,
+      meta: isStaffAdmin ? { method: 'admin_username' } : { clockNumber: code, zone: finalDutyPost }
     });
     if (saved) {
       showAtaBanner(editId ? `Updated ${fullName} (${idTag}).` : `Added ${fullName} (${idTag}).`);
@@ -2350,8 +2470,9 @@ async function handleUserManageSubmit(event) {
 
 async function handleDeleteUser(user) {
   hideAtaBanner();
-  if (!user || user.id === 'admin') {
-    showAtaBanner('Primary admin account cannot be removed.', true);
+  if (!isDeveloperLoggedIn()) return;
+  if (!user || user.id === 'admin' || user.id === 'developer') {
+    showAtaBanner('Primary developer and admin accounts cannot be removed.', true);
     return;
   }
   if (normalizeUsernameKey(user.personnelCode) === (ataState.activeUser?.usernameKey || '')) {
@@ -2369,16 +2490,17 @@ async function handleDeleteUser(user) {
     resetUserManageForm();
   }
   await loadAndRenderUsersDirectory();
-  const delIdTag = user.role === 'admin' ? `@${user.personnelCode}` : `CL# ${user.personnelCode}`;
+  const isStaffAdmin = isPrivilegedStaffRole(user.role);
+  const delIdTag = isStaffAdmin ? `@${user.personnelCode}` : `CL# ${user.personnelCode}`;
   window.g4sRecordMasterlog?.({
     category: 'auth_users',
     module: 'User Management',
     action: 'Delete User Account',
     status: deletedCloud ? 'warning' : 'error',
-    actorRole: 'admin',
+    actorRole: getActiveActorRole(),
     target: `${user.personnelCode} · ${user.fullName}`,
     details: `Removed account ${user.fullName} (${delIdTag}, Role: ${user.role || 'officer'}).`,
-    meta: user.role === 'admin' ? { method: 'admin_username' } : { clockNumber: user.personnelCode || user.id }
+    meta: isStaffAdmin ? { method: 'admin_username' } : { clockNumber: user.personnelCode || user.id }
   });
   if (deletedCloud) {
     showAtaBanner(`Removed ${user.fullName} (${delIdTag}).`);
@@ -2390,7 +2512,7 @@ async function handleDeleteUser(user) {
 function applyAdminFieldsToTarget(fields, data) {
   if (!fields) return;
   if (fields.code) fields.code.value = data.code;
-  if (fields.role) fields.role.value = 'Admin';
+  if (fields.role) fields.role.value = data.roleLabel || getStaffRoleLabel(ataState.activeUser?.role);
   if (fields.name) fields.name.value = data.name;
   if (fields.rank) fields.rank.value = data.rank;
   if (fields.post) fields.post.value = data.post;
@@ -2420,11 +2542,15 @@ async function populateAdminProfileForm() {
   const userKey = ataState.activeUser.usernameKey;
   const localUsers = loadUsersDirectory();
   const localMatch = localUsers.find((u) => u.usernameKey === userKey);
+  const currentRole = normalizeStaffRole(ataState.activeUser.role || localMatch?.role);
+  const currentRoleLabel = getStaffRoleLabel(currentRole);
 
   const initialData = {
     code: ataState.activeUser.username || userKey,
+    role: currentRole,
+    roleLabel: currentRoleLabel,
     name: localMatch?.displayName || ataState.activeUser.displayName || '',
-    rank: localMatch?.designation || 'Admin',
+    rank: localMatch?.designation || currentRoleLabel,
     post: '',
     unit: localMatch?.branchUnit || 'Cumilla Branch',
     phone: localMatch?.phone || '',
@@ -2435,10 +2561,14 @@ async function populateAdminProfileForm() {
   try {
     const cloud = await getUserProfileFromFirestore(ataState.activeUser.username || userKey);
     if (cloud && cloud.personnelCode) {
+      const cloudRole = normalizeStaffRole(cloud.role || currentRole);
+      const cloudRoleLabel = getStaffRoleLabel(cloudRole);
       const cloudData = {
         code: cloud.personnelCode,
+        role: cloudRole,
+        roleLabel: cloudRoleLabel,
         name: cloud.fullName || initialData.name,
-        rank: cloud.designation || 'Admin',
+        rank: cloud.designation || cloudRoleLabel,
         post: '',
         unit: cloud.branchUnit || 'Cumilla Branch',
         phone: cloud.phone || '',
@@ -2449,14 +2579,14 @@ async function populateAdminProfileForm() {
         id: cloud.id || sanitizeKey(cloud.personnelCode),
         personnelCode: cloud.personnelCode,
         fullName: cloud.fullName || ataState.activeUser.displayName,
-        designation: cloud.designation || 'Admin',
+        designation: cloud.designation || cloudRoleLabel,
         dutyPost: '',
         branchUnit: cloud.branchUnit || 'Cumilla Branch',
         phone: cloud.phone || '',
         email: cloud.email || '',
         pinHash: cloud.pinHash || localMatch?.pinHash || '',
         loginCode: cloud.loginCode || localMatch?.loginCode || '',
-        role: 'admin'
+        role: cloudRole
       });
     }
   } catch (_) {
@@ -2472,10 +2602,14 @@ export async function refreshAdminToolsProfileView({ skipCloudFetch = false } = 
   }
   const userKey = ataState.activeUser?.usernameKey;
   const localMatch = loadUsersDirectory().find((u) => u.usernameKey === userKey);
+  const activeRole = normalizeStaffRole(ataState.activeUser?.role || localMatch?.role);
+  const roleLabel = getStaffRoleLabel(activeRole);
   return {
     username: ataState.activeUser?.username || userKey || '',
-    fullName: ataEls.toolsApName?.value || localMatch?.displayName || ataState.activeUser?.displayName || 'Admin',
-    designation: ataEls.toolsApRank?.value || localMatch?.designation || 'Admin',
+    role: activeRole,
+    roleLabel,
+    fullName: ataEls.toolsApName?.value || localMatch?.displayName || ataState.activeUser?.displayName || roleLabel,
+    designation: ataEls.toolsApRank?.value || localMatch?.designation || roleLabel,
     dutyPost: '',
     branchUnit: ataEls.toolsApUnit?.value || localMatch?.branchUnit || 'Cumilla Branch',
     phone: ataEls.toolsApPhone?.value || localMatch?.phone || '',
@@ -2486,12 +2620,12 @@ export async function refreshAdminToolsProfileView({ skipCloudFetch = false } = 
 export async function changeAdminPin(newPinRaw, confirmPinRaw) {
   hideAtaBanner();
   if (!ataState.activeUser) {
-    return { ok: false, message: 'Please log in as Admin first.' };
+    return { ok: false, message: 'Please log in first.' };
   }
   const newPin = String(newPinRaw || '').trim();
   const confirmPin = String(confirmPinRaw || '').trim();
   if (newPin.length < 4 || newPin.length > 50) {
-    return { ok: false, message: 'Admin PIN / Password must be 4–50 characters (letters, digits, or symbols).' };
+    return { ok: false, message: 'PIN / Password must be 4–50 characters (letters, digits, or symbols).' };
   }
   if (newPin !== confirmPin) {
     return { ok: false, message: 'Both entries do not match. Please enter the same PIN / Password twice.' };
@@ -2499,10 +2633,12 @@ export async function changeAdminPin(newPinRaw, confirmPinRaw) {
   const code = String(ataState.activeUser.username || ataState.activeUser.usernameKey || '').trim();
   const userKey = normalizeUsernameKey(code);
   const existing = loadUsersDirectory().find((u) => u.usernameKey === userKey);
+  const activeRole = normalizeStaffRole(ataState.activeUser.role || existing?.role);
+  const roleLabel = getStaffRoleLabel(activeRole);
   const targetId = sanitizeKey(existing?.id || code);
   const pinHash = await hashPasscode(userKey, newPin);
   const fullName = existing?.displayName || ataState.activeUser.displayName || code;
-  const designation = existing?.designation || 'Admin';
+  const designation = existing?.designation || roleLabel;
   const branchUnit = existing?.branchUnit || 'Cumilla Branch';
   const phone = existing?.phone || '';
   const email = existing?.email || '';
@@ -2519,7 +2655,7 @@ export async function changeAdminPin(newPinRaw, confirmPinRaw) {
       email,
       loginCode: newPin,
       pinHash,
-      role: 'admin'
+      role: activeRole
     },
     { allowRoleOverride: true }
   );
@@ -2534,26 +2670,26 @@ export async function changeAdminPin(newPinRaw, confirmPinRaw) {
     email,
     pinHash,
     loginCode: newPin,
-    role: 'admin',
+    role: activeRole,
     createdAt: existing?.createdAt || new Date().toISOString()
   });
   await loadAndRenderUsersDirectory();
   window.g4sRecordMasterlog?.({
     category: 'auth_users',
-    module: 'Admin Profile',
-    action: 'Change Admin PIN',
+    module: `${roleLabel} Profile`,
+    action: 'Change Account Password',
     status: saved ? 'success' : 'warning',
     actor: `${fullName} (${code})`,
-    actorRole: 'admin',
+    actorRole: activeRole,
     target: code,
-    details: `Admin PIN / password updated${saved ? '' : ' [local pending sync]'}.`
+    details: `${roleLabel} PIN / password updated${saved ? '' : ' [local pending sync]'}.`
   });
   if (saved) {
-    showAtaBanner('Admin PIN / Password updated in Firebase.');
-    return { ok: true, message: 'Admin PIN / Password updated in Firebase.' };
+    showAtaBanner(`${roleLabel} PIN / Password updated in Firebase.`);
+    return { ok: true, message: `${roleLabel} PIN / Password updated in Firebase.` };
   }
-  showAtaBanner('Admin PIN / Password updated locally; Firebase sync will retry when online.', true);
-  return { ok: true, message: 'Admin PIN / Password updated locally; Firebase sync will retry when online.' };
+  showAtaBanner(`${roleLabel} PIN / Password updated locally; Firebase sync will retry when online.`, true);
+  return { ok: true, message: `${roleLabel} PIN / Password updated locally; Firebase sync will retry when online.` };
 }
 
 async function handleAdminProfileSubmit(event) {
@@ -2565,8 +2701,10 @@ async function handleAdminProfileSubmit(event) {
   const code = String(ataState.activeUser.username || ataState.activeUser.usernameKey || '').trim();
   const userKey = normalizeUsernameKey(code);
   const existing = loadUsersDirectory().find((u) => u.usernameKey === userKey);
+  const activeRole = normalizeStaffRole(ataState.activeUser.role || existing?.role);
+  const roleLabel = getStaffRoleLabel(activeRole);
   const fullName = String(fields.name?.value || '').trim().toUpperCase();
-  const designation = String(fields.rank?.value || '').trim() || 'Admin';
+  const designation = String(fields.rank?.value || '').trim() || roleLabel;
   const branchUnit = String(fields.unit?.value || '').trim() || 'Cumilla Branch';
   const phone = String(fields.phone?.value || '').trim();
   const email = String(fields.email?.value || '').trim().toLowerCase();
@@ -2608,7 +2746,7 @@ async function handleAdminProfileSubmit(event) {
         email,
         ...(loginCode ? { loginCode } : {}),
         ...(pinHash ? { pinHash } : {}),
-        role: 'admin'
+        role: activeRole
       },
       { allowRoleOverride: true }
     );
@@ -2625,7 +2763,7 @@ async function handleAdminProfileSubmit(event) {
       email,
       pinHash,
       loginCode,
-      role: 'admin',
+      role: activeRole,
       createdAt: saved?.createdAt || existing?.createdAt || new Date().toISOString(),
       updatedAt: saved?.updatedAt || new Date().toISOString()
     });
@@ -2633,12 +2771,15 @@ async function handleAdminProfileSubmit(event) {
     saveActiveUserSession({
       usernameKey: userKey,
       username: code,
-      displayName: fullName
+      displayName: fullName,
+      role: activeRole
     });
     renderAdminAuthGate();
     renderSetEmailSection();
     const syncedData = {
       code,
+      role: activeRole,
+      roleLabel,
       name: fullName,
       rank: designation,
       post: '',
@@ -2650,18 +2791,18 @@ async function handleAdminProfileSubmit(event) {
     await loadAndRenderUsersDirectory();
     window.g4sRecordMasterlog?.({
       category: 'auth_users',
-      module: 'Admin Profile',
-      action: 'Update Admin Profile',
+      module: `${roleLabel} Profile`,
+      action: 'Update Account Profile',
       status: saved ? 'success' : 'warning',
       actor: `${fullName} (${code})`,
-      actorRole: 'admin',
+      actorRole: activeRole,
       target: code,
-      details: `Updated admin profile (${fullName}, ${designation}${newPin ? ', password updated' : ''}).`
+      details: `Updated ${roleLabel} profile (${fullName}, ${designation}${newPin ? ', password updated' : ''}).`
     });
     if (saved) {
-      showAtaBanner('Admin profile saved to Firebase.');
+      showAtaBanner(`${roleLabel} profile saved to Firebase.`);
     } else {
-      showAtaBanner('Admin profile saved locally; Firebase sync will retry when online.', true);
+      showAtaBanner(`${roleLabel} profile saved locally; Firebase sync will retry when online.`, true);
     }
     try {
       window.dispatchEvent(new CustomEvent('g4s:admin-profile-synced', { detail: { admin: syncedData } }));
@@ -2911,7 +3052,7 @@ function renderNotificationsHistoryList() {
 async function handlePushNotificationSubmit(event) {
   event.preventDefault();
   hideAtaBanner();
-  if (!isAttendanceAdminLoggedIn()) return;
+  if (!isDeveloperLoggedIn()) return;
 
   const title = String(ataEls.notifTitle?.value || '').trim();
   const message = String(ataEls.notifMessage?.value || '').trim();
@@ -2939,7 +3080,7 @@ async function handlePushNotificationSubmit(event) {
     return;
   }
 
-  const actorName = `${ataState.activeUser?.displayName || ataState.activeUser?.username || 'System Administrator'}`;
+  const actorName = `${ataState.activeUser?.displayName || ataState.activeUser?.username || 'Lead Developer'}`;
 
   if (ataEls.notifSendBtn) ataEls.notifSendBtn.disabled = true;
   if (ataEls.notifSendLbl) ataEls.notifSendLbl.textContent = 'Sending...';
@@ -2963,8 +3104,8 @@ async function handlePushNotificationSubmit(event) {
       module: 'Push Notifications',
       action: 'Push App Notification',
       status: 'success',
-      actor: `${ataState.activeUser?.displayName || ''} (${ataState.activeUser?.username || 'admin'})`,
-      actorRole: 'admin',
+      actor: `${ataState.activeUser?.displayName || ''} (${ataState.activeUser?.username || 'developer'})`,
+      actorRole: getActiveActorRole(),
       target: published.title,
       details: `${published.title} — ${published.message} (Type: ${published.category}, Action: ${published.actionType})`
     });
@@ -2988,8 +3129,8 @@ async function handlePushNotificationSubmit(event) {
 
 async function handleDeleteNotification(item) {
   hideAtaBanner();
-  if (!isAttendanceAdminLoggedIn()) {
-    showAtaBanner('Admin login required to remove notifications.', true);
+  if (!isDeveloperLoggedIn()) {
+    showAtaBanner('Developer login required to remove notifications.', true);
     return;
   }
   if (!item || !item.id) return;
@@ -3001,8 +3142,8 @@ async function handleDeleteNotification(item) {
       module: 'Push Notifications',
       action: 'Remove App Notification',
       status: 'warning',
-      actor: `${ataState.activeUser?.displayName || ''} (${ataState.activeUser?.username || 'admin'})`,
-      actorRole: 'admin',
+      actor: `${ataState.activeUser?.displayName || ''} (${ataState.activeUser?.username || 'developer'})`,
+      actorRole: getActiveActorRole(),
       target: item.title || item.id,
       details: `Removed notification "${item.title || item.id}" from Firebase.`
     });
@@ -4617,7 +4758,7 @@ async function handleSaveOrSharePdf({ everyone = false } = {}) {
         module: 'Attendance Admin Report',
         action: 'Export Individual Attendance PDFs',
         status: 'success',
-        actorRole: 'admin',
+        actorRole: getActiveActorRole(),
         target: `${files.length} PDF files`,
         details: `Exported ${files.length} individual Attendance PDF reports (${previewData.periodLabel}).`,
         meta: { count: String(files.length), method: 'pdf' }
@@ -4642,7 +4783,7 @@ async function handleSaveOrSharePdf({ everyone = false } = {}) {
             module: 'Attendance Admin Report',
             action: 'Share Attendance Admin PDF',
             status: 'success',
-            actorRole: 'admin',
+            actorRole: getActiveActorRole(),
             target: fileName,
             details: `Shared ${data.titleText} (${data.scopeName} · ${data.periodLabel}).`,
             meta: { count: String(data.records.length), method: 'pdf' }
@@ -4667,7 +4808,7 @@ async function handleSaveOrSharePdf({ everyone = false } = {}) {
       module: 'Attendance Admin Report',
       action: 'Export Attendance Admin PDF',
       status: 'success',
-      actorRole: 'admin',
+      actorRole: getActiveActorRole(),
       target: fileName,
       details: `Exported ${data.titleText} (${data.scopeName} · ${data.periodLabel}, ${data.records.length} shifts).`,
       meta: { count: String(data.records.length), method: 'pdf' }
@@ -4851,7 +4992,7 @@ async function handleExportDoc({ everyone = false } = {}) {
         module: 'Attendance Admin Report',
         action: 'Export Individual Attendance Word (.doc)',
         status: 'success',
-        actorRole: 'admin',
+        actorRole: getActiveActorRole(),
         target: `${data.officerGroups.length} DOC files`,
         details: `Exported ${data.officerGroups.length} individual DOC reports (${data.scopeName} · ${data.periodLabel}).`,
         meta: { count: String(data.officerGroups.length), method: 'doc' }
@@ -4879,7 +5020,7 @@ async function handleExportDoc({ everyone = false } = {}) {
       module: 'Attendance Admin Report',
       action: 'Export Attendance Admin Word (.doc)',
       status: 'success',
-      actorRole: 'admin',
+      actorRole: getActiveActorRole(),
       target: fileName,
       details: `Exported Word report (${fileName}, ${data.records.length} shifts).`,
       meta: { count: String(data.records.length), method: 'doc' }
@@ -4915,7 +5056,7 @@ async function handlePrintAdminReport({ everyone = false } = {}) {
     module: 'Attendance Admin Report',
     action: 'Print Attendance Admin Report',
     status: 'info',
-    actorRole: 'admin',
+    actorRole: getActiveActorRole(),
     target: jobName,
     details: `Printed ${data.titleText} (${data.scopeName} · ${data.periodLabel}, ${data.records.length} shifts).`,
     meta: { count: String(data.records.length), method: 'print' }
@@ -5020,7 +5161,7 @@ async function handleExportCsv({ everyone = false } = {}) {
       module: 'Attendance Admin Report',
       action: 'Export Individual Attendance CSVs',
       status: 'success',
-      actorRole: 'admin',
+      actorRole: getActiveActorRole(),
       target: `${data.officerGroups.length} CSV files`,
       details: `Exported ${data.officerGroups.length} individual Attendance CSVs (${data.scopeName} · ${data.periodLabel}).`,
       meta: { count: String(data.officerGroups.length), method: 'csv' }
@@ -5048,7 +5189,7 @@ async function handleExportCsv({ everyone = false } = {}) {
     module: 'Attendance Admin Report',
     action: 'Export Attendance Admin CSV',
     status: 'success',
-    actorRole: 'admin',
+    actorRole: getActiveActorRole(),
     target: fileName,
     details: `Exported Attendance CSV (${fileName}, ${data.records.length} shifts).`,
     meta: { count: String(data.records.length), method: 'csv' }
@@ -5347,7 +5488,7 @@ async function executePendingMailReport(overridePayload = null) {
         module: 'Attendance Email',
         action: 'Send Attendance Report Email',
         status: 'success',
-        actorRole: 'admin',
+        actorRole: getActiveActorRole(),
         target: `${toJoined || 'Recipients'} (${selectedFormat.toUpperCase()})`,
         details: `Sent 1 email (${selectedFormat.toUpperCase()}, ${attachedCount} attachment(s), mode: ${data.reportMode || 'combined'}) to ${totalCount} recipient(s): ${subject}`,
         meta: { count: String(attachedCount), method: selectedFormat }
@@ -5370,7 +5511,7 @@ async function executePendingMailReport(overridePayload = null) {
         module: 'Attendance Email',
         action: 'Send Attendance Email Failed',
         status: 'error',
-        actorRole: 'admin',
+        actorRole: getActiveActorRole(),
         target: toJoined || 'Recipients',
         details: (err && err.message) || 'Email sending failed.'
       });
@@ -5507,6 +5648,7 @@ export function initAttendanceAdminModule(portalRef) {
   ataEls.recentLoadMoreLabel = $('ata-recent-load-more-label');
   ataEls.auditToggleBtn = $('ata-audit-toggle-btn');
   ataEls.auditToggleLabel = $('ata-audit-toggle-label');
+  ataEls.auditLogsSection = $('ata-audit-logs-section');
   ataEls.auditLogsBody = $('ata-audit-logs-body');
   ataEls.auditCountPill = $('ata-audit-count-pill');
   ataEls.auditMeta = $('ata-audit-meta');
@@ -5681,6 +5823,7 @@ export function initAttendanceAdminModule(portalRef) {
   // Admin User Management elements
   ataEls.umRoleTabs = $('ata-um-role-tabs');
   ataEls.umCountAll = $('ata-um-count-all');
+  ataEls.umCountDevelopers = $('ata-um-count-developers');
   ataEls.umCountOfficers = $('ata-um-count-officers');
   ataEls.umCountAdmins = $('ata-um-count-admins');
   ataEls.umSearch = $('ata-um-search');
@@ -5829,7 +5972,7 @@ export function initAttendanceAdminModule(portalRef) {
     resetUserManageForm();
     hideAtaBanner();
     renderAdminAuthGate();
-    if (isAttendanceAdminLoggedIn()) {
+    if (isDeveloperLoggedIn()) {
       startAdminRealtimeSync();
       loadAndRenderUsersDirectory();
     }
@@ -5841,13 +5984,13 @@ export function initAttendanceAdminModule(portalRef) {
     syncNotifTargetVisibility();
     updateNotifCharCount();
     updateNotifLivePreview();
-    if (isAttendanceAdminLoggedIn()) {
+    if (isDeveloperLoggedIn()) {
       loadAndRenderNotificationsHistory();
     }
   });
 
   const refreshBackupCloudCounts = async () => {
-    if (!isAttendanceAdminLoggedIn()) return;
+    if (!isDeveloperLoggedIn()) return;
     if (ataEls.backupRefreshBtn) {
       ataEls.backupRefreshBtn.disabled = true;
       ataEls.backupRefreshBtn.classList.add('is-spinning');
@@ -6105,7 +6248,7 @@ export function initAttendanceAdminModule(portalRef) {
     renderAdminAuthGate();
     const requestedPanel = ev && ev.detail && ev.detail.panel ? ev.detail.panel : 'menu';
     const panel = applyBackupPanelView(requestedPanel);
-    if (!isAttendanceAdminLoggedIn()) return;
+    if (!isDeveloperLoggedIn()) return;
     if (panel === 'quota') {
       refreshFirestoreQuotaUi(false);
       refreshDriveStorageQuota();
@@ -6127,7 +6270,7 @@ export function initAttendanceAdminModule(portalRef) {
 
   if (ataEls.backupExportBtn) {
     ataEls.backupExportBtn.addEventListener('click', async () => {
-      if (!isAttendanceAdminLoggedIn() || ataState.backupBusy) return;
+      if (!isDeveloperLoggedIn() || ataState.backupBusy) return;
       ataState.backupBusy = true;
       ataEls.backupExportBtn.disabled = true;
       const defaultLbl = t('backup.export.btn') || 'Download JSON Backup';
@@ -6167,7 +6310,7 @@ export function initAttendanceAdminModule(portalRef) {
           action: 'Export Cloud JSON Backup',
           status: 'success',
           actor: adminActor,
-          actorRole: 'admin',
+          actorRole: getActiveActorRole(),
           target: fileName,
           details: `Exported ${backup.counts.users} users, ${backup.counts.userSettings} settings, ${backup.counts.masterlogs} masterlogs, ${backup.counts.appNotifications} push notices.`
         });
@@ -6236,7 +6379,7 @@ export function initAttendanceAdminModule(portalRef) {
 
   if (ataEls.backupImportBtn) {
     ataEls.backupImportBtn.addEventListener('click', async () => {
-      if (!isAttendanceAdminLoggedIn() || ataState.backupBusy) return;
+      if (!isDeveloperLoggedIn() || ataState.backupBusy) return;
       const pending = ataState.backupPendingPayload;
       if (!pending) {
         showAtaBanner('Choose a valid backup .json file first.', true);
@@ -6269,14 +6412,14 @@ export function initAttendanceAdminModule(portalRef) {
 
         const adminActor = ataState.activeUser
           ? `${ataState.activeUser.displayName || ataState.activeUser.username} (${ataState.activeUser.username})`
-          : 'Admin';
+          : 'Developer';
         window.g4sRecordMasterlog?.({
           category: 'system',
           module: 'Admin Backup',
           action: 'Restore Cloud JSON Backup',
           status: 'success',
           actor: adminActor,
-          actorRole: 'admin',
+          actorRole: getActiveActorRole(),
           target: ataEls.backupFileName?.textContent || 'JSON Backup',
           details: summaryLines.join(' | ')
         });
@@ -6429,7 +6572,7 @@ export function initAttendanceAdminModule(portalRef) {
   };
 
   const refreshDriveStorageQuota = async () => {
-    if (!isAttendanceAdminLoggedIn() || !ataEls.driveQuotaBox) return;
+    if (!isDeveloperLoggedIn() || !ataEls.driveQuotaBox) return;
     if (ataEls.driveRefreshBtn) {
       ataEls.driveRefreshBtn.disabled = true;
       ataEls.driveRefreshBtn.classList.add('is-spinning');
@@ -6485,7 +6628,7 @@ export function initAttendanceAdminModule(portalRef) {
 
   if (ataEls.cleanupScanBtn) {
     ataEls.cleanupScanBtn.addEventListener('click', async () => {
-      if (!isAttendanceAdminLoggedIn() || ataState.backupBusy) return;
+      if (!isDeveloperLoggedIn() || ataState.backupBusy) return;
       hideAtaBanner();
       if (ataEls.cleanupResult) {
         ataEls.cleanupResult.classList.add('hidden');
@@ -6642,7 +6785,7 @@ export function initAttendanceAdminModule(portalRef) {
 
   if (ataEls.cleanupRunBtn) {
     ataEls.cleanupRunBtn.addEventListener('click', () => {
-      if (!isAttendanceAdminLoggedIn() || ataState.backupBusy) return;
+      if (!isDeveloperLoggedIn() || ataState.backupBusy) return;
       const layers = getSelectedCleanupLayers();
       const labels = getSelectedLayerLabels(layers);
       if (!labels.length) {
@@ -6670,7 +6813,7 @@ export function initAttendanceAdminModule(portalRef) {
 
   if (ataEls.cleanupConfirmBtn) {
     ataEls.cleanupConfirmBtn.addEventListener('click', async () => {
-      if (!isAttendanceAdminLoggedIn() || ataState.backupBusy) return;
+      if (!isDeveloperLoggedIn() || ataState.backupBusy) return;
       const layers = getSelectedCleanupLayers();
       const labels = getSelectedLayerLabels(layers);
       if (!labels.length) return;
@@ -6759,7 +6902,7 @@ export function initAttendanceAdminModule(portalRef) {
           action: 'Unified Retention Cleanup',
           status: 'success',
           actor: adminActor,
-          actorRole: 'admin',
+          actorRole: getActiveActorRole(),
           target: `Before ${cutoff.cutoffDateKey}`,
           details: lines.join(' | ')
         });
@@ -7084,22 +7227,25 @@ export function initAttendanceAdminModule(portalRef) {
         return;
       }
 
+      const loggedRole = normalizeStaffRole(res.user.role);
       setAtaGatePinVisible(false);
       saveActiveUserSession(res.user);
       startAdminRealtimeSync();
       await syncEmailDraftFromActiveUser();
       renderAdminAuthGate();
       renderAllViews();
-      window.g4sMasterlogsApi?.syncLogs?.({ forceCloud: true }).catch(() => {});
+      if (isDeveloperLoggedIn()) {
+        window.g4sMasterlogsApi?.syncLogs?.({ forceCloud: true }).catch(() => {});
+      }
       window.g4sRecordMasterlog?.({
         category: 'auth_users',
         module: 'Attendance Admin Auth',
-        action: 'Admin Login (Attendance)',
+        action: loggedRole === 'developer' ? 'Developer Login (Attendance)' : 'Admin Login (Attendance)',
         status: 'success',
         actor: `${res.user.displayName || res.user.username} (${res.user.username})`,
-        actorRole: 'admin',
+        actorRole: loggedRole,
         target: 'Attendance Admin',
-        details: 'Admin logged in to Admin Dashboard.'
+        details: `${getStaffRoleLabel(loggedRole)} logged in to Admin Dashboard.`
       });
       showAtaBanner(t('ata.auth.msgSignedIn', { user: res.user.displayName || res.user.username }), false, {
         toast: true,
@@ -7150,6 +7296,7 @@ export function initAttendanceAdminModule(portalRef) {
         return;
       }
 
+      const loggedRole = normalizeStaffRole(res.user.role);
       setSettingsGatePinVisible(false);
       if (ataEls.settingsGatePin) ataEls.settingsGatePin.value = '';
       saveActiveUserSession(res.user);
@@ -7160,12 +7307,12 @@ export function initAttendanceAdminModule(portalRef) {
       window.g4sRecordMasterlog?.({
         category: 'auth_users',
         module: 'Attendance Admin Auth',
-        action: 'Admin Login (Settings)',
+        action: loggedRole === 'developer' ? 'Developer Login (Settings)' : 'Admin Login (Settings)',
         status: 'success',
         actor: `${res.user.displayName || res.user.username} (${res.user.username})`,
-        actorRole: 'admin',
+        actorRole: loggedRole,
         target: 'Attendance Settings',
-        details: 'Admin logged in to Attendance Settings.'
+        details: `${getStaffRoleLabel(loggedRole)} logged in to Attendance Settings.`
       });
       showAtaBanner(t('ata.auth.msgSignedIn', { user: res.user.displayName || res.user.username }), false, {
         toast: true,
@@ -7217,6 +7364,7 @@ export function initAttendanceAdminModule(portalRef) {
         return;
       }
 
+      const loggedRole = normalizeStaffRole(res.user.role);
       saveActiveUserSession(res.user);
       startAdminRealtimeSync();
       await syncEmailDraftFromActiveUser();
@@ -7228,12 +7376,12 @@ export function initAttendanceAdminModule(portalRef) {
       window.g4sRecordMasterlog?.({
         category: 'auth_users',
         module: 'Attendance Admin Auth',
-        action: 'Admin Login (Modal)',
+        action: loggedRole === 'developer' ? 'Developer Login (Modal)' : 'Admin Login (Modal)',
         status: 'success',
         actor: `${res.user.displayName || res.user.username} (${res.user.username})`,
-        actorRole: 'admin',
+        actorRole: loggedRole,
         target: 'Attendance Admin',
-        details: 'Admin logged in via Admin account modal.'
+        details: `${getStaffRoleLabel(loggedRole)} logged in via account modal.`
       });
       showAtaBanner(t('ata.auth.msgSignedIn', { user: res.user.displayName || res.user.username }), false, {
         toast: true,
