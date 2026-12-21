@@ -361,6 +361,7 @@ export default function App({
   // App Navigation & UI State
   const [activePage, setActivePage] = useState<PageId>('dashboard-page');
   const [recentLogsOpen, setRecentLogsOpen] = useState(true);
+  const [recentLogsLimit, setRecentLogsLimit] = useState<1 | 5 | 10>(1);
 
   // Vault Data (Offline-first initialized from LocalStorage)
   const [staffData, setStaffData] = useState<Record<string, StaffMember>>(() =>
@@ -1521,8 +1522,8 @@ export default function App({
   }, [staffSearchQuery, sortedStaffKeys, staffData]);
 
   const recentLogsFiltered = useMemo(() => {
-    return [...logsWithBalData.enriched].reverse().slice(0, 10);
-  }, [logsWithBalData.enriched]);
+    return [...logsWithBalData.enriched].reverse().slice(0, recentLogsLimit);
+  }, [logsWithBalData.enriched, recentLogsLimit]);
 
   const historyLogsFiltered = useMemo(() => {
     return [...logsWithBalData.enriched].reverse().filter((l) => {
@@ -2222,7 +2223,7 @@ export default function App({
               </button>
             </div>
 
-            {/* Compact Collapsible Recent Transactions */}
+            {/* Compact Collapsible Last Transaction */}
             <div className="mb-2.5">
               <button
                 type="button"
@@ -2231,9 +2232,10 @@ export default function App({
               >
                 <span className="flex items-center gap-2">
                   <i className="fa-solid fa-clock-rotate-left text-[var(--accent)] text-xs"></i>
-                  <span>Recent Transactions</span>
-                  <span className="text-[11px] font-semibold text-[var(--text-secondary)] tabular-nums">
-                    · {recentLogsFiltered.length}
+                  <span>
+                    {recentLogsLimit === 1
+                      ? 'Last Transaction'
+                      : `Recent Transactions · ${recentLogsFiltered.length}`}
                   </span>
                 </span>
                 <i
@@ -2251,7 +2253,7 @@ export default function App({
                   <div className="bg-[var(--bg-card)] border border-[var(--border-strong)] rounded-[14px] py-8 px-4 text-center">
                     <i className="fa-solid fa-receipt text-lg text-[var(--text-secondary)] mb-2 block"></i>
                     <p className="text-[var(--text-secondary)] text-xs font-semibold">
-                      No recent transactions
+                      No transactions yet
                     </p>
                   </div>
                 ) : (
@@ -2371,6 +2373,26 @@ export default function App({
                     );
                   })
                 )}
+                {recentLogsLimit < 10 &&
+                  logsWithBalData.enriched.length > recentLogsFiltered.length && (() => {
+                    const nextBatch = recentLogsLimit === 1 ? 4 : 5;
+                    const nextLimit: 5 | 10 = recentLogsLimit === 1 ? 5 : 10;
+                    const remainingInCap =
+                      Math.min(10, logsWithBalData.enriched.length) -
+                      recentLogsFiltered.length;
+                    const loadCount = Math.min(nextBatch, remainingInCap);
+                    if (loadCount <= 0) return null;
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => setRecentLogsLimit(nextLimit)}
+                        className="w-full py-2.5 px-3.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-strong)] text-[12px] font-bold text-[var(--accent)] hover:border-[var(--accent)] hover:bg-[var(--accent-soft)] transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                      >
+                        <i className="fa-solid fa-angles-down text-[11px]"></i>
+                        <span>Load {loadCount} More</span>
+                      </button>
+                    );
+                  })()}
               </div>
             )}
           </div>
