@@ -101,23 +101,27 @@
     overflow: visible;
     transition: color 0.18s ease;
     position: relative;
+    font-family: 'Plus Jakarta Sans', 'Hind Siliguri', 'Noto Sans Bengali', sans-serif;
 }
 
-#brimp-root *,
-#brimp-root *::before,
-#brimp-root *::after {
-    box-sizing: border-box;
-    border-style: solid;
-    border-width: 0;
-    -webkit-tap-highlight-color: transparent;
-    font-family: 'Plus Jakarta Sans', 'Hind Siliguri', 'Noto Sans Bengali', sans-serif;
+@layer base {
+    #brimp-root *,
+    #brimp-root *::before,
+    #brimp-root *::after {
+        box-sizing: border-box;
+        border-style: solid;
+        border-width: 0;
+        border-color: var(--border-color);
+        -webkit-tap-highlight-color: transparent;
+    }
 }
 
 #brimp-root button,
 #brimp-root input,
 #brimp-root select,
 #brimp-root textarea {
-    font: inherit;
+    font-family: inherit;
+    font-size: inherit;
     color: inherit;
 }
 
