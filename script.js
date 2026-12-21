@@ -432,6 +432,7 @@ const els = {
   anotherBtn: document.getElementById('another-btn'),
   successToolsBtn: document.getElementById('success-tools-btn'),
   mobileBottomNav: document.getElementById('mobile-bottom-nav'),
+  bottomNavPostTxn: document.getElementById('bottom-nav-post-txn'),
   signoutConfirmModal: document.getElementById('signout-confirm-modal'),
   signoutConfirmAccount: document.getElementById('signout-confirm-account'),
   signoutConfirmCancelBtn: document.getElementById('signout-confirm-cancel-btn'),
@@ -4978,6 +4979,15 @@ function initMobileBottomNav() {
     }
   }
 
+  if (els.bottomNavPostTxn) {
+    els.bottomNavPostTxn.addEventListener('click', (event) => {
+      event.preventDefault();
+      if (!isDeveloperLoggedIn()) return;
+      navigateToHash('#tools-brimp-entry');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
   syncMobileBottomNav(window.location.hash || '');
 }
 
@@ -5024,6 +5034,14 @@ function syncMobileBottomNav(hash) {
     els.mobileBottomNav.querySelectorAll('.bottom-nav-item[data-route]').forEach((item) => {
       item.classList.toggle('is-active', item.dataset.route === activeRoute);
     });
+  }
+
+  if (els.bottomNavPostTxn) {
+    const showPostTxnFab =
+      isDeveloperLoggedIn() &&
+      isBrimpRouteHash(normalized) &&
+      normalized !== '#tools-brimp-entry';
+    els.bottomNavPostTxn.classList.toggle('hidden', !showPostTxnFab);
   }
 
   const backAvailable = canGoBackInPortal();
@@ -5252,6 +5270,9 @@ function syncAppAuthChrome(anyLoggedIn) {
   }
   if (els.mobileBottomNav) {
     els.mobileBottomNav.classList.toggle('hidden', !anyLoggedIn);
+  }
+  if (els.bottomNavPostTxn && (!anyLoggedIn || !devOn)) {
+    els.bottomNavPostTxn.classList.add('hidden');
   }
   const toolsMenuViewEl = els.toolsMenuView || document.getElementById('tools-menu-view');
   if (toolsMenuViewEl) {

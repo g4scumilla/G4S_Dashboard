@@ -114,6 +114,16 @@
         border-color: var(--border-color);
         -webkit-tap-highlight-color: transparent;
     }
+
+    #brimp-root h1,
+    #brimp-root h2,
+    #brimp-root h3,
+    #brimp-root h4,
+    #brimp-root h5,
+    #brimp-root h6,
+    #brimp-root p {
+        margin: 0;
+    }
 }
 
 #brimp-root button,
@@ -137,6 +147,10 @@
     min-height: 36vh;
     animation: brimpFadeIn 0.18s ease-out;
     padding-top: 0 !important;
+    padding-bottom: 84px;
+}
+
+#brimp-root #entry-page.page {
     padding-bottom: 28px;
 }
 
@@ -316,12 +330,13 @@
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 8px;
-    margin-bottom: 12px;
+    margin-bottom: 10px;
 }
 
 @media (max-width: 480px) {
     #brimp-root .brimp-quick-strip {
         grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
     }
 }
 
@@ -329,13 +344,14 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 7px;
-    padding: 9px 10px;
-    border-radius: 11px;
+    gap: 8px;
+    min-height: 44px;
+    padding: 9px 12px;
+    border-radius: 12px;
     border: 1px solid var(--border-strong);
     background: var(--bg-card);
     color: var(--text-primary);
-    font-size: 12px;
+    font-size: 12.5px;
     font-weight: 700;
     cursor: pointer;
     box-shadow: 0 1px 2px rgba(6, 78, 59, 0.04);
@@ -514,53 +530,99 @@
 #brimp-root .brimp-vault-hero {
     position: relative;
     overflow: hidden;
-    border-radius: 13px;
-    border: 1px solid rgba(52, 211, 153, 0.35);
-    background: linear-gradient(135deg, #064e3b 0%, #047857 62%, #059669 100%);
-    color: #ffffff;
+    border-radius: 12px;
+    border: 1px solid #a7f3d0;
+    background: linear-gradient(90deg, #d1fae5 0%, #e4f8ee 52%, #ecfdf5 100%);
+    box-shadow: 0 2px 10px -4px rgba(5, 150, 105, 0.14);
+    color: #064e3b;
 }
 
 #brimp-root[data-theme="dark"] .brimp-vault-hero {
-    border-color: rgba(52, 211, 153, 0.28);
-    background: linear-gradient(135deg, #052e23 0%, #064e3b 60%, #047857 100%);
+    border-color: rgba(52, 211, 153, 0.24);
+    background: linear-gradient(90deg, #0b261e 0%, #0e352a 52%, #113f32 100%);
+    box-shadow: 0 2px 10px -4px rgba(0, 0, 0, 0.35);
+    color: #ecfdf5;
 }
 
-#brimp-root .brimp-post-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 5px 11px 5px 6px;
-    border-radius: 9px;
-    background: #ffffff;
-    color: #065f46;
-    border: 1px solid rgba(255, 255, 255, 0.9);
-    font-size: 11.5px;
-    font-weight: 700;
-    cursor: pointer;
-    white-space: nowrap;
-    flex-shrink: 0;
-    transition: background 0.15s ease, transform 0.15s ease;
-}
-
-#brimp-root .brimp-post-btn:hover {
-    background: #ecfdf5;
-}
-
-#brimp-root .brimp-post-btn:active {
-    transform: scale(0.98);
-}
-
-#brimp-root .brimp-post-btn-icon {
-    width: 20px;
-    height: 20px;
-    border-radius: 6px;
-    background: #059669;
-    color: #ffffff;
+#brimp-root .brimp-vault-icon {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.82);
+    border: 1px solid #a7f3d0;
+    color: #059669;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 10px;
     flex-shrink: 0;
+}
+
+#brimp-root[data-theme="dark"] .brimp-vault-icon {
+    background: rgba(16, 185, 129, 0.14);
+    border-color: rgba(110, 231, 183, 0.28);
+    color: #6ee7b7;
+}
+
+#brimp-root .brimp-vault-title {
+    color: #064e3b;
+}
+
+#brimp-root[data-theme="dark"] .brimp-vault-title {
+    color: #ecfdf5;
+}
+
+#brimp-root .brimp-vault-sub {
+    color: #065f46;
+}
+
+#brimp-root[data-theme="dark"] .brimp-vault-sub {
+    color: #a7f3d0;
+}
+
+#brimp-root .brimp-vault-curr {
+    color: #047857;
+}
+
+#brimp-root[data-theme="dark"] .brimp-vault-curr {
+    color: #6ee7b7;
+}
+
+#brimp-root .brimp-vault-amount {
+    color: #064e3b;
+}
+
+#brimp-root[data-theme="dark"] .brimp-vault-amount {
+    color: #ffffff;
+}
+
+#brimp-root .brimp-vault-badge {
+    padding: 2px 8px;
+    border-radius: 7px;
+    background: rgba(255, 255, 255, 0.85);
+    border: 1px solid #a7f3d0;
+    color: #065f46;
+    font-size: 10.5px;
+    font-weight: 700;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+#brimp-root[data-theme="dark"] .brimp-vault-badge {
+    background: rgba(255, 255, 255, 0.08);
+    border-color: rgba(110, 231, 183, 0.28);
+    color: #ecfdf5;
+}
+
+#brimp-root .brimp-vault-badge.is-due {
+    background: #fef2f2;
+    border-color: #fecaca;
+    color: #b91c1c;
+}
+
+#brimp-root[data-theme="dark"] .brimp-vault-badge.is-due {
+    background: rgba(220, 38, 38, 0.22);
+    border-color: rgba(248, 113, 113, 0.45);
+    color: #fecaca;
 }
 
 #brimp-root .brimp-stat-in {

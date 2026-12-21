@@ -4804,6 +4804,76 @@ html.dark .mobile-bottom-nav {
   color: var(--accent-emerald-dark);
 }
 
+/* Bold Post Transaction shortcut anchored directly above the centered Home button */
+.bottom-nav-post-fab {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 10px);
+  transform: translateX(-50%);
+  z-index: 45;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 14px 6px 8px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #059669 0%, #047857 100%);
+  border: 1.5px solid rgba(255, 255, 255, 0.4);
+  color: #ffffff;
+  text-decoration: none;
+  font-family: var(--font-sans);
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  box-shadow: 0 10px 24px -6px rgba(4, 120, 87, 0.52), 0 4px 10px -2px rgba(6, 78, 59, 0.25);
+  transition: transform 140ms ease, box-shadow 150ms ease, filter 150ms ease;
+}
+
+.bottom-nav-post-fab:hover {
+  filter: brightness(1.06);
+  box-shadow: 0 12px 28px -6px rgba(4, 120, 87, 0.62), 0 6px 12px -2px rgba(6, 78, 59, 0.3);
+}
+
+.bottom-nav-post-fab:active {
+  transform: translateX(-50%) scale(0.96);
+}
+
+.bottom-nav-post-fab-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  background: #ffffff;
+  color: #047857;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 2px 6px rgba(6, 78, 59, 0.22);
+}
+
+.bottom-nav-post-fab-icon svg {
+  width: 17px;
+  height: 17px;
+}
+
+.bottom-nav-post-fab-label {
+  font-weight: 800;
+  line-height: 1;
+}
+
+html.dark .bottom-nav-post-fab {
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  border-color: rgba(167, 243, 208, 0.58);
+  color: #022c22;
+  box-shadow: 0 10px 26px -6px rgba(16, 185, 129, 0.52), 0 4px 12px -2px rgba(0, 0, 0, 0.45);
+}
+
+html.dark .bottom-nav-post-fab-icon {
+  background: #064e3b;
+  color: #ecfdf5;
+}
+
 /* Portal Info Modal (Image 1 banner, concentric rings, avatar badge, segmented tabs & stat grid) */
 .info-modal-backdrop {
   position: fixed;
@@ -16691,6 +16761,28 @@ html {
   .container {
     padding-left: max(20px, calc(20px + env(safe-area-inset-left, 0px)));
     padding-right: max(20px, calc(20px + env(safe-area-inset-right, 0px)));
+  }
+}
+
+/* Full-screen Android mobile framing for BRIMP homepage */
+@media (max-width: 639px) {
+  .container:has(#tools-brimp-view:not(.hidden)) {
+    padding-left: max(10px, calc(10px + env(safe-area-inset-left, 0px)));
+    padding-right: max(10px, calc(10px + env(safe-area-inset-right, 0px)));
+  }
+
+  .main-shell:has(#tools-brimp-view:not(.hidden)) {
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+
+  #tools-brimp-view .ata-shell {
+    gap: 8px;
+  }
+
+  #tools-brimp-view .ata-header.menu-mod-header {
+    min-height: 36px;
+    padding-bottom: 6px;
   }
 }
 
