@@ -1,19 +1,27 @@
 import React from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import './brimp.css';
-import BrimpApp, { type BrimpDevUser } from './BrimpApp.tsx';
+import BrimpApp, { type BrimpDevUser, type BrimpPageId } from './BrimpApp.tsx';
 
-export type { BrimpDevUser };
+export type { BrimpDevUser, BrimpPageId };
 
 let brimpRoot: Root | null = null;
 
 export function mountBrimpApp(
   container: HTMLElement | null,
-  devUser: BrimpDevUser | null = null
+  devUser: BrimpDevUser | null = null,
+  initialPage: BrimpPageId = 'dashboard-page',
+  onPageChange?: (page: BrimpPageId) => void
 ): void {
   if (!container) return;
   if (!brimpRoot) {
     brimpRoot = createRoot(container);
   }
-  brimpRoot.render(<BrimpApp devUser={devUser} />);
+  brimpRoot.render(
+    <BrimpApp
+      devUser={devUser}
+      initialPage={initialPage}
+      onPageChange={onPageChange}
+    />
+  );
 }

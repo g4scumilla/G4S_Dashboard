@@ -1,9 +1,5 @@
 import React, { useEffect, useRef, useState, useMemo, useCallback } from 'react';
-import {
-  EMBEDDED_AVATAR_B64,
-  EMBEDDED_CARBON_B64,
-  EMBEDDED_LOGO_B64,
-} from './embeddedAssets';
+import { EMBEDDED_LOGO_B64 } from './embeddedAssets';
 import {
   canvasToPdf,
   downloadDataUri,
@@ -236,7 +232,7 @@ export interface OfflineMutation {
 }
 
 
-type PageId =
+export type BrimpPageId =
   | 'dashboard-page'
   | 'entry-page'
   | 'users-page'
@@ -247,6 +243,8 @@ type PageId =
   | 'staff-mgmt-page'
   | 'history-page'
   | 'reports-page';
+
+type PageId = BrimpPageId;
 
 // ==================== LOCAL STORAGE KEYS ====================
 const LS_STAFF = 'g4s_imprest_staff_v1';
@@ -310,7 +308,15 @@ const saveJson = (key: string, val: unknown) => {
   }
 };
 
-export default function App({ devUser = null }: { devUser?: BrimpDevUser | null }) {
+export default function App({
+  devUser = null,
+  initialPage = 'dashboard-page',
+  onPageChange,
+}: {
+  devUser?: BrimpDevUser | null;
+  initialPage?: BrimpPageId;
+  onPageChange?: (page: BrimpPageId) => void;
+}) {
   // Follow the main portal's active theme automatically
   const [resolvedTheme, setResolvedTheme] = useState<'light' | 'dark'>(() =>
     typeof document !== 'undefined' && document.documentElement.classList.contains('dark')
@@ -354,8 +360,6 @@ export default function App({ devUser = null }: { devUser?: BrimpDevUser | null 
 
   // App Navigation & UI State
   const [activePage, setActivePage] = useState<PageId>('dashboard-page');
-  const [activeNav, setActiveNav] = useState<'nav-home' | 'nav-staff' | 'nav-tools'>('nav-home');
-  const [searchOpen, setSearchOpen] = useState(false);
   const [headerSearchTerm, setHeaderSearchTerm] = useState('');
   const [recentLogsOpen, setRecentLogsOpen] = useState(false);
 
@@ -937,17 +941,30 @@ export default function App({ devUser = null }: { devUser?: BrimpDevUser | null 
     };
   }, [logsMap]);
 
-  // Internal page navigation inside BRIMP (without mutating portal URL history)
+  // Keep active page synchronized with main portal Tools menu navigation
+  useEffect(() => {
+    if (initialPage && initialPage !== activePage) {
+      setActivePage(initialPage);
+      if (initialPage === 'entry-page') {
+        setEntryDate(getDhakaDate());
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialPage]);
+
+  // Internal page navigation inside BRIMP (synced with portal URL hash)
   const showPage = useCallback(
-    (pageId: PageId, navId?: 'nav-home' | 'nav-staff' | 'nav-tools') => {
+    (pageId: PageId, _navId?: 'nav-home' | 'nav-staff' | 'nav-tools') => {
       setActivePage(pageId);
-      if (navId) setActiveNav(navId);
       if (pageId === 'entry-page') {
         setEntryDate(getDhakaDate());
       }
+      if (onPageChange) {
+        onPageChange(pageId);
+      }
       window.scrollTo(0, 0);
     },
-    []
+    [onPageChange]
   );
 
   // ==================== ACTIONS ====================
@@ -1704,123 +1721,21 @@ export default function App({ devUser = null }: { devUser?: BrimpDevUser | null 
       )}
 
       <div className="app-shell">
-        {/* GLOBAL HEADER */}
-        {isLoggedIn && (
-          <header className="app-global-header" id="global-header">
-            <div className="header-main-row">
-              <div className="header-left-group">
-                <img
-                  src={EMBEDDED_AVATAR_B64}
-                  alt={devUser?.displayName || 'Developer'}
-                  className="android-header-avatar"
-                />
-                <span className="android-header-title text-[var(--text-primary)]">
-                  {devUser?.displayName || 'Developer'}
-                </span>
-              </div>
-              <div className="header-actions-right">
-                <span
-                  className={`live-sync-indicator ${
-                    !isOnline || !firebaseConnected ? 'offline' : ''
-                  }`}
-                  title={
-                    isOnline && firebaseConnected
-                      ? 'Synced with existing portal Firestore database'
-                      : 'Offline Mode — Changes queued locally'
-                  }
-                >
-                  <span
-                    className={`sync-dot ${
-                      syncPolling && isOnline && firebaseConnected
-                        ? 'polling'
-                        : ''
-                    }`}
-                    id="live-sync-dot"
-                  ></span>
-                  <span id="live-sync-text">
-                    {!isOnline || !firebaseConnected
-                      ? pendingQueue.length > 0
-                        ? `Offline (${pendingQueue.length})`
-                        : 'Offline'
-                      : pendingQueue.length > 0
-                      ? `Syncing (${pendingQueue.length})`
-                      : 'Live'}
-                  </span>
-                </span>
-
-                <div
-                  className={`header-search-container ${
-                    searchOpen ? 'open' : ''
-                  }`}
-                  id="header-search-container"
-                >
-                  <input
-                    type="text"
-                    id="search-input"
-                    className="header-search-input"
-                    placeholder="Search logs..."
-                    value={headerSearchTerm}
-                    onChange={(e) => {
-                      setHeaderSearchTerm(e.target.value);
-                      if (e.target.value.trim().length > 0 && !recentLogsOpen) {
-                        setRecentLogsOpen(true);
-                      }
-                    }}
-                  />
-                </div>
-                <button
-                  className="header-icon-btn"
-                  onClick={() => setSearchOpen((prev) => !prev)}
-                  title="Search"
-                >
-                  <i className="fa-solid fa-magnifying-glass"></i>
-                </button>
-              </div>
-            </div>
-
-            {notice && notice.text && (
-              <div
-                className={`header-notice-row ${
-                  notice.urgent ? 'urgent-notice' : ''
-                }`}
-                id="home-notice-showcase"
-              >
-                <div className="notice-update-label">
-                  <span className="pulse-dot"></span> Update:
-                </div>
-                <div className="notice-marquee-container">
-                  <div
-                    id="home-notice-text"
-                    className="notice-marquee-text"
-                    style={{
-                      color: notice.urgent
-                        ? 'var(--danger)'
-                        : 'var(--text-primary)',
-                    }}
-                  >
-                    {notice.text}
-                  </div>
-                </div>
-              </div>
-            )}
-          </header>
-        )}
-
         {/* OFFICER READ-ONLY MY IMPREST BALANCE VIEW */}
         {isOfficerView && (
-          <div id="brimp-officer-view" className="page py-2 space-y-4 !pb-10">
-            <div className="w-full space-y-4">
+          <div id="brimp-officer-view" className="page space-y-3 !pb-8">
+            <div className="w-full space-y-3">
               {/* Top Profile & Sync Strip */}
-              <div className="flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] shadow-sm">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-10 h-10 rounded-xl bg-[rgba(16,185,129,0.12)] border border-[rgba(16,185,129,0.25)] text-[var(--accent)] flex items-center justify-center shrink-0">
-                    <i className="fa-solid fa-wallet text-base"></i>
+              <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)]">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-8 h-8 rounded-lg bg-[var(--accent-soft)] text-[var(--accent)] flex items-center justify-center shrink-0">
+                    <i className="fa-solid fa-wallet text-sm"></i>
                   </div>
                   <div className="min-w-0">
-                    <p className="text-sm font-extrabold text-[var(--text-primary)] truncate leading-tight">
+                    <p className="text-[13px] font-bold text-[var(--text-primary)] truncate leading-tight">
                       {devUser?.displayName || 'Officer'}
                     </p>
-                    <p className="text-[11px] font-semibold text-[var(--text-secondary)] truncate">
+                    <p className="text-[11px] font-medium text-[var(--text-secondary)] truncate">
                       {devUser?.personnelCode || devUser?.username || ''}
                       {devUser?.designation ? ` · ${devUser.designation}` : ''}
                     </p>
@@ -1840,50 +1755,29 @@ export default function App({ devUser = null }: { devUser?: BrimpDevUser | null 
                 </span>
               </div>
 
-              {/* Office Notice */}
-              {notice && notice.text && (
-                <div
-                  className={`px-4 py-2.5 rounded-2xl border flex items-center gap-2.5 text-xs font-bold ${
-                    notice.urgent
-                      ? 'bg-[rgba(239,68,68,0.08)] border-[rgba(239,68,68,0.3)] text-[var(--danger)]'
-                      : 'bg-[rgba(14,165,233,0.08)] border-[rgba(14,165,233,0.25)] text-[var(--text-primary)]'
-                  }`}
-                >
-                  <i
-                    className={`fa-solid ${
-                      notice.urgent ? 'fa-bullhorn text-[var(--danger)]' : 'fa-circle-info text-[var(--accent-secondary)]'
-                    } shrink-0`}
-                  ></i>
-                  <span className="leading-snug">{notice.text}</span>
-                </div>
-              )}
-
               {matchedOfficerAccount ? (
                 <>
                   {/* Hero Balance & Totals Grid */}
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <div className="md:col-span-2 w-full bg-gradient-to-br from-[#1e202e] via-[#2a2d3e] to-[#12131c] rounded-[24px] p-6 shadow-[0_15px_35px_-5px_rgba(15,23,42,0.3)] text-white border border-[rgba(255,255,255,0.1)] relative overflow-hidden flex flex-col justify-between">
-                      <div className="flex items-start justify-between gap-3 mb-5">
-                        <div>
-                          <p className="text-[10px] font-bold uppercase tracking-widest text-slate-300">
-                            Balance with Central Vault
-                          </p>
-                          <p className="text-xs font-semibold text-slate-400 mt-0.5">
-                            {matchedOfficerAccount.staff.name}
-                            {matchedOfficerAccount.staff.desig
-                              ? ` · ${matchedOfficerAccount.staff.desig}`
-                              : ''}
-                          </p>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <div className="md:col-span-2 w-full brimp-vault-hero p-4 flex flex-col justify-between gap-3">
+                      <div className="relative z-10 flex items-start justify-between gap-3">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span className="w-9 h-9 rounded-xl bg-white/15 border border-white/25 flex items-center justify-center text-emerald-50 shrink-0">
+                            <i className="fa-solid fa-wallet text-sm"></i>
+                          </span>
+                          <div className="min-w-0">
+                            <p className="text-[11px] font-semibold text-emerald-100">
+                              Balance with Central Vault
+                            </p>
+                            <p className="text-[11.5px] font-medium text-emerald-50/85 truncate">
+                              {matchedOfficerAccount.staff.name}
+                              {matchedOfficerAccount.staff.desig
+                                ? ` · ${matchedOfficerAccount.staff.desig}`
+                                : ''}
+                            </p>
+                          </div>
                         </div>
-                        <span
-                          className={`px-2.5 py-1 rounded-full text-[10px] font-extrabold tracking-wide shrink-0 ${
-                            matchedOfficerAccount.balance > 0
-                              ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30'
-                              : matchedOfficerAccount.balance < 0
-                              ? 'bg-amber-500/20 text-amber-300 border border-amber-400/30'
-                              : 'bg-slate-500/20 text-slate-200 border border-slate-400/30'
-                          }`}
-                        >
+                        <span className="px-2.5 py-1 rounded-lg bg-white/12 border border-white/25 text-[11px] font-bold text-emerald-50 whitespace-nowrap shrink-0">
                           {matchedOfficerAccount.balance > 0
                             ? 'অফিস থেকে পাওনা'
                             : matchedOfficerAccount.balance < 0
@@ -1893,29 +1787,29 @@ export default function App({ devUser = null }: { devUser?: BrimpDevUser | null 
                       </div>
 
                       <div>
-                        <div className="text-3xl font-extrabold tracking-tight font-mono">
+                        <div className="text-2xl sm:text-3xl font-extrabold tracking-tight tabular-nums leading-tight">
                           {matchedOfficerAccount.balance < 0 ? '-' : ''}৳
                           {Math.abs(matchedOfficerAccount.balance).toLocaleString('en-BD', {
                             minimumFractionDigits: 2,
                             maximumFractionDigits: 2,
                           })}
                         </div>
-                        <p className="text-[11px] text-slate-300 mt-1.5">
+                        <p className="text-[11px] text-emerald-100/90 mt-1">
                           {matchedOfficerAccount.balance > 0
-                            ? 'Office owes you / Credit balance in vault'
+                            ? 'Credit balance held for you at the office vault.'
                             : matchedOfficerAccount.balance < 0
-                            ? 'Cash advance due back to office vault'
-                            : 'Your account is completely settled with the office.'}
+                            ? 'Advance due back to the office vault.'
+                            : 'Your account is settled with the office.'}
                         </p>
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 md:grid-cols-1 gap-3">
-                      <div className="p-4 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] flex flex-col justify-center">
-                        <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
-                          অফিসে জমা (In)
+                    <div className="grid grid-cols-2 md:grid-cols-1 gap-2.5">
+                      <div className="px-3.5 py-3 rounded-[14px] bg-[var(--bg-card)] border border-[var(--border-color)] flex flex-col justify-center">
+                        <p className="text-[11px] font-semibold text-[var(--text-secondary)]">
+                          অফিসে জমা · In
                         </p>
-                        <p className="text-xl font-extrabold text-[var(--accent)] font-mono mt-1">
+                        <p className="text-lg font-extrabold text-[var(--accent)] tabular-nums mt-0.5">
                           ৳
                           {matchedOfficerAccount.totalIn.toLocaleString('en-BD', {
                             minimumFractionDigits: 0,
@@ -1923,11 +1817,11 @@ export default function App({ devUser = null }: { devUser?: BrimpDevUser | null 
                           })}
                         </p>
                       </div>
-                      <div className="p-4 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] flex flex-col justify-center">
-                        <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
-                          উত্তোলন / অগ্রিম (Out)
+                      <div className="px-3.5 py-3 rounded-[14px] bg-[var(--bg-card)] border border-[var(--border-color)] flex flex-col justify-center">
+                        <p className="text-[11px] font-semibold text-[var(--text-secondary)]">
+                          উত্তোলন · Out
                         </p>
-                        <p className="text-xl font-extrabold text-[var(--danger)] font-mono mt-1">
+                        <p className="text-lg font-extrabold text-[var(--danger)] tabular-nums mt-0.5">
                           ৳
                           {matchedOfficerAccount.totalOut.toLocaleString('en-BD', {
                             minimumFractionDigits: 0,
@@ -1939,7 +1833,7 @@ export default function App({ devUser = null }: { devUser?: BrimpDevUser | null 
                   </div>
 
                   {/* Transaction History */}
-                  <div className="p-4 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] space-y-3">
+                  <div className="p-3.5 rounded-[14px] bg-[var(--bg-card)] border border-[var(--border-color)] space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
                       <h3 className="text-sm font-extrabold text-[var(--text-primary)] flex items-center gap-2">
                         <i className="fa-solid fa-clock-rotate-left text-[var(--accent)]"></i>
@@ -2109,215 +2003,221 @@ export default function App({ devUser = null }: { devUser?: BrimpDevUser | null 
 
         {/* DASHBOARD PAGE */}
         {isLoggedIn && activePage === 'dashboard-page' && (
-          <div id="dashboard-page" className="page pt-4">
-            <button
-              onClick={() => showPage('entry-page')}
-              className="fixed brimp-fab right-4 w-14 h-14 bg-[var(--accent)] rounded-full flex items-center justify-center text-white shadow-[0_4px_20px_rgba(16,185,129,0.4)] z-40 transition-transform active:scale-95 border border-[rgba(16,185,129,0.5)] cursor-pointer"
-              title="Post Transaction"
-            >
-              <i className="fas fa-plus text-2xl"></i>
-            </button>
-
-            {/* Debit/Balance Card */}
-            <div className="flex justify-center mb-8 group perspective mt-2">
-              <div className="w-full max-w-sm aspect-[1.586/1] bg-gradient-to-br from-[#1e202e] via-[#2a2d3e] to-[#12131c] rounded-[24px] p-6 shadow-[0_15px_35px_-5px_rgba(15,23,42,0.3)] relative overflow-hidden text-white border border-[rgba(255,255,255,0.1)] flex flex-col justify-between transform transition-transform duration-500">
-                <div
-                  className="absolute inset-0 opacity-20 mix-blend-overlay pointer-events-none"
-                  style={{ backgroundImage: `url('${EMBEDDED_CARBON_B64}')` }}
-                ></div>
-                <div className="absolute -right-10 -top-10 w-48 h-48 bg-[var(--accent)] rounded-full blur-[60px] opacity-20 pointer-events-none"></div>
-
-                <div className="flex justify-between items-start z-10">
-                  <div>
-                    <h3 className="text-[10px] font-black tracking-[0.25em] text-slate-300 uppercase">
-                      G4S Imprest
-                    </h3>
-                    <div className="flex items-center gap-1.5 mt-1">
-                      <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent)] animate-pulse shadow-[0_0_8px_var(--accent)]"></span>
-                      <span className="text-[8px] font-bold text-[var(--accent)] uppercase tracking-widest">
-                        Active Vault
-                      </span>
+          <div id="dashboard-page" className="page">
+            {/* Redecorated Central Vault Balance & Monthly Cashflow Grid */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-3">
+              <div className="md:col-span-2 brimp-vault-hero p-4 sm:p-5 flex flex-col justify-between gap-4">
+                <div className="relative z-10 flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="w-10 h-10 rounded-xl bg-white/15 border border-white/25 flex items-center justify-center text-white shrink-0">
+                      <i className="fa-solid fa-building-columns text-base"></i>
+                    </span>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <p className="text-[12px] font-bold text-emerald-50 truncate">
+                          Central Vault Balance
+                        </p>
+                        <span
+                          className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-emerald-100/90"
+                          title={
+                            isOnline && firebaseConnected
+                              ? 'Synced with portal Firestore database'
+                              : 'Offline Mode — Changes queued locally'
+                          }
+                        >
+                          <span
+                            id="live-sync-dot"
+                            className={`w-1.5 h-1.5 rounded-full ${
+                              !isOnline || !firebaseConnected
+                                ? 'bg-amber-300'
+                                : syncPolling
+                                ? 'bg-emerald-200 scale-125'
+                                : 'bg-emerald-300'
+                            } transition-transform`}
+                          ></span>
+                          <span id="live-sync-text">
+                            {!isOnline || !firebaseConnected
+                              ? pendingQueue.length > 0
+                                ? `Offline (${pendingQueue.length})`
+                                : 'Offline'
+                              : pendingQueue.length > 0
+                              ? `Syncing (${pendingQueue.length})`
+                              : 'Live'}
+                          </span>
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-emerald-100/80 truncate mt-0.5" id="month-label">
+                        {getDhakaMonthLabel()} · G4S Cumilla Branch
+                      </p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-3">
-                    <i className="fa-solid fa-wifi rotate-90 text-slate-400 text-sm opacity-80"></i>
-                    <i className="fa-brands fa-cc-visa text-3xl text-[rgba(255,255,255,0.9)] drop-shadow-sm"></i>
-                  </div>
-                </div>
-
-                <div className="z-10 mt-1">
-                  <div className="w-9 h-7 rounded bg-gradient-to-br from-[#e5b746] to-[#b38522] shadow-sm border border-[rgba(253,224,71,0.3)] flex items-center justify-center relative overflow-hidden">
-                    <svg
-                      width="100%"
-                      height="100%"
-                      viewBox="0 0 40 30"
-                      xmlns="http://www.w3.org/2000/svg"
-                      className="absolute inset-0 opacity-40"
-                    >
-                      <path
-                        d="M0 10h40v2H0zM0 20h40v2H0zM10 0v40h2V0zM30 0v40h2V0z"
-                        fill="#000"
-                        fillRule="evenodd"
-                      />
-                    </svg>
-                  </div>
-                </div>
-
-                <div className="z-10 mt-2">
-                  <p className="flex items-center gap-2 text-[9px] font-semibold text-slate-400 uppercase tracking-widest mb-1">
-                    Available Balance
-                    {logsWithBalData.centralBalance > 0 && (
-                      <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-[rgba(239,68,68,0.1)] text-[var(--danger)] flex items-center gap-1 border border-[rgba(239,68,68,0.3)]">
-                        <span className="w-2 h-2 rounded-full bg-[var(--danger)] shadow-[0_0_5px_var(--danger)]"></span>{' '}
-                        কাফি দিবে
-                      </span>
-                    )}
-                    {logsWithBalData.centralBalance < 0 && (
-                      <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-[rgba(16,185,129,0.1)] text-[var(--accent)] flex items-center gap-1 border border-[rgba(16,185,129,0.3)]">
-                        <span className="w-2 h-2 rounded-full bg-[var(--accent)] shadow-[0_0_5px_var(--accent)]"></span>{' '}
-                        কাফি পাবে
-                      </span>
-                    )}
-                  </p>
-                  <div className="flex items-baseline gap-1.5">
-                    <span
-                      className="text-sm font-bold text-slate-400"
-                      id="card-curr-label"
-                    >
-                      BDT
-                    </span>
-                    <h2
-                      className="text-3xl font-black tracking-tight text-white drop-shadow-md"
-                      id="cb-display"
-                    >
-                      {Math.abs(logsWithBalData.centralBalance).toLocaleString(
-                        'en-BD',
-                        {
-                          minimumFractionDigits: 2,
-                        }
-                      )}
-                    </h2>
-                  </div>
-                </div>
-
-                <div className="flex justify-between items-end z-10 mt-3 pt-3 border-t border-[rgba(255,255,255,0.1)]">
-                  <div>
-                    <p className="text-[7px] font-bold text-slate-400 uppercase tracking-widest mb-1">
-                      Card Holder
-                    </p>
-                    <p className="text-[11px] font-bold text-slate-200 tracking-widest uppercase font-mono">
-                      Abdullahil Kuafi
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-[7px] font-bold text-slate-400 uppercase tracking-widest mb-1">
-                      Valid Thru
-                    </p>
-                    <p className="text-[11px] font-bold text-slate-200 tracking-wider font-mono">
-                      12/28
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="staff-directory-card mb-8 !rounded-[24px]">
-              <div className="px-5 py-3.5 bg-[var(--bg-main)] border-b border-[var(--border-color)] flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-[rgba(16,185,129,0.18)] to-[rgba(14,165,233,0.08)] border border-[rgba(16,185,129,0.3)] flex items-center justify-center text-[var(--accent)]">
-                    <i className="fa-solid fa-calendar-day text-xs"></i>
-                  </div>
-                  <div>
-                    <h3
-                      className="font-extrabold text-[var(--text-primary)] tracking-wide text-xs uppercase leading-tight"
-                      id="month-label"
-                    >
-                      {getDhakaMonthLabel()}
-                    </h3>
-                    <p className="text-[9.5px] font-semibold text-[var(--text-secondary)]">
-                      Monthly Cashflow Overview
-                    </p>
-                  </div>
-                </div>
-                <span className="text-[10px] font-mono font-bold text-[var(--accent)]">
-                  BDT Ledger
-                </span>
-              </div>
-
-              <div className="p-4 grid grid-cols-2 gap-3.5">
-                <div className="relative overflow-hidden rounded-2xl p-3.5 bg-gradient-to-br from-[rgba(16,185,129,0.12)] via-[rgba(16,185,129,0.05)] to-transparent border border-[rgba(16,185,129,0.3)] shadow-sm">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-[9.5px] font-extrabold text-[var(--accent)] uppercase tracking-wider">
-                      Monthly In
-                    </span>
-                    <span className="w-7 h-7 rounded-xl bg-[rgba(16,185,129,0.16)] border border-[rgba(16,185,129,0.3)] flex items-center justify-center text-[var(--accent)]">
-                      <i className="fa-solid fa-arrow-down-long text-xs"></i>
-                    </span>
-                  </div>
-                  <p
-                    className="text-[15px] font-black text-[var(--accent)] tabular-nums tracking-tight whitespace-nowrap"
-                    id="month-received"
+                  <span
+                    className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold whitespace-nowrap shrink-0 ${
+                      logsWithBalData.centralBalance > 0
+                        ? 'bg-red-500/20 border-red-300/40 text-red-50'
+                        : logsWithBalData.centralBalance < 0
+                        ? 'bg-white/15 border-emerald-200/40 text-emerald-50'
+                        : 'bg-white/12 border-white/25 text-emerald-50'
+                    }`}
                   >
-                    {fmt(logsWithBalData.monthlyIn)}
-                  </p>
-                  <span className="text-[9px] font-bold text-[var(--text-secondary)] mt-1 block">
-                    অফিসে জমা · Cash In
+                    {logsWithBalData.centralBalance > 0
+                      ? 'কাফি দিবে'
+                      : logsWithBalData.centralBalance < 0
+                      ? 'কাফি পাবে'
+                      : 'Settled'}
                   </span>
                 </div>
 
-                <div className="relative overflow-hidden rounded-2xl p-3.5 bg-gradient-to-br from-[rgba(239,68,68,0.12)] via-[rgba(239,68,68,0.05)] to-transparent border border-[rgba(239,68,68,0.3)] shadow-sm">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-[9.5px] font-extrabold text-[var(--danger)] uppercase tracking-wider">
-                      Monthly Out
-                    </span>
-                    <span className="w-7 h-7 rounded-xl bg-[rgba(239,68,68,0.16)] border border-[rgba(239,68,68,0.3)] flex items-center justify-center text-[var(--danger)]">
-                      <i className="fa-solid fa-arrow-up-long text-xs"></i>
-                    </span>
+                <div className="relative z-10 pt-3 border-t border-white/15 flex flex-wrap items-end justify-between gap-3">
+                  <div>
+                    <p className="text-[10.5px] font-medium text-emerald-100/80 mb-0.5">
+                      Available Balance
+                    </p>
+                    <div className="flex items-baseline gap-1.5">
+                      <span
+                        className="text-sm font-bold text-emerald-100"
+                        id="card-curr-label"
+                      >
+                        BDT
+                      </span>
+                      <h2
+                        className="text-[28px] sm:text-[32px] font-extrabold tracking-tight text-white tabular-nums leading-none"
+                        id="cb-display"
+                      >
+                        {Math.abs(logsWithBalData.centralBalance).toLocaleString(
+                          'en-BD',
+                          { minimumFractionDigits: 2 }
+                        )}
+                      </h2>
+                    </div>
                   </div>
-                  <p
-                    className="text-[15px] font-black text-[var(--danger)] tabular-nums tracking-tight whitespace-nowrap"
-                    id="month-advanced"
+                  <button
+                    onClick={() => showPage('entry-page')}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white text-[#065f46] text-xs font-bold border border-emerald-100 hover:bg-emerald-50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                   >
-                    {fmt(logsWithBalData.monthlyOut)}
-                  </p>
-                  <span className="text-[9px] font-bold text-[var(--text-secondary)] mt-1 block">
-                    অফিস থেকে উত্তোলন · Cash Out
+                    <i className="fas fa-plus text-[11px]"></i>
+                    <span>Post Entry</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 md:grid-cols-1 gap-2.5">
+                <div className="brimp-stat-in px-3.5 py-3 rounded-[14px] flex items-center justify-between gap-2.5">
+                  <div className="min-w-0">
+                    <span className="text-[11px] font-semibold text-[var(--text-secondary)] block">
+                      Monthly In · অফিসে জমা
+                    </span>
+                    <p
+                      className="text-lg font-extrabold text-[var(--accent)] tabular-nums mt-0.5 whitespace-nowrap"
+                      id="month-received"
+                    >
+                      {fmt(logsWithBalData.monthlyIn)}
+                    </p>
+                  </div>
+                  <span className="w-8 h-8 rounded-lg bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent)] flex items-center justify-center shrink-0">
+                    <i className="fa-solid fa-arrow-down-long text-xs"></i>
+                  </span>
+                </div>
+
+                <div className="brimp-stat-out px-3.5 py-3 rounded-[14px] flex items-center justify-between gap-2.5">
+                  <div className="min-w-0">
+                    <span className="text-[11px] font-semibold text-[var(--text-secondary)] block">
+                      Monthly Out · উত্তোলন
+                    </span>
+                    <p
+                      className="text-lg font-extrabold text-[var(--danger)] tabular-nums mt-0.5 whitespace-nowrap"
+                      id="month-advanced"
+                    >
+                      {fmt(logsWithBalData.monthlyOut)}
+                    </p>
+                  </div>
+                  <span className="w-8 h-8 rounded-lg bg-[var(--danger-soft)] border border-[rgba(220,38,38,0.28)] text-[var(--danger)] flex items-center justify-center shrink-0">
+                    <i className="fa-solid fa-arrow-up-long text-xs"></i>
                   </span>
                 </div>
               </div>
             </div>
 
-            <button
-              onClick={() => setRecentLogsOpen((prev) => !prev)}
-              className="w-full flex items-center justify-between font-bold text-[var(--text-primary)] mb-4 px-4 py-3.5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] shadow-[var(--card-shadow)] uppercase text-[11px] tracking-widest outline-none cursor-pointer transition-all hover:border-[var(--accent)]"
-            >
-              <span className="flex items-center gap-2.5">
-                <span className="w-7 h-7 rounded-xl bg-[rgba(16,185,129,0.12)] border border-[rgba(16,185,129,0.25)] flex items-center justify-center text-[var(--accent)]">
-                  <i className="fa-solid fa-clock-rotate-left text-xs"></i>
+            {/* Convenient Quick-Jump Bar */}
+            <div className="brimp-quick-strip" role="navigation" aria-label="BRIMP Quick Actions">
+              <button
+                type="button"
+                onClick={() => showPage('users-page')}
+                className="brimp-quick-btn"
+              >
+                <i className="fa-solid fa-users"></i>
+                <span>Staff</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => showPage('summary-page')}
+                className="brimp-quick-btn"
+              >
+                <i className="fa-solid fa-scale-balanced"></i>
+                <span>Summary</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => showPage('history-page')}
+                className="brimp-quick-btn"
+              >
+                <i className="fa-solid fa-clock-rotate-left"></i>
+                <span>History</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => showPage('reports-page')}
+                className="brimp-quick-btn"
+              >
+                <i className="fa-solid fa-file-lines"></i>
+                <span>Reports</span>
+              </button>
+            </div>
+
+            {/* Compact Collapsible Recent Transactions + Inline Search */}
+            <div className="flex flex-wrap items-center gap-2 mb-2.5">
+              <button
+                onClick={() => setRecentLogsOpen((prev) => !prev)}
+                className="flex-1 min-w-[200px] flex items-center justify-between font-bold text-[var(--text-primary)] px-3.5 py-2.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-strong)] text-[12.5px] outline-none cursor-pointer transition-colors hover:border-[var(--accent)]"
+              >
+                <span className="flex items-center gap-2">
+                  <i className="fa-solid fa-clock-rotate-left text-[var(--accent)] text-xs"></i>
+                  <span>Recent Transactions</span>
+                  <span className="text-[11px] font-semibold text-[var(--text-secondary)] tabular-nums">
+                    · {recentLogsFiltered.length}
+                  </span>
                 </span>
-                <span>Recent Transactions</span>
-                <span className="text-[10px] font-mono font-bold text-[var(--accent)]">
-                  · {recentLogsFiltered.length}
-                </span>
-              </span>
-              <span className="w-7 h-7 rounded-lg bg-[var(--bg-main)] border border-[var(--border-color)] flex items-center justify-center">
                 <i
                   id="recent-logs-icon"
-                  className={`fa-solid fa-chevron-down text-[var(--text-secondary)] text-[10px] transition-transform duration-300 ${
+                  className={`fa-solid fa-chevron-down text-[var(--text-secondary)] text-[10px] transition-transform duration-200 ${
                     recentLogsOpen ? 'rotate-180 text-[var(--accent)]' : ''
                   }`}
                 ></i>
-              </span>
-            </button>
+              </button>
+              <div className="relative flex-1 min-w-[160px] max-w-[260px]">
+                <i className="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-[11px] text-[var(--text-secondary)] pointer-events-none"></i>
+                <input
+                  type="text"
+                  id="search-input"
+                  className="form-input !py-2 !pl-8 !pr-3 !text-xs !bg-[var(--bg-card)] !border-[var(--border-strong)]"
+                  placeholder="Search transactions..."
+                  value={headerSearchTerm}
+                  onChange={(e) => {
+                    setHeaderSearchTerm(e.target.value);
+                    if (e.target.value.trim().length > 0 && !recentLogsOpen) {
+                      setRecentLogsOpen(true);
+                    }
+                  }}
+                />
+              </div>
+            </div>
 
             {recentLogsOpen && (
-              <div id="recent-logs" className="space-y-4">
+              <div id="recent-logs" className="space-y-2.5">
                 {recentLogsFiltered.length === 0 ? (
-                  <div className="bg-[var(--bg-card)] border border-[var(--border-color)] rounded-[22px] py-10 px-4 text-center shadow-[var(--card-shadow)]">
-                    <div className="w-12 h-12 rounded-2xl bg-[var(--bg-main)] border border-[var(--border-color)] flex items-center justify-center mx-auto mb-3 text-[var(--text-secondary)]">
-                      <i className="fa-solid fa-receipt text-lg"></i>
-                    </div>
-                    <p className="text-[var(--text-secondary)] text-xs uppercase font-bold tracking-wider">
+                  <div className="bg-[var(--bg-card)] border border-[var(--border-strong)] rounded-[14px] py-8 px-4 text-center">
+                    <i className="fa-solid fa-receipt text-lg text-[var(--text-secondary)] mb-2 block"></i>
+                    <p className="text-[var(--text-secondary)] text-xs font-semibold">
                       No recent transactions
                     </p>
                   </div>
@@ -2333,141 +2233,104 @@ export default function App({ devUser = null }: { devUser?: BrimpDevUser | null 
                           isInc ? 'txn-income' : 'txn-expense'
                         }`}
                       >
-                        {/* Top Luminous Accent Strip */}
-                        <div
-                          className={`h-1.5 w-full ${
-                            isInc
-                              ? 'bg-gradient-to-r from-[#10b981] via-[#34d399] to-[#0ea5e9]'
-                              : 'bg-gradient-to-r from-[#ef4444] via-[#f97316] to-[#f43f5e]'
-                          }`}
-                        ></div>
-
-                        {/* Top Meta Header Strip */}
-                        <div className="px-4 py-2.5 bg-[var(--bg-main)] border-b border-[var(--border-color)] flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2 text-[10px] font-bold text-[var(--text-secondary)]">
-                            <span className="font-mono font-extrabold text-[var(--text-primary)] tracking-wide">
-                              <i className="fa-solid fa-hashtag text-[9px] text-[var(--accent)] mr-0.5"></i>
+                        <div className="px-3.5 py-2 bg-[var(--bg-main)] border-b border-[var(--border-color)] flex items-center justify-between gap-2 text-[11px]">
+                          <div className="flex items-center gap-1.5 text-[var(--text-secondary)] font-medium min-w-0 truncate">
+                            <span className="font-mono font-bold text-[var(--text-primary)] inline-flex items-center gap-0.5">
+                              <i className="fa-solid fa-hashtag text-[9px] text-[var(--accent)]"></i>
                               {getTxnId(l.key)}
                             </span>
                             <span aria-hidden="true">·</span>
-                            <span>
-                              <i className="fa-regular fa-calendar mr-1 text-[9px]"></i>
+                            <span className="inline-flex items-center gap-1">
+                              <i className="fa-regular fa-calendar text-[9.5px]"></i>
                               {l.date}
+                            </span>
+                            <span aria-hidden="true">·</span>
+                            <span className="font-mono inline-flex items-center gap-1">
+                              <i className="fa-solid fa-id-badge text-[9.5px] text-[var(--accent)]"></i>
+                              {staffGid}
                             </span>
                           </div>
                           <span
-                            className={`text-[10px] font-extrabold tracking-wide flex items-center gap-1 ${
-                              isInc
-                                ? 'text-[var(--accent)]'
-                                : 'text-[var(--danger)]'
+                            className={`font-bold whitespace-nowrap shrink-0 inline-flex items-center gap-1 ${
+                              isInc ? 'text-[var(--accent)]' : 'text-[var(--danger)]'
                             }`}
                           >
                             <i
                               className={`fa-solid ${
-                                isInc
-                                  ? 'fa-circle-arrow-down'
-                                  : 'fa-circle-arrow-up'
+                                isInc ? 'fa-circle-arrow-down' : 'fa-circle-arrow-up'
                               } text-[10px]`}
                             ></i>
-                            {isInc ? 'অফিসে জমা' : 'অফিস থেকে উত্তোলন'}
+                            {isInc ? 'অফিসে জমা' : 'উত্তোলন'}
                           </span>
                         </div>
 
-                        {/* Main Card Body */}
-                        <div className="p-4">
-                          <div className="flex justify-between items-start gap-3">
-                            <div className="flex items-center gap-3 min-w-0">
-                              <div
-                                className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 border shadow-sm ${
+                        <div className="p-3">
+                          <div className="flex justify-between items-center gap-3">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <span
+                                className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border ${
                                   isInc
-                                    ? 'bg-gradient-to-br from-[rgba(16,185,129,0.16)] to-[rgba(14,165,233,0.08)] border-[rgba(16,185,129,0.3)] text-[var(--accent)]'
-                                    : 'bg-gradient-to-br from-[rgba(239,68,68,0.16)] to-[rgba(249,115,22,0.08)] border-[rgba(239,68,68,0.3)] text-[var(--danger)]'
+                                    ? 'bg-[var(--accent-soft)] border-[var(--accent-border)] text-[var(--accent)]'
+                                    : 'bg-[var(--danger-soft)] border-[rgba(220,38,38,0.28)] text-[var(--danger)]'
                                 }`}
                               >
                                 <i
                                   className={`fa-solid ${
-                                    isInc
-                                      ? 'fa-arrow-down-long'
-                                      : 'fa-arrow-up-long'
-                                  } text-base`}
+                                    isInc ? 'fa-arrow-down-long' : 'fa-arrow-up-long'
+                                  } text-xs`}
                                 ></i>
-                              </div>
+                              </span>
                               <div className="min-w-0">
-                                <h4 className="text-[14px] font-extrabold text-[var(--text-primary)] leading-snug truncate">
+                                <h4 className="text-[13.5px] font-bold text-[var(--text-primary)] leading-snug truncate">
                                   {l.staffName}
                                 </h4>
-                                <p className="text-[10.5px] font-semibold text-[var(--text-secondary)] mt-0.5 truncate">
+                                <p className="text-[11px] font-medium text-[var(--text-secondary)] truncate">
                                   {u ? u.desig : 'Personnel'} · {l.cat || 'TRX'}
                                 </p>
                               </div>
                             </div>
-
-                            <div className="text-right shrink-0">
-                              <p
-                                className={`text-[16px] font-black tabular-nums tracking-tight leading-none ${
-                                  isInc
-                                    ? 'text-[var(--accent)]'
-                                    : 'text-[var(--danger)]'
-                                }`}
-                              >
-                                {isInc ? '+' : '-'} {fmt(l.amount)}
-                              </p>
-                              <span className="text-[9px] font-bold text-[var(--text-secondary)] uppercase tracking-wider mt-1 block">
-                                {isInc ? 'Credit Entry' : 'Debit Entry'}
-                              </span>
-                            </div>
+                            <p
+                              className={`text-[15px] font-extrabold tabular-nums whitespace-nowrap shrink-0 ${
+                                isInc ? 'text-[var(--accent)]' : 'text-[var(--danger)]'
+                              }`}
+                            >
+                              {isInc ? '+' : '-'} {fmt(l.amount)}
+                            </p>
                           </div>
 
-                          {/* 2-Column Running Balance Strip */}
-                          <div className="grid grid-cols-2 gap-2.5 mt-3.5 p-2.5 rounded-xl bg-[var(--bg-main)] border border-[var(--border-color)]">
-                            <div className="flex flex-col">
-                              <span className="text-[8.5px] font-bold text-[var(--text-secondary)] uppercase tracking-wider flex items-center gap-1">
-                                <i className="fa-solid fa-user-check text-[#0ea5e9] text-[8px]"></i>
-                                Individual Bal
-                              </span>
-                              <span className="text-[11.5px] font-extrabold text-[#0ea5e9] tabular-nums mt-0.5">
-                                {fmt(l.sb)}
-                              </span>
-                            </div>
-                            <div className="flex flex-col border-l border-[var(--border-color)] pl-2.5">
-                              <span className="text-[8.5px] font-bold text-[var(--text-secondary)] uppercase tracking-wider flex items-center gap-1">
-                                <i className="fa-solid fa-building-columns text-[var(--accent)] text-[8px]"></i>
-                                Central Vault
-                              </span>
-                              <span className="text-[11.5px] font-extrabold text-[var(--text-primary)] tabular-nums mt-0.5">
-                                {fmt(l.cb)}
-                              </span>
-                            </div>
-                          </div>
-
-                          {/* Optional Narration Note */}
                           {l.note && (
-                            <div className="mt-3 px-3 py-2 rounded-xl bg-[rgba(14,165,233,0.05)] border border-[rgba(14,165,233,0.18)] flex items-start gap-2">
-                              <i className="fa-regular fa-comment-dots text-[var(--accent-secondary)] text-xs mt-0.5 shrink-0"></i>
-                              <p className="text-[10.5px] font-medium text-[var(--text-secondary)] leading-relaxed">
-                                {l.note}
-                              </p>
-                            </div>
+                            <p className="mt-2 px-2.5 py-1.5 rounded-lg bg-[var(--bg-main)] border border-[var(--border-color)] text-[11.5px] text-[var(--text-secondary)] leading-snug flex items-start gap-1.5">
+                              <i className="fa-regular fa-comment-dots text-[var(--accent)] text-[11px] mt-0.5 shrink-0"></i>
+                              <span>{l.note}</span>
+                            </p>
                           )}
 
-                          {/* Bottom Action Footer */}
-                          <div className="flex justify-between items-center mt-3.5 pt-3 border-t border-dashed border-[var(--border-color)]">
-                            <span className="text-[9.5px] font-mono font-bold text-[var(--text-secondary)] flex items-center gap-1.5">
-                              <i className="fa-solid fa-id-badge text-[var(--accent)]"></i>
-                              {staffGid}
-                            </span>
+                          <div className="flex flex-wrap items-center justify-between gap-2 mt-2.5 pt-2 border-t border-[var(--border-color)] text-[11px]">
+                            <div className="flex items-center gap-3 text-[var(--text-secondary)] tabular-nums">
+                              <span className="inline-flex items-center gap-1">
+                                <i className="fa-solid fa-user-check text-[9.5px] text-[var(--accent-secondary)]"></i>
+                                Ind:{' '}
+                                <strong className="text-[var(--text-primary)]">
+                                  {fmt(l.sb)}
+                                </strong>
+                              </span>
+                              <span className="inline-flex items-center gap-1">
+                                <i className="fa-solid fa-building-columns text-[9.5px] text-[var(--accent)]"></i>
+                                Vault:{' '}
+                                <strong className="text-[var(--text-primary)]">
+                                  {fmt(l.cb)}
+                                </strong>
+                              </span>
+                            </div>
                             <button
                               onClick={() => {
                                 setCurrentMemoData(l);
                                 setMemoModalOpen(true);
                               }}
-                              className={`px-3.5 py-1.5 rounded-xl text-[10.5px] font-extrabold uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer border ${
-                                isInc
-                                  ? 'bg-[rgba(16,185,129,0.1)] border-[rgba(16,185,129,0.3)] text-[var(--accent)] hover:bg-[rgba(16,185,129,0.18)]'
-                                  : 'bg-[rgba(239,68,68,0.1)] border-[rgba(239,68,68,0.3)] text-[var(--danger)] hover:bg-[rgba(239,68,68,0.18)]'
-                              }`}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)] hover:border-[var(--accent)] transition-colors cursor-pointer"
                             >
-                              <i className="fa-solid fa-share-nodes"></i> Share Memo
+                              <i className="fa-solid fa-share-nodes text-[10px]"></i>
+                              <span>Memo</span>
                             </button>
                           </div>
                         </div>
@@ -2482,20 +2345,20 @@ export default function App({ devUser = null }: { devUser?: BrimpDevUser | null 
 
         {/* NEW ENTRY PAGE */}
         {isLoggedIn && activePage === 'entry-page' && (
-          <div id="entry-page" className="page pt-4">
+          <div id="entry-page" className="page">
             <div className="sticky-page-header">
               <button
                 onClick={() => showPage('dashboard-page', 'nav-home')}
-                className="w-10 h-10 flex items-center justify-center bg-[var(--bg-card)] border border-[var(--border-color)] rounded-xl shadow-sm text-[var(--text-primary)] shrink-0 cursor-pointer"
+                className="w-8 h-8 flex items-center justify-center bg-[var(--bg-main)] border border-[var(--border-color)] rounded-lg text-[var(--text-primary)] shrink-0 cursor-pointer"
               >
-                <i className="fas fa-arrow-left"></i>
+                <i className="fas fa-arrow-left text-xs"></i>
               </button>
-              <h2 className="text-xl font-bold text-[var(--text-primary)]">
+              <h2 className="text-[15px] font-bold text-[var(--text-primary)]">
                 Post Transaction
               </h2>
             </div>
 
-            <div className="bg-[var(--bg-card)] border border-[var(--border-color)] p-6 rounded-[28px] shadow-[var(--card-shadow)] mb-6">
+            <div className="bg-[var(--bg-card)] border border-[var(--border-color)] p-4 rounded-[14px] mb-4">
               <div className="form-group relative">
                 <label className="form-label">Search Personnel</label>
                 <i className="fa-solid fa-magnifying-glass absolute left-4 top-[38px] text-[var(--text-secondary)] text-xs"></i>
@@ -2661,26 +2524,26 @@ export default function App({ devUser = null }: { devUser?: BrimpDevUser | null 
 
         {/* STAFF ACCOUNTS PAGE */}
         {isLoggedIn && activePage === 'users-page' && (
-          <div id="users-page" className="page pt-4">
-            <div className="sticky-page-header">
-              <div className="w-10 h-10 bg-[rgba(16,185,129,0.1)] border border-[rgba(16,185,129,0.2)] rounded-xl flex items-center justify-center text-[var(--accent)] shadow-sm shrink-0">
-                <i className="fa-solid fa-users-viewfinder text-lg"></i>
-              </div>
-              <div>
-                <p className="text-[9px] text-[var(--text-secondary)] font-bold uppercase tracking-widest leading-tight">
-                  Directory
-                </p>
-                <h2 className="text-xl font-bold text-[var(--text-primary)] leading-tight">
-                  Staff Accounts
-                </h2>
-              </div>
+          <div id="users-page" className="page">
+            <div className="flex items-center justify-between mb-2.5 px-1">
+              <p className="text-xs font-semibold text-[var(--text-secondary)]">
+                {sortedStaffKeys.length} staff accounts
+              </p>
+              <button
+                onClick={() => showPage('staff-mgmt-page')}
+                className="text-xs font-bold text-[var(--accent)] hover:underline cursor-pointer"
+              >
+                Manage Staff
+              </button>
             </div>
 
-            <div id="staff-list" className="staff-directory-frame space-y-4">
+            <div id="staff-list" className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
               {sortedStaffKeys.length === 0 ? (
-                <p className="text-center text-[var(--text-secondary)] text-xs py-10 uppercase font-bold tracking-wider">
-                  No Personnel Data
-                </p>
+                <div className="md:col-span-2 bg-[var(--bg-card)] border border-[var(--border-color)] rounded-[14px] py-8 text-center">
+                  <p className="text-[var(--text-secondary)] text-xs font-semibold">
+                    No personnel data
+                  </p>
+                </div>
               ) : (
                 sortedStaffKeys.map((id, idx) => {
                   const u = staffData[id];
@@ -2695,45 +2558,50 @@ export default function App({ devUser = null }: { devUser?: BrimpDevUser | null 
                         .slice(0, 2)
                         .toUpperCase()
                     : 'G4';
+                  const isPos = u.balance >= 0;
                   return (
-                    <div key={id} className="staff-directory-card">
-                      <div className="nexus-header !bg-gradient-to-r from-[rgba(16,185,129,0.08)] via-transparent to-[rgba(14,165,233,0.08)]">
-                        <div className="flex items-center gap-2">
-                          <span className="w-6 h-6 rounded-lg bg-[rgba(16,185,129,0.15)] border border-[rgba(16,185,129,0.35)] text-[var(--accent)] text-[10px] font-black flex items-center justify-center">
+                    <div key={id} className="staff-directory-card p-3.5">
+                      <div className="flex items-start justify-between gap-2.5">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span className="w-8 h-8 rounded-lg bg-[var(--accent-soft)] text-[var(--accent)] text-[11px] font-extrabold flex items-center justify-center shrink-0">
                             {initials}
                           </span>
-                          <span className="nexus-header-label">{g4sUserId}</span>
+                          <div className="min-w-0">
+                            <h4 className="text-[13.5px] font-bold text-[var(--text-primary)] truncate leading-tight">
+                              {u.name}
+                            </h4>
+                            <p className="text-[11px] text-[var(--text-secondary)] truncate mt-0.5">
+                              <span className="font-mono text-[var(--accent)] font-semibold">
+                                {g4sUserId}
+                              </span>{' '}
+                              · {u.desig}
+                            </p>
+                          </div>
                         </div>
-                        <span className="text-[10px] font-semibold text-[var(--text-secondary)]">
-                          {u.desig}
-                        </span>
+                        <p
+                          className={`text-[13.5px] font-extrabold tabular-nums whitespace-nowrap shrink-0 ${
+                            isPos ? 'text-[var(--accent)]' : 'text-[var(--danger)]'
+                          }`}
+                        >
+                          {fmt(u.balance)}
+                        </p>
                       </div>
-                      <div className="nexus-body">
-                        <div className="nexus-row">
-                          <span className="nexus-key">Name</span>
-                          <span className="nexus-val">: {u.name}</span>
+                      {(u.phone || u.email) && (
+                        <div className="mt-2.5 pt-2 border-t border-[var(--border-color)] flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-[var(--text-secondary)]">
+                          {u.phone && (
+                            <span className="inline-flex items-center gap-1">
+                              <i className="fa-solid fa-phone text-[9.5px] text-[var(--accent)]"></i>
+                              {u.phone}
+                            </span>
+                          )}
+                          {u.email && (
+                            <span className="inline-flex items-center gap-1 truncate">
+                              <i className="fa-solid fa-envelope text-[9.5px] text-[var(--accent)]"></i>
+                              {u.email}
+                            </span>
+                          )}
                         </div>
-                        <div className="nexus-row">
-                          <span className="nexus-key">Designation</span>
-                          <span className="nexus-val">: {u.desig}</span>
-                        </div>
-                        <div className="nexus-row">
-                          <span className="nexus-key">Phone</span>
-                          <span className="nexus-val">: {u.phone}</span>
-                        </div>
-                        <div className="nexus-row">
-                          <span className="nexus-key">Email</span>
-                          <span className="nexus-val">: {u.email}</span>
-                        </div>
-                        <div className="nexus-row !pt-2.5">
-                          <span className="nexus-key !text-[var(--accent)] font-extrabold">
-                            Balance
-                          </span>
-                          <span className="nexus-val text-[var(--accent)] font-black tabular-nums">
-                            : {fmt(u.balance)}
-                          </span>
-                        </div>
-                      </div>
+                      )}
                     </div>
                   );
                 })
@@ -2742,119 +2610,13 @@ export default function App({ devUser = null }: { devUser?: BrimpDevUser | null 
           </div>
         )}
 
-        {/* TOOLS PAGE */}
+        {/* IMPORT / EXPORT JSON & SYNC PAGE */}
         {isLoggedIn && activePage === 'settings-page' && (
-          <div id="settings-page" className="page pt-4">
-            <div className="sticky-page-header">
-              <h2 className="text-xl font-bold flex items-center gap-3 text-[var(--text-primary)]">
-                <i className="fa-solid fa-gears text-[var(--accent)]"></i> System
-                Tools
-              </h2>
-            </div>
-
+          <div id="settings-page" className="page">
             <div className="tools-section-card">
-              <div
-                onClick={() => showPage('summary-page')}
-                className="setting-row"
-              >
-                <div className="setting-info flex items-center gap-4">
-                  <div className="setting-icon !bg-[rgba(14,165,233,0.1)] !text-[var(--accent-secondary)]">
-                    <i className="fas fa-chart-pie"></i>
-                  </div>
-                  <div>
-                    <h4>Balance Summary</h4>
-                    <p>View & export all staff & central balances</p>
-                  </div>
-                </div>
-                <i className="fas fa-chevron-right text-[var(--text-secondary)]"></i>
-              </div>
-
-              <div
-                onClick={() => showPage('reports-page')}
-                className="setting-row"
-              >
-                <div className="setting-info flex items-center gap-4">
-                  <div className="setting-icon">
-                    <i className="fas fa-file-invoice"></i>
-                  </div>
-                  <div>
-                    <h4>Ledger Reports</h4>
-                    <p>Generate & export statements</p>
-                  </div>
-                </div>
-                <i className="fas fa-chevron-right text-[var(--text-secondary)]"></i>
-              </div>
-
-              <div
-                onClick={() => showPage('trxid-lookup-page')}
-                className="setting-row"
-              >
-                <div className="setting-info flex items-center gap-4">
-                  <div className="setting-icon">
-                    <i className="fas fa-search"></i>
-                  </div>
-                  <div>
-                    <h4>TRXID Lookup</h4>
-                    <p>Find specific transaction memos</p>
-                  </div>
-                </div>
-                <i className="fas fa-chevron-right text-[var(--text-secondary)]"></i>
-              </div>
-
-              <div
-                onClick={() => showPage('staff-mgmt-page')}
-                className="setting-row"
-              >
-                <div className="setting-info flex items-center gap-4">
-                  <div className="setting-icon">
-                    <i className="fas fa-user-plus"></i>
-                  </div>
-                  <div>
-                    <h4>Staff Management</h4>
-                    <p>Add or edit personnel profiles</p>
-                  </div>
-                </div>
-                <i className="fas fa-chevron-right text-[var(--text-secondary)]"></i>
-              </div>
-
-              <div
-                onClick={() => showPage('history-page')}
-                className="setting-row"
-              >
-                <div className="setting-info flex items-center gap-4">
-                  <div className="setting-icon">
-                    <i className="fas fa-list-check"></i>
-                  </div>
-                  <div>
-                    <h4>Transaction History</h4>
-                    <p>View and reverse raw logs</p>
-                  </div>
-                </div>
-                <i className="fas fa-chevron-right text-[var(--text-secondary)]"></i>
-              </div>
-
-              {isAdminEmail && (
-                <div
-                  id="admin-notice-tool"
-                  className="setting-row"
-                  onClick={() => showPage('notice-mgmt-page')}
-                >
-                  <div className="setting-info flex items-center gap-4">
-                    <div className="setting-icon !bg-[rgba(245,158,11,0.1)] !text-[var(--warning)]">
-                      <i className="fas fa-bullhorn"></i>
-                    </div>
-                    <div>
-                      <h4>Notice Management</h4>
-                      <p>Broadcast updates to dashboard</p>
-                    </div>
-                  </div>
-                  <i className="fas fa-chevron-right text-[var(--text-secondary)]"></i>
-                </div>
-              )}
-
               <div className="setting-row !cursor-default">
-                <div className="setting-info flex items-center gap-4">
-                  <div className="setting-icon !bg-[rgba(16,185,129,0.12)] !text-[var(--accent)]">
+                <div className="setting-info flex items-center gap-3">
+                  <div className="setting-icon">
                     <i className="fa-solid fa-cloud-bolt"></i>
                   </div>
                   <div>
@@ -2867,10 +2629,10 @@ export default function App({ devUser = null }: { devUser?: BrimpDevUser | null 
                   </div>
                 </div>
                 <span
-                  className={`px-2.5 py-1 rounded-lg text-[10px] font-extrabold uppercase tracking-wider shrink-0 ${
+                  className={`text-[11px] font-bold shrink-0 ${
                     firebaseConnected && isOnline
-                      ? 'bg-[rgba(16,185,129,0.12)] text-[var(--accent)]'
-                      : 'bg-[rgba(245,158,11,0.12)] text-[var(--warning)]'
+                      ? 'text-[var(--accent)]'
+                      : 'text-[var(--warning)]'
                   }`}
                 >
                   {firebaseConnected && isOnline ? 'Live' : 'Offline'}
@@ -2924,50 +2686,61 @@ export default function App({ devUser = null }: { devUser?: BrimpDevUser | null 
 
         {/* BALANCE SUMMARY PAGE (WITH INDIVIDUAL USERS PDF EXPORT) */}
         {isLoggedIn && activePage === 'summary-page' && (
-          <div id="summary-page" className="page pt-4">
+          <div id="summary-page" className="page">
             <div className="sticky-page-header justify-between">
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2.5">
                 <button
-                  onClick={() => showPage('settings-page')}
-                  className="w-10 h-10 flex items-center justify-center bg-[var(--bg-card)] border border-[var(--border-color)] rounded-xl shadow-sm text-[var(--text-primary)] shrink-0 cursor-pointer"
+                  onClick={() => {
+                    window.location.hash = '#tools';
+                  }}
+                  className="w-8 h-8 flex items-center justify-center bg-[var(--bg-main)] border border-[var(--border-color)] rounded-lg text-[var(--text-primary)] shrink-0 cursor-pointer"
                 >
-                  <i className="fas fa-arrow-left"></i>
+                  <i className="fas fa-arrow-left text-xs"></i>
                 </button>
-                <div>
-                  <p className="text-[9px] text-[var(--text-secondary)] font-bold uppercase tracking-widest leading-tight">
-                    Vault Overview
-                  </p>
-                  <h2 className="text-xl font-bold text-[var(--text-primary)] leading-tight">
-                    Balance Summary
-                  </h2>
-                </div>
+                <h2 className="text-[15px] font-bold text-[var(--text-primary)] leading-tight">
+                  Balance Summary
+                </h2>
               </div>
               <button
                 onClick={exportSummaryPDF}
                 disabled={exportingSummary}
-                className="btn-action !w-auto !py-2 !px-3.5 !text-xs !rounded-xl !bg-[rgba(239,68,68,0.12)] !border-[rgba(239,68,68,0.3)] !text-[var(--danger)] shrink-0"
+                className="btn-action !w-auto !py-1.5 !px-3 !text-xs !rounded-lg shrink-0"
                 title="Download Balance Summary PDF"
               >
                 <i className="fas fa-file-pdf"></i>
-                <span>{exportingSummary ? 'Exporting...' : 'Download PDF'}</span>
+                <span>{exportingSummary ? 'Exporting...' : 'PDF'}</span>
               </button>
             </div>
 
-            <div className="staff-directory-frame mb-8">
-              <div className="px-4 py-3 mb-3 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] flex justify-between items-center shadow-sm">
-                <span className="text-[10.5px] font-extrabold text-[var(--text-primary)] uppercase tracking-wider flex items-center gap-2">
-                  <i className="fa-solid fa-users text-[var(--accent)]"></i>
-                  Personnel Directory ({sortedStaffKeys.length})
+            {/* In-flow Total Central Balance Summary Strip */}
+            <div className="brimp-vault-hero px-4 py-3 flex justify-between items-center gap-3 mb-3">
+              <div className="relative z-10 flex items-center gap-2.5 min-w-0">
+                <span className="w-9 h-9 rounded-xl bg-white/15 border border-white/25 flex items-center justify-center text-white shrink-0">
+                  <i className="fa-solid fa-building-columns text-sm"></i>
                 </span>
-                <span className="text-[10.5px] font-extrabold text-[var(--text-secondary)] uppercase tracking-wider">
-                  Net Balance
-                </span>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-semibold text-emerald-100">
+                    Total Central Balance
+                  </p>
+                  <p className="text-[10.5px] text-emerald-50/80 truncate">
+                    {sortedStaffKeys.length} staff accounts · Calculated from ledger
+                  </p>
+                </div>
               </div>
-              <div id="summary-list" className="space-y-3">
+              <p
+                className="relative z-10 text-xl font-extrabold tabular-nums text-white whitespace-nowrap"
+                id="summary-central-bal"
+              >
+                {fmt(logsWithBalData.centralBalance)}
+              </p>
+            </div>
+
+            <div className="bg-[var(--bg-card)] border border-[var(--border-strong)] rounded-[14px] overflow-hidden mb-4">
+              <div id="summary-list" className="divide-y divide-[var(--border-color)]">
                 {sortedStaffKeys.length === 0 ? (
-                  <div className="bg-[var(--bg-card)] border border-[var(--border-color)] rounded-2xl py-10 text-center">
-                    <p className="text-[var(--text-secondary)] text-xs uppercase font-bold tracking-wider">
-                      No Data Available
+                  <div className="py-8 text-center">
+                    <p className="text-[var(--text-secondary)] text-xs font-semibold">
+                      No data available
                     </p>
                   </div>
                 ) : (
@@ -2988,24 +2761,24 @@ export default function App({ devUser = null }: { devUser?: BrimpDevUser | null 
                     return (
                       <div
                         key={id}
-                        className="staff-directory-card !rounded-2xl p-4 flex justify-between items-center gap-3"
+                        className="px-3.5 py-2.5 flex justify-between items-center gap-3 hover:bg-[var(--bg-main)] transition-colors"
                       >
-                        <div className="flex items-center gap-3 min-w-0">
+                        <div className="flex items-center gap-2.5 min-w-0">
                           <div
-                            className={`w-10 h-10 rounded-xl flex items-center justify-center font-black text-xs shrink-0 border ${
+                            className={`w-8 h-8 rounded-lg flex items-center justify-center font-bold text-[11px] shrink-0 ${
                               isPos
-                                ? 'bg-[rgba(16,185,129,0.12)] border-[rgba(16,185,129,0.3)] text-[var(--accent)]'
-                                : 'bg-[rgba(239,68,68,0.12)] border-[rgba(239,68,68,0.3)] text-[var(--danger)]'
+                                ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                                : 'bg-[var(--danger-soft)] text-[var(--danger)]'
                             }`}
                           >
                             {initials}
                           </div>
                           <div className="min-w-0">
-                            <p className="text-[13.5px] font-extrabold text-[var(--text-primary)] truncate">
+                            <p className="text-[13px] font-bold text-[var(--text-primary)] truncate leading-tight">
                               {u.name}
                             </p>
-                            <p className="text-[10px] text-[var(--text-secondary)] font-bold tracking-wider uppercase mt-0.5 truncate">
-                              <span className="font-mono text-[var(--accent)]">
+                            <p className="text-[11px] text-[var(--text-secondary)] truncate">
+                              <span className="font-mono text-[var(--accent)] font-semibold">
                                 {gid}
                               </span>{' '}
                               · {u.desig}
@@ -3014,7 +2787,7 @@ export default function App({ devUser = null }: { devUser?: BrimpDevUser | null 
                         </div>
                         <div className="text-right shrink-0">
                           <p
-                            className={`text-[14.5px] font-black tabular-nums ${
+                            className={`text-[13.5px] font-extrabold tabular-nums leading-tight ${
                               isPos
                                 ? 'text-[var(--accent)]'
                                 : 'text-[var(--danger)]'
@@ -3022,7 +2795,7 @@ export default function App({ devUser = null }: { devUser?: BrimpDevUser | null 
                           >
                             {fmt(u.balance)}
                           </p>
-                          <span className="text-[8.5px] font-bold text-[var(--text-secondary)] block mt-0.5">
+                          <span className="text-[10px] font-medium text-[var(--text-secondary)] block">
                             {u.balance > 0
                               ? 'অফিসের নিকট পাওনা'
                               : u.balance < 0
@@ -3038,7 +2811,7 @@ export default function App({ devUser = null }: { devUser?: BrimpDevUser | null 
             </div>
 
             {/* PRINTABLE / EXPORTABLE BALANCE SUMMARY SHEET */}
-            <div className="bg-white rounded-xl overflow-hidden shadow-lg border border-slate-200 mb-28">
+            <div className="bg-white rounded-[14px] overflow-hidden border border-[var(--border-color)] mb-6">
               <div className="report-scroll-container">
                 <div
                   id="summary-pdf-content"
@@ -3153,104 +2926,30 @@ export default function App({ devUser = null }: { devUser?: BrimpDevUser | null 
                 </div>
               </div>
             </div>
-
-            <div className="fixed bottom-20 left-1/2 -translate-x-1/2 w-[calc(100%-28px)] max-w-[calc(var(--app-max-width)-28px)] bg-gradient-to-r from-[#0f172a] via-[#1e293b] to-[#0f172a] text-white rounded-2xl p-4 shadow-[0_16px_36px_rgba(15,23,42,0.4)] border border-[rgba(16,185,129,0.4)] flex justify-between items-center z-40">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-[rgba(16,185,129,0.18)] border border-[rgba(16,185,129,0.35)] flex items-center justify-center text-[#10b981] shrink-0">
-                  <i className="fa-solid fa-building-columns text-sm"></i>
-                </div>
-                <div>
-                  <h3 className="text-[10px] font-extrabold uppercase tracking-widest text-emerald-400">
-                    Total Central Balance
-                  </h3>
-                  <p className="text-[9px] text-slate-400 mt-0.5">
-                    Calculated from raw master logs
-                  </p>
-                </div>
-              </div>
-              <p
-                className="text-lg font-black tabular-nums text-white"
-                id="summary-central-bal"
-              >
-                {fmt(logsWithBalData.centralBalance)}
-              </p>
-            </div>
-          </div>
-        )}
-
-        {/* NOTICE MANAGEMENT PAGE */}
-        {isLoggedIn && activePage === 'notice-mgmt-page' && (
-          <div id="notice-mgmt-page" className="page pt-4">
-            <div className="sticky-page-header">
-              <button
-                onClick={() => showPage('settings-page')}
-                className="w-10 h-10 flex items-center justify-center bg-[var(--bg-card)] border border-[var(--border-color)] rounded-xl shadow-sm text-[var(--text-primary)] shrink-0 cursor-pointer"
-              >
-                <i className="fas fa-arrow-left"></i>
-              </button>
-              <h2 className="text-xl font-bold text-[var(--text-primary)]">
-                Manage Notice
-              </h2>
-            </div>
-
-            <div className="bg-[var(--bg-card)] border border-[var(--border-color)] p-5 rounded-[24px] shadow-[var(--card-shadow)] mb-6">
-              <div className="form-group">
-                <label className="form-label">Notice Text</label>
-                <textarea
-                  id="notice-text-input"
-                  value={noticeTextInput}
-                  onChange={(e) => setNoticeTextInput(e.target.value)}
-                  className="form-input h-24 resize-none"
-                  placeholder="Enter broadcast message..."
-                ></textarea>
-              </div>
-              <div className="form-group flex items-center gap-2 mb-6">
-                <input
-                  type="checkbox"
-                  id="notice-urgent-input"
-                  checked={noticeUrgentInput}
-                  onChange={(e) => setNoticeUrgentInput(e.target.checked)}
-                  className="w-4 h-4 accent-[var(--danger)]"
-                />
-                <label
-                  htmlFor="notice-urgent-input"
-                  className="text-sm font-bold text-[var(--danger)] !mb-0 !normal-case"
-                >
-                  Mark as Urgent (Red)
-                </label>
-              </div>
-              <button onClick={handleSaveNotice} className="btn-action mb-3">
-                <i className="fa-solid fa-cloud-arrow-up"></i> Publish Notice
-              </button>
-              <button
-                onClick={handleDeleteNotice}
-                className="btn-action btn-danger"
-              >
-                <i className="fa-solid fa-trash-can"></i> Remove Notice
-              </button>
-            </div>
           </div>
         )}
 
         {/* TRXID LOOKUP PAGE */}
         {isLoggedIn && activePage === 'trxid-lookup-page' && (
-          <div id="trxid-lookup-page" className="page pt-4">
+          <div id="trxid-lookup-page" className="page">
             <div className="sticky-page-header">
               <button
-                onClick={() => showPage('settings-page')}
-                className="w-10 h-10 flex items-center justify-center bg-[var(--bg-card)] border border-[var(--border-color)] rounded-xl shadow-sm text-[var(--text-primary)] shrink-0 cursor-pointer"
+                onClick={() => {
+                  window.location.hash = '#tools';
+                }}
+                className="w-8 h-8 flex items-center justify-center bg-[var(--bg-main)] border border-[var(--border-color)] rounded-lg text-[var(--text-primary)] shrink-0 cursor-pointer"
               >
-                <i className="fas fa-arrow-left"></i>
+                <i className="fas fa-arrow-left text-xs"></i>
               </button>
-              <h2 className="text-xl font-bold text-[var(--text-primary)]">
+              <h2 className="text-[15px] font-bold text-[var(--text-primary)]">
                 TRXID Lookup
               </h2>
             </div>
 
-            <div className="bg-[var(--bg-card)] border border-[var(--border-color)] p-5 rounded-[24px] shadow-[var(--card-shadow)] mb-6">
+            <div className="bg-[var(--bg-card)] border border-[var(--border-color)] p-4 rounded-[14px] mb-3">
               <div className="form-group relative !mb-0">
                 <label className="form-label">Enter Transaction ID</label>
-                <i className="fa-solid fa-magnifying-glass absolute left-4 top-[36px] text-[var(--text-secondary)] text-xs"></i>
+                <i className="fa-solid fa-magnifying-glass absolute left-3.5 top-[31px] text-[var(--text-secondary)] text-xs"></i>
                 <input
                   id="lookup-trxid"
                   type="text"
@@ -3356,22 +3055,24 @@ export default function App({ devUser = null }: { devUser?: BrimpDevUser | null 
 
         {/* STAFF MANAGEMENT PAGE */}
         {isLoggedIn && activePage === 'staff-mgmt-page' && (
-          <div id="staff-mgmt-page" className="page pt-4">
+          <div id="staff-mgmt-page" className="page">
             <div className="sticky-page-header justify-between">
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2.5">
                 <button
-                  onClick={() => showPage('settings-page')}
-                  className="w-10 h-10 flex items-center justify-center bg-[var(--bg-card)] border border-[var(--border-color)] rounded-xl shadow-sm text-[var(--text-primary)] shrink-0 cursor-pointer"
+                  onClick={() => {
+                    window.location.hash = '#tools';
+                  }}
+                  className="w-8 h-8 flex items-center justify-center bg-[var(--bg-main)] border border-[var(--border-color)] rounded-lg text-[var(--text-primary)] shrink-0 cursor-pointer"
                 >
-                  <i className="fas fa-arrow-left"></i>
+                  <i className="fas fa-arrow-left text-xs"></i>
                 </button>
-                <h2 className="text-xl font-bold text-[var(--text-primary)]">
+                <h2 className="text-[15px] font-bold text-[var(--text-primary)]">
                   Manage Staff
                 </h2>
               </div>
               <button
                 onClick={() => setShowAddStaffForm((prev) => !prev)}
-                className="btn-action !w-auto !py-2 !px-3 !text-[10px] !rounded-lg uppercase tracking-wider shrink-0"
+                className="btn-action !w-auto !py-1.5 !px-3 !text-xs !rounded-lg shrink-0"
               >
                 + Add New
               </button>
@@ -3380,10 +3081,10 @@ export default function App({ devUser = null }: { devUser?: BrimpDevUser | null 
             {showAddStaffForm && (
               <div
                 id="add-staff-form"
-                className="bg-[var(--bg-card)] border border-[var(--border-color)] p-5 rounded-[24px] shadow-[var(--card-shadow)] mb-6"
+                className="bg-[var(--bg-card)] border border-[var(--border-color)] p-4 rounded-[14px] mb-3"
               >
-                <h3 className="text-xs font-bold text-[var(--accent)] uppercase tracking-wider mb-4 border-b border-[var(--border-color)] pb-2">
-                  Registration Form
+                <h3 className="text-xs font-bold text-[var(--accent)] mb-3 border-b border-[var(--border-color)] pb-2">
+                  Add Personnel
                 </h3>
                 <div className="form-group">
                   <input
@@ -3510,20 +3211,22 @@ export default function App({ devUser = null }: { devUser?: BrimpDevUser | null 
 
         {/* TRANSACTION HISTORY PAGE */}
         {isLoggedIn && activePage === 'history-page' && (
-          <div id="history-page" className="page pt-4">
+          <div id="history-page" className="page">
             <div className="sticky-page-header">
               <button
-                onClick={() => showPage('settings-page')}
-                className="w-10 h-10 flex items-center justify-center bg-[var(--bg-card)] border border-[var(--border-color)] rounded-xl shadow-sm text-[var(--text-primary)] shrink-0 cursor-pointer"
+                onClick={() => {
+                  window.location.hash = '#tools';
+                }}
+                className="w-8 h-8 flex items-center justify-center bg-[var(--bg-main)] border border-[var(--border-color)] rounded-lg text-[var(--text-primary)] shrink-0 cursor-pointer"
               >
-                <i className="fas fa-arrow-left"></i>
+                <i className="fas fa-arrow-left text-xs"></i>
               </button>
-              <h2 className="text-xl font-bold text-[var(--text-primary)]">
+              <h2 className="text-[15px] font-bold text-[var(--text-primary)]">
                 Master History
               </h2>
             </div>
 
-            <div className="staff-directory-card p-4 mb-6 grid grid-cols-2 gap-3">
+            <div className="staff-directory-card p-3 mb-3 grid grid-cols-2 gap-2.5">
               <div className="form-group !mb-0">
                 <label className="form-label">Start Date</label>
                 <input
@@ -3531,7 +3234,7 @@ export default function App({ devUser = null }: { devUser?: BrimpDevUser | null 
                   id="hist-start"
                   value={histStart}
                   onChange={(e) => setHistStart(e.target.value)}
-                  className="form-input !py-2.5 !px-3 !text-xs"
+                  className="form-input !py-2 !px-2.5 !text-xs"
                 />
               </div>
               <div className="form-group !mb-0">
@@ -3541,18 +3244,16 @@ export default function App({ devUser = null }: { devUser?: BrimpDevUser | null 
                   id="hist-end"
                   value={histEnd}
                   onChange={(e) => setHistEnd(e.target.value)}
-                  className="form-input !py-2.5 !px-3 !text-xs"
+                  className="form-input !py-2 !px-2.5 !text-xs"
                 />
               </div>
             </div>
 
-            <div id="mgmt-txn-list" className="space-y-4">
+            <div id="mgmt-txn-list" className="space-y-2.5">
               {historyLogsFiltered.length === 0 ? (
-                <div className="bg-[var(--bg-card)] border border-[var(--border-color)] rounded-[22px] py-10 px-4 text-center shadow-[var(--card-shadow)]">
-                  <div className="w-12 h-12 rounded-2xl bg-[var(--bg-main)] border border-[var(--border-color)] flex items-center justify-center mx-auto mb-3 text-[var(--text-secondary)]">
-                    <i className="fa-solid fa-clock-rotate-left text-lg"></i>
-                  </div>
-                  <p className="text-[var(--text-secondary)] text-xs uppercase font-bold tracking-wider">
+                <div className="bg-[var(--bg-card)] border border-[var(--border-strong)] rounded-[14px] py-8 px-4 text-center">
+                  <i className="fa-solid fa-clock-rotate-left text-lg text-[var(--text-secondary)] mb-2 block"></i>
+                  <p className="text-[var(--text-secondary)] text-xs font-semibold">
                     No history found
                   </p>
                 </div>
@@ -3568,138 +3269,105 @@ export default function App({ devUser = null }: { devUser?: BrimpDevUser | null 
                         isInc ? 'txn-income' : 'txn-expense'
                       }`}
                     >
-                      {/* Top Luminous Accent Strip */}
-                      <div
-                        className={`h-1.5 w-full ${
-                          isInc
-                            ? 'bg-gradient-to-r from-[#10b981] via-[#34d399] to-[#0ea5e9]'
-                            : 'bg-gradient-to-r from-[#ef4444] via-[#f97316] to-[#f43f5e]'
-                        }`}
-                      ></div>
-
-                      {/* Top Meta Header Strip */}
-                      <div className="px-4 py-2.5 bg-[var(--bg-main)] border-b border-[var(--border-color)] flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2 text-[10px] font-bold text-[var(--text-secondary)]">
-                          <span className="font-mono font-extrabold text-[var(--text-primary)] tracking-wide">
-                            <i className="fa-solid fa-hashtag text-[9px] text-[var(--accent)] mr-0.5"></i>
+                      <div className="px-3.5 py-2 bg-[var(--bg-main)] border-b border-[var(--border-color)] flex items-center justify-between gap-2 text-[11px]">
+                        <div className="flex items-center gap-1.5 text-[var(--text-secondary)] font-medium min-w-0 truncate">
+                          <span className="font-mono font-bold text-[var(--text-primary)] inline-flex items-center gap-0.5">
+                            <i className="fa-solid fa-hashtag text-[9px] text-[var(--accent)]"></i>
                             {getTxnId(l.key)}
                           </span>
                           <span aria-hidden="true">·</span>
-                          <span>
-                            <i className="fa-regular fa-calendar mr-1 text-[9px]"></i>
+                          <span className="inline-flex items-center gap-1">
+                            <i className="fa-regular fa-calendar text-[9.5px]"></i>
                             {l.date}
+                          </span>
+                          <span aria-hidden="true">·</span>
+                          <span className="font-mono inline-flex items-center gap-1">
+                            <i className="fa-solid fa-id-badge text-[9.5px] text-[var(--accent)]"></i>
+                            {staffGid}
                           </span>
                         </div>
                         <span
-                          className={`text-[10px] font-extrabold tracking-wide flex items-center gap-1 ${
-                            isInc
-                              ? 'text-[var(--accent)]'
-                              : 'text-[var(--danger)]'
+                          className={`font-bold whitespace-nowrap shrink-0 inline-flex items-center gap-1 ${
+                            isInc ? 'text-[var(--accent)]' : 'text-[var(--danger)]'
                           }`}
                         >
                           <i
                             className={`fa-solid ${
-                              isInc
-                                ? 'fa-circle-arrow-down'
-                                : 'fa-circle-arrow-up'
+                              isInc ? 'fa-circle-arrow-down' : 'fa-circle-arrow-up'
                             } text-[10px]`}
                           ></i>
-                          {isInc ? 'অফিসে জমা' : 'অফিস থেকে উত্তোলন'}
+                          {isInc ? 'অফিসে জমা' : 'উত্তোলন'}
                         </span>
                       </div>
 
-                      {/* Main Card Body */}
-                      <div className="p-4">
-                        <div className="flex justify-between items-start gap-3">
-                          <div className="flex items-center gap-3 min-w-0">
-                            <div
-                              className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 border shadow-sm ${
+                      <div className="p-3">
+                        <div className="flex justify-between items-center gap-3">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <span
+                              className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border ${
                                 isInc
-                                  ? 'bg-gradient-to-br from-[rgba(16,185,129,0.16)] to-[rgba(14,165,233,0.08)] border-[rgba(16,185,129,0.3)] text-[var(--accent)]'
-                                  : 'bg-gradient-to-br from-[rgba(239,68,68,0.16)] to-[rgba(249,115,22,0.08)] border-[rgba(239,68,68,0.3)] text-[var(--danger)]'
+                                  ? 'bg-[var(--accent-soft)] border-[var(--accent-border)] text-[var(--accent)]'
+                                  : 'bg-[var(--danger-soft)] border-[rgba(220,38,38,0.28)] text-[var(--danger)]'
                               }`}
                             >
                               <i
                                 className={`fa-solid ${
-                                  isInc
-                                    ? 'fa-arrow-down-long'
-                                    : 'fa-arrow-up-long'
-                                } text-base`}
+                                  isInc ? 'fa-arrow-down-long' : 'fa-arrow-up-long'
+                                } text-xs`}
                               ></i>
-                            </div>
+                            </span>
                             <div className="min-w-0">
-                              <h4 className="text-[14px] font-extrabold text-[var(--text-primary)] leading-snug truncate">
+                              <h4 className="text-[13.5px] font-bold text-[var(--text-primary)] leading-snug truncate">
                                 {l.staffName}
                               </h4>
-                              <p className="text-[10.5px] font-semibold text-[var(--text-secondary)] mt-0.5 truncate">
+                              <p className="text-[11px] font-medium text-[var(--text-secondary)] truncate">
                                 {u ? u.desig : 'Personnel'} · {l.cat || 'TRX'}
                               </p>
                             </div>
                           </div>
-
-                          <div className="text-right shrink-0">
-                            <p
-                              className={`text-[16px] font-black tabular-nums tracking-tight leading-none ${
-                                isInc
-                                  ? 'text-[var(--accent)]'
-                                  : 'text-[var(--danger)]'
-                              }`}
-                            >
-                              {isInc ? '+' : '-'} {fmt(l.amount)}
-                            </p>
-                            <span className="text-[9px] font-bold text-[var(--text-secondary)] uppercase tracking-wider mt-1 block">
-                              {isInc ? 'Credit Entry' : 'Debit Entry'}
-                            </span>
-                          </div>
+                          <p
+                            className={`text-[15px] font-extrabold tabular-nums whitespace-nowrap shrink-0 ${
+                              isInc ? 'text-[var(--accent)]' : 'text-[var(--danger)]'
+                            }`}
+                          >
+                            {isInc ? '+' : '-'} {fmt(l.amount)}
+                          </p>
                         </div>
 
-                        {/* 2-Column Running Balance Strip */}
-                        <div className="grid grid-cols-2 gap-2.5 mt-3.5 p-2.5 rounded-xl bg-[var(--bg-main)] border border-[var(--border-color)]">
-                          <div className="flex flex-col">
-                            <span className="text-[8.5px] font-bold text-[var(--text-secondary)] uppercase tracking-wider flex items-center gap-1">
-                              <i className="fa-solid fa-user-check text-[#0ea5e9] text-[8px]"></i>
-                              Individual Bal
-                            </span>
-                            <span className="text-[11.5px] font-extrabold text-[#0ea5e9] tabular-nums mt-0.5">
-                              {fmt(l.sb)}
-                            </span>
-                          </div>
-                          <div className="flex flex-col border-l border-[var(--border-color)] pl-2.5">
-                            <span className="text-[8.5px] font-bold text-[var(--text-secondary)] uppercase tracking-wider flex items-center gap-1">
-                              <i className="fa-solid fa-building-columns text-[var(--accent)] text-[8px]"></i>
-                              Central Vault
-                            </span>
-                            <span className="text-[11.5px] font-extrabold text-[var(--text-primary)] tabular-nums mt-0.5">
-                              {fmt(l.cb)}
-                            </span>
-                          </div>
-                        </div>
-
-                        {/* Optional Narration Note */}
                         {l.note && (
-                          <div className="mt-3 px-3 py-2 rounded-xl bg-[rgba(14,165,233,0.05)] border border-[rgba(14,165,233,0.18)] flex items-start gap-2">
-                            <i className="fa-regular fa-comment-dots text-[var(--accent-secondary)] text-xs mt-0.5 shrink-0"></i>
-                            <p className="text-[10.5px] font-medium text-[var(--text-secondary)] leading-relaxed">
-                              {l.note}
-                            </p>
-                          </div>
+                          <p className="mt-2 px-2.5 py-1.5 rounded-lg bg-[var(--bg-main)] border border-[var(--border-color)] text-[11.5px] text-[var(--text-secondary)] leading-snug flex items-start gap-1.5">
+                            <i className="fa-regular fa-comment-dots text-[var(--accent)] text-[11px] mt-0.5 shrink-0"></i>
+                            <span>{l.note}</span>
+                          </p>
                         )}
 
-                        {/* Bottom Action Footer */}
-                        <div className="flex justify-between items-center mt-3.5 pt-3 border-t border-dashed border-[var(--border-color)] gap-2">
-                          <span className="text-[9.5px] font-mono font-bold text-[var(--text-secondary)] flex items-center gap-1.5">
-                            <i className="fa-solid fa-id-badge text-[var(--accent)]"></i>
-                            {staffGid}
-                          </span>
-                          <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2 mt-2.5 pt-2 border-t border-[var(--border-color)] text-[11px]">
+                          <div className="flex items-center gap-3 text-[var(--text-secondary)] tabular-nums">
+                            <span className="inline-flex items-center gap-1">
+                              <i className="fa-solid fa-user-check text-[9.5px] text-[var(--accent-secondary)]"></i>
+                              Ind:{' '}
+                              <strong className="text-[var(--text-primary)]">
+                                {fmt(l.sb)}
+                              </strong>
+                            </span>
+                            <span className="inline-flex items-center gap-1">
+                              <i className="fa-solid fa-building-columns text-[9.5px] text-[var(--accent)]"></i>
+                              Vault:{' '}
+                              <strong className="text-[var(--text-primary)]">
+                                {fmt(l.cb)}
+                              </strong>
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-1.5">
                             <button
                               onClick={() => {
                                 setCurrentMemoData(l);
                                 setMemoModalOpen(true);
                               }}
-                              className="px-3 py-1.5 rounded-xl text-[10px] font-extrabold uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer border bg-[rgba(16,185,129,0.1)] border-[rgba(16,185,129,0.3)] text-[var(--accent)] hover:bg-[rgba(16,185,129,0.18)]"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold border border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)] hover:border-[var(--accent)] transition-colors cursor-pointer"
                             >
-                              <i className="fa-solid fa-share-nodes"></i> Share
+                              <i className="fa-solid fa-share-nodes text-[10px]"></i>
+                              <span>Share</span>
                             </button>
                             <button
                               onClick={() =>
@@ -3710,9 +3378,10 @@ export default function App({ devUser = null }: { devUser?: BrimpDevUser | null 
                                   l.type
                                 )
                               }
-                              className="px-3 py-1.5 rounded-xl text-[10px] font-extrabold uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer border bg-[rgba(239,68,68,0.1)] border-[rgba(239,68,68,0.3)] text-[var(--danger)] hover:bg-[rgba(239,68,68,0.18)]"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold border border-[rgba(220,38,38,0.28)] bg-[var(--danger-soft)] text-[var(--danger)] hover:border-[var(--danger)] transition-colors cursor-pointer"
                             >
-                              <i className="fa-solid fa-trash-can"></i> Delete
+                              <i className="fa-solid fa-trash-can text-[10px]"></i>
+                              <span>Delete</span>
                             </button>
                           </div>
                         </div>
@@ -3727,21 +3396,23 @@ export default function App({ devUser = null }: { devUser?: BrimpDevUser | null 
 
         {/* REPORTS PAGE */}
         {isLoggedIn && activePage === 'reports-page' && (
-          <div id="reports-page" className="page pt-4">
+          <div id="reports-page" className="page">
             <div className="sticky-page-header">
               <button
-                onClick={() => showPage('settings-page')}
-                className="w-10 h-10 flex items-center justify-center bg-[var(--bg-card)] border border-[var(--border-color)] rounded-xl shadow-sm text-[var(--text-primary)] shrink-0 cursor-pointer"
+                onClick={() => {
+                  window.location.hash = '#tools';
+                }}
+                className="w-8 h-8 flex items-center justify-center bg-[var(--bg-main)] border border-[var(--border-color)] rounded-lg text-[var(--text-primary)] shrink-0 cursor-pointer"
               >
-                <i className="fas fa-arrow-left"></i>
+                <i className="fas fa-arrow-left text-xs"></i>
               </button>
-              <h2 className="text-xl font-bold text-[var(--text-primary)]">
+              <h2 className="text-[15px] font-bold text-[var(--text-primary)]">
                 Ledger Reports
               </h2>
             </div>
 
-            <div className="bg-[var(--bg-card)] border border-[var(--border-color)] p-5 rounded-[24px] shadow-[var(--card-shadow)] mb-6 space-y-4">
-              <div className="grid grid-cols-2 gap-3">
+            <div className="bg-[var(--bg-card)] border border-[var(--border-color)] p-4 rounded-[14px] mb-3 space-y-3">
+              <div className="grid grid-cols-2 gap-2.5">
                 <div className="form-group !mb-0">
                   <label className="form-label">Start Date</label>
                   <input
@@ -4474,36 +4145,6 @@ export default function App({ devUser = null }: { devUser?: BrimpDevUser | null 
           </div>
         </div>
       </div>
-
-      {/* BOTTOM NAV */}
-      {isLoggedIn && (
-        <nav id="navbar" className="bottom-nav">
-          <button
-            onClick={() => showPage('dashboard-page', 'nav-home')}
-            className={`nav-item ${activeNav === 'nav-home' ? 'active' : ''}`}
-            id="nav-home"
-          >
-            <i className="fa-solid fa-house"></i>
-            <span>HOME</span>
-          </button>
-          <button
-            onClick={() => showPage('users-page', 'nav-staff')}
-            className={`nav-item ${activeNav === 'nav-staff' ? 'active' : ''}`}
-            id="nav-staff"
-          >
-            <i className="fa-solid fa-user-group"></i>
-            <span>STAFF</span>
-          </button>
-          <button
-            onClick={() => showPage('settings-page', 'nav-tools')}
-            className={`nav-item ${activeNav === 'nav-tools' ? 'active' : ''}`}
-            id="nav-tools"
-          >
-            <i className="fas fa-sliders"></i>
-            <span>TOOLS</span>
-          </button>
-        </nav>
-      )}
     </div>
   );
 }

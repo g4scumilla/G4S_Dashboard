@@ -135,22 +135,82 @@ function getCurrentBrimpDevUser() {
   return null;
 }
 
-function syncBrimpDevSession() {
-  const container = document.getElementById('brimp-react-root');
-  if (!container || !brimpMountMod || typeof brimpMountMod.mountBrimpApp !== 'function') return;
-  brimpMountMod.mountBrimpApp(container, getCurrentBrimpDevUser());
+const BRIMP_PAGE_MAP = {
+  '#tools-brimp': 'dashboard-page',
+  '#tools-brimp-entry': 'entry-page',
+  '#tools-brimp-users': 'users-page',
+  '#tools-brimp-summary': 'summary-page',
+  '#tools-brimp-reports': 'reports-page',
+  '#tools-brimp-trxid': 'trxid-lookup-page',
+  '#tools-brimp-staff': 'staff-mgmt-page',
+  '#tools-brimp-history': 'history-page',
+  '#tools-brimp-backup': 'settings-page'
+};
+
+const BRIMP_HASH_BY_PAGE = Object.fromEntries(
+  Object.entries(BRIMP_PAGE_MAP).map(([h, p]) => [p, h])
+);
+
+const BRIMP_PAGE_META = {
+  'dashboard-page': { titleKey: 'tools.brimp.title', subKey: 'tools.brimp.sub' },
+  'entry-page': { titleKey: 'tools.brimp.entry.title', subKey: 'tools.brimp.entry.sub' },
+  'users-page': { titleKey: 'tools.brimp.users.title', subKey: 'tools.brimp.users.sub' },
+  'summary-page': { titleKey: 'tools.brimp.summary.title', subKey: 'tools.brimp.summary.sub' },
+  'reports-page': { titleKey: 'tools.brimp.reports.title', subKey: 'tools.brimp.reports.sub' },
+  'trxid-lookup-page': { titleKey: 'tools.brimp.trxid.title', subKey: 'tools.brimp.trxid.sub' },
+  'staff-mgmt-page': { titleKey: 'tools.brimp.staff.title', subKey: 'tools.brimp.staff.sub' },
+  'history-page': { titleKey: 'tools.brimp.history.title', subKey: 'tools.brimp.history.sub' },
+  'settings-page': { titleKey: 'tools.brimp.backup.title', subKey: 'tools.brimp.backup.sub' }
+};
+
+function getBrimpPageFromHash(hash) {
+  const key = String(hash || '').trim().toLowerCase();
+  return Object.prototype.hasOwnProperty.call(BRIMP_PAGE_MAP, key) ? BRIMP_PAGE_MAP[key] : null;
 }
 
-window.addEventListener('g4s:admin-auth-changed', syncBrimpDevSession);
-window.addEventListener('g4s:admin-session-restored', syncBrimpDevSession);
-window.addEventListener('g4s:admin-profile-synced', syncBrimpDevSession);
-window.addEventListener('g4s:officer-auth-changed', syncBrimpDevSession);
+function isBrimpRouteHash(hash) {
+  return getBrimpPageFromHash(hash) !== null;
+}
 
-function ensureBrimpMounted() {
+let brimpCurrentPage = 'dashboard-page';
+
+function handleBrimpPageChange(pageId) {
+  if (!isDeveloperLoggedIn()) return;
+  const targetHash = BRIMP_HASH_BY_PAGE[pageId] || '#tools-brimp';
+  brimpCurrentPage = pageId;
+  if (String(window.location.hash || '').toLowerCase() !== targetHash) {
+    try {
+      history.replaceState(null, '', targetHash);
+    } catch (_) {
+      window.location.hash = targetHash;
+    }
+  }
+}
+
+function syncBrimpDevSession(targetPage) {
+  const container = document.getElementById('brimp-react-root');
+  if (!container || !brimpMountMod || typeof brimpMountMod.mountBrimpApp !== 'function') return;
+  const pageToRender = targetPage || brimpCurrentPage || 'dashboard-page';
+  brimpCurrentPage = pageToRender;
+  brimpMountMod.mountBrimpApp(
+    container,
+    getCurrentBrimpDevUser(),
+    pageToRender,
+    handleBrimpPageChange
+  );
+}
+
+window.addEventListener('g4s:admin-auth-changed', () => syncBrimpDevSession());
+window.addEventListener('g4s:admin-session-restored', () => syncBrimpDevSession());
+window.addEventListener('g4s:admin-profile-synced', () => syncBrimpDevSession());
+window.addEventListener('g4s:officer-auth-changed', () => syncBrimpDevSession());
+
+function ensureBrimpMounted(targetPage = 'dashboard-page') {
   const container = document.getElementById('brimp-react-root');
   if (!container) return;
+  brimpCurrentPage = targetPage;
   if (brimpMounted && brimpMountMod) {
-    syncBrimpDevSession();
+    syncBrimpDevSession(targetPage);
     return;
   }
   if (!brimpMountPromise) {
@@ -158,7 +218,12 @@ function ensureBrimpMounted() {
       .then((mod) => {
         if (mod && typeof mod.mountBrimpApp === 'function') {
           brimpMountMod = mod;
-          mod.mountBrimpApp(container, getCurrentBrimpDevUser());
+          mod.mountBrimpApp(
+            container,
+            getCurrentBrimpDevUser(),
+            brimpCurrentPage,
+            handleBrimpPageChange
+          );
           brimpMounted = true;
         }
       })
@@ -1546,7 +1611,8 @@ function initToolsMenu() {
   if (els.toolsBrimpBackBtn) {
     els.toolsBrimpBackBtn.addEventListener('click', (event) => {
       event.preventDefault();
-      navigateToHash('#tools');
+      const target = els.toolsBrimpBackBtn.getAttribute('href') || '#tools';
+      navigateToHash(target);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     });
   }
@@ -4560,7 +4626,7 @@ function canGoBackInPortal() {
     hash === '#tools-clearance-cert' ||
     isApplicationsRouteHash(hash) ||
     isFinanceRouteHash(hash) ||
-    hash === '#tools-brimp' ||
+    isBrimpRouteHash(hash) ||
     hash === '#tools-script-runner' ||
     hash === '#tools-guard-info' ||
     isBackupRouteHash(hash) ||
@@ -4833,7 +4899,7 @@ function handleNavBack() {
     hash === '#tools-clearance-cert' ||
     hash === '#tools-applications' ||
     hash === '#tools-finance' ||
-    hash === '#tools-brimp' ||
+    isBrimpRouteHash(hash) ||
     hash === '#tools-script-runner' ||
     hash === '#tools-guard-info' ||
     hash === '#tools-backup' ||
@@ -4927,7 +4993,7 @@ function syncMobileBottomNav(hash) {
     normalized === '#tools-clearance-cert' ||
     isApplicationsRouteHash(normalized) ||
     isFinanceRouteHash(normalized) ||
-    normalized === '#tools-brimp' ||
+    isBrimpRouteHash(normalized) ||
     normalized === '#tools-script-runner' ||
     normalized === '#tools-guard-info' ||
     isBackupRouteHash(normalized) ||
@@ -5088,6 +5154,10 @@ function syncAppAuthChrome(anyLoggedIn) {
   if (toolsAdminSection) {
     toolsAdminSection.classList.toggle('hidden', officerOnly);
   }
+  const toolsBrimpSection = document.getElementById('tools-brimp-section');
+  if (toolsBrimpSection) {
+    toolsBrimpSection.classList.toggle('hidden', nonDev);
+  }
   const toolsDevSection = document.getElementById('tools-developer-section');
   if (toolsDevSection) {
     toolsDevSection.classList.toggle('hidden', nonDev);
@@ -5135,6 +5205,13 @@ function syncAppAuthChrome(anyLoggedIn) {
   if (toolsFilterAdminTab) {
     toolsFilterAdminTab.classList.toggle('hidden', officerOnly);
     if (officerOnly && activeToolsMenuFilter === 'admin') {
+      setActiveToolsMenuFilter('all');
+    }
+  }
+  const toolsFilterBrimpTab = document.getElementById('tools-filter-brimp-tab');
+  if (toolsFilterBrimpTab) {
+    toolsFilterBrimpTab.classList.toggle('hidden', nonDev);
+    if (nonDev && activeToolsMenuFilter === 'brimp') {
       setActiveToolsMenuFilter('all');
     }
   }
@@ -5482,6 +5559,18 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
   } else if (
     anyLoggedIn &&
     !devOn &&
+    (isBrimpRouteHash(hash) && hash !== '#tools-brimp')
+  ) {
+    try {
+      history.replaceState(null, '', '#tools-brimp');
+      hash = '#tools-brimp';
+    } catch (_) {
+      window.location.hash = '#tools-brimp';
+      return;
+    }
+  } else if (
+    anyLoggedIn &&
+    !devOn &&
     (hash === '#tools-user-management' ||
       hash === '#tools-users' ||
       hash === '#tools-push-notifications' ||
@@ -5526,7 +5615,7 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
     hash === '#tools-clearance-cert' ||
     isApplicationsRouteHash(hash) ||
     isFinanceRouteHash(hash) ||
-    hash === '#tools-brimp' ||
+    isBrimpRouteHash(hash) ||
     hash === '#tools-script-runner' ||
     hash === '#tools-guard-info' ||
     isBackupRouteHash(hash) ||
@@ -5573,7 +5662,7 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
       hash === '#tools-clearance-cert' ||
       isApplicationsRouteHash(hash) ||
       isFinanceRouteHash(hash) ||
-      hash === '#tools-brimp' ||
+      isBrimpRouteHash(hash) ||
       hash === '#tools-script-runner' ||
       hash === '#tools-guard-info' ||
       isBackupRouteHash(hash) ||
@@ -5719,33 +5808,41 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
     syncFinanceView(hash);
     activeViewEl = els.toolsFinanceView;
     activeRouteKey = `finance:${finSlug}:${anyLoggedIn ? 'in' : 'guest'}`;
-  } else if (hash === '#tools-brimp') {
+  } else if (isBrimpRouteHash(hash)) {
+    const requestedPage = devOn ? getBrimpPageFromHash(hash) || 'dashboard-page' : 'dashboard-page';
     showElement(els.toolsBrimpView);
+    const brimpOuterHeader = els.toolsBrimpView ? els.toolsBrimpView.querySelector('.ata-header') : null;
     const brimpBackBtn = document.getElementById('brimp-back-btn');
     const brimpHeaderEl = els.toolsBrimpView ? els.toolsBrimpView.querySelector('.ata-header-copy') : null;
+    const hideOuterHeaderForDevHome = devOn && requestedPage === 'dashboard-page';
+    if (brimpOuterHeader) {
+      brimpOuterHeader.classList.toggle('hidden', hideOuterHeaderForDevHome);
+    }
     if (brimpBackBtn) {
       brimpBackBtn.setAttribute('href', devOn ? '#tools' : '#tools-finance');
+      brimpBackBtn.classList.toggle('hidden', hideOuterHeaderForDevHome);
     }
     if (brimpHeaderEl) {
       const eyebrowEl = brimpHeaderEl.querySelector('.menu-mod-eyebrow');
       const titleEl = brimpHeaderEl.querySelector('.ata-header-title');
       const subEl = brimpHeaderEl.querySelector('.ata-header-sub');
+      const meta = BRIMP_PAGE_META[requestedPage] || BRIMP_PAGE_META['dashboard-page'];
       if (eyebrowEl) {
         eyebrowEl.setAttribute('data-i18n', devOn ? 'menuHeader.eyebrow.brimp' : 'fin.myImprest.eyebrow');
         eyebrowEl.textContent = devOn ? t('menuHeader.eyebrow.brimp') : t('fin.myImprest.eyebrow');
       }
       if (titleEl) {
-        titleEl.setAttribute('data-i18n', devOn ? 'tools.brimp.title' : 'fin.myImprest.title');
-        titleEl.textContent = devOn ? t('tools.brimp.title') : t('fin.myImprest.title');
+        titleEl.setAttribute('data-i18n', devOn ? meta.titleKey : 'fin.myImprest.title');
+        titleEl.textContent = devOn ? t(meta.titleKey) : t('fin.myImprest.title');
       }
       if (subEl) {
-        subEl.setAttribute('data-i18n', devOn ? 'tools.brimp.viewSub' : 'fin.myImprest.viewSub');
-        subEl.textContent = devOn ? t('tools.brimp.viewSub') : t('fin.myImprest.viewSub');
+        subEl.setAttribute('data-i18n', devOn ? meta.subKey : 'fin.myImprest.viewSub');
+        subEl.textContent = devOn ? t(meta.subKey) : t('fin.myImprest.viewSub');
       }
     }
-    ensureBrimpMounted();
+    ensureBrimpMounted(requestedPage);
     activeViewEl = els.toolsBrimpView;
-    activeRouteKey = `brimp:${devOn ? 'dev' : anyLoggedIn ? 'officer' : 'guest'}`;
+    activeRouteKey = `brimp:${requestedPage}:${devOn ? 'dev' : anyLoggedIn ? 'officer' : 'guest'}`;
   } else if (hash === '#tools-script-runner') {
     showElement(els.toolsScriptRunnerView);
     window.dispatchEvent(new CustomEvent('g4s:open-script-runner'));
