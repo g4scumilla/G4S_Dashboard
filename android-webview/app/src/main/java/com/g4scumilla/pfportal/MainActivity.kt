@@ -145,11 +145,6 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
-    private val biometricEnrollLauncher =
-        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-            handleBiometricEnrollReturn()
-        }
-
     private val notificationPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             if (granted) {
@@ -975,7 +970,14 @@ class MainActivity : AppCompatActivity() {
         @android.webkit.JavascriptInterface
         fun openBiometricEnrollSettings() {
             runOnUiThread {
-                openDeviceBiometricEnrollSettings()
+                openDeviceBiometricEnrollSettings(preferManageScreen = false)
+            }
+        }
+
+        @android.webkit.JavascriptInterface
+        fun openDeviceSecuritySettings() {
+            runOnUiThread {
+                openDeviceBiometricEnrollSettings(preferManageScreen = true)
             }
         }
 
@@ -2145,38 +2147,79 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun openDeviceBiometricEnrollSettings() {
+    private fun openDeviceBiometricEnrollSettings(preferManageScreen: Boolean = false) {
         suppressNextBackgroundLock = true
         awaitingFingerprintEnrollReturn = true
-        val enrollIntent = when {
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> {
-                Intent(Settings.ACTION_BIOMETRIC_ENROLL).apply {
-                    putExtra(
-                        Settings.EXTRA_BIOMETRIC_AUTHENTICATORS_ALLOWED,
-                        BiometricManager.Authenticators.BIOMETRIC_WEAK
-                    )
+        val hasEnrolledFingerprint = getBiometricCapability() == BiometricManager.BIOMETRIC_SUCCESS
+        val candidates = mutableListOf<Intent>()
+
+        if (preferManageScreen && hasEnrolledFingerprint) {
+            // When fingerprints already exist, Security Settings reliably lets users view/add/rename/delete them across OEMs.
+            candidates.add(Intent(Settings.ACTION_SECURITY_SETTINGS))
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                @Suppress("DEPRECATION")
+                candidates.add(Intent(Settings.ACTION_FINGERPRINT_ENROLL))
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                candidates.add(Intent(Settings.ACTION_BIOMETRIC_ENROLL))
+            }
+            candidates.add(Intent(Settings.ACTION_SETTINGS))
+        } else {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                candidates.add(
+                    Intent(Settings.ACTION_BIOMETRIC_ENROLL).apply {
+                        putExtra(
+                            Settings.EXTRA_BIOMETRIC_AUTHENTICATORS_ALLOWED,
+                            BiometricManager.Authenticators.BIOMETRIC_WEAK
+                        )
+                    }
+                )
+                candidates.add(Intent(Settings.ACTION_BIOMETRIC_ENROLL))
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                @Suppress("DEPRECATION")
+                candidates.add(Intent(Settings.ACTION_FINGERPRINT_ENROLL))
+            }
+            candidates.add(Intent(Settings.ACTION_SECURITY_SETTINGS))
+            candidates.add(Intent(Settings.ACTION_SETTINGS))
+        }
+
+        var launched = false
+        for (candidate in candidates) {
+            val resolved = runCatching { candidate.resolveActivity(packageManager) }.getOrNull()
+            if (resolved == null) continue
+            val ok = runCatching {
+                startActivity(candidate)
+                true
+            }.getOrDefault(false)
+            if (ok) {
+                launched = true
+                break
+            }
+        }
+
+        if (!launched) {
+            // Final direct attempt in case package visibility blocked resolveActivity on custom OEM ROMs
+            for (fallback in listOf(Intent(Settings.ACTION_SECURITY_SETTINGS), Intent(Settings.ACTION_SETTINGS))) {
+                val ok = runCatching {
+                    startActivity(fallback)
+                    true
+                }.getOrDefault(false)
+                if (ok) {
+                    launched = true
+                    break
                 }
             }
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.P -> {
-                @Suppress("DEPRECATION")
-                Intent(Settings.ACTION_FINGERPRINT_ENROLL)
-            }
-            else -> Intent(Settings.ACTION_SECURITY_SETTINGS)
         }
-        runCatching {
-            biometricEnrollLauncher.launch(enrollIntent)
-        }.onFailure {
-            runCatching {
-                biometricEnrollLauncher.launch(Intent(Settings.ACTION_SECURITY_SETTINGS))
-            }.onFailure {
-                awaitingFingerprintEnrollReturn = false
-                suppressNextBackgroundLock = false
-                Toast.makeText(
-                    this,
-                    "Please open Android Settings > Security to register a fingerprint.",
-                    Toast.LENGTH_LONG
-                ).show()
-            }
+
+        if (!launched) {
+            awaitingFingerprintEnrollReturn = false
+            suppressNextBackgroundLock = false
+            Toast.makeText(
+                this,
+                "Please open Android Settings > Security to manage your fingerprints.",
+                Toast.LENGTH_LONG
+            ).show()
         }
     }
 

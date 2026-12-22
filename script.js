@@ -7393,8 +7393,16 @@ function initAndroidBiometricControl() {
     deviceSettingsBtn.dataset.bioWired = '1';
     deviceSettingsBtn.addEventListener('click', () => {
       const bridge = window.AndroidAppBridge;
-      if (bridge && typeof bridge.openBiometricEnrollSettings === 'function') {
+      if (bridge && typeof bridge.openDeviceSecuritySettings === 'function') {
+        bridge.openDeviceSecuritySettings();
+      } else if (bridge && typeof bridge.openBiometricEnrollSettings === 'function') {
         bridge.openBiometricEnrollSettings();
+      } else {
+        const noteEl = document.getElementById('fp-mod-status-note');
+        if (noteEl) {
+          noteEl.textContent =
+            'Open Android Settings > Security > Fingerprint on your phone (or install the latest APK update).';
+        }
       }
     });
   }
