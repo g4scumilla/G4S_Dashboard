@@ -677,7 +677,7 @@ function renderG4SReportBuilder() {
       const rowEl = document.createElement('tr');
       rowEl.innerHTML = `
         <td class="trn-mono">${idx + 1}</td>
-        <td><input type="text" class="trn-table-input trn-mono" data-att-field="clock" data-att-idx="${idx}" value="${escapeHtml(att.clock)}" placeholder="Clock#" /></td>
+        <td><input type="text" inputmode="numeric" pattern="[0-9]*" class="trn-table-input trn-mono" data-att-field="clock" data-att-idx="${idx}" value="${escapeHtml(att.clock)}" placeholder="Clock#" /></td>
         <td><input type="text" class="trn-table-input" data-att-field="name" data-att-idx="${idx}" value="${escapeHtml(att.name)}" placeholder="Guard Name" /></td>
         <td><input type="text" class="trn-table-input" data-att-field="designation" data-att-idx="${idx}" value="${escapeHtml(att.designation)}" placeholder="Designation" /></td>
         <td><input type="text" class="trn-table-input" data-att-field="remarks" data-att-idx="${idx}" value="${escapeHtml(att.remarks)}" placeholder="Remarks" /></td>

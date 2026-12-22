@@ -12,14 +12,11 @@
 const WAGES_RECENT_KEY = 'g4s_wages_recent_v1';
 const WAGES_MAX_RECENT = 6;
 
-const WAGES_COPY_ICON_SVG =
-  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+const WAGES_WARN_ICON_SVG =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>';
 
-const WAGES_CHECK_ICON_SVG =
-  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
-
-const WAGES_SHARE_ICON_SVG =
-  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>';
+const WAGES_CHEVRON_ICON_SVG =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>';
 
 const WAGES_MONTH_NAMES_EN = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -123,9 +120,9 @@ function formatMonthLabel(monthKey) {
   const idx = parseInt(m[2], 10) - 1;
   if (idx < 0 || idx > 11) return s;
   if (isBangla()) {
-    return `${WAGES_MONTH_NAMES_BN[idx]} ${toBanglaDigits(year)}`;
+    return `${WAGES_MONTH_NAMES_BN[idx]}-${toBanglaDigits(year)}`;
   }
-  return `${WAGES_MONTH_NAMES_EN[idx]} ${year}`;
+  return `${WAGES_MONTH_NAMES_EN[idx]}-${year}`;
 }
 
 function loadRecentClocks() {
@@ -244,18 +241,8 @@ function renderActiveMonth() {
     if (wagesState.lastImport && wagesState.lastImport.at) {
       metaLine.textContent = tr(
         'wages.lastImportMeta',
-        'Last updated: {at} ({rows} records)',
-        {
-          at: wagesState.lastImport.at,
-          rows: wagesState.totalRecords || wagesState.lastImport.rows || 0
-        }
-      );
-      metaLine.classList.remove('hidden');
-    } else if (wagesState.totalRecords > 0) {
-      metaLine.textContent = tr(
-        'wages.recordsMetaSingle',
-        '{rows} records available',
-        { rows: wagesState.totalRecords }
+        'Last updated: {at}',
+        { at: wagesState.lastImport.at }
       );
       metaLine.classList.remove('hidden');
     } else {
@@ -296,6 +283,21 @@ function isMonoKey(keyNorm) {
   );
 }
 
+function isExcludedWageField(keyNorm) {
+  if (!keyNorm) return true;
+  if (keyNorm === 'source mail date') return true;
+  if (/^(sl|serial|sr|s\s*n|s\s*no)(\s*(no|num|number))?$/.test(keyNorm)) return true;
+  if (/^(branch|branch name|br|br name|g4s branch)$/.test(keyNorm)) return true;
+  if (/\bdeduct(ed|ion)?\b/.test(keyNorm) && /\b(hour|hours|hr|hrs)\b/.test(keyNorm)) return true;
+  return false;
+}
+
+function isBankFieldKey(keyNorm) {
+  return /\b(bank|account|acct|a c|ac no|ac num|ac number|routing|iban|swift|bkash|nagad|rocket|mfs|mobile bank|mobile banking)\b/.test(
+    keyNorm
+  );
+}
+
 function findFieldValue(record, headers, matchers) {
   const fields = record && record.fields ? record.fields : {};
   const list = Array.isArray(headers) && headers.length ? headers : Object.keys(fields);
@@ -304,6 +306,7 @@ function findFieldValue(record, headers, matchers) {
     for (let i = 0; i < list.length; i++) {
       const h = list[i];
       const norm = normalizeHeaderKey(h);
+      if (isExcludedWageField(norm)) continue;
       const val = cleanVal(fields[h]);
       if (!val) continue;
       if (matcher(norm)) {
@@ -377,6 +380,11 @@ function extractCardSummary(record, headers) {
     (k) => k === 'duty days' || k === 'total duty' || k === 'present days' || k === 'working days' || k === 'duties' || k === 'days',
     (k) => k.includes('duty') || k.includes('present') || k.includes('days')
   ]);
+  const statusHit = findFieldValue(record, headers, [
+    (k) => k === 'payment status' || k === 'pay status' || k === 'wage status' || k === 'salary status',
+    (k) => k.includes('payment') && k.includes('status'),
+    (k) => k === 'status'
+  ]);
 
   return {
     name: nameHit ? nameHit.value : '',
@@ -386,7 +394,9 @@ function extractCardSummary(record, headers) {
     month: cleanVal(record && record.month) || (monthHit ? monthHit.value : ''),
     monthHeader: monthHit ? monthHit.header : '',
     rank: rankHit ? rankHit.value : '',
+    rankHeader: rankHit ? rankHit.header : '',
     site: siteHit ? siteHit.value : '',
+    siteHeader: siteHit ? siteHit.header : '',
     net: netHit ? netHit.value : '',
     netHeader: netHit ? netHit.header : '',
     gross: grossHit ? grossHit.value : '',
@@ -394,38 +404,10 @@ function extractCardSummary(record, headers) {
     deduction: dedHit ? dedHit.value : '',
     deductionHeader: dedHit ? dedHit.header : '',
     duty: dutyHit ? dutyHit.value : '',
-    dutyHeader: dutyHit ? dutyHit.header : ''
+    dutyHeader: dutyHit ? dutyHit.header : '',
+    paymentStatus: statusHit ? statusHit.value : '',
+    paymentStatusHeader: statusHit ? statusHit.header : ''
   };
-}
-
-function buildShareText(record, headers) {
-  const s = extractCardSummary(record, headers);
-  const lines = [];
-  lines.push(`G4S Monthly Wage Record`);
-  if (s.month) lines.push(`Month: ${formatMonthLabel(s.month)}`);
-  if (s.clock) lines.push(`Clock No: ${s.clock}`);
-  if (s.name) lines.push(`Name: ${s.name}`);
-  if (s.rank) lines.push(`Rank: ${s.rank}`);
-  if (s.site) lines.push(`Site: ${s.site}`);
-  if (s.net) lines.push(`Net Payable: ${formatAmountDisplay(s.net)}`);
-  if (s.gross) lines.push(`Gross: ${formatAmountDisplay(s.gross)}`);
-  if (s.deduction) lines.push(`Deduction: ${formatAmountDisplay(s.deduction)}`);
-  if (s.duty) lines.push(`Duty Days: ${s.duty}`);
-  const fields = record && record.fields ? record.fields : {};
-  const list = Array.isArray(headers) && headers.length ? headers : Object.keys(fields);
-  const shown = new Set(
-    [s.nameHeader, s.clockHeader, s.monthHeader, s.netHeader, s.grossHeader, s.deductionHeader, s.dutyHeader]
-      .filter(Boolean)
-      .map((h) => h.toLowerCase())
-  );
-  list.forEach((h) => {
-    const hLow = h.toLowerCase();
-    if (shown.has(hLow) || hLow === 'source mail date') return;
-    const val = cleanVal(fields[h]);
-    if (!val) return;
-    lines.push(`${h}: ${val}`);
-  });
-  return lines.join('\n');
 }
 
 function renderLoadingCard() {
@@ -475,7 +457,17 @@ function renderRecordCardHtml(record, headers, idx) {
   const list = Array.isArray(headers) && headers.length ? headers : Object.keys(fields);
 
   const heroSkip = new Set(
-    [s.nameHeader, s.clockHeader, s.monthHeader, s.netHeader, s.grossHeader, s.deductionHeader, s.dutyHeader]
+    [
+      s.nameHeader,
+      s.clockHeader,
+      s.monthHeader,
+      s.rankHeader,
+      s.siteHeader,
+      s.netHeader,
+      s.grossHeader,
+      s.deductionHeader,
+      s.dutyHeader
+    ]
       .filter(Boolean)
       .map((h) => h.toLowerCase())
   );
@@ -498,39 +490,54 @@ function renderRecordCardHtml(record, headers, idx) {
   }
 
   const kvRows = [];
+  const bankRows = [];
   list.forEach((h) => {
     const hLow = h.toLowerCase();
-    if (heroSkip.has(hLow) || hLow === 'source mail date') return;
+    if (heroSkip.has(hLow)) return;
+    const norm = normalizeHeaderKey(h);
+    if (isExcludedWageField(norm)) return;
     const rawVal = cleanVal(fields[h]);
     if (!rawVal) return;
-    const norm = normalizeHeaderKey(h);
     const displayVal = isMoneyKey(norm) ? formatAmountDisplay(rawVal) : rawVal;
     const monoCls = isMonoKey(norm) ? ' is-mono' : '';
-    kvRows.push(`
+    const rowHtml = `
       <div class="wages-kv-row">
         <span class="wages-kv-k">${escapeHtml(h)}</span>
-        <div class="wages-kv-v-wrap">
-          <span class="wages-kv-v${monoCls}">${escapeHtml(displayVal)}</span>
-          <button type="button" class="wages-copy-mini" data-wages-copy="${escapeHtml(rawVal)}" aria-label="Copy ${escapeHtml(h)}" title="Copy">
-            ${WAGES_COPY_ICON_SVG}
-          </button>
-        </div>
+        <span class="wages-kv-v${monoCls}">${escapeHtml(displayVal)}</span>
       </div>
-    `);
+    `;
+    if (isBankFieldKey(norm)) {
+      bankRows.push(rowHtml);
+    } else {
+      kvRows.push(rowHtml);
+    }
   });
 
+  const isAbsconded = /\babscond/i.test(s.paymentStatus);
+  const missingText = s.rank
+    ? tr('wages.missingRank', 'Missing ({rank})', { rank: s.rank })
+    : tr('wages.missing', 'Missing');
+
   const subtitleParts = [];
-  if (s.clock) subtitleParts.push(`${tr('wages.clockShort', 'Clock')}: ${s.clock}`);
+  if (s.clock) subtitleParts.push(s.clock);
   if (s.rank) subtitleParts.push(s.rank);
   if (s.site) subtitleParts.push(s.site);
 
-  const shareText = buildShareText(record, headers);
+  const statsCount = Math.max(1, stats.length);
 
   return `
-    <article class="ata-card wages-result-card" data-wages-card-idx="${idx}">
+    <article class="ata-card wages-result-card${isAbsconded ? ' is-absconded' : ''}" data-wages-card-idx="${idx}">
+      ${
+        isAbsconded
+          ? `<div class="wages-absconded-alert" role="alert">
+              ${WAGES_WARN_ICON_SVG}
+              <span>${escapeHtml(missingText)}</span>
+            </div>`
+          : ''
+      }
+
       <div class="wages-hero">
         <div class="wages-hero-copy">
-          <div class="wages-month-tag">${escapeHtml(formatMonthLabel(s.month))}</div>
           <h3 class="wages-hero-name">${escapeHtml(s.name || (s.clock ? `Clock ${s.clock}` : tr('wages.unknownEmployee', 'Employee Record')))}</h3>
           ${subtitleParts.length ? `<p class="wages-hero-sub">${escapeHtml(subtitleParts.join(' · '))}</p>` : ''}
         </div>
@@ -544,27 +551,27 @@ function renderRecordCardHtml(record, headers, idx) {
         }
       </div>
 
-      ${stats.length ? `<div class="wages-stats-grid">${stats.join('')}</div>` : ''}
+      ${stats.length ? `<div class="wages-stats-grid is-cols-${statsCount}">${stats.join('')}</div>` : ''}
 
       ${
         kvRows.length
           ? `<div class="wages-kv-section">
-              <div class="wages-kv-head">${escapeHtml(tr('wages.detailsTitle', 'Wage Details'))}</div>
-              <div class="wages-kv-grid">${kvRows.join('')}</div>
+              <div class="wages-kv-list">${kvRows.join('')}</div>
             </div>`
           : ''
       }
 
-      <div class="wages-card-actions">
-        <button type="button" class="btn btn-secondary btn-compact wages-action-btn" data-wages-copy="${escapeHtml(shareText)}">
-          ${WAGES_COPY_ICON_SVG}
-          <span>${escapeHtml(tr('wages.copySlip', 'Copy Summary'))}</span>
-        </button>
-        <button type="button" class="btn btn-primary btn-compact wages-action-btn" data-wages-share-idx="${idx}">
-          ${WAGES_SHARE_ICON_SVG}
-          <span>${escapeHtml(tr('wages.shareSlip', 'Share'))}</span>
-        </button>
-      </div>
+      ${
+        bankRows.length
+          ? `<details class="wages-bank-details">
+              <summary class="wages-bank-summary">
+                <span>${escapeHtml(tr('wages.bankAccount', 'Bank Account'))}</span>
+                ${WAGES_CHEVRON_ICON_SVG}
+              </summary>
+              <div class="wages-kv-list wages-bank-list">${bankRows.join('')}</div>
+            </details>`
+          : ''
+      }
     </article>
   `;
 }
@@ -585,64 +592,6 @@ function renderResults(payload) {
   }
 
   resultWrap.innerHTML = records.map((rec, i) => renderRecordCardHtml(rec, headers, i)).join('');
-}
-
-async function copyToClipboard(text, btn) {
-  const value = cleanVal(text);
-  if (!value) return;
-  try {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      await navigator.clipboard.writeText(value);
-    } else {
-      const ta = document.createElement('textarea');
-      ta.value = value;
-      ta.setAttribute('readonly', '');
-      ta.style.position = 'fixed';
-      ta.style.opacity = '0';
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand('copy');
-      document.body.removeChild(ta);
-    }
-    if (btn) {
-      const orig = btn.innerHTML;
-      btn.classList.add('is-copied');
-      if (btn.classList.contains('wages-copy-mini')) {
-        btn.innerHTML = WAGES_CHECK_ICON_SVG;
-      } else {
-        const span = btn.querySelector('span');
-        if (span) span.textContent = tr('wages.copied', 'Copied');
-      }
-      setTimeout(() => {
-        btn.classList.remove('is-copied');
-        btn.innerHTML = orig;
-      }, 1400);
-    }
-  } catch (_) {
-    setBanner('warn', tr('wages.copyFailed', 'Could not copy text. Please select and copy manually.'));
-  }
-}
-
-async function shareSlip(idx) {
-  const payload = wagesState.lastResult;
-  if (!payload) return;
-  const records = Array.isArray(payload.records) ? payload.records : payload.record ? [payload.record] : [];
-  const rec = records[idx];
-  if (!rec) return;
-  const text = buildShareText(rec, payload.headers || []);
-  if (navigator.share) {
-    try {
-      await navigator.share({
-        title: `G4S Wage Slip - ${rec.clock || ''}`.trim(),
-        text
-      });
-      return;
-    } catch (err) {
-      if (err && err.name === 'AbortError') return;
-    }
-  }
-  await copyToClipboard(text, null);
-  setBanner('ok', tr('wages.copiedShareFallback', 'Wage summary copied. Paste it into WhatsApp or SMS.'));
 }
 
 async function fetchMonths({ force = false } = {}) {
@@ -843,7 +792,6 @@ export function initWagesModule(deps = {}) {
     gate: $('wages-gate'),
     authContent: $('wages-auth-content'),
     activeMonth: $('wages-active-month'),
-    refreshBtn: $('wages-refresh-btn'),
     metaLine: $('wages-meta-line'),
     searchForm: $('wages-search-form'),
     clockInput: $('wages-clock-input'),
@@ -863,7 +811,6 @@ export function initWagesModule(deps = {}) {
     searchForm,
     clockInput,
     clearBtn,
-    refreshBtn,
     myClockBtn,
     recentList,
     recentClearBtn,
@@ -895,17 +842,6 @@ export function initWagesModule(deps = {}) {
     });
   }
 
-  if (refreshBtn) {
-    refreshBtn.addEventListener('click', async () => {
-      wagesState.lookupCache.clear();
-      wagesState.monthsLoaded = false;
-      await fetchMonths({ force: true });
-      if (wagesState.lastQueryClock) {
-        await performLookup(wagesState.lastQueryClock, { force: true });
-      }
-    });
-  }
-
   if (myClockBtn) {
     myClockBtn.addEventListener('click', () => {
       const myClock = getProfileClock();
@@ -924,21 +860,6 @@ export function initWagesModule(deps = {}) {
 
   if (recentClearBtn) {
     recentClearBtn.addEventListener('click', clearRecentClocks);
-  }
-
-  if (resultWrap) {
-    resultWrap.addEventListener('click', (e) => {
-      const copyBtn = e.target.closest('[data-wages-copy]');
-      if (copyBtn) {
-        copyToClipboard(copyBtn.getAttribute('data-wages-copy') || '', copyBtn);
-        return;
-      }
-      const shareBtn = e.target.closest('[data-wages-share-idx]');
-      if (shareBtn) {
-        const idx = parseInt(shareBtn.getAttribute('data-wages-share-idx') || '0', 10);
-        shareSlip(Number.isFinite(idx) ? idx : 0);
-      }
-    });
   }
 
   window.addEventListener('g4s:open-wages', handleOpenView);

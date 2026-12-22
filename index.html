@@ -3914,23 +3914,13 @@
 
             <div id="wages-auth-content" class="wages-stack">
               <section class="ata-card wages-search-card" aria-label="Search Monthly Wages">
-                <div class="wages-toolbar">
+                <div class="wages-toolbar is-centered">
                   <div class="wages-month-readonly">
-                    <span class="wages-field-lbl" data-i18n="wages.monthLabel">Wage Month</span>
+                    <span class="wages-field-lbl" data-i18n="wages.monthLabel">Records available for</span>
                     <span id="wages-active-month" class="wages-active-month-pill" aria-live="polite">—</span>
                   </div>
-                  <button type="button" id="wages-refresh-btn" class="btn btn-secondary btn-compact wages-refresh-btn" data-i18n-aria-label="wages.refreshAria" aria-label="Refresh wages">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
-                      <path d="M3 3v5h5"></path>
-                      <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"></path>
-                      <path d="M16 16h5v5"></path>
-                    </svg>
-                    <span data-i18n="wages.refreshBtn">Refresh</span>
-                  </button>
+                  <p id="wages-meta-line" class="wages-meta-line hidden"></p>
                 </div>
-
-                <p id="wages-meta-line" class="wages-meta-line hidden"></p>
 
                 <form id="wages-search-form" class="wages-search-form" novalidate autocomplete="off">
                   <div class="wages-search-field">
@@ -3942,7 +3932,8 @@
                       id="wages-clock-input"
                       type="text"
                       class="wages-search-input"
-                      inputmode="text"
+                      inputmode="numeric"
+                      pattern="[0-9]*"
                       autocomplete="off"
                       autocorrect="off"
                       spellcheck="false"
@@ -8340,7 +8331,7 @@ Best regards,</textarea>
                     </div>
                     <div class="cc-field">
                       <label for="fin-clock-input" class="cc-label" data-i18n="fin.lbl.clock">Clock / ID No.</label>
-                      <input id="fin-clock-input" type="text" class="cc-input" placeholder="e.g. 29123" />
+                      <input id="fin-clock-input" type="text" inputmode="numeric" pattern="[0-9]*" class="cc-input" placeholder="e.g. 29123" />
                     </div>
                     <div class="cc-field">
                       <label for="fin-desig-input" class="cc-label" data-i18n="fin.lbl.designation">Designation</label>
@@ -9512,7 +9503,7 @@ Best regards,</textarea>
             <div class="nr-grid">
               <label class="nr-field" for="nr-row-edit-clock">
                 <span class="nr-field-lbl" data-i18n="nr.thClock">Clock</span>
-                <input type="text" id="nr-row-edit-clock" class="nr-input mono-input" />
+                <input type="text" id="nr-row-edit-clock" inputmode="numeric" pattern="[0-9]*" class="nr-input mono-input" />
               </label>
               <label class="nr-field" for="nr-row-edit-rank">
                 <span class="nr-field-lbl" data-i18n="nr.thRank">Rank</span>
@@ -9547,7 +9538,7 @@ Best regards,</textarea>
         <div class="nr-modal-fields">
           <label class="nr-field" for="nr-ng-clock">
             <span class="nr-field-lbl" data-i18n="nr.ngClockLbl">Clock</span>
-            <input type="text" id="nr-ng-clock" class="nr-input mono-input" inputmode="numeric" data-i18n-placeholder="nr.ngClockPh" placeholder="Enter clock number" />
+            <input type="text" id="nr-ng-clock" class="nr-input mono-input" inputmode="numeric" pattern="[0-9]*" data-i18n-placeholder="nr.ngClockPh" placeholder="Enter clock number" />
           </label>
           <label class="nr-field" for="nr-ng-name">
             <span class="nr-field-lbl" data-i18n="nr.ngNameLbl">Name</span>
@@ -9588,7 +9579,7 @@ Best regards,</textarea>
           <div class="nr-grid">
             <label class="nr-field" for="rb-row-clock">
               <span class="nr-field-lbl" data-i18n="rb.thClock">Clock</span>
-              <input type="text" id="rb-row-clock" class="nr-input mono-input" placeholder="e.g. 170378" />
+              <input type="text" id="rb-row-clock" inputmode="numeric" pattern="[0-9]*" class="nr-input mono-input" placeholder="e.g. 170378" />
             </label>
             <label class="nr-field" for="rb-row-amt">
               <span class="nr-field-lbl" data-i18n="rb.thAmount">Conveyance Amount (TK.)</span>
