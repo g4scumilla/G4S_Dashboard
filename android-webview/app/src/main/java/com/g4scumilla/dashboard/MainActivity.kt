@@ -1,4 +1,4 @@
-package com.g4scumilla.pfportal
+package com.g4scumilla.dashboard
 
 import android.Manifest
 import android.annotation.SuppressLint

@@ -20,11 +20,11 @@ def appVersionNameProp = project.findProperty('APP_VERSION_NAME')
 def resolvedVersionName = appVersionNameProp ? appVersionNameProp.toString().replace('"', '') : baseVersionName
 
 android {
-    namespace 'com.g4scumilla.pfportal'
+    namespace 'com.g4scumilla.dashboard'
     compileSdk 34
 
     defaultConfig {
-        applicationId "com.g4scumilla.pfportal"
+        applicationId "com.g4scumilla.dashboard"
         minSdk 24
         targetSdk 34
         versionCode resolvedVersionCode
