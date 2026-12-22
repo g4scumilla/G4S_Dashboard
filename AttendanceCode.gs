@@ -9571,14 +9571,130 @@ function wagesUpsertGridsIntoSheet_(grids, meta) {
     msgDate
   );
 
+  // 1) Parse incoming grids first to determine the newest month in this email
+  const parsedEntries = [];
+  const incomingHeaders = WAGES_CONFIG_.BASE_HEADERS.slice();
+  const incomingHeaderSet = {};
+  for (let h = 0; h < incomingHeaders.length; h++) {
+    incomingHeaderSet[wagesNormHeader_(incomingHeaders[h])] = true;
+  }
+  const addIncomingHeader = function (name) {
+    const clean = String(name || '').trim();
+    if (!clean) return '';
+    const norm = wagesNormHeader_(clean);
+    if (!incomingHeaderSet[norm]) {
+      incomingHeaderSet[norm] = true;
+      incomingHeaders.push(clean);
+    }
+    return clean;
+  };
+
+  let incomingLatestMonth = '';
+  for (let g = 0; g < grids.length; g++) {
+    const grid = grids[g].grid;
+    if (!Array.isArray(grid) || grid.length < 2) continue;
+    const headerRowIdx = wagesFindHeaderRowIndex_(grid);
+    const rawHeaders = grid[headerRowIdx];
+    if (!rawHeaders || !rawHeaders.length) continue;
+
+    const colNames = [];
+    let srcClockCol = -1;
+    let srcMonthCol = -1;
+    for (let c = 0; c < rawHeaders.length; c++) {
+      const hLabel = String(rawHeaders[c] || '').trim();
+      if (!hLabel) {
+        colNames.push('');
+        continue;
+      }
+      const hNorm = wagesNormHeader_(hLabel);
+      if (hNorm === 'clock' || hNorm === 'clock no' || hNorm === 'clock number' || hNorm === 'emp id' || hNorm === 'employee id') {
+        if (srcClockCol === -1) srcClockCol = c;
+        colNames.push('Clock Number');
+      } else if (hNorm === 'month' || hNorm === 'wage month' || hNorm === 'salary month' || hNorm === 'payroll month') {
+        if (srcMonthCol === -1) srcMonthCol = c;
+        colNames.push('Month');
+      } else {
+        colNames.push(addIncomingHeader(hLabel));
+      }
+    }
+    if (srcClockCol === -1) continue;
+
+    const bannerMonth = wagesDetectMonthFromGridBanner_(grid, headerRowIdx);
+    const gridMonth = bannerMonth || wagesMonthKeyFromText_(grids[g].sourceName, null) || fallbackMonth;
+
+    for (let r = headerRowIdx + 1; r < grid.length; r++) {
+      const srcRow = grid[r];
+      const clockVal = wagesNormClock_(srcRow[srcClockCol]);
+      if (!clockVal || !/\d/.test(clockVal)) continue;
+      if (/^(total|grand\s*total|sub\s*total|sl|clock)/i.test(clockVal)) continue;
+
+      const monthRaw = srcMonthCol !== -1 ? String(srcRow[srcMonthCol] || '').trim() : '';
+      const monthVal = monthRaw ? wagesMonthKeyFromText_(monthRaw, msgDate) : (gridMonth || fallbackMonth);
+      if (!incomingLatestMonth || monthVal > incomingLatestMonth) {
+        incomingLatestMonth = monthVal;
+      }
+
+      const values = {};
+      for (let c = 0; c < srcRow.length; c++) {
+        const colName = colNames[c];
+        if (!colName) continue;
+        const val = String(srcRow[c] === null || srcRow[c] === undefined ? '' : srcRow[c]).trim();
+        if (val !== '') values[colName] = val;
+      }
+      values['Month'] = monthVal;
+      values['Clock Number'] = clockVal;
+      values['Source Mail Date'] = msgDateStr;
+      parsedEntries.push({ month: monthVal, clock: clockVal, values: values });
+    }
+  }
+
+  if (!parsedEntries.length || !incomingLatestMonth) {
+    return {
+      importedRows: 0,
+      updatedRows: 0,
+      clearedPreviousMonth: false,
+      totalRecords: wagesReadTable_(getOrCreateWagesSheet_()).rows.length,
+      monthsTouched: []
+    };
+  }
+
+  // Keep only rows belonging to the newest month in this email
+  const latestEntries = parsedEntries.filter(function (e) { return e.month === incomingLatestMonth; });
+
   const sheet = getOrCreateWagesSheet_();
   const existing = wagesReadTable_(sheet);
-  const headers = existing.headers.slice();
+  const existingMonths = wagesCollectMonths_(existing.headers, existing.rows);
+  const existingLatestMonth = existingMonths.length ? existingMonths[0] : '';
+
+  // Never let an older month overwrite a newer month already in the Wages tab
+  if (existingLatestMonth && incomingLatestMonth < existingLatestMonth) {
+    return {
+      importedRows: 0,
+      updatedRows: 0,
+      skippedOlderMonth: incomingLatestMonth,
+      clearedPreviousMonth: false,
+      totalRecords: existing.rows.length,
+      monthsTouched: []
+    };
+  }
+
+  const isNewerMonth = Boolean(!existingLatestMonth || incomingLatestMonth > existingLatestMonth);
+  let headers;
+  let rows;
+  if (isNewerMonth) {
+    // New month arrived -> clear ALL previous month data and start fresh
+    headers = incomingHeaders.slice();
+    rows = [];
+  } else {
+    // Same month update (or multiple tabs for the same month) -> merge cleanly
+    headers = existing.headers.slice();
+    rows = existing.rows.map(function (r) { return r.slice(); });
+  }
+
   const headerIndexMap = {};
   for (let c = 0; c < headers.length; c++) {
     headerIndexMap[wagesNormHeader_(headers[c])] = c;
   }
-
   const ensureHeader = function (name) {
     const clean = String(name || '').trim();
     if (!clean) return -1;
@@ -9595,113 +9711,75 @@ function wagesUpsertGridsIntoSheet_(grids, meta) {
   ensureHeader('Name');
   const baseSourceDateIdx = ensureHeader('Source Mail Date');
 
-  const rows = existing.rows.map(function (r) {
-    const copy = r.slice();
-    while (copy.length < headers.length) copy.push('');
-    return copy;
-  });
+  // Also ensure any existing row belongs strictly to incomingLatestMonth
+  if (!isNewerMonth) {
+    rows = rows.filter(function (r) {
+      const m = String(r[baseMonthIdx] || '').trim();
+      return !m || m === incomingLatestMonth;
+    });
+  }
 
-  const rowIndexByKey = {};
+  const rowIndexByClock = {};
   for (let r = 0; r < rows.length; r++) {
-    const m = String(rows[r][baseMonthIdx] || '').trim();
+    while (rows[r].length < headers.length) rows[r].push('');
     const cl = wagesStripZeros_(rows[r][baseClockIdx]) || wagesNormClock_(rows[r][baseClockIdx]).toLowerCase();
-    if (m && cl) rowIndexByKey[m + '::' + cl] = r;
+    if (cl) rowIndexByClock[cl] = r;
   }
 
   let importedRows = 0;
   let updatedRows = 0;
-  const monthsTouched = {};
-
-  for (let g = 0; g < grids.length; g++) {
-    const grid = grids[g].grid;
-    if (!Array.isArray(grid) || grid.length < 2) continue;
-    const headerRowIdx = wagesFindHeaderRowIndex_(grid);
-    const rawHeaders = grid[headerRowIdx];
-    if (!rawHeaders || !rawHeaders.length) continue;
-
-    const colMap = [];
-    let srcClockCol = -1;
-    let srcMonthCol = -1;
-    for (let c = 0; c < rawHeaders.length; c++) {
-      const hLabel = String(rawHeaders[c] || '').trim();
-      if (!hLabel) {
-        colMap.push(-1);
-        continue;
-      }
-      const hNorm = wagesNormHeader_(hLabel);
-      if (hNorm === 'clock' || hNorm === 'clock no' || hNorm === 'clock number' || hNorm === 'emp id' || hNorm === 'employee id') {
-        if (srcClockCol === -1) srcClockCol = c;
-        colMap.push(baseClockIdx);
-      } else if (hNorm === 'month' || hNorm === 'wage month' || hNorm === 'salary month' || hNorm === 'payroll month') {
-        if (srcMonthCol === -1) srcMonthCol = c;
-        colMap.push(baseMonthIdx);
-      } else {
-        colMap.push(ensureHeader(hLabel));
-      }
+  for (let i = 0; i < latestEntries.length; i++) {
+    const entry = latestEntries[i];
+    const clKey = wagesStripZeros_(entry.clock) || entry.clock.toLowerCase();
+    let targetRow;
+    let isUpdate = false;
+    if (rowIndexByClock.hasOwnProperty(clKey)) {
+      targetRow = rows[rowIndexByClock[clKey]];
+      isUpdate = true;
+    } else {
+      targetRow = new Array(headers.length).fill('');
     }
-    if (srcClockCol === -1) continue;
 
-    const bannerMonth = wagesDetectMonthFromGridBanner_(grid, headerRowIdx);
-    const gridMonth = bannerMonth || wagesMonthKeyFromText_(grids[g].sourceName, null) || fallbackMonth;
-
-    for (let r = headerRowIdx + 1; r < grid.length; r++) {
-      const srcRow = grid[r];
-      const clockVal = wagesNormClock_(srcRow[srcClockCol]);
-      if (!clockVal || !/\d/.test(clockVal)) continue;
-      if (/^(total|grand\s*total|sub\s*total|sl|clock)/i.test(clockVal)) continue;
-
-      const monthRaw = srcMonthCol !== -1 ? String(srcRow[srcMonthCol] || '').trim() : '';
-      const monthVal = monthRaw ? wagesMonthKeyFromText_(monthRaw, msgDate) : (gridMonth || fallbackMonth);
-      const key = monthVal + '::' + (wagesStripZeros_(clockVal) || clockVal.toLowerCase());
-
-      let targetRow;
-      let isUpdate = false;
-      if (rowIndexByKey.hasOwnProperty(key)) {
-        targetRow = rows[rowIndexByKey[key]];
-        isUpdate = true;
-      } else {
-        targetRow = new Array(headers.length).fill('');
-      }
+    const keys = Object.keys(entry.values);
+    for (let k = 0; k < keys.length; k++) {
+      const dstIdx = ensureHeader(keys[k]);
+      if (dstIdx === -1) continue;
       while (targetRow.length < headers.length) targetRow.push('');
+      const val = entry.values[keys[k]];
+      if (val !== '') targetRow[dstIdx] = val;
+    }
+    targetRow[baseMonthIdx] = incomingLatestMonth;
+    targetRow[baseClockIdx] = entry.clock;
+    targetRow[baseSourceDateIdx] = msgDateStr;
 
-      for (let c = 0; c < srcRow.length; c++) {
-        const dstIdx = colMap[c];
-        if (dstIdx === -1 || dstIdx === undefined) continue;
-        const val = String(srcRow[c] === null || srcRow[c] === undefined ? '' : srcRow[c]).trim();
-        if (val !== '') targetRow[dstIdx] = val;
-      }
-      targetRow[baseMonthIdx] = monthVal;
-      targetRow[baseClockIdx] = clockVal;
-      targetRow[baseSourceDateIdx] = msgDateStr;
-
-      if (isUpdate) {
-        updatedRows++;
-      } else {
-        rowIndexByKey[key] = rows.length;
-        rows.push(targetRow);
-        importedRows++;
-      }
-      monthsTouched[monthVal] = true;
+    if (isUpdate) {
+      updatedRows++;
+    } else {
+      rowIndexByClock[clKey] = rows.length;
+      rows.push(targetRow);
+      importedRows++;
     }
   }
 
-  if (importedRows > 0 || updatedRows > 0) {
-    for (let r = 0; r < rows.length; r++) {
-      while (rows[r].length < headers.length) rows[r].push('');
-    }
-    sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
-    sheet.getRange(1, 1, 1, headers.length).setFontWeight('bold');
-    sheet.setFrozenRows(1);
-    if (rows.length > 0) {
-      sheet.getRange(2, 1, rows.length, headers.length).setValues(rows);
-    }
+  for (let r = 0; r < rows.length; r++) {
+    while (rows[r].length < headers.length) rows[r].push('');
+  }
+
+  // Write fresh sheet when a newer month replaces old data (removes ALL previous month rows)
+  sheet.clearContents();
+  sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+  sheet.getRange(1, 1, 1, headers.length).setFontWeight('bold');
+  sheet.setFrozenRows(1);
+  if (rows.length > 0) {
+    sheet.getRange(2, 1, rows.length, headers.length).setValues(rows);
   }
 
   return {
     importedRows: importedRows,
     updatedRows: updatedRows,
+    clearedPreviousMonth: isNewerMonth && existing.rows.length > 0,
     totalRecords: rows.length,
-    monthsTouched: Object.keys(monthsTouched).sort().reverse()
+    monthsTouched: [incomingLatestMonth]
   };
 }
 

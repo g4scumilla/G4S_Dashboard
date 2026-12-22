@@ -35,11 +35,9 @@ const wagesState = {
   initialized: false,
   loadingMonths: false,
   loadingLookup: false,
-  syncingMail: false,
   monthsLoaded: false,
   months: [],
   latestMonth: '',
-  selectedMonth: '',
   totalRecords: 0,
   lastImport: null,
   endpointUnsupported: false,
@@ -49,7 +47,6 @@ const wagesState = {
   recent: [],
   deps: {
     isLoggedIn: () => false,
-    isAdminOrDev: () => false,
     getCurrentProfile: () => null,
     getApiUrl: () => '',
     t: (k) => k,
@@ -215,15 +212,10 @@ function syncAccessUI() {
     wagesState.deps && typeof wagesState.deps.isLoggedIn === 'function'
       ? Boolean(wagesState.deps.isLoggedIn())
       : false;
-  const adminOrDev =
-    wagesState.deps && typeof wagesState.deps.isAdminOrDev === 'function'
-      ? Boolean(wagesState.deps.isAdminOrDev())
-      : false;
-  const { gate, authContent, adminCard, myClockBtn } = wagesState.els;
+  const { gate, authContent, myClockBtn } = wagesState.els;
 
   if (gate) gate.classList.toggle('hidden', loggedIn);
   if (authContent) authContent.classList.toggle('hidden', !loggedIn);
-  if (adminCard) adminCard.classList.toggle('hidden', !loggedIn || !adminOrDev);
 
   const myClock = getProfileClock();
   if (myClockBtn) {
@@ -236,39 +228,23 @@ function syncAccessUI() {
   }
 }
 
-function renderMonthOptions() {
-  const { monthSelect, metaLine } = wagesState.els;
-  if (!monthSelect) return;
-  const currentVal = wagesState.selectedMonth || wagesState.latestMonth || '';
-  const options = [];
-  if (wagesState.months.length > 0) {
-    wagesState.months.forEach((m) => {
-      options.push(
-        `<option value="${escapeHtml(m)}">${escapeHtml(formatMonthLabel(m))}</option>`
-      );
-    });
-    options.push(
-      `<option value="ALL">${escapeHtml(tr('wages.allMonths', 'All Months'))}</option>`
-    );
-  } else {
-    options.push(
-      `<option value="">${escapeHtml(tr('wages.noMonthsYet', 'No wage months yet'))}</option>`
-    );
+function renderActiveMonth() {
+  const { activeMonth, metaLine } = wagesState.els;
+  if (activeMonth) {
+    if (wagesState.loadingMonths && !wagesState.latestMonth) {
+      activeMonth.textContent = tr('wages.loadingMonth', 'Loading...');
+    } else if (wagesState.latestMonth) {
+      activeMonth.textContent = formatMonthLabel(wagesState.latestMonth);
+    } else {
+      activeMonth.textContent = tr('wages.noMonthsYet', 'Not available yet');
+    }
   }
-  monthSelect.innerHTML = options.join('');
-  if (currentVal && (currentVal === 'ALL' || wagesState.months.includes(currentVal))) {
-    monthSelect.value = currentVal;
-  } else if (wagesState.latestMonth) {
-    monthSelect.value = wagesState.latestMonth;
-    wagesState.selectedMonth = wagesState.latestMonth;
-  }
-  monthSelect.disabled = wagesState.loadingMonths || wagesState.months.length === 0;
 
   if (metaLine) {
     if (wagesState.lastImport && wagesState.lastImport.at) {
       metaLine.textContent = tr(
         'wages.lastImportMeta',
-        'Last synced: {at} ({rows} records)',
+        'Last updated: {at} ({rows} records)',
         {
           at: wagesState.lastImport.at,
           rows: wagesState.totalRecords || wagesState.lastImport.rows || 0
@@ -277,12 +253,9 @@ function renderMonthOptions() {
       metaLine.classList.remove('hidden');
     } else if (wagesState.totalRecords > 0) {
       metaLine.textContent = tr(
-        'wages.recordsMeta',
-        '{rows} records available across {months} month(s)',
-        {
-          rows: wagesState.totalRecords,
-          months: wagesState.months.length
-        }
+        'wages.recordsMetaSingle',
+        '{rows} records available',
+        { rows: wagesState.totalRecords }
       );
       metaLine.classList.remove('hidden');
     } else {
@@ -446,7 +419,8 @@ function buildShareText(record, headers) {
       .map((h) => h.toLowerCase())
   );
   list.forEach((h) => {
-    if (shown.has(h.toLowerCase())) return;
+    const hLow = h.toLowerCase();
+    if (shown.has(hLow) || hLow === 'source mail date') return;
     const val = cleanVal(fields[h]);
     if (!val) return;
     lines.push(`${h}: ${val}`);
@@ -461,7 +435,7 @@ function renderLoadingCard() {
     <div class="ata-card wages-state-card">
       <div class="wages-spinner" aria-hidden="true"></div>
       <p class="wages-state-title">${escapeHtml(tr('wages.searching', 'Searching wage records...'))}</p>
-      <p class="wages-state-sub">${escapeHtml(tr('wages.searchingSub', 'Fetching data from Google Sheet.'))}</p>
+      <p class="wages-state-sub">${escapeHtml(tr('wages.searchingSub', 'Please wait a moment.'))}</p>
     </div>
   `;
 }
@@ -469,24 +443,17 @@ function renderLoadingCard() {
 function renderEmptyCard(clock, monthKey) {
   const { resultWrap } = wagesState.els;
   if (!resultWrap) return;
-  const msg =
-    monthKey && monthKey !== 'ALL'
-      ? tr('wages.notFoundMonth', 'No wage record found for Clock {clock} in {month}.', {
-          clock,
-          month: formatMonthLabel(monthKey)
-        })
-      : tr('wages.notFoundAny', 'No wage record found for Clock {clock}.', { clock });
-
-  const tryAllBtn =
-    monthKey && monthKey !== 'ALL' && wagesState.months.length > 1
-      ? `<button type="button" class="btn btn-secondary btn-compact wages-try-all-btn" data-wages-try-all="${escapeHtml(clock)}">${escapeHtml(tr('wages.searchAllMonths', 'Search All Months'))}</button>`
-      : '';
+  const msg = monthKey
+    ? tr('wages.notFoundMonth', 'No wage record found for Clock {clock} in {month}.', {
+        clock,
+        month: formatMonthLabel(monthKey)
+      })
+    : tr('wages.notFoundAny', 'No wage record found for Clock {clock}.', { clock });
 
   resultWrap.innerHTML = `
     <div class="ata-card wages-state-card">
       <p class="wages-state-title">${escapeHtml(tr('wages.noRecordTitle', 'No Wage Record Found'))}</p>
       <p class="wages-state-sub">${escapeHtml(msg)}</p>
-      ${tryAllBtn}
     </div>
   `;
 }
@@ -497,7 +464,7 @@ function renderInitialHint() {
   resultWrap.innerHTML = `
     <div class="ata-card wages-state-card wages-hint-card">
       <p class="wages-state-title">${escapeHtml(tr('wages.hintTitle', 'Search Monthly Wage Slip'))}</p>
-      <p class="wages-state-sub">${escapeHtml(tr('wages.hintSub', 'Select a month above and enter a Clock Number to view stored wage details.'))}</p>
+      <p class="wages-state-sub">${escapeHtml(tr('wages.hintSub', 'Enter a Clock Number to view wage details for the current month.'))}</p>
     </div>
   `;
 }
@@ -532,7 +499,8 @@ function renderRecordCardHtml(record, headers, idx) {
 
   const kvRows = [];
   list.forEach((h) => {
-    if (heroSkip.has(h.toLowerCase())) return;
+    const hLow = h.toLowerCase();
+    if (heroSkip.has(hLow) || hLow === 'source mail date') return;
     const rawVal = cleanVal(fields[h]);
     if (!rawVal) return;
     const norm = normalizeHeaderKey(h);
@@ -612,7 +580,7 @@ function renderResults(payload) {
   const headers = Array.isArray(payload && payload.headers) ? payload.headers : [];
 
   if (!records.length) {
-    renderEmptyCard(wagesState.lastQueryClock, wagesState.selectedMonth);
+    renderEmptyCard(wagesState.lastQueryClock, wagesState.latestMonth);
     return;
   }
 
@@ -680,17 +648,17 @@ async function shareSlip(idx) {
 async function fetchMonths({ force = false } = {}) {
   if (wagesState.loadingMonths) return;
   if (wagesState.monthsLoaded && !force) {
-    renderMonthOptions();
+    renderActiveMonth();
     return;
   }
   const apiUrl = wagesState.deps.getApiUrl();
   if (!apiUrl) {
-    setBanner('error', tr('wages.noApiUrl', 'Google Sheet API URL is not configured.'));
+    setBanner('error', tr('wages.noApiUrl', 'Wages service is temporarily unavailable.'));
     return;
   }
 
   wagesState.loadingMonths = true;
-  renderMonthOptions();
+  renderActiveMonth();
   try {
     const sep = apiUrl.includes('?') ? '&' : '?';
     const res = await fetch(`${apiUrl}${sep}action=wagesmonths&_ts=${Date.now()}`, {
@@ -705,13 +673,13 @@ async function fetchMonths({ force = false } = {}) {
           'warn',
           tr(
             'wages.redeployHint',
-            'Wages endpoint is not live on Google Apps Script yet. Update AttendanceCode.gs and deploy a New Version.'
+            'Monthly wage records are not ready yet. Please try again shortly.'
           )
         );
       } else {
         setBanner(
           'error',
-          (data && data.message) || tr('wages.loadMonthsErr', 'Could not load wage months from Google Sheet.')
+          tr('wages.loadMonthsErr', 'Could not load wage months right now.')
         );
       }
       return;
@@ -723,16 +691,10 @@ async function fetchMonths({ force = false } = {}) {
     wagesState.latestMonth = cleanVal(data.latestMonth || wagesState.months[0] || '');
     wagesState.totalRecords = Number(data.totalRecords || 0);
     wagesState.lastImport = data.lastImport || null;
-    if (!wagesState.selectedMonth || (wagesState.selectedMonth !== 'ALL' && !wagesState.months.includes(wagesState.selectedMonth))) {
-      wagesState.selectedMonth = wagesState.latestMonth;
-    }
-    if (!wagesState.months.length) {
+    if (!wagesState.latestMonth) {
       setBanner(
         'info',
-        tr(
-          'wages.emptySheet',
-          'No wage records found in the Wages sheet tab yet. Forward a wage email and sync it to start.'
-        )
+        tr('wages.emptySheet', 'No monthly wage records are available yet.')
       );
     } else {
       setBanner('', '');
@@ -740,15 +702,15 @@ async function fetchMonths({ force = false } = {}) {
   } catch (err) {
     setBanner(
       'error',
-      tr('wages.networkErr', 'Could not connect to Google Sheet. Check your internet and try again.')
+      tr('wages.networkErr', 'Could not connect. Check your internet and try again.')
     );
   } finally {
     wagesState.loadingMonths = false;
-    renderMonthOptions();
+    renderActiveMonth();
   }
 }
 
-async function performLookup(rawClock, { monthOverride = null, force = false } = {}) {
+async function performLookup(rawClock, { force = false } = {}) {
   const clock = normalizeClock(rawClock);
   if (!clock) {
     setBanner('warn', tr('wages.enterClock', 'Please enter a Clock Number first.'));
@@ -758,17 +720,11 @@ async function performLookup(rawClock, { monthOverride = null, force = false } =
 
   const apiUrl = wagesState.deps.getApiUrl();
   if (!apiUrl) {
-    setBanner('error', tr('wages.noApiUrl', 'Google Sheet API URL is not configured.'));
+    setBanner('error', tr('wages.noApiUrl', 'Wages service is temporarily unavailable.'));
     return;
   }
 
-  if (monthOverride !== null) {
-    wagesState.selectedMonth = monthOverride;
-    if (wagesState.els.monthSelect) wagesState.els.monthSelect.value = monthOverride;
-  }
-
-  const month = cleanVal(wagesState.selectedMonth);
-  const cacheKey = `${month || 'LATEST'}::${clock.toLowerCase()}`;
+  const cacheKey = `${wagesState.latestMonth || 'LATEST'}::${clock.toLowerCase()}`;
 
   wagesState.lastQueryClock = clock;
   if (wagesState.els.clockInput) wagesState.els.clockInput.value = clock;
@@ -793,7 +749,6 @@ async function performLookup(rawClock, { monthOverride = null, force = false } =
       clock,
       _ts: String(Date.now())
     });
-    if (month) params.set('month', month);
 
     const sep = apiUrl.includes('?') ? '&' : '?';
     const res = await fetch(`${apiUrl}${sep}${params.toString()}`, {
@@ -809,16 +764,16 @@ async function performLookup(rawClock, { monthOverride = null, force = false } =
           'warn',
           tr(
             'wages.redeployHint',
-            'Wages endpoint is not live on Google Apps Script yet. Update AttendanceCode.gs and deploy a New Version.'
+            'Monthly wage records are not ready yet. Please try again shortly.'
           )
         );
         renderInitialHint();
       } else {
         setBanner(
           'error',
-          (data && data.message) || tr('wages.lookupErr', 'Could not search wage records.')
+          tr('wages.lookupErr', 'Could not load wage records right now.')
         );
-        renderEmptyCard(clock, month);
+        renderEmptyCard(clock, wagesState.latestMonth);
       }
       return;
     }
@@ -828,8 +783,7 @@ async function performLookup(rawClock, { monthOverride = null, force = false } =
       wagesState.months = data.months;
       wagesState.latestMonth = cleanVal(data.latestMonth || data.months[0]);
       wagesState.monthsLoaded = true;
-      if (!wagesState.selectedMonth) wagesState.selectedMonth = wagesState.latestMonth;
-      renderMonthOptions();
+      renderActiveMonth();
     }
 
     wagesState.lookupCache.set(cacheKey, data);
@@ -842,81 +796,19 @@ async function performLookup(rawClock, { monthOverride = null, force = false } =
       saveRecentClock(summary.clock || clock, summary.name || '');
       if (typeof wagesState.deps.recordMasterlog === 'function') {
         try {
-          wagesState.deps.recordMasterlog('wages_lookup', `Wage lookup for ${clock} (${month || 'latest'})`);
+          wagesState.deps.recordMasterlog('wages_lookup', `Wage lookup for ${clock}`);
         } catch (_) {}
       }
     }
   } catch (err) {
     setBanner(
       'error',
-      tr('wages.networkErr', 'Could not connect to Google Sheet. Check your internet and try again.')
+      tr('wages.networkErr', 'Could not connect. Check your internet and try again.')
     );
-    renderEmptyCard(clock, month);
+    renderEmptyCard(clock, wagesState.latestMonth);
   } finally {
     wagesState.loadingLookup = false;
     if (wagesState.els.searchBtn) wagesState.els.searchBtn.disabled = false;
-  }
-}
-
-async function handleSyncMailClick() {
-  if (wagesState.syncingMail) return;
-  const apiUrl = wagesState.deps.getApiUrl();
-  if (!apiUrl) {
-    setBanner('error', tr('wages.noApiUrl', 'Google Sheet API URL is not configured.'));
-    return;
-  }
-  const { syncMailBtn, syncMailStatus } = wagesState.els;
-  wagesState.syncingMail = true;
-  if (syncMailBtn) syncMailBtn.disabled = true;
-  if (syncMailStatus) {
-    syncMailStatus.textContent = tr('wages.syncingMail', 'Checking forwarded wage emails in Gmail...');
-    syncMailStatus.classList.remove('hidden');
-  }
-
-  try {
-    const res = await fetch(apiUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action: 'importwagesmail' })
-    });
-    const data = await res.json();
-    if (!data || !data.ok) {
-      const errMsg =
-        data && data.code === 'UNKNOWN_ACTION'
-          ? tr(
-              'wages.redeployHint',
-              'Wages endpoint is not live on Google Apps Script yet. Update AttendanceCode.gs and deploy a New Version.'
-            )
-          : (data && data.message) || tr('wages.syncMailErr', 'Could not import wage emails.');
-      setBanner('warn', errMsg);
-      if (syncMailStatus) syncMailStatus.textContent = errMsg;
-      return;
-    }
-
-    wagesState.lookupCache.clear();
-    wagesState.monthsLoaded = false;
-    await fetchMonths({ force: true });
-
-    const summaryMsg =
-      data.message ||
-      tr('wages.syncMailDone', 'Imported {imported} new, updated {updated} records from {emails} email(s).', {
-        imported: data.importedRows || 0,
-        updated: data.updatedRows || 0,
-        emails: data.processedEmails || 0
-      });
-    setBanner('ok', summaryMsg);
-    if (syncMailStatus) syncMailStatus.textContent = summaryMsg;
-
-    if (wagesState.lastQueryClock) {
-      await performLookup(wagesState.lastQueryClock, { force: true });
-    }
-  } catch (_) {
-    const msg = tr('wages.networkErr', 'Could not connect to Google Sheet. Check your internet and try again.');
-    setBanner('error', msg);
-    if (syncMailStatus) syncMailStatus.textContent = msg;
-  } finally {
-    wagesState.syncingMail = false;
-    if (syncMailBtn) syncMailBtn.disabled = false;
   }
 }
 
@@ -929,7 +821,7 @@ function syncClearBtn() {
 function handleOpenView() {
   syncAccessUI();
   renderRecentChips();
-  renderMonthOptions();
+  renderActiveMonth();
   if (!wagesState.deps.isLoggedIn()) {
     setBanner('', '');
     return;
@@ -950,7 +842,7 @@ export function initWagesModule(deps = {}) {
     bannerText: $('wages-banner-text'),
     gate: $('wages-gate'),
     authContent: $('wages-auth-content'),
-    monthSelect: $('wages-month-select'),
+    activeMonth: $('wages-active-month'),
     refreshBtn: $('wages-refresh-btn'),
     metaLine: $('wages-meta-line'),
     searchForm: $('wages-search-form'),
@@ -961,10 +853,7 @@ export function initWagesModule(deps = {}) {
     recentWrap: $('wages-recent-wrap'),
     recentList: $('wages-recent-list'),
     recentClearBtn: $('wages-recent-clear-btn'),
-    resultWrap: $('wages-result-wrap'),
-    adminCard: $('wages-admin-card'),
-    syncMailBtn: $('wages-sync-mail-btn'),
-    syncMailStatus: $('wages-sync-mail-status')
+    resultWrap: $('wages-result-wrap')
   };
 
   if (wagesState.initialized) return;
@@ -974,13 +863,11 @@ export function initWagesModule(deps = {}) {
     searchForm,
     clockInput,
     clearBtn,
-    monthSelect,
     refreshBtn,
     myClockBtn,
     recentList,
     recentClearBtn,
-    resultWrap,
-    syncMailBtn
+    resultWrap
   } = wagesState.els;
 
   if (searchForm) {
@@ -1005,15 +892,6 @@ export function initWagesModule(deps = {}) {
       syncClearBtn();
       setBanner('', '');
       renderInitialHint();
-    });
-  }
-
-  if (monthSelect) {
-    monthSelect.addEventListener('change', () => {
-      wagesState.selectedMonth = monthSelect.value;
-      if (wagesState.lastQueryClock) {
-        performLookup(wagesState.lastQueryClock);
-      }
     });
   }
 
@@ -1059,29 +937,24 @@ export function initWagesModule(deps = {}) {
       if (shareBtn) {
         const idx = parseInt(shareBtn.getAttribute('data-wages-share-idx') || '0', 10);
         shareSlip(Number.isFinite(idx) ? idx : 0);
-        return;
-      }
-      const tryAllBtn = e.target.closest('[data-wages-try-all]');
-      if (tryAllBtn) {
-        performLookup(tryAllBtn.getAttribute('data-wages-try-all') || '', { monthOverride: 'ALL' });
       }
     });
   }
 
-  if (syncMailBtn) {
-    syncMailBtn.addEventListener('click', handleSyncMailClick);
-  }
-
   window.addEventListener('g4s:open-wages', handleOpenView);
+  window.addEventListener('g4s:wages-updated', () => {
+    wagesState.lookupCache.clear();
+    wagesState.monthsLoaded = false;
+  });
   syncAccessUI();
   renderRecentChips();
-  renderMonthOptions();
+  renderActiveMonth();
 }
 
 export function refreshWagesLanguage() {
   if (!wagesState.initialized) return;
   syncAccessUI();
-  renderMonthOptions();
+  renderActiveMonth();
   renderRecentChips();
   if (wagesState.lastResult) {
     renderResults(wagesState.lastResult);

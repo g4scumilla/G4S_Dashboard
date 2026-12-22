@@ -3753,6 +3753,18 @@
                     </div>
                     <p id="srun-email-meta" class="srun-email-meta" data-i18n="srun.emailHint">Optional Gmail label: G4S-Guards-Sync (processed emails get labeled G4S-Guards-Synced so they never import twice).</p>
                   </section>
+
+                  <section class="ata-card srun-card srun-email-card" aria-label="Wages Mail Sync">
+                    <div class="srun-key-head">
+                      <span class="srun-key-lbl" data-i18n="srun.wagesTitle">4. Wages Mail Sync (Gmail → Wages Tab)</span>
+                    </div>
+                    <p class="srun-task-desc srun-bank-desc" data-i18n="srun.wagesDesc">Runs automatically via Card 3's daily schedule whenever a Wage Summary / Salary / Payroll mail arrives. Only the newest month is kept — all previous month rows are automatically cleared from the Wages tab.</p>
+                    <div class="srun-email-actions">
+                      <button type="button" id="srun-wages-sync-btn" class="btn btn-primary btn-compact srun-run-btn" data-i18n="srun.wagesSyncBtn">Sync Wage Mail</button>
+                      <button type="button" id="srun-wages-rescan-btn" class="btn btn-secondary btn-compact srun-mini-btn" data-i18n="srun.wagesRescanBtn">Re-scan All</button>
+                    </div>
+                    <p id="srun-wages-meta" class="srun-email-meta" data-i18n="srun.wagesHint">Manual buttons are only for Developer testing/backfill. Normal monthly updates happen automatically with zero clicks.</p>
+                  </section>
                 </div>
               </details>
 
@@ -3877,7 +3889,7 @@
                 <div class="ata-header-copy">
                   <span class="menu-mod-eyebrow" data-i18n="menuHeader.eyebrow.wages">Operations · Monthly Wages</span>
                   <h2 class="ata-header-title" data-i18n="tools.wages.title">Wages</h2>
-                  <p class="ata-header-sub" data-i18n="tools.wages.viewSub">Search monthly wage records stored from forwarded wage mails by Clock Number.</p>
+                  <p class="ata-header-sub" data-i18n="tools.wages.viewSub">Search monthly wage details by Clock Number.</p>
                 </div>
               </div>
             </header>
@@ -3903,11 +3915,11 @@
             <div id="wages-auth-content" class="wages-stack">
               <section class="ata-card wages-search-card" aria-label="Search Monthly Wages">
                 <div class="wages-toolbar">
-                  <div class="wages-month-field">
-                    <label for="wages-month-select" class="wages-field-lbl" data-i18n="wages.monthLabel">Wage Month</label>
-                    <select id="wages-month-select" class="wages-month-select" aria-label="Wage Month"></select>
+                  <div class="wages-month-readonly">
+                    <span class="wages-field-lbl" data-i18n="wages.monthLabel">Wage Month</span>
+                    <span id="wages-active-month" class="wages-active-month-pill" aria-live="polite">—</span>
                   </div>
-                  <button type="button" id="wages-refresh-btn" class="btn btn-secondary btn-compact wages-refresh-btn" data-i18n-aria-label="wages.refreshAria" aria-label="Refresh months">
+                  <button type="button" id="wages-refresh-btn" class="btn btn-secondary btn-compact wages-refresh-btn" data-i18n-aria-label="wages.refreshAria" aria-label="Refresh wages">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                       <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
                       <path d="M3 3v5h5"></path>
@@ -3964,17 +3976,6 @@
               </section>
 
               <div id="wages-result-wrap" class="wages-result-wrap"></div>
-
-              <section id="wages-admin-card" class="ata-card wages-admin-card hidden" aria-label="Sync Wage Emails">
-                <div class="wages-admin-copy">
-                  <h3 class="wages-admin-title" data-i18n="wages.adminSyncTitle">Forwarded Wage Mail Sync</h3>
-                  <p class="wages-admin-sub" data-i18n="wages.adminSyncSub">Checks Gmail for newly forwarded wage mails and updates the Wages tab in your Google Sheet without duplicating existing month records.</p>
-                  <p id="wages-sync-mail-status" class="wages-sync-status hidden"></p>
-                </div>
-                <button type="button" id="wages-sync-mail-btn" class="btn btn-secondary btn-compact wages-sync-btn">
-                  <span data-i18n="wages.syncMailBtn">Sync Wage Mail Now</span>
-                </button>
-              </section>
             </div>
           </div>
         </div>

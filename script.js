@@ -828,7 +828,6 @@ function init() {
   });
   initWagesModule({
     isLoggedIn: isAnyUserLoggedIn,
-    isAdminOrDev: () => isAttendanceAdminLoggedIn() || isDeveloperLoggedIn(),
     getCurrentProfile: () => {
       const officer = isOfficerLoggedIn() ? getActiveOfficerUser() : null;
       if (officer) {

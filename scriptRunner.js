@@ -168,6 +168,18 @@ function syncPermanentButtons() {
       ? tr('srun.running', 'Running...')
       : tr('srun.emailRunBtn', 'Sync Emails Now');
   }
+  if (state.els.wagesSyncBtn) {
+    state.els.wagesSyncBtn.disabled = isBusy;
+    state.els.wagesSyncBtn.textContent = state.runningTaskId === 'wages_mail_sync'
+      ? tr('srun.running', 'Running...')
+      : tr('srun.wagesSyncBtn', 'Sync Wage Mail');
+  }
+  if (state.els.wagesRescanBtn) {
+    state.els.wagesRescanBtn.disabled = isBusy;
+    state.els.wagesRescanBtn.textContent = state.runningTaskId === 'wages_mail_rescan'
+      ? tr('srun.running', 'Running...')
+      : tr('srun.wagesRescanBtn', 'Re-scan All');
+  }
 }
 
 function renderUploadedFilePill(kind) {
@@ -708,6 +720,9 @@ export function initScriptRunnerModule(deps) {
     emailPreviewBtn: $('srun-email-preview-btn'),
     emailRunBtn: $('srun-email-run-btn'),
     emailMeta: $('srun-email-meta'),
+    wagesSyncBtn: $('srun-wages-sync-btn'),
+    wagesRescanBtn: $('srun-wages-rescan-btn'),
+    wagesMeta: $('srun-wages-meta'),
     otherCount: $('srun-other-count'),
     keyStatus: $('srun-key-status'),
     refreshBtn: $('srun-refresh-btn'),
@@ -817,6 +832,14 @@ export function initScriptRunnerModule(deps) {
     });
   }
 
+  if (state.els.wagesSyncBtn) {
+    state.els.wagesSyncBtn.addEventListener('click', () => runWagesMailSync({ force: false }));
+  }
+
+  if (state.els.wagesRescanBtn) {
+    state.els.wagesRescanBtn.addEventListener('click', () => runWagesMailSync({ force: true }));
+  }
+
   if (state.els.keyToggle && state.els.keyInput) {
     state.els.keyToggle.addEventListener('click', () => {
       const hidden = state.els.keyInput.type === 'password';
@@ -854,6 +877,61 @@ export function initScriptRunnerModule(deps) {
   window.addEventListener('g4s:open-script-runner', () => {
     openScriptRunnerView();
   });
+}
+
+async function runWagesMailSync({ force = false } = {}) {
+  if (!syncGate()) return;
+  if (state.runningTaskId) return;
+  const taskId = force ? 'wages_mail_rescan' : 'wages_mail_sync';
+  state.runningTaskId = taskId;
+  syncPermanentButtons();
+  showBanner(
+    'info',
+    force
+      ? 'Re-scanning Wage Summary / Salary emails in Gmail...'
+      : 'Checking Gmail for new Wage Summary / Salary emails...'
+  );
+
+  try {
+    const res = await fetch(SCRIPT_RUNNER_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'importwagesmail', force: Boolean(force) })
+    });
+    const data = await res.json();
+    const ok = Boolean(data && data.ok);
+    state.lastResult = {
+      ok,
+      title: force ? '4. Wages Mail Sync (Re-scan All)' : '4. Wages Mail Sync',
+      ranAt: new Date().toLocaleString(),
+      data
+    };
+    renderResult();
+
+    if (!ok) {
+      const code = String((data && data.code) || '');
+      const msg =
+        code === 'UNKNOWN_ACTION'
+          ? tr(
+              'srun.wagesRedeployHint',
+              'Wages endpoint is not live in Apps Script yet. Wait for GitHub auto-deploy to finish or deploy a New Version.'
+            )
+          : (data && data.message) || tr('srun.runFailed', 'Task failed.');
+      showBanner('error', msg);
+      return;
+    }
+
+    if (state.els.wagesMeta && data.lastImport && data.lastImport.at) {
+      state.els.wagesMeta.textContent = `Last wages sync: ${data.lastImport.at} · Total records: ${data.totalRecords || 0} · Months: ${(data.monthsTouched || []).join(', ') || 'none touched'}`;
+    }
+    showBanner('success', data.message || 'Wages mail sync complete.');
+    window.dispatchEvent(new CustomEvent('g4s:wages-updated'));
+  } catch (err) {
+    showBanner('error', `Network error: ${String((err && err.message) || err)}`);
+  } finally {
+    state.runningTaskId = '';
+    syncPermanentButtons();
+  }
 }
 
 export function openScriptRunnerView() {
