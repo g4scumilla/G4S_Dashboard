@@ -1,6 +1,30 @@
 import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
 
+interface AndroidBlobBridge {
+  saveBase64File?: (dataUrl: string, fileName: string, mimeType: string) => void;
+  downloadBase64File?: (dataUrl: string, fileName: string, mimeType: string) => void;
+  shareText?: (title: string, text: string) => void;
+}
+
+interface AndroidAppPrintBridge {
+  printPage?: (jobName: string) => void;
+}
+
+function getAndroidBlobBridge(): AndroidBlobBridge | null {
+  const w = window as unknown as { AndroidBlobBridge?: AndroidBlobBridge };
+  return w.AndroidBlobBridge || null;
+}
+
+function getAndroidAppBridge(): AndroidAppPrintBridge | null {
+  const w = window as unknown as { AndroidAppBridge?: AndroidAppPrintBridge };
+  return w.AndroidAppBridge || null;
+}
+
+export function isAndroidApkBridgeActive(): boolean {
+  return Boolean(getAndroidBlobBridge());
+}
+
 /**
  * Replaces any remaining oklch/oklab/color-mix functions in a CSS string
  * with safe RGB/hex values so html2canvas 1.4.1 never throws a parse error.
@@ -94,7 +118,7 @@ export async function ensureHtml2CanvasSafeStyles(): Promise<void> {
 
 export async function renderElementToCanvas(
   element: HTMLElement,
-  windowWidth = 600
+  windowWidth = 794
 ): Promise<HTMLCanvasElement> {
   await ensureHtml2CanvasSafeStyles();
   return html2canvas(element, {
@@ -107,6 +131,12 @@ export async function renderElementToCanvas(
       const brimpRoot = clonedDoc.getElementById('brimp-root');
       if (brimpRoot) {
         brimpRoot.setAttribute('data-theme', 'light');
+      }
+      const portalLayers = Array.from(
+        clonedDoc.querySelectorAll<HTMLElement>('.brimp-portal-layer')
+      );
+      for (const layer of portalLayers) {
+        layer.setAttribute('data-theme', 'light');
       }
       const stages = Array.from(
         clonedDoc.querySelectorAll<HTMLElement>('.summary-pdf-stage')
@@ -194,6 +224,21 @@ export function canvasToA4Pdf(canvas: HTMLCanvasElement, marginMm = 10): jsPDF {
   return pdf;
 }
 
+export function blobToDataUri(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      if (typeof reader.result === 'string') {
+        resolve(reader.result);
+      } else {
+        reject(new Error('Failed to encode file data URI'));
+      }
+    };
+    reader.onerror = () => reject(reader.error || new Error('FileReader failed'));
+    reader.readAsDataURL(blob);
+  });
+}
+
 export function downloadDataUri(dataUri: string, filename: string): void {
   try {
     const link = document.createElement('a');
@@ -207,14 +252,160 @@ export function downloadDataUri(dataUri: string, filename: string): void {
   }
 }
 
+export function downloadBlobInBrowser(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
+  try {
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  } finally {
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  }
+}
+
+export async function shareFileSmart(options: {
+  blob?: Blob;
+  dataUri?: string;
+  filename: string;
+  mimeType: string;
+  title?: string;
+  text?: string;
+}): Promise<'shared' | 'saved' | 'cancelled'> {
+  const { blob, dataUri, filename, mimeType, title, text } = options;
+  const androidBridge = getAndroidBlobBridge();
+
+  if (androidBridge && typeof androidBridge.saveBase64File === 'function') {
+    const encoded = dataUri || (blob ? await blobToDataUri(blob) : '');
+    if (encoded) {
+      androidBridge.saveBase64File(encoded, filename, mimeType);
+      return 'shared';
+    }
+  }
+
+  let fileBlob = blob;
+  if (!fileBlob && dataUri) {
+    const res = await fetch(dataUri);
+    fileBlob = await res.blob();
+  }
+
+  if (fileBlob) {
+    try {
+      const file = new File([fileBlob], filename, { type: mimeType });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({
+          files: [file],
+          title: title || filename,
+          text: text || title || filename,
+        });
+        return 'shared';
+      }
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        return 'cancelled';
+      }
+    }
+    downloadBlobInBrowser(fileBlob, filename);
+    return 'saved';
+  }
+
+  if (dataUri) {
+    downloadDataUri(dataUri, filename);
+    return 'saved';
+  }
+  return 'cancelled';
+}
+
+export async function downloadFileSmart(options: {
+  blob?: Blob;
+  dataUri?: string;
+  filename: string;
+  mimeType: string;
+}): Promise<'downloaded' | 'shared'> {
+  const { blob, dataUri, filename, mimeType } = options;
+  const androidBridge = getAndroidBlobBridge();
+
+  if (androidBridge) {
+    const encoded = dataUri || (blob ? await blobToDataUri(blob) : '');
+    if (encoded) {
+      if (typeof androidBridge.downloadBase64File === 'function') {
+        androidBridge.downloadBase64File(encoded, filename, mimeType);
+        return 'downloaded';
+      }
+      if (typeof androidBridge.saveBase64File === 'function') {
+        androidBridge.saveBase64File(encoded, filename, mimeType);
+        return 'shared';
+      }
+    }
+  }
+
+  if (blob) {
+    downloadBlobInBrowser(blob, filename);
+    return 'downloaded';
+  }
+  if (dataUri) {
+    downloadDataUri(dataUri, filename);
+    return 'downloaded';
+  }
+  return 'downloaded';
+}
+
+export async function shareTextSmart(
+  title: string,
+  text: string
+): Promise<'shared' | 'copied' | 'cancelled'> {
+  const cleanText = text.trim();
+  if (!cleanText) return 'cancelled';
+
+  const androidBridge = getAndroidBlobBridge();
+  if (androidBridge && typeof androidBridge.shareText === 'function') {
+    androidBridge.shareText(title, cleanText);
+    return 'shared';
+  }
+
+  if (typeof navigator.share === 'function') {
+    try {
+      await navigator.share({ title, text: cleanText });
+      return 'shared';
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        return 'cancelled';
+      }
+    }
+  }
+
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+    await navigator.clipboard.writeText(cleanText);
+    return 'copied';
+  }
+
+  const ta = document.createElement('textarea');
+  ta.value = cleanText;
+  ta.style.position = 'fixed';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  document.execCommand('copy');
+  ta.remove();
+  return 'copied';
+}
+
 export function triggerAndroidPrint(
-  mode: 'printing-memo' | 'printing-report' | 'printing-summary'
+  mode: 'printing-memo' | 'printing-report' | 'printing-summary',
+  jobName?: string
 ) {
   document.body.classList.add(mode);
+  const appBridge = getAndroidAppBridge();
   setTimeout(() => {
-    window.print();
+    if (appBridge && typeof appBridge.printPage === 'function') {
+      appBridge.printPage(jobName || 'G4S_BRIMP_Document');
+    } else {
+      window.print();
+    }
     setTimeout(() => {
       document.body.classList.remove(mode);
-    }, 1000);
+    }, 1500);
   }, 150);
 }

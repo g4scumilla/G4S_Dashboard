@@ -1,10 +1,13 @@
 import React, { useEffect, useRef, useState, useMemo, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { EMBEDDED_LOGO_B64 } from './embeddedAssets';
 import {
   canvasToA4Pdf,
   canvasToPdf,
-  downloadDataUri,
+  downloadFileSmart,
   renderElementToCanvas,
+  shareFileSmart,
+  shareTextSmart,
   triggerAndroidPrint,
 } from './exportHelper';
 import {
@@ -274,6 +277,27 @@ const getDhakaMonthKey = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 };
 
+const getDhakaLast30Start = () => {
+  const d = getDhakaDateObj();
+  d.setDate(d.getDate() - 29);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+    d.getDate()
+  ).padStart(2, '0')}`;
+};
+
+const getDhakaLastMonthRange = () => {
+  const d = getDhakaDateObj();
+  const firstPrev = new Date(d.getFullYear(), d.getMonth() - 1, 1);
+  const lastPrev = new Date(d.getFullYear(), d.getMonth(), 0);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return {
+    start: `${firstPrev.getFullYear()}-${pad(firstPrev.getMonth() + 1)}-01`,
+    end: `${lastPrev.getFullYear()}-${pad(lastPrev.getMonth() + 1)}-${pad(
+      lastPrev.getDate()
+    )}`,
+  };
+};
+
 const getTxnId = (key?: string) => {
   if (!key) return 'G4S000000';
   const clean = key.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
@@ -375,6 +399,7 @@ export default function App({
 
   // New Entry Form State
   const [staffSearchQuery, setStaffSearchQuery] = useState('');
+  const [showStaffBrowse, setShowStaffBrowse] = useState(false);
   const [selectedStaff, setSelectedStaff] = useState<{
     id: string;
     name: string;
@@ -385,6 +410,12 @@ export default function App({
   const [entryDate, setEntryDate] = useState(() => getDhakaDate());
   const [entryNote, setEntryNote] = useState('');
   const [entryType, setEntryType] = useState<'income' | 'expense'>('expense');
+  const [postingTxn, setPostingTxn] = useState(false);
+
+  // Directory & History Filters
+  const [usersSearchQuery, setUsersSearchQuery] = useState('');
+  const [usersBalanceFilter, setUsersBalanceFilter] = useState<'all' | 'pos' | 'neg' | 'zero'>('all');
+  const [staffMgmtSearch, setStaffMgmtSearch] = useState('');
 
   // Staff Management Form State
   const [showAddStaffForm, setShowAddStaffForm] = useState(false);
@@ -410,6 +441,9 @@ export default function App({
   // History Filters
   const [histStart, setHistStart] = useState(() => getDhakaFirstOfMonth());
   const [histEnd, setHistEnd] = useState(() => getDhakaDate());
+  const [histSearch, setHistSearch] = useState('');
+  const [histStaffId, setHistStaffId] = useState('');
+  const [histTypeFilter, setHistTypeFilter] = useState<'all' | 'income' | 'expense'>('all');
 
   // Reports Filters & Generated State
   const [reportStart, setReportStart] = useState(() => getDhakaFirstOfMonth());
@@ -417,7 +451,7 @@ export default function App({
   const [reportStaffId, setReportStaffId] = useState('');
   const [reportGenerated, setReportGenerated] = useState(false);
 
-  // Memo Modal State (Single clean preview - never duplicated)
+  // Memo & Export States (Single clean preview - never duplicated)
   const [memoModalOpen, setMemoModalOpen] = useState(false);
   const [currentMemoData, setCurrentMemoData] = useState<
     | ({ isStaff: true; id: string; name: string })
@@ -426,6 +460,8 @@ export default function App({
   >(null);
   const [exportingMemo, setExportingMemo] = useState(false);
   const [exportingSummary, setExportingSummary] = useState(false);
+  const [exportingReport, setExportingReport] = useState(false);
+  const [exportingOfficerPdf, setExportingOfficerPdf] = useState(false);
 
   // JSON Export / Old-App Import State
   const importFileRef = useRef<HTMLInputElement | null>(null);
@@ -446,7 +482,7 @@ export default function App({
     onConfirm: () => void;
   } | null>(null);
 
-  const handleExportVaultJson = () => {
+  const handleExportVaultJson = async (mode: 'save' | 'share' = 'save') => {
     try {
       const payload = {
         format: 'brimp_vault_backup',
@@ -456,18 +492,29 @@ export default function App({
         logs: logsMap,
         notice,
       };
+      const filename = `brimp-vault-backup-${getDhakaDate()}.json`;
       const blob = new Blob([JSON.stringify(payload, null, 2)], {
         type: 'application/json',
       });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `brimp-vault-backup-${getDhakaDate()}.json`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-      showToast('Vault JSON backup exported.', 'success');
+      if (mode === 'share') {
+        const res = await shareFileSmart({
+          blob,
+          filename,
+          mimeType: 'application/json',
+          title: 'G4S BRIMP Vault Backup',
+          text: `G4S BRIMP JSON Backup (${getDhakaDate()})`,
+        });
+        if (res === 'saved') {
+          showToast(`Saved ${filename}`, 'success');
+        }
+      } else {
+        await downloadFileSmart({
+          blob,
+          filename,
+          mimeType: 'application/json',
+        });
+        showToast(`Saved ${filename}`, 'success');
+      }
     } catch (err) {
       console.error('BRIMP export error:', err);
       showToast('Failed to export JSON backup.', 'error');
@@ -1121,10 +1168,10 @@ export default function App({
   };
 
   const handlePostTxn = async () => {
-    if (!isLoggedIn) return;
+    if (!isLoggedIn || postingTxn) return;
     const amt = Number(entryAmt);
-    if (!selectedStaff || !amt || !entryDate) {
-      showToast('Select staff and fill all fields', 'error');
+    if (!selectedStaff || !Number.isFinite(amt) || amt <= 0 || !entryDate) {
+      showToast('Select staff, valid amount (> 0), and date', 'error');
       return;
     }
     const sid = selectedStaff.id;
@@ -1134,58 +1181,65 @@ export default function App({
       return;
     }
 
-    const newBal =
-      entryType === 'income'
-        ? Number(staff.balance || 0) + amt
-        : Number(staff.balance || 0) - amt;
+    setPostingTxn(true);
+    try {
+      const newBal =
+        entryType === 'income'
+          ? Number(staff.balance || 0) + amt
+          : Number(staff.balance || 0) - amt;
 
-    const newKey = `txn_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-    const ts = Date.now();
-    const logRecord: Omit<TransactionLog, 'key'> = {
-      staffId: sid,
-      staffName: staff.name,
-      amount: amt,
-      type: entryType,
-      date: entryDate,
-      cat: entryCat,
-      note: entryNote,
-      ts,
-    };
-    const nextStaffMember: StaffMember = { ...staff, balance: newBal };
+      const newKey = `txn_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      const ts = Date.now();
+      const logRecord: Omit<TransactionLog, 'key'> = {
+        staffId: sid,
+        staffName: staff.name,
+        amount: amt,
+        type: entryType,
+        date: entryDate,
+        cat: entryCat,
+        note: entryNote,
+        ts,
+      };
+      const nextStaffMember: StaffMember = { ...staff, balance: newBal };
 
-    const nextLogs = { ...logsMap, [newKey]: logRecord };
-    const nextStaff = {
-      ...staffData,
-      [sid]: nextStaffMember,
-    };
-    setLogsMap(nextLogs);
-    setStaffData(nextStaff);
-    saveJson(LS_LOGS, nextLogs);
-    saveJson(LS_STAFF, nextStaff);
+      const nextLogs = { ...logsMap, [newKey]: logRecord };
+      const nextStaff = {
+        ...staffData,
+        [sid]: nextStaffMember,
+      };
+      setLogsMap(nextLogs);
+      setStaffData(nextStaff);
+      saveJson(LS_LOGS, nextLogs);
+      saveJson(LS_STAFF, nextStaff);
 
-    const txnDataForMemo: TransactionLog = {
-      key: newKey,
-      ...logRecord,
-      sb: newBal,
-    };
+      const txnDataForMemo: TransactionLog = {
+        key: newKey,
+        ...logRecord,
+        sb: newBal,
+      };
 
-    setSelectedStaff(null);
-    setEntryAmt('');
-    setEntryNote('');
-    showPage('dashboard-page', 'nav-home');
-    setCurrentMemoData(txnDataForMemo);
-    setMemoModalOpen(true);
+      setSelectedStaff(null);
+      setShowStaffBrowse(false);
+      setEntryAmt('');
+      setEntryNote('');
+      showPage('dashboard-page', 'nav-home');
+      setCurrentMemoData(txnDataForMemo);
+      setMemoModalOpen(true);
 
-    await mutateVault({
-      kind: 'set_log',
-      targetId: newKey,
-      payload: logRecord,
-    });
-    await mutateVault({
-      kind: 'set_staff',
-      targetId: sid,
-      payload: nextStaffMember,
-    });
+      await mutateVault({
+        kind: 'set_log',
+        targetId: newKey,
+        payload: logRecord,
+      });
+      await mutateVault({
+        kind: 'set_staff',
+        targetId: sid,
+        payload: nextStaffMember,
+      });
+      showToast('Transaction posted & synced!', 'success');
+    } finally {
+      setPostingTxn(false);
+    }
   };
 
   const handleDeleteTxn = (
@@ -1270,71 +1324,60 @@ export default function App({
   };
 
   // ==================== MEMO, SUMMARY & REPORT EXPORT ====================
-  const shareMemoImage = async () => {
-    if (!currentMemoData || exportingMemo) return;
-    const element = document.getElementById('memo-pdf-content');
-    if (!element) return;
-
-    setExportingMemo(true);
-    const originalWidth = element.style.width;
-    const originalMargin = element.style.margin;
-    const originalMaxWidth = element.style.maxWidth;
-
-    element.style.width = '600px';
-    element.style.margin = '0 auto';
-    element.style.maxWidth = 'none';
-
-    try {
-      const canvas = await renderElementToCanvas(element, 600);
-
-      element.style.width = originalWidth;
-      element.style.margin = originalMargin;
-      element.style.maxWidth = originalMaxWidth;
-
-      const filename = currentMemoData.isStaff
-        ? `Staff_Profile_${currentMemoData.id}.png`
-        : `Memo_${getTxnId(currentMemoData.key)}.png`;
-      const shareTitle = 'Last Transaction Update';
-      const shareText = 'Last Transaction Update';
-      const imgDataUrl = canvas.toDataURL('image/png');
-
-      canvas.toBlob(async (blob) => {
-        if (blob) {
-          const file = new File([blob], filename, { type: 'image/png' });
-          if (navigator.canShare && navigator.canShare({ files: [file] })) {
-            try {
-              await navigator.share({
-                files: [file],
-                title: shareTitle,
-                text: shareText,
-              });
-              setExportingMemo(false);
-              return;
-            } catch {
-              // Fall through to local data URI download
-            }
-          }
-        }
-        downloadDataUri(imgDataUrl, filename);
-        setExportingMemo(false);
-        showToast(`Saved ${filename} to device!`, 'success');
-      }, 'image/png');
-    } catch (e) {
-      element.style.width = originalWidth;
-      element.style.margin = originalMargin;
-      element.style.maxWidth = originalMaxWidth;
-      setExportingMemo(false);
-      console.error('Image export error:', e);
-      showToast('Could not export image.', 'error');
+  const buildMemoShareText = (
+    memoData: NonNullable<typeof currentMemoData>
+  ): string => {
+    if (memoData.isStaff) {
+      const s = staffData[memoData.id];
+      if (!s) return '';
+      const bal = Number(s.balance || 0);
+      const balNote =
+        bal > 0
+          ? '(অফিসের নিকট আপনি পাবেন)'
+          : bal < 0
+          ? '(অফিস আপনার নিকট পাওনা রইলো)'
+          : '(Settled)';
+      return [
+        '*G4S Cumilla Branch · Imprest Account*',
+        `Date: ${getDhakaDate()}`,
+        `Staff ID: ${getStaffG4SId(memoData.id)}`,
+        `Name: ${s.name}`,
+        `Designation: ${s.desig || '-'}`,
+        `Phone: ${s.phone || '-'}`,
+        `Current Balance: ${fmt(bal)} ${balNote}`,
+      ].join('\n');
     }
+
+    const txn = memoData;
+    const typeLabel =
+      txn.type === 'income' ? 'অফিসে জমা (Cash In)' : 'অফিস থেকে উত্তোলন (Cash Out)';
+    const bal = Number(txn.sb || 0);
+    const balNote =
+      bal > 0
+        ? '(অফিসের নিকট আপনি পাবেন)'
+        : bal < 0
+        ? '(অফিস আপনার নিকট পাওনা রইলো)'
+        : '(Settled)';
+    return [
+      '*G4S Cumilla Branch · Transaction Update*',
+      `TRXID: ${getTxnId(txn.key)}`,
+      `Date: ${txn.date}`,
+      `Beneficiary: ${txn.staffName} (${getStaffG4SId(txn.staffId)})`,
+      `Type: ${typeLabel}`,
+      `Category: ${txn.cat || '-'}`,
+      `Amount: ${fmt(txn.amount)}`,
+      `Current Balance: ${fmt(bal)} ${balNote}`,
+      txn.note ? `Note: ${txn.note}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
   };
 
-  const shareMemoPDF = async () => {
-    if (!currentMemoData || exportingMemo) return;
+  const renderMemoCanvas = async (mode: 'image' | 'pdf'): Promise<HTMLCanvasElement> => {
     const element = document.getElementById('memo-pdf-content');
-    if (!element) return;
-
-    setExportingMemo(true);
+    if (!element) {
+      throw new Error('Memo element not found');
+    }
     const originals = {
       width: element.style.width,
       height: element.style.height,
@@ -1349,27 +1392,28 @@ export default function App({
       bg: element.style.backgroundColor,
     };
 
-    element.style.width = '794px';
-    element.style.height = '1122px';
-    element.style.minHeight = '1122px';
-    element.style.margin = '0';
-    element.style.padding = '40px';
-    element.style.maxWidth = 'none';
-    element.style.display = 'flex';
-    element.style.flexDirection = 'column';
-    element.style.justifyContent = 'center';
-    element.style.boxSizing = 'border-box';
-    element.style.backgroundColor = '#ffffff';
-
-    const filename = currentMemoData.isStaff
-      ? `Staff_Profile_${currentMemoData.id}.pdf`
-      : `Memo_${getTxnId(currentMemoData.key)}.pdf`;
-    const shareTitle = 'Last Transaction Update';
-    const shareText = 'Last Transaction Update';
+    if (mode === 'image') {
+      element.style.width = '600px';
+      element.style.margin = '0 auto';
+      element.style.maxWidth = 'none';
+      element.style.backgroundColor = '#ffffff';
+    } else {
+      element.style.width = '794px';
+      element.style.height = '1122px';
+      element.style.minHeight = '1122px';
+      element.style.margin = '0';
+      element.style.padding = '40px';
+      element.style.maxWidth = 'none';
+      element.style.display = 'flex';
+      element.style.flexDirection = 'column';
+      element.style.justifyContent = 'center';
+      element.style.boxSizing = 'border-box';
+      element.style.backgroundColor = '#ffffff';
+    }
 
     try {
-      const canvas = await renderElementToCanvas(element, 794);
-
+      return await renderElementToCanvas(element, mode === 'image' ? 600 : 794);
+    } finally {
       Object.assign(element.style, {
         width: originals.width,
         height: originals.height,
@@ -1383,156 +1427,360 @@ export default function App({
         boxSizing: originals.boxSizing,
         backgroundColor: originals.bg,
       });
-
-      const pdf = canvasToPdf(canvas, 0);
-      const blob = pdf.output('blob');
-      const file = new File([blob], filename, { type: 'application/pdf' });
-      if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        try {
-          await navigator.share({
-            files: [file],
-            title: shareTitle,
-            text: shareText,
-          });
-          setExportingMemo(false);
-          return;
-        } catch {
-          // Fall through to local save
-        }
-      }
-
-      try {
-        pdf.save(filename);
-      } catch {
-        downloadDataUri(pdf.output('datauristring'), filename);
-      }
-      setExportingMemo(false);
-      showToast(`Saved ${filename} to device!`, 'success');
-    } catch (e) {
-      Object.assign(element.style, {
-        width: originals.width,
-        height: originals.height,
-        margin: originals.margin,
-        padding: originals.padding,
-        maxWidth: originals.maxWidth,
-        minHeight: originals.minHeight,
-        display: originals.display,
-        flexDirection: originals.flexDirection,
-        justifyContent: originals.justifyContent,
-        boxSizing: originals.boxSizing,
-        backgroundColor: originals.bg,
-      });
-      setExportingMemo(false);
-      console.error('PDF export error:', e);
-      triggerAndroidPrint('printing-memo');
     }
   };
 
-  const exportSummaryPDF = async () => {
+  const shareMemoImage = async () => {
+    if (!currentMemoData || exportingMemo) return;
+    setExportingMemo(true);
+    try {
+      showToast('Preparing memo image...', 'info');
+      const canvas = await renderMemoCanvas('image');
+      const filename = currentMemoData.isStaff
+        ? `Staff_Profile_${currentMemoData.id}.png`
+        : `Memo_${getTxnId(currentMemoData.key)}.png`;
+      const imgDataUrl = canvas.toDataURL('image/png');
+      const blob = await new Promise<Blob | undefined>((resolve) =>
+        canvas.toBlob((b) => resolve(b || undefined), 'image/png')
+      );
+      const res = await shareFileSmart({
+        blob,
+        dataUri: imgDataUrl,
+        filename,
+        mimeType: 'image/png',
+        title: 'G4S Imprest Memo',
+        text: buildMemoShareText(currentMemoData),
+      });
+      if (res === 'saved') {
+        showToast(`Saved ${filename}`, 'success');
+      } else if (res === 'shared') {
+        showToast('Ready to share!', 'success');
+      }
+    } catch (e) {
+      console.error('Image export error:', e);
+      showToast('Could not export image.', 'error');
+    } finally {
+      setExportingMemo(false);
+    }
+  };
+
+  const exportMemoPdfAction = async (action: 'share' | 'save') => {
+    if (!currentMemoData || exportingMemo) return;
+    setExportingMemo(true);
+    const filename = currentMemoData.isStaff
+      ? `Staff_Profile_${currentMemoData.id}.pdf`
+      : `Memo_${getTxnId(currentMemoData.key)}.pdf`;
+
+    try {
+      showToast(action === 'share' ? 'Preparing PDF to share...' : 'Saving Memo PDF...', 'info');
+      const canvas = await renderMemoCanvas('pdf');
+      const pdf = canvasToPdf(canvas, 0);
+      const blob = pdf.output('blob');
+      const dataUri = pdf.output('datauristring');
+
+      if (action === 'share') {
+        const res = await shareFileSmart({
+          blob,
+          dataUri,
+          filename,
+          mimeType: 'application/pdf',
+          title: filename,
+          text: buildMemoShareText(currentMemoData),
+        });
+        if (res === 'saved') {
+          showToast(`Saved ${filename}`, 'success');
+        }
+      } else {
+        await downloadFileSmart({
+          blob,
+          dataUri,
+          filename,
+          mimeType: 'application/pdf',
+        });
+        showToast(`Saved ${filename}`, 'success');
+      }
+    } catch (e) {
+      console.error('PDF export error:', e);
+      triggerAndroidPrint('printing-memo', filename.replace(/\.pdf$/i, ''));
+    } finally {
+      setExportingMemo(false);
+    }
+  };
+
+  const shareMemoText = async () => {
+    if (!currentMemoData) return;
+    try {
+      const res = await shareTextSmart(
+        'G4S Imprest Memo',
+        buildMemoShareText(currentMemoData)
+      );
+      if (res === 'copied') {
+        showToast('Memo summary copied to clipboard!', 'success');
+      }
+    } catch {
+      showToast('Could not share text.', 'error');
+    }
+  };
+
+  const printMemoDocument = () => {
+    if (!currentMemoData) return;
+    const jobName = currentMemoData.isStaff
+      ? `Staff_Profile_${currentMemoData.id}`
+      : `Memo_${getTxnId(currentMemoData.key)}`;
+    triggerAndroidPrint('printing-memo', jobName);
+  };
+
+  const exportSummaryPDF = async (action: 'share' | 'save' = 'save') => {
     const element = document.getElementById('summary-pdf-content');
     if (!element || exportingSummary) return;
     setExportingSummary(true);
+    const filename = `Balance_Summary_${getDhakaDate()}.pdf`;
     try {
       showToast('Generating Balance Summary PDF...', 'info');
       const canvas = await renderElementToCanvas(element, 794);
       const pdf = canvasToA4Pdf(canvas, 10);
-      const filename = `Balance_Summary_${getDhakaDate()}.pdf`;
-
       const blob = pdf.output('blob');
-      const file = new File([blob], filename, { type: 'application/pdf' });
-      if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        try {
-          await navigator.share({
-            files: [file],
-            title: 'Balance Summary',
-            text: 'Balance Summary',
-          });
-          setExportingSummary(false);
-          return;
-        } catch {
-          // Fallback to save
+      const dataUri = pdf.output('datauristring');
+
+      if (action === 'share') {
+        const res = await shareFileSmart({
+          blob,
+          dataUri,
+          filename,
+          mimeType: 'application/pdf',
+          title: 'G4S Imprest Balance Summary',
+          text: `G4S Cumilla Branch Imprest Balance Summary (${getDhakaDate()})`,
+        });
+        if (res === 'saved') {
+          showToast(`Saved ${filename}`, 'success');
         }
+      } else {
+        await downloadFileSmart({
+          blob,
+          dataUri,
+          filename,
+          mimeType: 'application/pdf',
+        });
+        showToast(`Saved ${filename}`, 'success');
       }
-      try {
-        pdf.save(filename);
-      } catch {
-        downloadDataUri(pdf.output('datauristring'), filename);
-      }
-      setExportingSummary(false);
-      showToast('Balance Summary PDF downloaded!', 'success');
     } catch (e) {
-      setExportingSummary(false);
       console.error(e);
-      triggerAndroidPrint('printing-summary');
+      triggerAndroidPrint('printing-summary', filename.replace(/\.pdf$/i, ''));
+    } finally {
+      setExportingSummary(false);
     }
   };
 
-  const exportLedgerPDF = async () => {
+  const shareSummaryText = async () => {
+    const displayBal =
+      logsWithBalData.centralBalance === 0 ? 0 : -logsWithBalData.centralBalance;
+    const lines = [
+      '*G4S Cumilla Branch · Balance Summary*',
+      `Date: ${getDhakaDate()}`,
+      `Central Balance: ${displayBal < 0 ? '-' : '+'}BDT ${Math.abs(displayBal).toLocaleString('en-BD', { minimumFractionDigits: 2 })}`,
+      '',
+      ...sortedStaffKeys.map((id, idx) => {
+        const u = staffData[id];
+        const gid = `G4SXXXX${(idx + 1).toString().padStart(2, '0')}`;
+        return `${idx + 1}. ${u.name} (${gid}): ${fmt(u.balance)}`;
+      }),
+    ];
+    try {
+      const res = await shareTextSmart('Balance Summary', lines.join('\n'));
+      if (res === 'copied') showToast('Summary copied to clipboard!', 'success');
+    } catch {
+      showToast('Could not share summary.', 'error');
+    }
+  };
+
+  const exportLedgerPDF = async (action: 'share' | 'save' = 'save') => {
     const element = document.getElementById('pdf-content');
-    if (!element) return;
+    if (!element || exportingReport) return;
+    setExportingReport(true);
+    const filename = `Ledger_Report_${reportStart}_to_${reportEnd}.pdf`;
+    const origWidth = element.style.width;
+    const origMinWidth = element.style.minWidth;
+    const origMaxWidth = element.style.maxWidth;
+    element.style.width = '794px';
+    element.style.minWidth = '794px';
+    element.style.maxWidth = 'none';
+
     try {
       showToast('Generating Ledger PDF...', 'info');
       const canvas = await renderElementToCanvas(element, 794);
-      const pdf = canvasToPdf(canvas, 10);
-      const filename = `Ledger_Report_${reportStart}_to_${reportEnd}.pdf`;
-
+      const pdf = canvasToA4Pdf(canvas, 10);
       const blob = pdf.output('blob');
-      const file = new File([blob], filename, { type: 'application/pdf' });
-      if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        try {
-          await navigator.share({
-            files: [file],
-            title: filename,
-            text: `G4S Cumilla Branch Ledger Statement (${reportStart} to ${reportEnd})`,
-          });
-          return;
-        } catch {
-          // Fallback to save
+      const dataUri = pdf.output('datauristring');
+
+      if (action === 'share') {
+        const res = await shareFileSmart({
+          blob,
+          dataUri,
+          filename,
+          mimeType: 'application/pdf',
+          title: filename,
+          text: `G4S Cumilla Branch Ledger Statement (${reportStart} to ${reportEnd})`,
+        });
+        if (res === 'saved') {
+          showToast(`Saved ${filename}`, 'success');
         }
+      } else {
+        await downloadFileSmart({
+          blob,
+          dataUri,
+          filename,
+          mimeType: 'application/pdf',
+        });
+        showToast(`Saved ${filename}`, 'success');
       }
-      try {
-        pdf.save(filename);
-      } catch {
-        downloadDataUri(pdf.output('datauristring'), filename);
-      }
-      showToast('Ledger PDF ready!', 'success');
     } catch (e) {
       console.error(e);
-      triggerAndroidPrint('printing-report');
+      triggerAndroidPrint('printing-report', filename.replace(/\.pdf$/i, ''));
+    } finally {
+      element.style.width = origWidth;
+      element.style.minWidth = origMinWidth;
+      element.style.maxWidth = origMaxWidth;
+      setExportingReport(false);
+    }
+  };
+
+  const exportOfficerPDF = async (action: 'share' | 'save') => {
+    const element = document.getElementById('summary-pdf-content');
+    if (!element || !matchedOfficerAccount || exportingOfficerPdf) return;
+    setExportingOfficerPdf(true);
+    const filename = `My_Imprest_${matchedOfficerAccount.staffId}_${getDhakaDate()}.pdf`;
+    try {
+      showToast('Generating Statement PDF...', 'info');
+      const canvas = await renderElementToCanvas(element, 794);
+      const pdf = canvasToA4Pdf(canvas, 10);
+      const blob = pdf.output('blob');
+      const dataUri = pdf.output('datauristring');
+
+      if (action === 'share') {
+        const res = await shareFileSmart({
+          blob,
+          dataUri,
+          filename,
+          mimeType: 'application/pdf',
+          title: 'My Imprest Statement',
+          text: `${matchedOfficerAccount.staff.name} Imprest Statement (${getDhakaDate()})`,
+        });
+        if (res === 'saved') showToast(`Saved ${filename}`, 'success');
+      } else {
+        await downloadFileSmart({
+          blob,
+          dataUri,
+          filename,
+          mimeType: 'application/pdf',
+        });
+        showToast(`Saved ${filename}`, 'success');
+      }
+    } catch (e) {
+      console.error(e);
+      triggerAndroidPrint('printing-summary', filename.replace(/\.pdf$/i, ''));
+    } finally {
+      setExportingOfficerPdf(false);
+    }
+  };
+
+  const shareOfficerText = async () => {
+    if (!matchedOfficerAccount) return;
+    const text = [
+      '*G4S Cumilla Branch · My Imprest Statement*',
+      `Name: ${matchedOfficerAccount.staff.name}`,
+      `Date: ${getDhakaDate()}`,
+      `Current Balance: ${fmt(matchedOfficerAccount.balance)}`,
+      `Total Cash In: ${fmt(matchedOfficerAccount.totalIn)}`,
+      `Total Cash Out: ${fmt(matchedOfficerAccount.totalOut)}`,
+      `Transactions: ${matchedOfficerAccount.logs.length}`,
+    ].join('\n');
+    try {
+      const res = await shareTextSmart('My Imprest Statement', text);
+      if (res === 'copied') showToast('Statement copied to clipboard!', 'success');
+    } catch {
+      showToast('Could not share statement.', 'error');
     }
   };
 
   // ==================== FILTERED LISTS & REPORT CALCULATIONS ====================
+  const allStaffDirectory = useMemo(() => {
+    return sortedStaffKeys.map((id, index) => {
+      const u = staffData[id];
+      const gid = `G4SXXXX${(index + 1).toString().padStart(2, '0')}`;
+      return { id, u, gid };
+    });
+  }, [sortedStaffKeys, staffData]);
+
   const staffSearchResults = useMemo(() => {
     const q = staffSearchQuery.trim().toLowerCase();
     if (!q) return [];
-    return sortedStaffKeys
-      .map((id, index) => {
-        const u = staffData[id];
-        const gid = `G4SXXXX${(index + 1).toString().padStart(2, '0')}`;
-        return { id, u, gid };
-      })
-      .filter(({ u, gid }) =>
-        `${u.name} ${gid} ${u.desig}`.toLowerCase().includes(q)
-      );
-  }, [staffSearchQuery, sortedStaffKeys, staffData]);
+    return allStaffDirectory.filter(({ u, gid }) =>
+      `${u.name} ${gid} ${u.desig} ${u.phone}`.toLowerCase().includes(q)
+    );
+  }, [staffSearchQuery, allStaffDirectory]);
+
+  const usersPageFiltered = useMemo(() => {
+    const q = usersSearchQuery.trim().toLowerCase();
+    return allStaffDirectory.filter(({ u, gid }) => {
+      if (usersBalanceFilter === 'pos' && !(u.balance > 0)) return false;
+      if (usersBalanceFilter === 'neg' && !(u.balance < 0)) return false;
+      if (usersBalanceFilter === 'zero' && u.balance !== 0) return false;
+      if (!q) return true;
+      return `${u.name} ${gid} ${u.desig} ${u.phone} ${u.email}`.toLowerCase().includes(q);
+    });
+  }, [allStaffDirectory, usersSearchQuery, usersBalanceFilter]);
+
+  const staffMgmtFiltered = useMemo(() => {
+    const q = staffMgmtSearch.trim().toLowerCase();
+    if (!q) return allStaffDirectory;
+    return allStaffDirectory.filter(({ u, gid }) =>
+      `${u.name} ${gid} ${u.desig} ${u.phone} ${u.email}`.toLowerCase().includes(q)
+    );
+  }, [allStaffDirectory, staffMgmtSearch]);
 
   const recentLogsFiltered = useMemo(() => {
     return [...logsWithBalData.enriched].reverse().slice(0, recentLogsLimit);
   }, [logsWithBalData.enriched, recentLogsLimit]);
 
   const historyLogsFiltered = useMemo(() => {
+    const q = histSearch.trim().toLowerCase();
     return [...logsWithBalData.enriched].reverse().filter((l) => {
       if (histStart && l.date < histStart) return false;
       if (histEnd && l.date > histEnd) return false;
-      return true;
+      if (histStaffId && l.staffId !== histStaffId) return false;
+      if (histTypeFilter !== 'all' && l.type !== histTypeFilter) return false;
+      if (!q) return true;
+      return `${getTxnId(l.key)} ${l.key} ${l.staffName} ${l.cat} ${l.note} ${l.amount}`
+        .toLowerCase()
+        .includes(q);
     });
-  }, [logsWithBalData.enriched, histStart, histEnd]);
+  }, [logsWithBalData.enriched, histStart, histEnd, histStaffId, histTypeFilter, histSearch]);
 
-  const lookedUpTxn = useMemo(() => {
-    const val = lookupTrxId.trim().toUpperCase();
-    if (!val) return null;
-    return logsWithBalData.enriched.find((l) => getTxnId(l.key) === val) || null;
+  const historyFilteredStats = useMemo(() => {
+    let totalIn = 0;
+    let totalOut = 0;
+    historyLogsFiltered.forEach((l) => {
+      if (l.type === 'income') totalIn += Number(l.amount || 0);
+      else totalOut += Number(l.amount || 0);
+    });
+    return { totalIn, totalOut, net: totalIn - totalOut };
+  }, [historyLogsFiltered]);
+
+  const lookupResults = useMemo(() => {
+    const val = lookupTrxId.trim().toLowerCase();
+    if (!val) return [];
+    const exact = logsWithBalData.enriched.filter(
+      (l) => getTxnId(l.key).toLowerCase() === val || l.key.toLowerCase() === val
+    );
+    if (exact.length > 0) return exact;
+    return [...logsWithBalData.enriched]
+      .reverse()
+      .filter((l) =>
+        `${getTxnId(l.key)} ${l.key} ${l.staffName} ${l.cat} ${l.note} ${l.amount}`
+          .toLowerCase()
+          .includes(val)
+      )
+      .slice(0, 20);
   }, [lookupTrxId, logsWithBalData.enriched]);
 
   const reportData = useMemo(() => {
@@ -1590,182 +1838,31 @@ export default function App({
     };
   }, [logsWithBalData.logsList, reportStaffId, reportStart, reportEnd]);
 
-  const isAdminEmail = isLoggedIn;
+  const shareReportText = async () => {
+    const targetName =
+      !reportData.isMaster && staffData[reportStaffId]
+        ? `${staffData[reportStaffId].name} (${getStaffG4SId(reportStaffId)})`
+        : 'Master Ledger (All Personnel)';
+    const text = [
+      '*G4S Cumilla Branch · Ledger Summary*',
+      `Target: ${targetName}`,
+      `Period: ${reportStart} to ${reportEnd}`,
+      `Entries: ${reportData.rows.length}`,
+      `Opening Balance: ${fmt(reportData.openingBal)}`,
+      `Total Cash In: ${fmt(reportData.totalIn)}`,
+      `Total Cash Out: ${fmt(reportData.totalOut)}`,
+      `Closing Balance: ${fmt(reportData.closingBal)}`,
+    ].join('\n');
+    try {
+      const res = await shareTextSmart('G4S Ledger Statement', text);
+      if (res === 'copied') showToast('Report summary copied to clipboard!', 'success');
+    } catch {
+      showToast('Could not share report summary.', 'error');
+    }
+  };
 
   return (
     <div id="brimp-root" data-theme={resolvedTheme}>
-
-      {/* IMPORT OLD APP JSON PREVIEW MODAL */}
-      {importPreview && (
-        <div className="modal-backdrop active">
-          <div className="modal-card !max-w-md">
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-2.5">
-                <div className="w-10 h-10 rounded-xl bg-[rgba(16,185,129,0.12)] text-[var(--accent)] flex items-center justify-center shrink-0">
-                  <i className="fa-solid fa-file-import text-base"></i>
-                </div>
-                <div>
-                  <h3 className="text-sm font-extrabold text-[var(--text-primary)] leading-tight">
-                    Ready to Import Vault Data
-                  </h3>
-                  <p className="text-[10.5px] font-semibold text-[var(--text-secondary)]">
-                    {importPreview.sourceLabel}
-                  </p>
-                </div>
-              </div>
-              {!importRunning && (
-                <button
-                  type="button"
-                  onClick={() => setImportPreview(null)}
-                  className="w-8 h-8 rounded-full bg-[var(--bg-main)] border border-[var(--border-color)] flex items-center justify-center text-[var(--text-secondary)] cursor-pointer"
-                >
-                  <i className="fa-solid fa-xmark text-sm"></i>
-                </button>
-              )}
-            </div>
-
-            <div className="grid grid-cols-3 gap-2 my-4">
-              <div className="p-3 rounded-2xl bg-[var(--bg-main)] border border-[var(--border-color)] text-center">
-                <p className="text-lg font-extrabold text-[var(--accent)] font-mono">
-                  {Object.keys(importPreview.staff).length}
-                </p>
-                <p className="text-[10px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">
-                  Staff
-                </p>
-              </div>
-              <div className="p-3 rounded-2xl bg-[var(--bg-main)] border border-[var(--border-color)] text-center">
-                <p className="text-lg font-extrabold text-[var(--accent-secondary)] font-mono">
-                  {Object.keys(importPreview.logs).length}
-                </p>
-                <p className="text-[10px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">
-                  Logs
-                </p>
-              </div>
-              <div className="p-3 rounded-2xl bg-[var(--bg-main)] border border-[var(--border-color)] text-center">
-                <p className="text-lg font-extrabold text-[var(--warning)] font-mono">
-                  {importPreview.notice ? 'Yes' : 'No'}
-                </p>
-                <p className="text-[10px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">
-                  Notice
-                </p>
-              </div>
-            </div>
-
-            <label className="flex items-start gap-2.5 p-3 rounded-xl bg-[var(--bg-main)] border border-[var(--border-color)] cursor-pointer mb-4">
-              <input
-                type="checkbox"
-                checked={importRecalcBalances}
-                onChange={(e) => setImportRecalcBalances(e.target.checked)}
-                disabled={importRunning}
-                className="mt-0.5 accent-[var(--accent)]"
-              />
-              <span className="text-[11px] font-semibold text-[var(--text-primary)] leading-snug">
-                Recalculate staff balances from imported logs
-                <span className="block text-[10px] font-normal text-[var(--text-secondary)] mt-0.5">
-                  Leave unchecked to keep exact balances saved in your old app JSON.
-                </span>
-              </span>
-            </label>
-
-            {importRunning && importProgress && (
-              <div className="mb-4 space-y-1.5">
-                <div className="flex items-center justify-between text-[11px] font-bold text-[var(--text-secondary)]">
-                  <span>Syncing to Firestore...</span>
-                  <span className="font-mono text-[var(--accent)]">
-                    {importProgress.done} / {importProgress.total}
-                  </span>
-                </div>
-                <div className="w-full h-2 rounded-full bg-[var(--bg-main)] overflow-hidden border border-[var(--border-color)]">
-                  <div
-                    className="h-full bg-[var(--accent)] transition-all duration-200"
-                    style={{
-                      width: `${
-                        importProgress.total > 0
-                          ? Math.round((importProgress.done / importProgress.total) * 100)
-                          : 0
-                      }%`,
-                    }}
-                  ></div>
-                </div>
-              </div>
-            )}
-
-            <div className="flex gap-2">
-              <button
-                type="button"
-                disabled={importRunning}
-                onClick={() => setImportPreview(null)}
-                className="btn-action btn-outline flex-1 !py-2.5 !text-xs"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={importRunning}
-                onClick={handleConfirmImport}
-                className="btn-action flex-1 !py-2.5 !text-xs"
-              >
-                <i className="fa-solid fa-cloud-arrow-up"></i>{' '}
-                {importRunning ? 'Importing...' : 'Merge & Import'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* TOAST NOTIFICATION */}
-      {toastMsg && (
-        <div className="fixed top-12 left-1/2 -translate-x-1/2 z-[1000] max-w-sm w-[calc(100%-28px)] px-4 py-3 rounded-2xl shadow-xl border flex items-center justify-between gap-3 bg-[var(--bg-card)] border-[var(--border-color)]">
-          <div className="flex items-center gap-2.5">
-            <i
-              className={`fa-solid ${
-                toastMsg.type === 'success'
-                  ? 'fa-circle-check text-[var(--accent)]'
-                  : toastMsg.type === 'error'
-                  ? 'fa-circle-exclamation text-[var(--danger)]'
-                  : 'fa-circle-info text-[var(--accent-secondary)]'
-              } text-base`}
-            ></i>
-            <span className="text-xs font-bold text-[var(--text-primary)]">
-              {toastMsg.text}
-            </span>
-          </div>
-          <button
-            onClick={() => setToastMsg(null)}
-            className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] text-xs"
-          >
-            <i className="fa-solid fa-xmark"></i>
-          </button>
-        </div>
-      )}
-
-      {/* CONFIRMATION DIALOG */}
-      {confirmDialog && (
-        <div className="modal-backdrop active">
-          <div className="modal-card !max-w-xs text-center">
-            <div className="w-12 h-12 rounded-2xl bg-[rgba(239,68,68,0.1)] text-[var(--danger)] flex items-center justify-center mx-auto mb-3">
-              <i className="fa-solid fa-triangle-exclamation text-xl"></i>
-            </div>
-            <h4 className="text-sm font-bold text-[var(--text-primary)] mb-5">
-              {confirmDialog.message}
-            </h4>
-            <div className="flex gap-2">
-              <button
-                onClick={() => setConfirmDialog(null)}
-                className="btn-action btn-outline flex-1 !py-2.5"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={confirmDialog.onConfirm}
-                className="btn-action btn-danger flex-1 !py-2.5"
-              >
-                Confirm
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       <div className="app-shell">
         {/* OFFICER READ-ONLY MY IMPREST BALANCE VIEW */}
@@ -1895,6 +1992,49 @@ export default function App({
                     </div>
                   </div>
 
+                    {/* Officer Quick Statement Export / Share Bar */}
+                    <div className="brimp-export-bar" role="group" aria-label="Statement Export Actions">
+                      <button
+                        type="button"
+                        onClick={() => exportOfficerPDF('share')}
+                        disabled={exportingOfficerPdf}
+                        className="brimp-export-btn is-primary"
+                      >
+                        <i className="fa-solid fa-share-nodes"></i>
+                        <span>{exportingOfficerPdf ? 'Preparing...' : 'Share PDF'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => exportOfficerPDF('save')}
+                        disabled={exportingOfficerPdf}
+                        className="brimp-export-btn"
+                      >
+                        <i className="fa-solid fa-file-arrow-down"></i>
+                        <span>Save PDF</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          triggerAndroidPrint(
+                            'printing-summary',
+                            `My_Imprest_${matchedOfficerAccount.staffId}`
+                          )
+                        }
+                        className="brimp-export-btn"
+                      >
+                        <i className="fa-solid fa-print"></i>
+                        <span>Print</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={shareOfficerText}
+                        className="brimp-export-btn"
+                      >
+                        <i className="fa-brands fa-whatsapp"></i>
+                        <span>Share Text</span>
+                      </button>
+                    </div>
+
                   {/* Transaction History */}
                   <div className="p-3.5 rounded-[14px] bg-[var(--bg-card)] border border-[var(--border-strong)] space-y-2.5">
                     <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border-color)]">
@@ -1928,7 +2068,8 @@ export default function App({
                               String(l.date || '').toLowerCase().includes(q) ||
                               String(l.cat || '').toLowerCase().includes(q) ||
                               String(l.note || '').toLowerCase().includes(q) ||
-                              String(l.key || '').toLowerCase().includes(q)
+                              String(l.key || '').toLowerCase().includes(q) ||
+                              getTxnId(l.key).toLowerCase().includes(q)
                           )
                         : matchedOfficerAccount.logs;
 
@@ -1994,12 +2135,12 @@ export default function App({
                                       <span>·</span>
                                       <span className="inline-flex items-center gap-0.5">
                                         <i className="fa-solid fa-hashtag text-[8.5px] text-[var(--accent)]"></i>
-                                        {l.key}
+                                        {getTxnId(l.key)}
                                       </span>
                                     </p>
                                   </div>
                                 </div>
-                                <div className="text-right shrink-0">
+                                <div className="text-right shrink-0 flex flex-col items-end gap-1">
                                   <p
                                     className={`text-sm font-extrabold tabular-nums ${
                                       isIn ? 'text-[var(--accent)]' : 'text-[var(--danger)]'
@@ -2011,13 +2152,27 @@ export default function App({
                                       maximumFractionDigits: 2,
                                     })}
                                   </p>
-                                  <p className="text-[10px] font-mono text-[var(--text-secondary)] mt-0.5">
+                                  <p className="text-[10px] font-mono text-[var(--text-secondary)]">
                                     Bal: {l.runningBal < 0 ? '-' : ''}৳
                                     {Math.abs(l.runningBal).toLocaleString('en-BD', {
                                       minimumFractionDigits: 0,
                                       maximumFractionDigits: 2,
                                     })}
                                   </p>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setCurrentMemoData({
+                                        ...l,
+                                        sb: l.runningBal,
+                                      });
+                                      setMemoModalOpen(true);
+                                    }}
+                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold border border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)] cursor-pointer"
+                                  >
+                                    <i className="fa-solid fa-receipt text-[9px]"></i>
+                                    <span>Memo</span>
+                                  </button>
                                 </div>
                               </div>
                             );
@@ -2025,6 +2180,114 @@ export default function App({
                         </div>
                       );
                     })()}
+                  </div>
+
+                  {/* OFF-SCREEN A4 PERSONAL IMPREST STATEMENT (PDF / Print Only) */}
+                  <div className="summary-pdf-stage" aria-hidden="true">
+                    <div
+                      id="summary-pdf-content"
+                      className="p-8 text-[10px] w-[794px] min-h-[1122px] box-border relative font-sans overflow-hidden bg-white"
+                    >
+                      <img
+                        src={EMBEDDED_LOGO_B64}
+                        alt=""
+                        aria-hidden="true"
+                        style={{
+                          position: 'absolute',
+                          top: '50%',
+                          left: '50%',
+                          transform: 'translate(-50%, -50%)',
+                          width: '260px',
+                          height: 'auto',
+                          opacity: 0.06,
+                          pointerEvents: 'none',
+                          zIndex: 0,
+                        }}
+                      />
+                      <div className="relative z-10">
+                        <div className="flex justify-between items-start mb-2">
+                          <img
+                            src={EMBEDDED_LOGO_B64}
+                            alt="G4S Logo"
+                            className="h-10 w-auto object-contain"
+                          />
+                          <div className="text-right flex-1">
+                            <h1 className="font-black text-sm mb-0.5 uppercase tracking-widest text-slate-800">
+                              Imprest Account, G4S Cumilla Branch
+                            </h1>
+                            <p className="font-bold text-slate-500 mb-0.5 text-[9px]">
+                              44/A, Judge Court Road, Cumilla -3500
+                            </p>
+                          </div>
+                        </div>
+                        <p className="text-center text-[10px] text-slate-600 mb-4 font-bold border-b border-slate-200 pb-2 uppercase">
+                          PERSONAL IMPREST STATEMENT AS ON {getDhakaDate()}
+                        </p>
+
+                        <div className="mb-4 p-4 border border-slate-200 rounded-lg bg-slate-50 text-slate-800 flex justify-between items-start">
+                          <div>
+                            <h2 className="text-xs font-black uppercase tracking-widest text-slate-800">
+                              {matchedOfficerAccount.staff.name}
+                            </h2>
+                            <p className="text-[9px] font-bold text-slate-600 uppercase tracking-wider mt-0.5">
+                              {matchedOfficerAccount.staff.desig} · ID: {getStaffG4SId(matchedOfficerAccount.staffId)}
+                            </p>
+                          </div>
+                          <div className="text-right">
+                            <p className="text-[9px] font-bold text-slate-600 uppercase">Current Balance</p>
+                            <p className="text-xs font-black text-blue-700">{fmt(matchedOfficerAccount.balance)}</p>
+                          </div>
+                        </div>
+
+                        <table className="w-full border-collapse border border-slate-200">
+                          <thead>
+                            <tr className="bg-slate-100 text-[8.5px] text-slate-700 border-b border-slate-200">
+                              <th className="p-2 border border-slate-300 text-left">DATE</th>
+                              <th className="p-2 border border-slate-300 text-left">TRXID</th>
+                              <th className="p-2 border border-slate-300 text-left">CATEGORY</th>
+                              <th className="p-2 border border-slate-300 text-left">PARTICULARS</th>
+                              <th className="p-2 border border-slate-300 text-right">CASH IN</th>
+                              <th className="p-2 border border-slate-300 text-right">CASH OUT</th>
+                              <th className="p-2 border border-slate-300 text-right">BALANCE</th>
+                            </tr>
+                          </thead>
+                          <tbody className="text-slate-800">
+                            {[...matchedOfficerAccount.logs].reverse().map((r) => {
+                              const isInc = r.type === 'income';
+                              return (
+                                <tr key={r.key} className="text-[9px]">
+                                  <td className="p-2 border border-slate-300 text-slate-700">{r.date}</td>
+                                  <td className="p-2 border border-slate-300 text-slate-700 font-mono">{getTxnId(r.key)}</td>
+                                  <td className="p-2 border border-slate-300 text-slate-700">{r.cat || '-'}</td>
+                                  <td className="p-2 border border-slate-300 text-slate-700">{r.note || '-'}</td>
+                                  <td className="p-2 border border-slate-300 text-right text-teal-700">
+                                    {isInc ? fmt(r.amount) : '-'}
+                                  </td>
+                                  <td className="p-2 border border-slate-300 text-right text-rose-700">
+                                    {!isInc ? fmt(r.amount) : '-'}
+                                  </td>
+                                  <td className="p-2 border border-slate-300 text-right font-bold text-blue-700">
+                                    {fmt(r.runningBal)}
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+
+                        <div className="mt-6 border-t-2 border-slate-300 pt-4 text-right space-y-1">
+                          <p className="text-[10px] font-bold text-slate-700">
+                            TOTAL IN: <span className="text-teal-700">{fmt(matchedOfficerAccount.totalIn)}</span>
+                          </p>
+                          <p className="text-[10px] font-bold text-slate-700">
+                            TOTAL OUT: <span className="text-rose-700">{fmt(matchedOfficerAccount.totalOut)}</span>
+                          </p>
+                          <p className="text-xs font-black text-slate-900 pt-1">
+                            CURRENT BALANCE: <span className="text-blue-700">{fmt(matchedOfficerAccount.balance)}</span>
+                          </p>
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 </>
               ) : (
@@ -2215,14 +2478,30 @@ export default function App({
                 <i className="fa-solid fa-file-lines"></i>
                 <span>Reports</span>
               </button>
+              <button
+                type="button"
+                onClick={() => showPage('trxid-lookup-page')}
+                className="brimp-quick-btn"
+              >
+                <i className="fa-solid fa-magnifying-glass"></i>
+                <span>Lookup</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => showPage('settings-page')}
+                className="brimp-quick-btn"
+              >
+                <i className="fa-solid fa-database"></i>
+                <span>Backup</span>
+              </button>
             </div>
 
             {/* Compact Collapsible Last Transaction */}
-            <div className="mb-2.5">
+            <div className="mb-2.5 flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => setRecentLogsOpen((prev) => !prev)}
-                className="w-full flex items-center justify-between font-bold text-[var(--text-primary)] px-3.5 py-2.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-strong)] text-[12.5px] outline-none cursor-pointer transition-colors hover:border-[var(--accent)]"
+                className="flex-1 flex items-center justify-between font-bold text-[var(--text-primary)] px-3.5 py-2.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-strong)] text-[12.5px] outline-none cursor-pointer transition-colors hover:border-[var(--accent)]"
               >
                 <span className="flex items-center gap-2">
                   <i className="fa-solid fa-clock-rotate-left text-[var(--accent)] text-xs"></i>
@@ -2238,6 +2517,13 @@ export default function App({
                     recentLogsOpen ? 'rotate-180 text-[var(--accent)]' : ''
                   }`}
                 ></i>
+              </button>
+              <button
+                type="button"
+                onClick={() => showPage('history-page')}
+                className="px-3 py-2.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-strong)] text-[11.5px] font-bold text-[var(--accent)] hover:border-[var(--accent)] hover:bg-[var(--accent-soft)] transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+              >
+                All ({logsWithBalData.enriched.length})
               </button>
             </div>
 
@@ -2397,106 +2683,183 @@ export default function App({
         {/* NEW ENTRY PAGE */}
         {isLoggedIn && activePage === 'entry-page' && (
           <div id="entry-page" className="page">
-            <div className="sticky-page-header">
-              <button
-                onClick={() => showPage('dashboard-page', 'nav-home')}
-                className="w-8 h-8 flex items-center justify-center bg-[var(--bg-main)] border border-[var(--border-color)] rounded-lg text-[var(--text-primary)] shrink-0 cursor-pointer"
-              >
-                <i className="fas fa-arrow-left text-xs"></i>
-              </button>
-              <h2 className="text-[15px] font-bold text-[var(--text-primary)]">
-                Post Transaction
-              </h2>
-            </div>
-
             <div className="bg-[var(--bg-card)] border border-[var(--border-strong)] p-4 rounded-[14px] mb-4">
               <div className="form-group relative">
-                <label className="form-label inline-flex items-center gap-1.5">
-                  <i className="fa-solid fa-user-check text-[var(--accent)] text-[10px]"></i>
-                  <span>Search Personnel</span>
-                </label>
-                <i className="fa-solid fa-magnifying-glass absolute left-3.5 top-[31px] text-[var(--text-secondary)] text-xs"></i>
-                <input
-                  id="staff-search"
-                  type="text"
-                  placeholder="Search by name or ID..."
-                  value={staffSearchQuery}
-                  onChange={(e) => setStaffSearchQuery(e.target.value)}
-                  className="form-input !pl-9 !border-[var(--border-strong)]"
-                />
+                <div className="flex items-center justify-between mb-1">
+                  <label className="form-label !mb-0 inline-flex items-center gap-1.5">
+                    <i className="fa-solid fa-user-check text-[var(--accent)] text-[10px]"></i>
+                    <span>Select Personnel</span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setShowStaffBrowse((prev) => !prev)}
+                    className="text-[11px] font-bold text-[var(--accent)] hover:underline cursor-pointer"
+                  >
+                    {showStaffBrowse
+                      ? 'Hide List'
+                      : `Browse All (${allStaffDirectory.length})`}
+                  </button>
+                </div>
+                <div className="relative">
+                  <i className="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-secondary)] text-xs"></i>
+                  <input
+                    id="staff-search"
+                    type="text"
+                    placeholder="Tap 'Browse All' or search by name / ID..."
+                    value={staffSearchQuery}
+                    onChange={(e) => {
+                      setStaffSearchQuery(e.target.value);
+                      if (e.target.value.trim()) setShowStaffBrowse(false);
+                    }}
+                    className="form-input !pl-9 !border-[var(--border-strong)]"
+                  />
+                </div>
               </div>
 
-              {staffSearchQuery.trim().length > 0 && (
+              {(staffSearchQuery.trim().length > 0 || showStaffBrowse) && (
                 <div
                   id="search-results"
-                  className="max-h-48 overflow-y-auto mb-4 bg-[var(--bg-main)] border border-[var(--border-color)] rounded-xl shadow-inner divide-y divide-[var(--border-color)]"
+                  className="max-h-52 overflow-y-auto mb-4 bg-[var(--bg-main)] border border-[var(--border-color)] rounded-xl divide-y divide-[var(--border-color)]"
                 >
-                  {staffSearchResults.length === 0 ? (
-                    <p className="p-4 text-center text-[10px] text-[var(--text-secondary)] font-bold uppercase">
+                  {(staffSearchQuery.trim().length > 0 ? staffSearchResults : allStaffDirectory).length ===
+                  0 ? (
+                    <p className="p-4 text-center text-[11px] text-[var(--text-secondary)] font-bold uppercase">
                       No Personnel Found
                     </p>
                   ) : (
-                    staffSearchResults.map(({ id, u, gid }) => (
+                    (staffSearchQuery.trim().length > 0
+                      ? staffSearchResults
+                      : allStaffDirectory
+                    ).map(({ id, u, gid }) => (
                       <div
                         key={id}
                         onClick={() => {
                           setSelectedStaff({ id, name: u.name, gid });
                           setStaffSearchQuery('');
+                          setShowStaffBrowse(false);
                         }}
-                        className="search-item"
+                        className="search-item flex items-center justify-between gap-2"
                       >
-                        <p className="text-[11px] font-bold text-[var(--text-primary)] uppercase">
-                          {u.name}
-                        </p>
-                        <p className="text-[9px] text-[var(--text-secondary)] font-bold uppercase tracking-tight">
-                          {gid} | {u.desig}
-                        </p>
+                        <div className="min-w-0">
+                          <p className="text-[12px] font-bold text-[var(--text-primary)] truncate">
+                            {u.name}
+                          </p>
+                          <p className="text-[10px] text-[var(--text-secondary)] font-semibold truncate">
+                            {gid} · {u.desig}
+                          </p>
+                        </div>
+                        <span
+                          className={`text-[11px] font-extrabold tabular-nums shrink-0 ${
+                            u.balance >= 0 ? 'text-[var(--accent)]' : 'text-[var(--danger)]'
+                          }`}
+                        >
+                          {fmt(u.balance)}
+                        </span>
                       </div>
                     ))
                   )}
                 </div>
               )}
 
-              {selectedStaff && (
-                <div
-                  id="selected-staff-view"
-                  className="mb-4 p-4 bg-[rgba(16,185,129,0.1)] border border-[rgba(16,185,129,0.2)] rounded-xl flex justify-between items-center"
-                >
-                  <div>
-                    <p
-                      id="sel-name"
-                      className="text-xs font-black text-[var(--accent)]"
-                    >
-                      {selectedStaff.name}
-                    </p>
-                    <p
-                      id="sel-id"
-                      className="text-[9px] font-bold text-[var(--text-secondary)] uppercase tracking-tighter mt-1"
-                    >
-                      {selectedStaff.gid}
-                    </p>
-                  </div>
-                  <button
-                    onClick={() => setSelectedStaff(null)}
-                    className="text-[var(--text-secondary)] hover:text-[var(--danger)] transition-colors cursor-pointer"
+              {selectedStaff && (() => {
+                const curStaff = staffData[selectedStaff.id];
+                const curBal = Number(curStaff?.balance || 0);
+                const parsedAmt = Number(entryAmt) || 0;
+                const projected =
+                  entryType === 'income' ? curBal + parsedAmt : curBal - parsedAmt;
+                return (
+                  <div
+                    id="selected-staff-view"
+                    className="mb-4 p-3.5 bg-[var(--accent-soft)] border border-[var(--accent-border)] rounded-xl space-y-2"
                   >
-                    <i className="fa-solid fa-circle-xmark text-lg"></i>
-                  </button>
-                </div>
-              )}
+                    <div className="flex justify-between items-start gap-2">
+                      <div className="min-w-0">
+                        <p
+                          id="sel-name"
+                          className="text-xs font-extrabold text-[var(--accent)] truncate"
+                        >
+                          {selectedStaff.name}
+                        </p>
+                        <p
+                          id="sel-id"
+                          className="text-[10px] font-mono font-bold text-[var(--text-secondary)] mt-0.5"
+                        >
+                          {selectedStaff.gid}
+                          {curStaff?.desig ? ` · ${curStaff.desig}` : ''}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedStaff(null)}
+                        className="text-[var(--text-secondary)] hover:text-[var(--danger)] transition-colors cursor-pointer"
+                        aria-label="Clear selected staff"
+                      >
+                        <i className="fa-solid fa-circle-xmark text-base"></i>
+                      </button>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--accent-border)] text-[11px] tabular-nums">
+                      <span className="text-[var(--text-secondary)] font-semibold">
+                        Current:{' '}
+                        <strong
+                          className={
+                            curBal >= 0 ? 'text-[var(--accent)]' : 'text-[var(--danger)]'
+                          }
+                        >
+                          {fmt(curBal)}
+                        </strong>
+                      </span>
+                      {parsedAmt > 0 && (
+                        <span className="text-[var(--text-secondary)] font-semibold">
+                          New:{' '}
+                          <strong
+                            className={
+                              projected >= 0 ? 'text-[var(--accent)]' : 'text-[var(--danger)]'
+                            }
+                          >
+                            {fmt(projected)}
+                          </strong>
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })()}
 
-              <div className="form-group text-center my-6 relative">
-                <label className="form-label !mb-0 absolute top-0 left-1/2 -translate-x-1/2">
-                  Amount
-                </label>
+              <div className="form-group text-center my-4 relative">
+                <label className="form-label !mb-1">Amount (BDT)</label>
                 <input
                   id="m-amt"
                   type="number"
+                  inputMode="decimal"
+                  min="0"
                   placeholder="0.00"
                   value={entryAmt}
                   onChange={(e) => setEntryAmt(e.target.value)}
-                  className="w-full text-4xl font-black text-center py-6 bg-transparent text-[var(--accent)] outline-none placeholder:text-[rgba(16,185,129,0.3)]"
+                  className="w-full text-3xl sm:text-4xl font-black text-center py-3 bg-[var(--bg-main)] border border-[var(--border-strong)] rounded-xl text-[var(--accent)] outline-none placeholder:text-[rgba(16,185,129,0.3)]"
                 />
+                <div className="flex flex-wrap justify-center gap-1.5 mt-2">
+                  {[100, 500, 1000, 5000].map((quickAmt) => (
+                    <button
+                      key={quickAmt}
+                      type="button"
+                      onClick={() =>
+                        setEntryAmt((prev) => String((Number(prev) || 0) + quickAmt))
+                      }
+                      className="px-2.5 py-1 rounded-lg text-[11px] font-bold border border-[var(--border-color)] bg-[var(--bg-main)] text-[var(--text-primary)] hover:border-[var(--accent)] hover:text-[var(--accent)] cursor-pointer transition-colors"
+                    >
+                      +{quickAmt.toLocaleString('en-BD')}
+                    </button>
+                  ))}
+                  {entryAmt && (
+                    <button
+                      type="button"
+                      onClick={() => setEntryAmt('')}
+                      className="px-2.5 py-1 rounded-lg text-[11px] font-bold border border-[rgba(220,38,38,0.28)] bg-[var(--danger-soft)] text-[var(--danger)] cursor-pointer"
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3 mb-4">
@@ -2545,23 +2908,23 @@ export default function App({
                   placeholder="Optional notes..."
                   value={entryNote}
                   onChange={(e) => setEntryNote(e.target.value)}
-                  className="form-input !border-[var(--border-strong)] h-20 resize-none"
+                  className="form-input !border-[var(--border-strong)] h-16 resize-none"
                 ></textarea>
               </div>
 
-              <div className="flex gap-3 mb-6">
+              <div className="flex gap-3 mb-4">
                 <button
                   type="button"
                   onClick={() => setEntryType('income')}
                   id="ti"
                   className={`flex-1 py-3 rounded-xl font-bold border flex flex-col items-center gap-1 transition-all cursor-pointer ${
                     entryType === 'income'
-                      ? 'bg-[rgba(16,185,129,0.1)] border-[rgba(16,185,129,0.3)] text-[var(--accent)] shadow-[0_4px_15px_rgba(16,185,129,0.1)]'
+                      ? 'bg-[rgba(16,185,129,0.12)] border-[rgba(16,185,129,0.4)] text-[var(--accent)]'
                       : 'bg-[var(--bg-main)] border-[var(--border-color)] text-[var(--text-secondary)]'
                   }`}
                 >
                   <i className="fa-solid fa-plus-circle text-lg"></i>
-                  <span className="text-[10px]">অফিসে জমা</span>
+                  <span className="text-[10.5px]">অফিসে জমা (Cash In)</span>
                 </button>
                 <button
                   type="button"
@@ -2569,23 +2932,25 @@ export default function App({
                   id="te"
                   className={`flex-1 py-3 rounded-xl font-bold border flex flex-col items-center gap-1 transition-all cursor-pointer ${
                     entryType === 'expense'
-                      ? 'bg-[rgba(239,68,68,0.1)] border-[rgba(239,68,68,0.3)] text-[var(--danger)] shadow-[0_4px_15px_rgba(239,68,68,0.1)]'
+                      ? 'bg-[rgba(239,68,68,0.12)] border-[rgba(239,68,68,0.4)] text-[var(--danger)]'
                       : 'bg-[var(--bg-main)] border-[var(--border-color)] text-[var(--text-secondary)]'
                   }`}
                 >
                   <i className="fa-solid fa-minus-circle text-lg"></i>
-                  <span className="text-[10px]">অফিস থেকে উত্তোলন</span>
+                  <span className="text-[10.5px]">অফিস থেকে উত্তোলন (Out)</span>
                 </button>
               </div>
 
               <button
+                type="button"
                 onClick={handlePostTxn}
+                disabled={postingTxn}
                 className="btn-action !py-3 !text-[13px] !rounded-xl shadow-sm"
               >
                 <span className="w-5 h-5 rounded-md bg-white/20 flex items-center justify-center text-[11px]">
                   <i className="fa-solid fa-paper-plane"></i>
                 </span>
-                <span>Post Transaction</span>
+                <span>{postingTxn ? 'Posting...' : 'Post Transaction'}</span>
               </button>
             </div>
           </div>
@@ -2594,36 +2959,72 @@ export default function App({
         {/* STAFF ACCOUNTS PAGE */}
         {isLoggedIn && activePage === 'users-page' && (
           <div id="users-page" className="page">
-            <div className="flex items-center justify-between mb-2.5 px-3 py-2 rounded-xl bg-[var(--bg-card)] border border-[var(--border-strong)]">
-              <p className="text-xs font-bold text-[var(--text-primary)] inline-flex items-center gap-2">
-                <span className="w-6 h-6 rounded-md bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent)] flex items-center justify-center text-[10.5px]">
-                  <i className="fa-solid fa-users"></i>
-                </span>
-                <span>{sortedStaffKeys.length} Staff Accounts</span>
-              </p>
-              <button
-                onClick={() => showPage('staff-mgmt-page')}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[var(--accent-border)] bg-[var(--accent-soft)] text-xs font-bold text-[var(--accent)] hover:border-[var(--accent)] transition-colors cursor-pointer"
-              >
-                <i className="fa-solid fa-user-gear text-[10.5px]"></i>
-                <span>Manage Staff</span>
-              </button>
+            <div className="bg-[var(--bg-card)] border border-[var(--border-strong)] rounded-xl p-3 mb-2.5 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-bold text-[var(--text-primary)] inline-flex items-center gap-2">
+                  <span className="w-6 h-6 rounded-md bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent)] flex items-center justify-center text-[10.5px]">
+                    <i className="fa-solid fa-users"></i>
+                  </span>
+                  <span>
+                    {usersPageFiltered.length} / {sortedStaffKeys.length} Staff
+                  </span>
+                </p>
+                <button
+                  type="button"
+                  onClick={() => showPage('staff-mgmt-page')}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[var(--accent-border)] bg-[var(--accent-soft)] text-xs font-bold text-[var(--accent)] hover:border-[var(--accent)] transition-colors cursor-pointer"
+                >
+                  <i className="fa-solid fa-user-gear text-[10.5px]"></i>
+                  <span>Manage Staff</span>
+                </button>
+              </div>
+
+              <div className="relative">
+                <i className="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-[11px] text-[var(--text-secondary)]"></i>
+                <input
+                  type="text"
+                  placeholder="Search staff by name, ID, designation or phone..."
+                  value={usersSearchQuery}
+                  onChange={(e) => setUsersSearchQuery(e.target.value)}
+                  className="form-input !pl-8 !py-2 !text-xs"
+                />
+              </div>
+
+              <div className="grid grid-cols-4 gap-1.5">
+                {(
+                  [
+                    ['all', 'All'],
+                    ['pos', 'Payable'],
+                    ['neg', 'Due'],
+                    ['zero', 'Settled'],
+                  ] as const
+                ).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setUsersBalanceFilter(key)}
+                    className={`py-1.5 px-2 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
+                      usersBalanceFilter === key
+                        ? 'bg-[var(--accent)] border-[var(--accent)] text-white'
+                        : 'bg-[var(--bg-main)] border-[var(--border-color)] text-[var(--text-secondary)]'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
             </div>
 
             <div id="staff-list" className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-              {sortedStaffKeys.length === 0 ? (
+              {usersPageFiltered.length === 0 ? (
                 <div className="md:col-span-2 bg-[var(--bg-card)] border border-[var(--border-strong)] rounded-[14px] py-8 text-center">
                   <i className="fa-solid fa-users text-lg text-[var(--text-secondary)] mb-2 block"></i>
                   <p className="text-[var(--text-secondary)] text-xs font-semibold">
-                    No personnel data
+                    No matching personnel found
                   </p>
                 </div>
               ) : (
-                sortedStaffKeys.map((id, idx) => {
-                  const u = staffData[id];
-                  const g4sUserId = `G4SXXXX${(idx + 1)
-                    .toString()
-                    .padStart(2, '0')}`;
+                usersPageFiltered.map(({ id, u, gid }) => {
                   const initials = u.name
                     ? u.name
                         .split(' ')
@@ -2633,6 +3034,7 @@ export default function App({
                         .toUpperCase()
                     : 'G4';
                   const isPos = u.balance >= 0;
+                  const cleanPhone = String(u.phone || '').replace(/[^\d+]/g, '');
                   return (
                     <div key={id} className="staff-directory-card p-3.5">
                       <div className="flex items-start justify-between gap-2.5">
@@ -2646,7 +3048,7 @@ export default function App({
                             </h4>
                             <p className="text-[11px] text-[var(--text-secondary)] truncate mt-0.5">
                               <span className="font-mono text-[var(--accent)] font-semibold">
-                                {g4sUserId}
+                                {gid}
                               </span>{' '}
                               · {u.desig}
                             </p>
@@ -2661,14 +3063,20 @@ export default function App({
                         </p>
                       </div>
                       {(u.phone || u.email) && (
-                        <div className="mt-2.5 pt-2 border-t border-[var(--border-color)] flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-[var(--text-secondary)]">
-                          {u.phone && (
+                        <div className="mt-2 pt-2 border-t border-[var(--border-color)] flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-[var(--text-secondary)]">
+                          {u.phone && u.phone !== 'N/A' && (
                             <span className="inline-flex items-center gap-1">
                               <i className="fa-solid fa-phone text-[9.5px] text-[var(--accent)]"></i>
-                              {u.phone}
+                              {cleanPhone.length >= 6 ? (
+                                <a href={`tel:${cleanPhone}`} className="hover:underline">
+                                  {u.phone}
+                                </a>
+                              ) : (
+                                u.phone
+                              )}
                             </span>
                           )}
-                          {u.email && (
+                          {u.email && u.email !== 'N/A' && (
                             <span className="inline-flex items-center gap-1 truncate">
                               <i className="fa-solid fa-envelope text-[9.5px] text-[var(--accent)]"></i>
                               {u.email}
@@ -2676,6 +3084,43 @@ export default function App({
                           )}
                         </div>
                       )}
+                      <div className="mt-2.5 pt-2 border-t border-[var(--border-color)] grid grid-cols-3 gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedStaff({ id, name: u.name, gid });
+                            setShowStaffBrowse(false);
+                            showPage('entry-page');
+                          }}
+                          className="py-1.5 px-2 rounded-lg text-[11px] font-bold border border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)] hover:border-[var(--accent)] cursor-pointer flex items-center justify-center gap-1"
+                        >
+                          <i className="fa-solid fa-plus text-[9.5px]"></i>
+                          <span>Post</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setReportStaffId(id);
+                            setReportGenerated(true);
+                            showPage('reports-page');
+                          }}
+                          className="py-1.5 px-2 rounded-lg text-[11px] font-bold border border-[var(--border-color)] bg-[var(--bg-main)] text-[var(--text-primary)] hover:border-[var(--accent)] cursor-pointer flex items-center justify-center gap-1"
+                        >
+                          <i className="fa-solid fa-file-lines text-[9.5px]"></i>
+                          <span>Ledger</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCurrentMemoData({ isStaff: true, id, name: u.name });
+                            setMemoModalOpen(true);
+                          }}
+                          className="py-1.5 px-2 rounded-lg text-[11px] font-bold border border-[var(--border-color)] bg-[var(--bg-main)] text-[var(--text-primary)] hover:border-[var(--accent)] cursor-pointer flex items-center justify-center gap-1"
+                        >
+                          <i className="fa-solid fa-share-nodes text-[9.5px]"></i>
+                          <span>Memo</span>
+                        </button>
+                      </div>
                     </div>
                   );
                 })
@@ -2740,16 +3185,32 @@ export default function App({
               </div>
 
               <div
-                onClick={handleExportVaultJson}
+                onClick={() => handleExportVaultJson('save')}
                 className="setting-row"
               >
                 <div className="setting-info flex items-center gap-4">
                   <div className="setting-icon !bg-[rgba(16,185,129,0.12)] !text-[var(--accent)]">
-                    <i className="fa-solid fa-file-export"></i>
+                    <i className="fa-solid fa-file-arrow-down"></i>
                   </div>
                   <div>
-                    <h4>Export Vault JSON Backup</h4>
-                    <p>Download all current staff, logs &amp; notice as JSON</p>
+                    <h4>Save Vault JSON Backup</h4>
+                    <p>Save all current staff, logs &amp; notice to Downloads</p>
+                  </div>
+                </div>
+                <i className="fas fa-chevron-right text-[var(--text-secondary)]"></i>
+              </div>
+
+              <div
+                onClick={() => handleExportVaultJson('share')}
+                className="setting-row"
+              >
+                <div className="setting-info flex items-center gap-4">
+                  <div className="setting-icon !bg-[rgba(16,185,129,0.12)] !text-[var(--accent)]">
+                    <i className="fa-solid fa-share-nodes"></i>
+                  </div>
+                  <div>
+                    <h4>Share Vault JSON Backup</h4>
+                    <p>Send full JSON backup via WhatsApp, Drive, or Email</p>
                   </div>
                 </div>
                 <i className="fas fa-chevron-right text-[var(--text-secondary)]"></i>
@@ -2761,28 +3222,42 @@ export default function App({
         {/* BALANCE SUMMARY PAGE (WITH INDIVIDUAL USERS PDF EXPORT) */}
         {isLoggedIn && activePage === 'summary-page' && (
           <div id="summary-page" className="page">
-            <div className="sticky-page-header justify-between">
-              <div className="flex items-center gap-2.5">
-                <button
-                  onClick={() => {
-                    window.location.hash = '#tools';
-                  }}
-                  className="w-8 h-8 flex items-center justify-center bg-[var(--bg-main)] border border-[var(--border-color)] rounded-lg text-[var(--text-primary)] shrink-0 cursor-pointer"
-                >
-                  <i className="fas fa-arrow-left text-xs"></i>
-                </button>
-                <h2 className="text-[15px] font-bold text-[var(--text-primary)] leading-tight">
-                  Balance Summary
-                </h2>
-              </div>
+            <div className="brimp-export-bar mb-3" role="group" aria-label="Balance Summary Export">
               <button
-                onClick={exportSummaryPDF}
+                type="button"
+                onClick={() => exportSummaryPDF('share')}
                 disabled={exportingSummary}
-                className="btn-action !w-auto !py-1.5 !px-3 !text-xs !rounded-lg shrink-0"
-                title="Download Balance Summary PDF"
+                className="brimp-export-btn is-primary"
               >
-                <i className="fas fa-file-pdf"></i>
-                <span>{exportingSummary ? 'Exporting...' : 'PDF'}</span>
+                <i className="fa-solid fa-share-nodes"></i>
+                <span>{exportingSummary ? 'Exporting...' : 'Share PDF'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => exportSummaryPDF('save')}
+                disabled={exportingSummary}
+                className="brimp-export-btn"
+              >
+                <i className="fa-solid fa-file-arrow-down"></i>
+                <span>Save PDF</span>
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  triggerAndroidPrint('printing-summary', `Balance_Summary_${getDhakaDate()}`)
+                }
+                className="brimp-export-btn"
+              >
+                <i className="fa-solid fa-print"></i>
+                <span>Print</span>
+              </button>
+              <button
+                type="button"
+                onClick={shareSummaryText}
+                className="brimp-export-btn"
+              >
+                <i className="fa-brands fa-whatsapp"></i>
+                <span>Share Text</span>
               </button>
             </div>
 
@@ -2883,23 +3358,36 @@ export default function App({
                             </p>
                           </div>
                         </div>
-                        <div className="text-right shrink-0">
-                          <p
-                            className={`text-[13.5px] font-extrabold tabular-nums leading-tight ${
-                              isPos
-                                ? 'text-[var(--accent)]'
-                                : 'text-[var(--danger)]'
-                            }`}
+                        <div className="flex items-center gap-2 shrink-0">
+                          <div className="text-right">
+                            <p
+                              className={`text-[13.5px] font-extrabold tabular-nums leading-tight ${
+                                isPos
+                                  ? 'text-[var(--accent)]'
+                                  : 'text-[var(--danger)]'
+                              }`}
+                            >
+                              {fmt(u.balance)}
+                            </p>
+                            <span className="text-[10px] font-medium text-[var(--text-secondary)] block">
+                              {u.balance > 0
+                                ? 'অফিসের নিকট পাওনা'
+                                : u.balance < 0
+                                ? 'অফিস পাওনা'
+                                : 'Settled'}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCurrentMemoData({ isStaff: true, id, name: u.name });
+                              setMemoModalOpen(true);
+                            }}
+                            title="Open Staff Memo"
+                            className="w-7 h-7 rounded-lg border border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)] flex items-center justify-center text-[10.5px] cursor-pointer"
                           >
-                            {fmt(u.balance)}
-                          </p>
-                          <span className="text-[10px] font-medium text-[var(--text-secondary)] block">
-                            {u.balance > 0
-                              ? 'অফিসের নিকট পাওনা'
-                              : u.balance < 0
-                              ? 'অফিস পাওনা'
-                              : 'Settled'}
-                          </span>
+                            <i className="fa-solid fa-share-nodes"></i>
+                          </button>
                         </div>
                       </div>
                     );
@@ -3028,50 +3516,36 @@ export default function App({
         {/* TRXID LOOKUP PAGE */}
         {isLoggedIn && activePage === 'trxid-lookup-page' && (
           <div id="trxid-lookup-page" className="page">
-            <div className="sticky-page-header">
-              <button
-                onClick={() => {
-                  window.location.hash = '#tools';
-                }}
-                className="w-8 h-8 flex items-center justify-center bg-[var(--bg-main)] border border-[var(--border-color)] rounded-lg text-[var(--text-primary)] shrink-0 cursor-pointer"
-              >
-                <i className="fas fa-arrow-left text-xs"></i>
-              </button>
-              <h2 className="text-[15px] font-bold text-[var(--text-primary)]">
-                TRXID Lookup
-              </h2>
-            </div>
-
-            <div className="bg-[var(--bg-card)] border border-[var(--border-color)] p-4 rounded-[14px] mb-3">
+            <div className="bg-[var(--bg-card)] border border-[var(--border-strong)] p-3.5 rounded-[14px] mb-3">
               <div className="form-group relative !mb-0">
-                <label className="form-label">Enter Transaction ID</label>
-                <i className="fa-solid fa-magnifying-glass absolute left-3.5 top-[31px] text-[var(--text-secondary)] text-xs"></i>
-                <input
-                  id="lookup-trxid"
-                  type="text"
-                  placeholder="e.g., G4SXXXXXX"
-                  value={lookupTrxId}
-                  onChange={(e) => setLookupTrxId(e.target.value)}
-                  className="form-input !pl-10 font-mono uppercase"
-                />
+                <label className="form-label">Search by TRXID, Name, Note or Amount</label>
+                <div className="relative">
+                  <i className="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-secondary)] text-xs"></i>
+                  <input
+                    id="lookup-trxid"
+                    type="text"
+                    placeholder="e.g., G4SXXXXXX or staff name or 500..."
+                    value={lookupTrxId}
+                    onChange={(e) => setLookupTrxId(e.target.value)}
+                    className="form-input !pl-10 font-mono"
+                  />
+                </div>
               </div>
             </div>
 
-            <div id="lookup-results" className="space-y-4">
-              {lookupTrxId.trim().length > 0 && !lookedUpTxn && (
+            <div id="lookup-results" className="space-y-3">
+              {lookupTrxId.trim().length > 0 && lookupResults.length === 0 && (
                 <p className="text-center text-[var(--text-secondary)] text-xs py-10 uppercase font-bold tracking-wider">
-                  No Transaction Found
+                  No Matching Transactions Found
                 </p>
               )}
-              {lookedUpTxn && (
-                <>
-                  <div className="nexus-card">
+              {lookupResults.map((item) => (
+                <div key={item.key} className="space-y-2">
+                  <div className="nexus-card !mb-0">
                     <div className="nexus-header">
-                      <span className="nexus-header-label">
-                        {lookedUpTxn.date}
-                      </span>
+                      <span className="nexus-header-label">{item.date}</span>
                       <span className="nexus-header-val">
-                        TRXID: {getTxnId(lookedUpTxn.key)}
+                        TRXID: {getTxnId(item.key)}
                       </span>
                     </div>
                     <div className="nexus-body">
@@ -3079,72 +3553,63 @@ export default function App({
                         <span className="nexus-key">Date & Time</span>
                         <span className="nexus-val">
                           :{' '}
-                          {lookedUpTxn.ts
-                            ? new Date(lookedUpTxn.ts).toLocaleString('en-GB')
+                          {item.ts
+                            ? new Date(item.ts).toLocaleString('en-GB')
                             : 'N/A'}
                         </span>
                       </div>
                       <div className="nexus-row">
                         <span className="nexus-key">Beneficiary</span>
-                        <span className="nexus-val">
-                          : {lookedUpTxn.staffName}
-                        </span>
+                        <span className="nexus-val">: {item.staffName}</span>
                       </div>
                       <div className="nexus-row">
                         <span className="nexus-key">Staff ID</span>
                         <span className="nexus-val">
-                          : {getStaffG4SId(lookedUpTxn.staffId)}
-                        </span>
-                      </div>
-                      <div className="nexus-row">
-                        <span className="nexus-key">Designation</span>
-                        <span className="nexus-val">
-                          : {staffData[lookedUpTxn.staffId]?.desig || '-'}
+                          : {getStaffG4SId(item.staffId)}
                         </span>
                       </div>
                       <div className="nexus-row">
                         <span className="nexus-key">Type</span>
                         <span className="nexus-val">
                           :{' '}
-                          {lookedUpTxn.type === 'income'
+                          {item.type === 'income'
                             ? 'অফিসে জমা'
                             : 'অফিস থেকে উত্তোলন'}{' '}
-                          ({lookedUpTxn.cat || '-'})
+                          ({item.cat || '-'})
                         </span>
                       </div>
                       <div className="nexus-row">
                         <span className="nexus-key">Amount</span>
                         <span
                           className={`nexus-val ${
-                            lookedUpTxn.type === 'income'
+                            item.type === 'income'
                               ? 'text-[var(--accent)]'
                               : 'text-[var(--danger)]'
                           }`}
                         >
-                          : {fmt(lookedUpTxn.amount)}
+                          : {fmt(item.amount)}
                         </span>
                       </div>
                       <div className="nexus-row">
                         <span className="nexus-key">Note</span>
-                        <span className="nexus-val">
-                          : {lookedUpTxn.note || '-'}
-                        </span>
+                        <span className="nexus-val">: {item.note || '-'}</span>
                       </div>
                     </div>
+                    <div className="p-2.5 border-t border-[var(--border-color)] bg-[var(--bg-main)] flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCurrentMemoData(item);
+                          setMemoModalOpen(true);
+                        }}
+                        className="btn-action flex-1 !py-2 !text-xs"
+                      >
+                        <i className="fa-solid fa-share-nodes"></i> Open Memo &amp; PDF
+                      </button>
+                    </div>
                   </div>
-                  <div className="flex gap-2">
-                    <button
-                      onClick={() => {
-                        setCurrentMemoData(lookedUpTxn);
-                        setMemoModalOpen(true);
-                      }}
-                      className="btn-action flex-1"
-                    >
-                      <i className="fa-solid fa-share-nodes"></i> Share Memo
-                    </button>
-                  </div>
-                </>
-              )}
+                </div>
+              ))}
             </div>
           </div>
         )}
@@ -3152,25 +3617,24 @@ export default function App({
         {/* STAFF MANAGEMENT PAGE */}
         {isLoggedIn && activePage === 'staff-mgmt-page' && (
           <div id="staff-mgmt-page" className="page">
-            <div className="sticky-page-header justify-between">
-              <div className="flex items-center gap-2.5">
-                <button
-                  onClick={() => {
-                    window.location.hash = '#tools';
-                  }}
-                  className="w-8 h-8 flex items-center justify-center bg-[var(--bg-main)] border border-[var(--border-color)] rounded-lg text-[var(--text-primary)] shrink-0 cursor-pointer"
-                >
-                  <i className="fas fa-arrow-left text-xs"></i>
-                </button>
-                <h2 className="text-[15px] font-bold text-[var(--text-primary)]">
-                  Manage Staff
-                </h2>
+            <div className="bg-[var(--bg-card)] border border-[var(--border-strong)] rounded-xl p-3 mb-3 flex items-center gap-2">
+              <div className="relative flex-1">
+                <i className="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-[11px] text-[var(--text-secondary)]"></i>
+                <input
+                  type="text"
+                  placeholder="Search staff..."
+                  value={staffMgmtSearch}
+                  onChange={(e) => setStaffMgmtSearch(e.target.value)}
+                  className="form-input !pl-8 !py-2 !text-xs"
+                />
               </div>
               <button
+                type="button"
                 onClick={() => setShowAddStaffForm((prev) => !prev)}
-                className="btn-action !w-auto !py-1.5 !px-3 !text-xs !rounded-lg shrink-0"
+                className="btn-action !w-auto !py-2 !px-3 !text-xs !rounded-lg shrink-0"
               >
-                + Add New
+                <i className={`fa-solid ${showAddStaffForm ? 'fa-xmark' : 'fa-plus'}`}></i>
+                <span>{showAddStaffForm ? 'Close' : 'Add New'}</span>
               </button>
             </div>
 
@@ -3229,16 +3693,13 @@ export default function App({
             )}
 
             <div id="mgmt-staff-list" className="staff-directory-frame space-y-4">
-              {sortedStaffKeys.length === 0 ? (
+              {staffMgmtFiltered.length === 0 ? (
                 <p className="text-center text-[var(--text-secondary)] text-xs py-10 uppercase font-bold tracking-wider">
                   No Personnel Data
                 </p>
               ) : (
-                sortedStaffKeys.map((id, idx) => {
-                  const u = staffData[id];
-                  const g4sUserId = `G4SXXXX${(idx + 1)
-                    .toString()
-                    .padStart(2, '0')}`;
+                staffMgmtFiltered.map(({ id, u, gid }) => {
+                  const g4sUserId = gid;
                   return (
                     <div key={id} className="staff-directory-card">
                       <div className="nexus-header !bg-gradient-to-r from-[rgba(16,185,129,0.08)] via-transparent to-[rgba(14,165,233,0.08)]">
@@ -3308,40 +3769,140 @@ export default function App({
         {/* TRANSACTION HISTORY PAGE */}
         {isLoggedIn && activePage === 'history-page' && (
           <div id="history-page" className="page">
-            <div className="sticky-page-header">
-              <button
-                onClick={() => {
-                  window.location.hash = '#tools';
-                }}
-                className="w-8 h-8 flex items-center justify-center bg-[var(--bg-main)] border border-[var(--border-color)] rounded-lg text-[var(--text-primary)] shrink-0 cursor-pointer"
-              >
-                <i className="fas fa-arrow-left text-xs"></i>
-              </button>
-              <h2 className="text-[15px] font-bold text-[var(--text-primary)]">
-                Master History
-              </h2>
-            </div>
-
-            <div className="staff-directory-card p-3 mb-3 grid grid-cols-2 gap-2.5">
-              <div className="form-group !mb-0">
-                <label className="form-label">Start Date</label>
+            <div className="staff-directory-card p-3 mb-3 space-y-2.5">
+              <div className="relative">
+                <i className="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-[11px] text-[var(--text-secondary)]"></i>
                 <input
-                  type="date"
-                  id="hist-start"
-                  value={histStart}
-                  onChange={(e) => setHistStart(e.target.value)}
-                  className="form-input !py-2 !px-2.5 !text-xs"
+                  type="text"
+                  placeholder="Search by TRXID, staff name, category, note or amount..."
+                  value={histSearch}
+                  onChange={(e) => setHistSearch(e.target.value)}
+                  className="form-input !pl-8 !py-2 !text-xs"
                 />
               </div>
-              <div className="form-group !mb-0">
-                <label className="form-label">End Date</label>
-                <input
-                  type="date"
-                  id="hist-end"
-                  value={histEnd}
-                  onChange={(e) => setHistEnd(e.target.value)}
-                  className="form-input !py-2 !px-2.5 !text-xs"
-                />
+
+              <div className="grid grid-cols-2 gap-2">
+                <div className="form-group !mb-0">
+                  <label className="form-label">Start Date</label>
+                  <input
+                    type="date"
+                    id="hist-start"
+                    value={histStart}
+                    onChange={(e) => setHistStart(e.target.value)}
+                    className="form-input !py-2 !px-2.5 !text-xs"
+                  />
+                </div>
+                <div className="form-group !mb-0">
+                  <label className="form-label">End Date</label>
+                  <input
+                    type="date"
+                    id="hist-end"
+                    value={histEnd}
+                    onChange={(e) => setHistEnd(e.target.value)}
+                    className="form-input !py-2 !px-2.5 !text-xs"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <select
+                  value={histStaffId}
+                  onChange={(e) => setHistStaffId(e.target.value)}
+                  className="form-select !py-2 !text-xs"
+                >
+                  <option value="">All Staff Members</option>
+                  {allStaffDirectory.map(({ id, u, gid }) => (
+                    <option key={id} value={id}>
+                      {u.name} ({gid})
+                    </option>
+                  ))}
+                </select>
+
+                <div className="grid grid-cols-3 gap-1.5">
+                  {(
+                    [
+                      ['all', 'All'],
+                      ['income', 'In'],
+                      ['expense', 'Out'],
+                    ] as const
+                  ).map(([t, label]) => (
+                    <button
+                      key={t}
+                      type="button"
+                      onClick={() => setHistTypeFilter(t)}
+                      className={`py-1.5 px-2 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
+                        histTypeFilter === t
+                          ? 'bg-[var(--accent)] border-[var(--accent)] text-white'
+                          : 'bg-[var(--bg-main)] border-[var(--border-color)] text-[var(--text-secondary)]'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-1.5 pt-1 border-t border-[var(--border-color)]">
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setHistStart(getDhakaFirstOfMonth());
+                      setHistEnd(getDhakaDate());
+                    }}
+                    className="px-2 py-1 rounded-md text-[10.5px] font-bold border border-[var(--border-color)] bg-[var(--bg-main)] text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)] cursor-pointer"
+                  >
+                    This Month
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setHistStart(getDhakaLast30Start());
+                      setHistEnd(getDhakaDate());
+                    }}
+                    className="px-2 py-1 rounded-md text-[10.5px] font-bold border border-[var(--border-color)] bg-[var(--bg-main)] text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)] cursor-pointer"
+                  >
+                    Last 30 Days
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setHistStart('');
+                      setHistEnd('');
+                    }}
+                    className="px-2 py-1 rounded-md text-[10.5px] font-bold border border-[var(--border-color)] bg-[var(--bg-main)] text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)] cursor-pointer"
+                  >
+                    All Time
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (histStart) setReportStart(histStart);
+                    if (histEnd) setReportEnd(histEnd);
+                    setReportStaffId(histStaffId);
+                    setReportGenerated(true);
+                    showPage('reports-page');
+                  }}
+                  className="px-2.5 py-1 rounded-md text-[10.5px] font-bold border border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)] cursor-pointer inline-flex items-center gap-1"
+                >
+                  <i className="fa-solid fa-file-pdf text-[9.5px]"></i>
+                  <span>Open in Report</span>
+                </button>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-[var(--border-color)] text-[11px] font-bold tabular-nums">
+                <span className="text-[var(--text-secondary)]">
+                  Showing {historyLogsFiltered.length} txns
+                </span>
+                <div className="flex items-center gap-3">
+                  <span className="text-[var(--accent)]">
+                    In: {fmt(historyFilteredStats.totalIn)}
+                  </span>
+                  <span className="text-[var(--danger)]">
+                    Out: {fmt(historyFilteredStats.totalOut)}
+                  </span>
+                </div>
               </div>
             </div>
 
@@ -3493,21 +4054,7 @@ export default function App({
         {/* REPORTS PAGE */}
         {isLoggedIn && activePage === 'reports-page' && (
           <div id="reports-page" className="page">
-            <div className="sticky-page-header">
-              <button
-                onClick={() => {
-                  window.location.hash = '#tools';
-                }}
-                className="w-8 h-8 flex items-center justify-center bg-[var(--bg-main)] border border-[var(--border-color)] rounded-lg text-[var(--text-primary)] shrink-0 cursor-pointer"
-              >
-                <i className="fas fa-arrow-left text-xs"></i>
-              </button>
-              <h2 className="text-[15px] font-bold text-[var(--text-primary)]">
-                Ledger Reports
-              </h2>
-            </div>
-
-            <div className="bg-[var(--bg-card)] border border-[var(--border-strong)] p-4 rounded-[14px] mb-3 space-y-3">
+            <div className="bg-[var(--bg-card)] border border-[var(--border-strong)] p-3.5 rounded-[14px] mb-3 space-y-3">
               <div className="grid grid-cols-2 gap-2.5">
                 <div className="form-group !mb-0">
                   <label className="form-label inline-flex items-center gap-1.5">
@@ -3519,7 +4066,7 @@ export default function App({
                     id="r-start"
                     value={reportStart}
                     onChange={(e) => setReportStart(e.target.value)}
-                    className="form-input"
+                    className="form-input !py-2 !text-xs"
                   />
                 </div>
                 <div className="form-group !mb-0">
@@ -3529,17 +4076,59 @@ export default function App({
                     id="r-end"
                     value={reportEnd}
                     onChange={(e) => setReportEnd(e.target.value)}
-                    className="form-input"
+                    className="form-input !py-2 !text-xs"
                   />
                 </div>
               </div>
+
+              <div className="flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setReportStart(getDhakaFirstOfMonth());
+                    setReportEnd(getDhakaDate());
+                    setReportGenerated(true);
+                  }}
+                  className="px-2.5 py-1 rounded-lg text-[11px] font-bold border border-[var(--border-color)] bg-[var(--bg-main)] text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)] cursor-pointer"
+                >
+                  This Month
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const prev = getDhakaLastMonthRange();
+                    setReportStart(prev.start);
+                    setReportEnd(prev.end);
+                    setReportGenerated(true);
+                  }}
+                  className="px-2.5 py-1 rounded-lg text-[11px] font-bold border border-[var(--border-color)] bg-[var(--bg-main)] text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)] cursor-pointer"
+                >
+                  Last Month
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const firstDate = logsWithBalData.logsList[0]?.date || getDhakaFirstOfMonth();
+                    setReportStart(firstDate);
+                    setReportEnd(getDhakaDate());
+                    setReportGenerated(true);
+                  }}
+                  className="px-2.5 py-1 rounded-lg text-[11px] font-bold border border-[var(--border-color)] bg-[var(--bg-main)] text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)] cursor-pointer"
+                >
+                  All Time
+                </button>
+              </div>
+
               <div className="form-group !mb-0">
                 <label className="form-label">Select Target</label>
                 <select
                   id="r-staff"
                   value={reportStaffId}
-                  onChange={(e) => setReportStaffId(e.target.value)}
-                  className="form-select"
+                  onChange={(e) => {
+                    setReportStaffId(e.target.value);
+                    if (reportGenerated) setReportGenerated(true);
+                  }}
+                  className="form-select !py-2 !text-xs"
                 >
                   <option value="">All Personnel (Master Ledger)</option>
                   {sortedStaffKeys.map((id, idx) => (
@@ -3550,24 +4139,59 @@ export default function App({
                   ))}
                 </select>
               </div>
-              <div className="flex gap-2 pt-2">
-                <button
-                  onClick={() => setReportGenerated(true)}
-                  className="btn-action flex-1"
-                >
-                  <i className="fa-solid fa-bolt"></i> Generate
-                </button>
-                {reportGenerated && (
+
+              <button
+                type="button"
+                onClick={() => setReportGenerated(true)}
+                className="btn-action"
+              >
+                <i className="fa-solid fa-bolt"></i>{' '}
+                {reportGenerated ? 'Refresh Statement' : 'Generate Statement'}
+              </button>
+
+              {reportGenerated && (
+                <div className="brimp-export-bar pt-1" role="group" aria-label="Report Export">
                   <button
-                    onClick={exportLedgerPDF}
-                    id="pdf-btn"
-                    title="Export PDF"
-                    className="btn-action !w-auto !bg-[rgba(239,68,68,0.1)] !border-[rgba(239,68,68,0.3)] !text-[var(--danger)]"
+                    type="button"
+                    onClick={() => exportLedgerPDF('share')}
+                    disabled={exportingReport}
+                    className="brimp-export-btn is-primary"
                   >
-                    <i className="fas fa-file-pdf"></i>
+                    <i className="fa-solid fa-share-nodes"></i>
+                    <span>{exportingReport ? 'Generating...' : 'Share PDF'}</span>
                   </button>
-                )}
-              </div>
+                  <button
+                    type="button"
+                    onClick={() => exportLedgerPDF('save')}
+                    disabled={exportingReport}
+                    className="brimp-export-btn"
+                  >
+                    <i className="fa-solid fa-file-arrow-down"></i>
+                    <span>Save PDF</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      triggerAndroidPrint(
+                        'printing-report',
+                        `Ledger_Report_${reportStart}_to_${reportEnd}`
+                      )
+                    }
+                    className="brimp-export-btn"
+                  >
+                    <i className="fa-solid fa-print"></i>
+                    <span>Print</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={shareReportText}
+                    className="brimp-export-btn"
+                  >
+                    <i className="fa-brands fa-whatsapp"></i>
+                    <span>Share Text</span>
+                  </button>
+                </div>
+              )}
             </div>
 
             {reportGenerated && (
@@ -3780,470 +4404,682 @@ export default function App({
           </div>
         )}
 
-        {/* EDIT STAFF MODAL */}
-        <div
-          id="edit-staff-modal"
-          className={`modal-backdrop ${editingStaffId ? 'active' : ''}`}
-        >
-          <div className="modal-card">
-            <div className="flex justify-between items-center text-[var(--text-primary)] border-b border-[var(--border-color)] pb-3 mb-4 font-bold">
-              <span>
-                <i className="fa-solid fa-user-pen text-[var(--accent)] mr-2"></i>{' '}
-                Edit Profile
-              </span>
-              <button
-                onClick={() => setEditingStaffId(null)}
-                className="text-[var(--text-secondary)] hover:text-[var(--danger)] cursor-pointer"
-              >
-                <i className="fa-solid fa-xmark text-lg"></i>
-              </button>
-            </div>
-            <div className="form-group">
-              <label className="form-label">Full Name</label>
-              <input
-                id="edit-u-name"
-                type="text"
-                value={editStaffName}
-                onChange={(e) => setEditStaffName(e.target.value)}
-                className="form-input"
-              />
-            </div>
-            <div className="form-group">
-              <label className="form-label">Designation</label>
-              <input
-                id="edit-u-des"
-                type="text"
-                value={editStaffDes}
-                onChange={(e) => setEditStaffDes(e.target.value)}
-                className="form-input"
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="form-group">
-                <label className="form-label">Phone</label>
-                <input
-                  id="edit-u-phone"
-                  type="tel"
-                  value={editStaffPhone}
-                  onChange={(e) => setEditStaffPhone(e.target.value)}
-                  className="form-input"
-                />
-              </div>
-              <div className="form-group">
-                <label className="form-label">Email</label>
-                <input
-                  id="edit-u-email"
-                  type="email"
-                  value={editStaffEmail}
-                  onChange={(e) => setEditStaffEmail(e.target.value)}
-                  className="form-input"
-                />
-              </div>
-            </div>
-            <div className="flex gap-2 mt-6">
-              <button
-                onClick={() => setEditingStaffId(null)}
-                className="btn-action btn-outline flex-1"
-              >
-                Cancel
-              </button>
-              <button onClick={handleUpdateStaff} className="btn-action flex-1">
-                <i className="fa-solid fa-check"></i> Save
-              </button>
-            </div>
-          </div>
-        </div>
+      </div>
 
-        {/* TRANSACTION / STAFF MEMO MODAL (SINGLE VIEW ONLY - NO DUPLICATION) */}
-        <div
-          id="memo-modal"
-          className={`modal-backdrop ${
-            memoModalOpen && currentMemoData ? 'active' : ''
-          }`}
-        >
-          <div className="modal-card no-pad">
-            <div className="flex justify-between items-center p-4 border-b border-[var(--border-color)] bg-[var(--bg-main)] z-20">
-              <h3 className="font-bold text-[var(--text-primary)] text-sm">
-                <i className="fa-solid fa-receipt text-[var(--accent)] mr-2"></i>{' '}
-                Document Preview
-              </h3>
-              <button
-                onClick={() => setMemoModalOpen(false)}
-                className="text-[var(--text-secondary)] hover:text-[var(--danger)] transition-colors text-lg cursor-pointer"
-              >
-                <i className="fa-solid fa-xmark"></i>
-              </button>
-            </div>
-
-            <div className="p-4 overflow-y-auto flex-1 bg-[var(--bg-main)]">
-              <div id="memo-content-container">
-                {currentMemoData &&
-                  currentMemoData.isStaff &&
-                  staffData[currentMemoData.id] && (
-                    <div
-                      id="memo-pdf-content"
-                      className="bg-white p-5 rounded-xl mx-auto w-full font-sans relative overflow-hidden"
-                      style={{ textAlign: 'center', color: '#0f172a' }}
-                    >
-                      <img
-                        src={EMBEDDED_LOGO_B64}
-                        alt=""
-                        aria-hidden="true"
-                        style={{
-                          position: 'absolute',
-                          top: '50%',
-                          left: '50%',
-                          transform: 'translate(-50%, -50%)',
-                          width: '220px',
-                          height: 'auto',
-                          opacity: 0.06,
-                          pointerEvents: 'none',
-                          zIndex: 0,
-                        }}
-                      />
-                      <div className="relative z-10">
-                        <div className="text-center mb-6 mt-2 border-b border-slate-200 pb-4">
-                          <div className="flex justify-between items-start mb-2">
-                            <img
-                              src={EMBEDDED_LOGO_B64}
-                              alt="G4S Logo"
-                              className="h-10 w-auto object-contain"
-                            />
-                            <div className="text-right flex-1">
-                              <h1 className="font-black text-sm mb-0.5 uppercase tracking-widest text-slate-800">
-                                Imprest Account, G4S Cumilla Branch
-                              </h1>
-                              <p className="font-bold text-slate-500 mb-0.5 text-[9px]">
-                                44/A, Judge Court Road, Cumilla -3500
-                              </p>
-                            </div>
-                          </div>
-                          <div
-                            className="bg-slate-100 border border-slate-200 rounded"
-                            style={{
-                              display: 'table',
-                              margin: '16px auto',
-                              padding: '6px 16px',
-                            }}
-                          >
-                            <h2 className="font-black text-xs uppercase tracking-widest text-slate-700 m-0 text-center">
-                              Last Transaction Update
-                            </h2>
-                          </div>
-                        </div>
-                      <div
-                        className="nexus-card mx-auto !bg-white !border-slate-300 !shadow-none !rounded-xl"
-                        style={{
-                          maxWidth: '500px',
-                          textAlign: 'left',
-                          marginBottom: '24px',
-                        }}
+      {typeof document !== 'undefined' &&
+        createPortal(
+          <div className="brimp-portal-layer" data-theme={resolvedTheme}>
+            {/* IMPORT OLD APP JSON PREVIEW MODAL */}
+            {importPreview && (
+              <div className="modal-backdrop active">
+                <div className="modal-card !max-w-md">
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-10 h-10 rounded-xl bg-[rgba(16,185,129,0.12)] text-[var(--accent)] flex items-center justify-center shrink-0">
+                        <i className="fa-solid fa-file-import text-base"></i>
+                      </div>
+                      <div>
+                        <h3 className="text-sm font-extrabold text-[var(--text-primary)] leading-tight">
+                          Ready to Import Vault Data
+                        </h3>
+                        <p className="text-[10.5px] font-semibold text-[var(--text-secondary)]">
+                          {importPreview.sourceLabel}
+                        </p>
+                      </div>
+                    </div>
+                    {!importRunning && (
+                      <button
+                        type="button"
+                        onClick={() => setImportPreview(null)}
+                        className="w-8 h-8 rounded-full bg-[var(--bg-main)] border border-[var(--border-color)] flex items-center justify-center text-[var(--text-secondary)] cursor-pointer"
                       >
-                        <div className="nexus-header !bg-slate-50 !border-slate-200">
-                          <span className="nexus-header-label !text-blue-600">
-                            Generated: {getDhakaDate()}
-                          </span>
-                          <span className="nexus-header-val !text-slate-700">
-                            ID: {getStaffG4SId(currentMemoData.id)}
-                          </span>
-                        </div>
-                        <div className="nexus-body">
-                          <div className="nexus-row !border-slate-100">
-                            <span className="nexus-key !text-slate-500">
-                              Beneficiary
-                            </span>
-                            <span className="nexus-val !text-slate-800">
-                              {staffData[currentMemoData.id].name}
-                            </span>
-                          </div>
-                          <div className="nexus-row !border-slate-100">
-                            <span className="nexus-key !text-slate-500">
-                              Designation
-                            </span>
-                            <span className="nexus-val !text-slate-800">
-                              {staffData[currentMemoData.id].desig}
-                            </span>
-                          </div>
-                          <div className="nexus-row !border-slate-100">
-                            <span className="nexus-key !text-slate-500">
-                              Contact No.
-                            </span>
-                            <span className="nexus-val !text-slate-800">
-                              {staffData[currentMemoData.id].phone}
-                            </span>
-                          </div>
-                          <div className="nexus-row !border-slate-100">
-                            <span className="nexus-key !text-slate-500">
-                              Email Address
-                            </span>
-                            <span className="nexus-val !text-slate-800">
-                              {staffData[currentMemoData.id].email}
-                            </span>
-                          </div>
-                          <div className="nexus-row !bg-slate-50 items-center mt-2">
-                            <span className="nexus-key !text-blue-600 leading-tight !w-auto pr-2 min-w-[105px]">
-                              Current Balance
-                              {staffData[currentMemoData.id].balance > 0 && (
-                                <>
-                                  <br />
-                                  <span className="text-[8px] font-normal text-slate-500">
-                                    (অফিসের নিকট আপনি পাবেন)
-                                  </span>
-                                </>
-                              )}
-                              {staffData[currentMemoData.id].balance < 0 && (
-                                <>
-                                  <br />
-                                  <span className="text-[8px] font-normal text-slate-500">
-                                    (অফিস আপনার নিকট পাওনা রইলো)
-                                  </span>
-                                </>
-                              )}
-                            </span>
-                            <span className="nexus-val !text-blue-600 font-black text-right">
-                              {fmt(staffData[currentMemoData.id].balance)}
-                            </span>
-                          </div>
-                        </div>
-                        </div>
+                        <i className="fa-solid fa-xmark text-sm"></i>
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2 my-4">
+                    <div className="p-3 rounded-2xl bg-[var(--bg-main)] border border-[var(--border-color)] text-center">
+                      <p className="text-lg font-extrabold text-[var(--accent)] font-mono">
+                        {Object.keys(importPreview.staff).length}
+                      </p>
+                      <p className="text-[10px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">
+                        Staff
+                      </p>
+                    </div>
+                    <div className="p-3 rounded-2xl bg-[var(--bg-main)] border border-[var(--border-color)] text-center">
+                      <p className="text-lg font-extrabold text-[var(--accent-secondary)] font-mono">
+                        {Object.keys(importPreview.logs).length}
+                      </p>
+                      <p className="text-[10px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">
+                        Logs
+                      </p>
+                    </div>
+                    <div className="p-3 rounded-2xl bg-[var(--bg-main)] border border-[var(--border-color)] text-center">
+                      <p className="text-lg font-extrabold text-[var(--warning)] font-mono">
+                        {importPreview.notice ? 'Yes' : 'No'}
+                      </p>
+                      <p className="text-[10px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">
+                        Notice
+                      </p>
+                    </div>
+                  </div>
+
+                  <label className="flex items-start gap-2.5 p-3 rounded-xl bg-[var(--bg-main)] border border-[var(--border-color)] cursor-pointer mb-4">
+                    <input
+                      type="checkbox"
+                      checked={importRecalcBalances}
+                      onChange={(e) => setImportRecalcBalances(e.target.checked)}
+                      disabled={importRunning}
+                      className="mt-0.5 accent-[var(--accent)]"
+                    />
+                    <span className="text-[11px] font-semibold text-[var(--text-primary)] leading-snug">
+                      Recalculate staff balances from imported logs
+                      <span className="block text-[10px] font-normal text-[var(--text-secondary)] mt-0.5">
+                        Leave unchecked to keep exact balances saved in your old app JSON.
+                      </span>
+                    </span>
+                  </label>
+
+                  {importRunning && importProgress && (
+                    <div className="mb-4 space-y-1.5">
+                      <div className="flex items-center justify-between text-[11px] font-bold text-[var(--text-secondary)]">
+                        <span>Syncing to Firestore...</span>
+                        <span className="font-mono text-[var(--accent)]">
+                          {importProgress.done} / {importProgress.total}
+                        </span>
+                      </div>
+                      <div className="w-full h-2 rounded-full bg-[var(--bg-main)] overflow-hidden border border-[var(--border-color)]">
+                        <div
+                          className="h-full bg-[var(--accent)] transition-all duration-200"
+                          style={{
+                            width: `${
+                              importProgress.total > 0
+                                ? Math.round((importProgress.done / importProgress.total) * 100)
+                                : 0
+                            }%`,
+                          }}
+                        ></div>
                       </div>
                     </div>
                   )}
 
-                {currentMemoData &&
-                  !currentMemoData.isStaff &&
-                  (() => {
-                    const data = currentMemoData;
-                    const u = staffData[data.staffId];
-                    const g4sUserId = getStaffG4SId(data.staffId);
-                    const tsDate = data.ts
-                      ? new Date(data.ts).toLocaleString('en-GB')
-                      : 'N/A';
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      disabled={importRunning}
+                      onClick={() => setImportPreview(null)}
+                      className="btn-action btn-outline flex-1 !py-2.5 !text-xs"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      disabled={importRunning}
+                      onClick={handleConfirmImport}
+                      className="btn-action flex-1 !py-2.5 !text-xs"
+                    >
+                      <i className="fa-solid fa-cloud-arrow-up"></i>{' '}
+                      {importRunning ? 'Importing...' : 'Merge & Import'}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
 
-                    const staffLogs = logsWithBalData.enriched
-                      .filter((l) => l.staffId === data.staffId)
-                      .sort((a, b) => a.ts - b.ts);
-                    const currentIdx = staffLogs.findIndex(
-                      (l) => l.key === data.key
-                    );
-                    const lastTxn =
-                      currentIdx > 0
-                        ? staffLogs[currentIdx - 1]
-                        : staffLogs.length > 0 && currentIdx === -1
-                        ? staffLogs[staffLogs.length - 1]
-                        : null;
+            {/* TOAST NOTIFICATION */}
+            {toastMsg && (
+              <div className="fixed top-12 left-1/2 -translate-x-1/2 z-[1300] max-w-sm w-[calc(100%-28px)] px-4 py-3 rounded-2xl shadow-xl border flex items-center justify-between gap-3 bg-[var(--bg-card)] border-[var(--border-color)]">
+                <div className="flex items-center gap-2.5">
+                  <i
+                    className={`fa-solid ${
+                      toastMsg.type === 'success'
+                        ? 'fa-circle-check text-[var(--accent)]'
+                        : toastMsg.type === 'error'
+                        ? 'fa-circle-exclamation text-[var(--danger)]'
+                        : 'fa-circle-info text-[var(--accent-secondary)]'
+                    } text-base`}
+                  ></i>
+                  <span className="text-xs font-bold text-[var(--text-primary)]">
+                    {toastMsg.text}
+                  </span>
+                </div>
+                <button
+                  onClick={() => setToastMsg(null)}
+                  className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] text-xs cursor-pointer"
+                >
+                  <i className="fa-solid fa-xmark"></i>
+                </button>
+              </div>
+            )}
 
-                    let lastTxnStr = 'No Previous Record';
-                    if (lastTxn) {
-                      const lastTypeStr =
-                        lastTxn.type === 'income'
-                          ? 'অফিসে জমা'
-                          : 'অফিস থেকে উত্তোলন';
-                      lastTxnStr = `সর্বশেষ লেনদেন ছিলো ${
-                        lastTxn.date
-                      } তারিখে, ${lastTypeStr} যার পরিমাণ ছিলো ${fmt(
-                        lastTxn.amount
-                      )} এবং সর্বশেষ ব্যালেন্স ছিল ${fmt(lastTxn.sb)}।`;
-                    }
+            {/* CONFIRMATION DIALOG */}
+            {confirmDialog && (
+              <div className="modal-backdrop active">
+                <div className="modal-card !max-w-xs text-center">
+                  <div className="w-12 h-12 rounded-2xl bg-[rgba(239,68,68,0.1)] text-[var(--danger)] flex items-center justify-center mx-auto mb-3">
+                    <i className="fa-solid fa-triangle-exclamation text-xl"></i>
+                  </div>
+                  <h4 className="text-sm font-bold text-[var(--text-primary)] mb-5">
+                    {confirmDialog.message}
+                  </h4>
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => setConfirmDialog(null)}
+                      className="btn-action btn-outline flex-1 !py-2.5"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      onClick={confirmDialog.onConfirm}
+                      className="btn-action btn-danger flex-1 !py-2.5"
+                    >
+                      Confirm
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
 
-                    const txnTypeStr =
-                      data.type === 'income'
-                        ? 'অফিসে জমা'
-                        : 'অফিস থেকে উত্তোলন';
-
-                    return (
-                      <div
-                        id="memo-pdf-content"
-                        className="bg-white p-5 rounded-xl mx-auto w-full font-sans relative overflow-hidden"
-                        style={{ textAlign: 'center', color: '#0f172a' }}
-                      >
-                        <img
-                          src={EMBEDDED_LOGO_B64}
-                          alt=""
-                          aria-hidden="true"
-                          style={{
-                            position: 'absolute',
-                            top: '50%',
-                            left: '50%',
-                            transform: 'translate(-50%, -50%)',
-                            width: '220px',
-                            height: 'auto',
-                            opacity: 0.06,
-                            pointerEvents: 'none',
-                            zIndex: 0,
-                          }}
-                        />
-                        <div className="relative z-10">
-                          <div className="text-center mb-6 mt-2 border-b border-slate-200 pb-4">
-                            <div className="flex justify-between items-start mb-2">
-                              <img
-                                src={EMBEDDED_LOGO_B64}
-                                alt="G4S Logo"
-                                className="h-10 w-auto object-contain"
-                              />
-                              <div className="text-right flex-1">
-                                <h1 className="font-black text-sm mb-0.5 uppercase tracking-widest text-slate-800">
-                                  Imprest Account, G4S Cumilla Branch
-                                </h1>
-                                <p className="font-bold text-slate-500 mb-0.5 text-[9px]">
-                                  44/A, Judge Court Road, Cumilla -3500
-                                </p>
-                              </div>
-                            </div>
-                            <div
-                              className="bg-slate-100 border border-slate-200 rounded"
-                              style={{
-                                display: 'table',
-                                margin: '16px auto',
-                                padding: '6px 16px',
-                              }}
-                            >
-                              <h2 className="font-black text-xs uppercase tracking-widest text-slate-700 m-0 text-center">
-                                Last Transaction Update
-                              </h2>
-                            </div>
-                          </div>
-                        <div
-                          className="nexus-card mx-auto !bg-white !border-slate-300 !shadow-none !rounded-xl"
-                          style={{
-                            maxWidth: '500px',
-                            textAlign: 'left',
-                            marginBottom: '24px',
-                          }}
-                        >
-                          <div className="nexus-header !bg-slate-50 !border-slate-200">
-                            <span className="nexus-header-label !text-blue-600">
-                              {data.date}
-                            </span>
-                            <span className="nexus-header-val !text-slate-700">
-                              TRXID: {getTxnId(data.key)}
-                            </span>
-                          </div>
-                          <div className="nexus-body">
-                            <div className="nexus-row !border-slate-100">
-                              <span className="nexus-key !text-slate-500">
-                                Date & Time
-                              </span>
-                              <span className="nexus-val !text-slate-800">
-                                : {tsDate}
-                              </span>
-                            </div>
-                            <div className="nexus-row !border-slate-100">
-                              <span className="nexus-key !text-slate-500">
-                                Beneficiary
-                              </span>
-                              <span className="nexus-val !text-slate-800">
-                                : {data.staffName}
-                              </span>
-                            </div>
-                            <div className="nexus-row !border-slate-100">
-                              <span className="nexus-key !text-slate-500">
-                                Staff ID
-                              </span>
-                              <span className="nexus-val !text-slate-800">
-                                : {g4sUserId}
-                              </span>
-                            </div>
-                            <div className="nexus-row !border-slate-100">
-                              <span className="nexus-key !text-slate-500">
-                                Designation
-                              </span>
-                              <span className="nexus-val !text-slate-800">
-                                : {u ? u.desig : '-'}
-                              </span>
-                            </div>
-                            <div className="nexus-row !border-slate-100">
-                              <span className="nexus-key !text-slate-500">
-                                Type (Category)
-                              </span>
-                              <span className="nexus-val !text-slate-800">
-                                : {txnTypeStr} ({data.cat || '-'})
-                              </span>
-                            </div>
-                            <div className="nexus-row !border-slate-100">
-                              <span className="nexus-key !text-slate-500">
-                                TRXN Amount
-                              </span>
-                              <span
-                                className={`nexus-val font-black ${
-                                  data.type === 'income'
-                                    ? '!text-teal-600'
-                                    : '!text-rose-600'
-                                }`}
-                              >
-                                : {fmt(data.amount)}
-                              </span>
-                            </div>
-                            <div className="nexus-row !bg-slate-50 items-center">
-                              <span className="nexus-key !text-blue-600 leading-tight !w-auto pr-2 min-w-[105px]">
-                                Current Balance
-                                {(data.sb || 0) > 0 && (
-                                  <>
-                                    <br />
-                                    <span className="text-[8px] font-normal text-slate-500">
-                                      (অফিসের নিকট আপনি পাবেন)
-                                    </span>
-                                  </>
-                                )}
-                                {(data.sb || 0) < 0 && (
-                                  <>
-                                    <br />
-                                    <span className="text-[8px] font-normal text-slate-500">
-                                      (অফিস আপনার নিকট পাওনা রইলো)
-                                    </span>
-                                  </>
-                                )}
-                              </span>
-                              <span className="nexus-val !text-blue-600 font-black">
-                                : {fmt(data.sb)}
-                              </span>
-                            </div>
-                            <div className="nexus-row !border-slate-100">
-                              <span className="nexus-key !text-slate-500">
-                                Last Transaction
-                              </span>
-                              <span className="nexus-val !text-slate-700">
-                                : {lastTxnStr}
-                              </span>
-                            </div>
-                            <div className="nexus-row !border-slate-100">
-                              <span className="nexus-key !text-slate-500">
-                                Note
-                              </span>
-                              <span className="nexus-val !text-slate-700">
-                                : {data.note || '-'}
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-                        </div>
-                      </div>
-                    );
-                  })()}
+            {/* EDIT STAFF MODAL */}
+            <div
+              id="edit-staff-modal"
+              className={`modal-backdrop ${editingStaffId ? 'active' : ''}`}
+            >
+              <div className="modal-card">
+                <div className="flex justify-between items-center text-[var(--text-primary)] border-b border-[var(--border-color)] pb-3 mb-4 font-bold">
+                  <span>
+                    <i className="fa-solid fa-user-pen text-[var(--accent)] mr-2"></i>{' '}
+                    Edit Profile
+                  </span>
+                  <button
+                    onClick={() => setEditingStaffId(null)}
+                    className="text-[var(--text-secondary)] hover:text-[var(--danger)] cursor-pointer"
+                  >
+                    <i className="fa-solid fa-xmark text-lg"></i>
+                  </button>
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Full Name</label>
+                  <input
+                    id="edit-u-name"
+                    type="text"
+                    value={editStaffName}
+                    onChange={(e) => setEditStaffName(e.target.value)}
+                    className="form-input"
+                  />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Designation</label>
+                  <input
+                    id="edit-u-des"
+                    type="text"
+                    value={editStaffDes}
+                    onChange={(e) => setEditStaffDes(e.target.value)}
+                    className="form-input"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="form-group">
+                    <label className="form-label">Phone</label>
+                    <input
+                      id="edit-u-phone"
+                      type="tel"
+                      value={editStaffPhone}
+                      onChange={(e) => setEditStaffPhone(e.target.value)}
+                      className="form-input"
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Email</label>
+                    <input
+                      id="edit-u-email"
+                      type="email"
+                      value={editStaffEmail}
+                      onChange={(e) => setEditStaffEmail(e.target.value)}
+                      className="form-input"
+                    />
+                  </div>
+                </div>
+                <div className="flex gap-2 mt-6">
+                  <button
+                    onClick={() => setEditingStaffId(null)}
+                    className="btn-action btn-outline flex-1"
+                  >
+                    Cancel
+                  </button>
+                  <button onClick={handleUpdateStaff} className="btn-action flex-1">
+                    <i className="fa-solid fa-check"></i> Save
+                  </button>
+                </div>
               </div>
             </div>
 
-            <div className="flex gap-2 p-3 border-t border-[var(--border-color)] bg-[var(--bg-main)] z-20">
-              <button
-                onClick={shareMemoImage}
-                disabled={exportingMemo}
-                className="btn-action flex-1 !py-2 !text-[11px] !px-1"
-              >
-                <i className="fa-brands fa-whatsapp text-sm"></i>{' '}
-                {exportingMemo ? 'Sharing...' : 'Share Image'}
-              </button>
-              <button
-                onClick={shareMemoPDF}
-                disabled={exportingMemo}
-                className="btn-action btn-outline flex-1 !py-2 !text-[11px] !px-1 text-[var(--accent)]"
-              >
-                <i className="fas fa-file-pdf"></i>{' '}
-                {exportingMemo ? 'Sharing...' : 'Share PDF'}
-              </button>
+            {/* TRANSACTION / STAFF MEMO MODAL (PORTALED TO BODY FOR FULL VIEWPORT ACCESS) */}
+            <div
+              id="memo-modal"
+              className={`modal-backdrop ${
+                memoModalOpen && currentMemoData ? 'active' : ''
+              }`}
+            >
+              <div className="modal-card no-pad">
+                <div className="flex justify-between items-center p-3.5 border-b border-[var(--border-color)] bg-[var(--bg-main)] z-20">
+                  <h3 className="font-bold text-[var(--text-primary)] text-sm">
+                    <i className="fa-solid fa-receipt text-[var(--accent)] mr-2"></i>{' '}
+                    Document Preview
+                  </h3>
+                  <button
+                    onClick={() => setMemoModalOpen(false)}
+                    className="text-[var(--text-secondary)] hover:text-[var(--danger)] transition-colors text-lg cursor-pointer"
+                  >
+                    <i className="fa-solid fa-xmark"></i>
+                  </button>
+                </div>
+
+                <div className="p-3.5 overflow-y-auto flex-1 bg-[var(--bg-main)]">
+                  <div id="memo-content-container">
+                    {currentMemoData &&
+                      currentMemoData.isStaff &&
+                      staffData[currentMemoData.id] && (
+                        <div
+                          id="memo-pdf-content"
+                          className="bg-white p-5 rounded-xl mx-auto w-full font-sans relative overflow-hidden"
+                          style={{ textAlign: 'center', color: '#0f172a' }}
+                        >
+                          <img
+                            src={EMBEDDED_LOGO_B64}
+                            alt=""
+                            aria-hidden="true"
+                            style={{
+                              position: 'absolute',
+                              top: '50%',
+                              left: '50%',
+                              transform: 'translate(-50%, -50%)',
+                              width: '220px',
+                              height: 'auto',
+                              opacity: 0.06,
+                              pointerEvents: 'none',
+                              zIndex: 0,
+                            }}
+                          />
+                          <div className="relative z-10">
+                            <div className="text-center mb-6 mt-2 border-b border-slate-200 pb-4">
+                              <div className="flex justify-between items-start mb-2">
+                                <img
+                                  src={EMBEDDED_LOGO_B64}
+                                  alt="G4S Logo"
+                                  className="h-10 w-auto object-contain"
+                                />
+                                <div className="text-right flex-1">
+                                  <h1 className="font-black text-sm mb-0.5 uppercase tracking-widest text-slate-800">
+                                    Imprest Account, G4S Cumilla Branch
+                                  </h1>
+                                  <p className="font-bold text-slate-500 mb-0.5 text-[9px]">
+                                    44/A, Judge Court Road, Cumilla -3500
+                                  </p>
+                                </div>
+                              </div>
+                              <div
+                                className="bg-slate-100 border border-slate-200 rounded"
+                                style={{
+                                  display: 'table',
+                                  margin: '16px auto',
+                                  padding: '6px 16px',
+                                }}
+                              >
+                                <h2 className="font-black text-xs uppercase tracking-widest text-slate-700 m-0 text-center">
+                                  Last Transaction Update
+                                </h2>
+                              </div>
+                            </div>
+                            <div
+                              className="nexus-card mx-auto !bg-white !border-slate-300 !shadow-none !rounded-xl"
+                              style={{
+                                maxWidth: '500px',
+                                textAlign: 'left',
+                                marginBottom: '24px',
+                              }}
+                            >
+                              <div className="nexus-header !bg-slate-50 !border-slate-200">
+                                <span className="nexus-header-label !text-blue-600">
+                                  Generated: {getDhakaDate()}
+                                </span>
+                                <span className="nexus-header-val !text-slate-700">
+                                  ID: {getStaffG4SId(currentMemoData.id)}
+                                </span>
+                              </div>
+                              <div className="nexus-body">
+                                <div className="nexus-row !border-slate-100">
+                                  <span className="nexus-key !text-slate-500">
+                                    Beneficiary
+                                  </span>
+                                  <span className="nexus-val !text-slate-800">
+                                    {staffData[currentMemoData.id].name}
+                                  </span>
+                                </div>
+                                <div className="nexus-row !border-slate-100">
+                                  <span className="nexus-key !text-slate-500">
+                                    Designation
+                                  </span>
+                                  <span className="nexus-val !text-slate-800">
+                                    {staffData[currentMemoData.id].desig}
+                                  </span>
+                                </div>
+                                <div className="nexus-row !border-slate-100">
+                                  <span className="nexus-key !text-slate-500">
+                                    Contact No.
+                                  </span>
+                                  <span className="nexus-val !text-slate-800">
+                                    {staffData[currentMemoData.id].phone}
+                                  </span>
+                                </div>
+                                <div className="nexus-row !border-slate-100">
+                                  <span className="nexus-key !text-slate-500">
+                                    Email Address
+                                  </span>
+                                  <span className="nexus-val !text-slate-800">
+                                    {staffData[currentMemoData.id].email}
+                                  </span>
+                                </div>
+                                <div className="nexus-row !bg-slate-50 items-center mt-2">
+                                  <span className="nexus-key !text-blue-600 leading-tight !w-auto pr-2 min-w-[105px]">
+                                    Current Balance
+                                    {staffData[currentMemoData.id].balance > 0 && (
+                                      <>
+                                        <br />
+                                        <span className="text-[8px] font-normal text-slate-500">
+                                          (অফিসের নিকট আপনি পাবেন)
+                                        </span>
+                                      </>
+                                    )}
+                                    {staffData[currentMemoData.id].balance < 0 && (
+                                      <>
+                                        <br />
+                                        <span className="text-[8px] font-normal text-slate-500">
+                                          (অফিস আপনার নিকট পাওনা রইলো)
+                                        </span>
+                                      </>
+                                    )}
+                                  </span>
+                                  <span className="nexus-val !text-blue-600 font-black text-right">
+                                    {fmt(staffData[currentMemoData.id].balance)}
+                                  </span>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+
+                    {currentMemoData &&
+                      !currentMemoData.isStaff &&
+                      (() => {
+                        const data = currentMemoData;
+                        const u = staffData[data.staffId];
+                        const g4sUserId = getStaffG4SId(data.staffId);
+                        const tsDate = data.ts
+                          ? new Date(data.ts).toLocaleString('en-GB')
+                          : 'N/A';
+
+                        const staffLogs = logsWithBalData.enriched
+                          .filter((l) => l.staffId === data.staffId)
+                          .sort((a, b) => a.ts - b.ts);
+                        const currentIdx = staffLogs.findIndex(
+                          (l) => l.key === data.key
+                        );
+                        const lastTxn =
+                          currentIdx > 0
+                            ? staffLogs[currentIdx - 1]
+                            : staffLogs.length > 0 && currentIdx === -1
+                            ? staffLogs[staffLogs.length - 1]
+                            : null;
+
+                        let lastTxnStr = 'No Previous Record';
+                        if (lastTxn) {
+                          const lastTypeStr =
+                            lastTxn.type === 'income'
+                              ? 'অফিসে জমা'
+                              : 'অফিস থেকে উত্তোলন';
+                          lastTxnStr = `সর্বশেষ লেনদেন ছিলো ${
+                            lastTxn.date
+                          } তারিখে, ${lastTypeStr} যার পরিমাণ ছিলো ${fmt(
+                            lastTxn.amount
+                          )} এবং সর্বশেষ ব্যালেন্স ছিল ${fmt(lastTxn.sb)}।`;
+                        }
+
+                        const txnTypeStr =
+                          data.type === 'income'
+                            ? 'অফিসে জমা'
+                            : 'অফিস থেকে উত্তোলন';
+
+                        return (
+                          <div
+                            id="memo-pdf-content"
+                            className="bg-white p-5 rounded-xl mx-auto w-full font-sans relative overflow-hidden"
+                            style={{ textAlign: 'center', color: '#0f172a' }}
+                          >
+                            <img
+                              src={EMBEDDED_LOGO_B64}
+                              alt=""
+                              aria-hidden="true"
+                              style={{
+                                position: 'absolute',
+                                top: '50%',
+                                left: '50%',
+                                transform: 'translate(-50%, -50%)',
+                                width: '220px',
+                                height: 'auto',
+                                opacity: 0.06,
+                                pointerEvents: 'none',
+                                zIndex: 0,
+                              }}
+                            />
+                            <div className="relative z-10">
+                              <div className="text-center mb-6 mt-2 border-b border-slate-200 pb-4">
+                                <div className="flex justify-between items-start mb-2">
+                                  <img
+                                    src={EMBEDDED_LOGO_B64}
+                                    alt="G4S Logo"
+                                    className="h-10 w-auto object-contain"
+                                  />
+                                  <div className="text-right flex-1">
+                                    <h1 className="font-black text-sm mb-0.5 uppercase tracking-widest text-slate-800">
+                                      Imprest Account, G4S Cumilla Branch
+                                    </h1>
+                                    <p className="font-bold text-slate-500 mb-0.5 text-[9px]">
+                                      44/A, Judge Court Road, Cumilla -3500
+                                    </p>
+                                  </div>
+                                </div>
+                                <div
+                                  className="bg-slate-100 border border-slate-200 rounded"
+                                  style={{
+                                    display: 'table',
+                                    margin: '16px auto',
+                                    padding: '6px 16px',
+                                  }}
+                                >
+                                  <h2 className="font-black text-xs uppercase tracking-widest text-slate-700 m-0 text-center">
+                                    Last Transaction Update
+                                  </h2>
+                                </div>
+                              </div>
+                              <div
+                                className="nexus-card mx-auto !bg-white !border-slate-300 !shadow-none !rounded-xl"
+                                style={{
+                                  maxWidth: '500px',
+                                  textAlign: 'left',
+                                  marginBottom: '24px',
+                                }}
+                              >
+                                <div className="nexus-header !bg-slate-50 !border-slate-200">
+                                  <span className="nexus-header-label !text-blue-600">
+                                    {data.date}
+                                  </span>
+                                  <span className="nexus-header-val !text-slate-700">
+                                    TRXID: {getTxnId(data.key)}
+                                  </span>
+                                </div>
+                                <div className="nexus-body">
+                                  <div className="nexus-row !border-slate-100">
+                                    <span className="nexus-key !text-slate-500">
+                                      Date & Time
+                                    </span>
+                                    <span className="nexus-val !text-slate-800">
+                                      : {tsDate}
+                                    </span>
+                                  </div>
+                                  <div className="nexus-row !border-slate-100">
+                                    <span className="nexus-key !text-slate-500">
+                                      Beneficiary
+                                    </span>
+                                    <span className="nexus-val !text-slate-800">
+                                      : {data.staffName}
+                                    </span>
+                                  </div>
+                                  <div className="nexus-row !border-slate-100">
+                                    <span className="nexus-key !text-slate-500">
+                                      Staff ID
+                                    </span>
+                                    <span className="nexus-val !text-slate-800">
+                                      : {g4sUserId}
+                                    </span>
+                                  </div>
+                                  <div className="nexus-row !border-slate-100">
+                                    <span className="nexus-key !text-slate-500">
+                                      Designation
+                                    </span>
+                                    <span className="nexus-val !text-slate-800">
+                                      : {u ? u.desig : '-'}
+                                    </span>
+                                  </div>
+                                  <div className="nexus-row !border-slate-100">
+                                    <span className="nexus-key !text-slate-500">
+                                      Type (Category)
+                                    </span>
+                                    <span className="nexus-val !text-slate-800">
+                                      : {txnTypeStr} ({data.cat || '-'})
+                                    </span>
+                                  </div>
+                                  <div className="nexus-row !border-slate-100">
+                                    <span className="nexus-key !text-slate-500">
+                                      TRXN Amount
+                                    </span>
+                                    <span
+                                      className={`nexus-val font-black ${
+                                        data.type === 'income'
+                                          ? '!text-teal-600'
+                                          : '!text-rose-600'
+                                      }`}
+                                    >
+                                      : {fmt(data.amount)}
+                                    </span>
+                                  </div>
+                                  <div className="nexus-row !bg-slate-50 items-center">
+                                    <span className="nexus-key !text-blue-600 leading-tight !w-auto pr-2 min-w-[105px]">
+                                      Current Balance
+                                      {(data.sb || 0) > 0 && (
+                                        <>
+                                          <br />
+                                          <span className="text-[8px] font-normal text-slate-500">
+                                            (অফিসের নিকট আপনি পাবেন)
+                                          </span>
+                                        </>
+                                      )}
+                                      {(data.sb || 0) < 0 && (
+                                        <>
+                                          <br />
+                                          <span className="text-[8px] font-normal text-slate-500">
+                                            (অফিস আপনার নিকট পাওনা রইলো)
+                                          </span>
+                                        </>
+                                      )}
+                                    </span>
+                                    <span className="nexus-val !text-blue-600 font-black">
+                                      : {fmt(data.sb)}
+                                    </span>
+                                  </div>
+                                  <div className="nexus-row !border-slate-100">
+                                    <span className="nexus-key !text-slate-500">
+                                      Last Transaction
+                                    </span>
+                                    <span className="nexus-val !text-slate-700">
+                                      : {lastTxnStr}
+                                    </span>
+                                  </div>
+                                  <div className="nexus-row !border-slate-100">
+                                    <span className="nexus-key !text-slate-500">
+                                      Note
+                                    </span>
+                                    <span className="nexus-val !text-slate-700">
+                                      : {data.note || '-'}
+                                    </span>
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })()}
+                  </div>
+                </div>
+
+                <div className="p-3 border-t border-[var(--border-color)] bg-[var(--bg-main)] z-20 space-y-2">
+                  <div className="grid grid-cols-3 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={shareMemoImage}
+                      disabled={exportingMemo}
+                      className="btn-action !py-2 !text-[11px] !px-1.5"
+                    >
+                      <i className="fa-solid fa-image"></i>
+                      <span>{exportingMemo ? 'Working...' : 'Share Image'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => exportMemoPdfAction('share')}
+                      disabled={exportingMemo}
+                      className="btn-action !py-2 !text-[11px] !px-1.5"
+                    >
+                      <i className="fa-solid fa-share-nodes"></i>
+                      <span>Share PDF</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => exportMemoPdfAction('save')}
+                      disabled={exportingMemo}
+                      className="btn-action btn-outline !py-2 !text-[11px] !px-1.5"
+                    >
+                      <i className="fa-solid fa-file-arrow-down"></i>
+                      <span>Save PDF</span>
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={shareMemoText}
+                      disabled={exportingMemo}
+                      className="btn-action btn-outline !py-2 !text-[11px] !px-2"
+                    >
+                      <i className="fa-brands fa-whatsapp"></i>
+                      <span>Share Text</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={printMemoDocument}
+                      disabled={exportingMemo}
+                      className="btn-action btn-outline !py-2 !text-[11px] !px-2"
+                    >
+                      <i className="fa-solid fa-print"></i>
+                      <span>Print</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
             </div>
-          </div>
-        </div>
-      </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

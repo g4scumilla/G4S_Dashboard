@@ -5,6 +5,7 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.DownloadManager
 import android.app.KeyguardManager
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -701,14 +702,94 @@ class MainActivity : AppCompatActivity() {
                         "${packageName}.fileprovider",
                         outFile
                     )
+                    val resolvedMime = mimeType.ifBlank { "application/pdf" }
                     val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                        type = mimeType.ifBlank { "application/pdf" }
+                        type = resolvedMime
                         putExtra(Intent.EXTRA_STREAM, uri)
+                        putExtra(Intent.EXTRA_SUBJECT, cleanName)
+                        putExtra(Intent.EXTRA_TITLE, cleanName)
                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     }
-                    startActivity(Intent.createChooser(shareIntent, "Share or Save $cleanName"))
+                    suppressNextBackgroundLock = true
+                    startActivity(Intent.createChooser(shareIntent, "Share $cleanName"))
                 } catch (_: Exception) {
-                    Toast.makeText(this@MainActivity, "Could not save file.", Toast.LENGTH_SHORT).show()
+                    suppressNextBackgroundLock = false
+                    Toast.makeText(this@MainActivity, "Could not prepare file to share.", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+
+        @android.webkit.JavascriptInterface
+        fun downloadBase64File(dataUrl: String, fileName: String, mimeType: String) {
+            runOnUiThread {
+                try {
+                    val base64Part = dataUrl.substringAfter(",", dataUrl)
+                    val bytes = android.util.Base64.decode(base64Part, android.util.Base64.DEFAULT)
+                    val cleanName = fileName.ifBlank { "document.pdf" }.replace(Regex("[^a-zA-Z0-9._-]"), "_")
+                    val resolvedMime = mimeType.ifBlank { "application/pdf" }
+
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        val values = ContentValues().apply {
+                            put(MediaStore.Downloads.DISPLAY_NAME, cleanName)
+                            put(MediaStore.Downloads.MIME_TYPE, resolvedMime)
+                            put(MediaStore.Downloads.IS_PENDING, 1)
+                        }
+                        val resolver = contentResolver
+                        val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                        if (uri != null) {
+                            resolver.openOutputStream(uri)?.use { it.write(bytes) }
+                            values.clear()
+                            values.put(MediaStore.Downloads.IS_PENDING, 0)
+                            resolver.update(uri, values, null, null)
+                            Toast.makeText(
+                                this@MainActivity,
+                                "Saved $cleanName to Downloads.",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                            return@runOnUiThread
+                        }
+                    } else {
+                        val dlDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+                        dlDir.mkdirs()
+                        var target = File(dlDir, cleanName)
+                        if (target.exists()) {
+                            val dotIdx = cleanName.lastIndexOf('.')
+                            val base = if (dotIdx > 0) cleanName.substring(0, dotIdx) else cleanName
+                            val ext = if (dotIdx > 0) cleanName.substring(dotIdx) else ""
+                            target = File(dlDir, "${base}_${System.currentTimeMillis()}${ext}")
+                        }
+                        target.writeBytes(bytes)
+                        Toast.makeText(
+                            this@MainActivity,
+                            "Saved ${target.name} to Downloads.",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                        return@runOnUiThread
+                    }
+                } catch (_: Exception) {
+                    // Fall back to Share/Save chooser if direct Downloads write isn't permitted
+                }
+                saveBase64File(dataUrl, fileName, mimeType)
+            }
+        }
+
+        @android.webkit.JavascriptInterface
+        fun shareText(title: String?, text: String?) {
+            val cleanText = text?.trim().orEmpty()
+            if (cleanText.isEmpty()) return
+            val cleanTitle = title?.trim().takeIf { !it.isNullOrEmpty() } ?: "G4S Cumilla BRIMP"
+            runOnUiThread {
+                try {
+                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_SUBJECT, cleanTitle)
+                        putExtra(Intent.EXTRA_TEXT, cleanText)
+                    }
+                    suppressNextBackgroundLock = true
+                    startActivity(Intent.createChooser(shareIntent, cleanTitle))
+                } catch (_: Exception) {
+                    suppressNextBackgroundLock = false
+                    Toast.makeText(this@MainActivity, "Could not open Share dialog.", Toast.LENGTH_SHORT).show()
                 }
             }
         }
@@ -758,6 +839,7 @@ class MainActivity : AppCompatActivity() {
                     val attrs = PrintAttributes.Builder()
                         .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
                         .build()
+                    suppressNextBackgroundLock = true
                     printManager.print(safeName, adapter, attrs)
                 } catch (_: Exception) {
                     Toast.makeText(

@@ -5953,7 +5953,8 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
       brimpOuterHeader.classList.toggle('hidden', hideOuterHeaderForDevHome);
     }
     if (brimpBackBtn) {
-      brimpBackBtn.setAttribute('href', devOn ? '#tools' : '#tools-finance');
+      const subpageBackHref = devOn ? '#tools-brimp' : '#tools-finance';
+      brimpBackBtn.setAttribute('href', requestedPage !== 'dashboard-page' ? subpageBackHref : '#tools');
       brimpBackBtn.classList.toggle('hidden', hideOuterHeaderForDevHome);
     }
     if (brimpHeaderEl) {
