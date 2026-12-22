@@ -6493,7 +6493,8 @@ function processEmailGuardsSync_(options) {
                 ? ' | Status: ' + st.activeInWage + ' Active, ' + st.activeNewerClock + ' Active (New > ' + st.lastWageClock + '), ' + st.inactiveResignedMissing + ' Inactive.'
                 : '';
               let wageTabText = '';
-              if (isWageSummaryFile && typeof wagesImportTabs_ === 'function') {
+              const shouldSyncWagesTab = isWageSummaryFile || /\b(wage|wages|salary|payroll)\b|বেতন|মজুরি/i.test(subject + ' ' + conv.fileName);
+              if (shouldSyncWagesTab && typeof wagesImportTabs_ === 'function') {
                 try {
                   const wageRes = wagesImportTabs_(conv.sheets, {
                     sourceName: conv.fileName,
