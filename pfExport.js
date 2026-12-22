@@ -754,7 +754,7 @@ async function handleExportExcel() {
   }
 }
 
-function handleExportPdf() {
+async function handleExportPdf() {
   const data = state.data;
   if (!data) return;
   const { headers, rows } = getSanitizedExportData();
@@ -768,104 +768,138 @@ function handleExportPdf() {
     return;
   }
 
-  const { jsPDF } = window.jspdf;
-  const month = getReportMonth();
-  const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
+  const pdfProg = window.G4SPdfProgress;
+  const pdfTask = pdfProg && typeof pdfProg.start === 'function'
+    ? pdfProg.start({ title: 'PF Inclusion List PDF', detail: 'Preparing A4 layout...', initialPct: 8 })
+    : null;
 
-  const pageW = doc.internal.pageSize.getWidth();
-  const pageH = doc.internal.pageSize.getHeight();
-  const marginX = 32;
-  const usableW = pageW - marginX * 2;
-  const bottomLimit = pageH - 54;
+  try {
+    if (pdfProg && typeof pdfProg.yieldToUi === 'function') await pdfProg.yieldToUi();
+    if (pdfTask) pdfTask.throwIfCancelled();
 
-  // Proportional column widths based on max text length
-  const rawWeights = headers.map((h, i) => {
-    let w = Math.max(String(h || '').length, 6);
-    rows.slice(0, 60).forEach((r) => {
-      w = Math.max(w, Math.min(String((r && r[i]) || '').length, 32));
+    const { jsPDF } = window.jspdf;
+    const month = getReportMonth();
+    const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
+
+    const pageW = doc.internal.pageSize.getWidth();
+    const pageH = doc.internal.pageSize.getHeight();
+    const marginX = 32;
+    const usableW = pageW - marginX * 2;
+    const bottomLimit = pageH - 54;
+
+    // Proportional column widths based on max text length
+    const rawWeights = headers.map((h, i) => {
+      let w = Math.max(String(h || '').length, 6);
+      rows.slice(0, 60).forEach((r) => {
+        w = Math.max(w, Math.min(String((r && r[i]) || '').length, 32));
+      });
+      if (i === 0) w = Math.min(w, 6); // SL compact
+      return w;
     });
-    if (i === 0) w = Math.min(w, 6); // SL compact
-    return w;
-  });
-  const totalWeight = rawWeights.reduce((acc, n) => acc + n, 0) || 1;
-  const colWidths = rawWeights.map((w) => (w / totalWeight) * usableW);
+    const totalWeight = rawWeights.reduce((acc, n) => acc + n, 0) || 1;
+    const colWidths = rawWeights.map((w) => (w / totalWeight) * usableW);
 
-  const drawHeader = () => {
-    doc.setFillColor(15, 23, 42);
-    doc.rect(marginX, 24, usableW, 30, 'F');
-    doc.setTextColor(255, 255, 255);
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(12);
-    doc.text('PF Inclusion List - Cumilla Branch', pageW / 2, 43, { align: 'center' });
+    const drawHeader = () => {
+      doc.setFillColor(15, 23, 42);
+      doc.rect(marginX, 24, usableW, 30, 'F');
+      doc.setTextColor(255, 255, 255);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(12);
+      doc.text('PF Inclusion List - Cumilla Branch', pageW / 2, 43, { align: 'center' });
 
-    const y = 54;
-    const headH = 22;
-    doc.setFillColor(226, 232, 240);
-    doc.rect(marginX, y, usableW, headH, 'F');
-    doc.setDrawColor(148, 163, 184);
-    doc.setLineWidth(0.5);
-    doc.rect(marginX, y, usableW, headH, 'S');
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8);
-    doc.setTextColor(15, 23, 42);
+      const y = 54;
+      const headH = 22;
+      doc.setFillColor(226, 232, 240);
+      doc.rect(marginX, y, usableW, headH, 'F');
+      doc.setDrawColor(148, 163, 184);
+      doc.setLineWidth(0.5);
+      doc.rect(marginX, y, usableW, headH, 'S');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8);
+      doc.setTextColor(15, 23, 42);
 
-    let x = marginX;
-    headers.forEach((h, i) => {
-      if (i > 0) doc.line(x, y, x, y + headH);
-      const clipped = doc.splitTextToSize(String(h || ''), Math.max(colWidths[i] - 8, 16))[0] || '';
-      doc.text(clipped, x + 4, y + 14);
-      x += colWidths[i];
-    });
-    return y + headH;
-  };
+      let x = marginX;
+      headers.forEach((h, i) => {
+        if (i > 0) doc.line(x, y, x, y + headH);
+        const clipped = doc.splitTextToSize(String(h || ''), Math.max(colWidths[i] - 8, 16))[0] || '';
+        doc.text(clipped, x + 4, y + 14);
+        x += colWidths[i];
+      });
+      return y + headH;
+    };
 
-  let y = drawHeader(true);
-  const rowH = 18;
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(7.8);
+    let y = drawHeader(true);
+    const rowH = 18;
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.8);
 
-  rows.forEach((row, idx) => {
-    if (y + rowH > bottomLimit) {
-      doc.addPage();
-      y = drawHeader(false);
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(7.8);
+    const totalRows = rows.length;
+    for (let idx = 0; idx < totalRows; idx += 1) {
+      if (idx > 0 && idx % 20 === 0) {
+        if (pdfTask) {
+          pdfTask.throwIfCancelled();
+          const pct = 14 + Math.round((idx / totalRows) * 70);
+          pdfTask.update(pct, `Rendering entries (${idx}/${totalRows})...`);
+        }
+        if (pdfProg && typeof pdfProg.yieldToUi === 'function') await pdfProg.yieldToUi();
+      }
+      if (pdfTask) pdfTask.throwIfCancelled();
+
+      const row = rows[idx];
+      if (y + rowH > bottomLimit) {
+        doc.addPage();
+        y = drawHeader(false);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7.8);
+      }
+
+      if (idx % 2 === 1) {
+        doc.setFillColor(248, 250, 252);
+        doc.rect(marginX, y, usableW, rowH, 'F');
+      }
+      doc.setDrawColor(203, 213, 225);
+      doc.setLineWidth(0.4);
+      doc.rect(marginX, y, usableW, rowH, 'S');
+      doc.setTextColor(30, 41, 59);
+
+      let x = marginX;
+      headers.forEach((_, i) => {
+        if (i > 0) doc.line(x, y, x, y + rowH);
+        const raw = String((row && row[i]) || '');
+        const clipped = doc.splitTextToSize(raw, Math.max(colWidths[i] - 8, 14))[0] || '';
+        doc.text(clipped, x + 4, y + 12);
+        x += colWidths[i];
+      });
+      y += rowH;
     }
 
-    if (idx % 2 === 1) {
-      doc.setFillColor(248, 250, 252);
-      doc.rect(marginX, y, usableW, rowH, 'F');
+    if (pdfTask) {
+      pdfTask.throwIfCancelled();
+      pdfTask.update(90, 'Numbering A4 pages...');
     }
-    doc.setDrawColor(203, 213, 225);
-    doc.setLineWidth(0.4);
-    doc.rect(marginX, y, usableW, rowH, 'S');
-    doc.setTextColor(30, 41, 59);
+    if (pdfProg && typeof pdfProg.yieldToUi === 'function') await pdfProg.yieldToUi();
 
-    let x = marginX;
-    headers.forEach((_, i) => {
-      if (i > 0) doc.line(x, y, x, y + rowH);
-      const raw = String((row && row[i]) || '');
-      const clipped = doc.splitTextToSize(raw, Math.max(colWidths[i] - 8, 14))[0] || '';
-      doc.text(clipped, x + 4, y + 12);
-      x += colWidths[i];
-    });
-    y += rowH;
-  });
+    // Page numbers
+    const totalPages = doc.internal.getNumberOfPages();
+    for (let p = 1; p <= totalPages; p++) {
+      doc.setPage(p);
+      doc.setFontSize(7.5);
+      doc.setTextColor(100, 116, 139);
+      doc.text(`Page ${p} of ${totalPages}`, pageW - marginX, pageH - 18, { align: 'right' });
+      doc.text('G4S Cumilla Branch · HR Report', marginX, pageH - 18);
+    }
 
-  // Page numbers
-  const totalPages = doc.internal.getNumberOfPages();
-  for (let p = 1; p <= totalPages; p++) {
-    doc.setPage(p);
-    doc.setFontSize(7.5);
-    doc.setTextColor(100, 116, 139);
-    doc.text(`Page ${p} of ${totalPages}`, pageW - marginX, pageH - 18, { align: 'right' });
-    doc.text('G4S Cumilla Branch · HR Report', marginX, pageH - 18);
+    const fileName = `G4S_PF_List_${safeFileSlug(month)}_${formatShortDate()}.pdf`;
+    const pdfBlob = doc.output('blob');
+    if (pdfTask) pdfTask.finish('PDF Ready!');
+    downloadBlob(pdfBlob, fileName, 'application/pdf');
+    showBanner('success', `${tr('pfexp.exportedPdf', 'Downloaded PDF')}: ${fileName}`);
+  } catch (err) {
+    if (err && err.name === 'AbortError') return;
+    showBanner('error', (err && err.message) || tr('pfexp.pdfFailed', 'Could not generate PDF.'));
+  } finally {
+    if (pdfTask && !pdfTask.isCancelled()) pdfTask.finish();
   }
-
-  const fileName = `G4S_PF_List_${safeFileSlug(month)}_${formatShortDate()}.pdf`;
-  const pdfBlob = doc.output('blob');
-  downloadBlob(pdfBlob, fileName, 'application/pdf');
-  showBanner('success', `${tr('pfexp.exportedPdf', 'Downloaded PDF')}: ${fileName}`);
 }
 
 export function initPfExportModule(deps) {

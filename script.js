@@ -80,6 +80,9 @@ import {
   initSmartFeedbackToasts
 } from './feedbackToast.js';
 import {
+  initPdfProgressSystem
+} from './pdfProgress.js';
+import {
   initTrainingModule,
   refreshTrainingLanguage
 } from './training.js';
@@ -110,9 +113,13 @@ function getCurrentBrimpDevUser() {
   if (isOfficerLoggedIn()) {
     const officer = getActiveOfficerUser();
     if (!officer) return null;
+    const adminFallback = isAttendanceAdminLoggedIn() ? getActiveAdminUser() : null;
     return {
       username: String(officer.personnelCode || officer.userId || '').trim(),
       personnelCode: String(officer.personnelCode || '').trim(),
+      secondaryCode: adminFallback
+        ? String(adminFallback.username || adminFallback.usernameKey || '').trim()
+        : undefined,
       displayName: String(officer.fullName || officer.personnelCode || 'Officer').trim(),
       email: String(officer.email || '').trim(),
       phone: String(officer.phone || '').trim(),
@@ -139,7 +146,6 @@ const BRIMP_PAGE_MAP = {
   '#tools-brimp': 'dashboard-page',
   '#tools-brimp-entry': 'entry-page',
   '#tools-brimp-users': 'users-page',
-  '#tools-brimp-summary': 'summary-page',
   '#tools-brimp-reports': 'reports-page',
   '#tools-brimp-trxid': 'trxid-lookup-page',
   '#tools-brimp-staff': 'staff-mgmt-page',
@@ -155,7 +161,6 @@ const BRIMP_PAGE_META = {
   'dashboard-page': { titleKey: 'tools.brimp.title', subKey: 'tools.brimp.sub' },
   'entry-page': { titleKey: 'tools.brimp.entry.title', subKey: 'tools.brimp.entry.sub' },
   'users-page': { titleKey: 'tools.brimp.users.title', subKey: 'tools.brimp.users.sub' },
-  'summary-page': { titleKey: 'tools.brimp.summary.title', subKey: 'tools.brimp.summary.sub' },
   'reports-page': { titleKey: 'tools.brimp.reports.title', subKey: 'tools.brimp.reports.sub' },
   'trxid-lookup-page': { titleKey: 'tools.brimp.trxid.title', subKey: 'tools.brimp.trxid.sub' },
   'staff-mgmt-page': { titleKey: 'tools.brimp.staff.title', subKey: 'tools.brimp.staff.sub' },
@@ -165,6 +170,7 @@ const BRIMP_PAGE_META = {
 
 function getBrimpPageFromHash(hash) {
   const key = String(hash || '').trim().toLowerCase();
+  if (key === '#tools-brimp-summary') return 'users-page';
   return Object.prototype.hasOwnProperty.call(BRIMP_PAGE_MAP, key) ? BRIMP_PAGE_MAP[key] : null;
 }
 
@@ -721,6 +727,7 @@ function init() {
     recordMasterlog
   });
   initSmartFeedbackToasts();
+  initPdfProgressSystem();
   lastAuthLoggedInState = isAnyUserLoggedIn();
   const handleAuthLifecycleUpdate = () => {
     const nowLoggedIn = isAnyUserLoggedIn();
@@ -2919,14 +2926,23 @@ async function handleShareIdCardPdf(p1Fields, p2Fields) {
   void saveIdCardSlotsToMaster(p1Fields, p2Fields);
   setIdCardSharingState(true);
 
+  const pdfTask = window.G4SPdfProgress?.start({
+    title: 'G4S ID Card PDF',
+    detail: 'Preparing ID card layout...'
+  });
+
   try {
+    pdfTask?.update(28, 'Capturing ID card A4 sheet...');
     const { pdfBlob, pdfFile, fileName } = await generateIdCardPdfFile(p1Fields, p2Fields);
+    pdfTask?.throwIfCancelled();
+    pdfTask?.update(88, 'Opening Share / Save...');
 
     if (typeof navigator.share === 'function') {
       const canShareFiles =
         typeof navigator.canShare === 'function' ? navigator.canShare({ files: [pdfFile] }) : true;
       if (canShareFiles) {
         try {
+          pdfTask?.finish('Opening share sheet...');
           await navigator.share({
             files: [pdfFile],
             title: 'G4S ID Card Form',
@@ -2947,10 +2963,13 @@ async function handleShareIdCardPdf(p1Fields, p2Fields) {
       typeof window.AndroidBlobBridge.saveBase64File === 'function'
     ) {
       const dataUrl = await blobToDataUrl(pdfBlob);
+      pdfTask?.throwIfCancelled();
+      pdfTask?.finish('Opening Android share...');
       window.AndroidBlobBridge.saveBase64File(dataUrl, fileName, 'application/pdf');
       return;
     }
 
+    pdfTask?.finish('Downloaded!');
     downloadBlobInBrowser(pdfBlob, fileName);
     showIdCardShareStatus(
       'info',
@@ -2966,6 +2985,10 @@ async function handleShareIdCardPdf(p1Fields, p2Fields) {
       meta: { method: 'pdf' }
     });
   } catch (err) {
+    pdfTask?.finish();
+    if (err && err.name === 'AbortError') {
+      return;
+    }
     recordMasterlog({
       category: 'id_card',
       module: 'ID Card Form',
@@ -3040,19 +3063,30 @@ async function handlePrintIdCard(p1Fields, p2Fields) {
   }
 
   setIdCardPrintingState(true);
+  const printTask = window.G4SPdfProgress?.start({
+    title: 'Preparing Print PDF',
+    detail: 'Rendering ID card A4 sheet...'
+  });
   try {
+    printTask?.update(35, 'Building A4 PDF...');
     const { pdfBlob, fileName } = await generateIdCardPdfFile(p1Fields, p2Fields);
+    printTask?.throwIfCancelled();
     if (
       window.AndroidBlobBridge &&
       typeof window.AndroidBlobBridge.saveBase64File === 'function'
     ) {
       const dataUrl = await blobToDataUrl(pdfBlob);
+      printTask?.throwIfCancelled();
+      printTask?.finish('Opening Android share...');
       window.AndroidBlobBridge.saveBase64File(dataUrl, fileName, 'application/pdf');
       return;
     }
+    printTask?.finish('Downloaded!');
     downloadBlobInBrowser(pdfBlob, fileName);
     showIdCardShareStatus('info', t('idcard.printPdfFallback', { file: fileName }));
   } catch (err) {
+    printTask?.finish();
+    if (err && err.name === 'AbortError') return;
     showIdCardShareStatus(
       'error',
       (err && err.message) || t('idcard.printErr')
@@ -4856,7 +4890,7 @@ function syncApplicationsView(hash) {
   }
   if (titleEl) titleEl.textContent = title;
   if (descEl) descEl.textContent = sub;
-  if (clearanceBtn) clearanceBtn.classList.toggle('hidden', !cfg.showClearance);
+  if (clearanceBtn) clearanceBtn.classList.toggle('hidden', !(cfg.showClearance && isAttendanceAdminLoggedIn()));
   if (rankdownBtn) rankdownBtn.classList.toggle('hidden', !cfg.showRankDownPdf);
 }
 
@@ -5293,6 +5327,10 @@ function syncAppAuthChrome(anyLoggedIn) {
   if (toolsDevSection) {
     toolsDevSection.classList.toggle('hidden', nonDev);
   }
+  const toolsMyImprestLink = document.getElementById('tools-my-imprest-link');
+  if (toolsMyImprestLink) {
+    toolsMyImprestLink.classList.toggle('hidden', !anyLoggedIn || devOn);
+  }
   if (els.toolsBrimpLink) {
     els.toolsBrimpLink.classList.toggle('hidden', nonDev);
   }
@@ -5328,6 +5366,12 @@ function syncAppAuthChrome(anyLoggedIn) {
   }
   if (els.toolsPfExportLink) {
     els.toolsPfExportLink.classList.toggle('hidden', officerOnly);
+  }
+  if (els.toolsFinanceLink) {
+    els.toolsFinanceLink.classList.toggle('hidden', officerOnly);
+  }
+  if (els.toolsClearanceCertLink) {
+    els.toolsClearanceCertLink.classList.toggle('hidden', officerOnly);
   }
   if (els.toolsFinanceRecruitmentLink) {
     els.toolsFinanceRecruitmentLink.classList.toggle('hidden', officerOnly);
@@ -5679,6 +5723,8 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
       hash === '#tools-limitations' ||
       hash === '#tools-pf-export' ||
       hash === '#tools-recruitment-bill' ||
+      hash === '#tools-clearance-cert' ||
+      isFinanceRouteHash(hash) ||
       hash === '#tools-script-runner' ||
       hash === '#tools-guard-info' ||
       isBackupRouteHash(hash))
@@ -5929,7 +5975,7 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
     showElement(els.toolsClearanceCertView);
     window.dispatchEvent(new CustomEvent('g4s:open-clearance-cert'));
     activeViewEl = els.toolsClearanceCertView;
-    activeRouteKey = `clearance-cert:${anyLoggedIn ? 'in' : 'guest'}`;
+    activeRouteKey = `clearance-cert:${adminOn ? 'in' : 'guest'}`;
   } else if (isApplicationsRouteHash(hash)) {
     const appSlug = getApplicationSlugFromHash(hash) || 'menu';
     showElement(els.toolsApplicationsView);
@@ -5941,7 +5987,7 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
     showElement(els.toolsFinanceView);
     syncFinanceView(hash);
     activeViewEl = els.toolsFinanceView;
-    activeRouteKey = `finance:${finSlug}:${anyLoggedIn ? 'in' : 'guest'}`;
+    activeRouteKey = `finance:${finSlug}:${adminOn ? 'in' : 'guest'}`;
   } else if (isBrimpRouteHash(hash)) {
     const requestedPage = devOn ? getBrimpPageFromHash(hash) || 'dashboard-page' : 'dashboard-page';
     showElement(els.toolsBrimpView);
@@ -5953,7 +5999,7 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
       brimpOuterHeader.classList.toggle('hidden', hideOuterHeaderForDevHome);
     }
     if (brimpBackBtn) {
-      const subpageBackHref = devOn ? '#tools-brimp' : '#tools-finance';
+      const subpageBackHref = devOn ? '#tools-brimp' : '#tools';
       brimpBackBtn.setAttribute('href', requestedPage !== 'dashboard-page' ? subpageBackHref : '#tools');
       brimpBackBtn.classList.toggle('hidden', hideOuterHeaderForDevHome);
     }

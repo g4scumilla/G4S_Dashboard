@@ -688,7 +688,7 @@ class MainActivity : AppCompatActivity() {
     private inner class BlobDownloadBridge {
         @android.webkit.JavascriptInterface
         fun saveBase64File(dataUrl: String, fileName: String, mimeType: String) {
-            runOnUiThread {
+            Thread {
                 try {
                     val base64Part = dataUrl.substringAfter(",", dataUrl)
                     val bytes = android.util.Base64.decode(base64Part, android.util.Base64.DEFAULT)
@@ -703,25 +703,34 @@ class MainActivity : AppCompatActivity() {
                         outFile
                     )
                     val resolvedMime = mimeType.ifBlank { "application/pdf" }
-                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                        type = resolvedMime
-                        putExtra(Intent.EXTRA_STREAM, uri)
-                        putExtra(Intent.EXTRA_SUBJECT, cleanName)
-                        putExtra(Intent.EXTRA_TITLE, cleanName)
-                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    runOnUiThread {
+                        try {
+                            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                type = resolvedMime
+                                putExtra(Intent.EXTRA_STREAM, uri)
+                                putExtra(Intent.EXTRA_SUBJECT, cleanName)
+                                putExtra(Intent.EXTRA_TITLE, cleanName)
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }
+                            suppressNextBackgroundLock = true
+                            startActivity(Intent.createChooser(shareIntent, "Share $cleanName"))
+                        } catch (_: Exception) {
+                            suppressNextBackgroundLock = false
+                            Toast.makeText(this@MainActivity, "Could not prepare file to share.", Toast.LENGTH_SHORT).show()
+                        }
                     }
-                    suppressNextBackgroundLock = true
-                    startActivity(Intent.createChooser(shareIntent, "Share $cleanName"))
                 } catch (_: Exception) {
-                    suppressNextBackgroundLock = false
-                    Toast.makeText(this@MainActivity, "Could not prepare file to share.", Toast.LENGTH_SHORT).show()
+                    runOnUiThread {
+                        suppressNextBackgroundLock = false
+                        Toast.makeText(this@MainActivity, "Could not prepare file to share.", Toast.LENGTH_SHORT).show()
+                    }
                 }
-            }
+            }.start()
         }
 
         @android.webkit.JavascriptInterface
         fun downloadBase64File(dataUrl: String, fileName: String, mimeType: String) {
-            runOnUiThread {
+            Thread {
                 try {
                     val base64Part = dataUrl.substringAfter(",", dataUrl)
                     val bytes = android.util.Base64.decode(base64Part, android.util.Base64.DEFAULT)
@@ -741,12 +750,14 @@ class MainActivity : AppCompatActivity() {
                             values.clear()
                             values.put(MediaStore.Downloads.IS_PENDING, 0)
                             resolver.update(uri, values, null, null)
-                            Toast.makeText(
-                                this@MainActivity,
-                                "Saved $cleanName to Downloads.",
-                                Toast.LENGTH_SHORT
-                            ).show()
-                            return@runOnUiThread
+                            runOnUiThread {
+                                Toast.makeText(
+                                    this@MainActivity,
+                                    "Saved $cleanName to Downloads.",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                            return@Thread
                         }
                     } else {
                         val dlDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
@@ -759,18 +770,21 @@ class MainActivity : AppCompatActivity() {
                             target = File(dlDir, "${base}_${System.currentTimeMillis()}${ext}")
                         }
                         target.writeBytes(bytes)
-                        Toast.makeText(
-                            this@MainActivity,
-                            "Saved ${target.name} to Downloads.",
-                            Toast.LENGTH_SHORT
-                        ).show()
-                        return@runOnUiThread
+                        val savedName = target.name
+                        runOnUiThread {
+                            Toast.makeText(
+                                this@MainActivity,
+                                "Saved $savedName to Downloads.",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                        return@Thread
                     }
                 } catch (_: Exception) {
                     // Fall back to Share/Save chooser if direct Downloads write isn't permitted
                 }
                 saveBase64File(dataUrl, fileName, mimeType)
-            }
+            }.start()
         }
 
         @android.webkit.JavascriptInterface

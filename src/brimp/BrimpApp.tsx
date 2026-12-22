@@ -2,24 +2,33 @@ import React, { useEffect, useRef, useState, useMemo, useCallback } from 'react'
 import { createPortal } from 'react-dom';
 import { EMBEDDED_LOGO_B64 } from './embeddedAssets';
 import {
-  canvasToA4Pdf,
-  canvasToPdf,
   downloadFileSmart,
-  renderElementToCanvas,
+  generateLedgerA4Pdf,
+  generateMemoA4Pdf,
+  generateMemoCanvas,
+  generateOfficerA4Pdf,
+  generateSummaryA4Pdf,
+  isAbortError,
   shareFileSmart,
   shareTextSmart,
+  startPdfTask,
   triggerAndroidPrint,
 } from './exportHelper';
 import {
+  decideBrimpRequestInFirestore,
   deleteBrimpLogFromFirestore,
   deleteBrimpNoticeFromFirestore,
+  deleteBrimpRequestFromFirestore,
   deleteBrimpStaffFromFirestore,
   saveBrimpLogToFirestore,
   saveBrimpNoticeToFirestore,
+  saveBrimpRequestToFirestore,
   saveBrimpStaffToFirestore,
   subscribeToBrimpLogsInFirestore,
   subscribeToBrimpNoticeInFirestore,
+  subscribeToBrimpRequestsInFirestore,
   subscribeToBrimpStaffInFirestore,
+  type BrimpRequestDoc,
 } from '../firebaseClient';
 
 export interface BrimpDevUser {
@@ -28,6 +37,7 @@ export interface BrimpDevUser {
   email?: string;
   phone?: string;
   personnelCode?: string;
+  secondaryCode?: string;
   designation?: string;
   role: string;
 }
@@ -142,6 +152,9 @@ function extractBrimpBackupFromJson(root: unknown): ParsedBrimpImport | null {
       desig: String(s.desig || s.designation || '').trim().slice(0, 100),
       phone: String(s.phone || s.mobile || '').trim().slice(0, 50),
       email: String(s.email || '').trim().slice(0, 150),
+      clockUsername: String(s.clockUsername || s.clock || s.clockNo || s.username || '')
+        .trim()
+        .slice(0, 80),
       balance: Number.isFinite(balRaw)
         ? Math.min(1000000000, Math.max(-1000000000, balRaw))
         : 0,
@@ -199,6 +212,7 @@ export interface StaffMember {
   desig: string;
   phone: string;
   email: string;
+  clockUsername?: string;
   balance: number;
 }
 
@@ -255,6 +269,7 @@ const LS_STAFF = 'g4s_imprest_staff_v1';
 const LS_LOGS = 'g4s_imprest_logs_v1';
 const LS_NOTICE = 'g4s_imprest_notice_v1';
 const LS_QUEUE = 'g4s_imprest_offline_queue_v1';
+const LS_REQUESTS = 'g4s_imprest_requests_v1';
 
 // ==================== HELPERS ====================
 const getDhakaDateObj = () =>
@@ -423,6 +438,7 @@ export default function App({
   const [newStaffDes, setNewStaffDes] = useState('');
   const [newStaffPhone, setNewStaffPhone] = useState('');
   const [newStaffEmail, setNewStaffEmail] = useState('');
+  const [newStaffClockUsername, setNewStaffClockUsername] = useState('');
 
   // Edit Staff Modal State
   const [editingStaffId, setEditingStaffId] = useState<string | null>(null);
@@ -430,6 +446,23 @@ export default function App({
   const [editStaffDes, setEditStaffDes] = useState('');
   const [editStaffPhone, setEditStaffPhone] = useState('');
   const [editStaffEmail, setEditStaffEmail] = useState('');
+  const [editStaffClockUsername, setEditStaffClockUsername] = useState('');
+
+  // Officer/Admin Transaction Proposal & Developer Approval State
+  const [requestsList, setRequestsList] = useState<BrimpRequestDoc[]>(() =>
+    loadJson<BrimpRequestDoc[]>(LS_REQUESTS, [])
+  );
+  const [showProposalForm, setShowProposalForm] = useState(false);
+  const [proposalAmt, setProposalAmt] = useState('');
+  const [proposalCat, setProposalCat] = useState('Amount Advanced');
+  const [proposalDate, setProposalDate] = useState(() => getDhakaDate());
+  const [proposalNote, setProposalNote] = useState('');
+  const [proposalType, setProposalType] = useState<'income' | 'expense'>('expense');
+  const [submittingProposal, setSubmittingProposal] = useState(false);
+  const [processingRequestId, setProcessingRequestId] = useState<string | null>(null);
+  const [showReviewedRequests, setShowReviewedRequests] = useState(false);
+  const [rejectTarget, setRejectTarget] = useState<BrimpRequestDoc | null>(null);
+  const [rejectReason, setRejectReason] = useState('');
 
   // Notice Management State
   const [noticeTextInput, setNoticeTextInput] = useState(notice?.text || '');
@@ -856,10 +889,20 @@ export default function App({
       () => setFirebaseConnected(false)
     );
 
+    const unsubRequests = subscribeToBrimpRequestsInFirestore(
+      (list) => {
+        setFirebaseConnected(true);
+        setRequestsList(list);
+        saveJson(LS_REQUESTS, list);
+      },
+      () => setFirebaseConnected(false)
+    );
+
     return () => {
       unsubNotice();
       unsubStaff();
       unsubLogs();
+      unsubRequests();
     };
   }, [canReadVault]);
 
@@ -923,12 +966,16 @@ export default function App({
     };
   }, [isLoggedIn, pendingQueue, executeMutation, firebaseConnected, showToast]);
 
-  // Match Logged-In Officer/Admin to their personal BRIMP staff account (read-only)
+  // Match Logged-In Officer/Admin to their personal BRIMP staff account (View & Propose)
   const matchedOfficerAccount = useMemo(() => {
     if (!isOfficerView || !devUser) return null;
-    const targetCode = String(devUser.personnelCode || devUser.username || '')
-      .trim()
-      .toLowerCase();
+    const candidateCodes = Array.from(
+      new Set(
+        [devUser.personnelCode, devUser.username, devUser.secondaryCode]
+          .map((v) => String(v || '').trim().toLowerCase())
+          .filter(Boolean)
+      )
+    );
     const targetPhone = normalizePhoneTail(devUser.phone);
     const targetEmail = String(devUser.email || '').trim().toLowerCase();
     const targetName = String(devUser.displayName || '').trim().toLowerCase();
@@ -936,8 +983,14 @@ export default function App({
     const entries = Object.entries(staffData);
     let matched: [string, StaffMember] | undefined;
 
-    if (targetCode) {
-      matched = entries.find(([id]) => id.trim().toLowerCase() === targetCode);
+    if (candidateCodes.length > 0) {
+      matched = entries.find(([, s]) => {
+        const cu = String(s.clockUsername || '').trim().toLowerCase();
+        return Boolean(cu) && candidateCodes.includes(cu);
+      });
+    }
+    if (!matched && candidateCodes.length > 0) {
+      matched = entries.find(([id]) => candidateCodes.includes(id.trim().toLowerCase()));
     }
     if (!matched && targetPhone.length >= 7) {
       matched = entries.find(([, s]) => {
@@ -983,6 +1036,8 @@ export default function App({
       ? Number(staff.balance)
       : running;
 
+    const myRequests = requestsList.filter((r) => r.staffId === staffId);
+
     return {
       staffId,
       staff,
@@ -990,8 +1045,9 @@ export default function App({
       totalIn,
       totalOut,
       logs: latestDesc,
+      myRequests,
     };
-  }, [isOfficerView, devUser, staffData, logsMap]);
+  }, [isOfficerView, devUser, staffData, logsMap, requestsList]);
 
   // Derived Sorted Staff Keys & G4S ID Helper
   const sortedStaffKeys = useMemo(() => Object.keys(staffData).sort(), [staffData]);
@@ -1046,9 +1102,11 @@ export default function App({
 
   // Keep active page synchronized with main portal Tools menu navigation
   useEffect(() => {
-    if (initialPage && initialPage !== activePage) {
-      setActivePage(initialPage);
-      if (initialPage === 'entry-page') {
+    const normalizedPage: PageId =
+      initialPage === 'summary-page' ? 'users-page' : initialPage;
+    if (normalizedPage && normalizedPage !== activePage) {
+      setActivePage(normalizedPage);
+      if (normalizedPage === 'entry-page') {
         setEntryDate(getDhakaDate());
       }
     }
@@ -1058,12 +1116,13 @@ export default function App({
   // Internal page navigation inside BRIMP (synced with portal URL hash)
   const showPage = useCallback(
     (pageId: PageId, _navId?: 'nav-home' | 'nav-staff' | 'nav-tools') => {
-      setActivePage(pageId);
-      if (pageId === 'entry-page') {
+      const targetPage: PageId = pageId === 'summary-page' ? 'users-page' : pageId;
+      setActivePage(targetPage);
+      if (targetPage === 'entry-page') {
         setEntryDate(getDhakaDate());
       }
       if (onPageChange) {
-        onPageChange(pageId);
+        onPageChange(targetPage);
       }
       window.scrollTo(0, 0);
     },
@@ -1084,6 +1143,7 @@ export default function App({
       desig: newStaffDes.trim() || 'Personnel',
       phone: newStaffPhone.trim() || 'N/A',
       email: newStaffEmail.trim() || 'N/A',
+      clockUsername: newStaffClockUsername.trim().slice(0, 80),
       balance: 0,
     };
 
@@ -1096,6 +1156,7 @@ export default function App({
     setNewStaffDes('');
     setNewStaffPhone('');
     setNewStaffEmail('');
+    setNewStaffClockUsername('');
 
     await mutateVault({
       kind: 'set_staff',
@@ -1113,6 +1174,7 @@ export default function App({
     setEditStaffDes(u.desig);
     setEditStaffPhone(u.phone);
     setEditStaffEmail(u.email);
+    setEditStaffClockUsername(u.clockUsername || '');
   };
 
   const handleUpdateStaff = async () => {
@@ -1129,6 +1191,7 @@ export default function App({
       desig: editStaffDes.trim() || 'Personnel',
       phone: editStaffPhone.trim() || 'N/A',
       email: editStaffEmail.trim() || 'N/A',
+      clockUsername: editStaffClockUsername.trim().slice(0, 80),
       balance: Number(existing.balance || 0),
     };
     const updatedStaff = {
@@ -1323,6 +1386,230 @@ export default function App({
     showToast('Notice removed from Dashboard.', 'info');
   };
 
+  // ==================== TRANSACTION PROPOSAL & APPROVAL ACTIONS ====================
+  const handleSubmitProposal = async () => {
+    if (!isOfficerView || !matchedOfficerAccount || !devUser || submittingProposal) return;
+    const amt = Number(proposalAmt);
+    if (!Number.isFinite(amt) || amt <= 0 || amt > 1000000000 || !proposalDate) {
+      showToast('Enter a valid amount (> 0) and date.', 'error');
+      return;
+    }
+    if (!isOnline) {
+      showToast('Internet connection is required to submit a transaction request.', 'error');
+      return;
+    }
+
+    setSubmittingProposal(true);
+    try {
+      const reqId = `req_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      const requesterCode =
+        String(devUser.personnelCode || devUser.username || matchedOfficerAccount.staff.clockUsername || 'user')
+          .trim()
+          .slice(0, 80) || 'user';
+      const requesterRole: 'officer' | 'admin' =
+        devUser.role === 'admin' ? 'admin' : 'officer';
+      const savedReq = await saveBrimpRequestToFirestore(reqId, {
+        staffId: matchedOfficerAccount.staffId,
+        staffName: matchedOfficerAccount.staff.name,
+        staffClockUsername: matchedOfficerAccount.staff.clockUsername || '',
+        requesterCode,
+        requesterName: devUser.displayName || matchedOfficerAccount.staff.name,
+        requesterRole,
+        amount: amt,
+        type: proposalType,
+        date: proposalDate,
+        cat: proposalCat,
+        note: proposalNote.trim(),
+      });
+
+      setRequestsList((prev) => {
+        const next = [savedReq, ...prev.filter((r) => r.id !== savedReq.id)];
+        saveJson(LS_REQUESTS, next);
+        return next;
+      });
+
+      setProposalAmt('');
+      setProposalNote('');
+      setShowProposalForm(false);
+      showToast('Request submitted! Waiting for Developer approval.', 'success');
+    } catch (err) {
+      console.error('Failed to submit transaction request:', err);
+      showToast('Could not submit request. Check your connection and retry.', 'error');
+    } finally {
+      setSubmittingProposal(false);
+    }
+  };
+
+  const handleWithdrawRequest = (req: BrimpRequestDoc) => {
+    if (!isOfficerView || req.status !== 'pending') return;
+    if (!isOnline) {
+      showToast('Connect to the internet to withdraw a pending request.', 'error');
+      return;
+    }
+    setConfirmDialog({
+      message: 'Withdraw this pending transaction request?',
+      onConfirm: async () => {
+        setConfirmDialog(null);
+        try {
+          await deleteBrimpRequestFromFirestore(req.id);
+          setRequestsList((prev) => {
+            const next = prev.filter((item) => item.id !== req.id);
+            saveJson(LS_REQUESTS, next);
+            return next;
+          });
+          showToast('Pending request withdrawn.', 'info');
+        } catch (err) {
+          console.error('Failed to withdraw request:', err);
+          showToast('Could not withdraw request right now.', 'error');
+        }
+      },
+    });
+  };
+
+  const handleApproveRequest = async (req: BrimpRequestDoc) => {
+    if (!isLoggedIn || req.status !== 'pending' || processingRequestId) return;
+    if (!isOnline) {
+      showToast('Connect to the internet before approving pending requests.', 'error');
+      return;
+    }
+    const staff = staffData[req.staffId];
+    if (!staff) {
+      showToast('Linked BRIMP staff profile no longer exists.', 'error');
+      return;
+    }
+
+    setProcessingRequestId(req.id);
+    try {
+      const amt = Number(req.amount || 0);
+      const newBal =
+        req.type === 'income'
+          ? Number(staff.balance || 0) + amt
+          : Number(staff.balance || 0) - amt;
+
+      const newKey = `txn_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      const ts = Date.now();
+      const logRecord: Omit<TransactionLog, 'key'> = {
+        staffId: req.staffId,
+        staffName: staff.name,
+        amount: amt,
+        type: req.type,
+        date: req.date,
+        cat: req.cat,
+        note: req.note || `Approved request from ${req.requesterName} (${req.requesterCode})`,
+        ts,
+      };
+      const nextStaffMember: StaffMember = { ...staff, balance: newBal };
+
+      const reviewerName =
+        String(devUser?.displayName || devUser?.username || 'Developer').trim() || 'Developer';
+
+      await decideBrimpRequestInFirestore(req.id, {
+        status: 'approved',
+        reviewedBy: reviewerName,
+        approvedTxnId: newKey,
+      });
+
+      const nextLogs = { ...logsMap, [newKey]: logRecord };
+      const nextStaff = {
+        ...staffData,
+        [req.staffId]: nextStaffMember,
+      };
+      setLogsMap(nextLogs);
+      setStaffData(nextStaff);
+      saveJson(LS_LOGS, nextLogs);
+      saveJson(LS_STAFF, nextStaff);
+
+      setRequestsList((prev) => {
+        const next = prev.map((item) =>
+          item.id === req.id
+            ? {
+                ...item,
+                status: 'approved' as const,
+                reviewedBy: reviewerName,
+                reviewedAtMs: ts,
+                updatedAtMs: ts,
+                approvedTxnId: newKey,
+              }
+            : item
+        );
+        saveJson(LS_REQUESTS, next);
+        return next;
+      });
+
+      await mutateVault({
+        kind: 'set_log',
+        targetId: newKey,
+        payload: logRecord,
+      });
+      await mutateVault({
+        kind: 'set_staff',
+        targetId: req.staffId,
+        payload: nextStaffMember,
+      });
+
+      setCurrentMemoData({
+        key: newKey,
+        ...logRecord,
+        sb: newBal,
+      });
+      setMemoModalOpen(true);
+      showToast('Request approved & saved permanently to ledger!', 'success');
+    } catch (err) {
+      console.error('Approval failed:', err);
+      showToast('Failed to approve request. Please try again.', 'error');
+    } finally {
+      setProcessingRequestId(null);
+    }
+  };
+
+  const handleConfirmRejectRequest = async () => {
+    if (!isLoggedIn || !rejectTarget || processingRequestId) return;
+    if (!isOnline) {
+      showToast('Connect to the internet before rejecting requests.', 'error');
+      return;
+    }
+    const req = rejectTarget;
+    setProcessingRequestId(req.id);
+    try {
+      const ts = Date.now();
+      const reviewerName =
+        String(devUser?.displayName || devUser?.username || 'Developer').trim() || 'Developer';
+      const note = rejectReason.trim().slice(0, 300);
+
+      await decideBrimpRequestInFirestore(req.id, {
+        status: 'rejected',
+        reviewedBy: reviewerName,
+        reviewNote: note,
+      });
+
+      setRequestsList((prev) => {
+        const next = prev.map((item) =>
+          item.id === req.id
+            ? {
+                ...item,
+                status: 'rejected' as const,
+                reviewedBy: reviewerName,
+                reviewedAtMs: ts,
+                updatedAtMs: ts,
+                reviewNote: note || undefined,
+              }
+            : item
+        );
+        saveJson(LS_REQUESTS, next);
+        return next;
+      });
+
+      setRejectTarget(null);
+      setRejectReason('');
+      showToast('Transaction request rejected.', 'info');
+    } catch (err) {
+      console.error('Rejection failed:', err);
+      showToast('Could not reject request. Please retry.', 'error');
+    } finally {
+      setProcessingRequestId(null);
+    }
+  };
+
   // ==================== MEMO, SUMMARY & REPORT EXPORT ====================
   const buildMemoShareText = (
     memoData: NonNullable<typeof currentMemoData>
@@ -1373,69 +1660,119 @@ export default function App({
       .join('\n');
   };
 
-  const renderMemoCanvas = async (mode: 'image' | 'pdf'): Promise<HTMLCanvasElement> => {
-    const element = document.getElementById('memo-pdf-content');
-    if (!element) {
-      throw new Error('Memo element not found');
+  const buildMemoCanvasPayload = (
+    memoData: NonNullable<typeof currentMemoData>
+  ) => {
+    if (memoData.isStaff) {
+      const s = staffData[memoData.id];
+      const bal = Number(s?.balance || 0);
+      const balNote =
+        bal > 0
+          ? '(অফিসের নিকট আপনি পাবেন)'
+          : bal < 0
+          ? '(অফিস আপনার নিকট পাওনা রইলো)'
+          : undefined;
+      return {
+        logoSrc: EMBEDDED_LOGO_B64,
+        isStaff: true,
+        headerLeft: `Generated: ${getDhakaDate()}`,
+        headerRight: `ID: ${getStaffG4SId(memoData.id)}`,
+        rows: [
+          { label: 'Beneficiary', value: s?.name || memoData.name || '-', bold: true },
+          { label: 'Designation', value: s?.desig || '-' },
+          { label: 'Contact No.', value: s?.phone || '-' },
+          { label: 'Email Address', value: s?.email || '-' },
+          {
+            label: 'Current Balance',
+            sublabel: balNote,
+            value: fmt(bal),
+            valueColor: '#2563eb',
+            bold: true,
+            highlight: true,
+          },
+        ],
+      };
     }
-    const originals = {
-      width: element.style.width,
-      height: element.style.height,
-      margin: element.style.margin,
-      padding: element.style.padding,
-      maxWidth: element.style.maxWidth,
-      minHeight: element.style.minHeight,
-      display: element.style.display,
-      flexDirection: element.style.flexDirection,
-      justifyContent: element.style.justifyContent,
-      boxSizing: element.style.boxSizing,
-      bg: element.style.backgroundColor,
+
+    const data = memoData;
+    const u = staffData[data.staffId];
+    const g4sUserId = getStaffG4SId(data.staffId);
+    const tsDate = data.ts ? new Date(data.ts).toLocaleString('en-GB') : 'N/A';
+
+    const staffLogs = logsWithBalData.enriched
+      .filter((l) => l.staffId === data.staffId)
+      .sort((a, b) => a.ts - b.ts);
+    const currentIdx = staffLogs.findIndex((l) => l.key === data.key);
+    const lastTxn =
+      currentIdx > 0
+        ? staffLogs[currentIdx - 1]
+        : staffLogs.length > 0 && currentIdx === -1
+        ? staffLogs[staffLogs.length - 1]
+        : null;
+
+    let lastTxnStr = 'No Previous Record';
+    if (lastTxn) {
+      const lastTypeStr =
+        lastTxn.type === 'income' ? 'অফিসে জমা' : 'অফিস থেকে উত্তোলন';
+      lastTxnStr = `সর্বশেষ লেনদেন ছিলো ${lastTxn.date} তারিখে, ${lastTypeStr} যার পরিমাণ ছিলো ${fmt(
+        lastTxn.amount
+      )} এবং সর্বশেষ ব্যালেন্স ছিল ${fmt(lastTxn.sb)}।`;
+    }
+
+    const txnTypeStr =
+      data.type === 'income' ? 'অফিসে জমা' : 'অফিস থেকে উত্তোলন';
+    const bal = Number(data.sb || 0);
+    const balNote =
+      bal > 0
+        ? '(অফিসের নিকট আপনি পাবেন)'
+        : bal < 0
+        ? '(অফিস আপনার নিকট পাওনা রইলো)'
+        : undefined;
+
+    return {
+      logoSrc: EMBEDDED_LOGO_B64,
+      isStaff: false,
+      headerLeft: data.date,
+      headerRight: `TRXID: ${getTxnId(data.key)}`,
+      rows: [
+        { label: 'Date & Time', value: tsDate },
+        { label: 'Beneficiary', value: data.staffName, bold: true },
+        { label: 'Staff ID', value: g4sUserId },
+        { label: 'Designation', value: u ? u.desig : '-' },
+        { label: 'Type (Category)', value: `${txnTypeStr} (${data.cat || '-'})` },
+        {
+          label: 'TRXN Amount',
+          value: fmt(data.amount),
+          valueColor: data.type === 'income' ? '#0f766e' : '#be123c',
+          bold: true,
+        },
+        {
+          label: 'Current Balance',
+          sublabel: balNote,
+          value: fmt(bal),
+          valueColor: '#2563eb',
+          bold: true,
+          highlight: true,
+        },
+        { label: 'Last Transaction', value: lastTxnStr },
+        { label: 'Note', value: data.note || '-' },
+      ],
     };
-
-    if (mode === 'image') {
-      element.style.width = '600px';
-      element.style.margin = '0 auto';
-      element.style.maxWidth = 'none';
-      element.style.backgroundColor = '#ffffff';
-    } else {
-      element.style.width = '794px';
-      element.style.height = '1122px';
-      element.style.minHeight = '1122px';
-      element.style.margin = '0';
-      element.style.padding = '40px';
-      element.style.maxWidth = 'none';
-      element.style.display = 'flex';
-      element.style.flexDirection = 'column';
-      element.style.justifyContent = 'center';
-      element.style.boxSizing = 'border-box';
-      element.style.backgroundColor = '#ffffff';
-    }
-
-    try {
-      return await renderElementToCanvas(element, mode === 'image' ? 600 : 794);
-    } finally {
-      Object.assign(element.style, {
-        width: originals.width,
-        height: originals.height,
-        margin: originals.margin,
-        padding: originals.padding,
-        maxWidth: originals.maxWidth,
-        minHeight: originals.minHeight,
-        display: originals.display,
-        flexDirection: originals.flexDirection,
-        justifyContent: originals.justifyContent,
-        boxSizing: originals.boxSizing,
-        backgroundColor: originals.bg,
-      });
-    }
   };
 
   const shareMemoImage = async () => {
     if (!currentMemoData || exportingMemo) return;
     setExportingMemo(true);
+    const task = startPdfTask('Preparing Memo Image', 'Rendering receipt...');
     try {
-      showToast('Preparing memo image...', 'info');
-      const canvas = await renderMemoCanvas('image');
+      const payload = buildMemoCanvasPayload(currentMemoData);
+      const canvas = await generateMemoCanvas({
+        ...payload,
+        format: 'png',
+        signal: task.signal,
+        onProgress: (pct, detail) => task.update(pct, detail),
+      });
+      task.throwIfCancelled();
       const filename = currentMemoData.isStaff
         ? `Staff_Profile_${currentMemoData.id}.png`
         : `Memo_${getTxnId(currentMemoData.key)}.png`;
@@ -1443,6 +1780,8 @@ export default function App({
       const blob = await new Promise<Blob | undefined>((resolve) =>
         canvas.toBlob((b) => resolve(b || undefined), 'image/png')
       );
+      task.throwIfCancelled();
+      task.finish('Ready!');
       const res = await shareFileSmart({
         blob,
         dataUri: imgDataUrl,
@@ -1457,6 +1796,8 @@ export default function App({
         showToast('Ready to share!', 'success');
       }
     } catch (e) {
+      task.finish();
+      if (isAbortError(e)) return;
       console.error('Image export error:', e);
       showToast('Could not export image.', 'error');
     } finally {
@@ -1470,13 +1811,22 @@ export default function App({
     const filename = currentMemoData.isStaff
       ? `Staff_Profile_${currentMemoData.id}.pdf`
       : `Memo_${getTxnId(currentMemoData.key)}.pdf`;
+    const task = startPdfTask(
+      action === 'share' ? 'Preparing Memo A4 PDF' : 'Saving Memo A4 PDF',
+      'Formatting A4 memo...'
+    );
 
     try {
-      showToast(action === 'share' ? 'Preparing PDF to share...' : 'Saving Memo PDF...', 'info');
-      const canvas = await renderMemoCanvas('pdf');
-      const pdf = canvasToPdf(canvas, 0);
+      const payload = buildMemoCanvasPayload(currentMemoData);
+      const pdf = await generateMemoA4Pdf({
+        ...payload,
+        signal: task.signal,
+        onProgress: (pct, detail) => task.update(pct, detail),
+      });
+      task.throwIfCancelled();
       const blob = pdf.output('blob');
       const dataUri = pdf.output('datauristring');
+      task.finish('A4 PDF Ready!');
 
       if (action === 'share') {
         const res = await shareFileSmart({
@@ -1500,6 +1850,8 @@ export default function App({
         showToast(`Saved ${filename}`, 'success');
       }
     } catch (e) {
+      task.finish();
+      if (isAbortError(e)) return;
       console.error('PDF export error:', e);
       triggerAndroidPrint('printing-memo', filename.replace(/\.pdf$/i, ''));
     } finally {
@@ -1531,16 +1883,34 @@ export default function App({
   };
 
   const exportSummaryPDF = async (action: 'share' | 'save' = 'save') => {
-    const element = document.getElementById('summary-pdf-content');
-    if (!element || exportingSummary) return;
+    if (exportingSummary) return;
     setExportingSummary(true);
     const filename = `Balance_Summary_${getDhakaDate()}.pdf`;
+    const task = startPdfTask('Balance Summary A4 PDF', 'Preparing staff accounts...');
     try {
-      showToast('Generating Balance Summary PDF...', 'info');
-      const canvas = await renderElementToCanvas(element, 794);
-      const pdf = canvasToA4Pdf(canvas, 10);
+      const pdf = await generateSummaryA4Pdf({
+        logoSrc: EMBEDDED_LOGO_B64,
+        dateStr: getDhakaDate(),
+        rows: sortedStaffKeys.map((id, idx) => {
+          const u = staffData[id];
+          return {
+            sl: idx + 1,
+            g4sId: `G4SXXXX${(idx + 1).toString().padStart(2, '0')}`,
+            name: u.name,
+            desig: u.desig || '-',
+            phone: u.phone || '-',
+            balanceStr: fmt(u.balance),
+            isPositive: u.balance >= 0,
+          };
+        }),
+        centralBalanceStr: fmt(logsWithBalData.centralBalance),
+        signal: task.signal,
+        onProgress: (pct, detail) => task.update(pct, detail),
+      });
+      task.throwIfCancelled();
       const blob = pdf.output('blob');
       const dataUri = pdf.output('datauristring');
+      task.finish('A4 PDF Ready!');
 
       if (action === 'share') {
         const res = await shareFileSmart({
@@ -1564,6 +1934,8 @@ export default function App({
         showToast(`Saved ${filename}`, 'success');
       }
     } catch (e) {
+      task.finish();
+      if (isAbortError(e)) return;
       console.error(e);
       triggerAndroidPrint('printing-summary', filename.replace(/\.pdf$/i, ''));
     } finally {
@@ -1594,23 +1966,46 @@ export default function App({
   };
 
   const exportLedgerPDF = async (action: 'share' | 'save' = 'save') => {
-    const element = document.getElementById('pdf-content');
-    if (!element || exportingReport) return;
+    if (exportingReport) return;
     setExportingReport(true);
     const filename = `Ledger_Report_${reportStart}_to_${reportEnd}.pdf`;
-    const origWidth = element.style.width;
-    const origMinWidth = element.style.minWidth;
-    const origMaxWidth = element.style.maxWidth;
-    element.style.width = '794px';
-    element.style.minWidth = '794px';
-    element.style.maxWidth = 'none';
+    const task = startPdfTask('Ledger Statement A4 PDF', 'Preparing ledger pages...');
 
     try {
-      showToast('Generating Ledger PDF...', 'info');
-      const canvas = await renderElementToCanvas(element, 794);
-      const pdf = canvasToA4Pdf(canvas, 10);
+      const targetStaff = !reportData.isMaster ? staffData[reportStaffId] : undefined;
+      const pdf = await generateLedgerA4Pdf({
+        logoSrc: EMBEDDED_LOGO_B64,
+        periodStart: reportStart,
+        periodEnd: reportEnd,
+        isMaster: reportData.isMaster,
+        staffMeta: targetStaff
+          ? {
+              name: targetStaff.name,
+              desig: targetStaff.desig || 'Personnel',
+              g4sId: getStaffG4SId(reportStaffId),
+              phone: targetStaff.phone || '-',
+            }
+          : null,
+        openingBalStr: fmt(reportData.openingBal),
+        rows: reportData.rows.map((r) => ({
+          date: r.date,
+          trxId: getTxnId(r.key),
+          col3: reportData.isMaster ? r.staffName : r.cat || '-',
+          col4: reportData.isMaster ? r.cat || '-' : r.note || '-',
+          cashIn: r.isInc ? fmt(r.amount) : '-',
+          cashOut: !r.isInc ? fmt(r.amount) : '-',
+          balance: fmt(reportData.isMaster ? r.runCen : r.runInd),
+        })),
+        totalInStr: fmt(reportData.totalIn),
+        totalOutStr: fmt(reportData.totalOut),
+        closingBalStr: fmt(reportData.closingBal),
+        signal: task.signal,
+        onProgress: (pct, detail) => task.update(pct, detail),
+      });
+      task.throwIfCancelled();
       const blob = pdf.output('blob');
       const dataUri = pdf.output('datauristring');
+      task.finish('A4 PDF Ready!');
 
       if (action === 'share') {
         const res = await shareFileSmart({
@@ -1634,27 +2029,46 @@ export default function App({
         showToast(`Saved ${filename}`, 'success');
       }
     } catch (e) {
+      task.finish();
+      if (isAbortError(e)) return;
       console.error(e);
       triggerAndroidPrint('printing-report', filename.replace(/\.pdf$/i, ''));
     } finally {
-      element.style.width = origWidth;
-      element.style.minWidth = origMinWidth;
-      element.style.maxWidth = origMaxWidth;
       setExportingReport(false);
     }
   };
 
   const exportOfficerPDF = async (action: 'share' | 'save') => {
-    const element = document.getElementById('summary-pdf-content');
-    if (!element || !matchedOfficerAccount || exportingOfficerPdf) return;
+    if (!matchedOfficerAccount || exportingOfficerPdf) return;
     setExportingOfficerPdf(true);
     const filename = `My_Imprest_${matchedOfficerAccount.staffId}_${getDhakaDate()}.pdf`;
+    const task = startPdfTask('Personal Imprest A4 PDF', 'Preparing statement...');
     try {
-      showToast('Generating Statement PDF...', 'info');
-      const canvas = await renderElementToCanvas(element, 794);
-      const pdf = canvasToA4Pdf(canvas, 10);
+      const pdf = await generateOfficerA4Pdf({
+        logoSrc: EMBEDDED_LOGO_B64,
+        dateStr: getDhakaDate(),
+        staffName: matchedOfficerAccount.staff.name,
+        desig: matchedOfficerAccount.staff.desig || 'Officer',
+        g4sId: getStaffG4SId(matchedOfficerAccount.staffId),
+        balanceStr: fmt(matchedOfficerAccount.balance),
+        totalInStr: fmt(matchedOfficerAccount.totalIn),
+        totalOutStr: fmt(matchedOfficerAccount.totalOut),
+        rows: [...matchedOfficerAccount.logs].reverse().map((r) => ({
+          date: r.date,
+          trxId: getTxnId(r.key),
+          cat: r.cat || '-',
+          note: r.note || '-',
+          cashIn: r.type === 'income' ? fmt(r.amount) : '-',
+          cashOut: r.type !== 'income' ? fmt(r.amount) : '-',
+          balance: fmt(r.runningBal),
+        })),
+        signal: task.signal,
+        onProgress: (pct, detail) => task.update(pct, detail),
+      });
+      task.throwIfCancelled();
       const blob = pdf.output('blob');
       const dataUri = pdf.output('datauristring');
+      task.finish('A4 PDF Ready!');
 
       if (action === 'share') {
         const res = await shareFileSmart({
@@ -1676,6 +2090,8 @@ export default function App({
         showToast(`Saved ${filename}`, 'success');
       }
     } catch (e) {
+      task.finish();
+      if (isAbortError(e)) return;
       console.error(e);
       triggerAndroidPrint('printing-summary', filename.replace(/\.pdf$/i, ''));
     } finally {
@@ -1715,7 +2131,7 @@ export default function App({
     const q = staffSearchQuery.trim().toLowerCase();
     if (!q) return [];
     return allStaffDirectory.filter(({ u, gid }) =>
-      `${u.name} ${gid} ${u.desig} ${u.phone}`.toLowerCase().includes(q)
+      `${u.name} ${gid} ${u.clockUsername || ''} ${u.desig} ${u.phone}`.toLowerCase().includes(q)
     );
   }, [staffSearchQuery, allStaffDirectory]);
 
@@ -1726,7 +2142,9 @@ export default function App({
       if (usersBalanceFilter === 'neg' && !(u.balance < 0)) return false;
       if (usersBalanceFilter === 'zero' && u.balance !== 0) return false;
       if (!q) return true;
-      return `${u.name} ${gid} ${u.desig} ${u.phone} ${u.email}`.toLowerCase().includes(q);
+      return `${u.name} ${gid} ${u.clockUsername || ''} ${u.desig} ${u.phone} ${u.email}`
+        .toLowerCase()
+        .includes(q);
     });
   }, [allStaffDirectory, usersSearchQuery, usersBalanceFilter]);
 
@@ -1734,9 +2152,21 @@ export default function App({
     const q = staffMgmtSearch.trim().toLowerCase();
     if (!q) return allStaffDirectory;
     return allStaffDirectory.filter(({ u, gid }) =>
-      `${u.name} ${gid} ${u.desig} ${u.phone} ${u.email}`.toLowerCase().includes(q)
+      `${u.name} ${gid} ${u.clockUsername || ''} ${u.desig} ${u.phone} ${u.email}`
+        .toLowerCase()
+        .includes(q)
     );
   }, [allStaffDirectory, staffMgmtSearch]);
+
+  const pendingRequests = useMemo(
+    () => requestsList.filter((r) => r.status === 'pending'),
+    [requestsList]
+  );
+
+  const reviewedRequests = useMemo(
+    () => requestsList.filter((r) => r.status !== 'pending').slice(0, 15),
+    [requestsList]
+  );
 
   const recentLogsFiltered = useMemo(() => {
     return [...logsWithBalData.enriched].reverse().slice(0, recentLogsLimit);
@@ -2035,6 +2465,263 @@ export default function App({
                       </button>
                     </div>
 
+                  {/* PROPOSE TRANSACTION REQUEST PANEL (VIEW & PROPOSE ONLY) */}
+                  <div className="p-3.5 rounded-[14px] bg-[var(--bg-card)] border border-[var(--border-strong)] space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <h3 className="text-sm font-extrabold text-[var(--text-primary)] flex items-center gap-2">
+                          <span className="w-6 h-6 rounded-md bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent)] flex items-center justify-center text-[11px] shrink-0">
+                            <i className="fa-solid fa-paper-plane"></i>
+                          </span>
+                          <span className="truncate">Propose Transaction</span>
+                        </h3>
+                        <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">
+                          Requests stay pending until approved by Developer.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowProposalForm((prev) => !prev);
+                          setProposalDate(getDhakaDate());
+                        }}
+                        className="px-3 py-1.5 rounded-lg text-[11.5px] font-bold border border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)] hover:border-[var(--accent)] cursor-pointer shrink-0 inline-flex items-center gap-1.5"
+                      >
+                        <i className={`fa-solid ${showProposalForm ? 'fa-xmark' : 'fa-plus'} text-[10px]`}></i>
+                        <span>{showProposalForm ? 'Close' : 'New Request'}</span>
+                      </button>
+                    </div>
+
+                    {showProposalForm && (() => {
+                      const parsedPropAmt = Number(proposalAmt) || 0;
+                      const projectedBal =
+                        proposalType === 'income'
+                          ? matchedOfficerAccount.balance + parsedPropAmt
+                          : matchedOfficerAccount.balance - parsedPropAmt;
+                      return (
+                        <div className="pt-2.5 border-t border-[var(--border-color)] space-y-3">
+                          <div className="px-3 py-2 rounded-xl bg-[var(--accent-soft)] border border-[var(--accent-border)] flex items-center justify-between gap-2 text-[11px]">
+                            <span className="font-bold text-[var(--accent)] truncate">
+                              Linked: {matchedOfficerAccount.staff.name}
+                              {matchedOfficerAccount.staff.clockUsername
+                                ? ` (${matchedOfficerAccount.staff.clockUsername})`
+                                : ''}
+                            </span>
+                            {parsedPropAmt > 0 && (
+                              <span className="font-mono font-bold text-[var(--text-primary)] shrink-0">
+                                After Approval: {fmt(projectedBal)}
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="form-group text-center !mb-0">
+                            <label className="form-label !mb-1">Amount (BDT)</label>
+                            <input
+                              type="number"
+                              inputMode="decimal"
+                              min="0"
+                              placeholder="0.00"
+                              value={proposalAmt}
+                              onChange={(e) => setProposalAmt(e.target.value)}
+                              className="w-full text-2xl sm:text-3xl font-black text-center py-2.5 bg-[var(--bg-main)] border border-[var(--border-strong)] rounded-xl text-[var(--accent)] outline-none placeholder:text-[rgba(16,185,129,0.3)]"
+                            />
+                            <div className="flex flex-wrap justify-center gap-1.5 mt-2">
+                              {[100, 500, 1000, 5000].map((quickAmt) => (
+                                <button
+                                  key={quickAmt}
+                                  type="button"
+                                  onClick={() =>
+                                    setProposalAmt((prev) =>
+                                      String((Number(prev) || 0) + quickAmt)
+                                    )
+                                  }
+                                  className="px-2.5 py-1 rounded-lg text-[11px] font-bold border border-[var(--border-color)] bg-[var(--bg-main)] text-[var(--text-primary)] hover:border-[var(--accent)] hover:text-[var(--accent)] cursor-pointer"
+                                >
+                                  +{quickAmt.toLocaleString('en-BD')}
+                                </button>
+                              ))}
+                              {proposalAmt && (
+                                <button
+                                  type="button"
+                                  onClick={() => setProposalAmt('')}
+                                  className="px-2.5 py-1 rounded-lg text-[11px] font-bold border border-[rgba(220,38,38,0.28)] bg-[var(--danger-soft)] text-[var(--danger)] cursor-pointer"
+                                >
+                                  Clear
+                                </button>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-2.5">
+                            <div className="form-group !mb-0">
+                              <label className="form-label">Category</label>
+                              <select
+                                value={proposalCat}
+                                onChange={(e) => setProposalCat(e.target.value)}
+                                className="form-select !border-[var(--border-strong)] !text-xs"
+                              >
+                                <option>Amount Advanced</option>
+                                <option>Vouchers Received</option>
+                                <option>Due Paid</option>
+                                <option>Amount Returned</option>
+                                <option>Vouchers Returned</option>
+                                <option>Amount Received</option>
+                                <option>Others (See Note)</option>
+                              </select>
+                            </div>
+                            <div className="form-group !mb-0">
+                              <label className="form-label">Date</label>
+                              <input
+                                type="date"
+                                value={proposalDate}
+                                onChange={(e) => setProposalDate(e.target.value)}
+                                className="form-input !border-[var(--border-strong)] !text-xs"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="form-group !mb-0">
+                            <label className="form-label">Narration / Details</label>
+                            <textarea
+                              placeholder="Explain this transaction for Developer approval..."
+                              value={proposalNote}
+                              onChange={(e) => setProposalNote(e.target.value)}
+                              className="form-input !border-[var(--border-strong)] h-14 resize-none !text-xs"
+                            ></textarea>
+                          </div>
+
+                          <div className="flex gap-2.5">
+                            <button
+                              type="button"
+                              onClick={() => setProposalType('income')}
+                              className={`flex-1 py-2.5 rounded-xl font-bold border flex flex-col items-center gap-1 cursor-pointer ${
+                                proposalType === 'income'
+                                  ? 'bg-[rgba(16,185,129,0.12)] border-[rgba(16,185,129,0.4)] text-[var(--accent)]'
+                                  : 'bg-[var(--bg-main)] border-[var(--border-color)] text-[var(--text-secondary)]'
+                              }`}
+                            >
+                              <i className="fa-solid fa-plus-circle text-sm"></i>
+                              <span className="text-[10.5px]">অফিসে জমা (Cash In)</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setProposalType('expense')}
+                              className={`flex-1 py-2.5 rounded-xl font-bold border flex flex-col items-center gap-1 cursor-pointer ${
+                                proposalType === 'expense'
+                                  ? 'bg-[rgba(239,68,68,0.12)] border-[rgba(239,68,68,0.4)] text-[var(--danger)]'
+                                  : 'bg-[var(--bg-main)] border-[var(--border-color)] text-[var(--text-secondary)]'
+                              }`}
+                            >
+                              <i className="fa-solid fa-minus-circle text-sm"></i>
+                              <span className="text-[10.5px]">অফিস থেকে উত্তোলন (Out)</span>
+                            </button>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={handleSubmitProposal}
+                            disabled={submittingProposal}
+                            className="btn-action !py-2.5 !text-xs !rounded-xl"
+                          >
+                            <i className="fa-solid fa-paper-plane"></i>
+                            <span>
+                              {submittingProposal
+                                ? 'Submitting Request...'
+                                : 'Submit for Developer Approval'}
+                            </span>
+                          </button>
+                        </div>
+                      );
+                    })()}
+
+                    {matchedOfficerAccount.myRequests.length > 0 && (
+                      <div className="pt-2.5 border-t border-[var(--border-color)] space-y-2">
+                        <p className="text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">
+                          My Requests ({matchedOfficerAccount.myRequests.length})
+                        </p>
+                        <div className="space-y-2 max-h-[260px] overflow-y-auto pr-1">
+                          {matchedOfficerAccount.myRequests.map((req) => {
+                            const isIn = req.type === 'income';
+                            const statusBadge =
+                              req.status === 'approved'
+                                ? {
+                                    text: 'Approved · Saved',
+                                    cls: 'bg-[var(--accent-soft)] border-[var(--accent-border)] text-[var(--accent)]',
+                                  }
+                                : req.status === 'rejected'
+                                ? {
+                                    text: 'Rejected',
+                                    cls: 'bg-[var(--danger-soft)] border-[rgba(220,38,38,0.28)] text-[var(--danger)]',
+                                  }
+                                : {
+                                    text: 'Pending Approval',
+                                    cls: 'bg-[rgba(245,158,11,0.12)] border-[rgba(245,158,11,0.35)] text-[var(--warning)]',
+                                  };
+                            return (
+                              <div
+                                key={req.id}
+                                className="p-2.5 rounded-xl bg-[var(--bg-main)] border border-[var(--border-color)] flex items-start justify-between gap-2.5"
+                              >
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex items-center gap-1.5 flex-wrap">
+                                    <span
+                                      className={`px-2 py-0.5 rounded border text-[9.5px] font-bold ${statusBadge.cls}`}
+                                    >
+                                      {statusBadge.text}
+                                    </span>
+                                    <span className="text-[10px] font-mono text-[var(--text-secondary)]">
+                                      {req.date}
+                                    </span>
+                                    <span className="text-[10.5px] font-bold text-[var(--text-primary)]">
+                                      · {req.cat || (isIn ? 'Cash In' : 'Cash Out')}
+                                    </span>
+                                  </div>
+                                  {req.note && (
+                                    <p className="text-[11px] text-[var(--text-secondary)] mt-1 break-words">
+                                      {req.note}
+                                    </p>
+                                  )}
+                                  {req.reviewNote && (
+                                    <p className="text-[10.5px] text-[var(--danger)] font-semibold mt-1 break-words">
+                                      Developer note: {req.reviewNote}
+                                    </p>
+                                  )}
+                                  {req.approvedTxnId && (
+                                    <p className="text-[10px] font-mono text-[var(--accent)] mt-0.5">
+                                      Posted ID: {getTxnId(req.approvedTxnId)}
+                                    </p>
+                                  )}
+                                </div>
+                                <div className="text-right shrink-0 flex flex-col items-end gap-1">
+                                  <span
+                                    className={`text-xs font-extrabold tabular-nums ${
+                                      isIn ? 'text-[var(--accent)]' : 'text-[var(--danger)]'
+                                    }`}
+                                  >
+                                    {isIn ? '+' : '-'}৳
+                                    {Number(req.amount || 0).toLocaleString('en-BD', {
+                                      minimumFractionDigits: 0,
+                                      maximumFractionDigits: 2,
+                                    })}
+                                  </span>
+                                  {req.status === 'pending' && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleWithdrawRequest(req)}
+                                      className="px-2 py-0.5 rounded text-[10px] font-bold border border-[rgba(220,38,38,0.28)] bg-[var(--danger-soft)] text-[var(--danger)] cursor-pointer"
+                                    >
+                                      Withdraw
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
                   {/* Transaction History */}
                   <div className="p-3.5 rounded-[14px] bg-[var(--bg-card)] border border-[var(--border-strong)] space-y-2.5">
                     <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border-color)]">
@@ -2045,7 +2732,7 @@ export default function App({
                         My Transactions ({matchedOfficerAccount.logs.length})
                       </h3>
                       <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
-                        Read-Only
+                        View &amp; Propose
                       </span>
                     </div>
 
@@ -2299,7 +2986,7 @@ export default function App({
                     Imprest Account Not Linked Yet
                   </h3>
                   <p className="text-xs text-[var(--text-secondary)] leading-relaxed max-w-sm mx-auto">
-                    No matching petty cash ledger was found for your portal login. Please ask the office (central vault) to add your matching mobile number or name in BRIMP.
+                    No matching petty cash ledger was found for your portal login. Ask the Developer to add your matching Clock / Username shown below inside BRIMP Staff Management.
                   </p>
                   <div className="p-3 rounded-2xl bg-[var(--bg-main)] border border-[var(--border-color)] text-left text-xs space-y-1 max-w-xs mx-auto">
                     <p>
@@ -2452,15 +3139,15 @@ export default function App({
                 className="brimp-quick-btn"
               >
                 <i className="fa-solid fa-users"></i>
-                <span>Staff</span>
+                <span>Balances</span>
               </button>
               <button
                 type="button"
-                onClick={() => showPage('summary-page')}
+                onClick={() => showPage('entry-page')}
                 className="brimp-quick-btn"
               >
-                <i className="fa-solid fa-scale-balanced"></i>
-                <span>Summary</span>
+                <i className="fa-solid fa-circle-plus"></i>
+                <span>New Entry</span>
               </button>
               <button
                 type="button"
@@ -2495,6 +3182,194 @@ export default function App({
                 <span>Backup</span>
               </button>
             </div>
+
+            {/* PENDING TRANSACTION REQUESTS FROM OFFICERS / ADMINS (DEVELOPER APPROVAL QUEUE) */}
+            {(pendingRequests.length > 0 || reviewedRequests.length > 0) && (
+              <div className="mb-2.5 p-3 rounded-[14px] bg-[var(--bg-card)] border border-[var(--border-strong)] space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span
+                      className={`w-6 h-6 rounded-md flex items-center justify-center text-[11px] shrink-0 border ${
+                        pendingRequests.length > 0
+                          ? 'bg-[rgba(245,158,11,0.14)] border-[rgba(245,158,11,0.35)] text-[var(--warning)]'
+                          : 'bg-[var(--accent-soft)] border-[var(--accent-border)] text-[var(--accent)]'
+                      }`}
+                    >
+                      <i className="fa-solid fa-inbox"></i>
+                    </span>
+                    <div className="min-w-0">
+                      <h3 className="text-xs sm:text-[13px] font-extrabold text-[var(--text-primary)] truncate">
+                        Transaction Requests
+                        {pendingRequests.length > 0
+                          ? ` (${pendingRequests.length} Pending)`
+                          : ''}
+                      </h3>
+                      <p className="text-[10.5px] text-[var(--text-secondary)] truncate">
+                        Proposed by linked Officers &amp; Admins · Approve to save permanently
+                      </p>
+                    </div>
+                  </div>
+                  {reviewedRequests.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setShowReviewedRequests((prev) => !prev)}
+                      className="px-2.5 py-1 rounded-lg text-[10.5px] font-bold border border-[var(--border-color)] bg-[var(--bg-main)] text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)] cursor-pointer shrink-0"
+                    >
+                      {showReviewedRequests
+                        ? 'Hide History'
+                        : `History (${reviewedRequests.length})`}
+                    </button>
+                  )}
+                </div>
+
+                {pendingRequests.length > 0 && (
+                  <div className="space-y-2">
+                    {pendingRequests.map((req) => {
+                      const isIn = req.type === 'income';
+                      const targetStaff = staffData[req.staffId];
+                      const curBal = Number(targetStaff?.balance || 0);
+                      const projected = isIn
+                        ? curBal + Number(req.amount || 0)
+                        : curBal - Number(req.amount || 0);
+                      const busy = processingRequestId === req.id;
+
+                      return (
+                        <div
+                          key={req.id}
+                          className="p-3 rounded-xl bg-[var(--bg-main)] border border-[rgba(245,158,11,0.38)] space-y-2"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="px-1.5 py-0.5 rounded bg-[rgba(245,158,11,0.14)] text-[var(--warning)] text-[9.5px] font-extrabold uppercase">
+                                  Pending
+                                </span>
+                                <span className="text-[11px] font-extrabold text-[var(--text-primary)] truncate">
+                                  {req.requesterName}
+                                </span>
+                                <span className="px-1.5 py-0.5 rounded bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent)] font-mono text-[9.5px] font-bold">
+                                  {req.requesterCode}
+                                </span>
+                                <span className="text-[10px] text-[var(--text-secondary)] font-semibold uppercase">
+                                  · {req.requesterRole}
+                                </span>
+                              </div>
+                              <p className="text-[11px] font-semibold text-[var(--text-secondary)] mt-1">
+                                Account:{' '}
+                                <strong className="text-[var(--text-primary)]">
+                                  {targetStaff?.name || req.staffName}
+                                </strong>{' '}
+                                ({getStaffG4SId(req.staffId)}) · {req.date} · {req.cat || 'TRX'}
+                              </p>
+                              {req.note && (
+                                <p className="text-[11px] text-[var(--text-secondary)] mt-1 break-words">
+                                  <i className="fa-regular fa-comment-dots text-[var(--accent)] mr-1"></i>
+                                  {req.note}
+                                </p>
+                              )}
+                            </div>
+                            <div className="text-right shrink-0">
+                              <p
+                                className={`text-sm font-extrabold tabular-nums ${
+                                  isIn ? 'text-[var(--accent)]' : 'text-[var(--danger)]'
+                                }`}
+                              >
+                                {isIn ? '+' : '-'} {fmt(req.amount)}
+                              </p>
+                              <p className="text-[10px] font-bold text-[var(--text-secondary)]">
+                                {isIn ? 'অফিসে জমা' : 'উত্তোলন'}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--border-color)]">
+                            <span className="text-[10.5px] font-mono text-[var(--text-secondary)]">
+                              Bal: {fmt(curBal)} →{' '}
+                              <strong
+                                className={
+                                  projected >= 0 ? 'text-[var(--accent)]' : 'text-[var(--danger)]'
+                                }
+                              >
+                                {fmt(projected)}
+                              </strong>
+                            </span>
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                disabled={Boolean(processingRequestId)}
+                                onClick={() => {
+                                  setRejectTarget(req);
+                                  setRejectReason('');
+                                }}
+                                className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold border border-[rgba(220,38,38,0.28)] bg-[var(--danger-soft)] text-[var(--danger)] cursor-pointer"
+                              >
+                                <i className="fa-solid fa-xmark mr-1"></i>
+                                Reject
+                              </button>
+                              <button
+                                type="button"
+                                disabled={Boolean(processingRequestId)}
+                                onClick={() => handleApproveRequest(req)}
+                                className="px-3 py-1.5 rounded-lg text-[11px] font-bold bg-[var(--accent)] text-white cursor-pointer inline-flex items-center gap-1"
+                              >
+                                <i className="fa-solid fa-check"></i>
+                                <span>{busy ? 'Saving...' : 'Approve & Save'}</span>
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {showReviewedRequests && reviewedRequests.length > 0 && (
+                  <div className="pt-2 border-t border-[var(--border-color)] space-y-1.5 max-h-[240px] overflow-y-auto pr-1">
+                    {reviewedRequests.map((req) => {
+                      const isApp = req.status === 'approved';
+                      return (
+                        <div
+                          key={req.id}
+                          className="p-2 rounded-lg bg-[var(--bg-main)] border border-[var(--border-color)] flex items-center justify-between gap-2 text-[11px]"
+                        >
+                          <div className="min-w-0">
+                            <span
+                              className={`inline-block px-1.5 py-0.5 rounded text-[9px] font-bold uppercase mr-1.5 ${
+                                isApp
+                                  ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                                  : 'bg-[var(--danger-soft)] text-[var(--danger)]'
+                              }`}
+                            >
+                              {req.status}
+                            </span>
+                            <span className="font-bold text-[var(--text-primary)]">
+                              {req.staffName}
+                            </span>{' '}
+                            <span className="font-mono text-[10px] text-[var(--text-secondary)]">
+                              (@{req.requesterCode} · {req.date})
+                            </span>
+                            {req.reviewNote && (
+                              <span className="block text-[10px] text-[var(--text-secondary)] mt-0.5">
+                                Note: {req.reviewNote}
+                              </span>
+                            )}
+                          </div>
+                          <span
+                            className={`font-extrabold tabular-nums shrink-0 ${
+                              req.type === 'income'
+                                ? 'text-[var(--accent)]'
+                                : 'text-[var(--danger)]'
+                            }`}
+                          >
+                            {req.type === 'income' ? '+' : '-'} {fmt(req.amount)}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Compact Collapsible Last Transaction */}
             <div className="mb-2.5 flex items-center gap-2">
@@ -2956,9 +3831,97 @@ export default function App({
           </div>
         )}
 
-        {/* STAFF ACCOUNTS PAGE */}
-        {isLoggedIn && activePage === 'users-page' && (
+        {/* MERGED STAFF & BALANCE SUMMARY PAGE */}
+        {isLoggedIn && (activePage === 'users-page' || activePage === 'summary-page') && (
           <div id="users-page" className="page">
+            {/* Total Central Balance Summary Strip */}
+            <div className="brimp-vault-hero px-3 py-2.5 flex justify-between items-center gap-3 mb-2.5">
+              <div className="relative z-10 flex items-center gap-2 min-w-0">
+                <span className="brimp-vault-icon">
+                  <i className="fa-solid fa-building-columns text-xs"></i>
+                </span>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-bold brimp-vault-title">
+                    Total Central Balance
+                  </p>
+                  <p className="text-[10px] brimp-vault-sub truncate">
+                    {sortedStaffKeys.length} staff accounts · Calculated from ledger
+                  </p>
+                </div>
+              </div>
+              {(() => {
+                const displayBal =
+                  logsWithBalData.centralBalance === 0
+                    ? 0
+                    : -logsWithBalData.centralBalance;
+                return (
+                  <div className="text-right shrink-0">
+                    <p
+                      className={`text-lg font-extrabold tabular-nums whitespace-nowrap ${
+                        displayBal < 0
+                          ? 'text-[var(--danger)]'
+                          : 'brimp-vault-amount'
+                      }`}
+                      id="summary-central-bal"
+                    >
+                      {displayBal < 0 ? '-' : '+'}BDT{' '}
+                      {Math.abs(displayBal).toLocaleString('en-BD', {
+                        minimumFractionDigits: 2,
+                      })}
+                    </p>
+                    <span className="text-[10px] font-medium brimp-vault-sub block">
+                      {displayBal > 0
+                        ? 'You have advanced'
+                        : displayBal < 0
+                        ? 'You owe'
+                        : 'Balanced'}
+                    </span>
+                  </div>
+                );
+              })()}
+            </div>
+
+            {/* Summary Export / Share Bar */}
+            <div className="brimp-export-bar mb-2.5" role="group" aria-label="Balance Summary Export">
+              <button
+                type="button"
+                onClick={() => exportSummaryPDF('share')}
+                disabled={exportingSummary}
+                className="brimp-export-btn is-primary"
+              >
+                <i className="fa-solid fa-share-nodes"></i>
+                <span>{exportingSummary ? 'Exporting...' : 'Share PDF'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => exportSummaryPDF('save')}
+                disabled={exportingSummary}
+                className="brimp-export-btn"
+              >
+                <i className="fa-solid fa-file-arrow-down"></i>
+                <span>Save PDF</span>
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  triggerAndroidPrint('printing-summary', `Balance_Summary_${getDhakaDate()}`)
+                }
+                className="brimp-export-btn"
+              >
+                <i className="fa-solid fa-print"></i>
+                <span>Print</span>
+              </button>
+              <button
+                type="button"
+                onClick={shareSummaryText}
+                className="brimp-export-btn"
+              >
+                <i className="fa-brands fa-whatsapp"></i>
+                <span>Share Text</span>
+              </button>
+            </div>
+
+            {/* Search, Balance Filters & Manage Staff Bar */}
             <div className="bg-[var(--bg-card)] border border-[var(--border-strong)] rounded-xl p-3 mb-2.5 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <p className="text-xs font-bold text-[var(--text-primary)] inline-flex items-center gap-2">
@@ -3039,7 +4002,13 @@ export default function App({
                     <div key={id} className="staff-directory-card p-3.5">
                       <div className="flex items-start justify-between gap-2.5">
                         <div className="flex items-center gap-2.5 min-w-0">
-                          <span className="w-8 h-8 rounded-lg bg-[var(--accent-soft)] text-[var(--accent)] text-[11px] font-extrabold flex items-center justify-center shrink-0">
+                          <span
+                            className={`w-8 h-8 rounded-lg text-[11px] font-extrabold flex items-center justify-center shrink-0 ${
+                              isPos
+                                ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                                : 'bg-[var(--danger-soft)] text-[var(--danger)]'
+                            }`}
+                          >
                             {initials}
                           </span>
                           <div className="min-w-0">
@@ -3054,16 +4023,31 @@ export default function App({
                             </p>
                           </div>
                         </div>
-                        <p
-                          className={`text-[13.5px] font-extrabold tabular-nums whitespace-nowrap shrink-0 ${
-                            isPos ? 'text-[var(--accent)]' : 'text-[var(--danger)]'
-                          }`}
-                        >
-                          {fmt(u.balance)}
-                        </p>
+                        <div className="text-right shrink-0">
+                          <p
+                            className={`text-[13.5px] font-extrabold tabular-nums whitespace-nowrap leading-tight ${
+                              isPos ? 'text-[var(--accent)]' : 'text-[var(--danger)]'
+                            }`}
+                          >
+                            {fmt(u.balance)}
+                          </p>
+                          <span className="text-[10px] font-medium text-[var(--text-secondary)] block">
+                            {u.balance > 0
+                              ? 'অফিসের নিকট পাওনা'
+                              : u.balance < 0
+                              ? 'অফিস পাওনা'
+                              : 'Settled'}
+                          </span>
+                        </div>
                       </div>
-                      {(u.phone || u.email) && (
+                      {(u.clockUsername || u.phone || u.email) && (
                         <div className="mt-2 pt-2 border-t border-[var(--border-color)] flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-[var(--text-secondary)]">
+                          {u.clockUsername && (
+                            <span className="inline-flex items-center gap-1 font-mono font-semibold text-[var(--accent)]">
+                              <i className="fa-solid fa-link text-[9.5px]"></i>
+                              {u.clockUsername}
+                            </span>
+                          )}
                           {u.phone && u.phone !== 'N/A' && (
                             <span className="inline-flex items-center gap-1">
                               <i className="fa-solid fa-phone text-[9.5px] text-[var(--accent)]"></i>
@@ -3125,6 +4109,105 @@ export default function App({
                   );
                 })
               )}
+            </div>
+
+            {/* OFF-SCREEN A4 BALANCE SUMMARY SHEET (PDF / print only, no auto preview) */}
+            <div className="summary-pdf-stage" aria-hidden="true">
+              <div
+                id="summary-pdf-content"
+                className="p-8 text-[10px] w-[794px] min-h-[1122px] box-border relative font-sans overflow-hidden bg-white"
+              >
+                <img
+                  src={EMBEDDED_LOGO_B64}
+                  alt=""
+                  aria-hidden="true"
+                  style={{
+                    position: 'absolute',
+                    top: '50%',
+                    left: '50%',
+                    transform: 'translate(-50%, -50%)',
+                    width: '260px',
+                    height: 'auto',
+                    opacity: 0.06,
+                    pointerEvents: 'none',
+                    zIndex: 0,
+                  }}
+                />
+                <div className="relative z-10">
+                  <div className="flex justify-between items-start mb-2">
+                    <img
+                      src={EMBEDDED_LOGO_B64}
+                      alt="G4S Logo"
+                      className="h-10 w-auto object-contain"
+                    />
+                    <div className="text-right flex-1">
+                      <h1 className="font-black text-sm mb-0.5 uppercase tracking-widest text-slate-800">
+                        Imprest Account, G4S Cumilla Branch
+                      </h1>
+                      <p className="font-bold text-slate-500 mb-0.5 text-[9px]">
+                        44/A, Judge Court Road, Cumilla -3500
+                      </p>
+                    </div>
+                  </div>
+                  <p className="text-center text-[10px] text-slate-600 mb-4 font-bold border-b border-slate-200 pb-2 uppercase">
+                    PERSONNEL &amp; CENTRAL BALANCE SUMMARY AS ON {getDhakaDate()}
+                  </p>
+
+                  <table className="w-full border-collapse border border-slate-200">
+                    <thead>
+                      <tr className="bg-slate-100 text-[8.5px] text-slate-700 border-b border-slate-200">
+                        <th className="p-2 border border-slate-300 text-left">SL</th>
+                        <th className="p-2 border border-slate-300 text-left">STAFF ID</th>
+                        <th className="p-2 border border-slate-300 text-left">PERSONNEL NAME</th>
+                        <th className="p-2 border border-slate-300 text-left">DESIGNATION</th>
+                        <th className="p-2 border border-slate-300 text-left">CONTACT</th>
+                        <th className="p-2 border border-slate-300 text-right">CURRENT BALANCE</th>
+                      </tr>
+                    </thead>
+                    <tbody className="text-slate-800">
+                      {sortedStaffKeys.map((id, idx) => {
+                        const u = staffData[id];
+                        const gid = `G4SXXXX${(idx + 1).toString().padStart(2, '0')}`;
+                        return (
+                          <tr key={id} className="text-[9px]">
+                            <td className="p-2 border border-slate-300 text-slate-700">
+                              {idx + 1}
+                            </td>
+                            <td className="p-2 border border-slate-300 text-slate-700 font-mono">
+                              {gid}
+                            </td>
+                            <td className="p-2 border border-slate-300 text-slate-800 font-bold">
+                              {u.name}
+                            </td>
+                            <td className="p-2 border border-slate-300 text-slate-700">
+                              {u.desig}
+                            </td>
+                            <td className="p-2 border border-slate-300 text-slate-700">
+                              {u.phone}
+                            </td>
+                            <td
+                              className={`p-2 border border-slate-300 text-right font-bold ${
+                                u.balance >= 0 ? 'text-teal-700' : 'text-rose-700'
+                              }`}
+                            >
+                              {fmt(u.balance)}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+
+                  <div className="mt-6 border-t-2 border-slate-300 pt-4 text-right pb-2">
+                    <p className="text-xs uppercase font-black text-slate-900">
+                      Total Central Balance:{' '}
+                      <span className="text-blue-700">
+                        {fmt(logsWithBalData.centralBalance)}
+                      </span>
+                    </p>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         )}
@@ -3219,299 +4302,7 @@ export default function App({
           </div>
         )}
 
-        {/* BALANCE SUMMARY PAGE (WITH INDIVIDUAL USERS PDF EXPORT) */}
-        {isLoggedIn && activePage === 'summary-page' && (
-          <div id="summary-page" className="page">
-            <div className="brimp-export-bar mb-3" role="group" aria-label="Balance Summary Export">
-              <button
-                type="button"
-                onClick={() => exportSummaryPDF('share')}
-                disabled={exportingSummary}
-                className="brimp-export-btn is-primary"
-              >
-                <i className="fa-solid fa-share-nodes"></i>
-                <span>{exportingSummary ? 'Exporting...' : 'Share PDF'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => exportSummaryPDF('save')}
-                disabled={exportingSummary}
-                className="brimp-export-btn"
-              >
-                <i className="fa-solid fa-file-arrow-down"></i>
-                <span>Save PDF</span>
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  triggerAndroidPrint('printing-summary', `Balance_Summary_${getDhakaDate()}`)
-                }
-                className="brimp-export-btn"
-              >
-                <i className="fa-solid fa-print"></i>
-                <span>Print</span>
-              </button>
-              <button
-                type="button"
-                onClick={shareSummaryText}
-                className="brimp-export-btn"
-              >
-                <i className="fa-brands fa-whatsapp"></i>
-                <span>Share Text</span>
-              </button>
-            </div>
 
-            {/* In-flow Total Central Balance Summary Strip */}
-            <div className="brimp-vault-hero px-3 py-2.5 flex justify-between items-center gap-3 mb-3">
-              <div className="relative z-10 flex items-center gap-2 min-w-0">
-                <span className="brimp-vault-icon">
-                  <i className="fa-solid fa-building-columns text-xs"></i>
-                </span>
-                <div className="min-w-0">
-                  <p className="text-[11px] font-bold brimp-vault-title">
-                    Total Central Balance
-                  </p>
-                  <p className="text-[10px] brimp-vault-sub truncate">
-                    {sortedStaffKeys.length} staff accounts · Calculated from ledger
-                  </p>
-                </div>
-              </div>
-              {(() => {
-                const displayBal =
-                  logsWithBalData.centralBalance === 0
-                    ? 0
-                    : -logsWithBalData.centralBalance;
-                return (
-                  <div className="text-right shrink-0">
-                    <p
-                      className={`text-lg font-extrabold tabular-nums whitespace-nowrap ${
-                        displayBal < 0
-                          ? 'text-[var(--danger)]'
-                          : 'brimp-vault-amount'
-                      }`}
-                      id="summary-central-bal"
-                    >
-                      {displayBal < 0 ? '-' : '+'}BDT{' '}
-                      {Math.abs(displayBal).toLocaleString('en-BD', {
-                        minimumFractionDigits: 2,
-                      })}
-                    </p>
-                    <span className="text-[10px] font-medium brimp-vault-sub block">
-                      {displayBal > 0
-                        ? 'You have advanced'
-                        : displayBal < 0
-                        ? 'You owe'
-                        : 'Balanced'}
-                    </span>
-                  </div>
-                );
-              })()}
-            </div>
-
-            <div className="bg-[var(--bg-card)] border border-[var(--border-strong)] rounded-[14px] overflow-hidden mb-4">
-              <div id="summary-list" className="divide-y divide-[var(--border-color)]">
-                {sortedStaffKeys.length === 0 ? (
-                  <div className="py-8 text-center">
-                    <p className="text-[var(--text-secondary)] text-xs font-semibold">
-                      No data available
-                    </p>
-                  </div>
-                ) : (
-                  sortedStaffKeys.map((id, idx) => {
-                    const u = staffData[id];
-                    const gid = `G4SXXXX${(idx + 1)
-                      .toString()
-                      .padStart(2, '0')}`;
-                    const isPos = u.balance >= 0;
-                    const initials = u.name
-                      ? u.name
-                          .split(' ')
-                          .map((n) => n[0])
-                          .join('')
-                          .slice(0, 2)
-                          .toUpperCase()
-                      : 'G4';
-                    return (
-                      <div
-                        key={id}
-                        className="px-3.5 py-2.5 flex justify-between items-center gap-3 hover:bg-[var(--bg-main)] transition-colors"
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <div
-                            className={`w-8 h-8 rounded-lg flex items-center justify-center font-bold text-[11px] shrink-0 ${
-                              isPos
-                                ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
-                                : 'bg-[var(--danger-soft)] text-[var(--danger)]'
-                            }`}
-                          >
-                            {initials}
-                          </div>
-                          <div className="min-w-0">
-                            <p className="text-[13px] font-bold text-[var(--text-primary)] truncate leading-tight">
-                              {u.name}
-                            </p>
-                            <p className="text-[11px] text-[var(--text-secondary)] truncate">
-                              <span className="font-mono text-[var(--accent)] font-semibold">
-                                {gid}
-                              </span>{' '}
-                              · {u.desig}
-                            </p>
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-2 shrink-0">
-                          <div className="text-right">
-                            <p
-                              className={`text-[13.5px] font-extrabold tabular-nums leading-tight ${
-                                isPos
-                                  ? 'text-[var(--accent)]'
-                                  : 'text-[var(--danger)]'
-                              }`}
-                            >
-                              {fmt(u.balance)}
-                            </p>
-                            <span className="text-[10px] font-medium text-[var(--text-secondary)] block">
-                              {u.balance > 0
-                                ? 'অফিসের নিকট পাওনা'
-                                : u.balance < 0
-                                ? 'অফিস পাওনা'
-                                : 'Settled'}
-                            </span>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setCurrentMemoData({ isStaff: true, id, name: u.name });
-                              setMemoModalOpen(true);
-                            }}
-                            title="Open Staff Memo"
-                            className="w-7 h-7 rounded-lg border border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)] flex items-center justify-center text-[10.5px] cursor-pointer"
-                          >
-                            <i className="fa-solid fa-share-nodes"></i>
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })
-                )}
-              </div>
-            </div>
-
-            {/* OFF-SCREEN A4 BALANCE SUMMARY SHEET (PDF / print only, no auto preview) */}
-            <div className="summary-pdf-stage" aria-hidden="true">
-              <div
-                id="summary-pdf-content"
-                className="p-8 text-[10px] w-[794px] min-h-[1122px] box-border relative font-sans overflow-hidden bg-white"
-              >
-                <img
-                  src={EMBEDDED_LOGO_B64}
-                  alt=""
-                  aria-hidden="true"
-                  style={{
-                    position: 'absolute',
-                    top: '50%',
-                    left: '50%',
-                    transform: 'translate(-50%, -50%)',
-                    width: '260px',
-                    height: 'auto',
-                    opacity: 0.06,
-                    pointerEvents: 'none',
-                    zIndex: 0,
-                  }}
-                />
-                <div className="relative z-10">
-                  <div className="flex justify-between items-start mb-2">
-                    <img
-                      src={EMBEDDED_LOGO_B64}
-                      alt="G4S Logo"
-                      className="h-10 w-auto object-contain"
-                    />
-                    <div className="text-right flex-1">
-                      <h1 className="font-black text-sm mb-0.5 uppercase tracking-widest text-slate-800">
-                        Imprest Account, G4S Cumilla Branch
-                      </h1>
-                      <p className="font-bold text-slate-500 mb-0.5 text-[9px]">
-                        44/A, Judge Court Road, Cumilla -3500
-                      </p>
-                    </div>
-                  </div>
-                  <p className="text-center text-[10px] text-slate-600 mb-4 font-bold border-b border-slate-200 pb-2 uppercase">
-                    PERSONNEL & CENTRAL BALANCE SUMMARY AS ON {getDhakaDate()}
-                  </p>
-
-                  <table className="w-full border-collapse border border-slate-200">
-                    <thead>
-                      <tr className="bg-slate-100 text-[8.5px] text-slate-700 border-b border-slate-200">
-                        <th className="p-2 border border-slate-300 text-left">
-                          SL
-                        </th>
-                        <th className="p-2 border border-slate-300 text-left">
-                          STAFF ID
-                        </th>
-                        <th className="p-2 border border-slate-300 text-left">
-                          PERSONNEL NAME
-                        </th>
-                        <th className="p-2 border border-slate-300 text-left">
-                          DESIGNATION
-                        </th>
-                        <th className="p-2 border border-slate-300 text-left">
-                          CONTACT
-                        </th>
-                        <th className="p-2 border border-slate-300 text-right">
-                          CURRENT BALANCE
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="text-slate-800">
-                      {sortedStaffKeys.map((id, idx) => {
-                        const u = staffData[id];
-                        const gid = `G4SXXXX${(idx + 1)
-                          .toString()
-                          .padStart(2, '0')}`;
-                        return (
-                          <tr key={id} className="text-[9px]">
-                            <td className="p-2 border border-slate-300 text-slate-700">
-                              {idx + 1}
-                            </td>
-                            <td className="p-2 border border-slate-300 text-slate-700 font-mono">
-                              {gid}
-                            </td>
-                            <td className="p-2 border border-slate-300 text-slate-800 font-bold">
-                              {u.name}
-                            </td>
-                            <td className="p-2 border border-slate-300 text-slate-700">
-                              {u.desig}
-                            </td>
-                            <td className="p-2 border border-slate-300 text-slate-700">
-                              {u.phone}
-                            </td>
-                            <td
-                              className={`p-2 border border-slate-300 text-right font-bold ${
-                                u.balance >= 0
-                                  ? 'text-teal-700'
-                                  : 'text-rose-700'
-                              }`}
-                            >
-                              {fmt(u.balance)}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-
-                  <div className="mt-6 border-t-2 border-slate-300 pt-4 text-right pb-2">
-                    <p className="text-xs uppercase font-black text-slate-900">
-                      Total Central Balance:{' '}
-                      <span className="text-blue-700">
-                        {fmt(logsWithBalData.centralBalance)}
-                      </span>
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
 
         {/* TRXID LOOKUP PAGE */}
         {isLoggedIn && activePage === 'trxid-lookup-page' && (
@@ -3686,6 +4477,23 @@ export default function App({
                     className="form-input"
                   />
                 </div>
+                <div className="form-group">
+                  <label className="form-label inline-flex items-center gap-1.5">
+                    <i className="fa-solid fa-link text-[var(--accent)] text-[10px]"></i>
+                    <span>Clock / Username (Portal Link)</span>
+                  </label>
+                  <input
+                    id="u-clock-username"
+                    type="text"
+                    placeholder="Officer Clock No. or Admin Username (Optional)"
+                    value={newStaffClockUsername}
+                    onChange={(e) => setNewStaffClockUsername(e.target.value)}
+                    className="form-input font-mono"
+                  />
+                  <p className="text-[10.5px] text-[var(--text-secondary)] mt-1">
+                    When matching an Officer or Admin login, they can view their own ledger and propose transactions.
+                  </p>
+                </div>
                 <button onClick={handleSaveUser} className="btn-action mt-2">
                   Register Personnel
                 </button>
@@ -3709,6 +4517,12 @@ export default function App({
                         <div className="nexus-row">
                           <span className="nexus-key">Name</span>
                           <span className="nexus-val">: {u.name}</span>
+                        </div>
+                        <div className="nexus-row">
+                          <span className="nexus-key">Clock / Username</span>
+                          <span className="nexus-val font-mono text-[var(--accent)]">
+                            : {u.clockUsername || 'Not linked'}
+                          </span>
                         </div>
                         <div className="nexus-row">
                           <span className="nexus-key">Designation</span>
@@ -4195,14 +5009,157 @@ export default function App({
             </div>
 
             {reportGenerated && (
-              <div
-                id="report-view"
-                className="bg-white rounded-xl overflow-hidden shadow-lg border border-slate-200"
-              >
-                <div className="report-scroll-container">
+              <>
+                {/* COMPACT FIT-TO-SCREEN WEB LEDGER PREVIEW */}
+                <div id="report-view" className="space-y-2.5">
+                  <div className="bg-[var(--bg-card)] border border-[var(--border-strong)] rounded-[14px] p-3.5 space-y-3">
+                    <div className="flex items-start justify-between gap-2 pb-2.5 border-b border-[var(--border-color)]">
+                      <div className="min-w-0">
+                        <h3 className="text-[14px] font-extrabold text-[var(--text-primary)] truncate leading-tight">
+                          {!reportData.isMaster && staffData[reportStaffId]
+                            ? staffData[reportStaffId].name
+                            : 'Master Ledger · All Personnel'}
+                        </h3>
+                        <p className="text-[11px] font-semibold text-[var(--text-secondary)] mt-0.5 truncate">
+                          {!reportData.isMaster && staffData[reportStaffId]
+                            ? `${getStaffG4SId(reportStaffId)} · ${staffData[reportStaffId].desig || 'Personnel'}`
+                            : 'G4S Cumilla Branch Vault'}
+                        </p>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <p className="text-[11px] font-mono font-bold text-[var(--accent)]">
+                          {reportStart} → {reportEnd}
+                        </p>
+                        <p className="text-[10.5px] font-semibold text-[var(--text-secondary)] mt-0.5 tabular-nums">
+                          {reportData.rows.length} {reportData.rows.length === 1 ? 'entry' : 'entries'}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                      <div className="p-2.5 rounded-xl bg-[var(--bg-main)] border border-[var(--border-color)]">
+                        <span className="text-[10px] font-semibold text-[var(--text-secondary)] block">
+                          Opening Balance
+                        </span>
+                        <span className="text-[13px] font-extrabold text-[var(--text-primary)] tabular-nums block mt-0.5 truncate">
+                          {fmt(reportData.openingBal)}
+                        </span>
+                      </div>
+                      <div className="p-2.5 rounded-xl bg-[var(--bg-main)] border border-[var(--border-color)]">
+                        <span className="text-[10px] font-semibold text-[var(--text-secondary)] block">
+                          Total Cash In
+                        </span>
+                        <span className="text-[13px] font-extrabold text-[var(--accent)] tabular-nums block mt-0.5 truncate">
+                          +{fmt(reportData.totalIn)}
+                        </span>
+                      </div>
+                      <div className="p-2.5 rounded-xl bg-[var(--bg-main)] border border-[var(--border-color)]">
+                        <span className="text-[10px] font-semibold text-[var(--text-secondary)] block">
+                          Total Cash Out
+                        </span>
+                        <span className="text-[13px] font-extrabold text-[var(--danger)] tabular-nums block mt-0.5 truncate">
+                          -{fmt(reportData.totalOut)}
+                        </span>
+                      </div>
+                      <div className="p-2.5 rounded-xl bg-[var(--accent-soft)] border border-[var(--accent-border)]">
+                        <span className="text-[10px] font-semibold text-[var(--text-secondary)] block">
+                          Closing Balance
+                        </span>
+                        <span
+                          className={`text-[13px] font-extrabold tabular-nums block mt-0.5 truncate ${
+                            reportData.closingBal < 0
+                              ? 'text-[var(--danger)]'
+                              : 'text-[var(--accent)]'
+                          }`}
+                        >
+                          {fmt(reportData.closingBal)}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="bg-[var(--bg-card)] border border-[var(--border-strong)] rounded-[14px] overflow-hidden">
+                    <div className="px-3.5 py-2 bg-[var(--bg-main)] border-b border-[var(--border-color)] flex items-center justify-between text-[11px] font-bold text-[var(--text-secondary)]">
+                      <span>Ledger Entries (Tap any row for Memo)</span>
+                      <span className="font-mono tabular-nums">{reportData.rows.length}</span>
+                    </div>
+
+                    {reportData.rows.length === 0 ? (
+                      <div className="py-8 px-4 text-center">
+                        <i className="fa-solid fa-file-circle-xmark text-lg text-[var(--text-secondary)] mb-2 block"></i>
+                        <p className="text-xs font-semibold text-[var(--text-secondary)]">
+                          No transactions found in this period
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="divide-y divide-[var(--border-color)]">
+                        {[...reportData.rows].reverse().map((r) => {
+                          const runBal = reportData.isMaster ? r.runCen : r.runInd;
+                          return (
+                            <button
+                              key={r.key}
+                              type="button"
+                              onClick={() => {
+                                setCurrentMemoData({
+                                  key: r.key,
+                                  staffId: r.staffId,
+                                  staffName: r.staffName,
+                                  amount: r.amount,
+                                  type: r.type,
+                                  date: r.date,
+                                  cat: r.cat,
+                                  note: r.note,
+                                  ts: r.ts,
+                                  sb: r.runInd,
+                                  cb: r.runCen,
+                                });
+                                setMemoModalOpen(true);
+                              }}
+                              className="w-full text-left px-3.5 py-2.5 flex items-start justify-between gap-2.5 hover:bg-[var(--accent-soft)] transition-colors cursor-pointer"
+                            >
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-center gap-1.5 text-[10.5px] font-mono text-[var(--text-secondary)]">
+                                  <span>{r.date}</span>
+                                  <span aria-hidden="true">·</span>
+                                  <span className="text-[var(--accent)] font-bold">
+                                    {getTxnId(r.key)}
+                                  </span>
+                                </div>
+                                <p className="text-[12.5px] font-bold text-[var(--text-primary)] truncate mt-0.5">
+                                  {reportData.isMaster ? r.staffName : r.cat || '-'}
+                                </p>
+                                {(reportData.isMaster ? r.cat : r.note) && (
+                                  <p className="text-[11px] text-[var(--text-secondary)] truncate mt-0.5">
+                                    {reportData.isMaster ? r.cat : r.note}
+                                  </p>
+                                )}
+                              </div>
+                              <div className="text-right shrink-0">
+                                <p
+                                  className={`text-[13px] font-extrabold tabular-nums whitespace-nowrap ${
+                                    r.isInc ? 'text-[var(--accent)]' : 'text-[var(--danger)]'
+                                  }`}
+                                >
+                                  {r.isInc ? '+' : '-'}
+                                  {fmt(r.amount)}
+                                </p>
+                                <p className="text-[10.5px] font-mono font-semibold text-[var(--text-secondary)] tabular-nums mt-0.5 whitespace-nowrap">
+                                  Bal: {fmt(runBal)}
+                                </p>
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* OFF-SCREEN A4 LEDGER SHEET (Native Print Only; PDF uses fast Canvas A4 engine) */}
+                <div className="report-pdf-stage" aria-hidden="true">
                   <div
                     id="pdf-content"
-                    className="p-6 text-[10px] min-w-[650px] relative font-sans overflow-hidden bg-white"
+                    className="p-6 text-[10px] w-[794px] min-h-[1122px] box-border relative font-sans overflow-hidden bg-white"
                   >
                     <img
                       src={EMBEDDED_LOGO_B64}
@@ -4243,163 +5200,132 @@ export default function App({
                         STATEMENT PERIOD: {reportStart} TO {reportEnd}
                       </p>
 
-                    {!reportData.isMaster && staffData[reportStaffId] && (
-                      <div
-                        id="individual-header-meta"
-                        className="mb-4 p-4 border border-slate-200 rounded-lg bg-slate-50 text-slate-800"
-                      >
-                        <div className="flex justify-between items-start">
-                          <div>
-                            <h2 className="text-xs font-black uppercase tracking-widest text-slate-800">
-                              {staffData[reportStaffId].name}
-                            </h2>
-                            <p className="text-[9px] font-bold text-slate-600 uppercase tracking-wider mt-0.5">
-                              {staffData[reportStaffId].desig}
-                            </p>
-                            <p className="text-[9px] font-bold text-slate-600 uppercase tracking-wider">
-                              ID: {getStaffG4SId(reportStaffId)}
-                            </p>
-                          </div>
-                          <div className="text-right">
-                            <p className="text-[9px] font-bold text-slate-600 uppercase tracking-wider">
-                              Contact
-                            </p>
-                            <p className="text-[9px] font-bold text-slate-800">
-                              {staffData[reportStaffId].phone}
-                            </p>
+                      {!reportData.isMaster && staffData[reportStaffId] && (
+                        <div
+                          id="individual-header-meta"
+                          className="mb-4 p-4 border border-slate-200 rounded-lg bg-slate-50 text-slate-800"
+                        >
+                          <div className="flex justify-between items-start">
+                            <div>
+                              <h2 className="text-xs font-black uppercase tracking-widest text-slate-800">
+                                {staffData[reportStaffId].name}
+                              </h2>
+                              <p className="text-[9px] font-bold text-slate-600 uppercase tracking-wider mt-0.5">
+                                {staffData[reportStaffId].desig}
+                              </p>
+                              <p className="text-[9px] font-bold text-slate-600 uppercase tracking-wider">
+                                ID: {getStaffG4SId(reportStaffId)}
+                              </p>
+                            </div>
+                            <div className="text-right">
+                              <p className="text-[9px] font-bold text-slate-600 uppercase tracking-wider">
+                                Contact
+                              </p>
+                              <p className="text-[9px] font-bold text-slate-800">
+                                {staffData[reportStaffId].phone}
+                              </p>
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    )}
+                      )}
 
-                    <table className="w-full border-collapse border border-slate-200">
-                      <thead>
-                        <tr
-                          className="bg-slate-100 text-[8px] text-slate-700 border-b border-slate-200"
-                          id="report-table-header"
-                        >
-                          <th className="p-2 border border-slate-300 text-left">
-                            DATE
-                          </th>
-                          <th className="p-2 border border-slate-300 text-left">
-                            TRXID
-                          </th>
-                          {reportData.isMaster ? (
-                            <>
-                              <th className="p-2 border border-slate-300 text-left">
-                                PERSONNEL
-                              </th>
-                              <th className="p-2 border border-slate-300 text-left">
-                                CATEGORY
-                              </th>
-                            </>
-                          ) : (
-                            <>
-                              <th className="p-2 border border-slate-300 text-left">
-                                CATEGORY
-                              </th>
-                              <th className="p-2 border border-slate-300 text-left">
-                                PARTICULARS
-                              </th>
-                            </>
-                          )}
-                          <th className="p-2 border border-slate-300 text-right">
-                            CASH IN
-                          </th>
-                          <th className="p-2 border border-slate-300 text-right">
-                            CASH OUT
-                          </th>
-                          <th className="p-2 border border-slate-300 text-right">
-                            {reportData.isMaster ? 'C. BALANCE' : 'BALANCE'}
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody id="report-body" className="text-slate-800">
-                        <tr className="text-[9px] font-bold bg-slate-50">
-                          <td
-                            className="p-2 border border-slate-300 text-slate-700"
-                            colSpan={6}
+                      <table className="w-full border-collapse border border-slate-200">
+                        <thead>
+                          <tr
+                            className="bg-slate-100 text-[8px] text-slate-700 border-b border-slate-200"
+                            id="report-table-header"
                           >
-                            Opening Balance as on {reportStart}
-                          </td>
-                          <td className="p-2 border border-slate-300 text-right text-blue-700">
-                            {fmt(reportData.openingBal)}
-                          </td>
-                        </tr>
-                        {reportData.rows.map((r) => (
-                          <tr key={r.key} className="text-[9px]">
-                            <td className="p-2 border border-slate-300 text-slate-700">
-                              {r.date}
-                            </td>
-                            <td className="p-2 border border-slate-300 text-slate-700 font-mono">
-                              {getTxnId(r.key)}
-                            </td>
+                            <th className="p-2 border border-slate-300 text-left">DATE</th>
+                            <th className="p-2 border border-slate-300 text-left">TRXID</th>
                             {reportData.isMaster ? (
                               <>
-                                <td className="p-2 border border-slate-300 text-slate-800 font-semibold">
-                                  {r.staffName}
-                                </td>
-                                <td className="p-2 border border-slate-300 text-slate-700">
-                                  {r.cat || '-'}
-                                </td>
+                                <th className="p-2 border border-slate-300 text-left">PERSONNEL</th>
+                                <th className="p-2 border border-slate-300 text-left">CATEGORY</th>
                               </>
                             ) : (
                               <>
-                                <td className="p-2 border border-slate-300 text-slate-700">
-                                  {r.cat || '-'}
-                                </td>
-                                <td className="p-2 border border-slate-300 text-slate-700">
-                                  {r.note || '-'}
-                                </td>
+                                <th className="p-2 border border-slate-300 text-left">CATEGORY</th>
+                                <th className="p-2 border border-slate-300 text-left">PARTICULARS</th>
                               </>
                             )}
-                            <td className="p-2 border border-slate-300 text-right text-teal-700">
-                              {r.isInc ? fmt(r.amount) : '-'}
+                            <th className="p-2 border border-slate-300 text-right">CASH IN</th>
+                            <th className="p-2 border border-slate-300 text-right">CASH OUT</th>
+                            <th className="p-2 border border-slate-300 text-right">
+                              {reportData.isMaster ? 'C. BALANCE' : 'BALANCE'}
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody id="report-body" className="text-slate-800">
+                          <tr className="text-[9px] font-bold bg-slate-50">
+                            <td className="p-2 border border-slate-300 text-slate-700" colSpan={6}>
+                              Opening Balance as on {reportStart}
                             </td>
-                            <td className="p-2 border border-slate-300 text-right text-rose-700">
-                              {!r.isInc ? fmt(r.amount) : '-'}
-                            </td>
-                            <td
-                              className={`p-2 border border-slate-300 text-right font-bold ${
-                                reportData.isMaster
-                                  ? 'text-slate-900'
-                                  : 'text-blue-700'
-                              }`}
-                            >
-                              {fmt(reportData.isMaster ? r.runCen : r.runInd)}
+                            <td className="p-2 border border-slate-300 text-right text-blue-700">
+                              {fmt(reportData.openingBal)}
                             </td>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                          {reportData.rows.map((r) => (
+                            <tr key={r.key} className="text-[9px]">
+                              <td className="p-2 border border-slate-300 text-slate-700">{r.date}</td>
+                              <td className="p-2 border border-slate-300 text-slate-700 font-mono">
+                                {getTxnId(r.key)}
+                              </td>
+                              {reportData.isMaster ? (
+                                <>
+                                  <td className="p-2 border border-slate-300 text-slate-800 font-semibold">
+                                    {r.staffName}
+                                  </td>
+                                  <td className="p-2 border border-slate-300 text-slate-700">
+                                    {r.cat || '-'}
+                                  </td>
+                                </>
+                              ) : (
+                                <>
+                                  <td className="p-2 border border-slate-300 text-slate-700">
+                                    {r.cat || '-'}
+                                  </td>
+                                  <td className="p-2 border border-slate-300 text-slate-700">
+                                    {r.note || '-'}
+                                  </td>
+                                </>
+                              )}
+                              <td className="p-2 border border-slate-300 text-right text-teal-700">
+                                {r.isInc ? fmt(r.amount) : '-'}
+                              </td>
+                              <td className="p-2 border border-slate-300 text-right text-rose-700">
+                                {!r.isInc ? fmt(r.amount) : '-'}
+                              </td>
+                              <td
+                                className={`p-2 border border-slate-300 text-right font-bold ${
+                                  reportData.isMaster ? 'text-slate-900' : 'text-blue-700'
+                                }`}
+                              >
+                                {fmt(reportData.isMaster ? r.runCen : r.runInd)}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
 
                       <div
                         className="summary-group mt-6 border-t-2 border-slate-300 pt-4 pb-2 space-y-1 font-bold text-right"
                         id="report-summary"
                       >
                         <p className="text-[10px] uppercase font-bold text-slate-700">
-                          Total Cash In:{' '}
-                          <span className="text-teal-700">
-                            {fmt(reportData.totalIn)}
-                          </span>
+                          Total Cash In: <span className="text-teal-700">{fmt(reportData.totalIn)}</span>
                         </p>
                         <p className="text-[10px] uppercase font-bold text-slate-700">
-                          Total Cash Out:{' '}
-                          <span className="text-rose-700">
-                            {fmt(reportData.totalOut)}
-                          </span>
+                          Total Cash Out: <span className="text-rose-700">{fmt(reportData.totalOut)}</span>
                         </p>
                         <p className="text-xs uppercase font-black text-slate-900 border-t border-slate-300 pt-2 mt-2">
                           Closing Balance as on {reportEnd}:{' '}
-                          <span className="text-blue-700">
-                            {fmt(reportData.closingBal)}
-                          </span>
+                          <span className="text-blue-700">{fmt(reportData.closingBal)}</span>
                         </p>
                       </div>
                     </div>
                   </div>
                 </div>
-              </div>
+              </>
             )}
           </div>
         )}
@@ -4641,6 +5567,20 @@ export default function App({
                     />
                   </div>
                 </div>
+                <div className="form-group">
+                  <label className="form-label">Clock / Username (Portal Link)</label>
+                  <input
+                    id="edit-u-clock-username"
+                    type="text"
+                    placeholder="Officer Clock No. or Admin Username"
+                    value={editStaffClockUsername}
+                    onChange={(e) => setEditStaffClockUsername(e.target.value)}
+                    className="form-input font-mono"
+                  />
+                  <p className="text-[10.5px] text-[var(--text-secondary)] mt-1">
+                    Must match the portal Clock No. or Admin Username to link personal view &amp; proposals.
+                  </p>
+                </div>
                 <div className="flex gap-2 mt-6">
                   <button
                     onClick={() => setEditingStaffId(null)}
@@ -4654,6 +5594,69 @@ export default function App({
                 </div>
               </div>
             </div>
+
+            {/* REJECT TRANSACTION REQUEST MODAL */}
+            {rejectTarget && (
+              <div className="modal-backdrop active">
+                <div className="modal-card !max-w-sm">
+                  <div className="flex justify-between items-center text-[var(--text-primary)] border-b border-[var(--border-color)] pb-3 mb-3 font-bold">
+                    <span className="text-sm">
+                      <i className="fa-solid fa-ban text-[var(--danger)] mr-2"></i>
+                      Reject Transaction Request
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRejectTarget(null);
+                        setRejectReason('');
+                      }}
+                      className="text-[var(--text-secondary)] hover:text-[var(--danger)] cursor-pointer"
+                    >
+                      <i className="fa-solid fa-xmark text-base"></i>
+                    </button>
+                  </div>
+                  <p className="text-xs text-[var(--text-secondary)] mb-3">
+                    <strong className="text-[var(--text-primary)]">
+                      {rejectTarget.requesterName}
+                    </strong>{' '}
+                    ({rejectTarget.requesterCode}) requested{' '}
+                    <strong className="text-[var(--text-primary)]">
+                      {fmt(rejectTarget.amount)}
+                    </strong>{' '}
+                    ({rejectTarget.type === 'income' ? 'Cash In' : 'Cash Out'}).
+                  </p>
+                  <div className="form-group">
+                    <label className="form-label">Rejection Reason (Optional)</label>
+                    <textarea
+                      placeholder="Optional note shown to requester..."
+                      value={rejectReason}
+                      onChange={(e) => setRejectReason(e.target.value)}
+                      className="form-input h-16 resize-none text-xs"
+                    ></textarea>
+                  </div>
+                  <div className="flex gap-2 mt-4">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRejectTarget(null);
+                        setRejectReason('');
+                      }}
+                      className="btn-action btn-outline flex-1 !py-2.5"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      disabled={Boolean(processingRequestId)}
+                      onClick={handleConfirmRejectRequest}
+                      className="btn-action btn-danger flex-1 !py-2.5"
+                    >
+                      {processingRequestId === rejectTarget.id ? 'Rejecting...' : 'Confirm Reject'}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
 
             {/* TRANSACTION / STAFF MEMO MODAL (PORTALED TO BODY FOR FULL VIEWPORT ACCESS) */}
             <div

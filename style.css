@@ -29146,3 +29146,140 @@ html.dark .fin-live-total-val {
     margin: 0 !important;
   }
 }
+
+/* ==================== GLOBAL PDF PROGRESS & CANCEL MODAL ==================== */
+.g4s-pdf-prog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2100;
+  background: rgba(6, 20, 15, 0.56);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.g4s-pdf-prog-card {
+  width: 100%;
+  max-width: 360px;
+  background: var(--bg-surface, #ffffff);
+  color: var(--text-primary, #0f172a);
+  border: 1px solid var(--border-strong, #b7d2c6);
+  border-radius: 16px;
+  padding: 18px;
+  box-shadow: 0 18px 40px -12px rgba(6, 20, 15, 0.35);
+}
+
+.g4s-pdf-prog-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.g4s-pdf-prog-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  background: var(--accent-emerald-soft, #ecfdf5);
+  border: 1px solid var(--accent-emerald-border, #a7f3d0);
+  color: var(--accent-emerald, #059669);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.g4s-pdf-prog-copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.g4s-pdf-prog-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.25;
+  color: var(--text-primary, #0f172a);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.g4s-pdf-prog-detail {
+  margin: 2px 0 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted, #64748b);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.g4s-pdf-prog-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.g4s-pdf-prog-label {
+  color: var(--text-secondary, #334155);
+}
+
+.g4s-pdf-prog-pct {
+  color: var(--accent-emerald, #059669);
+  font-family: var(--font-mono, monospace);
+  font-variant-numeric: tabular-nums;
+}
+
+.g4s-pdf-prog-track {
+  width: 100%;
+  height: 9px;
+  border-radius: 999px;
+  background: var(--bg-subtle, #f1f5f9);
+  border: 1px solid var(--border-hairline, #d5e6df);
+  overflow: hidden;
+}
+
+.g4s-pdf-prog-bar {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #059669 0%, #10b981 100%);
+  transition: width 0.16s ease-out;
+}
+
+.g4s-pdf-prog-actions {
+  margin-top: 14px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.g4s-pdf-cancel-btn {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 16px;
+  border-radius: 10px;
+  border: 1px solid rgba(220, 38, 38, 0.32);
+  background: var(--error-bg, #fef2f2);
+  color: var(--error-text, #991b1b);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.g4s-pdf-cancel-btn:hover:not(:disabled) {
+  border-color: #dc2626;
+}
+
+.g4s-pdf-cancel-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+

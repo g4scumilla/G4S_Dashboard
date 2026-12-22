@@ -614,8 +614,16 @@ async function downloadPdf() {
   if (ccState.els.pdfBtn) ccState.els.pdfBtn.disabled = true;
   showBanner('info', tr('cc.generatingPdf', 'Generating A4 PDF...'));
 
+  const pdfProg = window.G4SPdfProgress;
+  const pdfTask = pdfProg && typeof pdfProg.start === 'function'
+    ? pdfProg.start({ title: 'Clearance Certificate A4', detail: 'Rendering Page 1...', initialPct: 12 })
+    : null;
+
   let stage = null;
   try {
+    if (pdfProg && typeof pdfProg.yieldToUi === 'function') await pdfProg.yieldToUi();
+    if (pdfTask) pdfTask.throwIfCancelled();
+
     stage = document.createElement('div');
     stage.className = 'cc-pdf-stage';
     document.body.appendChild(stage);
@@ -623,15 +631,22 @@ async function downloadPdf() {
     const { jsPDF } = window.jspdf;
     const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
     await renderSheetToPdfPage(pdf, sheet, stage, false);
+    if (pdfTask) pdfTask.throwIfCancelled();
+
     if (sheet2) {
+      if (pdfTask) pdfTask.update(55, 'Rendering Page 2...');
       await renderSheetToPdfPage(pdf, sheet2, stage, true);
+      if (pdfTask) pdfTask.throwIfCancelled();
     }
 
+    if (pdfTask) pdfTask.update(88, 'Creating A4 PDF...');
     const fileName = buildPdfFileName();
     if (window.AndroidBlobBridge && typeof window.AndroidBlobBridge.saveBase64File === 'function') {
       const dataUrl = pdf.output('datauristring');
+      if (pdfTask) pdfTask.finish('PDF Ready!');
       window.AndroidBlobBridge.saveBase64File(dataUrl, fileName, 'application/pdf');
     } else {
+      if (pdfTask) pdfTask.finish('PDF Ready!');
       pdf.save(fileName);
     }
 
@@ -647,9 +662,14 @@ async function downloadPdf() {
         details: `Downloaded ${fileName}`
       });
     }
-  } catch (_) {
+  } catch (err) {
+    if (err && err.name === 'AbortError') {
+      showBanner('', '');
+      return;
+    }
     showBanner('error', tr('cc.pdfFailed', 'Could not generate PDF. Try the Print button to save as PDF.'), { autoMs: 4000 });
   } finally {
+    if (pdfTask && !pdfTask.isCancelled()) pdfTask.finish();
     if (stage && stage.parentNode) stage.parentNode.removeChild(stage);
     ccState.pdfBusy = false;
     if (ccState.els.pdfBtn) ccState.els.pdfBtn.disabled = false;

@@ -1292,10 +1292,18 @@ function buildRecruitmentExcelFallbackWithSheetJs() {
   return new Blob([wbOut], { type: XLSX_MIME });
 }
 
-async function buildRecruitmentPdfWithJsPdf() {
+async function buildRecruitmentPdfWithJsPdf(pdfTask = null) {
   if (!window.jspdf || typeof window.jspdf.jsPDF !== 'function') {
     throw new Error(tr('rb.pdfUnavailable', 'PDF library is still loading. Try again in a moment.'));
   }
+
+  const pdfProg = window.G4SPdfProgress;
+  if (pdfTask) {
+    pdfTask.throwIfCancelled();
+    pdfTask.update(14, 'Loading branch logo & headers...');
+  }
+  if (pdfProg && typeof pdfProg.yieldToUi === 'function') await pdfProg.yieldToUi();
+  if (pdfTask) pdfTask.throwIfCancelled();
 
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
@@ -1311,6 +1319,7 @@ async function buildRecruitmentPdfWithJsPdf() {
       logoDataUrl = await rbState.deps.loadLogoDataUrl();
     }
   } catch (_) {}
+  if (pdfTask) pdfTask.throwIfCancelled();
 
   let logoDims = { width: 52, height: 26 };
   if (logoDataUrl && logoDataUrl.startsWith('data:image/')) {
@@ -1319,6 +1328,7 @@ async function buildRecruitmentPdfWithJsPdf() {
     const w = Math.max(32, Math.min(76, Math.round((rawDims.width / rawDims.height) * h)));
     logoDims = { width: w, height: h };
   }
+  if (pdfTask) pdfTask.throwIfCancelled();
 
   // Exact proportional column widths matching A:F
   const colWidths = [28, 52, 138, 128, 102, usableW - (28 + 52 + 138 + 128 + 102)];
@@ -1420,7 +1430,18 @@ async function buildRecruitmentPdfWithJsPdf() {
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.3);
 
-  rbState.rows.forEach((row, idx) => {
+  const totalRows = rbState.rows.length;
+  for (let idx = 0; idx < totalRows; idx += 1) {
+    if (idx > 0 && idx % 15 === 0) {
+      if (pdfTask) {
+        pdfTask.throwIfCancelled();
+        pdfTask.update(22 + Math.round((idx / totalRows) * 62), `Rendering rows (${idx}/${totalRows})...`);
+      }
+      if (pdfProg && typeof pdfProg.yieldToUi === 'function') await pdfProg.yieldToUi();
+    }
+    if (pdfTask) pdfTask.throwIfCancelled();
+
+    const row = rbState.rows[idx];
     if (y + rowH > bottomLimit) {
       doc.addPage();
       y = drawReportHeader(false);
@@ -1448,7 +1469,13 @@ async function buildRecruitmentPdfWithJsPdf() {
     doc.text(String(row.accountNumber || '').trim(), colX[4] + colWidths[4] / 2, y + 12.2, { align: 'center' });
     doc.text(formatMoney(row.amount), colX[5] + colWidths[5] - 5, y + 12.2, { align: 'right' });
     y += rowH;
-  });
+  }
+
+  if (pdfTask) {
+    pdfTask.throwIfCancelled();
+    pdfTask.update(90, 'Adding totals & signatures...');
+  }
+  if (pdfProg && typeof pdfProg.yieldToUi === 'function') await pdfProg.yieldToUi();
 
   // Total Row + In Word + Signatures
   if (y + 150 > pageH - 28) {
@@ -1578,10 +1605,15 @@ async function handleExport(mode) {
     ? tr('rb.generatingPdf', 'Generating Recruitment Bill PDF...')
     : tr('rb.generatingExcel', 'Generating Recruitment Bill Excel...'));
 
+  const pdfProg = window.G4SPdfProgress;
+  const pdfTask = format === 'pdf' && pdfProg && typeof pdfProg.start === 'function'
+    ? pdfProg.start({ title: 'Recruitment Bill A4 PDF', detail: 'Preparing A4 layout...', initialPct: 8 })
+    : null;
+
   try {
     let blob;
     if (format === 'pdf') {
-      blob = await buildRecruitmentPdfWithJsPdf();
+      blob = await buildRecruitmentPdfWithJsPdf(pdfTask);
     } else {
       try {
         blob = await buildRecruitmentExcelWithExcelJs();
@@ -1589,10 +1621,12 @@ async function handleExport(mode) {
         blob = buildRecruitmentExcelFallbackWithSheetJs();
       }
     }
+    if (pdfTask) pdfTask.throwIfCancelled();
 
     if (mode === 'share' && typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
       const file = new File([blob], fileName, { type: mimeType });
       if (!navigator.canShare || navigator.canShare({ files: [file] })) {
+        if (pdfTask) pdfTask.finish('Ready to Share!');
         try {
           await navigator.share({
             files: [file],
@@ -1610,6 +1644,7 @@ async function handleExport(mode) {
       }
     }
 
+    if (pdfTask) pdfTask.finish('PDF Ready!');
     downloadBlob(blob, fileName, mimeType);
     showBanner('success', `${tr('rb.downloadedOk', 'Downloaded')}: ${fileName}`);
 
@@ -1624,8 +1659,13 @@ async function handleExport(mode) {
       });
     }
   } catch (err) {
+    if (err && err.name === 'AbortError') {
+      showBanner('', '');
+      return;
+    }
     showBanner('error', (err && err.message) || tr('rb.exportErr', 'Could not export Recruitment Bill.'));
   } finally {
+    if (pdfTask && !pdfTask.isCancelled()) pdfTask.finish();
     rbState.busy = false;
     updateSummaryPreview();
   }

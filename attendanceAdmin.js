@@ -4649,13 +4649,16 @@ function addCanvasToPdfPage(doc, canvas) {
   doc.addImage(imgData, 'JPEG', x, y, renderW, renderH);
 }
 
-async function generateAdminPdfFile({ everyone = false } = {}) {
+async function generateAdminPdfFile({ everyone = false, pdfTask = null } = {}) {
   if (typeof window.html2canvas !== 'function' || !window.jspdf || !window.jspdf.jsPDF) {
     throw new Error(t('att.err.pdfUnavailable'));
   }
   if (!ataEls.pdfSheet) {
     throw new Error(t('att.err.pdfFailed'));
   }
+
+  const pdfProg = window.G4SPdfProgress;
+  if (pdfTask) pdfTask.throwIfCancelled();
 
   const data = buildReportData({ everyone });
   const { jsPDF } = window.jspdf;
@@ -4667,15 +4670,32 @@ async function generateAdminPdfFile({ everyone = false } = {}) {
   });
 
   if (data.reportMode === 'combined' && !data.isSingleOfficer && data.officerGroups.length > 1) {
-    for (let i = 0; i < data.officerGroups.length; i += 1) {
+    const total = data.officerGroups.length;
+    for (let i = 0; i < total; i += 1) {
+      if (pdfTask) {
+        pdfTask.throwIfCancelled();
+        pdfTask.update(14 + Math.round((i / total) * 74), `Rendering officer ${i + 1} of ${total}...`);
+      }
+      if (pdfProg && typeof pdfProg.yieldToUi === 'function') await pdfProg.yieldToUi();
+      if (pdfTask) pdfTask.throwIfCancelled();
       if (i > 0) doc.addPage();
       const userData = buildOfficerReportData(data.officerGroups[i], data);
       const canvas = await capturePdfSheetCanvas(userData);
+      if (pdfTask) pdfTask.throwIfCancelled();
       addCanvasToPdfPage(doc, canvas);
     }
   } else {
+    if (pdfTask) pdfTask.update(34, 'Rendering A4 attendance sheet...');
+    if (pdfProg && typeof pdfProg.yieldToUi === 'function') await pdfProg.yieldToUi();
+    if (pdfTask) pdfTask.throwIfCancelled();
     const canvas = await capturePdfSheetCanvas(data);
+    if (pdfTask) pdfTask.throwIfCancelled();
     addCanvasToPdfPage(doc, canvas);
+  }
+
+  if (pdfTask) {
+    pdfTask.throwIfCancelled();
+    pdfTask.update(90, 'Creating A4 PDF...');
   }
 
   const scopeSlug = data.isSingleOfficer
@@ -4688,7 +4708,7 @@ async function generateAdminPdfFile({ everyone = false } = {}) {
   return { pdfBlob, pdfFile, fileName, data };
 }
 
-async function generateIndividualPdfFiles({ everyone = false } = {}) {
+async function generateIndividualPdfFiles({ everyone = false, pdfTask = null } = {}) {
   if (typeof window.html2canvas !== 'function' || !window.jspdf || !window.jspdf.jsPDF) {
     throw new Error(t('att.err.pdfUnavailable'));
   }
@@ -4696,14 +4716,28 @@ async function generateIndividualPdfFiles({ everyone = false } = {}) {
     throw new Error(t('att.err.pdfFailed'));
   }
 
+  const pdfProg = window.G4SPdfProgress;
+  if (pdfTask) pdfTask.throwIfCancelled();
+
   const data = buildReportData({ everyone });
   const { jsPDF } = window.jspdf;
   const monthSlug = ataState.filters.month || 'All_Months';
   const files = [];
+  const total = data.officerGroups.length;
 
-  for (const group of data.officerGroups) {
+  for (let i = 0; i < total; i += 1) {
+    if (pdfTask) {
+      pdfTask.throwIfCancelled();
+      pdfTask.update(14 + Math.round((i / Math.max(1, total)) * 72), `Creating PDF ${i + 1} of ${total}...`);
+    }
+    if (pdfProg && typeof pdfProg.yieldToUi === 'function') await pdfProg.yieldToUi();
+    if (pdfTask) pdfTask.throwIfCancelled();
+
+    const group = data.officerGroups[i];
     const userData = buildOfficerReportData(group, data);
     const canvas = await capturePdfSheetCanvas(userData);
+    if (pdfTask) pdfTask.throwIfCancelled();
+
     const doc = new jsPDF({
       orientation: 'portrait',
       unit: 'mm',
@@ -4731,6 +4765,7 @@ async function handleSaveOrSharePdf({ everyone = false } = {}) {
   if (triggerBtn) triggerBtn.disabled = true;
   if (labelEl) labelEl.textContent = t('att.rep.preparingPdf');
 
+  let pdfTask = null;
   try {
     const previewData = buildReportData({ everyone });
     if (previewData.records.length === 0) {
@@ -4738,8 +4773,19 @@ async function handleSaveOrSharePdf({ everyone = false } = {}) {
       return;
     }
 
+    const pdfProg = window.G4SPdfProgress;
+    pdfTask = pdfProg && typeof pdfProg.start === 'function'
+      ? pdfProg.start({
+          title: 'Admin Attendance A4 PDF',
+          detail: 'Preparing Attendance report...',
+          initialPct: 10
+        })
+      : null;
+
     if (previewData.reportMode === 'individual' && !previewData.isSingleOfficer && previewData.officerGroups.length > 1) {
-      const { files } = await generateIndividualPdfFiles({ everyone });
+      const { files } = await generateIndividualPdfFiles({ everyone, pdfTask });
+      if (pdfTask) pdfTask.throwIfCancelled();
+      if (pdfTask) pdfTask.finish('All PDFs Ready!');
       for (let i = 0; i < files.length; i += 1) {
         const f = files[i];
         if (window.AndroidBlobBridge && typeof window.AndroidBlobBridge.saveBase64File === 'function') {
@@ -4766,12 +4812,14 @@ async function handleSaveOrSharePdf({ everyone = false } = {}) {
       return;
     }
 
-    const { pdfBlob, pdfFile, fileName, data } = await generateAdminPdfFile({ everyone });
+    const { pdfBlob, pdfFile, fileName, data } = await generateAdminPdfFile({ everyone, pdfTask });
+    if (pdfTask) pdfTask.throwIfCancelled();
 
     if (typeof navigator.share === 'function') {
       const canShareFiles =
         typeof navigator.canShare === 'function' ? navigator.canShare({ files: [pdfFile] }) : true;
       if (canShareFiles) {
+        if (pdfTask) pdfTask.finish('Ready to Share!');
         try {
           await navigator.share({
             files: [pdfFile],
@@ -4797,10 +4845,12 @@ async function handleSaveOrSharePdf({ everyone = false } = {}) {
 
     if (window.AndroidBlobBridge && typeof window.AndroidBlobBridge.saveBase64File === 'function') {
       const dataUrl = await blobToDataUrl(pdfBlob);
+      if (pdfTask) pdfTask.finish('PDF Ready!');
       window.AndroidBlobBridge.saveBase64File(dataUrl, fileName, 'application/pdf');
       return;
     }
 
+    if (pdfTask) pdfTask.finish('PDF Ready!');
     downloadBlobInBrowser(pdfBlob, fileName);
     showAtaBanner(t('att.rep.pdfSavedFallback', { file: fileName }));
     window.g4sRecordMasterlog?.({
@@ -4814,8 +4864,10 @@ async function handleSaveOrSharePdf({ everyone = false } = {}) {
       meta: { count: String(data.records.length), method: 'pdf' }
     });
   } catch (err) {
+    if (err && err.name === 'AbortError') return;
     showAtaBanner((err && err.message) || t('att.err.pdfFailed'), true);
   } finally {
+    if (pdfTask && !pdfTask.isCancelled()) pdfTask.finish();
     ataState.isBusyPdf = false;
     if (triggerBtn) triggerBtn.disabled = false;
     if (labelEl) labelEl.textContent = origLabel;

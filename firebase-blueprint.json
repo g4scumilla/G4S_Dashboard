@@ -135,6 +135,7 @@
         "desig": { "type": "string", "maxLength": 100 },
         "phone": { "type": "string", "maxLength": 50 },
         "email": { "type": "string", "maxLength": 150 },
+        "clockUsername": { "type": "string", "maxLength": 80 },
         "balance": { "type": "number" },
         "updatedAtMs": { "type": "integer" }
       },
@@ -168,6 +169,33 @@
         "updatedAtMs": { "type": "integer" }
       },
       "required": ["id", "text", "urgent", "updatedAtMs"]
+    },
+    "BrimpTransactionRequest": {
+      "title": "BRIMP Transaction Request",
+      "description": "Pending Cash In/Out transaction proposed by an Officer or Admin matched via Clock/Username, awaiting Developer approval",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "staffId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "staffName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "staffClockUsername": { "type": "string", "maxLength": 80 },
+        "requesterCode": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "requesterName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "requesterRole": { "type": "string", "enum": ["officer", "admin"] },
+        "amount": { "type": "number" },
+        "type": { "type": "string", "enum": ["income", "expense"] },
+        "date": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "cat": { "type": "string", "maxLength": 120 },
+        "note": { "type": "string", "maxLength": 600 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "createdAtMs": { "type": "integer" },
+        "updatedAtMs": { "type": "integer" },
+        "reviewedBy": { "type": "string", "maxLength": 120 },
+        "reviewedAtMs": { "type": "integer" },
+        "reviewNote": { "type": "string", "maxLength": 300 },
+        "approvedTxnId": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["id", "staffId", "staffName", "requesterCode", "requesterName", "requesterRole", "amount", "type", "date", "cat", "note", "status", "createdAtMs", "updatedAtMs"]
     }
   },
   "firestore": {
@@ -202,6 +230,10 @@
     "/brimp_settings/{settingId}": {
       "schema": "BrimpNotice",
       "description": "BRIMP settings documents including dashboard notice banner (developer module)"
+    },
+    "/brimp_requests/{requestId}": {
+      "schema": "BrimpTransactionRequest",
+      "description": "Officer/Admin transaction requests linked via Clock/Username, awaiting Developer approval"
     }
   }
 }

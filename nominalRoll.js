@@ -2854,10 +2854,18 @@ async function generateExcelBlob() {
   }
 }
 
-async function buildPdfWithJsPdf() {
+async function buildPdfWithJsPdf(pdfTask = null) {
   if (!window.jspdf || typeof window.jspdf.jsPDF !== 'function') {
     throw new Error(tr('nr.pdfLibMissing', 'PDF export library is still loading. Please retry in a moment.'));
   }
+
+  const pdfProg = window.G4SPdfProgress;
+  if (pdfTask) {
+    pdfTask.throwIfCancelled();
+    pdfTask.update(14, 'Loading branch logo & columns...');
+  }
+  if (pdfProg && typeof pdfProg.yieldToUi === 'function') await pdfProg.yieldToUi();
+  if (pdfTask) pdfTask.throwIfCancelled();
 
   const activeCols = getActiveColumnDefs();
   const isLandscape = activeCols.length > 6;
@@ -2886,6 +2894,7 @@ async function buildPdfWithJsPdf() {
   } catch (_) {
     logoDataUrl = '';
   }
+  if (pdfTask) pdfTask.throwIfCancelled();
 
   let logoDims = { width: 76, height: 32 };
   if (logoDataUrl && logoDataUrl.startsWith('data:image/')) {
@@ -2896,6 +2905,7 @@ async function buildPdfWithJsPdf() {
       height: Math.max(16, Math.round(rawDims.height * scale))
     };
   }
+  if (pdfTask) pdfTask.throwIfCancelled();
 
   // Dynamic column widths scaled proportionally to fit usable page width
   const rawWidths = activeCols.map((c) => c.pdfWidth || 80);
@@ -2994,8 +3004,19 @@ async function buildPdfWithJsPdf() {
   };
 
   let y = drawPageTop();
+  const totalRows = nrState.rows.length;
 
-  nrState.rows.forEach((r, idx) => {
+  for (let idx = 0; idx < totalRows; idx += 1) {
+    if (idx > 0 && idx % 15 === 0) {
+      if (pdfTask) {
+        pdfTask.throwIfCancelled();
+        pdfTask.update(22 + Math.round((idx / totalRows) * 66), `Rendering guard ${idx}/${totalRows}...`);
+      }
+      if (pdfProg && typeof pdfProg.yieldToUi === 'function') await pdfProg.yieldToUi();
+    }
+    if (pdfTask) pdfTask.throwIfCancelled();
+
+    const r = nrState.rows[idx];
     const cellValues = activeCols.map((col) => getRowCellValue(r, col.key, idx));
 
     doc.setFont('helvetica', 'normal');
@@ -3039,7 +3060,13 @@ async function buildPdfWithJsPdf() {
     });
 
     y += rowH;
-  });
+  }
+
+  if (pdfTask) {
+    pdfTask.throwIfCancelled();
+    pdfTask.update(92, 'Finalizing A4 pages...');
+  }
+  if (pdfProg && typeof pdfProg.yieldToUi === 'function') await pdfProg.yieldToUi();
 
   const totalPages = doc.internal.getNumberOfPages();
   for (let p = 1; p <= totalPages; p++) {
@@ -3163,14 +3190,21 @@ async function handleExport(mode) {
     }
   };
 
+  const pdfProg = window.G4SPdfProgress;
+  const pdfTask = format === 'pdf' && pdfProg && typeof pdfProg.start === 'function'
+    ? pdfProg.start({ title: 'Nominal Roll A4 PDF', detail: 'Preparing A4 layout...', initialPct: 8 })
+    : null;
+
   try {
-    const blob = format === 'excel' ? await generateExcelBlob() : await buildPdfWithJsPdf();
+    const blob = format === 'excel' ? await generateExcelBlob() : await buildPdfWithJsPdf(pdfTask);
+    if (pdfTask) pdfTask.throwIfCancelled();
     const fileName = getExportFileName(format);
 
     if (mode === 'share' && typeof navigator.share === 'function') {
       const file = new File([blob], fileName, { type: mimeType });
       const canShare = typeof navigator.canShare === 'function' ? navigator.canShare({ files: [file] }) : true;
       if (canShare) {
+        if (pdfTask) pdfTask.finish('Ready to Share!');
         try {
           await navigator.share({
             files: [file],
@@ -3214,6 +3248,7 @@ async function handleExport(mode) {
       }
     }
 
+    if (pdfTask) pdfTask.finish('PDF Ready!');
     downloadBlob(blob, fileName, mimeType);
     const downloadedMsg =
       format === 'excel'
@@ -3238,6 +3273,10 @@ async function handleExport(mode) {
       });
     }
   } catch (err) {
+    if (err && err.name === 'AbortError') {
+      showBanner('', '');
+      return;
+    }
     if (sheetSavePromise) await sheetSavePromise;
     showBanner(
       'error',
@@ -3247,6 +3286,7 @@ async function handleExport(mode) {
           : tr('nr.pdfExportErr', 'Failed to generate PDF file.'))
     );
   } finally {
+    if (pdfTask && !pdfTask.isCancelled()) pdfTask.finish();
     setBusy(false);
     if (nrState.syncQueuedMsg) {
       void flushRealtimeSheetSync();

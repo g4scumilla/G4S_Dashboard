@@ -2742,13 +2742,21 @@ async function prepareAttendanceSheetImages(rootEl) {
   );
 }
 
-async function generateAttendancePdfFile() {
+async function generateAttendancePdfFile(pdfTask = null) {
   if (typeof window.html2canvas !== 'function' || !window.jspdf || !window.jspdf.jsPDF) {
     throw new Error(t('att.err.pdfUnavailable'));
   }
   if (!attEls.pdfSheet) {
     throw new Error(t('att.err.pdfFailed'));
   }
+
+  const pdfProg = window.G4SPdfProgress;
+  if (pdfTask) {
+    pdfTask.throwIfCancelled();
+    pdfTask.update(18, 'Preparing Attendance sheet...');
+  }
+  if (pdfProg && typeof pdfProg.yieldToUi === 'function') await pdfProg.yieldToUi();
+  if (pdfTask) pdfTask.throwIfCancelled();
 
   renderReportAndPdfSheet();
 
@@ -2771,6 +2779,10 @@ async function generateAttendancePdfFile() {
 
   try {
     await prepareAttendanceSheetImages(stage);
+    if (pdfTask) {
+      pdfTask.throwIfCancelled();
+      pdfTask.update(42, 'Rendering A4 attendance sheet...');
+    }
 
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
@@ -2783,6 +2795,10 @@ async function generateAttendancePdfFile() {
       height: stage.offsetHeight,
       windowWidth: stage.offsetWidth
     });
+    if (pdfTask) {
+      pdfTask.throwIfCancelled();
+      pdfTask.update(84, 'Creating A4 PDF...');
+    }
 
     const { jsPDF } = window.jspdf;
     const doc = new jsPDF({
@@ -2830,13 +2846,20 @@ async function handleShareOrSavePdf() {
   attEls.repPdfBtn.disabled = true;
   attEls.repPdfBtn.textContent = t('att.rep.preparingPdf');
 
+  const pdfProg = window.G4SPdfProgress;
+  const pdfTask = pdfProg && typeof pdfProg.start === 'function'
+    ? pdfProg.start({ title: 'Attendance A4 PDF', detail: 'Preparing Attendance report...', initialPct: 10 })
+    : null;
+
   try {
-    const { pdfBlob, pdfFile, fileName } = await generateAttendancePdfFile();
+    const { pdfBlob, pdfFile, fileName } = await generateAttendancePdfFile(pdfTask);
+    if (pdfTask) pdfTask.throwIfCancelled();
 
     if (typeof navigator.share === 'function') {
       const canShareFiles =
         typeof navigator.canShare === 'function' ? navigator.canShare({ files: [pdfFile] }) : true;
       if (canShareFiles) {
+        if (pdfTask) pdfTask.finish('Ready to Share!');
         try {
           await navigator.share({
             files: [pdfFile],
@@ -2855,10 +2878,12 @@ async function handleShareOrSavePdf() {
       typeof window.AndroidBlobBridge.saveBase64File === 'function'
     ) {
       const dataUrl = await blobToDataUrl(pdfBlob);
+      if (pdfTask) pdfTask.finish('PDF Ready!');
       window.AndroidBlobBridge.saveBase64File(dataUrl, fileName, 'application/pdf');
       return;
     }
 
+    if (pdfTask) pdfTask.finish('PDF Ready!');
     downloadBlobInBrowser(pdfBlob, fileName);
     showAttBanner(t('att.rep.pdfSavedFallback', { file: fileName }));
     window.g4sRecordMasterlog?.({
@@ -2873,8 +2898,10 @@ async function handleShareOrSavePdf() {
       meta: { clockNumber: attState.profile.personnelCode, method: 'pdf' }
     });
   } catch (err) {
+    if (err && err.name === 'AbortError') return;
     showAttBanner((err && err.message) || t('att.err.pdfFailed'), true);
   } finally {
+    if (pdfTask && !pdfTask.isCancelled()) pdfTask.finish();
     attEls.repPdfBtn.disabled = false;
     attEls.repPdfBtn.textContent = originalLabel;
   }

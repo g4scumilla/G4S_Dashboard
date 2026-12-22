@@ -529,6 +529,18 @@ async function trackedSetDoc<T extends DocumentData>(
   });
 }
 
+async function trackedUpdateDoc<T extends DocumentData>(
+  ref: DocumentReference<T>,
+  data: Partial<T>
+): Promise<void> {
+  await updateDoc(ref, data as DocumentData);
+  const { docBytes } = estimateFirestoreDocStorageBytes(ref.path, data as Record<string, unknown>);
+  recordQuotaUsage({
+    writeOps: 1,
+    writeUnits: Math.max(1, Math.ceil(docBytes / 1024))
+  });
+}
+
 async function trackedDeleteDoc(ref: DocumentReference<DocumentData>): Promise<void> {
   await deleteDoc(ref);
   const nameBytes = measureDocNameBytes(ref.path);
@@ -2388,6 +2400,7 @@ export interface BrimpStaffDoc {
   desig: string;
   phone: string;
   email: string;
+  clockUsername?: string;
   balance: number;
   updatedAtMs: number;
 }
@@ -2409,6 +2422,28 @@ export interface BrimpNoticeDoc {
   text: string;
   urgent: boolean;
   updatedAtMs: number;
+}
+
+export interface BrimpRequestDoc {
+  id: string;
+  staffId: string;
+  staffName: string;
+  staffClockUsername?: string;
+  requesterCode: string;
+  requesterName: string;
+  requesterRole: 'officer' | 'admin';
+  amount: number;
+  type: 'income' | 'expense';
+  date: string;
+  cat: string;
+  note: string;
+  status: 'pending' | 'approved' | 'rejected';
+  createdAtMs: number;
+  updatedAtMs: number;
+  reviewedBy?: string;
+  reviewedAtMs?: number;
+  reviewNote?: string;
+  approvedTxnId?: string;
 }
 
 const BRIMP_ID_RE = /^[a-zA-Z0-9_-]+$/;
@@ -2446,12 +2481,14 @@ export async function saveBrimpStaffToFirestore(
   input: Omit<BrimpStaffDoc, 'id' | 'updatedAtMs'>
 ): Promise<BrimpStaffDoc> {
   const id = sanitizeBrimpId(staffId, 'staff');
+  const clockUsername = String(input.clockUsername || '').trim().slice(0, 80);
   const payload: BrimpStaffDoc = {
     id,
     name: String(input.name || 'Unnamed Staff').trim().slice(0, 120) || 'Unnamed Staff',
     desig: String(input.desig || '').trim().slice(0, 100),
     phone: String(input.phone || '').trim().slice(0, 50),
     email: String(input.email || '').trim().slice(0, 150),
+    clockUsername,
     balance: clampBrimpNumber(input.balance, -1000000000, 1000000000),
     updatedAtMs: clampBrimpTimestamp(Date.now())
   };
@@ -2496,6 +2533,7 @@ export function subscribeToBrimpStaffInFirestore(
           desig: String(d.desig || ''),
           phone: String(d.phone || ''),
           email: String(d.email || ''),
+          clockUsername: String(d.clockUsername || ''),
           balance: Number(d.balance || 0)
         };
       });
@@ -2630,4 +2668,135 @@ export function subscribeToBrimpNoticeInFirestore(
     }
   );
 }
+
+export async function saveBrimpRequestToFirestore(
+  requestId: string,
+  input: Omit<
+    BrimpRequestDoc,
+    'id' | 'status' | 'createdAtMs' | 'updatedAtMs' | 'reviewedBy' | 'reviewedAtMs' | 'reviewNote' | 'approvedTxnId'
+  > & { createdAtMs?: number }
+): Promise<BrimpRequestDoc> {
+  const id = sanitizeBrimpId(requestId, 'req');
+  const nowMs = clampBrimpTimestamp(input.createdAtMs || Date.now());
+  const amt = clampBrimpNumber(input.amount, 0.01, 1000000000);
+  const payload: BrimpRequestDoc = {
+    id,
+    staffId: String(input.staffId || 'unknown').trim().slice(0, 128) || 'unknown',
+    staffName: String(input.staffName || 'Unknown').trim().slice(0, 120) || 'Unknown',
+    staffClockUsername: String(input.staffClockUsername || '').trim().slice(0, 80),
+    requesterCode: String(input.requesterCode || 'unknown').trim().slice(0, 80) || 'unknown',
+    requesterName: String(input.requesterName || 'Unknown').trim().slice(0, 120) || 'Unknown',
+    requesterRole: input.requesterRole === 'admin' ? 'admin' : 'officer',
+    amount: amt,
+    type: input.type === 'income' ? 'income' : 'expense',
+    date: sanitizeBrimpDate(input.date),
+    cat: String(input.cat || '').trim().slice(0, 120),
+    note: String(input.note || '').trim().slice(0, 600),
+    status: 'pending',
+    createdAtMs: nowMs,
+    updatedAtMs: nowMs
+  };
+  const path = `brimp_requests/${id}`;
+  try {
+    await trackedSetDoc(doc(brimpDb, 'brimp_requests', id), payload);
+    return payload;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function decideBrimpRequestInFirestore(
+  requestId: string,
+  decision: {
+    status: 'approved' | 'rejected';
+    reviewedBy: string;
+    reviewNote?: string;
+    approvedTxnId?: string;
+  }
+): Promise<void> {
+  const id = sanitizeBrimpId(requestId, 'req');
+  const nowMs = clampBrimpTimestamp(Date.now());
+  const updates: Partial<BrimpRequestDoc> = {
+    status: decision.status === 'approved' ? 'approved' : 'rejected',
+    updatedAtMs: nowMs,
+    reviewedBy: String(decision.reviewedBy || 'developer').trim().slice(0, 120) || 'developer',
+    reviewedAtMs: nowMs
+  };
+  const cleanedNote = String(decision.reviewNote || '').trim().slice(0, 300);
+  if (cleanedNote) {
+    updates.reviewNote = cleanedNote;
+  }
+  const cleanedTxnId = String(decision.approvedTxnId || '').trim().slice(0, 128);
+  if (cleanedTxnId) {
+    updates.approvedTxnId = cleanedTxnId;
+  }
+  const path = `brimp_requests/${id}`;
+  try {
+    await trackedUpdateDoc(doc(brimpDb, 'brimp_requests', id), updates);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteBrimpRequestFromFirestore(requestId: string): Promise<void> {
+  const id = sanitizeBrimpId(requestId, 'req');
+  const path = `brimp_requests/${id}`;
+  try {
+    await trackedDeleteDoc(doc(brimpDb, 'brimp_requests', id));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export function subscribeToBrimpRequestsInFirestore(
+  onNext: (requests: BrimpRequestDoc[]) => void,
+  onError?: (err: unknown) => void
+): () => void {
+  const path = 'brimp_requests';
+  const q = query(
+    collection(brimpDb, path),
+    where('updatedAtMs', '>=', 1700000000000),
+    orderBy('updatedAtMs', 'desc'),
+    limit(250)
+  );
+  return trackedOnSnapshotQuery(
+    q,
+    path,
+    (snap) => {
+      const list: BrimpRequestDoc[] = [];
+      snap.forEach((docSnap) => {
+        const d = docSnap.data() as Partial<BrimpRequestDoc>;
+        const status: BrimpRequestDoc['status'] =
+          d.status === 'approved' || d.status === 'rejected' ? d.status : 'pending';
+        list.push({
+          id: docSnap.id,
+          staffId: String(d.staffId || ''),
+          staffName: String(d.staffName || ''),
+          staffClockUsername: String(d.staffClockUsername || ''),
+          requesterCode: String(d.requesterCode || ''),
+          requesterName: String(d.requesterName || ''),
+          requesterRole: d.requesterRole === 'admin' ? 'admin' : 'officer',
+          amount: Number(d.amount || 0),
+          type: d.type === 'income' ? 'income' : 'expense',
+          date: String(d.date || ''),
+          cat: String(d.cat || ''),
+          note: String(d.note || ''),
+          status,
+          createdAtMs: Number(d.createdAtMs || Date.now()),
+          updatedAtMs: Number(d.updatedAtMs || d.createdAtMs || Date.now()),
+          reviewedBy: d.reviewedBy ? String(d.reviewedBy) : undefined,
+          reviewedAtMs: typeof d.reviewedAtMs === 'number' ? d.reviewedAtMs : undefined,
+          reviewNote: d.reviewNote ? String(d.reviewNote) : undefined,
+          approvedTxnId: d.approvedTxnId ? String(d.approvedTxnId) : undefined
+        });
+      });
+      onNext(list);
+    },
+    (err) => {
+      if (onError) onError(err);
+      else console.warn('BRIMP requests listener error:', err);
+    }
+  );
+}
+
 

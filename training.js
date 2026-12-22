@@ -1048,6 +1048,12 @@ async function exportElementToPdf(element, filename) {
   if (typeof window.html2canvas !== 'function' || !window.jspdf || !window.jspdf.jsPDF) {
     throw new Error('PDF library is still loading. Please try Print Report or try again shortly.');
   }
+
+  const pdfProg = window.G4SPdfProgress;
+  const pdfTask = pdfProg && typeof pdfProg.start === 'function'
+    ? pdfProg.start({ title: 'Training Report A4 PDF', detail: 'Preparing A4 layout...', initialPct: 12 })
+    : null;
+
   const stage = document.createElement('div');
   stage.className = 'trn-pdf-stage';
   const clone = element.cloneNode(true);
@@ -1056,8 +1062,15 @@ async function exportElementToPdf(element, filename) {
   document.body.appendChild(stage);
 
   try {
+    if (pdfProg && typeof pdfProg.yieldToUi === 'function') await pdfProg.yieldToUi();
+    if (pdfTask) pdfTask.throwIfCancelled();
+
     await prepareTrainingElementImages(stage);
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    if (pdfTask) {
+      pdfTask.throwIfCancelled();
+      pdfTask.update(34, 'Rendering A4 sheet...');
+    }
 
     const canvas = await window.html2canvas(stage, {
       scale: 2,
@@ -1068,6 +1081,10 @@ async function exportElementToPdf(element, filename) {
       height: stage.offsetHeight,
       windowWidth: stage.offsetWidth
     });
+    if (pdfTask) {
+      pdfTask.throwIfCancelled();
+      pdfTask.update(82, 'Creating A4 PDF...');
+    }
 
     const { jsPDF } = window.jspdf;
     const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
@@ -1089,11 +1106,14 @@ async function exportElementToPdf(element, filename) {
     const pdfBlob = doc.output('blob');
     if (window.AndroidBlobBridge && typeof window.AndroidBlobBridge.saveBase64File === 'function') {
       const dataUrl = await blobToDataUrl(pdfBlob);
+      if (pdfTask) pdfTask.finish('PDF Ready!');
       window.AndroidBlobBridge.saveBase64File(dataUrl, filename, 'application/pdf');
       return;
     }
+    if (pdfTask) pdfTask.finish('PDF Ready!');
     downloadBlob(pdfBlob, filename);
   } finally {
+    if (pdfTask && !pdfTask.isCancelled()) pdfTask.finish();
     stage.remove();
   }
 }
@@ -1864,6 +1884,7 @@ async function handleExportRecordsPdf() {
     });
     showTrnBanner('Training Records PDF exported.');
   } catch (err) {
+    if (err && err.name === 'AbortError') return;
     showTrnBanner(err.message || 'Could not export PDF.', true);
   }
 }
@@ -2449,6 +2470,7 @@ export function initTrainingModule(portalRef) {
         });
         showTrnBanner('Downloaded G4S Security Personnel Training PDF.');
       } catch (err) {
+        if (err && err.name === 'AbortError') return;
         showTrnBanner(err.message || 'Could not generate PDF.', true);
       }
     });
@@ -2477,7 +2499,8 @@ export function initTrainingModule(portalRef) {
       if (trnState.g4s.attendees.length) {
         try {
           await exportElementToPdf(trnEls.g4sPrintSheet, `${slug}.pdf`);
-        } catch (_) {
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
           // Proceed with draft even if PDF fails
         }
       }
