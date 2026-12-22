@@ -695,6 +695,26 @@
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg>
                 </span>
               </a>
+
+              <!-- Tool 8: Wages (Officer & Admin Monthly Wage Lookup from Sheet) -->
+              <a href="#tools-wages" id="tools-wages-link" class="tools-menu-card" data-search-keywords="wages wage salary payroll payment slip clock number month বেতন মজুরি স্যালারি পেমেন্ট স্লিপ ক্লক নম্বর মাস">
+                <div class="tools-card-icon-wrap tools-icon-wages" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="2" y="6" width="20" height="12" rx="2"></rect>
+                    <circle cx="12" cy="12" r="2.5"></circle>
+                    <path d="M6 12h.01M18 12h.01"></path>
+                  </svg>
+                </div>
+                <div class="tools-card-heading-group">
+                  <div class="tools-card-title-row">
+                    <h3 class="tools-card-title" data-i18n="tools.wages.title">Wages</h3>
+                  </div>
+                  <p class="tools-card-sub" data-i18n="tools.wages.sub">Search monthly wage records by Clock Number.</p>
+                </div>
+                <span class="tools-chevron-tile" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg>
+                </span>
+              </a>
             </div>
           </section>
 
@@ -3835,6 +3855,126 @@
               </section>
 
               <div id="gi-result-wrap" class="gi-result-wrap"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Branch Operations Subview: Monthly Wages Lookup -->
+        <div id="tools-wages-view" class="tools-subview hidden" aria-label="Wages">
+          <div class="ata-shell">
+            <header class="ata-header menu-mod-header">
+              <div class="ata-header-left">
+                <a href="#tools" id="wages-back-btn" class="ata-back-btn" data-i18n-aria-label="tools.backToMenuAria" aria-label="Back to Menu">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+                </a>
+                <div class="menu-mod-icon tools-icon-wages" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="2" y="6" width="20" height="12" rx="2"></rect>
+                    <circle cx="12" cy="12" r="2.5"></circle>
+                    <path d="M6 12h.01M18 12h.01"></path>
+                  </svg>
+                </div>
+                <div class="ata-header-copy">
+                  <span class="menu-mod-eyebrow" data-i18n="menuHeader.eyebrow.wages">Operations · Monthly Wages</span>
+                  <h2 class="ata-header-title" data-i18n="tools.wages.title">Wages</h2>
+                  <p class="ata-header-sub" data-i18n="tools.wages.viewSub">Search monthly wage records stored from forwarded wage mails by Clock Number.</p>
+                </div>
+              </div>
+            </header>
+
+            <div id="wages-banner" class="ata-banner hidden" role="status" aria-live="polite">
+              <span id="wages-banner-text"></span>
+            </div>
+
+            <section id="wages-gate" class="ata-card ata-settings-card hidden" aria-label="Sign In Required">
+              <div class="ata-gate-inner">
+                <div class="ata-gate-copy">
+                  <h3 class="ata-card-title" data-i18n="wages.gateTitle">Officer or Admin Sign In Required</h3>
+                  <p class="ata-card-meta" data-i18n="wages.gateSub">Sign in to search monthly wage records by Clock Number.</p>
+                </div>
+                <div class="att-gate-mode-switch">
+                  <a href="#tools-attendance" class="btn btn-primary btn-compact ata-touch-btn">
+                    <span data-i18n="wages.gateBtn">Open Sign In</span>
+                  </a>
+                </div>
+              </div>
+            </section>
+
+            <div id="wages-auth-content" class="wages-stack">
+              <section class="ata-card wages-search-card" aria-label="Search Monthly Wages">
+                <div class="wages-toolbar">
+                  <div class="wages-month-field">
+                    <label for="wages-month-select" class="wages-field-lbl" data-i18n="wages.monthLabel">Wage Month</label>
+                    <select id="wages-month-select" class="wages-month-select" aria-label="Wage Month"></select>
+                  </div>
+                  <button type="button" id="wages-refresh-btn" class="btn btn-secondary btn-compact wages-refresh-btn" data-i18n-aria-label="wages.refreshAria" aria-label="Refresh months">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+                      <path d="M3 3v5h5"></path>
+                      <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"></path>
+                      <path d="M16 16h5v5"></path>
+                    </svg>
+                    <span data-i18n="wages.refreshBtn">Refresh</span>
+                  </button>
+                </div>
+
+                <p id="wages-meta-line" class="wages-meta-line hidden"></p>
+
+                <form id="wages-search-form" class="wages-search-form" novalidate autocomplete="off">
+                  <div class="wages-search-field">
+                    <svg class="wages-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <circle cx="11" cy="11" r="8"></circle>
+                      <path d="m21 21-4.3-4.3"></path>
+                    </svg>
+                    <input
+                      id="wages-clock-input"
+                      type="text"
+                      class="wages-search-input"
+                      inputmode="text"
+                      autocomplete="off"
+                      autocorrect="off"
+                      spellcheck="false"
+                      data-i18n-placeholder="wages.placeholder"
+                      placeholder="Enter Clock Number..."
+                      aria-label="Clock Number"
+                    />
+                    <button type="button" id="wages-clear-btn" class="wages-clear-btn hidden" aria-label="Clear search" title="Clear">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                      </svg>
+                    </button>
+                  </div>
+                  <button type="submit" id="wages-search-btn" class="btn btn-primary btn-compact wages-search-btn">
+                    <span data-i18n="wages.searchBtn">Search</span>
+                  </button>
+                </form>
+
+                <div class="wages-quick-row">
+                  <button type="button" id="wages-my-clock-btn" class="wages-my-clock-btn hidden"></button>
+                </div>
+
+                <div id="wages-recent-wrap" class="wages-recent-wrap hidden">
+                  <div class="wages-recent-head">
+                    <span class="wages-recent-lbl" data-i18n="wages.recent">Recent Clocks</span>
+                    <button type="button" id="wages-recent-clear-btn" class="wages-inline-link" data-i18n="wages.clearRecent">Clear</button>
+                  </div>
+                  <div id="wages-recent-list" class="wages-recent-list"></div>
+                </div>
+              </section>
+
+              <div id="wages-result-wrap" class="wages-result-wrap"></div>
+
+              <section id="wages-admin-card" class="ata-card wages-admin-card hidden" aria-label="Sync Wage Emails">
+                <div class="wages-admin-copy">
+                  <h3 class="wages-admin-title" data-i18n="wages.adminSyncTitle">Forwarded Wage Mail Sync</h3>
+                  <p class="wages-admin-sub" data-i18n="wages.adminSyncSub">Checks Gmail for newly forwarded wage mails and updates the Wages tab in your Google Sheet without duplicating existing month records.</p>
+                  <p id="wages-sync-mail-status" class="wages-sync-status hidden"></p>
+                </div>
+                <button type="button" id="wages-sync-mail-btn" class="btn btn-secondary btn-compact wages-sync-btn">
+                  <span data-i18n="wages.syncMailBtn">Sync Wage Mail Now</span>
+                </button>
+              </section>
             </div>
           </div>
         </div>

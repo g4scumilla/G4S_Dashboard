@@ -70,6 +70,10 @@ import {
   refreshGuardInfoLanguage
 } from './guardInfo.js';
 import {
+  initWagesModule,
+  refreshWagesLanguage
+} from './wages.js';
+import {
   initClearanceCertModule,
   refreshClearanceCertLanguage
 } from './clearanceCert.js';
@@ -421,6 +425,9 @@ const els = {
   toolsGuardInfoLink: document.getElementById('tools-guard-info-link'),
   toolsGuardInfoView: document.getElementById('tools-guard-info-view'),
   toolsGuardInfoBackBtn: document.getElementById('gi-back-btn'),
+  toolsWagesLink: document.getElementById('tools-wages-link'),
+  toolsWagesView: document.getElementById('tools-wages-view'),
+  toolsWagesBackBtn: document.getElementById('wages-back-btn'),
   toolsClearanceCertLink: document.getElementById('tools-clearance-cert-link'),
   toolsClearanceCertView: document.getElementById('tools-clearance-cert-view'),
   toolsClearanceCertBackBtn: document.getElementById('cc-back-btn'),
@@ -815,6 +822,31 @@ function init() {
       }
       return null;
     },
+    t,
+    getLang: getCurrentLang,
+    recordMasterlog
+  });
+  initWagesModule({
+    isLoggedIn: isAnyUserLoggedIn,
+    isAdminOrDev: () => isAttendanceAdminLoggedIn() || isDeveloperLoggedIn(),
+    getCurrentProfile: () => {
+      const officer = isOfficerLoggedIn() ? getActiveOfficerUser() : null;
+      if (officer) {
+        return {
+          name: String(officer.fullName || '').trim(),
+          clock: String(officer.personnelCode || '').trim()
+        };
+      }
+      const admin = isAttendanceAdminLoggedIn() ? getActiveAdminUser() : null;
+      if (admin) {
+        return {
+          name: String(admin.displayName || admin.username || '').trim(),
+          clock: String(admin.personnelCode || admin.username || '').trim()
+        };
+      }
+      return null;
+    },
+    getApiUrl: getConfiguredUrl,
     t,
     getLang: getCurrentLang,
     recordMasterlog
@@ -1966,6 +1998,22 @@ function initToolsMenu() {
 
   if (els.toolsGuardInfoBackBtn) {
     els.toolsGuardInfoBackBtn.addEventListener('click', (event) => {
+      event.preventDefault();
+      navigateToHash('#tools');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  if (els.toolsWagesLink) {
+    els.toolsWagesLink.addEventListener('click', (event) => {
+      event.preventDefault();
+      navigateToHash('#tools-wages');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  if (els.toolsWagesBackBtn) {
+    els.toolsWagesBackBtn.addEventListener('click', (event) => {
       event.preventDefault();
       navigateToHash('#tools');
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -4653,6 +4701,7 @@ function applyLanguage(lang) {
   refreshTrainingLanguage();
   refreshMasterlogsLanguage();
   refreshGuardInfoLanguage();
+  refreshWagesLanguage();
   refreshClearanceCertLanguage();
   refreshApplicationsLanguage();
   refreshFinanceLanguage();
@@ -4773,6 +4822,7 @@ function canGoBackInPortal() {
     isBrimpRouteHash(hash) ||
     hash === '#tools-script-runner' ||
     hash === '#tools-guard-info' ||
+    hash === '#tools-wages' ||
     isBackupRouteHash(hash) ||
     hash === '#tools-faq' ||
     hash === '#tools-privacy' ||
@@ -5046,6 +5096,7 @@ function handleNavBack() {
     isBrimpRouteHash(hash) ||
     hash === '#tools-script-runner' ||
     hash === '#tools-guard-info' ||
+    hash === '#tools-wages' ||
     hash === '#tools-backup' ||
     hash === '#tools-faq' ||
     hash === '#tools-privacy' ||
@@ -5149,6 +5200,7 @@ function syncMobileBottomNav(hash) {
     isBrimpRouteHash(normalized) ||
     normalized === '#tools-script-runner' ||
     normalized === '#tools-guard-info' ||
+    normalized === '#tools-wages' ||
     isBackupRouteHash(normalized) ||
     normalized === '#tools-faq' ||
     normalized === '#tools-privacy' ||
@@ -5905,6 +5957,7 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
     isBrimpRouteHash(hash) ||
     hash === '#tools-script-runner' ||
     hash === '#tools-guard-info' ||
+    hash === '#tools-wages' ||
     isBackupRouteHash(hash) ||
     hash === '#tools-faq' ||
     hash === '#tools-privacy' ||
@@ -5952,6 +6005,7 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
       isBrimpRouteHash(hash) ||
       hash === '#tools-script-runner' ||
       hash === '#tools-guard-info' ||
+      hash === '#tools-wages' ||
       isBackupRouteHash(hash) ||
       hash === '#tools-id-card'
     ) {
@@ -5982,6 +6036,7 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
   hideElement(els.toolsBrimpView);
   hideElement(els.toolsScriptRunnerView);
   hideElement(els.toolsGuardInfoView);
+  hideElement(els.toolsWagesView);
   hideElement(els.toolsIdCardView);
   hideElement(els.toolsFaqView);
   hideElement(els.toolsPrivacyView);
@@ -6141,6 +6196,11 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
     window.dispatchEvent(new CustomEvent('g4s:open-guard-info'));
     activeViewEl = els.toolsGuardInfoView;
     activeRouteKey = `guard-info:${adminOn ? 'in' : 'guest'}`;
+  } else if (hash === '#tools-wages') {
+    showElement(els.toolsWagesView);
+    window.dispatchEvent(new CustomEvent('g4s:open-wages'));
+    activeViewEl = els.toolsWagesView;
+    activeRouteKey = `wages:${anyLoggedIn ? 'in' : 'guest'}`;
   } else if (hash === '#tools-id-card') {
     showElement(els.toolsIdCardView);
     menuTitleKey = 'idcard.title';

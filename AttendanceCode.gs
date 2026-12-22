@@ -113,6 +113,12 @@ function doGet(e) {
     if (action === 'recruitmentguardslist') {
       return attJsonResponse_(handleRecruitmentGuardsList_());
     }
+    if (action === 'wagesmonths') {
+      return attJsonResponse_(handleWagesMonths_());
+    }
+    if (action === 'wageslookup') {
+      return attJsonResponse_(handleWagesLookup_(params));
+    }
 
     return attJsonResponse_({
       ok: false,
@@ -220,6 +226,15 @@ function doPost(e) {
     }
     if (action === 'recruitmentguardslist') {
       return attJsonResponse_(handleRecruitmentGuardsList_());
+    }
+    if (action === 'wagesmonths') {
+      return attJsonResponse_(handleWagesMonths_());
+    }
+    if (action === 'wageslookup') {
+      return attJsonResponse_(handleWagesLookup_(payload));
+    }
+    if (action === 'importwagesmail') {
+      return attJsonResponse_(handleImportWagesMail_(payload));
     }
 
     return attJsonResponse_({
@@ -6477,12 +6492,29 @@ function processEmailGuardsSync_(options) {
               const statusText = (st && st.applied)
                 ? ' | Status: ' + st.activeInWage + ' Active, ' + st.activeNewerClock + ' Active (New > ' + st.lastWageClock + '), ' + st.inactiveResignedMissing + ' Inactive.'
                 : '';
+              let wageTabText = '';
+              if (isWageSummaryFile && typeof wagesImportTabs_ === 'function') {
+                try {
+                  const wageRes = wagesImportTabs_(conv.sheets, {
+                    sourceName: conv.fileName,
+                    subject: subject,
+                    bodyText: bodyText,
+                    msgDate: msg.getDate(),
+                    msgDateStr: msgDateStr
+                  });
+                  if (wageRes && (wageRes.importedRows > 0 || wageRes.updatedRows > 0)) {
+                    wageTabText = ' | Wages tab: +' + wageRes.importedRows + ' new, ' + wageRes.updatedRows + ' updated';
+                  }
+                } catch (wageErr) {
+                  report.errors.push(conv.fileName + ' (Wages tab): ' + String((wageErr && wageErr.message) || wageErr));
+                }
+              }
               item.summaryText =
                 'Type 2 done: ' + item.result.newGuardsAdded + ' new guards added, ' +
                 item.result.detailsFilledOnExisting + ' missing details filled, ' +
                 item.result.updatedAccountCount + ' bank A/C updated (' +
                 item.result.totalWithAccountNow + ' filled, ' +
-                item.result.stillMissingAccount + ' missing)' + statusText;
+                item.result.stillMissingAccount + ' missing)' + statusText + wageTabText;
               msgSucceeded = true;
             }
           }
@@ -8988,3 +9020,867 @@ function handleNrUserGuardsSave_(payload) {
     try { lock.releaseLock(); } catch (_) {}
   }
 }
+
+/* ============================================================================
+   Monthly Wages Lookup & Forwarded Wage Mail Importer
+   - Stores records in the `Wages` tab of this same Google Spreadsheet.
+   - Completely dynamic columns: headers from forwarded CSV/Excel/HTML tables
+     are preserved and merged automatically without breaking earlier months.
+   - One-time setup:
+     1) Deploy a New Version of this Web App.
+     2) Select `authorizeWagesMailAndSheet` and click Run once (grants Gmail +
+        Sheets + Drive permissions).
+     3) Optional: Run `setupMonthlyWageTrigger` once to auto-check Gmail daily
+        for newly forwarded monthly wage mails (free tier, zero duplicates).
+   - Optional Script Property override:
+     Set `WAGES_GMAIL_QUERY` in Project Settings -> Script Properties if your
+     forwarded mail uses a custom label or subject (e.g. `label:Wages`).
+   ============================================================================ */
+
+const WAGES_CONFIG_ = {
+  TAB_NAME: 'Wages',
+  BASE_HEADERS: ['Month', 'Clock Number', 'Name', 'Source Mail Date'],
+  MAX_THREADS: 15,
+  MAX_PROCESSED_IDS: 150,
+  PROCESSED_IDS_KEY: 'WAGES_PROCESSED_MSG_IDS_V1',
+  LAST_IMPORT_KEY: 'WAGES_LAST_IMPORT_INFO_V1'
+};
+
+function authorizeWagesMailAndSheet() {
+  const sheet = getOrCreateWagesSheet_();
+  const q = wagesGetGmailQuery_();
+  const threads = GmailApp.search(q, 0, 5);
+  Logger.log(
+    'Wages tab ready: ' + sheet.getName() +
+    ' | Gmail search query (reusing Guard Info senders/labels): ' + q +
+    ' | Matching threads: ' + threads.length
+  );
+}
+
+function setupMonthlyWageTrigger() {
+  const fnName = 'importLatestWageEmailsToSheet';
+  const existing = ScriptApp.getProjectTriggers();
+  for (let i = 0; i < existing.length; i++) {
+    if (existing[i].getHandlerFunction() === fnName) {
+      ScriptApp.deleteTrigger(existing[i]);
+    }
+  }
+  ScriptApp.newTrigger(fnName)
+    .timeBased()
+    .everyDays(1)
+    .atHour(9)
+    .create();
+  Logger.log('Installed daily Gmail check trigger for ' + fnName + ' (runs once daily around 09:00).');
+}
+
+function wagesGetGmailQuery_() {
+  try {
+    const custom = PropertiesService.getScriptProperties().getProperty('WAGES_GMAIL_QUERY');
+    if (custom && String(custom).trim()) return String(custom).trim();
+  } catch (_) {}
+
+  // Reuse the EXACT same work senders, label, and Wage Summary subjects configured for Guard Info!
+  const scopeTerms = [
+    'subject:"WAGE SUMMARY"',
+    'subject:"WAGE SUM"',
+    'subject:WAGE',
+    'subject:WAGES',
+    'subject:SALARY',
+    'subject:PAYROLL',
+    'subject:"PAY SLIP"',
+    'subject:PAYSLIP',
+    'subject:বেতন',
+    'subject:মজুরি'
+  ];
+  try {
+    if (typeof EMAIL_SYNC_LABEL_PENDING_ !== 'undefined' && EMAIL_SYNC_LABEL_PENDING_) {
+      scopeTerms.push('label:' + EMAIL_SYNC_LABEL_PENDING_);
+    }
+  } catch (_) {}
+  try {
+    if (typeof getEmailSyncProps_ === 'function') {
+      const cfg = getEmailSyncProps_();
+      if (cfg && cfg.subjectKeyword) {
+        scopeTerms.push('subject:"' + cfg.subjectKeyword + '"');
+      }
+      if (cfg && Array.isArray(cfg.allowedSenders)) {
+        for (let i = 0; i < cfg.allowedSenders.length; i++) {
+          if (cfg.allowedSenders[i]) scopeTerms.push('from:' + cfg.allowedSenders[i]);
+        }
+      }
+    }
+  } catch (_) {}
+
+  return '-in:trash -in:spam (' + scopeTerms.join(' OR ') + ')';
+}
+
+function wagesGetAllowedSenderSet_() {
+  const allowedSet = {};
+  try {
+    if (typeof getScriptOwnerEmailSafe_ === 'function') {
+      const owner = getScriptOwnerEmailSafe_();
+      if (owner) allowedSet[owner] = true;
+    }
+  } catch (_) {}
+  try {
+    if (typeof getEmailSyncProps_ === 'function') {
+      const cfg = getEmailSyncProps_();
+      if (cfg && Array.isArray(cfg.allowedSenders)) {
+        for (let i = 0; i < cfg.allowedSenders.length; i++) {
+          const s = String(cfg.allowedSenders[i] || '').trim().toLowerCase();
+          if (s) allowedSet[s] = true;
+        }
+      }
+    }
+  } catch (_) {}
+  return allowedSet;
+}
+
+function getOrCreateWagesSheet_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (!ss) {
+    throw new Error('No bound Google Spreadsheet found. Open Apps Script from inside your Google Sheet.');
+  }
+  let sheet = ss.getSheetByName(WAGES_CONFIG_.TAB_NAME);
+  if (!sheet) {
+    sheet = ss.insertSheet(WAGES_CONFIG_.TAB_NAME);
+    sheet.getRange(1, 1, 1, WAGES_CONFIG_.BASE_HEADERS.length).setValues([WAGES_CONFIG_.BASE_HEADERS]);
+    sheet.setFrozenRows(1);
+    sheet.getRange(1, 1, 1, WAGES_CONFIG_.BASE_HEADERS.length).setFontWeight('bold');
+  } else if (sheet.getLastRow() === 0 || sheet.getLastColumn() === 0) {
+    sheet.getRange(1, 1, 1, WAGES_CONFIG_.BASE_HEADERS.length).setValues([WAGES_CONFIG_.BASE_HEADERS]);
+    sheet.setFrozenRows(1);
+    sheet.getRange(1, 1, 1, WAGES_CONFIG_.BASE_HEADERS.length).setFontWeight('bold');
+  }
+  return sheet;
+}
+
+function wagesNormHeader_(h) {
+  return String(h === null || h === undefined ? '' : h)
+    .toLowerCase()
+    .replace(/[\s_./:-]+/g, ' ')
+    .trim();
+}
+
+function wagesNormClock_(raw) {
+  return String(raw === null || raw === undefined ? '' : raw).trim().replace(/\s+/g, '');
+}
+
+function wagesStripZeros_(raw) {
+  const s = wagesNormClock_(raw);
+  if (!/^\d+$/.test(s)) return '';
+  return s.replace(/^0+/, '') || '0';
+}
+
+function wagesClockMatches_(a, b) {
+  const ca = wagesNormClock_(a).toLowerCase();
+  const cb = wagesNormClock_(b).toLowerCase();
+  if (!ca || !cb) return false;
+  if (ca === cb) return true;
+  const sa = wagesStripZeros_(ca);
+  const sb = wagesStripZeros_(cb);
+  return Boolean(sa && sb && sa === sb);
+}
+
+function wagesFindColIndex_(headers, matchers) {
+  for (let m = 0; m < matchers.length; m++) {
+    for (let i = 0; i < headers.length; i++) {
+      const n = wagesNormHeader_(headers[i]);
+      if (matchers[m](n)) return i;
+    }
+  }
+  return -1;
+}
+
+function wagesMonthKeyFromText_(raw, fallbackDate) {
+  const s = String(raw || '').trim();
+  if (s) {
+    let m = s.match(/\b(20\d{2})[-/](0?[1-9]|1[0-2])\b/);
+    if (m) return m[1] + '-' + String(m[2]).padStart(2, '0');
+
+    m = s.match(/\b(0?[1-9]|1[0-2])[-/](20\d{2})\b/);
+    if (m) return m[2] + '-' + String(m[1]).padStart(2, '0');
+
+    const monthMap = {
+      jan: '01', january: '01',
+      feb: '02', february: '02',
+      mar: '03', march: '03',
+      apr: '04', april: '04',
+      may: '05',
+      jun: '06', june: '06',
+      jul: '07', july: '07',
+      aug: '08', august: '08',
+      sep: '09', sept: '09', september: '09',
+      oct: '10', october: '10',
+      nov: '11', november: '11',
+      dec: '12', december: '12'
+    };
+    const re = /\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t|tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s*['’,-]?\s*(20\d{2}|\d{2})\b/i;
+    m = s.match(re);
+    if (m) {
+      const mm = monthMap[m[1].toLowerCase()];
+      const yy = m[2].length === 2 ? '20' + m[2] : m[2];
+      if (mm) return yy + '-' + mm;
+    }
+  }
+  if (fallbackDate === null) return '';
+  const d = fallbackDate instanceof Date ? fallbackDate : new Date();
+  return Utilities.formatDate(d, ATT_CONFIG.TIMEZONE, 'yyyy-MM');
+}
+
+function wagesReadLastImport_() {
+  try {
+    const raw = PropertiesService.getScriptProperties().getProperty(WAGES_CONFIG_.LAST_IMPORT_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function wagesSaveLastImport_(info) {
+  try {
+    PropertiesService.getScriptProperties().setProperty(WAGES_CONFIG_.LAST_IMPORT_KEY, JSON.stringify(info || {}));
+  } catch (_) {}
+}
+
+function wagesReadTable_(sheet) {
+  const lastRow = sheet.getLastRow();
+  const lastCol = sheet.getLastColumn();
+  if (lastRow < 1 || lastCol < 1) {
+    return { headers: WAGES_CONFIG_.BASE_HEADERS.slice(), rows: [] };
+  }
+  const values = sheet.getRange(1, 1, lastRow, lastCol).getDisplayValues();
+  const headers = values[0].map(function (h) { return String(h || '').trim(); });
+  const rows = [];
+  for (let r = 1; r < values.length; r++) {
+    const row = values[r];
+    let hasAny = false;
+    for (let c = 0; c < row.length; c++) {
+      if (String(row[c] || '').trim()) {
+        hasAny = true;
+        break;
+      }
+    }
+    if (hasAny) rows.push(row);
+  }
+  return { headers: headers, rows: rows };
+}
+
+function wagesCollectMonths_(headers, rows) {
+  const monthIdx = wagesFindColIndex_(headers, [
+    function (k) { return k === 'month' || k === 'wage month' || k === 'salary month' || k === 'payroll month' || k === 'period'; },
+    function (k) { return k.indexOf('month') !== -1; }
+  ]);
+  const set = {};
+  if (monthIdx !== -1) {
+    for (let i = 0; i < rows.length; i++) {
+      const raw = String(rows[i][monthIdx] || '').trim();
+      if (!raw) continue;
+      const key = /^\d{4}-\d{2}$/.test(raw) ? raw : wagesMonthKeyFromText_(raw, new Date());
+      if (key) set[key] = true;
+    }
+  }
+  return Object.keys(set).sort().reverse();
+}
+
+function handleWagesMonths_() {
+  const sheet = getOrCreateWagesSheet_();
+  const table = wagesReadTable_(sheet);
+  const months = wagesCollectMonths_(table.headers, table.rows);
+  return {
+    ok: true,
+    tabName: sheet.getName(),
+    months: months,
+    latestMonth: months.length ? months[0] : '',
+    totalRecords: table.rows.length,
+    headers: table.headers,
+    lastImport: wagesReadLastImport_(),
+    updatedAt: Utilities.formatDate(new Date(), ATT_CONFIG.TIMEZONE, 'dd-MMM-yyyy hh:mm a')
+  };
+}
+
+function handleWagesLookup_(params) {
+  const queryClock = wagesNormClock_(params && params.clock);
+  if (!queryClock) {
+    return {
+      ok: false,
+      code: 'MISSING_CLOCK',
+      message: 'Please provide a Clock Number.'
+    };
+  }
+  const reqMonth = String((params && params.month) || '').trim();
+  const searchAll = reqMonth.toUpperCase() === 'ALL';
+
+  const sheet = getOrCreateWagesSheet_();
+  const table = wagesReadTable_(sheet);
+  const headers = table.headers;
+  const rows = table.rows;
+  const months = wagesCollectMonths_(headers, rows);
+  const targetMonth = searchAll ? '' : (reqMonth || (months.length ? months[0] : ''));
+
+  const clockIdx = wagesFindColIndex_(headers, [
+    function (k) { return k === 'clock number' || k === 'clock no' || k === 'clock'; },
+    function (k) { return k.indexOf('clock') !== -1 || k === 'emp id' || k === 'employee id' || k === 'id'; }
+  ]);
+  const monthIdx = wagesFindColIndex_(headers, [
+    function (k) { return k === 'month' || k === 'wage month' || k === 'salary month' || k === 'payroll month' || k === 'period'; },
+    function (k) { return k.indexOf('month') !== -1; }
+  ]);
+
+  const records = [];
+  if (clockIdx !== -1) {
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
+      const rowClock = wagesNormClock_(row[clockIdx]);
+      if (!wagesClockMatches_(rowClock, queryClock)) continue;
+
+      let rowMonth = '';
+      if (monthIdx !== -1) {
+        const rawM = String(row[monthIdx] || '').trim();
+        rowMonth = /^\d{4}-\d{2}$/.test(rawM) ? rawM : (rawM ? wagesMonthKeyFromText_(rawM, new Date()) : '');
+      }
+      if (targetMonth && rowMonth && rowMonth !== targetMonth) continue;
+
+      const fields = {};
+      for (let c = 0; c < headers.length; c++) {
+        const h = headers[c] || ('Col ' + (c + 1));
+        fields[h] = String(row[c] === null || row[c] === undefined ? '' : row[c]).trim();
+      }
+      records.push({
+        clock: rowClock,
+        month: rowMonth || targetMonth,
+        fields: fields
+      });
+    }
+  }
+
+  records.sort(function (a, b) {
+    return String(b.month || '').localeCompare(String(a.month || ''));
+  });
+
+  return {
+    ok: true,
+    queryClock: queryClock,
+    month: searchAll ? 'ALL' : targetMonth,
+    months: months,
+    latestMonth: months.length ? months[0] : '',
+    headers: headers,
+    record: records.length ? records[0] : null,
+    records: records,
+    totalMatches: records.length,
+    updatedAt: Utilities.formatDate(new Date(), ATT_CONFIG.TIMEZONE, 'dd-MMM-yyyy hh:mm a')
+  };
+}
+
+function handleImportWagesMail_(payload) {
+  const opts = {
+    force: Boolean(payload && payload.force === true),
+    query: payload && payload.query ? String(payload.query).trim() : ''
+  };
+  return importLatestWageEmailsToSheet(opts);
+}
+
+function wagesParseHtmlTable_(html) {
+  const source = String(html || '');
+  const tableMatches = source.match(/<table[\s\S]*?<\/table>/gi);
+  if (!tableMatches || !tableMatches.length) return null;
+
+  let best = null;
+  for (let t = 0; t < tableMatches.length; t++) {
+    const trMatches = tableMatches[t].match(/<tr[\s\S]*?<\/tr>/gi);
+    if (!trMatches || trMatches.length < 2) continue;
+    const grid = [];
+    for (let r = 0; r < trMatches.length; r++) {
+      const cells = trMatches[r].match(/<(?:th|td)[^>]*>[\s\S]*?<\/(?:th|td)>/gi);
+      if (!cells || !cells.length) continue;
+      const row = cells.map(function (cell) {
+        return cell
+          .replace(/<br\s*\/?>/gi, ' ')
+          .replace(/<[^>]+>/g, ' ')
+          .replace(/&nbsp;/gi, ' ')
+          .replace(/&amp;/gi, '&')
+          .replace(/&lt;/gi, '<')
+          .replace(/&gt;/gi, '>')
+          .replace(/&quot;/gi, '"')
+          .replace(/&#39;/gi, "'")
+          .replace(/\s+/g, ' ')
+          .trim();
+      });
+      if (row.some(Boolean)) grid.push(row);
+    }
+    if (grid.length >= 2 && (!best || grid.length > best.length)) {
+      best = grid;
+    }
+  }
+  return best;
+}
+
+function wagesConvertExcelToGrid_(attachment) {
+  try {
+    const token = ScriptApp.getOAuthToken();
+    const metadata = {
+      name: 'tmp_wages_' + new Date().getTime(),
+      mimeType: 'application/vnd.google-apps.spreadsheet'
+    };
+    const boundary = 'wages_boundary_' + new Date().getTime();
+    const contentType = attachment.getContentType() || 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+    const fileBytes = attachment.copyBlob().getBytes();
+    const head =
+      '--' + boundary + '\r\n' +
+      'Content-Type: application/json; charset=UTF-8\r\n\r\n' +
+      JSON.stringify(metadata) + '\r\n' +
+      '--' + boundary + '\r\n' +
+      'Content-Type: ' + contentType + '\r\n\r\n';
+    const tail = '\r\n--' + boundary + '--';
+
+    const payloadBytes = Utilities.newBlob(head).getBytes()
+      .concat(fileBytes)
+      .concat(Utilities.newBlob(tail).getBytes());
+
+    const res = UrlFetchApp.fetch(
+      'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id',
+      {
+        method: 'post',
+        contentType: 'multipart/related; boundary=' + boundary,
+        headers: { Authorization: 'Bearer ' + token },
+        payload: payloadBytes,
+        muteHttpExceptions: true
+      }
+    );
+    if (res.getResponseCode() < 200 || res.getResponseCode() >= 300) {
+      Logger.log('Excel convert skipped (HTTP ' + res.getResponseCode() + '): ' + res.getContentText());
+      return null;
+    }
+    const created = JSON.parse(res.getContentText());
+    const tempId = created && created.id;
+    if (!tempId) return null;
+    try {
+      const tempSs = SpreadsheetApp.openById(tempId);
+      const firstSheet = tempSs.getSheets()[0];
+      if (!firstSheet) return null;
+      return firstSheet.getDataRange().getDisplayValues();
+    } finally {
+      try { DriveApp.getFileById(tempId).setTrashed(true); } catch (_) {}
+    }
+  } catch (err) {
+    Logger.log('Excel convert error: ' + err.message);
+    return null;
+  }
+}
+
+function wagesExtractGridsFromMessage_(msg) {
+  const grids = [];
+  const attachments = msg.getAttachments({ includeInlineImages: false, includeAttachments: true }) || [];
+  for (let i = 0; i < attachments.length; i++) {
+    const att = attachments[i];
+    const name = String(att.getName() || '').trim();
+    const lower = name.toLowerCase();
+    const mime = String(att.getContentType() || '').toLowerCase();
+
+    // Reuse the existing Guard Info spreadsheet converter (Drive v3 Advanced Service + CSV)
+    const isSpreadsheetFile =
+      /\.(xlsx|xls|csv|ods|tsv)$/i.test(lower) ||
+      mime.indexOf('csv') !== -1 ||
+      mime.indexOf('spreadsheetml') !== -1 ||
+      mime.indexOf('ms-excel') !== -1;
+
+    if (isSpreadsheetFile) {
+      if (lower.endsWith('.tsv')) {
+        try {
+          const text = att.getDataAsString('UTF-8');
+          const tsvGrid = Utilities.parseCsv(text, '\t');
+          if (tsvGrid && tsvGrid.length >= 2) {
+            grids.push({ sourceName: name, grid: tsvGrid });
+            continue;
+          }
+        } catch (_) {}
+      }
+      if (typeof convertSpreadsheetAttachmentToTabs_ === 'function' && /\.(xlsx|xls|csv|ods)$/i.test(lower)) {
+        const conv = convertSpreadsheetAttachmentToTabs_(att);
+        if (conv && conv.ok && Array.isArray(conv.sheets)) {
+          for (let s = 0; s < conv.sheets.length; s++) {
+            const tab = conv.sheets[s];
+            if (tab && Array.isArray(tab.rows) && tab.rows.length >= 2) {
+              grids.push({
+                sourceName: name + (tab.name ? (' ' + tab.name) : ''),
+                grid: tab.rows
+              });
+            }
+          }
+          continue;
+        }
+      }
+      if (lower.endsWith('.csv') || mime.indexOf('csv') !== -1) {
+        try {
+          const text = att.getDataAsString('UTF-8');
+          const grid = Utilities.parseCsv(text);
+          if (grid && grid.length >= 2) grids.push({ sourceName: name, grid: grid });
+        } catch (_) {}
+      } else if (lower.endsWith('.xlsx') || lower.endsWith('.xls') || mime.indexOf('spreadsheetml') !== -1 || mime.indexOf('ms-excel') !== -1) {
+        const grid = wagesConvertExcelToGrid_(att);
+        if (grid && grid.length >= 2) grids.push({ sourceName: name, grid: grid });
+      }
+    }
+  }
+  if (!grids.length) {
+    const htmlGrid = wagesParseHtmlTable_(msg.getBody());
+    if (htmlGrid && htmlGrid.length >= 2) {
+      grids.push({ sourceName: 'email_table', grid: htmlGrid });
+    }
+  }
+  return grids;
+}
+
+function wagesFindHeaderRowIndex_(grid) {
+  const limit = Math.min(grid.length, 12);
+  for (let r = 0; r < limit; r++) {
+    const row = grid[r];
+    let nonEmpty = 0;
+    let hasClock = false;
+    for (let c = 0; c < row.length; c++) {
+      const cell = String(row[c] || '').trim();
+      if (!cell) continue;
+      nonEmpty++;
+      const n = wagesNormHeader_(cell);
+      if (n.indexOf('clock') !== -1 || n === 'emp id' || n === 'employee id') {
+        hasClock = true;
+      }
+    }
+    if (hasClock && nonEmpty >= 2) return r;
+  }
+  return 0;
+}
+
+function wagesDetectMonthFromGridBanner_(grid, headerRowIdx) {
+  const top = Math.min(grid.length, Math.max(headerRowIdx, 4));
+  for (let r = 0; r < top; r++) {
+    const line = (grid[r] || []).join(' ');
+    const found = wagesMonthKeyFromText_(line, null);
+    if (found) return found;
+  }
+  return '';
+}
+
+function wagesUpsertGridsIntoSheet_(grids, meta) {
+  const opts = meta || {};
+  const msgDate = opts.msgDate instanceof Date ? opts.msgDate : new Date();
+  const msgDateStr = opts.msgDateStr || Utilities.formatDate(msgDate, ATT_CONFIG.TIMEZONE, 'dd-MMM-yyyy hh:mm a');
+  const fallbackMonth = wagesMonthKeyFromText_(
+    String(opts.subject || '') + ' ' + String(opts.bodyText || '').slice(0, 600),
+    msgDate
+  );
+
+  const sheet = getOrCreateWagesSheet_();
+  const existing = wagesReadTable_(sheet);
+  const headers = existing.headers.slice();
+  const headerIndexMap = {};
+  for (let c = 0; c < headers.length; c++) {
+    headerIndexMap[wagesNormHeader_(headers[c])] = c;
+  }
+
+  const ensureHeader = function (name) {
+    const clean = String(name || '').trim();
+    if (!clean) return -1;
+    const norm = wagesNormHeader_(clean);
+    if (headerIndexMap.hasOwnProperty(norm)) return headerIndexMap[norm];
+    const idx = headers.length;
+    headers.push(clean);
+    headerIndexMap[norm] = idx;
+    return idx;
+  };
+
+  const baseMonthIdx = ensureHeader('Month');
+  const baseClockIdx = ensureHeader('Clock Number');
+  ensureHeader('Name');
+  const baseSourceDateIdx = ensureHeader('Source Mail Date');
+
+  const rows = existing.rows.map(function (r) {
+    const copy = r.slice();
+    while (copy.length < headers.length) copy.push('');
+    return copy;
+  });
+
+  const rowIndexByKey = {};
+  for (let r = 0; r < rows.length; r++) {
+    const m = String(rows[r][baseMonthIdx] || '').trim();
+    const cl = wagesStripZeros_(rows[r][baseClockIdx]) || wagesNormClock_(rows[r][baseClockIdx]).toLowerCase();
+    if (m && cl) rowIndexByKey[m + '::' + cl] = r;
+  }
+
+  let importedRows = 0;
+  let updatedRows = 0;
+  const monthsTouched = {};
+
+  for (let g = 0; g < grids.length; g++) {
+    const grid = grids[g].grid;
+    if (!Array.isArray(grid) || grid.length < 2) continue;
+    const headerRowIdx = wagesFindHeaderRowIndex_(grid);
+    const rawHeaders = grid[headerRowIdx];
+    if (!rawHeaders || !rawHeaders.length) continue;
+
+    const colMap = [];
+    let srcClockCol = -1;
+    let srcMonthCol = -1;
+    for (let c = 0; c < rawHeaders.length; c++) {
+      const hLabel = String(rawHeaders[c] || '').trim();
+      if (!hLabel) {
+        colMap.push(-1);
+        continue;
+      }
+      const hNorm = wagesNormHeader_(hLabel);
+      if (hNorm === 'clock' || hNorm === 'clock no' || hNorm === 'clock number' || hNorm === 'emp id' || hNorm === 'employee id') {
+        if (srcClockCol === -1) srcClockCol = c;
+        colMap.push(baseClockIdx);
+      } else if (hNorm === 'month' || hNorm === 'wage month' || hNorm === 'salary month' || hNorm === 'payroll month') {
+        if (srcMonthCol === -1) srcMonthCol = c;
+        colMap.push(baseMonthIdx);
+      } else {
+        colMap.push(ensureHeader(hLabel));
+      }
+    }
+    if (srcClockCol === -1) continue;
+
+    const bannerMonth = wagesDetectMonthFromGridBanner_(grid, headerRowIdx);
+    const gridMonth = bannerMonth || wagesMonthKeyFromText_(grids[g].sourceName, null) || fallbackMonth;
+
+    for (let r = headerRowIdx + 1; r < grid.length; r++) {
+      const srcRow = grid[r];
+      const clockVal = wagesNormClock_(srcRow[srcClockCol]);
+      if (!clockVal || !/\d/.test(clockVal)) continue;
+      if (/^(total|grand\s*total|sub\s*total|sl|clock)/i.test(clockVal)) continue;
+
+      const monthRaw = srcMonthCol !== -1 ? String(srcRow[srcMonthCol] || '').trim() : '';
+      const monthVal = monthRaw ? wagesMonthKeyFromText_(monthRaw, msgDate) : (gridMonth || fallbackMonth);
+      const key = monthVal + '::' + (wagesStripZeros_(clockVal) || clockVal.toLowerCase());
+
+      let targetRow;
+      let isUpdate = false;
+      if (rowIndexByKey.hasOwnProperty(key)) {
+        targetRow = rows[rowIndexByKey[key]];
+        isUpdate = true;
+      } else {
+        targetRow = new Array(headers.length).fill('');
+      }
+      while (targetRow.length < headers.length) targetRow.push('');
+
+      for (let c = 0; c < srcRow.length; c++) {
+        const dstIdx = colMap[c];
+        if (dstIdx === -1 || dstIdx === undefined) continue;
+        const val = String(srcRow[c] === null || srcRow[c] === undefined ? '' : srcRow[c]).trim();
+        if (val !== '') targetRow[dstIdx] = val;
+      }
+      targetRow[baseMonthIdx] = monthVal;
+      targetRow[baseClockIdx] = clockVal;
+      targetRow[baseSourceDateIdx] = msgDateStr;
+
+      if (isUpdate) {
+        updatedRows++;
+      } else {
+        rowIndexByKey[key] = rows.length;
+        rows.push(targetRow);
+        importedRows++;
+      }
+      monthsTouched[monthVal] = true;
+    }
+  }
+
+  if (importedRows > 0 || updatedRows > 0) {
+    for (let r = 0; r < rows.length; r++) {
+      while (rows[r].length < headers.length) rows[r].push('');
+    }
+    sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+    sheet.getRange(1, 1, 1, headers.length).setFontWeight('bold');
+    sheet.setFrozenRows(1);
+    if (rows.length > 0) {
+      sheet.getRange(2, 1, rows.length, headers.length).setValues(rows);
+    }
+  }
+
+  return {
+    importedRows: importedRows,
+    updatedRows: updatedRows,
+    totalRecords: rows.length,
+    monthsTouched: Object.keys(monthsTouched).sort().reverse()
+  };
+}
+
+/**
+ * Shared helper invoked automatically by processEmailGuardsSync_ whenever a
+ * Wage Summary email arrives, keeping GuardsMaster AND Wages tab in sync.
+ */
+function wagesImportTabs_(tabs, meta) {
+  if (!Array.isArray(tabs) || !tabs.length) return { importedRows: 0, updatedRows: 0, totalRecords: 0, monthsTouched: [] };
+  const opts = meta || {};
+  const grids = [];
+  for (let i = 0; i < tabs.length; i++) {
+    const t = tabs[i];
+    if (t && Array.isArray(t.rows) && t.rows.length >= 2) {
+      grids.push({
+        sourceName: String(opts.sourceName || '') + (t.name ? (' ' + t.name) : ''),
+        grid: t.rows
+      });
+    }
+  }
+  if (!grids.length) return { importedRows: 0, updatedRows: 0, totalRecords: 0, monthsTouched: [] };
+  const res = wagesUpsertGridsIntoSheet_(grids, opts);
+  const nowLabel = Utilities.formatDate(new Date(), ATT_CONFIG.TIMEZONE, 'dd-MMM-yyyy hh:mm a');
+  wagesSaveLastImport_({
+    at: nowLabel,
+    rows: res.totalRecords,
+    importedRows: res.importedRows,
+    updatedRows: res.updatedRows,
+    processedEmails: 1
+  });
+  return res;
+}
+
+function wagesLooksLikeWageData_(subject, grids) {
+  const subj = String(subject || '').toLowerCase();
+  if (/\b(wage\s*sum|wage\s*summary|wage|wages|salary|payroll|pay\s*slip|payslip)\b|বেতন|মজুরি/.test(subj)) {
+    return true;
+  }
+  for (let g = 0; g < grids.length; g++) {
+    const nm = String((grids[g] && grids[g].sourceName) || '').toLowerCase();
+    if (/\b(wage\s*sum|wage\s*summary|wage|wages|salary|payroll|pay\s*slip|payslip)\b|বেতন|মজুরি/.test(nm)) {
+      return true;
+    }
+    const grid = grids[g] && grids[g].grid;
+    if (!Array.isArray(grid) || grid.length < 2) continue;
+    const hr = wagesFindHeaderRowIndex_(grid);
+    const headers = grid[hr] || [];
+    for (let c = 0; c < headers.length; c++) {
+      const h = wagesNormHeader_(headers[c]);
+      if (/\b(net payable|net pay|net salary|net wage|gross salary|gross pay|gross|basic salary|total payable|take home|wage|wages|salary|payroll|deduction|overtime)\b/.test(h)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+function importLatestWageEmailsToSheet(options) {
+  const opts = options || {};
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) {
+    return {
+      ok: false,
+      code: 'BUSY',
+      message: 'Another wage import is currently running. Please wait a moment.'
+    };
+  }
+  try {
+    const props = PropertiesService.getScriptProperties();
+    const rawIds = props.getProperty(WAGES_CONFIG_.PROCESSED_IDS_KEY);
+    const processedList = rawIds ? JSON.parse(rawIds) : [];
+    const processedSet = {};
+    for (let i = 0; i < processedList.length; i++) processedSet[processedList[i]] = true;
+
+    const query = opts.query || wagesGetGmailQuery_();
+    const allowedSet = wagesGetAllowedSenderSet_();
+    const hasAllowedList = Object.keys(allowedSet).length > 0;
+    const threads = GmailApp.search(query, 0, WAGES_CONFIG_.MAX_THREADS);
+
+    let processedEmails = 0;
+    let skippedEmails = 0;
+    let skippedUnauthorized = 0;
+    let importedRows = 0;
+    let updatedRows = 0;
+    let totalRecords = 0;
+    const monthsTouched = {};
+
+    for (let t = 0; t < threads.length; t++) {
+      const messages = threads[t].getMessages();
+      for (let m = 0; m < messages.length; m++) {
+        const msg = messages[m];
+        const msgId = msg.getId();
+        if (!opts.force && processedSet[msgId]) {
+          skippedEmails++;
+          continue;
+        }
+        // Match the exact same sender authorization policy as Guard Info email sync
+        if (hasAllowedList && typeof extractEmailAddress_ === 'function') {
+          const senderEmail = extractEmailAddress_(msg.getFrom());
+          if (!senderEmail || !allowedSet[senderEmail]) {
+            skippedUnauthorized++;
+            continue;
+          }
+        }
+
+        const grids = wagesExtractGridsFromMessage_(msg);
+        if (!grids.length) {
+          skippedEmails++;
+          continue;
+        }
+
+        const subject = msg.getSubject() || '';
+        if (!wagesLooksLikeWageData_(subject, grids)) {
+          skippedEmails++;
+          continue;
+        }
+
+        const msgDate = msg.getDate();
+        const msgDateStr = Utilities.formatDate(msgDate, ATT_CONFIG.TIMEZONE, 'dd-MMM-yyyy hh:mm a');
+        const res = wagesUpsertGridsIntoSheet_(grids, {
+          subject: subject,
+          bodyText: String(msg.getPlainBody() || '').slice(0, 600),
+          msgDate: msgDate,
+          msgDateStr: msgDateStr
+        });
+
+        totalRecords = res.totalRecords;
+        if (res.importedRows > 0 || res.updatedRows > 0) {
+          importedRows += res.importedRows;
+          updatedRows += res.updatedRows;
+          for (let k = 0; k < res.monthsTouched.length; k++) {
+            monthsTouched[res.monthsTouched[k]] = true;
+          }
+          processedEmails++;
+          if (!processedSet[msgId]) {
+            processedList.push(msgId);
+            processedSet[msgId] = true;
+          }
+        } else {
+          skippedEmails++;
+        }
+      }
+    }
+
+    if (!totalRecords) {
+      totalRecords = wagesReadTable_(getOrCreateWagesSheet_()).rows.length;
+    }
+
+    const trimmedIds = processedList.slice(-WAGES_CONFIG_.MAX_PROCESSED_IDS);
+    props.setProperty(WAGES_CONFIG_.PROCESSED_IDS_KEY, JSON.stringify(trimmedIds));
+
+    const nowLabel = Utilities.formatDate(new Date(), ATT_CONFIG.TIMEZONE, 'dd-MMM-yyyy hh:mm a');
+    const lastInfo = {
+      at: nowLabel,
+      rows: totalRecords,
+      importedRows: importedRows,
+      updatedRows: updatedRows,
+      processedEmails: processedEmails
+    };
+    wagesSaveLastImport_(lastInfo);
+
+    const message = processedEmails > 0
+      ? ('Imported ' + importedRows + ' new and updated ' + updatedRows + ' wage record(s) from ' + processedEmails + ' email(s).')
+      : ('No new wage mails found from your authorized Guard Info senders' + (skippedUnauthorized > 0 ? ' (' + skippedUnauthorized + ' from other senders skipped).' : '.'));
+
+    return {
+      ok: true,
+      processedEmails: processedEmails,
+      skippedEmails: skippedEmails,
+      skippedUnauthorized: skippedUnauthorized,
+      importedRows: importedRows,
+      updatedRows: updatedRows,
+      monthsTouched: Object.keys(monthsTouched).sort().reverse(),
+      totalRecords: totalRecords,
+      lastImport: lastInfo,
+      message: message
+    };
+  } finally {
+    try { lock.releaseLock(); } catch (_) {}
+  }
+}
+
+
