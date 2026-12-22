@@ -42,8 +42,13 @@ import {
   seedAdminUserInFirestore,
   seedDeveloperUserInFirestore,
   testConnection,
-  subscribeToLatestAppNotifications
+  subscribeToLatestAppNotifications,
+  subscribeToBrimpStaffInFirestore
 } from './src/firebaseClient.ts';
+import {
+  findMatchedBrimpStaff,
+  getBanglaBalanceSummary
+} from './src/brimp/brimpMatch.ts';
 import {
   initPfExportModule,
   refreshPfExportLanguage
@@ -96,6 +101,94 @@ import {
 let brimpMounted = false;
 let brimpMountPromise = null;
 let brimpMountMod = null;
+let brimpStaffMenuMap = null;
+let brimpStaffMenuUnsub = null;
+
+function getCachedBrimpStaffMap() {
+  if (brimpStaffMenuMap && typeof brimpStaffMenuMap === 'object') {
+    return brimpStaffMenuMap;
+  }
+  try {
+    const raw = localStorage.getItem('g4s_imprest_staff_v1');
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        brimpStaffMenuMap = parsed;
+        return parsed;
+      }
+    }
+  } catch (_) {}
+  return {};
+}
+
+function getMatchedBrimpAccountForCurrentUser() {
+  if (isDeveloperLoggedIn()) return null;
+  const user = getCurrentBrimpDevUser();
+  if (!user) return null;
+  return findMatchedBrimpStaff(getCachedBrimpStaffMap(), user);
+}
+
+function hasMatchedBrimpAccountForCurrentUser() {
+  return Boolean(getMatchedBrimpAccountForCurrentUser());
+}
+
+function syncPortalBanglaImprestBanners(matchedEntry, canShow) {
+  const targets = [
+    ['att-home-imprest-banner', 'att-home-imprest-banner-text'],
+    ['tools-profile-imprest-banner', 'tools-profile-imprest-banner-text']
+  ];
+  const staff = matchedEntry ? matchedEntry[1] : null;
+  const shouldShow = Boolean(canShow && staff);
+  const summary = shouldShow ? getBanglaBalanceSummary(Number(staff.balance || 0)) : null;
+
+  targets.forEach(([wrapId, textId]) => {
+    const wrap = document.getElementById(wrapId);
+    const textEl = document.getElementById(textId);
+    if (!wrap) return;
+    wrap.classList.toggle('hidden', !shouldShow);
+    if (!shouldShow || !summary) {
+      wrap.classList.remove('is-payable', 'is-receivable');
+      if (textEl) textEl.textContent = '';
+      return;
+    }
+    wrap.classList.toggle('is-payable', summary.tone === 'payable');
+    wrap.classList.toggle('is-receivable', summary.tone === 'receivable');
+    if (textEl) {
+      textEl.textContent = summary.text;
+    }
+  });
+}
+
+function syncBrimpMenuVisibilitySubscription() {
+  const officerOn = isOfficerLoggedIn();
+  const adminOn = isAttendanceAdminLoggedIn();
+  const devOn = isDeveloperLoggedIn();
+  const needListener = Boolean((officerOn || adminOn) && !devOn);
+
+  if (!needListener) {
+    brimpStaffMenuMap = null;
+    if (typeof brimpStaffMenuUnsub === 'function') {
+      try {
+        brimpStaffMenuUnsub();
+      } catch (_) {}
+      brimpStaffMenuUnsub = null;
+    }
+    return;
+  }
+
+  if (brimpStaffMenuUnsub) return;
+
+  brimpStaffMenuUnsub = subscribeToBrimpStaffInFirestore(
+    (staffMap) => {
+      brimpStaffMenuMap = staffMap && typeof staffMap === 'object' ? staffMap : {};
+      try {
+        localStorage.setItem('g4s_imprest_staff_v1', JSON.stringify(brimpStaffMenuMap));
+      } catch (_) {}
+      syncAppAuthChrome(isAnyUserLoggedIn());
+    },
+    () => {}
+  );
+}
 
 function getCurrentBrimpDevUser() {
   if (isDeveloperLoggedIn()) {
@@ -792,9 +885,11 @@ function init() {
   });
   window.addEventListener('g4s:officer-profile-synced', () => {
     refreshToolsProfileView({ skipCloudFetch: true });
+    syncAppAuthChrome(isAnyUserLoggedIn());
   });
   window.addEventListener('g4s:admin-profile-synced', () => {
     refreshToolsProfileView({ skipCloudFetch: true });
+    syncAppAuthChrome(isAnyUserLoggedIn());
   });
   window.addEventListener('g4s:open-profile-edit', () => {
     setToolsProfilePanel('edit', { focusInput: true, scroll: true });
@@ -5327,9 +5422,18 @@ function syncAppAuthChrome(anyLoggedIn) {
   if (toolsDevSection) {
     toolsDevSection.classList.toggle('hidden', nonDev);
   }
+  syncBrimpMenuVisibilitySubscription();
+  const matchedBrimpEntry =
+    anyLoggedIn && !devOn ? getMatchedBrimpAccountForCurrentUser() : null;
+  const showMyImprestMenu = Boolean(matchedBrimpEntry);
+  syncPortalBanglaImprestBanners(matchedBrimpEntry, showMyImprestMenu);
   const toolsMyImprestLink = document.getElementById('tools-my-imprest-link');
   if (toolsMyImprestLink) {
-    toolsMyImprestLink.classList.toggle('hidden', !anyLoggedIn || devOn);
+    toolsMyImprestLink.classList.toggle('hidden', !showMyImprestMenu);
+  }
+  const toolsFinanceMyImprestLink = document.getElementById('tools-finance-my-imprest-link');
+  if (toolsFinanceMyImprestLink) {
+    toolsFinanceMyImprestLink.classList.toggle('hidden', !showMyImprestMenu);
   }
   if (els.toolsBrimpLink) {
     els.toolsBrimpLink.classList.toggle('hidden', nonDev);
@@ -5573,7 +5677,10 @@ function setToolsProfilePanel(mode, { focusInput = false, scroll = false } = {})
 async function refreshToolsProfileView({ skipCloudFetch = false } = {}) {
   const officerOn = isOfficerLoggedIn();
   const adminOn = isAttendanceAdminLoggedIn();
+  const devOn = isDeveloperLoggedIn();
   const anyOn = officerOn || adminOn;
+  const matchedBrimpEntry = anyOn && !devOn ? getMatchedBrimpAccountForCurrentUser() : null;
+  syncPortalBanglaImprestBanners(matchedBrimpEntry, Boolean(matchedBrimpEntry));
 
   const summaryCard = document.getElementById('tools-profile-summary-card');
   const summaryName = document.getElementById('tools-profile-summary-name');

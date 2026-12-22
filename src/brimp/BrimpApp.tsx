@@ -30,6 +30,12 @@ import {
   subscribeToBrimpStaffInFirestore,
   type BrimpRequestDoc,
 } from '../firebaseClient';
+import {
+  findMatchedBrimpStaff,
+  getBanglaBalanceSummary,
+  getBanglaOpeningBalanceSummary,
+  toBanglaDigits,
+} from './brimpMatch';
 
 export interface BrimpDevUser {
   username: string;
@@ -41,11 +47,6 @@ export interface BrimpDevUser {
   designation?: string;
   role: string;
 }
-
-const normalizePhoneTail = (raw?: string) => {
-  const digits = String(raw || '').replace(/\D/g, '');
-  return digits.length > 10 ? digits.slice(-10) : digits;
-};
 
 const cleanImportId = (raw: string, prefix: string, idx: number) => {
   const s = String(raw || '')
@@ -378,6 +379,7 @@ export default function App({
   const canReadVault = isDeveloper || isOfficerView;
   const isLoggedIn = isDeveloper;
   const [officerSearch, setOfficerSearch] = useState('');
+  const [officerPeriod, setOfficerPeriod] = useState<'current' | 'last'>('current');
   const [isOnline, setIsOnline] = useState<boolean>(
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
@@ -969,85 +971,106 @@ export default function App({
   // Match Logged-In Officer/Admin to their personal BRIMP staff account (View & Propose)
   const matchedOfficerAccount = useMemo(() => {
     if (!isOfficerView || !devUser) return null;
-    const candidateCodes = Array.from(
-      new Set(
-        [devUser.personnelCode, devUser.username, devUser.secondaryCode]
-          .map((v) => String(v || '').trim().toLowerCase())
-          .filter(Boolean)
-      )
-    );
-    const targetPhone = normalizePhoneTail(devUser.phone);
-    const targetEmail = String(devUser.email || '').trim().toLowerCase();
-    const targetName = String(devUser.displayName || '').trim().toLowerCase();
-
-    const entries = Object.entries(staffData);
-    let matched: [string, StaffMember] | undefined;
-
-    if (candidateCodes.length > 0) {
-      matched = entries.find(([, s]) => {
-        const cu = String(s.clockUsername || '').trim().toLowerCase();
-        return Boolean(cu) && candidateCodes.includes(cu);
-      });
-    }
-    if (!matched && candidateCodes.length > 0) {
-      matched = entries.find(([id]) => candidateCodes.includes(id.trim().toLowerCase()));
-    }
-    if (!matched && targetPhone.length >= 7) {
-      matched = entries.find(([, s]) => {
-        const sp = normalizePhoneTail(s.phone);
-        return sp.length >= 7 && sp === targetPhone;
-      });
-    }
-    if (!matched && targetEmail) {
-      matched = entries.find(
-        ([, s]) => String(s.email || '').trim().toLowerCase() === targetEmail
-      );
-    }
-    if (!matched && targetName) {
-      matched = entries.find(
-        ([, s]) => String(s.name || '').trim().toLowerCase() === targetName
-      );
-    }
+    const matched = findMatchedBrimpStaff(staffData, devUser);
     if (!matched) return null;
 
     const [staffId, staff] = matched;
     const ascLogs = Object.entries(logsMap)
       .map(([key, val]) => ({ key, ...val }))
       .filter((l) => l.staffId === staffId)
-      .sort((a, b) => (a.ts || 0) - (b.ts || 0));
+      .sort((a, b) => {
+        const dateCmp = String(a.date || '').localeCompare(String(b.date || ''));
+        if (dateCmp !== 0) return dateCmp;
+        return (a.ts || 0) - (b.ts || 0);
+      });
 
-    let running = 0;
-    let totalIn = 0;
-    let totalOut = 0;
+    let rawRunning = 0;
+    ascLogs.forEach((l) => {
+      const amt = Number(l.amount || 0);
+      rawRunning += l.type === 'income' ? amt : -amt;
+    });
+
+    const balance = Number.isFinite(Number(staff.balance))
+      ? Number(staff.balance)
+      : rawRunning;
+    // Account for any initial balance stored directly on the staff profile without a log
+    const baseOffset = Number.isFinite(Number(staff.balance))
+      ? Number(staff.balance) - rawRunning
+      : 0;
+
+    let running = baseOffset;
     const withBal = ascLogs.map((l) => {
       const amt = Number(l.amount || 0);
       if (l.type === 'income') {
         running += amt;
-        totalIn += amt;
       } else {
         running -= amt;
-        totalOut += amt;
       }
       return { ...l, amount: amt, runningBal: running };
     });
 
-    const latestDesc = [...withBal].reverse();
-    const balance = Number.isFinite(Number(staff.balance))
-      ? Number(staff.balance)
-      : running;
+    const allLogsDesc = [...withBal].reverse();
 
-    const myRequests = requestsList.filter((r) => r.staffId === staffId);
+    const nowDhaka = getDhakaDateObj();
+    const currentMonthKey = getDhakaMonthKey();
+    const lastMonthObj = new Date(nowDhaka.getFullYear(), nowDhaka.getMonth() - 1, 1);
+    const lastMonthKey = `${lastMonthObj.getFullYear()}-${String(
+      lastMonthObj.getMonth() + 1
+    ).padStart(2, '0')}`;
+    const formatMonthLabel = (dt: Date) =>
+      dt.toLocaleString('en-US', { month: 'short', year: 'numeric' });
+    const currentMonthLabel = formatMonthLabel(nowDhaka);
+    const lastMonthLabel = formatMonthLabel(lastMonthObj);
+
+    const activeMonthKey = officerPeriod === 'last' ? lastMonthKey : currentMonthKey;
+    const activeMonthLabel =
+      officerPeriod === 'last' ? lastMonthLabel : currentMonthLabel;
+    const monthStartDate = `${activeMonthKey}-01`;
+
+    let openingBalance = baseOffset;
+    withBal.forEach((l) => {
+      if (String(l.date || '') < monthStartDate) {
+        openingBalance += l.type === 'income' ? l.amount : -l.amount;
+      }
+    });
+
+    const periodLogs = allLogsDesc.filter((l) =>
+      String(l.date || '').startsWith(activeMonthKey)
+    );
+
+    let totalIn = 0;
+    let totalOut = 0;
+    periodLogs.forEach((l) => {
+      if (l.type === 'income') totalIn += l.amount;
+      else totalOut += l.amount;
+    });
+
+    const closingBalance = openingBalance + totalIn - totalOut;
+
+    const myRequests = requestsList.filter(
+      (r) =>
+        r.staffId === staffId &&
+        (r.status === 'pending' || String(r.date || '').startsWith(activeMonthKey))
+    );
 
     return {
       staffId,
       staff,
       balance,
+      openingBalance,
+      closingBalance,
       totalIn,
       totalOut,
-      logs: latestDesc,
+      logs: periodLogs,
+      lastTxnDate: allLogsDesc[0]?.date,
+      activeMonthKey,
+      monthStartDate,
+      activeMonthLabel,
+      currentMonthLabel,
+      lastMonthLabel,
       myRequests,
     };
-  }, [isOfficerView, devUser, staffData, logsMap, requestsList]);
+  }, [isOfficerView, devUser, staffData, logsMap, requestsList, officerPeriod]);
 
   // Derived Sorted Staff Keys & G4S ID Helper
   const sortedStaffKeys = useMemo(() => Object.keys(staffData).sort(), [staffData]);
@@ -2041,27 +2064,38 @@ export default function App({
   const exportOfficerPDF = async (action: 'share' | 'save') => {
     if (!matchedOfficerAccount || exportingOfficerPdf) return;
     setExportingOfficerPdf(true);
-    const filename = `My_Imprest_${matchedOfficerAccount.staffId}_${getDhakaDate()}.pdf`;
-    const task = startPdfTask('Personal Imprest A4 PDF', 'Preparing statement...');
+    const filename = `Transactions_${matchedOfficerAccount.staffId}_${matchedOfficerAccount.activeMonthKey}.pdf`;
+    const task = startPdfTask('Transactions A4 PDF', `Preparing ${matchedOfficerAccount.activeMonthLabel} statement...`);
     try {
       const pdf = await generateOfficerA4Pdf({
         logoSrc: EMBEDDED_LOGO_B64,
-        dateStr: getDhakaDate(),
+        dateStr: `${matchedOfficerAccount.activeMonthLabel} (Printed ${getDhakaDate()})`,
         staffName: matchedOfficerAccount.staff.name,
         desig: matchedOfficerAccount.staff.desig || 'Officer',
         g4sId: getStaffG4SId(matchedOfficerAccount.staffId),
-        balanceStr: fmt(matchedOfficerAccount.balance),
+        balanceStr: fmt(matchedOfficerAccount.closingBalance),
         totalInStr: fmt(matchedOfficerAccount.totalIn),
         totalOutStr: fmt(matchedOfficerAccount.totalOut),
-        rows: [...matchedOfficerAccount.logs].reverse().map((r) => ({
-          date: r.date,
-          trxId: getTxnId(r.key),
-          cat: r.cat || '-',
-          note: r.note || '-',
-          cashIn: r.type === 'income' ? fmt(r.amount) : '-',
-          cashOut: r.type !== 'income' ? fmt(r.amount) : '-',
-          balance: fmt(r.runningBal),
-        })),
+        rows: [
+          {
+            date: matchedOfficerAccount.monthStartDate,
+            trxId: 'B/F',
+            cat: 'Opening Balance',
+            note: `Balance brought forward before ${matchedOfficerAccount.activeMonthLabel}`,
+            cashIn: '-',
+            cashOut: '-',
+            balance: fmt(matchedOfficerAccount.openingBalance),
+          },
+          ...[...matchedOfficerAccount.logs].reverse().map((r) => ({
+            date: r.date,
+            trxId: getTxnId(r.key),
+            cat: r.cat || '-',
+            note: r.note || '-',
+            cashIn: r.type === 'income' ? fmt(r.amount) : '-',
+            cashOut: r.type !== 'income' ? fmt(r.amount) : '-',
+            balance: fmt(r.runningBal),
+          })),
+        ],
         signal: task.signal,
         onProgress: (pct, detail) => task.update(pct, detail),
       });
@@ -2076,8 +2110,8 @@ export default function App({
           dataUri,
           filename,
           mimeType: 'application/pdf',
-          title: 'My Imprest Statement',
-          text: `${matchedOfficerAccount.staff.name} Imprest Statement (${getDhakaDate()})`,
+          title: 'Transactions Statement',
+          text: `${matchedOfficerAccount.staff.name} Transactions (${matchedOfficerAccount.activeMonthLabel})`,
         });
         if (res === 'saved') showToast(`Saved ${filename}`, 'success');
       } else {
@@ -2101,17 +2135,23 @@ export default function App({
 
   const shareOfficerText = async () => {
     if (!matchedOfficerAccount) return;
+    const { text: bnSummary } = getBanglaBalanceSummary(matchedOfficerAccount.balance);
+    const { text: bnOpeningSummary } = getBanglaOpeningBalanceSummary(
+      matchedOfficerAccount.openingBalance
+    );
     const text = [
-      '*G4S Cumilla Branch · My Imprest Statement*',
+      '*G4S Cumilla Branch · Transactions*',
       `Name: ${matchedOfficerAccount.staff.name}`,
-      `Date: ${getDhakaDate()}`,
-      `Current Balance: ${fmt(matchedOfficerAccount.balance)}`,
-      `Total Cash In: ${fmt(matchedOfficerAccount.totalIn)}`,
-      `Total Cash Out: ${fmt(matchedOfficerAccount.totalOut)}`,
+      `Month: ${matchedOfficerAccount.activeMonthLabel}`,
+      bnSummary,
+      bnOpeningSummary,
+      `Month Cash In: ${fmt(matchedOfficerAccount.totalIn)}`,
+      `Month Cash Out: ${fmt(matchedOfficerAccount.totalOut)}`,
+      `Closing Balance: ${fmt(matchedOfficerAccount.closingBalance)}`,
       `Transactions: ${matchedOfficerAccount.logs.length}`,
     ].join('\n');
     try {
-      const res = await shareTextSmart('My Imprest Statement', text);
+      const res = await shareTextSmart('Transactions Statement', text);
       if (res === 'copied') showToast('Statement copied to clipboard!', 'success');
     } catch {
       showToast('Could not share statement.', 'error');
@@ -2331,95 +2371,189 @@ export default function App({
 
               {matchedOfficerAccount ? (
                 <>
-                  {/* Compact Minimal Balance & Totals Grid */}
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
-                    <div className="md:col-span-2 w-full brimp-vault-hero px-3 py-2.5 flex flex-col justify-between gap-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span className="brimp-vault-icon">
-                            <i className="fa-solid fa-wallet text-xs"></i>
+                  {/* Always-Bangla Balance Card (replaces old Central Vault Balance card) */}
+                  {(() => {
+                    const bal = matchedOfficerAccount.balance;
+                    const lastTxnDate = matchedOfficerAccount.lastTxnDate;
+                    const { text: statementText, tone } = getBanglaBalanceSummary(bal);
+                    const isReceivable = tone === 'receivable';
+                    const isPayable = tone === 'payable';
+                    return (
+                      <div
+                        className={`px-4 py-3.5 rounded-[16px] border flex items-center justify-between gap-3 ${
+                          isPayable
+                            ? 'bg-[var(--danger-soft)] border-[rgba(220,38,38,0.28)]'
+                            : 'bg-[var(--accent-soft)] border-[var(--accent-border)]'
+                        }`}
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span
+                            className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${
+                              isPayable
+                                ? 'bg-[var(--bg-card)] border-[rgba(220,38,38,0.28)] text-[var(--danger)]'
+                                : 'bg-[var(--bg-card)] border-[var(--accent-border)] text-[var(--accent)]'
+                            }`}
+                          >
+                            <i
+                              className={`fa-solid ${
+                                isPayable
+                                  ? 'fa-circle-exclamation'
+                                  : isReceivable
+                                  ? 'fa-hand-holding-dollar'
+                                  : 'fa-scale-balanced'
+                              } text-base`}
+                            ></i>
                           </span>
                           <div className="min-w-0">
-                            <p className="text-[11.5px] font-bold brimp-vault-title leading-tight truncate">
-                              Central Vault Balance
+                            <p className="text-[11px] font-bold text-[var(--text-secondary)] leading-tight">
+                              অফিসের সাথে সর্বশেষ হিসাব
                             </p>
-                            <p className="text-[10.5px] brimp-vault-sub leading-tight truncate">
-                              {matchedOfficerAccount.staff.name}
-                              {matchedOfficerAccount.staff.desig
-                                ? ` · ${matchedOfficerAccount.staff.desig}`
-                                : ''}
+                            <p
+                              className={`text-[14.5px] sm:text-base font-extrabold leading-snug mt-0.5 break-words ${
+                                isPayable ? 'text-[var(--danger)]' : 'text-[var(--accent)]'
+                              }`}
+                            >
+                              {statementText}
+                            </p>
+                            {lastTxnDate && (
+                              <p className="text-[10.5px] font-semibold text-[var(--text-secondary)] mt-0.5">
+                                সর্বশেষ লেনদেন: {toBanglaDigits(lastTxnDate)}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })()}
+
+                  {/* Month Selector + Selected Month Cash In / Out */}
+                  <div className="space-y-2.5">
+                    <div
+                      className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)]"
+                      role="tablist"
+                      aria-label="Select Month"
+                    >
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={officerPeriod === 'current'}
+                        onClick={() => setOfficerPeriod('current')}
+                        className={`py-2 px-3 rounded-lg text-[11.5px] font-bold transition-colors cursor-pointer ${
+                          officerPeriod === 'current'
+                            ? 'bg-[var(--accent)] text-white shadow-sm'
+                            : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                        }`}
+                      >
+                        This Month ({matchedOfficerAccount.currentMonthLabel})
+                      </button>
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={officerPeriod === 'last'}
+                        onClick={() => setOfficerPeriod('last')}
+                        className={`py-2 px-3 rounded-lg text-[11.5px] font-bold transition-colors cursor-pointer ${
+                          officerPeriod === 'last'
+                            ? 'bg-[var(--accent)] text-white shadow-sm'
+                            : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                        }`}
+                      >
+                        Last Month ({matchedOfficerAccount.lastMonthLabel})
+                      </button>
+                    </div>
+
+                    {(() => {
+                      const { text: openingBnText, tone: openingTone } =
+                        getBanglaOpeningBalanceSummary(matchedOfficerAccount.openingBalance);
+                      const isOpenPayable = openingTone === 'payable';
+                      return (
+                        <div className="space-y-2">
+                          <div
+                            className={`px-3 py-2.5 rounded-[12px] border flex items-start gap-2.5 ${
+                              isOpenPayable
+                                ? 'bg-[var(--danger-soft)] border-[rgba(220,38,38,0.25)]'
+                                : 'bg-[var(--bg-card)] border-[var(--border-color)]'
+                            }`}
+                          >
+                            <span
+                              className={`w-7 h-7 rounded-lg border flex items-center justify-center shrink-0 mt-0.5 ${
+                                isOpenPayable
+                                  ? 'bg-[var(--bg-card)] border-[rgba(220,38,38,0.28)] text-[var(--danger)]'
+                                  : 'bg-[var(--bg-main)] border-[var(--border-color)] text-[var(--text-secondary)]'
+                              }`}
+                            >
+                              <i className="fa-solid fa-flag-checkered text-[10px]"></i>
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <p
+                                className={`text-[12px] font-bold leading-snug break-words ${
+                                  isOpenPayable
+                                    ? 'text-[var(--danger)]'
+                                    : 'text-[var(--text-primary)]'
+                                }`}
+                              >
+                                {openingBnText}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-2">
+                            <div className="brimp-stat-in px-3 py-2 rounded-[12px] flex items-center justify-between gap-2">
+                              <div className="min-w-0">
+                                <p className="text-[10.5px] font-semibold text-[var(--text-secondary)] truncate">
+                                  অফিসে জমা · In
+                                </p>
+                                <p className="text-[15px] font-extrabold text-[var(--accent)] tabular-nums leading-tight mt-0.5">
+                                  ৳
+                                  {matchedOfficerAccount.totalIn.toLocaleString('en-BD', {
+                                    minimumFractionDigits: 0,
+                                    maximumFractionDigits: 2,
+                                  })}
+                                </p>
+                              </div>
+                              <span className="w-7 h-7 rounded-lg bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent)] flex items-center justify-center shrink-0">
+                                <i className="fa-solid fa-arrow-down-long text-[11px]"></i>
+                              </span>
+                            </div>
+                            <div className="brimp-stat-out px-3 py-2 rounded-[12px] flex items-center justify-between gap-2">
+                              <div className="min-w-0">
+                                <p className="text-[10.5px] font-semibold text-[var(--text-secondary)] truncate">
+                                  উত্তোলন · Out
+                                </p>
+                                <p className="text-[15px] font-extrabold text-[var(--danger)] tabular-nums leading-tight mt-0.5">
+                                  ৳
+                                  {matchedOfficerAccount.totalOut.toLocaleString('en-BD', {
+                                    minimumFractionDigits: 0,
+                                    maximumFractionDigits: 2,
+                                  })}
+                                </p>
+                              </div>
+                              <span className="w-7 h-7 rounded-lg bg-[var(--danger-soft)] border border-[rgba(220,38,38,0.28)] text-[var(--danger)] flex items-center justify-center shrink-0">
+                                <i className="fa-solid fa-arrow-up-long text-[11px]"></i>
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="px-3 py-2 rounded-[12px] bg-[var(--bg-card)] border border-[var(--border-strong)] flex items-center justify-between gap-2">
+                            <p className="text-[11px] font-semibold text-[var(--text-secondary)]">
+                              সমাপনী জের · Closing ({matchedOfficerAccount.activeMonthLabel})
+                            </p>
+                            <p
+                              className={`text-[14.5px] font-extrabold tabular-nums shrink-0 ${
+                                matchedOfficerAccount.closingBalance < 0
+                                  ? 'text-[var(--danger)]'
+                                  : 'text-[var(--accent)]'
+                              }`}
+                            >
+                              {matchedOfficerAccount.closingBalance < 0 ? '-' : ''}৳
+                              {Math.abs(matchedOfficerAccount.closingBalance).toLocaleString('en-BD', {
+                                minimumFractionDigits: 0,
+                                maximumFractionDigits: 2,
+                              })}
                             </p>
                           </div>
                         </div>
-                        <span className="brimp-vault-badge">
-                          {matchedOfficerAccount.balance > 0
-                            ? 'অফিস থেকে পাওনা'
-                            : matchedOfficerAccount.balance < 0
-                            ? 'অফিসের পাওনা'
-                            : 'Settled'}
-                        </span>
-                      </div>
-
-                      <div className="flex items-baseline justify-between gap-2">
-                        <div
-                          className={`text-lg sm:text-xl font-extrabold tracking-tight tabular-nums leading-tight ${
-                            matchedOfficerAccount.balance < 0
-                              ? 'text-[var(--danger)]'
-                              : 'brimp-vault-amount'
-                          }`}
-                        >
-                          {matchedOfficerAccount.balance < 0 ? '-' : '+'}BDT{' '}
-                          {Math.abs(matchedOfficerAccount.balance).toLocaleString('en-BD', {
-                            minimumFractionDigits: 2,
-                            maximumFractionDigits: 2,
-                          })}
-                        </div>
-                        <p className="text-[10.5px] brimp-vault-sub truncate text-right">
-                          {matchedOfficerAccount.balance > 0
-                            ? 'Extra paid · Office owes you'
-                            : matchedOfficerAccount.balance < 0
-                            ? 'Extra taken · Due to office'
-                            : 'Balanced · No due'}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-2 md:grid-cols-1 gap-2">
-                      <div className="brimp-stat-in px-3 py-2 rounded-[12px] flex items-center justify-between gap-2">
-                        <div className="min-w-0">
-                          <p className="text-[10.5px] font-semibold text-[var(--text-secondary)]">
-                            অফিসে জমা · In
-                          </p>
-                          <p className="text-[15px] font-extrabold text-[var(--accent)] tabular-nums leading-tight mt-0.5">
-                            ৳
-                            {matchedOfficerAccount.totalIn.toLocaleString('en-BD', {
-                              minimumFractionDigits: 0,
-                              maximumFractionDigits: 2,
-                            })}
-                          </p>
-                        </div>
-                        <span className="w-7 h-7 rounded-lg bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent)] flex items-center justify-center shrink-0">
-                          <i className="fa-solid fa-arrow-down-long text-[11px]"></i>
-                        </span>
-                      </div>
-                      <div className="brimp-stat-out px-3 py-2 rounded-[12px] flex items-center justify-between gap-2">
-                        <div className="min-w-0">
-                          <p className="text-[10.5px] font-semibold text-[var(--text-secondary)]">
-                            উত্তোলন · Out
-                          </p>
-                          <p className="text-[15px] font-extrabold text-[var(--danger)] tabular-nums leading-tight mt-0.5">
-                            ৳
-                            {matchedOfficerAccount.totalOut.toLocaleString('en-BD', {
-                              minimumFractionDigits: 0,
-                              maximumFractionDigits: 2,
-                            })}
-                          </p>
-                        </div>
-                        <span className="w-7 h-7 rounded-lg bg-[var(--danger-soft)] border border-[rgba(220,38,38,0.28)] text-[var(--danger)] flex items-center justify-center shrink-0">
-                          <i className="fa-solid fa-arrow-up-long text-[11px]"></i>
-                        </span>
-                      </div>
-                    </div>
+                      );
+                    })()}
                   </div>
 
                     {/* Officer Quick Statement Export / Share Bar */}
@@ -2729,10 +2863,10 @@ export default function App({
                         <span className="w-6 h-6 rounded-md bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent)] flex items-center justify-center text-[11px]">
                           <i className="fa-solid fa-clock-rotate-left"></i>
                         </span>
-                        My Transactions ({matchedOfficerAccount.logs.length})
+                        Transactions ({matchedOfficerAccount.logs.length})
                       </h3>
                       <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
-                        View &amp; Propose
+                        {matchedOfficerAccount.activeMonthLabel}
                       </span>
                     </div>
 
@@ -2763,7 +2897,7 @@ export default function App({
                       if (filtered.length === 0) {
                         return (
                           <div className="py-8 text-center text-xs font-semibold text-[var(--text-secondary)]">
-                            No transactions found yet.
+                            No transactions found for {matchedOfficerAccount.activeMonthLabel}.
                           </div>
                         );
                       }
@@ -2864,6 +2998,34 @@ export default function App({
                               </div>
                             );
                           })}
+
+                          {/* Opening Balance (Brought Forward) Reference Row */}
+                          {!q && (() => {
+                            const { text: openingBnText, tone: openingTone } =
+                              getBanglaOpeningBalanceSummary(matchedOfficerAccount.openingBalance);
+                            const isOpenPayable = openingTone === 'payable';
+                            return (
+                              <div className="p-2.5 rounded-xl bg-[var(--bg-main)] border border-dashed border-[var(--border-strong)] flex items-start gap-2.5">
+                                <span className="w-7 h-7 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--text-secondary)] flex items-center justify-center shrink-0 mt-0.5">
+                                  <i className="fa-solid fa-flag-checkered text-[10px]"></i>
+                                </span>
+                                <div className="min-w-0 flex-1">
+                                  <p
+                                    className={`text-[11.5px] font-bold leading-snug break-words ${
+                                      isOpenPayable
+                                        ? 'text-[var(--danger)]'
+                                        : 'text-[var(--text-primary)]'
+                                    }`}
+                                  >
+                                    {openingBnText}
+                                  </p>
+                                  <p className="text-[10px] font-mono text-[var(--text-secondary)] mt-0.5">
+                                    {toBanglaDigits(matchedOfficerAccount.monthStartDate)}
+                                  </p>
+                                </div>
+                              </div>
+                            );
+                          })()}
                         </div>
                       );
                     })()}
@@ -2908,7 +3070,7 @@ export default function App({
                           </div>
                         </div>
                         <p className="text-center text-[10px] text-slate-600 mb-4 font-bold border-b border-slate-200 pb-2 uppercase">
-                          PERSONAL IMPREST STATEMENT AS ON {getDhakaDate()}
+                          TRANSACTIONS STATEMENT · {matchedOfficerAccount.activeMonthLabel} (AS ON {getDhakaDate()})
                         </p>
 
                         <div className="mb-4 p-4 border border-slate-200 rounded-lg bg-slate-50 text-slate-800 flex justify-between items-start">
@@ -2939,6 +3101,19 @@ export default function App({
                             </tr>
                           </thead>
                           <tbody className="text-slate-800">
+                            <tr className="text-[9px] bg-slate-50 font-semibold">
+                              <td className="p-2 border border-slate-300 text-slate-700">{matchedOfficerAccount.monthStartDate}</td>
+                              <td className="p-2 border border-slate-300 text-slate-700 font-mono">B/F</td>
+                              <td className="p-2 border border-slate-300 text-slate-700">Opening Balance</td>
+                              <td className="p-2 border border-slate-300 text-slate-600">
+                                Balance brought forward before {matchedOfficerAccount.activeMonthLabel}
+                              </td>
+                              <td className="p-2 border border-slate-300 text-right text-slate-400">-</td>
+                              <td className="p-2 border border-slate-300 text-right text-slate-400">-</td>
+                              <td className="p-2 border border-slate-300 text-right font-bold text-slate-800">
+                                {fmt(matchedOfficerAccount.openingBalance)}
+                              </td>
+                            </tr>
                             {[...matchedOfficerAccount.logs].reverse().map((r) => {
                               const isInc = r.type === 'income';
                               return (
@@ -2964,13 +3139,16 @@ export default function App({
 
                         <div className="mt-6 border-t-2 border-slate-300 pt-4 text-right space-y-1">
                           <p className="text-[10px] font-bold text-slate-700">
+                            OPENING BALANCE: <span className="text-slate-900">{fmt(matchedOfficerAccount.openingBalance)}</span>
+                          </p>
+                          <p className="text-[10px] font-bold text-slate-700">
                             TOTAL IN: <span className="text-teal-700">{fmt(matchedOfficerAccount.totalIn)}</span>
                           </p>
                           <p className="text-[10px] font-bold text-slate-700">
                             TOTAL OUT: <span className="text-rose-700">{fmt(matchedOfficerAccount.totalOut)}</span>
                           </p>
                           <p className="text-xs font-black text-slate-900 pt-1">
-                            CURRENT BALANCE: <span className="text-blue-700">{fmt(matchedOfficerAccount.balance)}</span>
+                            CLOSING BALANCE: <span className="text-blue-700">{fmt(matchedOfficerAccount.closingBalance)}</span>
                           </p>
                         </div>
                       </div>
