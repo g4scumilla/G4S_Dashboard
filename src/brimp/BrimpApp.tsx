@@ -5,6 +5,7 @@ import {
   DASHBOARD_LIVE_URL,
   downloadFileSmart,
   generateLedgerA4Pdf,
+  generateLedgerImageCanvas,
   generateMemoA4Pdf,
   generateMemoCanvas,
   generateOfficerA4Pdf,
@@ -768,6 +769,10 @@ export default function App({
   const [reportEnd, setReportEnd] = useState(() => getDhakaDate());
   const [reportStaffId, setReportStaffId] = useState('');
   const [reportGenerated, setReportGenerated] = useState(false);
+  const [reportExportFormat, setReportExportFormat] = useState<'img' | 'pdf' | 'csv'>('img');
+  const [reportExportAction, setReportExportAction] = useState<'share' | 'print' | 'download'>(
+    'share'
+  );
 
   // Memo & Export States (Single clean preview - never duplicated)
   const [memoModalOpen, setMemoModalOpen] = useState(false);
@@ -802,6 +807,13 @@ export default function App({
       setMemoExportAction('share');
     }
   }, [memoModalOpen]);
+
+  useEffect(() => {
+    if (activePage === 'reports-page') {
+      setReportExportFormat('img');
+      setReportExportAction('share');
+    }
+  }, [activePage]);
 
   // JSON Export / Old-App Import State
   const importFileRef = useRef<HTMLInputElement | null>(null);
@@ -2677,19 +2689,13 @@ export default function App({
     }
   };
 
-  const exportLedgerPDF = async (action: 'share' | 'save' = 'save') => {
-    if (exportingReport) return;
-    setExportingReport(true);
+  const buildLedgerExportPayload = () => {
     const isBangla = !reportData.isMaster;
-    const filename = `Ledger_Report_${reportStart}_to_${reportEnd}.pdf`;
-    const task = startPdfTask(
-      isBangla ? 'ব্যক্তিগত লেজার A4 PDF' : 'Ledger Statement A4 PDF',
-      isBangla ? 'পৃষ্ঠাসমূহ প্রস্তুত হচ্ছে...' : 'Preparing ledger pages...'
-    );
-
-    try {
-      const targetStaff = isBangla ? staffData[reportStaffId] : undefined;
-      const pdf = await generateLedgerA4Pdf({
+    const targetStaff = isBangla ? staffData[reportStaffId] : undefined;
+    return {
+      isBangla,
+      targetStaff,
+      options: {
         logoSrc: EMBEDDED_LOGO_B64,
         periodStart: isBangla ? formatBrimpDateBn(reportStart) : reportStart,
         periodEnd: isBangla ? formatBrimpDateBn(reportEnd) : reportEnd,
@@ -2740,6 +2746,164 @@ export default function App({
         closingBalStr: isBangla
           ? formatBrimpCurrencyBn(reportData.closingBal)
           : fmt(reportData.closingBal),
+      },
+    };
+  };
+
+  const exportLedgerImage = async (action: 'share' | 'save' = 'share') => {
+    if (exportingReport) return;
+    setExportingReport(true);
+    const { isBangla, targetStaff, options } = buildLedgerExportPayload();
+    const filename = `Ledger_Report_${reportStart}_to_${reportEnd}.png`;
+    const task = startPdfTask(
+      isBangla ? 'ব্যক্তিগত লেজার ছবি' : 'Ledger Statement Image',
+      isBangla ? 'ছবি প্রস্তুত হচ্ছে...' : 'Preparing ledger image...'
+    );
+
+    try {
+      const canvas = await generateLedgerImageCanvas({
+        ...options,
+        signal: task.signal,
+        onProgress: (pct, detail) => task.update(pct, detail),
+      });
+      task.throwIfCancelled();
+      const dataUri = canvas.toDataURL('image/png');
+      const blob = await new Promise<Blob | undefined>((resolve) =>
+        canvas.toBlob((b) => resolve(b || undefined), 'image/png')
+      );
+      task.throwIfCancelled();
+      task.finish(isBangla ? 'ছবি প্রস্তুত!' : 'Image Ready!');
+
+      if (action === 'share') {
+        const res = await shareFileSmart({
+          blob,
+          dataUri,
+          filename,
+          mimeType: 'image/png',
+          title: filename,
+          text: isBangla
+            ? `জি৪এস কুমিল্লা শাখা · ${targetStaff?.name || 'ব্যক্তিগত'} লেজার বিবরণী (${formatBrimpDateBn(reportStart)} থেকে ${formatBrimpDateBn(reportEnd)})`
+            : `G4S Cumilla Branch Ledger Statement (${reportStart} to ${reportEnd})`,
+        });
+        if (res === 'saved') {
+          showToast(`Saved ${filename}`, 'success');
+        }
+      } else {
+        await downloadFileSmart({
+          blob,
+          dataUri,
+          filename,
+          mimeType: 'image/png',
+        });
+        showToast(`Saved ${filename}`, 'success');
+      }
+    } catch (e) {
+      task.finish();
+      if (isAbortError(e)) return;
+      console.error('Ledger image export error:', e);
+      showToast('Could not export ledger image.', 'error');
+    } finally {
+      setExportingReport(false);
+    }
+  };
+
+  const exportLedgerCSV = async (action: 'share' | 'save' = 'share') => {
+    if (exportingReport) return;
+    setExportingReport(true);
+    const { isBangla, targetStaff, options } = buildLedgerExportPayload();
+    const filename = `Ledger_Report_${reportStart}_to_${reportEnd}.csv`;
+    const escapeCsv = (val: unknown) => {
+      const s = String(val ?? '').replace(/\r\n/g, ' ').replace(/\n/g, ' ');
+      return /[",]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+
+    try {
+      const header = isBangla
+        ? ['তারিখ', 'আইডি', 'উদ্দেশ্য ও মাধ্যম', 'খাত ও মন্তব্য', 'অফিসে জমা', 'উত্তোলন', 'ব্যালেন্স']
+        : options.isMaster
+        ? ['DATE', 'TRXID', 'PERSONNEL', 'PURPOSE & DETAILS', 'DEPOSIT', 'WITHDRAW', 'C. BALANCE']
+        : ['DATE', 'TRXID', 'PURPOSE & MODE', 'DETAILS / COMMENT', 'DEPOSIT', 'WITHDRAW', 'BALANCE'];
+
+      const csvLines: string[] = [
+        header.map(escapeCsv).join(','),
+        [
+          options.periodStart,
+          '',
+          isBangla ? 'প্রারম্ভিক ব্যালেন্স' : 'Opening Balance',
+          '',
+          '',
+          '',
+          options.openingBalStr,
+        ]
+          .map(escapeCsv)
+          .join(','),
+        ...options.rows.map((r) =>
+          [r.date, r.trxId, r.col3, r.col4, r.cashIn, r.cashOut, r.balance]
+            .map(escapeCsv)
+            .join(',')
+        ),
+        [
+          '',
+          '',
+          isBangla ? 'মোট / সমাপনী' : 'Totals / Closing',
+          '',
+          options.totalInStr,
+          options.totalOutStr,
+          options.closingBalStr,
+        ]
+          .map(escapeCsv)
+          .join(','),
+      ];
+
+      const csvContent = '\uFEFF' + csvLines.join('\r\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8' });
+      const dataUri = `data:text/csv;charset=utf-8,${encodeURIComponent(csvContent)}`;
+
+      if (action === 'share') {
+        const res = await shareFileSmart({
+          blob,
+          dataUri,
+          filename,
+          mimeType: 'text/csv;charset=utf-8',
+          title: filename,
+          text: isBangla
+            ? `জি৪এস কুমিল্লা শাখা · ${targetStaff?.name || 'ব্যক্তিগত'} লেজার CSV (${formatBrimpDateBn(reportStart)} থেকে ${formatBrimpDateBn(reportEnd)})`
+            : `G4S Cumilla Branch Ledger CSV (${reportStart} to ${reportEnd})`,
+        });
+        if (res === 'saved') {
+          showToast(`Saved ${filename}`, 'success');
+        }
+      } else {
+        await downloadFileSmart({
+          blob,
+          dataUri,
+          filename,
+          mimeType: 'text/csv;charset=utf-8',
+        });
+        showToast(`Saved ${filename}`, 'success');
+      }
+    } catch (e) {
+      if (isAbortError(e)) return;
+      console.error('Ledger CSV export error:', e);
+      showToast('Could not export CSV.', 'error');
+    } finally {
+      setExportingReport(false);
+    }
+  };
+
+  const exportLedgerPDF = async (action: 'share' | 'save' = 'save') => {
+    if (exportingReport) return;
+    setExportingReport(true);
+    const { isBangla, targetStaff, options } = buildLedgerExportPayload();
+    const filename = `Ledger_Report_${reportStart}_to_${reportEnd}.pdf`;
+    const task = startPdfTask(
+      isBangla ? 'ব্যক্তিগত লেজার A4 PDF' : 'Ledger Statement A4 PDF',
+      isBangla ? 'পৃষ্ঠাসমূহ প্রস্তুত হচ্ছে...' : 'Preparing ledger pages...'
+    );
+
+    try {
+      const pdf = await generateLedgerA4Pdf({
+        ...options,
         signal: task.signal,
         onProgress: (pct, detail) => task.update(pct, detail),
       });
@@ -2778,6 +2942,25 @@ export default function App({
       triggerAndroidPrint('printing-report', filename.replace(/\.pdf$/i, ''));
     } finally {
       setExportingReport(false);
+    }
+  };
+
+  const handleReportExport = async (action: 'share' | 'print' | 'download') => {
+    setReportExportAction(action);
+    if (action === 'print') {
+      triggerAndroidPrint(
+        'printing-report',
+        `Ledger_Report_${reportStart}_to_${reportEnd}`
+      );
+      return;
+    }
+    const mode = action === 'share' ? 'share' : 'save';
+    if (reportExportFormat === 'img') {
+      await exportLedgerImage(mode);
+    } else if (reportExportFormat === 'pdf') {
+      await exportLedgerPDF(mode);
+    } else {
+      await exportLedgerCSV(mode);
     }
   };
 
@@ -3066,48 +3249,6 @@ export default function App({
     };
   }, [logsWithBalData.logsList, reportStaffId, reportStart, reportEnd]);
 
-  const shareReportText = async () => {
-    const isBangla = !reportData.isMaster;
-    const targetName =
-      isBangla && staffData[reportStaffId]
-        ? staffData[reportStaffId].name
-        : 'Master Ledger (All Personnel)';
-    const text = isBangla
-      ? [
-          '*জি৪এস কুমিল্লা শাখা · লেজার বিবরণী*',
-          `নাম: ${targetName}`,
-          `সময়কাল: ${toBanglaDigits(reportStart)} থেকে ${toBanglaDigits(reportEnd)}`,
-          `মোট লেনদেন: ${toBanglaDigits(reportData.rows.length)}টি`,
-          `প্রারম্ভিক ব্যালেন্স: ${formatBrimpCurrencyBn(reportData.openingBal)}`,
-          `মোট অফিসে জমা: ${formatBrimpCurrencyBn(reportData.totalIn)}`,
-          `মোট অফিস থেকে উত্তোলন: ${formatBrimpCurrencyBn(reportData.totalOut)}`,
-          `সমাপনী ব্যালেন্স: ${formatBrimpCurrencyBn(reportData.closingBal)}`,
-        ].join('\n')
-      : [
-          '*G4S Cumilla Branch · Ledger Summary*',
-          `Target: ${targetName}`,
-          `Period: ${reportStart} to ${reportEnd}`,
-          `Entries: ${reportData.rows.length}`,
-          `Opening Balance: ${fmt(reportData.openingBal)}`,
-          `Total Deposit: ${fmt(reportData.totalIn)}`,
-          `Total Withdraw: ${fmt(reportData.totalOut)}`,
-          `Closing Balance: ${fmt(reportData.closingBal)}`,
-        ].join('\n');
-    try {
-      const res = await shareTextSmart(
-        isBangla ? 'জি৪এস লেজার বিবরণী' : 'G4S Ledger Statement',
-        text
-      );
-      if (res === 'copied') {
-        showToast(
-          isBangla ? 'বিবরণী কপি করা হয়েছে!' : 'Report summary copied to clipboard!',
-          'success'
-        );
-      }
-    } catch {
-      showToast('Could not share report summary.', 'error');
-    }
-  };
 
   return (
     <div id="brimp-root" data-theme={resolvedTheme}>
@@ -6552,46 +6693,91 @@ export default function App({
               </button>
 
               {reportGenerated && (
-                <div className="brimp-export-bar pt-1" role="group" aria-label="Report Export">
-                  <button
-                    type="button"
-                    onClick={() => exportLedgerPDF('share')}
-                    disabled={exportingReport}
-                    className="brimp-export-btn is-primary"
-                  >
-                    <i className="fa-solid fa-share-nodes"></i>
-                    <span>{exportingReport ? 'Generating...' : 'Share PDF'}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => exportLedgerPDF('save')}
-                    disabled={exportingReport}
-                    className="brimp-export-btn"
-                  >
-                    <i className="fa-solid fa-file-arrow-down"></i>
-                    <span>Save PDF</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      triggerAndroidPrint(
-                        'printing-report',
-                        `Ledger_Report_${reportStart}_to_${reportEnd}`
-                      )
-                    }
-                    className="brimp-export-btn"
-                  >
-                    <i className="fa-solid fa-print"></i>
-                    <span>Print</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={shareReportText}
-                    className="brimp-export-btn"
-                  >
-                    <i className="fa-brands fa-whatsapp"></i>
-                    <span>Share Text</span>
-                  </button>
+                <div className="pt-1 space-y-2" role="group" aria-label="Report Export">
+                  <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Export Format">
+                    <button
+                      type="button"
+                      onClick={() => setReportExportFormat('img')}
+                      disabled={exportingReport}
+                      aria-pressed={reportExportFormat === 'img'}
+                      className={`btn-action !px-2 !py-2 !text-[11.5px] ${
+                        reportExportFormat === 'img' ? '' : 'btn-outline'
+                      }`}
+                    >
+                      <i className="fa-solid fa-image"></i>
+                      <span>IMG</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setReportExportFormat('pdf')}
+                      disabled={exportingReport}
+                      aria-pressed={reportExportFormat === 'pdf'}
+                      className={`btn-action !px-2 !py-2 !text-[11.5px] ${
+                        reportExportFormat === 'pdf' ? '' : 'btn-outline'
+                      }`}
+                    >
+                      <i className="fa-solid fa-file-pdf"></i>
+                      <span>PDF</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setReportExportFormat('csv')}
+                      disabled={exportingReport}
+                      aria-pressed={reportExportFormat === 'csv'}
+                      className={`btn-action !px-2 !py-2 !text-[11.5px] ${
+                        reportExportFormat === 'csv' ? '' : 'btn-outline'
+                      }`}
+                    >
+                      <i className="fa-solid fa-file-csv"></i>
+                      <span>CSV</span>
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Export Action">
+                    <button
+                      type="button"
+                      onClick={() => handleReportExport('share')}
+                      disabled={exportingReport}
+                      aria-pressed={reportExportAction === 'share'}
+                      className={`btn-action !px-2 !py-2 !text-[11.5px] ${
+                        reportExportAction === 'share' ? '' : 'btn-outline'
+                      }`}
+                    >
+                      <i className="fa-solid fa-share-nodes"></i>
+                      <span>
+                        {exportingReport && reportExportAction === 'share'
+                          ? 'Generating...'
+                          : 'Share'}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleReportExport('print')}
+                      disabled={exportingReport}
+                      aria-pressed={reportExportAction === 'print'}
+                      className={`btn-action !px-2 !py-2 !text-[11.5px] ${
+                        reportExportAction === 'print' ? '' : 'btn-outline'
+                      }`}
+                    >
+                      <i className="fa-solid fa-print"></i>
+                      <span>Print</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleReportExport('download')}
+                      disabled={exportingReport}
+                      aria-pressed={reportExportAction === 'download'}
+                      className={`btn-action !px-2 !py-2 !text-[11.5px] ${
+                        reportExportAction === 'download' ? '' : 'btn-outline'
+                      }`}
+                    >
+                      <i className="fa-solid fa-download"></i>
+                      <span>
+                        {exportingReport && reportExportAction === 'download'
+                          ? 'Generating...'
+                          : 'Download'}
+                      </span>
+                    </button>
+                  </div>
                 </div>
               )}
             </div>
