@@ -1,6 +1,12 @@
 import { getApps, initializeApp, type FirebaseApp } from 'firebase/app';
 import { getAuth, type Auth } from 'firebase/auth';
-import { getFirestore, type Firestore } from 'firebase/firestore';
+import {
+  getFirestore,
+  initializeFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager,
+  type Firestore,
+} from 'firebase/firestore';
 import portalFirebaseConfig from '../../firebase-applet-config.json';
 
 export interface BrimpFirebaseConfig {
@@ -36,12 +42,28 @@ export interface BrimpFirebaseServices {
   config: BrimpFirebaseConfig;
 }
 
+let cachedBrimpDb: Firestore | null = null;
+
 export function getBrimpFirebaseServices(): BrimpFirebaseServices {
   const existing = getApps().find((a) => a.name === BRIMP_FIREBASE_APP_NAME);
   const app = existing || initializeApp(BRIMP_FIREBASE_CONFIG, BRIMP_FIREBASE_APP_NAME);
   const auth = getAuth(app);
-  const db = getFirestore(app, BRIMP_FIREBASE_CONFIG.firestoreDatabaseId);
-  return { app, auth, db, config: BRIMP_FIREBASE_CONFIG };
+  if (!cachedBrimpDb) {
+    try {
+      cachedBrimpDb = initializeFirestore(
+        app,
+        {
+          localCache: persistentLocalCache({
+            tabManager: persistentMultipleTabManager(),
+          }),
+        },
+        BRIMP_FIREBASE_CONFIG.firestoreDatabaseId
+      );
+    } catch {
+      cachedBrimpDb = getFirestore(app, BRIMP_FIREBASE_CONFIG.firestoreDatabaseId);
+    }
+  }
+  return { app, auth, db: cachedBrimpDb, config: BRIMP_FIREBASE_CONFIG };
 }
 
 export function getBrimpDb(): Firestore {

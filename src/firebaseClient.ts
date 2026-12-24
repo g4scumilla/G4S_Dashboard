@@ -479,24 +479,26 @@ async function trackedGetDoc<T = DocumentData>(ref: DocumentReference<T>): Promi
 
 async function trackedGetDocs<T = DocumentData>(q: Query<T>, pathHint: string): Promise<QuerySnapshot<T>> {
   const snap = await getDocs(q);
-  if (snap.empty) {
-    recordQuotaUsage({ readOps: 1, readUnits: 1 });
-  } else {
-    let units = 0;
-    let egress = 0;
-    snap.forEach((docSnap) => {
-      const { docBytes } = estimateFirestoreDocStorageBytes(
-        `${pathHint}/${docSnap.id}`,
-        docSnap.data() as Record<string, unknown>
-      );
-      units += Math.max(1, Math.ceil(docBytes / 4096));
-      egress += docBytes;
-    });
-    recordQuotaUsage({
-      readOps: snap.size,
-      readUnits: units,
-      egressBytes: egress
-    });
+  if (!snap.metadata?.fromCache) {
+    if (snap.empty) {
+      recordQuotaUsage({ readOps: 1, readUnits: 1 });
+    } else {
+      let units = 0;
+      let egress = 0;
+      snap.forEach((docSnap) => {
+        const { docBytes } = estimateFirestoreDocStorageBytes(
+          `${pathHint}/${docSnap.id}`,
+          docSnap.data() as Record<string, unknown>
+        );
+        units += Math.max(1, Math.ceil(docBytes / 4096));
+        egress += docBytes;
+      });
+      recordQuotaUsage({
+        readOps: snap.size,
+        readUnits: units,
+        egressBytes: egress
+      });
+    }
   }
   return snap;
 }
@@ -560,6 +562,10 @@ function trackedOnSnapshotQuery<T = DocumentData>(
   return onSnapshot(
     q,
     (snap) => {
+      if (snap.metadata?.fromCache) {
+        onNext(snap);
+        return;
+      }
       let units = 0;
       let ops = 0;
       let egress = 0;
@@ -2581,42 +2587,146 @@ export async function deleteBrimpLogFromFirestore(logId: string): Promise<void> 
   }
 }
 
+function mapBrimpLogSnap(snap: QuerySnapshot<DocumentData>): {
+  logs: Record<string, Omit<BrimpLogDoc, 'id'>>;
+  docIds: string[];
+  minTs: number | null;
+  count: number;
+} {
+  const logs: Record<string, Omit<BrimpLogDoc, 'id'>> = {};
+  const docIds: string[] = [];
+  let minTs: number | null = null;
+  snap.forEach((docSnap) => {
+    const d = docSnap.data() as Partial<BrimpLogDoc>;
+    const tsVal = Number(d.ts || Date.now());
+    docIds.push(docSnap.id);
+    if (minTs === null || tsVal < minTs) {
+      minTs = tsVal;
+    }
+    logs[docSnap.id] = {
+      staffId: String(d.staffId || ''),
+      staffName: String(d.staffName || ''),
+      amount: Number(d.amount || 0),
+      type: d.type === 'income' ? 'income' : 'expense',
+      date: String(d.date || ''),
+      cat: String(d.cat || ''),
+      note: String(d.note || ''),
+      ts: tsVal
+    };
+  });
+  return { logs, docIds, minTs, count: docIds.length };
+}
+
 export function subscribeToBrimpLogsInFirestore(
-  onNext: (logsMap: Record<string, Omit<BrimpLogDoc, 'id'>>) => void,
-  onError?: (err: unknown) => void
+  onNext: (
+    logsMap: Record<string, Omit<BrimpLogDoc, 'id'>>,
+    meta: { docIds: string[]; minTs: number | null; count: number }
+  ) => void,
+  onError?: (err: unknown) => void,
+  limitCount = 5
 ): () => void {
   const path = 'brimp_logs';
+  const safeLimit = Math.max(1, Math.min(1000, Math.floor(Number(limitCount) || 5)));
   const q = query(
     collection(brimpDb, path),
     where('ts', '>=', 1700000000000),
     orderBy('ts', 'desc'),
-    limit(1000)
+    limit(safeLimit)
   );
   return trackedOnSnapshotQuery(
     q,
     path,
     (snap) => {
-      const map: Record<string, Omit<BrimpLogDoc, 'id'>> = {};
-      snap.forEach((docSnap) => {
-        const d = docSnap.data() as Partial<BrimpLogDoc>;
-        map[docSnap.id] = {
-          staffId: String(d.staffId || ''),
-          staffName: String(d.staffName || ''),
-          amount: Number(d.amount || 0),
-          type: d.type === 'income' ? 'income' : 'expense',
-          date: String(d.date || ''),
-          cat: String(d.cat || ''),
-          note: String(d.note || ''),
-          ts: Number(d.ts || Date.now())
-        };
+      const mapped = mapBrimpLogSnap(snap);
+      onNext(mapped.logs, {
+        docIds: mapped.docIds,
+        minTs: mapped.minTs,
+        count: mapped.count
       });
-      onNext(map);
     },
     (err) => {
       if (onError) onError(err);
       else console.warn('BRIMP logs listener error:', err);
     }
   );
+}
+
+export async function fetchBrimpLogsPageFromFirestore(options: {
+  beforeTs?: number | null;
+  pageSize?: number;
+} = {}): Promise<{
+  logs: Record<string, Omit<BrimpLogDoc, 'id'>>;
+  hasMore: boolean;
+  oldestTs: number | null;
+  count: number;
+}> {
+  const path = 'brimp_logs';
+  const pageSize = Math.max(1, Math.min(1000, Math.floor(Number(options.pageSize) || 5)));
+  const hasBefore = typeof options.beforeTs === 'number' && Number.isFinite(options.beforeTs);
+  try {
+    const q = hasBefore
+      ? query(
+          collection(brimpDb, path),
+          where('ts', '>=', 1700000000000),
+          orderBy('ts', 'desc'),
+          startAfter(options.beforeTs),
+          limit(pageSize)
+        )
+      : query(
+          collection(brimpDb, path),
+          where('ts', '>=', 1700000000000),
+          orderBy('ts', 'desc'),
+          limit(pageSize)
+        );
+    const snap = await trackedGetDocs(q, path);
+    const mapped = mapBrimpLogSnap(snap);
+    return {
+      logs: mapped.logs,
+      hasMore: mapped.count >= pageSize,
+      oldestTs: mapped.minTs,
+      count: mapped.count
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function fetchAllRemainingBrimpLogsFromFirestore(options: {
+  beforeTs?: number | null;
+  maxDocs?: number;
+} = {}): Promise<{
+  logs: Record<string, Omit<BrimpLogDoc, 'id'>>;
+  oldestTs: number | null;
+  count: number;
+}> {
+  const path = 'brimp_logs';
+  const maxDocs = Math.max(1, Math.min(1000, Math.floor(Number(options.maxDocs) || 1000)));
+  const hasBefore = typeof options.beforeTs === 'number' && Number.isFinite(options.beforeTs);
+  try {
+    const q = hasBefore
+      ? query(
+          collection(brimpDb, path),
+          where('ts', '>=', 1700000000000),
+          orderBy('ts', 'desc'),
+          startAfter(options.beforeTs),
+          limit(maxDocs)
+        )
+      : query(
+          collection(brimpDb, path),
+          where('ts', '>=', 1700000000000),
+          orderBy('ts', 'desc'),
+          limit(maxDocs)
+        );
+    const snap = await trackedGetDocs(q, path);
+    const mapped = mapBrimpLogSnap(snap);
+    return {
+      logs: mapped.logs,
+      oldestTs: mapped.minTs,
+      count: mapped.count
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
 }
 
 export async function saveBrimpNoticeToFirestore(

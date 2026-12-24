@@ -20,6 +20,8 @@ import {
   deleteBrimpNoticeFromFirestore,
   deleteBrimpRequestFromFirestore,
   deleteBrimpStaffFromFirestore,
+  fetchAllRemainingBrimpLogsFromFirestore,
+  fetchBrimpLogsPageFromFirestore,
   saveBrimpLogToFirestore,
   saveBrimpNoticeToFirestore,
   saveBrimpRequestToFirestore,
@@ -473,12 +475,23 @@ export default function App({
   // TRXID Lookup State
   const [lookupTrxId, setLookupTrxId] = useState('');
 
-  // History Filters
+  // History Filters & Pagination (5 recent initially + 5 per Load More)
   const [histStart, setHistStart] = useState(() => getDhakaFirstOfMonth());
   const [histEnd, setHistEnd] = useState(() => getDhakaDate());
   const [histSearch, setHistSearch] = useState('');
   const [histStaffId, setHistStaffId] = useState('');
   const [histTypeFilter, setHistTypeFilter] = useState<'all' | 'income' | 'expense'>('all');
+  const [histVisibleLimit, setHistVisibleLimit] = useState(5);
+  const [hasMoreServerLogs, setHasMoreServerLogs] = useState(true);
+  const [loadingMoreLogs, setLoadingMoreLogs] = useState(false);
+  const [allServerLogsLoaded, setAllServerLogsLoaded] = useState(false);
+  const liveTopLogIdsRef = useRef<Set<string>>(new Set());
+  const serverCursorTsRef = useRef<number | null>(null);
+  const logsMapRef = useRef(logsMap);
+  logsMapRef.current = logsMap;
+  const ensureRemainingLogsLoadedRef = useRef<
+    () => Promise<Record<string, Omit<TransactionLog, 'key'>>>
+  >(async () => logsMapRef.current);
 
   // Reports Filters & Generated State
   const [reportStart, setReportStart] = useState(() => getDhakaFirstOfMonth());
@@ -519,12 +532,13 @@ export default function App({
 
   const handleExportVaultJson = async (mode: 'save' | 'share' = 'save') => {
     try {
+      const fullLogs = await ensureRemainingLogsLoadedRef.current();
       const payload = {
         format: 'brimp_vault_backup',
         version: 1,
         exportedAt: new Date().toISOString(),
         staff: staffData,
-        logs: logsMap,
+        logs: fullLogs,
         notice,
       };
       const filename = `brimp-vault-backup-${getDhakaDate()}.json`;
@@ -848,6 +862,126 @@ export default function App({
     flushQueue();
   }, [isLoggedIn, isOnline, pendingQueue, executeMutation, showToast]);
 
+  const getOldestLoadedLogTs = useCallback(
+    (sourceLogs: Record<string, Omit<TransactionLog, 'key'>> = logsMapRef.current): number | null => {
+      let minTs: number | null = serverCursorTsRef.current;
+      Object.values(sourceLogs).forEach((item) => {
+        const tsVal = Number(item?.ts);
+        if (Number.isFinite(tsVal) && tsVal > 0 && (minTs === null || tsVal < minTs)) {
+          minTs = tsVal;
+        }
+      });
+      return minTs;
+    },
+    []
+  );
+
+  const loadMoreLogsFromServer = useCallback(
+    async (pageSize = 5): Promise<number> => {
+      if (!canReadVault || loadingMoreLogs || !hasMoreServerLogs) return 0;
+      if (!isOnline) {
+        showToast('Connect to the internet to load older transactions.', 'info');
+        return 0;
+      }
+      setLoadingMoreLogs(true);
+      try {
+        const beforeTs = getOldestLoadedLogTs();
+        const res = await fetchBrimpLogsPageFromFirestore({ beforeTs, pageSize });
+        setFirebaseConnected(true);
+        if (res.count > 0) {
+          setLogsMap((prev) => {
+            const next = { ...prev, ...res.logs };
+            saveJson(LS_LOGS, next);
+            return next;
+          });
+        }
+        if (
+          res.oldestTs !== null &&
+          (serverCursorTsRef.current === null || res.oldestTs < serverCursorTsRef.current)
+        ) {
+          serverCursorTsRef.current = res.oldestTs;
+        }
+        if (!res.hasMore) {
+          setHasMoreServerLogs(false);
+          setAllServerLogsLoaded(true);
+        }
+        return res.count;
+      } catch (err) {
+        console.warn('Failed to load older BRIMP transactions:', err);
+        setFirebaseConnected(false);
+        showToast('Failed to load older transactions from server.', 'error');
+        return 0;
+      } finally {
+        setLoadingMoreLogs(false);
+      }
+    },
+    [canReadVault, loadingMoreLogs, hasMoreServerLogs, isOnline, getOldestLoadedLogTs, showToast]
+  );
+
+  const ensureRemainingLogsLoaded = useCallback(async (): Promise<
+    Record<string, Omit<TransactionLog, 'key'>>
+  > => {
+    const currentLogs = logsMapRef.current;
+    if (!canReadVault || allServerLogsLoaded || !hasMoreServerLogs || !isOnline) {
+      return currentLogs;
+    }
+    setLoadingMoreLogs(true);
+    try {
+      const beforeTs = getOldestLoadedLogTs(currentLogs);
+      const res = await fetchAllRemainingBrimpLogsFromFirestore({
+        beforeTs,
+        maxDocs: 1000,
+      });
+      setFirebaseConnected(true);
+      const merged =
+        res.count > 0 ? { ...logsMapRef.current, ...res.logs } : logsMapRef.current;
+      if (res.count > 0) {
+        setLogsMap(merged);
+        saveJson(LS_LOGS, merged);
+      }
+      if (
+        res.oldestTs !== null &&
+        (serverCursorTsRef.current === null || res.oldestTs < serverCursorTsRef.current)
+      ) {
+        serverCursorTsRef.current = res.oldestTs;
+      }
+      setHasMoreServerLogs(false);
+      setAllServerLogsLoaded(true);
+      return merged;
+    } catch (err) {
+      console.warn('Failed to load full BRIMP archive:', err);
+      setFirebaseConnected(false);
+      return logsMapRef.current;
+    } finally {
+      setLoadingMoreLogs(false);
+    }
+  }, [canReadVault, allServerLogsLoaded, hasMoreServerLogs, isOnline, getOldestLoadedLogTs]);
+
+  ensureRemainingLogsLoadedRef.current = ensureRemainingLogsLoaded;
+
+  // Always reset Transaction History view to recent 5 transactions when opening or changing filters
+  useEffect(() => {
+    if (activePage === 'history-page') {
+      setHistVisibleLimit(5);
+    }
+  }, [activePage, histStart, histEnd, histStaffId, histTypeFilter, histSearch]);
+
+  // Fetch older records on demand only for full-statement views (Reports / Officer monthly ledger)
+  useEffect(() => {
+    if (!canReadVault || allServerLogsLoaded || !hasMoreServerLogs || !isOnline) return;
+    if (isOfficerView || activePage === 'reports-page') {
+      void ensureRemainingLogsLoaded();
+    }
+  }, [
+    canReadVault,
+    isOfficerView,
+    activePage,
+    allServerLogsLoaded,
+    hasMoreServerLogs,
+    isOnline,
+    ensureRemainingLogsLoaded,
+  ]);
+
   // Subscribe to Shared Portal Firestore when Developer or Officer is Logged In
   useEffect(() => {
     if (!canReadVault) return;
@@ -882,13 +1016,42 @@ export default function App({
     );
 
     const unsubLogs = subscribeToBrimpLogsInFirestore(
-      (data) => {
+      (recentData, meta) => {
         setFirebaseConnected(true);
         if (isFlushingRef.current) return;
-        setLogsMap(data);
-        saveJson(LS_LOGS, data);
+        const nextTopIds = new Set(meta.docIds);
+        setLogsMap((prev) => {
+          const next = { ...prev };
+          for (const prevTopId of liveTopLogIdsRef.current) {
+            if (!nextTopIds.has(prevTopId)) {
+              const prevTs = Number(next[prevTopId]?.ts || 0);
+              const pushedBelowWindow =
+                meta.count >= 5 && meta.minTs !== null && prevTs > 0 && prevTs < meta.minTs;
+              if (!pushedBelowWindow) {
+                delete next[prevTopId];
+              }
+            }
+          }
+          Object.entries(recentData).forEach(([id, entry]) => {
+            next[id] = entry;
+          });
+          saveJson(LS_LOGS, next);
+          return next;
+        });
+        liveTopLogIdsRef.current = nextTopIds;
+        if (
+          meta.minTs !== null &&
+          (serverCursorTsRef.current === null || meta.minTs < serverCursorTsRef.current)
+        ) {
+          serverCursorTsRef.current = meta.minTs;
+        }
+        if (meta.count < 5) {
+          setHasMoreServerLogs(false);
+          setAllServerLogsLoaded(true);
+        }
       },
-      () => setFirebaseConnected(false)
+      () => setFirebaseConnected(false),
+      5
     );
 
     const unsubRequests = subscribeToBrimpRequestsInFirestore(
@@ -1086,19 +1249,68 @@ export default function App({
   // Derived Sorted Staff Keys
   const sortedStaffKeys = useMemo(() => Object.keys(staffData).sort(), [staffData]);
 
-  // Derived Sorted Logs & Running Balances
+  // Derived Sorted Logs & Running Balances (backwards from authoritative staffData so 5-log window stays exact)
   const logsWithBalData = useMemo(() => {
     const list: TransactionLog[] = Object.keys(logsMap)
       .map((k) => ({ ...logsMap[k], key: k }))
       .sort((a, b) => (a.ts || 0) - (b.ts || 0));
 
-    let cb = 0;
+    const staffKeys = Object.keys(staffData);
+    const hasStaffDirectory = staffKeys.length > 0;
+
     let mi = 0;
     let me = 0;
     const mKey = getDhakaMonthKey();
+    list.forEach((l) => {
+      const amt = Number(l.amount || 0);
+      if (l.date && l.date.startsWith(mKey)) {
+        if (l.type === 'income') mi += amt;
+        else me += amt;
+      }
+    });
+
+    if (hasStaffDirectory) {
+      let curCb = staffKeys.reduce((sum, sid) => sum + Number(staffData[sid]?.balance || 0), 0);
+      const centralBalance = curCb;
+      const curStaffBals: Record<string, number> = {};
+      staffKeys.forEach((sid) => {
+        curStaffBals[sid] = Number(staffData[sid]?.balance || 0);
+      });
+
+      const enrichedDesc: TransactionLog[] = [];
+      for (let i = list.length - 1; i >= 0; i -= 1) {
+        const l = list[i];
+        const amt = Number(l.amount || 0);
+        if (curStaffBals[l.staffId] === undefined) {
+          curStaffBals[l.staffId] = 0;
+        }
+        enrichedDesc.push({
+          ...l,
+          amount: amt,
+          sb: curStaffBals[l.staffId],
+          cb: curCb,
+        });
+        if (l.type === 'income') {
+          curCb -= amt;
+          curStaffBals[l.staffId] -= amt;
+        } else {
+          curCb += amt;
+          curStaffBals[l.staffId] += amt;
+        }
+      }
+
+      return {
+        logsList: list,
+        enriched: enrichedDesc.reverse(),
+        centralBalance,
+        monthlyIn: mi,
+        monthlyOut: me,
+      };
+    }
+
+    let cb = 0;
     const staffBals: Record<string, number> = {};
     const enriched: TransactionLog[] = [];
-
     list.forEach((l) => {
       if (!staffBals[l.staffId]) staffBals[l.staffId] = 0;
       const amt = Number(l.amount || 0);
@@ -1108,10 +1320,6 @@ export default function App({
       } else {
         cb -= amt;
         staffBals[l.staffId] -= amt;
-      }
-      if (l.date && l.date.startsWith(mKey)) {
-        if (l.type === 'income') mi += amt;
-        else me += amt;
       }
       enriched.push({ ...l, amount: amt, sb: staffBals[l.staffId], cb });
     });
@@ -1123,7 +1331,7 @@ export default function App({
       monthlyIn: mi,
       monthlyOut: me,
     };
-  }, [logsMap]);
+  }, [logsMap, staffData]);
 
   // Keep active page synchronized with main portal Tools menu navigation
   useEffect(() => {
@@ -2222,6 +2430,21 @@ export default function App({
         .includes(q);
     });
   }, [logsWithBalData.enriched, histStart, histEnd, histStaffId, histTypeFilter, histSearch]);
+
+  const historyVisibleLogs = useMemo(() => {
+    return historyLogsFiltered.slice(0, histVisibleLimit);
+  }, [historyLogsFiltered, histVisibleLimit]);
+
+  const handleLoadMoreHistory = useCallback(async () => {
+    const targetLimit = histVisibleLimit + 5;
+    if (historyLogsFiltered.length < targetLimit && hasMoreServerLogs) {
+      const fetched = await loadMoreLogsFromServer(5);
+      if (fetched === 0 && historyLogsFiltered.length <= histVisibleLimit) {
+        showToast('All transactions loaded.', 'info');
+      }
+    }
+    setHistVisibleLimit(targetLimit);
+  }, [histVisibleLimit, historyLogsFiltered.length, hasMoreServerLogs, loadMoreLogsFromServer, showToast]);
 
   const historyFilteredStats = useMemo(() => {
     let totalIn = 0;
@@ -3407,7 +3630,8 @@ export default function App({
                 onClick={() => showPage('history-page')}
                 className="px-3 py-2.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-strong)] text-[11.5px] font-bold text-[var(--accent)] hover:border-[var(--accent)] hover:bg-[var(--accent-soft)] transition-colors cursor-pointer shrink-0 whitespace-nowrap"
               >
-                All ({logsWithBalData.enriched.length})
+                All ({logsWithBalData.enriched.length}
+                {hasMoreServerLogs ? '+' : ''})
               </button>
             </div>
 
@@ -3532,23 +3756,36 @@ export default function App({
                   })
                 )}
                 {recentLogsLimit < 10 &&
-                  logsWithBalData.enriched.length > recentLogsFiltered.length && (() => {
-                    const nextBatch = recentLogsLimit === 1 ? 4 : 5;
+                  (logsWithBalData.enriched.length > recentLogsFiltered.length ||
+                    (recentLogsLimit === 5 && hasMoreServerLogs)) && (() => {
                     const nextLimit: 5 | 10 = recentLogsLimit === 1 ? 5 : 10;
-                    const remainingInCap =
-                      Math.min(10, logsWithBalData.enriched.length) -
-                      recentLogsFiltered.length;
-                    const loadCount = Math.min(nextBatch, remainingInCap);
-                    if (loadCount <= 0) return null;
                     return (
                       <button
                         type="button"
-                        onClick={() => setRecentLogsLimit(nextLimit)}
-                        className="w-full py-2.5 px-3.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-strong)] text-[12px] font-bold text-[var(--accent)] hover:border-[var(--accent)] hover:bg-[var(--accent-soft)] transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                        disabled={loadingMoreLogs}
+                        onClick={async () => {
+                          if (
+                            nextLimit === 10 &&
+                            logsWithBalData.enriched.length < 10 &&
+                            hasMoreServerLogs
+                          ) {
+                            await loadMoreLogsFromServer(5);
+                          }
+                          setRecentLogsLimit(nextLimit);
+                        }}
+                        className="w-full py-2.5 px-3.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-strong)] text-[12px] font-bold text-[var(--accent)] hover:border-[var(--accent)] hover:bg-[var(--accent-soft)] transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
                       >
-                        <i className="fa-solid fa-angles-down text-[11px]"></i>
+                        <i
+                          className={`fa-solid ${
+                            loadingMoreLogs ? 'fa-spinner fa-spin' : 'fa-angles-down'
+                          } text-[11px]`}
+                        ></i>
                         <span>
-                          {recentLogsLimit === 1 ? 'Recent Transactions' : 'Load More'}
+                          {loadingMoreLogs
+                            ? 'Loading from server...'
+                            : recentLogsLimit === 1
+                            ? 'Recent Transactions'
+                            : 'Load More'}
                         </span>
                       </button>
                     );
@@ -4322,9 +4559,30 @@ export default function App({
 
             <div id="lookup-results" className="space-y-3">
               {lookupTrxId.trim().length > 0 && lookupResults.length === 0 && (
-                <p className="text-center text-[var(--text-secondary)] text-xs py-10 uppercase font-bold tracking-wider">
-                  No Matching Transactions Found
-                </p>
+                <div className="text-center py-8 space-y-3">
+                  <p className="text-[var(--text-secondary)] text-xs uppercase font-bold tracking-wider">
+                    No Matching Transactions Found
+                  </p>
+                  {hasMoreServerLogs && (
+                    <button
+                      type="button"
+                      disabled={loadingMoreLogs}
+                      onClick={() => void ensureRemainingLogsLoaded()}
+                      className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[var(--bg-card)] border border-[var(--border-strong)] text-[11.5px] font-bold text-[var(--accent)] hover:border-[var(--accent)] cursor-pointer disabled:opacity-60"
+                    >
+                      <i
+                        className={`fa-solid ${
+                          loadingMoreLogs ? 'fa-spinner fa-spin' : 'fa-cloud-arrow-down'
+                        } text-[11px]`}
+                      ></i>
+                      <span>
+                        {loadingMoreLogs
+                          ? 'Loading from server...'
+                          : 'Search Older Records from Server'}
+                      </span>
+                    </button>
+                  )}
+                </div>
               )}
               {lookupResults.map((item) => (
                 <div key={item.key} className="space-y-2">
@@ -4697,7 +4955,8 @@ export default function App({
 
               <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-[var(--border-color)] text-[11px] font-bold tabular-nums">
                 <span className="text-[var(--text-secondary)]">
-                  Showing {historyLogsFiltered.length} txns
+                  Showing {historyVisibleLogs.length} of {historyLogsFiltered.length}
+                  {hasMoreServerLogs ? '+' : ''} txns
                 </span>
                 <div className="flex items-center gap-3">
                   <span className="text-[var(--accent)]">
@@ -4711,15 +4970,15 @@ export default function App({
             </div>
 
             <div id="mgmt-txn-list" className="space-y-2.5">
-              {historyLogsFiltered.length === 0 ? (
-                <div className="bg-[var(--bg-card)] border border-[var(--border-strong)] rounded-[14px] py-8 px-4 text-center">
-                  <i className="fa-solid fa-clock-rotate-left text-lg text-[var(--text-secondary)] mb-2 block"></i>
+              {historyVisibleLogs.length === 0 ? (
+                <div className="bg-[var(--bg-card)] border border-[var(--border-strong)] rounded-[14px] py-8 px-4 text-center space-y-2.5">
+                  <i className="fa-solid fa-clock-rotate-left text-lg text-[var(--text-secondary)] block"></i>
                   <p className="text-[var(--text-secondary)] text-xs font-semibold">
-                    No history found
+                    {loadingMoreLogs ? 'Loading from server...' : 'No history found'}
                   </p>
                 </div>
               ) : (
-                historyLogsFiltered.map((l) => {
+                historyVisibleLogs.map((l) => {
                   const isInc = l.type === 'income';
                   const u = staffData[l.staffId];
                   return (
@@ -4845,6 +5104,23 @@ export default function App({
                   );
                 })
               )}
+              {(historyVisibleLogs.length < historyLogsFiltered.length || hasMoreServerLogs) && (
+                <button
+                  type="button"
+                  disabled={loadingMoreLogs}
+                  onClick={() => void handleLoadMoreHistory()}
+                  className="w-full py-2.5 px-3.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-strong)] text-[12px] font-bold text-[var(--accent)] hover:border-[var(--accent)] hover:bg-[var(--accent-soft)] transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                >
+                  <i
+                    className={`fa-solid ${
+                      loadingMoreLogs ? 'fa-spinner fa-spin' : 'fa-angles-down'
+                    } text-[11px]`}
+                  ></i>
+                  <span>
+                    {loadingMoreLogs ? 'Loading from server...' : 'Load More (+5)'}
+                  </span>
+                </button>
+              )}
             </div>
           </div>
         )}
@@ -4852,6 +5128,12 @@ export default function App({
         {/* REPORTS PAGE */}
         {isLoggedIn && activePage === 'reports-page' && (
           <div id="reports-page" className="page">
+            {loadingMoreLogs && (
+              <div className="mb-2.5 px-3.5 py-2 rounded-xl bg-[var(--bg-card)] border border-[var(--border-strong)] text-[11.5px] font-semibold text-[var(--accent)] flex items-center gap-2">
+                <i className="fa-solid fa-spinner fa-spin text-xs"></i>
+                <span>Loading from server...</span>
+              </div>
+            )}
             <div className="bg-[var(--bg-card)] border border-[var(--border-strong)] p-3.5 rounded-[14px] mb-3 space-y-3">
               <div className="grid grid-cols-2 gap-2.5">
                 <div className="form-group !mb-0">
