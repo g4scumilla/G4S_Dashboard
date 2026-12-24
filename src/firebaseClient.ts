@@ -2418,6 +2418,8 @@ export interface BrimpStaffDoc {
   updatedAtMs: number;
 }
 
+export type BrimpPaymentMode = 'cash' | 'bt' | 'voucher';
+
 export interface BrimpLogDoc {
   id: string;
   staffId: string;
@@ -2426,6 +2428,8 @@ export interface BrimpLogDoc {
   type: 'income' | 'expense';
   date: string;
   cat: string;
+  mode?: BrimpPaymentMode;
+  expenseHead?: string;
   note: string;
   ts: number;
 }
@@ -2449,6 +2453,8 @@ export interface BrimpRequestDoc {
   type: 'income' | 'expense';
   date: string;
   cat: string;
+  mode?: BrimpPaymentMode;
+  expenseHead?: string;
   note: string;
   status: 'pending' | 'approved' | 'rejected';
   createdAtMs: number;
@@ -2562,6 +2568,11 @@ export async function saveBrimpLogToFirestore(
   input: Omit<BrimpLogDoc, 'id'>
 ): Promise<BrimpLogDoc> {
   const id = sanitizeBrimpId(logId, 'txn');
+  const cleanMode =
+    input.mode === 'cash' || input.mode === 'bt' || input.mode === 'voucher'
+      ? input.mode
+      : undefined;
+  const cleanHead = String(input.expenseHead || '').trim().slice(0, 100);
   const payload: BrimpLogDoc = {
     id,
     staffId: String(input.staffId || 'unknown').trim().slice(0, 128) || 'unknown',
@@ -2570,6 +2581,8 @@ export async function saveBrimpLogToFirestore(
     type: input.type === 'income' ? 'income' : 'expense',
     date: sanitizeBrimpDate(input.date),
     cat: String(input.cat || '').trim().slice(0, 120),
+    ...(cleanMode ? { mode: cleanMode } : {}),
+    ...(cleanHead ? { expenseHead: cleanHead } : {}),
     note: String(input.note || '').trim().slice(0, 600),
     ts: clampBrimpTimestamp(input.ts)
   };
@@ -2608,6 +2621,11 @@ function mapBrimpLogSnap(snap: QuerySnapshot<DocumentData>): {
     if (minTs === null || tsVal < minTs) {
       minTs = tsVal;
     }
+    const mappedMode =
+      d.mode === 'cash' || d.mode === 'bt' || d.mode === 'voucher'
+        ? d.mode
+        : undefined;
+    const mappedHead = String(d.expenseHead || '').trim().slice(0, 100);
     logs[docSnap.id] = {
       staffId: String(d.staffId || ''),
       staffName: String(d.staffName || ''),
@@ -2615,6 +2633,8 @@ function mapBrimpLogSnap(snap: QuerySnapshot<DocumentData>): {
       type: d.type === 'income' ? 'income' : 'expense',
       date: String(d.date || ''),
       cat: String(d.cat || ''),
+      ...(mappedMode ? { mode: mappedMode } : {}),
+      ...(mappedHead ? { expenseHead: mappedHead } : {}),
       note: String(d.note || ''),
       ts: tsVal
     };
@@ -2794,6 +2814,11 @@ export async function saveBrimpRequestToFirestore(
   const id = sanitizeBrimpId(requestId, 'req');
   const nowMs = clampBrimpTimestamp(input.createdAtMs || Date.now());
   const amt = clampBrimpNumber(input.amount, 0.01, 1000000000);
+  const cleanMode =
+    input.mode === 'cash' || input.mode === 'bt' || input.mode === 'voucher'
+      ? input.mode
+      : undefined;
+  const cleanHead = String(input.expenseHead || '').trim().slice(0, 100);
   const payload: BrimpRequestDoc = {
     id,
     staffId: String(input.staffId || 'unknown').trim().slice(0, 128) || 'unknown',
@@ -2806,6 +2831,8 @@ export async function saveBrimpRequestToFirestore(
     type: input.type === 'income' ? 'income' : 'expense',
     date: sanitizeBrimpDate(input.date),
     cat: String(input.cat || '').trim().slice(0, 120),
+    ...(cleanMode ? { mode: cleanMode } : {}),
+    ...(cleanHead ? { expenseHead: cleanHead } : {}),
     note: String(input.note || '').trim().slice(0, 600),
     status: 'pending',
     createdAtMs: nowMs,
@@ -2827,6 +2854,8 @@ export async function decideBrimpRequestInFirestore(
     reviewedBy: string;
     reviewNote?: string;
     approvedTxnId?: string;
+    expenseHead?: string;
+    mode?: BrimpPaymentMode;
   }
 ): Promise<void> {
   const id = sanitizeBrimpId(requestId, 'req');
@@ -2844,6 +2873,13 @@ export async function decideBrimpRequestInFirestore(
   const cleanedTxnId = String(decision.approvedTxnId || '').trim().slice(0, 128);
   if (cleanedTxnId) {
     updates.approvedTxnId = cleanedTxnId;
+  }
+  if (decision.mode === 'cash' || decision.mode === 'bt' || decision.mode === 'voucher') {
+    updates.mode = decision.mode;
+  }
+  if (decision.expenseHead !== undefined) {
+    const cleanedHead = String(decision.expenseHead || '').trim().slice(0, 100);
+    if (cleanedHead) updates.expenseHead = cleanedHead;
   }
   const path = `brimp_requests/${id}`;
   try {
@@ -2883,6 +2919,11 @@ export function subscribeToBrimpRequestsInFirestore(
         const d = docSnap.data() as Partial<BrimpRequestDoc>;
         const status: BrimpRequestDoc['status'] =
           d.status === 'approved' || d.status === 'rejected' ? d.status : 'pending';
+        const mappedMode =
+          d.mode === 'cash' || d.mode === 'bt' || d.mode === 'voucher'
+            ? d.mode
+            : undefined;
+        const mappedHead = String(d.expenseHead || '').trim().slice(0, 100);
         list.push({
           id: docSnap.id,
           staffId: String(d.staffId || ''),
@@ -2895,6 +2936,8 @@ export function subscribeToBrimpRequestsInFirestore(
           type: d.type === 'income' ? 'income' : 'expense',
           date: String(d.date || ''),
           cat: String(d.cat || ''),
+          ...(mappedMode ? { mode: mappedMode } : {}),
+          ...(mappedHead ? { expenseHead: mappedHead } : {}),
           note: String(d.note || ''),
           status,
           createdAtMs: Number(d.createdAtMs || Date.now()),

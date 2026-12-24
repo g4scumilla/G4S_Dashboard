@@ -30,6 +30,7 @@ import {
   subscribeToBrimpNoticeInFirestore,
   subscribeToBrimpRequestsInFirestore,
   subscribeToBrimpStaffInFirestore,
+  type BrimpPaymentMode,
   type BrimpRequestDoc,
 } from '../firebaseClient';
 import {
@@ -49,6 +50,52 @@ export interface BrimpDevUser {
   designation?: string;
   role: string;
 }
+
+const BRIMP_PAYMENT_MODES: { value: BrimpPaymentMode; label: string; icon: string }[] = [
+  { value: 'cash', label: 'Cash', icon: 'fa-money-bill-wave' },
+  { value: 'bt', label: 'BT', icon: 'fa-building-columns' },
+  { value: 'voucher', label: 'Voucher', icon: 'fa-receipt' },
+];
+
+const BRIMP_PURPOSES_IN = [
+  'Advance Received',
+  'Due Paid',
+  'Amount Returned',
+  'Voucher Received',
+  'Other',
+];
+
+const BRIMP_PURPOSES_OUT = [
+  'Advance Given',
+  'Payment / Due Paid',
+  'Voucher Returned',
+  'Other',
+];
+
+const BRIMP_EXPENSE_HEADS = [
+  'Entertainment',
+  'Office Repair',
+  'Staff Welfare',
+  'Vehicle Maintenance',
+  'Fuel & Lubricant',
+  'Stationery & Printing',
+  'Conveyance / Travel',
+  'Utility & Bills',
+  'Others',
+];
+
+const formatBrimpModeLabel = (mode?: string): string => {
+  if (mode === 'cash') return 'Cash';
+  if (mode === 'bt') return 'BT';
+  if (mode === 'voucher') return 'Voucher';
+  return '';
+};
+
+const normalizeBrimpMode = (raw: unknown): BrimpPaymentMode | undefined => {
+  const s = String(raw || '').trim().toLowerCase();
+  if (s === 'cash' || s === 'bt' || s === 'voucher') return s;
+  return undefined;
+};
 
 const cleanImportId = (raw: string, prefix: string, idx: number) => {
   const s = String(raw || '')
@@ -178,6 +225,8 @@ function extractBrimpBackupFromJson(root: unknown): ParsedBrimpImport | null {
         ? 'income'
         : 'expense';
     const amtRaw = Number(l.amount);
+    const parsedMode = normalizeBrimpMode(l.mode);
+    const parsedHead = String(l.expenseHead || '').trim().slice(0, 100);
     logs[cleanId] = {
       staffId: mappedStaffId,
       staffName:
@@ -187,6 +236,8 @@ function extractBrimpBackupFromJson(root: unknown): ParsedBrimpImport | null {
       type,
       date: parseImportDate(l.date, ts),
       cat: String(l.cat || l.category || '').trim().slice(0, 120),
+      ...(parsedMode ? { mode: parsedMode } : {}),
+      ...(parsedHead ? { expenseHead: parsedHead } : {}),
       note: String(l.note || '').trim().slice(0, 600),
       ts,
     };
@@ -225,6 +276,8 @@ export interface TransactionLog {
   type: 'income' | 'expense';
   date: string;
   cat: string;
+  mode?: BrimpPaymentMode;
+  expenseHead?: string;
   note: string;
   ts: number;
   sb?: number;
@@ -425,7 +478,9 @@ export default function App({
     name: string;
   } | null>(null);
   const [entryAmt, setEntryAmt] = useState('');
-  const [entryCat, setEntryCat] = useState('Amount Advanced');
+  const [entryMode, setEntryMode] = useState<BrimpPaymentMode>('cash');
+  const [entryCat, setEntryCat] = useState('Advance Given');
+  const [entryExpenseHead, setEntryExpenseHead] = useState('');
   const [entryDate, setEntryDate] = useState(() => getDhakaDate());
   const [entryNote, setEntryNote] = useState('');
   const [entryType, setEntryType] = useState<'income' | 'expense'>('expense');
@@ -466,12 +521,15 @@ export default function App({
   );
   const [showProposalForm, setShowProposalForm] = useState(false);
   const [proposalAmt, setProposalAmt] = useState('');
-  const [proposalCat, setProposalCat] = useState('Amount Advanced');
+  const [proposalMode, setProposalMode] = useState<BrimpPaymentMode>('cash');
+  const [proposalCat, setProposalCat] = useState('Advance Given');
+  const [proposalExpenseHead, setProposalExpenseHead] = useState('');
   const [proposalDate, setProposalDate] = useState(() => getDhakaDate());
   const [proposalNote, setProposalNote] = useState('');
   const [proposalType, setProposalType] = useState<'income' | 'expense'>('expense');
   const [submittingProposal, setSubmittingProposal] = useState(false);
   const [processingRequestId, setProcessingRequestId] = useState<string | null>(null);
+  const [approveExpenseHeadByReq, setApproveExpenseHeadByReq] = useState<Record<string, string>>({});
   const [showReviewedRequests, setShowReviewedRequests] = useState(false);
   const [rejectTarget, setRejectTarget] = useState<BrimpRequestDoc | null>(null);
   const [rejectReason, setRejectReason] = useState('');
@@ -1641,6 +1699,7 @@ export default function App({
 
       const newKey = `txn_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
       const ts = Date.now();
+      const trimmedHead = entryExpenseHead.trim();
       const logRecord: Omit<TransactionLog, 'key'> = {
         staffId: sid,
         staffName: staff.name,
@@ -1648,6 +1707,8 @@ export default function App({
         type: entryType,
         date: entryDate,
         cat: entryCat,
+        mode: entryMode,
+        ...(trimmedHead ? { expenseHead: trimmedHead } : {}),
         note: entryNote,
         ts,
       };
@@ -1673,6 +1734,7 @@ export default function App({
       setShowStaffBrowse(false);
       setEntryAmt('');
       setEntryNote('');
+      setEntryExpenseHead('');
       showPage('dashboard-page', 'nav-home');
       setCurrentMemoData(txnDataForMemo);
       setMemoModalOpen(true);
@@ -1796,6 +1858,7 @@ export default function App({
           .slice(0, 80) || 'user';
       const requesterRole: 'officer' | 'admin' =
         devUser.role === 'admin' ? 'admin' : 'officer';
+      const trimmedProposalHead = proposalExpenseHead.trim();
       const savedReq = await saveBrimpRequestToFirestore(reqId, {
         staffId: matchedOfficerAccount.staffId,
         staffName: matchedOfficerAccount.staff.name,
@@ -1807,6 +1870,8 @@ export default function App({
         type: proposalType,
         date: proposalDate,
         cat: proposalCat,
+        mode: proposalMode,
+        ...(trimmedProposalHead ? { expenseHead: trimmedProposalHead } : {}),
         note: proposalNote.trim(),
       });
 
@@ -1818,6 +1883,7 @@ export default function App({
 
       setProposalAmt('');
       setProposalNote('');
+      setProposalExpenseHead('');
       setShowProposalForm(false);
       showToast('Request submitted! Waiting for Developer approval.', 'success');
     } catch (err) {
@@ -1876,6 +1942,7 @@ export default function App({
 
       const newKey = `txn_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
       const ts = Date.now();
+      const finalHead = (approveExpenseHeadByReq[req.id] ?? req.expenseHead ?? '').trim();
       const logRecord: Omit<TransactionLog, 'key'> = {
         staffId: req.staffId,
         staffName: staff.name,
@@ -1883,6 +1950,8 @@ export default function App({
         type: req.type,
         date: req.date,
         cat: req.cat,
+        ...(req.mode ? { mode: req.mode } : {}),
+        ...(finalHead ? { expenseHead: finalHead } : {}),
         note: req.note || `Approved request from ${req.requesterName} (${req.requesterCode})`,
         ts,
       };
@@ -1895,6 +1964,8 @@ export default function App({
         status: 'approved',
         reviewedBy: reviewerName,
         approvedTxnId: newKey,
+        ...(req.mode ? { mode: req.mode } : {}),
+        ...(finalHead ? { expenseHead: finalHead } : {}),
       });
 
       const nextLogs = { ...logsMap, [newKey]: logRecord };
@@ -1907,6 +1978,13 @@ export default function App({
       saveJson(LS_LOGS, nextLogs);
       saveJson(LS_STAFF, nextStaff);
 
+      setApproveExpenseHeadByReq((prev) => {
+        if (!(req.id in prev)) return prev;
+        const copy = { ...prev };
+        delete copy[req.id];
+        return copy;
+      });
+
       setRequestsList((prev) => {
         const next = prev.map((item) =>
           item.id === req.id
@@ -1917,6 +1995,7 @@ export default function App({
                 reviewedAtMs: ts,
                 updatedAtMs: ts,
                 approvedTxnId: newKey,
+                ...(finalHead ? { expenseHead: finalHead } : {}),
               }
             : item
         );
@@ -2041,10 +2120,12 @@ export default function App({
       `Date: ${txn.date}`,
       `Beneficiary: ${txn.staffName}`,
       `Type: ${typeLabel}`,
-      `Category: ${txn.cat || '-'}`,
+      txn.mode ? `Mode: ${formatBrimpModeLabel(txn.mode)}` : '',
+      `Purpose: ${txn.cat || '-'}`,
+      txn.expenseHead ? `Expense Head: ${txn.expenseHead}` : '',
       `Amount: ${fmt(txn.amount)}`,
       `Current Balance: ${fmt(bal)} ${balNote}`,
-      txn.note ? `Note: ${txn.note}` : '',
+      txn.note ? `Reference / Comment: ${txn.note}` : '',
     ]
       .filter(Boolean)
       .join('\n');
@@ -2579,7 +2660,7 @@ export default function App({
       if (histStaffId && l.staffId !== histStaffId) return false;
       if (histTypeFilter !== 'all' && l.type !== histTypeFilter) return false;
       if (!q) return true;
-      return `${getTxnId(l.key)} ${l.key} ${l.staffName} ${l.cat} ${l.note} ${l.amount}`
+      return `${getTxnId(l.key)} ${l.key} ${l.staffName} ${l.cat} ${l.mode || ''} ${formatBrimpModeLabel(l.mode)} ${l.expenseHead || ''} ${l.note} ${l.amount}`
         .toLowerCase()
         .includes(q);
     });
@@ -2620,7 +2701,7 @@ export default function App({
     return [...logsWithBalData.enriched]
       .reverse()
       .filter((l) =>
-        `${getTxnId(l.key)} ${l.key} ${l.staffName} ${l.cat} ${l.note} ${l.amount}`
+        `${getTxnId(l.key)} ${l.key} ${l.staffName} ${l.cat} ${l.mode || ''} ${formatBrimpModeLabel(l.mode)} ${l.expenseHead || ''} ${l.note} ${l.amount}`
           .toLowerCase()
           .includes(val)
       )
@@ -2896,21 +2977,57 @@ export default function App({
                           </div>
                         </div>
 
+                        {/* Payment Mode */}
+                        <div className="form-group !mb-0">
+                          <label className="form-label">Payment Mode</label>
+                          <div className="grid grid-cols-3 gap-2">
+                            {BRIMP_PAYMENT_MODES.map((m) => (
+                              <button
+                                key={m.value}
+                                type="button"
+                                onClick={() => {
+                                  setProposalMode(m.value);
+                                  if (m.value === 'voucher') {
+                                    setProposalCat(
+                                      proposalType === 'income' ? 'Voucher Received' : 'Voucher Returned'
+                                    );
+                                  } else if (
+                                    proposalCat === 'Voucher Received' ||
+                                    proposalCat === 'Voucher Returned'
+                                  ) {
+                                    setProposalCat(
+                                      proposalType === 'income' ? BRIMP_PURPOSES_IN[0] : BRIMP_PURPOSES_OUT[0]
+                                    );
+                                  }
+                                }}
+                                className={`py-2 px-2 rounded-xl border text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
+                                  proposalMode === m.value
+                                    ? 'bg-[var(--accent-soft)] border-[var(--accent)] text-[var(--accent)]'
+                                    : 'bg-[var(--bg-main)] border-[var(--border-color)] text-[var(--text-secondary)]'
+                                }`}
+                              >
+                                <i className={`fa-solid ${m.icon} text-[10px]`}></i>
+                                <span>{m.label}</span>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
                         <div className="grid grid-cols-2 gap-2.5">
                           <div className="form-group !mb-0">
-                            <label className="form-label">Category</label>
+                            <label className="form-label">Purpose</label>
                             <select
                               value={proposalCat}
                               onChange={(e) => setProposalCat(e.target.value)}
                               className="form-select !border-[var(--border-strong)] !text-xs"
                             >
-                              <option>Amount Advanced</option>
-                              <option>Vouchers Received</option>
-                              <option>Due Paid</option>
-                              <option>Amount Returned</option>
-                              <option>Vouchers Returned</option>
-                              <option>Amount Received</option>
-                              <option>Others (See Note)</option>
+                              {(proposalType === 'income' ? BRIMP_PURPOSES_IN : BRIMP_PURPOSES_OUT).map(
+                                (p) => (
+                                  <option key={p} value={p}>
+                                    {p}
+                                  </option>
+                                )
+                              )}
                             </select>
                           </div>
                           <div className="form-group !mb-0">
@@ -2925,9 +3042,25 @@ export default function App({
                         </div>
 
                         <div className="form-group !mb-0">
-                          <label className="form-label">Narration / Details</label>
+                          <label className="form-label">Expense Head (Optional)</label>
+                          <select
+                            value={proposalExpenseHead}
+                            onChange={(e) => setProposalExpenseHead(e.target.value)}
+                            className="form-select !border-[var(--border-strong)] !text-xs"
+                          >
+                            <option value="">— Skip / Optional —</option>
+                            {BRIMP_EXPENSE_HEADS.map((h) => (
+                              <option key={h} value={h}>
+                                {h}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div className="form-group !mb-0">
+                          <label className="form-label">Reference / Comment</label>
                           <textarea
-                            placeholder="Explain this transaction for Developer approval..."
+                            placeholder="Optional reference or comment for Developer approval..."
                             value={proposalNote}
                             onChange={(e) => setProposalNote(e.target.value)}
                             className="form-input !border-[var(--border-strong)] h-14 resize-none !text-xs"
@@ -2937,7 +3070,14 @@ export default function App({
                         <div className="flex gap-2.5">
                           <button
                             type="button"
-                            onClick={() => setProposalType('income')}
+                            onClick={() => {
+                              setProposalType('income');
+                              if (proposalMode === 'voucher') {
+                                setProposalCat('Voucher Received');
+                              } else if (!BRIMP_PURPOSES_IN.includes(proposalCat)) {
+                                setProposalCat(BRIMP_PURPOSES_IN[0]);
+                              }
+                            }}
                             className={`flex-1 py-2.5 rounded-xl font-bold border flex flex-col items-center gap-1 cursor-pointer ${
                               proposalType === 'income'
                                 ? 'bg-[rgba(16,185,129,0.12)] border-[rgba(16,185,129,0.4)] text-[var(--accent)]'
@@ -2949,7 +3089,14 @@ export default function App({
                           </button>
                           <button
                             type="button"
-                            onClick={() => setProposalType('expense')}
+                            onClick={() => {
+                              setProposalType('expense');
+                              if (proposalMode === 'voucher') {
+                                setProposalCat('Voucher Returned');
+                              } else if (!BRIMP_PURPOSES_OUT.includes(proposalCat)) {
+                                setProposalCat(BRIMP_PURPOSES_OUT[0]);
+                              }
+                            }}
                             className={`flex-1 py-2.5 rounded-xl font-bold border flex flex-col items-center gap-1 cursor-pointer ${
                               proposalType === 'expense'
                                 ? 'bg-[rgba(239,68,68,0.12)] border-[rgba(239,68,68,0.4)] text-[var(--danger)]'
@@ -3017,9 +3164,19 @@ export default function App({
                                   <span className="text-[10px] font-mono text-[var(--text-secondary)]">
                                     {req.date}
                                   </span>
+                                  {req.mode && (
+                                    <span className="px-1.5 py-0.5 rounded bg-[var(--bg-card)] border border-[var(--border-strong)] text-[9.5px] font-bold text-[var(--text-primary)] uppercase">
+                                      {formatBrimpModeLabel(req.mode)}
+                                    </span>
+                                  )}
                                   <span className="text-[10.5px] font-bold text-[var(--text-primary)]">
                                     · {req.cat || (isIn ? 'Cash In' : 'Cash Out')}
                                   </span>
+                                  {req.expenseHead && (
+                                    <span className="text-[10px] font-semibold text-[var(--text-secondary)]">
+                                      · {req.expenseHead}
+                                    </span>
+                                  )}
                                 </div>
                                 {req.note && (
                                   <p className="text-[11px] text-[var(--text-secondary)] mt-1 break-words">
@@ -3124,6 +3281,16 @@ export default function App({
                                       <span className="text-xs font-extrabold text-[var(--text-primary)]">
                                         {l.cat || (isIn ? 'অফিসে জমা' : 'অফিস থেকে উত্তোলন')}
                                       </span>
+                                      {l.mode && (
+                                        <span className="px-1.5 py-0.5 rounded border border-[var(--border-strong)] bg-[var(--bg-card)] text-[9px] font-bold text-[var(--text-primary)] uppercase">
+                                          {formatBrimpModeLabel(l.mode)}
+                                        </span>
+                                      )}
+                                      {l.expenseHead && (
+                                        <span className="px-1.5 py-0.5 rounded border border-[var(--border-color)] bg-[var(--bg-main)] text-[9px] font-semibold text-[var(--text-secondary)]">
+                                          {l.expenseHead}
+                                        </span>
+                                      )}
                                       <span
                                         className={`px-1.5 py-0.5 rounded border text-[9px] font-bold inline-flex items-center gap-1 ${
                                           isIn
@@ -3645,7 +3812,10 @@ export default function App({
                                 <strong className="text-[var(--text-primary)]">
                                   {targetStaff?.name || req.staffName}
                                 </strong>{' '}
-                                · {req.date} · {req.cat || 'TRX'}
+                                · {req.date}
+                                {req.mode ? ` · ${formatBrimpModeLabel(req.mode)}` : ''} ·{' '}
+                                {req.cat || 'TRX'}
+                                {req.expenseHead ? ` · ${req.expenseHead}` : ''}
                               </p>
                               {req.note && (
                                 <p className="text-[11px] text-[var(--text-secondary)] mt-1 break-words">
@@ -3666,6 +3836,29 @@ export default function App({
                                 {isIn ? 'অফিসে জমা' : 'উত্তোলন'}
                               </p>
                             </div>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[var(--border-color)]">
+                            <label className="text-[10.5px] font-bold text-[var(--text-secondary)] shrink-0">
+                              Expense Head:
+                            </label>
+                            <select
+                              value={approveExpenseHeadByReq[req.id] ?? req.expenseHead ?? ''}
+                              onChange={(e) =>
+                                setApproveExpenseHeadByReq((prev) => ({
+                                  ...prev,
+                                  [req.id]: e.target.value,
+                                }))
+                              }
+                              className="form-select !py-1 !px-2 !text-[11px] !w-auto min-w-[160px] flex-1 max-w-[260px] !border-[var(--border-strong)]"
+                            >
+                              <option value="">— None / Optional —</option>
+                              {BRIMP_EXPENSE_HEADS.map((h) => (
+                                <option key={h} value={h}>
+                                  {h}
+                                </option>
+                              ))}
+                            </select>
                           </div>
 
                           <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--border-color)]">
@@ -3856,7 +4049,10 @@ export default function App({
                                   {l.staffName}
                                 </h4>
                                 <p className="text-[11px] font-medium text-[var(--text-secondary)] truncate">
-                                  {u ? u.desig : 'Personnel'} · {l.cat || 'TRX'}
+                                  {u ? u.desig : 'Personnel'}
+                                  {l.mode ? ` · ${formatBrimpModeLabel(l.mode)}` : ''} ·{' '}
+                                  {l.cat || 'TRX'}
+                                  {l.expenseHead ? ` · ${l.expenseHead}` : ''}
                                 </p>
                               </div>
                             </div>
@@ -4132,11 +4328,49 @@ export default function App({
                 </div>
               </div>
 
+              <div className="form-group">
+                <label className="form-label inline-flex items-center gap-1.5">
+                  <i className="fa-solid fa-wallet text-[var(--accent)] text-[10px]"></i>
+                  <span>Payment Mode</span>
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  {BRIMP_PAYMENT_MODES.map((m) => (
+                    <button
+                      key={m.value}
+                      type="button"
+                      onClick={() => {
+                        setEntryMode(m.value);
+                        if (m.value === 'voucher') {
+                          setEntryCat(
+                            entryType === 'income' ? 'Voucher Received' : 'Voucher Returned'
+                          );
+                        } else if (
+                          entryCat === 'Voucher Received' ||
+                          entryCat === 'Voucher Returned'
+                        ) {
+                          setEntryCat(
+                            entryType === 'income' ? BRIMP_PURPOSES_IN[0] : BRIMP_PURPOSES_OUT[0]
+                          );
+                        }
+                      }}
+                      className={`py-2.5 px-2 rounded-xl border text-[12px] font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
+                        entryMode === m.value
+                          ? 'bg-[var(--accent-soft)] border-[var(--accent)] text-[var(--accent)]'
+                          : 'bg-[var(--bg-main)] border-[var(--border-color)] text-[var(--text-secondary)]'
+                      }`}
+                    >
+                      <i className={`fa-solid ${m.icon} text-[11px]`}></i>
+                      <span>{m.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               <div className="grid grid-cols-2 gap-3 mb-4">
                 <div className="form-group !mb-0">
                   <label className="form-label inline-flex items-center gap-1.5">
                     <i className="fa-solid fa-tag text-[var(--accent)] text-[10px]"></i>
-                    <span>Category</span>
+                    <span>Purpose</span>
                   </label>
                   <select
                     id="m-cat"
@@ -4144,13 +4378,11 @@ export default function App({
                     onChange={(e) => setEntryCat(e.target.value)}
                     className="form-select !border-[var(--border-strong)]"
                   >
-                    <option>Amount Advanced</option>
-                    <option>Vouchers Received</option>
-                    <option>Due Paid</option>
-                    <option>Amount Returned</option>
-                    <option>Vouchers Returned</option>
-                    <option>Amount Received</option>
-                    <option>Others (See Note)</option>
+                    {(entryType === 'income' ? BRIMP_PURPOSES_IN : BRIMP_PURPOSES_OUT).map((p) => (
+                      <option key={p} value={p}>
+                        {p}
+                      </option>
+                    ))}
                   </select>
                 </div>
                 <div className="form-group !mb-0">
@@ -4170,12 +4402,32 @@ export default function App({
 
               <div className="form-group">
                 <label className="form-label inline-flex items-center gap-1.5">
+                  <i className="fa-solid fa-layer-group text-[var(--accent)] text-[10px]"></i>
+                  <span>Expense Head (Optional)</span>
+                </label>
+                <select
+                  id="m-expense-head"
+                  value={entryExpenseHead}
+                  onChange={(e) => setEntryExpenseHead(e.target.value)}
+                  className="form-select !border-[var(--border-strong)]"
+                >
+                  <option value="">— None / Optional —</option>
+                  {BRIMP_EXPENSE_HEADS.map((h) => (
+                    <option key={h} value={h}>
+                      {h}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="form-group">
+                <label className="form-label inline-flex items-center gap-1.5">
                   <i className="fa-regular fa-comment-dots text-[var(--accent)] text-[10px]"></i>
-                  <span>Narration</span>
+                  <span>Reference / Comment</span>
                 </label>
                 <textarea
                   id="m-note"
-                  placeholder="Optional notes..."
+                  placeholder="Optional reference or comment..."
                   value={entryNote}
                   onChange={(e) => setEntryNote(e.target.value)}
                   className="form-input !border-[var(--border-strong)] h-16 resize-none"
@@ -4185,7 +4437,14 @@ export default function App({
               <div className="flex gap-3 mb-4">
                 <button
                   type="button"
-                  onClick={() => setEntryType('income')}
+                  onClick={() => {
+                    setEntryType('income');
+                    if (entryMode === 'voucher') {
+                      setEntryCat('Voucher Received');
+                    } else if (!BRIMP_PURPOSES_IN.includes(entryCat)) {
+                      setEntryCat(BRIMP_PURPOSES_IN[0]);
+                    }
+                  }}
                   id="ti"
                   className={`flex-1 py-3 rounded-xl font-bold border flex flex-col items-center gap-1 transition-all cursor-pointer ${
                     entryType === 'income'
@@ -4198,7 +4457,14 @@ export default function App({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setEntryType('expense')}
+                  onClick={() => {
+                    setEntryType('expense');
+                    if (entryMode === 'voucher') {
+                      setEntryCat('Voucher Returned');
+                    } else if (!BRIMP_PURPOSES_OUT.includes(entryCat)) {
+                      setEntryCat(BRIMP_PURPOSES_OUT[0]);
+                    }
+                  }}
                   id="te"
                   className={`flex-1 py-3 rounded-xl font-bold border flex flex-col items-center gap-1 transition-all cursor-pointer ${
                     entryType === 'expense'
@@ -5207,7 +5473,10 @@ export default function App({
                                 {l.staffName}
                               </h4>
                               <p className="text-[11px] font-medium text-[var(--text-secondary)] truncate">
-                                {u ? u.desig : 'Personnel'} · {l.cat || 'TRX'}
+                                {u ? u.desig : 'Personnel'}
+                                {l.mode ? ` · ${formatBrimpModeLabel(l.mode)}` : ''} ·{' '}
+                                {l.cat || 'TRX'}
+                                {l.expenseHead ? ` · ${l.expenseHead}` : ''}
                               </p>
                             </div>
                           </div>
