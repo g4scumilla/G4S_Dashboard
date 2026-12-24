@@ -160,3 +160,72 @@ export function getBanglaOpeningBalanceSummary(balance?: number): {
     tone: 'settled',
   };
 }
+
+export function formatBrimpCurrencyBn(num?: number): string {
+  const n = Number(num || 0);
+  if (n === 0) return '৳০';
+  return `${n < 0 ? '-' : ''}৳${formatBanglaTaka(n)}`;
+}
+
+export function formatBrimpModeBn(mode?: string): string {
+  const m = String(mode || '').trim().toLowerCase();
+  if (m === 'cash') return 'নগদ';
+  if (m === 'bt') return 'ব্যাংক ট্রান্সফার';
+  if (m === 'voucher') return 'ভাউচার';
+  return '';
+}
+
+const PURPOSE_BN_MAP: Record<string, string> = {
+  voucher: 'ভাউচার',
+  'voucher received': 'ভাউচার',
+  return: 'ফেরত',
+  'amount returned': 'ফেরত',
+  advance: 'অগ্রিম',
+  'advance given': 'অগ্রিম',
+  'advance received': 'অগ্রিম',
+  'prev. due': 'পূর্বের বকেয়া',
+  'due paid': 'পূর্বের বকেয়া',
+  'payment / due paid': 'পূর্বের বকেয়া',
+  'v. returned': 'ভাউচার ফেরত',
+  'voucher returned': 'ভাউচার ফেরত',
+  'opening balance': 'প্রারম্ভিক ব্যালেন্স',
+  other: 'অন্যান্য',
+  others: 'অন্যান্য',
+};
+
+export function translatePurposeToBn(cat?: string): string {
+  const clean = String(cat || '').trim();
+  if (!clean) return '-';
+  return PURPOSE_BN_MAP[clean.toLowerCase()] || clean;
+}
+
+const EXPENSE_HEAD_BN_MAP: Record<string, string> = {
+  general: 'সাধারণ',
+  entertainment: 'আপ্যায়ন',
+  'office repair': 'অফিস মেরামত',
+  'staff welfare': 'স্টাফ কল্যাণ',
+  'vehicle maintenance': 'গাড়ি রক্ষণাবেক্ষণ',
+  'fuel & lubricant': 'জ্বালানি ও লুব্রিকেন্ট',
+  'stationery & printing': 'স্টেশনারি ও প্রিন্টিং',
+  'conveyance / travel': 'যাতায়াত / ভ্রমণ',
+  'utility & bills': 'ইউটিলিটি ও বিল',
+  others: 'অন্যান্য',
+  other: 'অন্যান্য',
+};
+
+export function translateExpenseHeadToBn(head?: string): string {
+  const clean = String(head || '').trim();
+  if (!clean) return '';
+  if (clean.includes(',')) {
+    return clean
+      .split(',')
+      .map((part) => {
+        const p = part.trim();
+        return EXPENSE_HEAD_BN_MAP[p.toLowerCase()] || p;
+      })
+      .filter(Boolean)
+      .join(', ');
+  }
+  return EXPENSE_HEAD_BN_MAP[clean.toLowerCase()] || clean;
+}
+

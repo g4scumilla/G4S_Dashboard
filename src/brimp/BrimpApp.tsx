@@ -13,6 +13,8 @@ import {
   shareTextSmart,
   startPdfTask,
   triggerAndroidPrint,
+  type MemoRowSpec,
+  type MemoSectionSpec,
 } from './exportHelper';
 import {
   decideBrimpRequestInFirestore,
@@ -36,9 +38,13 @@ import {
 } from '../firebaseClient';
 import {
   findMatchedBrimpStaff,
+  formatBrimpCurrencyBn,
+  formatBrimpModeBn,
   getBanglaBalanceSummary,
   getBanglaOpeningBalanceSummary,
   toBanglaDigits,
+  translateExpenseHeadToBn,
+  translatePurposeToBn,
 } from './brimpMatch';
 
 export interface BrimpDevUser {
@@ -216,6 +222,68 @@ const formatLedgerCellCol4 = (
     const purposeLine = `${r.cat || '-'}${modeLabel ? ` · ${modeLabel}` : ''}`;
     return [purposeLine, headText, noteText].filter(Boolean).join('\n') || '-';
   }
+  return [headText, noteText].filter(Boolean).join('\n') || '-';
+};
+
+const BN_MONTH_MAP: Record<string, string> = {
+  jan: 'জানুয়ারি',
+  feb: 'ফেব্রুয়ারি',
+  mar: 'মার্চ',
+  apr: 'এপ্রিল',
+  may: 'মে',
+  jun: 'জুন',
+  jul: 'জুলাই',
+  aug: 'আগস্ট',
+  sep: 'সেপ্টেম্বর',
+  oct: 'অক্টোবর',
+  nov: 'নভেম্বর',
+  dec: 'ডিসেম্বর',
+};
+
+const translateMonthLabelToBn = (label?: string): string => {
+  const clean = String(label || '').trim();
+  if (!clean) return '-';
+  const parts = clean.split(/\s+/);
+  if (parts.length === 2) {
+    const mBn = BN_MONTH_MAP[parts[0].toLowerCase()] || parts[0];
+    return `${mBn} ${toBanglaDigits(parts[1])}`;
+  }
+  return toBanglaDigits(clean);
+};
+
+const formatBreakdownSummaryBn = (
+  items?: BrimpExpenseBreakdownItem[]
+): string => {
+  if (!items || items.length === 0) return '';
+  return items
+    .map(
+      (b) => `${translateExpenseHeadToBn(b.head)}: ${formatBrimpCurrencyBn(b.amount)}`
+    )
+    .join(', ');
+};
+
+const formatLedgerCellCol3Bn = (r: {
+  cat: string;
+  mode?: BrimpPaymentMode;
+}): string => {
+  const purposeBn = translatePurposeToBn(r.cat);
+  const modeBn = formatBrimpModeBn(r.mode);
+  return modeBn ? `${purposeBn}\nমাধ্যম: ${modeBn}` : purposeBn;
+};
+
+const formatLedgerCellCol4Bn = (r: {
+  expenseHead?: string;
+  expenseBreakdown?: BrimpExpenseBreakdownItem[];
+  note: string;
+}): string => {
+  const breakdownBn = formatBreakdownSummaryBn(r.expenseBreakdown);
+  const singleHeadBn = translateExpenseHeadToBn(r.expenseHead);
+  const headText = breakdownBn
+    ? `খাত: ${breakdownBn}`
+    : singleHeadBn
+    ? `খাত: ${singleHeadBn}`
+    : '';
+  const noteText = r.note ? `মন্তব্য: ${r.note}` : '';
   return [headText, noteText].filter(Boolean).join('\n') || '-';
 };
 
@@ -2244,192 +2312,170 @@ export default function App({
   };
 
   // ==================== MEMO, SUMMARY & REPORT EXPORT ====================
+  const buildUnifiedMemoView = (
+    memoData: NonNullable<typeof currentMemoData>
+  ): {
+    isStaff: boolean;
+    titleBadge: string;
+    headerLeft: string;
+    headerRight: string;
+    sections: MemoSectionSpec[];
+  } => {
+    const staffId = memoData.isStaff ? memoData.id : memoData.staffId;
+    const u = staffData[staffId];
+    const staffName =
+      u?.name || (memoData.isStaff ? memoData.name : memoData.staffName) || '-';
+    const currentBal = Number(
+      u ? u.balance : memoData.isStaff ? 0 : memoData.sb || 0
+    );
+    const currentBalNote =
+      currentBal > 0
+        ? '(অফিসের নিকট আপনি পাবেন)'
+        : currentBal < 0
+        ? '(অফিস আপনার নিকট পাওনা রইলো)'
+        : '(কোনো পাওনা-দেনা নেই)';
+
+    const userSection: MemoSectionSpec = {
+      title: '১. ব্যবহারকারীর তথ্য',
+      badge: u?.clockUsername
+        ? `আইডি: ${u.clockUsername}`
+        : u?.desig || 'কর্মী',
+      rows: [
+        { label: 'নাম', value: staffName, bold: true },
+        { label: 'পদবি', value: u?.desig || '-' },
+        { label: 'যোগাযোগ নম্বর', value: toBanglaDigits(u?.phone || '-') },
+        {
+          label: 'বর্তমান ব্যালেন্স',
+          sublabel: currentBalNote,
+          value: formatBrimpCurrencyBn(currentBal),
+          valueColor: '#2563eb',
+          bold: true,
+          highlight: true,
+        },
+      ],
+    };
+
+    const staffLogsAsc = logsWithBalData.enriched
+      .filter((l) => l.staffId === staffId)
+      .sort((a, b) => a.ts - b.ts);
+    const targetTxn = !memoData.isStaff
+      ? memoData
+      : staffLogsAsc.length > 0
+      ? staffLogsAsc[staffLogsAsc.length - 1]
+      : null;
+
+    let txnSection: MemoSectionSpec;
+    if (targetTxn) {
+      const tsDate = targetTxn.ts
+        ? toBanglaDigits(new Date(targetTxn.ts).toLocaleString('en-GB'))
+        : toBanglaDigits(targetTxn.date);
+      const txnTypeStr =
+        targetTxn.type === 'income' ? 'অফিসে জমা' : 'অফিস থেকে উত্তোলন';
+      const modeBn = formatBrimpModeBn(targetTxn.mode);
+      const breakdownBn = formatBreakdownSummaryBn(targetTxn.expenseBreakdown);
+      const singleHeadBn = translateExpenseHeadToBn(targetTxn.expenseHead);
+      const postTxnBal = Number(targetTxn.sb ?? currentBal);
+
+      const txnRows: MemoRowSpec[] = [
+        { label: 'তারিখ ও সময়', value: tsDate },
+        { label: 'লেনদেনের ধরন', value: txnTypeStr },
+      ];
+      if (modeBn) {
+        txnRows.push({ label: 'লেনদেনের মাধ্যম', value: modeBn });
+      }
+      txnRows.push({
+        label: 'উদ্দেশ্য',
+        value: translatePurposeToBn(targetTxn.cat),
+      });
+      if (breakdownBn || singleHeadBn) {
+        txnRows.push({
+          label: breakdownBn ? 'খাতসমূহ' : 'খাত',
+          value: breakdownBn || singleHeadBn || '-',
+        });
+      }
+      txnRows.push(
+        {
+          label: 'লেনদেনের পরিমাণ',
+          value: formatBrimpCurrencyBn(targetTxn.amount),
+          valueColor: targetTxn.type === 'income' ? '#0f766e' : '#be123c',
+          bold: true,
+        },
+        {
+          label: 'লেনদেন পরবর্তী ব্যালেন্স',
+          value: formatBrimpCurrencyBn(postTxnBal),
+          valueColor: '#1d4ed8',
+          bold: true,
+          highlight: true,
+        },
+        { label: 'রেফারেন্স / মন্তব্য', value: targetTxn.note || '-' }
+      );
+
+      txnSection = {
+        title: '২. লেনদেনের তথ্য',
+        badge: `আইডি: ${getTxnId(targetTxn.key)}`,
+        rows: txnRows,
+      };
+    } else {
+      txnSection = {
+        title: '২. লেনদেনের তথ্য',
+        rows: [],
+        emptyMessage: 'এখনো কোনো লেনদেন রেকর্ড করা হয়নি।',
+      };
+    }
+
+    return {
+      isStaff: Boolean(memoData.isStaff),
+      titleBadge: 'হিসাব ও লেনদেনের মেমো',
+      headerLeft: targetTxn
+        ? `তারিখ: ${toBanglaDigits(targetTxn.date)}`
+        : `তারিখ: ${toBanglaDigits(getDhakaDate())}`,
+      headerRight: `প্রিন্ট: ${toBanglaDigits(getDhakaDate())}`,
+      sections: [userSection, txnSection],
+    };
+  };
+
   const buildMemoShareText = (
     memoData: NonNullable<typeof currentMemoData>
   ): string => {
-    if (memoData.isStaff) {
-      const s = staffData[memoData.id];
-      if (!s) return '';
-      const bal = Number(s.balance || 0);
-      const balNote =
-        bal > 0
-          ? '(অফিসের নিকট আপনি পাবেন)'
-          : bal < 0
-          ? '(অফিস আপনার নিকট পাওনা রইলো)'
-          : '(Settled)';
-      return [
-        '*G4S Cumilla Branch · Imprest Account*',
-        `Date: ${getDhakaDate()}`,
-        `Name: ${s.name}`,
-        s.clockUsername ? `UID: ${s.clockUsername}` : '',
-        `Designation: ${s.desig || '-'}`,
-        `Phone: ${s.phone || '-'}`,
-        `Current Balance: ${fmt(bal)} ${balNote}`,
-      ]
-        .filter(Boolean)
-        .join('\n');
-    }
-
-    const txn = memoData;
-    const typeLabel =
-      txn.type === 'income'
-        ? 'Deposit to Office (অফিসে জমা)'
-        : 'Withdraw from Office (অফিস থেকে উত্তোলন)';
-    const bal = Number(txn.sb || 0);
-    const balNote =
-      bal > 0
-        ? '(অফিসের নিকট আপনি পাবেন)'
-        : bal < 0
-        ? '(অফিস আপনার নিকট পাওনা রইলো)'
-        : '(Settled)';
-    const breakdownLine = formatBreakdownSummary(txn.expenseBreakdown);
-    return [
-      '*G4S Cumilla Branch · Transaction Update*',
-      `TRXID: ${getTxnId(txn.key)}`,
-      `Date: ${txn.date}`,
-      `Beneficiary: ${txn.staffName}`,
-      `Type: ${typeLabel}`,
-      txn.mode ? `Mode: ${formatBrimpModeLabel(txn.mode)}` : '',
-      `Purpose: ${txn.cat || '-'}`,
-      breakdownLine
-        ? `Expense Heads: ${breakdownLine}`
-        : txn.expenseHead
-        ? `Expense Head: ${txn.expenseHead}`
-        : '',
-      `Amount: ${fmt(txn.amount)}`,
-      `Current Balance: ${fmt(bal)} ${balNote}`,
-      txn.note ? `Reference / Comment: ${txn.note}` : '',
-    ]
-      .filter(Boolean)
-      .join('\n');
+    const view = buildUnifiedMemoView(memoData);
+    const lines: string[] = [
+      '*জি৪এস কুমিল্লা শাখা · হিসাব ও লেনদেনের মেমো*',
+      `${view.headerLeft}`,
+    ];
+    view.sections.forEach((sec) => {
+      lines.push('');
+      lines.push(`*${sec.title}*${sec.badge ? ` (${sec.badge})` : ''}`);
+      if (sec.rows.length === 0) {
+        lines.push(sec.emptyMessage || 'কোনো তথ্য নেই।');
+      } else {
+        sec.rows.forEach((r) => {
+          const suffix = r.sublabel ? ` ${r.sublabel}` : '';
+          lines.push(`${r.label}: ${r.value}${suffix}`);
+        });
+      }
+    });
+    return lines.join('\n');
   };
 
   const buildMemoCanvasPayload = (
     memoData: NonNullable<typeof currentMemoData>
   ) => {
-    if (memoData.isStaff) {
-      const s = staffData[memoData.id];
-      const bal = Number(s?.balance || 0);
-      const balNote =
-        bal > 0
-          ? '(অফিসের নিকট আপনি পাবেন)'
-          : bal < 0
-          ? '(অফিস আপনার নিকট পাওনা রইলো)'
-          : undefined;
-      return {
-        logoSrc: EMBEDDED_LOGO_B64,
-        isStaff: true,
-        headerLeft: `Generated: ${getDhakaDate()}`,
-        headerRight: s?.clockUsername ? `UID: ${s.clockUsername}` : (s?.desig || 'Imprest Staff'),
-        rows: [
-          { label: 'Beneficiary', value: s?.name || memoData.name || '-', bold: true },
-          { label: 'Designation', value: s?.desig || '-' },
-          { label: 'Contact No.', value: s?.phone || '-' },
-          {
-            label: 'Current Balance',
-            sublabel: balNote,
-            value: fmt(bal),
-            valueColor: '#2563eb',
-            bold: true,
-            highlight: true,
-          },
-        ],
-      };
-    }
-
-    const data = memoData;
-    const u = staffData[data.staffId];
-    const tsDate = data.ts ? new Date(data.ts).toLocaleString('en-GB') : 'N/A';
-
-    const staffLogs = logsWithBalData.enriched
-      .filter((l) => l.staffId === data.staffId)
-      .sort((a, b) => a.ts - b.ts);
-    const currentIdx = staffLogs.findIndex((l) => l.key === data.key);
-    const lastTxn =
-      currentIdx > 0
-        ? staffLogs[currentIdx - 1]
-        : staffLogs.length > 0 && currentIdx === -1
-        ? staffLogs[staffLogs.length - 1]
-        : null;
-
-    let lastTxnStr = 'No Previous Record';
-    if (lastTxn) {
-      const lastTypeStr =
-        lastTxn.type === 'income' ? 'অফিসে জমা' : 'অফিস থেকে উত্তোলন';
-      lastTxnStr = `সর্বশেষ লেনদেন ছিলো ${lastTxn.date} তারিখে, ${lastTypeStr} যার পরিমাণ ছিলো ${fmt(
-        lastTxn.amount
-      )} এবং সর্বশেষ ব্যালেন্স ছিল ${fmt(lastTxn.sb)}।`;
-    }
-
-    const txnTypeStr =
-      data.type === 'income'
-        ? 'Deposit to Office (অফিসে জমা)'
-        : 'Withdraw from Office (অফিস থেকে উত্তোলন)';
-    const modeLabel = formatBrimpModeLabel(data.mode);
-    const breakdownLine = formatBreakdownSummary(data.expenseBreakdown);
-    const bal = Number(data.sb || 0);
-    const balNote =
-      bal > 0
-        ? '(অফিসের নিকট আপনি পাবেন)'
-        : bal < 0
-        ? '(অফিস আপনার নিকট পাওনা রইলো)'
-        : undefined;
-
-    const memoRows: Array<{
-      label: string;
-      sublabel?: string;
-      value: string;
-      valueColor?: string;
-      bold?: boolean;
-      highlight?: boolean;
-    }> = [
-      { label: 'Date & Time', value: tsDate },
-      { label: 'Beneficiary', value: data.staffName, bold: true },
-      { label: 'Designation', value: u ? u.desig : '-' },
-      { label: 'Transaction Type', value: txnTypeStr },
-    ];
-    if (modeLabel) {
-      memoRows.push({ label: 'Payment Mode', value: modeLabel });
-    }
-    memoRows.push({ label: 'Purpose', value: data.cat || '-' });
-    if (breakdownLine || data.expenseHead) {
-      memoRows.push({
-        label: breakdownLine ? 'Expense Heads' : 'Expense Head',
-        value: breakdownLine || data.expenseHead || '-',
-      });
-    }
-    memoRows.push(
-      {
-        label: 'TRXN Amount',
-        value: fmt(data.amount),
-        valueColor: data.type === 'income' ? '#0f766e' : '#be123c',
-        bold: true,
-      },
-      {
-        label: 'Current Balance',
-        sublabel: balNote,
-        value: fmt(bal),
-        valueColor: '#2563eb',
-        bold: true,
-        highlight: true,
-      },
-      { label: 'Last Transaction', value: lastTxnStr },
-      { label: 'Reference / Comment', value: data.note || '-' }
-    );
-
+    const view = buildUnifiedMemoView(memoData);
     return {
       logoSrc: EMBEDDED_LOGO_B64,
-      isStaff: false,
-      headerLeft: data.date,
-      headerRight: `TRXID: ${getTxnId(data.key)}`,
-      rows: memoRows,
+      isStaff: view.isStaff,
+      bangla: true,
+      titleBadge: view.titleBadge,
+      headerLeft: view.headerLeft,
+      headerRight: view.headerRight,
+      sections: view.sections,
     };
   };
 
   const shareMemoImage = async () => {
     if (!currentMemoData || exportingMemo) return;
     setExportingMemo(true);
-    const task = startPdfTask('Preparing Memo Image', 'Rendering receipt...');
+    const task = startPdfTask('মেমো ছবি তৈরি হচ্ছে', 'রসিদ প্রস্তুত করা হচ্ছে...');
     try {
       const payload = buildMemoCanvasPayload(currentMemoData);
       const canvas = await generateMemoCanvas({
@@ -2447,13 +2493,13 @@ export default function App({
         canvas.toBlob((b) => resolve(b || undefined), 'image/png')
       );
       task.throwIfCancelled();
-      task.finish('Ready!');
+      task.finish('প্রস্তুত!');
       const res = await shareFileSmart({
         blob,
         dataUri: imgDataUrl,
         filename,
         mimeType: 'image/png',
-        title: 'G4S Imprest Memo',
+        title: 'জি৪এস ইমপ্রেস্ট মেমো',
         text: buildMemoShareText(currentMemoData),
       });
       if (res === 'saved') {
@@ -2478,8 +2524,8 @@ export default function App({
       ? `Staff_Profile_${currentMemoData.id}.pdf`
       : `Memo_${getTxnId(currentMemoData.key)}.pdf`;
     const task = startPdfTask(
-      action === 'share' ? 'Preparing Memo A4 PDF' : 'Saving Memo A4 PDF',
-      'Formatting A4 memo...'
+      action === 'share' ? 'মেমো A4 PDF তৈরি হচ্ছে' : 'মেমো A4 PDF সংরক্ষণ হচ্ছে',
+      'A4 মেমো প্রস্তুত করা হচ্ছে...'
     );
 
     try {
@@ -2492,7 +2538,7 @@ export default function App({
       task.throwIfCancelled();
       const blob = pdf.output('blob');
       const dataUri = pdf.output('datauristring');
-      task.finish('A4 PDF Ready!');
+      task.finish('A4 PDF প্রস্তুত!');
 
       if (action === 'share') {
         const res = await shareFileSmart({
@@ -2529,7 +2575,7 @@ export default function App({
     if (!currentMemoData) return;
     try {
       const res = await shareTextSmart(
-        'G4S Imprest Memo',
+        'জি৪এস ইমপ্রেস্ট মেমো',
         buildMemoShareText(currentMemoData)
       );
       if (res === 'copied') {
@@ -2632,43 +2678,72 @@ export default function App({
   const exportLedgerPDF = async (action: 'share' | 'save' = 'save') => {
     if (exportingReport) return;
     setExportingReport(true);
+    const isBangla = !reportData.isMaster;
     const filename = `Ledger_Report_${reportStart}_to_${reportEnd}.pdf`;
-    const task = startPdfTask('Ledger Statement A4 PDF', 'Preparing ledger pages...');
+    const task = startPdfTask(
+      isBangla ? 'ব্যক্তিগত লেজার A4 PDF' : 'Ledger Statement A4 PDF',
+      isBangla ? 'পৃষ্ঠাসমূহ প্রস্তুত হচ্ছে...' : 'Preparing ledger pages...'
+    );
 
     try {
-      const targetStaff = !reportData.isMaster ? staffData[reportStaffId] : undefined;
+      const targetStaff = isBangla ? staffData[reportStaffId] : undefined;
       const pdf = await generateLedgerA4Pdf({
         logoSrc: EMBEDDED_LOGO_B64,
         periodStart: reportStart,
         periodEnd: reportEnd,
         isMaster: reportData.isMaster,
+        bangla: isBangla,
         staffMeta: targetStaff
           ? {
               name: targetStaff.name,
-              desig: targetStaff.desig || 'Personnel',
-              phone: targetStaff.phone || '-',
+              desig: targetStaff.desig || (isBangla ? 'কর্মী' : 'Personnel'),
+              phone: isBangla
+                ? toBanglaDigits(targetStaff.phone || '-')
+                : targetStaff.phone || '-',
             }
           : null,
-        openingBalStr: fmt(reportData.openingBal),
+        openingBalStr: isBangla
+          ? formatBrimpCurrencyBn(reportData.openingBal)
+          : fmt(reportData.openingBal),
         rows: reportData.rows.map((r) => ({
-          date: r.date,
+          date: isBangla ? toBanglaDigits(r.date) : r.date,
           trxId: getTxnId(r.key),
-          col3: formatLedgerCellCol3(r, reportData.isMaster, staffData[r.staffId]?.desig),
-          col4: formatLedgerCellCol4(r, reportData.isMaster),
-          cashIn: r.isInc ? fmt(r.amount) : '-',
-          cashOut: !r.isInc ? fmt(r.amount) : '-',
-          balance: fmt(reportData.isMaster ? r.runCen : r.runInd),
+          col3: isBangla
+            ? formatLedgerCellCol3Bn(r)
+            : formatLedgerCellCol3(r, reportData.isMaster, staffData[r.staffId]?.desig),
+          col4: isBangla
+            ? formatLedgerCellCol4Bn(r)
+            : formatLedgerCellCol4(r, reportData.isMaster),
+          cashIn: r.isInc
+            ? isBangla
+              ? formatBrimpCurrencyBn(r.amount)
+              : fmt(r.amount)
+            : '-',
+          cashOut: !r.isInc
+            ? isBangla
+              ? formatBrimpCurrencyBn(r.amount)
+              : fmt(r.amount)
+            : '-',
+          balance: isBangla
+            ? formatBrimpCurrencyBn(reportData.isMaster ? r.runCen : r.runInd)
+            : fmt(reportData.isMaster ? r.runCen : r.runInd),
         })),
-        totalInStr: fmt(reportData.totalIn),
-        totalOutStr: fmt(reportData.totalOut),
-        closingBalStr: fmt(reportData.closingBal),
+        totalInStr: isBangla
+          ? formatBrimpCurrencyBn(reportData.totalIn)
+          : fmt(reportData.totalIn),
+        totalOutStr: isBangla
+          ? formatBrimpCurrencyBn(reportData.totalOut)
+          : fmt(reportData.totalOut),
+        closingBalStr: isBangla
+          ? formatBrimpCurrencyBn(reportData.closingBal)
+          : fmt(reportData.closingBal),
         signal: task.signal,
         onProgress: (pct, detail) => task.update(pct, detail),
       });
       task.throwIfCancelled();
       const blob = pdf.output('blob');
       const dataUri = pdf.output('datauristring');
-      task.finish('A4 PDF Ready!');
+      task.finish(isBangla ? 'A4 PDF প্রস্তুত!' : 'A4 PDF Ready!');
 
       if (action === 'share') {
         const res = await shareFileSmart({
@@ -2677,7 +2752,9 @@ export default function App({
           filename,
           mimeType: 'application/pdf',
           title: filename,
-          text: `G4S Cumilla Branch Ledger Statement (${reportStart} to ${reportEnd})`,
+          text: isBangla
+            ? `জি৪এস কুমিল্লা শাখা · ${targetStaff?.name || 'ব্যক্তিগত'} লেজার বিবরণী (${toBanglaDigits(reportStart)} থেকে ${toBanglaDigits(reportEnd)})`
+            : `G4S Cumilla Branch Ledger Statement (${reportStart} to ${reportEnd})`,
         });
         if (res === 'saved') {
           showToast(`Saved ${filename}`, 'success');
@@ -2705,29 +2782,34 @@ export default function App({
     if (!matchedOfficerAccount || exportingOfficerPdf) return;
     setExportingOfficerPdf(true);
     const filename = `Transactions_${matchedOfficerAccount.staffId}_${matchedOfficerAccount.activeMonthKey}.pdf`;
-    const task = startPdfTask('Transactions A4 PDF', `Preparing ${matchedOfficerAccount.activeMonthLabel} statement...`);
+    const activeMonthBn = translateMonthLabelToBn(matchedOfficerAccount.activeMonthLabel);
+    const task = startPdfTask(
+      'মাসিক বিবরণী A4 PDF',
+      `${activeMonthBn} এর বিবরণী প্রস্তুত হচ্ছে...`
+    );
     try {
       const pdf = await generateOfficerA4Pdf({
         logoSrc: EMBEDDED_LOGO_B64,
-        dateStr: `${matchedOfficerAccount.activeMonthLabel} (Printed ${getDhakaDate()})`,
+        dateStr: `${activeMonthBn} (প্রিন্ট: ${toBanglaDigits(getDhakaDate())})`,
         periodStart: matchedOfficerAccount.monthStartDate,
-        periodEnd: `${matchedOfficerAccount.activeMonthLabel} (${getDhakaDate()})`,
+        periodEnd: `${activeMonthBn} (${toBanglaDigits(getDhakaDate())})`,
         staffName: matchedOfficerAccount.staff.name,
-        desig: matchedOfficerAccount.staff.desig || 'Officer',
-        openingBalStr: fmt(matchedOfficerAccount.openingBalance),
-        balanceStr: fmt(matchedOfficerAccount.closingBalance),
-        totalInStr: fmt(matchedOfficerAccount.totalIn),
-        totalOutStr: fmt(matchedOfficerAccount.totalOut),
+        desig: matchedOfficerAccount.staff.desig || 'অফিসার',
+        openingBalStr: formatBrimpCurrencyBn(matchedOfficerAccount.openingBalance),
+        balanceStr: formatBrimpCurrencyBn(matchedOfficerAccount.closingBalance),
+        totalInStr: formatBrimpCurrencyBn(matchedOfficerAccount.totalIn),
+        totalOutStr: formatBrimpCurrencyBn(matchedOfficerAccount.totalOut),
+        bangla: true,
         rows: [...matchedOfficerAccount.logs].reverse().map((r) => ({
-          date: r.date,
+          date: toBanglaDigits(r.date),
           trxId: getTxnId(r.key),
-          col3: formatLedgerCellCol3(r, false),
-          col4: formatLedgerCellCol4(r, false),
-          cat: r.cat || '-',
+          col3: formatLedgerCellCol3Bn(r),
+          col4: formatLedgerCellCol4Bn(r),
+          cat: translatePurposeToBn(r.cat),
           note: r.note || '-',
-          cashIn: r.type === 'income' ? fmt(r.amount) : '-',
-          cashOut: r.type !== 'income' ? fmt(r.amount) : '-',
-          balance: fmt(r.runningBal),
+          cashIn: r.type === 'income' ? formatBrimpCurrencyBn(r.amount) : '-',
+          cashOut: r.type !== 'income' ? formatBrimpCurrencyBn(r.amount) : '-',
+          balance: formatBrimpCurrencyBn(r.runningBal),
         })),
         signal: task.signal,
         onProgress: (pct, detail) => task.update(pct, detail),
@@ -2735,7 +2817,7 @@ export default function App({
       task.throwIfCancelled();
       const blob = pdf.output('blob');
       const dataUri = pdf.output('datauristring');
-      task.finish('A4 PDF Ready!');
+      task.finish('A4 PDF প্রস্তুত!');
 
       if (action === 'share') {
         const res = await shareFileSmart({
@@ -2743,8 +2825,8 @@ export default function App({
           dataUri,
           filename,
           mimeType: 'application/pdf',
-          title: 'Transactions Statement',
-          text: `${matchedOfficerAccount.staff.name} Transactions (${matchedOfficerAccount.activeMonthLabel})`,
+          title: 'লেনদেনের বিবরণী',
+          text: `${matchedOfficerAccount.staff.name} এর লেনদেনের বিবরণী (${activeMonthBn})`,
         });
         if (res === 'saved') showToast(`Saved ${filename}`, 'success');
       } else {
@@ -2772,22 +2854,23 @@ export default function App({
     const { text: bnOpeningSummary } = getBanglaOpeningBalanceSummary(
       matchedOfficerAccount.openingBalance
     );
+    const activeMonthBn = translateMonthLabelToBn(matchedOfficerAccount.activeMonthLabel);
     const text = [
-      '*G4S Cumilla Branch · Transactions*',
-      `Name: ${matchedOfficerAccount.staff.name}`,
-      `Month: ${matchedOfficerAccount.activeMonthLabel}`,
+      '*জি৪এস কুমিল্লা শাখা · মাসিক লেনদেনের বিবরণী*',
+      `নাম: ${matchedOfficerAccount.staff.name}`,
+      `মাস: ${activeMonthBn}`,
       bnSummary,
       bnOpeningSummary,
-      `Month Deposit: ${fmt(matchedOfficerAccount.totalIn)}`,
-      `Month Withdraw: ${fmt(matchedOfficerAccount.totalOut)}`,
-      `Closing Balance: ${fmt(matchedOfficerAccount.closingBalance)}`,
-      `Transactions: ${matchedOfficerAccount.logs.length}`,
+      `মাসের মোট জমা: ${formatBrimpCurrencyBn(matchedOfficerAccount.totalIn)}`,
+      `মাসের মোট উত্তোলন: ${formatBrimpCurrencyBn(matchedOfficerAccount.totalOut)}`,
+      `সমাপনী ব্যালেন্স: ${formatBrimpCurrencyBn(matchedOfficerAccount.closingBalance)}`,
+      `মোট লেনদেন: ${toBanglaDigits(matchedOfficerAccount.logs.length)}টি`,
     ].join('\n');
     try {
-      const res = await shareTextSmart('Transactions Statement', text);
-      if (res === 'copied') showToast('Statement copied to clipboard!', 'success');
+      const res = await shareTextSmart('লেনদেনের বিবরণী', text);
+      if (res === 'copied') showToast('বিবরণী কপি করা হয়েছে!', 'success');
     } catch {
-      showToast('Could not share statement.', 'error');
+      showToast('বিবরণী শেয়ার করা যায়নি।', 'error');
     }
   };
 
@@ -2980,23 +3063,43 @@ export default function App({
   }, [logsWithBalData.logsList, reportStaffId, reportStart, reportEnd]);
 
   const shareReportText = async () => {
+    const isBangla = !reportData.isMaster;
     const targetName =
-      !reportData.isMaster && staffData[reportStaffId]
+      isBangla && staffData[reportStaffId]
         ? staffData[reportStaffId].name
         : 'Master Ledger (All Personnel)';
-    const text = [
-      '*G4S Cumilla Branch · Ledger Summary*',
-      `Target: ${targetName}`,
-      `Period: ${reportStart} to ${reportEnd}`,
-      `Entries: ${reportData.rows.length}`,
-      `Opening Balance: ${fmt(reportData.openingBal)}`,
-      `Total Deposit: ${fmt(reportData.totalIn)}`,
-      `Total Withdraw: ${fmt(reportData.totalOut)}`,
-      `Closing Balance: ${fmt(reportData.closingBal)}`,
-    ].join('\n');
+    const text = isBangla
+      ? [
+          '*জি৪এস কুমিল্লা শাখা · লেজার বিবরণী*',
+          `নাম: ${targetName}`,
+          `সময়কাল: ${toBanglaDigits(reportStart)} থেকে ${toBanglaDigits(reportEnd)}`,
+          `মোট লেনদেন: ${toBanglaDigits(reportData.rows.length)}টি`,
+          `প্রারম্ভিক ব্যালেন্স: ${formatBrimpCurrencyBn(reportData.openingBal)}`,
+          `মোট অফিসে জমা: ${formatBrimpCurrencyBn(reportData.totalIn)}`,
+          `মোট অফিস থেকে উত্তোলন: ${formatBrimpCurrencyBn(reportData.totalOut)}`,
+          `সমাপনী ব্যালেন্স: ${formatBrimpCurrencyBn(reportData.closingBal)}`,
+        ].join('\n')
+      : [
+          '*G4S Cumilla Branch · Ledger Summary*',
+          `Target: ${targetName}`,
+          `Period: ${reportStart} to ${reportEnd}`,
+          `Entries: ${reportData.rows.length}`,
+          `Opening Balance: ${fmt(reportData.openingBal)}`,
+          `Total Deposit: ${fmt(reportData.totalIn)}`,
+          `Total Withdraw: ${fmt(reportData.totalOut)}`,
+          `Closing Balance: ${fmt(reportData.closingBal)}`,
+        ].join('\n');
     try {
-      const res = await shareTextSmart('G4S Ledger Statement', text);
-      if (res === 'copied') showToast('Report summary copied to clipboard!', 'success');
+      const res = await shareTextSmart(
+        isBangla ? 'জি৪এস লেজার বিবরণী' : 'G4S Ledger Statement',
+        text
+      );
+      if (res === 'copied') {
+        showToast(
+          isBangla ? 'বিবরণী কপি করা হয়েছে!' : 'Report summary copied to clipboard!',
+          'success'
+        );
+      }
     } catch {
       showToast('Could not share report summary.', 'error');
     }
@@ -3557,7 +3660,7 @@ export default function App({
                   {matchedOfficerAccount.myRequests.length > 0 && (
                     <div className="p-3.5 rounded-[14px] bg-[var(--bg-card)] border border-[var(--border-strong)] space-y-2">
                       <p className="text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">
-                        My Requests ({matchedOfficerAccount.myRequests.length})
+                        আমার আবেদনসমূহ ({toBanglaDigits(matchedOfficerAccount.myRequests.length)})
                       </p>
                       <div className="space-y-2 max-h-[260px] overflow-y-auto pr-1">
                         {matchedOfficerAccount.myRequests.map((req) => {
@@ -3565,18 +3668,20 @@ export default function App({
                           const statusBadge =
                             req.status === 'approved'
                               ? {
-                                  text: 'Approved · Saved',
+                                  text: 'অনুমোদিত · সংরক্ষিত',
                                   cls: 'bg-[var(--accent-soft)] border-[var(--accent-border)] text-[var(--accent)]',
                                 }
                               : req.status === 'rejected'
                               ? {
-                                  text: 'Rejected',
+                                  text: 'বাতিল',
                                   cls: 'bg-[var(--danger-soft)] border-[rgba(220,38,38,0.28)] text-[var(--danger)]',
                                 }
                               : {
-                                  text: 'Pending Approval',
+                                  text: 'অনুমোদনের অপেক্ষায়',
                                   cls: 'bg-[rgba(245,158,11,0.12)] border-[rgba(245,158,11,0.35)] text-[var(--warning)]',
                                 };
+                          const modeBn = formatBrimpModeBn(req.mode);
+                          const headBn = translateExpenseHeadToBn(req.expenseHead);
                           return (
                             <div
                               key={req.id}
@@ -3589,20 +3694,20 @@ export default function App({
                                   >
                                     {statusBadge.text}
                                   </span>
-                                  <span className="text-[10px] font-mono text-[var(--text-secondary)]">
-                                    {req.date}
+                                  <span className="text-[10px] font-semibold text-[var(--text-secondary)]">
+                                    {toBanglaDigits(req.date)}
                                   </span>
-                                  {req.mode && (
-                                    <span className="px-1.5 py-0.5 rounded bg-[var(--bg-card)] border border-[var(--border-strong)] text-[9.5px] font-bold text-[var(--text-primary)] uppercase">
-                                      {formatBrimpModeLabel(req.mode)}
+                                  {modeBn && (
+                                    <span className="px-1.5 py-0.5 rounded bg-[var(--bg-card)] border border-[var(--border-strong)] text-[9.5px] font-bold text-[var(--text-primary)]">
+                                      {modeBn}
                                     </span>
                                   )}
                                   <span className="text-[10.5px] font-bold text-[var(--text-primary)]">
-                                    · {req.cat || (isIn ? 'Deposit to Office' : 'Withdraw from Office')}
+                                    · {req.cat ? translatePurposeToBn(req.cat) : isIn ? 'অফিসে জমা' : 'অফিস থেকে উত্তোলন'}
                                   </span>
-                                  {req.expenseHead && !(req.expenseBreakdown && req.expenseBreakdown.length > 0) && (
+                                  {headBn && !(req.expenseBreakdown && req.expenseBreakdown.length > 0) && (
                                     <span className="text-[10px] font-semibold text-[var(--text-secondary)]">
-                                      · {req.expenseHead}
+                                      · {headBn}
                                     </span>
                                   )}
                                 </div>
@@ -3613,7 +3718,7 @@ export default function App({
                                         key={`${req.id}-b-${idx}`}
                                         className="px-1.5 py-0.5 rounded bg-[var(--bg-card)] border border-[var(--border-strong)] text-[9.5px] font-semibold text-[var(--text-primary)] tabular-nums"
                                       >
-                                        {b.head}: {fmt(b.amount)}
+                                        {translateExpenseHeadToBn(b.head)}: {formatBrimpCurrencyBn(b.amount)}
                                       </span>
                                     ))}
                                   </div>
@@ -3625,12 +3730,12 @@ export default function App({
                                 )}
                                 {req.reviewNote && (
                                   <p className="text-[10.5px] text-[var(--danger)] font-semibold mt-1 break-words">
-                                    Developer note: {req.reviewNote}
+                                    অ্যাডমিনের মন্তব্য: {req.reviewNote}
                                   </p>
                                 )}
                                 {req.approvedTxnId && (
                                   <p className="text-[10px] font-mono text-[var(--accent)] mt-0.5">
-                                    Posted ID: {getTxnId(req.approvedTxnId)}
+                                    অনুমোদিত আইডি: {getTxnId(req.approvedTxnId)}
                                   </p>
                                 )}
                               </div>
@@ -3640,11 +3745,8 @@ export default function App({
                                     isIn ? 'text-[var(--accent)]' : 'text-[var(--danger)]'
                                   }`}
                                 >
-                                  {isIn ? '+' : '-'}৳
-                                  {Number(req.amount || 0).toLocaleString('en-BD', {
-                                    minimumFractionDigits: 0,
-                                    maximumFractionDigits: 2,
-                                  })}
+                                  {isIn ? '+' : '-'}
+                                  {formatBrimpCurrencyBn(req.amount)}
                                 </span>
                                 {req.status === 'pending' && (
                                   <button
@@ -3652,7 +3754,7 @@ export default function App({
                                     onClick={() => handleWithdrawRequest(req)}
                                     className="px-2 py-0.5 rounded text-[10px] font-bold border border-[rgba(220,38,38,0.28)] bg-[var(--danger-soft)] text-[var(--danger)] cursor-pointer"
                                   >
-                                    Withdraw
+                                    বাতিল করুন
                                   </button>
                                 )}
                               </div>
@@ -3672,8 +3774,8 @@ export default function App({
                         </span>
                         <span>সাম্প্রতিক লেনদেন</span>
                       </h3>
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-secondary)] shrink-0">
-                        From {matchedOfficerAccount.lastMonthLabel}
+                      <span className="text-[10.5px] font-bold text-[var(--text-secondary)] shrink-0">
+                        {translateMonthLabelToBn(matchedOfficerAccount.lastMonthLabel)} থেকে
                       </span>
                     </div>
 
@@ -3682,7 +3784,7 @@ export default function App({
                       if (allRecent.length === 0) {
                         return (
                           <div className="py-6 text-center text-xs font-semibold text-[var(--text-secondary)]">
-                            No transactions since {matchedOfficerAccount.lastMonthLabel}.
+                            {translateMonthLabelToBn(matchedOfficerAccount.lastMonthLabel)} থেকে কোনো লেনদেন পাওয়া যায়নি।
                           </div>
                         );
                       }
@@ -3695,6 +3797,8 @@ export default function App({
                         <div className="space-y-2">
                           {visibleLogs.map((l) => {
                             const isIn = l.type === 'income';
+                            const modeBn = formatBrimpModeBn(l.mode);
+                            const headBn = translateExpenseHeadToBn(l.expenseHead);
                             return (
                               <div
                                 key={l.key}
@@ -3719,26 +3823,26 @@ export default function App({
                                   <div className="min-w-0">
                                     <div className="flex items-center gap-2 flex-wrap">
                                       <span className="text-xs font-extrabold text-[var(--text-primary)]">
-                                        {l.cat || (isIn ? 'অফিসে জমা' : 'অফিস থেকে উত্তোলন')}
+                                        {l.cat ? translatePurposeToBn(l.cat) : isIn ? 'অফিসে জমা' : 'অফিস থেকে উত্তোলন'}
                                       </span>
-                                      {l.mode && (
-                                        <span className="px-1.5 py-0.5 rounded border border-[var(--border-strong)] bg-[var(--bg-card)] text-[9px] font-bold text-[var(--text-primary)] uppercase">
-                                          {formatBrimpModeLabel(l.mode)}
+                                      {modeBn && (
+                                        <span className="px-1.5 py-0.5 rounded border border-[var(--border-strong)] bg-[var(--bg-card)] text-[9.5px] font-bold text-[var(--text-primary)]">
+                                          {modeBn}
                                         </span>
                                       )}
-                                      {l.expenseHead && !(l.expenseBreakdown && l.expenseBreakdown.length > 0) && (
-                                        <span className="px-1.5 py-0.5 rounded border border-[var(--border-color)] bg-[var(--bg-main)] text-[9px] font-semibold text-[var(--text-secondary)]">
-                                          {l.expenseHead}
+                                      {headBn && !(l.expenseBreakdown && l.expenseBreakdown.length > 0) && (
+                                        <span className="px-1.5 py-0.5 rounded border border-[var(--border-color)] bg-[var(--bg-main)] text-[9.5px] font-semibold text-[var(--text-secondary)]">
+                                          {headBn}
                                         </span>
                                       )}
                                       <span
-                                        className={`px-1.5 py-0.5 rounded border text-[9px] font-bold inline-flex items-center gap-1 ${
+                                        className={`px-1.5 py-0.5 rounded border text-[9.5px] font-bold inline-flex items-center gap-1 ${
                                           isIn
                                             ? 'bg-[var(--accent-soft)] border-[var(--accent-border)] text-[var(--accent)]'
                                             : 'bg-[var(--danger-soft)] border-[rgba(220,38,38,0.28)] text-[var(--danger)]'
                                         }`}
                                       >
-                                        {isIn ? 'Deposit' : 'Withdraw'}
+                                        {isIn ? 'অফিসে জমা' : 'উত্তোলন'}
                                       </span>
                                     </div>
                                     {l.expenseBreakdown && l.expenseBreakdown.length > 0 && (
@@ -3746,9 +3850,9 @@ export default function App({
                                         {l.expenseBreakdown.map((b, idx) => (
                                           <span
                                             key={`${l.key}-b-${idx}`}
-                                            className="px-1.5 py-0.5 rounded border border-[var(--border-strong)] bg-[var(--bg-card)] text-[9px] font-semibold text-[var(--text-primary)] tabular-nums"
+                                            className="px-1.5 py-0.5 rounded border border-[var(--border-strong)] bg-[var(--bg-card)] text-[9.5px] font-semibold text-[var(--text-primary)] tabular-nums"
                                           >
-                                            {b.head}: {fmt(b.amount)}
+                                            {translateExpenseHeadToBn(b.head)}: {formatBrimpCurrencyBn(b.amount)}
                                           </span>
                                         ))}
                                       </div>
@@ -3759,13 +3863,13 @@ export default function App({
                                         <span>{l.note}</span>
                                       </p>
                                     )}
-                                    <p className="text-[10px] font-mono text-[var(--text-secondary)] mt-1 flex items-center gap-1.5 flex-wrap">
+                                    <p className="text-[10px] text-[var(--text-secondary)] mt-1 flex items-center gap-1.5 flex-wrap">
                                       <span className="inline-flex items-center gap-1">
                                         <i className="fa-regular fa-calendar text-[9px]"></i>
-                                        {l.date}
+                                        {toBanglaDigits(l.date)}
                                       </span>
                                       <span>·</span>
-                                      <span className="inline-flex items-center gap-0.5">
+                                      <span className="inline-flex items-center gap-0.5 font-mono">
                                         <i className="fa-solid fa-hashtag text-[8.5px] text-[var(--accent)]"></i>
                                         {getTxnId(l.key)}
                                       </span>
@@ -3778,18 +3882,11 @@ export default function App({
                                       isIn ? 'text-[var(--accent)]' : 'text-[var(--danger)]'
                                     }`}
                                   >
-                                    {isIn ? '+' : '-'}৳
-                                    {Number(l.amount || 0).toLocaleString('en-BD', {
-                                      minimumFractionDigits: 0,
-                                      maximumFractionDigits: 2,
-                                    })}
+                                    {isIn ? '+' : '-'}
+                                    {formatBrimpCurrencyBn(l.amount)}
                                   </p>
-                                  <p className="text-[10px] font-mono text-[var(--text-secondary)]">
-                                    Bal: {l.runningBal < 0 ? '-' : ''}৳
-                                    {Math.abs(l.runningBal).toLocaleString('en-BD', {
-                                      minimumFractionDigits: 0,
-                                      maximumFractionDigits: 2,
-                                    })}
+                                  <p className="text-[10px] text-[var(--text-secondary)]">
+                                    ব্যালেন্স: {formatBrimpCurrencyBn(l.runningBal)}
                                   </p>
                                   <button
                                     type="button"
@@ -3803,7 +3900,7 @@ export default function App({
                                     className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold border border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)] cursor-pointer"
                                   >
                                     <i className="fa-solid fa-receipt text-[9px]"></i>
-                                    <span>Memo</span>
+                                    <span>মেমো</span>
                                   </button>
                                 </div>
                               </div>
@@ -3822,12 +3919,11 @@ export default function App({
                                 className="w-full py-2.5 px-3 rounded-xl text-xs font-bold border border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)] hover:border-[var(--accent)] cursor-pointer inline-flex items-center justify-center gap-1.5"
                               >
                                 <i className="fa-solid fa-angles-down text-[10px]"></i>
-                                <span>Load {nextBatch} More</span>
+                                <span>আরও {toBanglaDigits(nextBatch)}টি দেখুন</span>
                               </button>
                             )}
                             <p className="text-[10.5px] font-semibold text-[var(--text-secondary)]">
-                              Showing {visibleLogs.length} of {allRecent.length} (from{' '}
-                              {matchedOfficerAccount.lastMonthLabel})
+                              মোট {toBanglaDigits(allRecent.length)}টির মধ্যে {toBanglaDigits(visibleLogs.length)}টি দেখানো হচ্ছে ({translateMonthLabelToBn(matchedOfficerAccount.lastMonthLabel)} থেকে)
                             </p>
                           </div>
                         </div>
@@ -3865,82 +3961,90 @@ export default function App({
                             className="h-10 w-auto object-contain"
                           />
                           <div className="text-right flex-1">
-                            <h1 className="font-black text-sm mb-0.5 uppercase tracking-widest text-slate-800">
-                              Imprest Account, G4S Cumilla Branch
+                            <h1 className="font-black text-sm mb-0.5 text-slate-800">
+                              ইমপ্রেস্ট অ্যাকাউন্ট, জি৪এস কুমিল্লা শাখা
                             </h1>
                             <p className="font-bold text-slate-500 mb-0.5 text-[9px]">
-                              44/A, Judge Court Road, Cumilla -3500
+                              ৪৪/এ, জজ কোর্ট রোড, কুমিল্লা -৩৫০০
                             </p>
                           </div>
                         </div>
-                        <p className="text-center text-[10px] text-slate-600 mb-4 font-bold border-b border-slate-200 pb-2 uppercase">
-                          TRANSACTIONS STATEMENT · {matchedOfficerAccount.activeMonthLabel} (AS ON {getDhakaDate()})
+                        <p className="text-center text-[10px] text-slate-600 mb-4 font-bold border-b border-slate-200 pb-2">
+                          লেনদেনের বিবরণী · {translateMonthLabelToBn(matchedOfficerAccount.activeMonthLabel)} (তারিখ: {toBanglaDigits(getDhakaDate())})
                         </p>
 
                         <div className="mb-4 p-4 border border-slate-200 rounded-lg bg-slate-50 text-slate-800 flex justify-between items-start">
                           <div>
-                            <h2 className="text-xs font-black uppercase tracking-widest text-slate-800">
+                            <h2 className="text-xs font-black text-slate-800">
                               {matchedOfficerAccount.staff.name}
                             </h2>
-                            <p className="text-[9px] font-bold text-slate-600 uppercase tracking-wider mt-0.5">
-                              {matchedOfficerAccount.staff.desig || 'Officer'}
+                            <p className="text-[9px] font-bold text-slate-600 mt-0.5">
+                              {matchedOfficerAccount.staff.desig || 'অফিসার'}
                               {matchedOfficerAccount.staff.clockUsername
                                 ? ` · ${matchedOfficerAccount.staff.clockUsername}`
                                 : ''}
                             </p>
                           </div>
                           <div className="text-right">
-                            <p className="text-[9px] font-bold text-slate-600 uppercase">Current Balance</p>
-                            <p className="text-xs font-black text-blue-700">{fmt(matchedOfficerAccount.balance)}</p>
+                            <p className="text-[9px] font-bold text-slate-600">বর্তমান ব্যালেন্স</p>
+                            <p className="text-xs font-black text-blue-700">
+                              {formatBrimpCurrencyBn(matchedOfficerAccount.balance)}
+                            </p>
                           </div>
                         </div>
 
                         <table className="w-full border-collapse border border-slate-200">
                           <thead>
                             <tr className="bg-slate-100 text-[8.5px] text-slate-700 border-b border-slate-200">
-                              <th className="p-2 border border-slate-300 text-left">DATE</th>
-                              <th className="p-2 border border-slate-300 text-left">TRXID</th>
-                              <th className="p-2 border border-slate-300 text-left">PURPOSE &amp; MODE</th>
-                              <th className="p-2 border border-slate-300 text-left">DETAILS / COMMENT</th>
-                              <th className="p-2 border border-slate-300 text-right">DEPOSIT</th>
-                              <th className="p-2 border border-slate-300 text-right">WITHDRAW</th>
-                              <th className="p-2 border border-slate-300 text-right">BALANCE</th>
+                              <th className="p-2 border border-slate-300 text-left">তারিখ</th>
+                              <th className="p-2 border border-slate-300 text-left">আইডি</th>
+                              <th className="p-2 border border-slate-300 text-left">উদ্দেশ্য ও মাধ্যম</th>
+                              <th className="p-2 border border-slate-300 text-left">খাত ও মন্তব্য</th>
+                              <th className="p-2 border border-slate-300 text-right">অফিসে জমা</th>
+                              <th className="p-2 border border-slate-300 text-right">উত্তোলন</th>
+                              <th className="p-2 border border-slate-300 text-right">ব্যালেন্স</th>
                             </tr>
                           </thead>
                           <tbody className="text-slate-800">
                             <tr className="text-[9px] bg-slate-50 font-semibold">
-                              <td className="p-2 border border-slate-300 text-slate-700">{matchedOfficerAccount.monthStartDate}</td>
-                              <td className="p-2 border border-slate-300 text-slate-700 font-mono">B/F</td>
-                              <td className="p-2 border border-slate-300 text-slate-700">Opening Balance</td>
+                              <td className="p-2 border border-slate-300 text-slate-700">
+                                {toBanglaDigits(matchedOfficerAccount.monthStartDate)}
+                              </td>
+                              <td className="p-2 border border-slate-300 text-slate-700 font-mono">প্রারম্ভিক</td>
+                              <td className="p-2 border border-slate-300 text-slate-700">প্রারম্ভিক ব্যালেন্স</td>
                               <td className="p-2 border border-slate-300 text-slate-600">
-                                Balance brought forward before {matchedOfficerAccount.activeMonthLabel}
+                                {translateMonthLabelToBn(matchedOfficerAccount.activeMonthLabel)} মাসের পূর্ববর্তী জের
                               </td>
                               <td className="p-2 border border-slate-300 text-right text-slate-400">-</td>
                               <td className="p-2 border border-slate-300 text-right text-slate-400">-</td>
                               <td className="p-2 border border-slate-300 text-right font-bold text-slate-800">
-                                {fmt(matchedOfficerAccount.openingBalance)}
+                                {formatBrimpCurrencyBn(matchedOfficerAccount.openingBalance)}
                               </td>
                             </tr>
                             {[...matchedOfficerAccount.logs].reverse().map((r) => {
                               const isInc = r.type === 'income';
                               return (
                                 <tr key={r.key} className="text-[9px]">
-                                  <td className="p-2 border border-slate-300 text-slate-700">{r.date}</td>
-                                  <td className="p-2 border border-slate-300 text-slate-700 font-mono">{getTxnId(r.key)}</td>
-                                  <td className="p-2 border border-slate-300 text-slate-700 whitespace-pre-line">
-                                    {formatLedgerCellCol3(r, false)}
+                                  <td className="p-2 border border-slate-300 text-slate-700">
+                                    {toBanglaDigits(r.date)}
+                                  </td>
+                                  <td className="p-2 border border-slate-300 text-slate-700 font-mono">
+                                    {getTxnId(r.key)}
                                   </td>
                                   <td className="p-2 border border-slate-300 text-slate-700 whitespace-pre-line">
-                                    {formatLedgerCellCol4(r, false)}
+                                    {formatLedgerCellCol3Bn(r)}
+                                  </td>
+                                  <td className="p-2 border border-slate-300 text-slate-700 whitespace-pre-line">
+                                    {formatLedgerCellCol4Bn(r)}
                                   </td>
                                   <td className="p-2 border border-slate-300 text-right text-teal-700">
-                                    {isInc ? fmt(r.amount) : '-'}
+                                    {isInc ? formatBrimpCurrencyBn(r.amount) : '-'}
                                   </td>
                                   <td className="p-2 border border-slate-300 text-right text-rose-700">
-                                    {!isInc ? fmt(r.amount) : '-'}
+                                    {!isInc ? formatBrimpCurrencyBn(r.amount) : '-'}
                                   </td>
                                   <td className="p-2 border border-slate-300 text-right font-bold text-blue-700">
-                                    {fmt(r.runningBal)}
+                                    {formatBrimpCurrencyBn(r.runningBal)}
                                   </td>
                                 </tr>
                               );
@@ -3950,16 +4054,16 @@ export default function App({
 
                         <div className="mt-6 border-t-2 border-slate-300 pt-4 text-right space-y-1">
                           <p className="text-[10px] font-bold text-slate-700">
-                            OPENING BALANCE: <span className="text-slate-900">{fmt(matchedOfficerAccount.openingBalance)}</span>
+                            প্রারম্ভিক ব্যালেন্স: <span className="text-slate-900">{formatBrimpCurrencyBn(matchedOfficerAccount.openingBalance)}</span>
                           </p>
                           <p className="text-[10px] font-bold text-slate-700">
-                            TOTAL DEPOSIT: <span className="text-teal-700">{fmt(matchedOfficerAccount.totalIn)}</span>
+                            মোট অফিসে জমা: <span className="text-teal-700">{formatBrimpCurrencyBn(matchedOfficerAccount.totalIn)}</span>
                           </p>
                           <p className="text-[10px] font-bold text-slate-700">
-                            TOTAL WITHDRAW: <span className="text-rose-700">{fmt(matchedOfficerAccount.totalOut)}</span>
+                            মোট অফিস থেকে উত্তোলন: <span className="text-rose-700">{formatBrimpCurrencyBn(matchedOfficerAccount.totalOut)}</span>
                           </p>
                           <p className="text-xs font-black text-slate-900 pt-1">
-                            CLOSING BALANCE: <span className="text-blue-700">{fmt(matchedOfficerAccount.closingBalance)}</span>
+                            সমাপনী ব্যালেন্স: <span className="text-blue-700">{formatBrimpCurrencyBn(matchedOfficerAccount.closingBalance)}</span>
                           </p>
                         </div>
                       </div>
@@ -6424,7 +6528,11 @@ export default function App({
               )}
             </div>
 
-            {reportGenerated && (
+            {reportGenerated && (() => {
+              const isBanglaReport = !reportData.isMaster;
+              const fmtReportAmt = (n?: number) =>
+                isBanglaReport ? formatBrimpCurrencyBn(n) : fmt(n);
+              return (
               <>
                 {/* COMPACT FIT-TO-SCREEN WEB LEDGER PREVIEW */}
                 <div id="report-view" className="space-y-2.5">
@@ -6432,22 +6540,26 @@ export default function App({
                     <div className="flex items-start justify-between gap-2 pb-2.5 border-b border-[var(--border-color)]">
                       <div className="min-w-0">
                         <h3 className="text-[14px] font-extrabold text-[var(--text-primary)] truncate leading-tight">
-                          {!reportData.isMaster && staffData[reportStaffId]
+                          {isBanglaReport && staffData[reportStaffId]
                             ? staffData[reportStaffId].name
                             : 'Master Ledger · All Personnel'}
                         </h3>
                         <p className="text-[11px] font-semibold text-[var(--text-secondary)] mt-0.5 truncate">
-                          {!reportData.isMaster && staffData[reportStaffId]
-                            ? staffData[reportStaffId].desig || 'Personnel'
+                          {isBanglaReport && staffData[reportStaffId]
+                            ? staffData[reportStaffId].desig || 'কর্মী'
                             : 'G4S Cumilla Branch Vault'}
                         </p>
                       </div>
                       <div className="text-right shrink-0">
-                        <p className="text-[11px] font-mono font-bold text-[var(--accent)]">
-                          {reportStart} → {reportEnd}
+                        <p className="text-[11px] font-bold text-[var(--accent)]">
+                          {isBanglaReport
+                            ? `${toBanglaDigits(reportStart)} থেকে ${toBanglaDigits(reportEnd)}`
+                            : `${reportStart} → ${reportEnd}`}
                         </p>
                         <p className="text-[10.5px] font-semibold text-[var(--text-secondary)] mt-0.5 tabular-nums">
-                          {reportData.rows.length} {reportData.rows.length === 1 ? 'entry' : 'entries'}
+                          {isBanglaReport
+                            ? `${toBanglaDigits(reportData.rows.length)}টি লেনদেন`
+                            : `${reportData.rows.length} ${reportData.rows.length === 1 ? 'entry' : 'entries'}`}
                         </p>
                       </div>
                     </div>
@@ -6455,31 +6567,31 @@ export default function App({
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                       <div className="p-2.5 rounded-xl bg-[var(--bg-main)] border border-[var(--border-color)]">
                         <span className="text-[10px] font-semibold text-[var(--text-secondary)] block">
-                          Opening Balance
+                          {isBanglaReport ? 'প্রারম্ভিক ব্যালেন্স' : 'Opening Balance'}
                         </span>
                         <span className="text-[13px] font-extrabold text-[var(--text-primary)] tabular-nums block mt-0.5 truncate">
-                          {fmt(reportData.openingBal)}
+                          {fmtReportAmt(reportData.openingBal)}
                         </span>
                       </div>
                       <div className="p-2.5 rounded-xl bg-[var(--bg-main)] border border-[var(--border-color)]">
                         <span className="text-[10px] font-semibold text-[var(--text-secondary)] block">
-                          Total Deposit
+                          {isBanglaReport ? 'মোট অফিসে জমা' : 'Total Deposit'}
                         </span>
                         <span className="text-[13px] font-extrabold text-[var(--accent)] tabular-nums block mt-0.5 truncate">
-                          +{fmt(reportData.totalIn)}
+                          +{fmtReportAmt(reportData.totalIn)}
                         </span>
                       </div>
                       <div className="p-2.5 rounded-xl bg-[var(--bg-main)] border border-[var(--border-color)]">
                         <span className="text-[10px] font-semibold text-[var(--text-secondary)] block">
-                          Total Withdraw
+                          {isBanglaReport ? 'মোট উত্তোলন' : 'Total Withdraw'}
                         </span>
                         <span className="text-[13px] font-extrabold text-[var(--danger)] tabular-nums block mt-0.5 truncate">
-                          -{fmt(reportData.totalOut)}
+                          -{fmtReportAmt(reportData.totalOut)}
                         </span>
                       </div>
                       <div className="p-2.5 rounded-xl bg-[var(--accent-soft)] border border-[var(--accent-border)]">
                         <span className="text-[10px] font-semibold text-[var(--text-secondary)] block">
-                          Closing Balance
+                          {isBanglaReport ? 'সমাপনী ব্যালেন্স' : 'Closing Balance'}
                         </span>
                         <span
                           className={`text-[13px] font-extrabold tabular-nums block mt-0.5 truncate ${
@@ -6488,7 +6600,7 @@ export default function App({
                               : 'text-[var(--accent)]'
                           }`}
                         >
-                          {fmt(reportData.closingBal)}
+                          {fmtReportAmt(reportData.closingBal)}
                         </span>
                       </div>
                     </div>
@@ -6496,24 +6608,40 @@ export default function App({
 
                   <div className="bg-[var(--bg-card)] border border-[var(--border-strong)] rounded-[14px] overflow-hidden">
                     <div className="px-3.5 py-2 bg-[var(--bg-main)] border-b border-[var(--border-color)] flex items-center justify-between text-[11px] font-bold text-[var(--text-secondary)]">
-                      <span>Ledger Entries (Tap any row for Memo)</span>
-                      <span className="font-mono tabular-nums">{reportData.rows.length}</span>
+                      <span>
+                        {isBanglaReport
+                          ? 'লেনদেনের তালিকা (মেমো দেখতে ট্যাপ করুন)'
+                          : 'Ledger Entries (Tap any row for Memo)'}
+                      </span>
+                      <span className="font-mono tabular-nums">
+                        {isBanglaReport ? toBanglaDigits(reportData.rows.length) : reportData.rows.length}
+                      </span>
                     </div>
 
                     {reportData.rows.length === 0 ? (
                       <div className="py-8 px-4 text-center">
                         <i className="fa-solid fa-file-circle-xmark text-lg text-[var(--text-secondary)] mb-2 block"></i>
                         <p className="text-xs font-semibold text-[var(--text-secondary)]">
-                          No transactions found in this period
+                          {isBanglaReport
+                            ? 'এই সময়ের মধ্যে কোনো লেনদেন পাওয়া যায়নি'
+                            : 'No transactions found in this period'}
                         </p>
                       </div>
                     ) : (
                       <div className="divide-y divide-[var(--border-color)]">
                         {[...reportData.rows].reverse().map((r) => {
                           const runBal = reportData.isMaster ? r.runCen : r.runInd;
-                          const modeLabel = formatBrimpModeLabel(r.mode);
-                          const breakdownLine = formatBreakdownSummary(r.expenseBreakdown);
-                          const headSummary = breakdownLine || r.expenseHead || '';
+                          const modeLabel = isBanglaReport
+                            ? formatBrimpModeBn(r.mode)
+                            : formatBrimpModeLabel(r.mode);
+                          const breakdownLine = isBanglaReport
+                            ? formatBreakdownSummaryBn(r.expenseBreakdown)
+                            : formatBreakdownSummary(r.expenseBreakdown);
+                          const headSummary =
+                            breakdownLine ||
+                            (isBanglaReport
+                              ? translateExpenseHeadToBn(r.expenseHead)
+                              : r.expenseHead || '');
                           return (
                             <button
                               key={r.key}
@@ -6541,7 +6669,7 @@ export default function App({
                             >
                               <div className="min-w-0 flex-1">
                                 <div className="flex items-center gap-1.5 text-[10.5px] font-mono text-[var(--text-secondary)]">
-                                  <span>{r.date}</span>
+                                  <span>{isBanglaReport ? toBanglaDigits(r.date) : r.date}</span>
                                   <span aria-hidden="true">·</span>
                                   <span className="text-[var(--accent)] font-bold">
                                     {getTxnId(r.key)}
@@ -6558,13 +6686,15 @@ export default function App({
                                 <p className="text-[12.5px] font-bold text-[var(--text-primary)] truncate mt-0.5">
                                   {reportData.isMaster
                                     ? `${r.staffName}${staffData[r.staffId]?.desig ? ` (${staffData[r.staffId].desig})` : ''}`
-                                    : r.cat || '-'}
+                                    : translatePurposeToBn(r.cat)}
                                 </p>
                                 {(reportData.isMaster || headSummary || r.note) && (
                                   <p className="text-[11px] text-[var(--text-secondary)] truncate mt-0.5">
                                     {[
                                       reportData.isMaster ? r.cat : '',
-                                      headSummary ? `Heads: ${headSummary}` : '',
+                                      headSummary
+                                        ? `${isBanglaReport ? 'খাত' : 'Heads'}: ${headSummary}`
+                                        : '',
                                       r.note || '',
                                     ]
                                       .filter(Boolean)
@@ -6579,10 +6709,10 @@ export default function App({
                                   }`}
                                 >
                                   {r.isInc ? '+' : '-'}
-                                  {fmt(r.amount)}
+                                  {fmtReportAmt(r.amount)}
                                 </p>
                                 <p className="text-[10.5px] font-mono font-semibold text-[var(--text-secondary)] tabular-nums mt-0.5 whitespace-nowrap">
-                                  Bal: {fmt(runBal)}
+                                  {isBanglaReport ? 'ব্যালেন্স' : 'Bal'}: {fmtReportAmt(runBal)}
                                 </p>
                               </div>
                             </button>
@@ -6623,11 +6753,15 @@ export default function App({
                           className="h-10 w-auto object-contain"
                         />
                         <div className="text-right flex-1">
-                          <h1 className="font-black text-sm mb-0.5 uppercase tracking-widest text-slate-800">
-                            Imprest Account, G4S Cumilla Branch
+                          <h1 className="font-black text-sm mb-0.5 text-slate-800">
+                            {isBanglaReport
+                              ? 'ইমপ্রেস্ট অ্যাকাউন্ট, জি৪এস কুমিল্লা শাখা'
+                              : 'IMPREST ACCOUNT, G4S CUMILLA BRANCH'}
                           </h1>
                           <p className="font-bold text-slate-500 mb-0.5 text-[9px]">
-                            44/A, Judge Court Road, Cumilla -3500
+                            {isBanglaReport
+                              ? '৪৪/এ, জজ কোর্ট রোড, কুমিল্লা -৩৫০০'
+                              : '44/A, Judge Court Road, Cumilla -3500'}
                           </p>
                         </div>
                       </div>
@@ -6635,29 +6769,29 @@ export default function App({
                         id="report-duration"
                         className="text-center text-[10px] text-slate-600 mb-4 font-bold border-b border-slate-100 pb-2"
                       >
-                        STATEMENT PERIOD: {reportStart} TO {reportEnd}
+                        {isBanglaReport
+                          ? `হিসাবের সময়কাল: ${toBanglaDigits(reportStart)} থেকে ${toBanglaDigits(reportEnd)}`
+                          : `STATEMENT PERIOD: ${reportStart} TO ${reportEnd}`}
                       </p>
 
-                      {!reportData.isMaster && staffData[reportStaffId] && (
+                      {isBanglaReport && staffData[reportStaffId] && (
                         <div
                           id="individual-header-meta"
                           className="mb-4 p-4 border border-slate-200 rounded-lg bg-slate-50 text-slate-800"
                         >
                           <div className="flex justify-between items-start">
                             <div>
-                              <h2 className="text-xs font-black uppercase tracking-widest text-slate-800">
+                              <h2 className="text-xs font-black text-slate-800">
                                 {staffData[reportStaffId].name}
                               </h2>
-                              <p className="text-[9px] font-bold text-slate-600 uppercase tracking-wider mt-0.5">
+                              <p className="text-[9px] font-bold text-slate-600 mt-0.5">
                                 {staffData[reportStaffId].desig}
                               </p>
                             </div>
                             <div className="text-right">
-                              <p className="text-[9px] font-bold text-slate-600 uppercase tracking-wider">
-                                Contact
-                              </p>
+                              <p className="text-[9px] font-bold text-slate-600">যোগাযোগ</p>
                               <p className="text-[9px] font-bold text-slate-800">
-                                {staffData[reportStaffId].phone}
+                                {toBanglaDigits(staffData[reportStaffId].phone || '-')}
                               </p>
                             </div>
                           </div>
@@ -6670,8 +6804,12 @@ export default function App({
                             className="bg-slate-100 text-[8px] text-slate-700 border-b border-slate-200"
                             id="report-table-header"
                           >
-                            <th className="p-2 border border-slate-300 text-left">DATE</th>
-                            <th className="p-2 border border-slate-300 text-left">TRXID</th>
+                            <th className="p-2 border border-slate-300 text-left">
+                              {isBanglaReport ? 'তারিখ' : 'DATE'}
+                            </th>
+                            <th className="p-2 border border-slate-300 text-left">
+                              {isBanglaReport ? 'আইডি' : 'TRXID'}
+                            </th>
                             {reportData.isMaster ? (
                               <>
                                 <th className="p-2 border border-slate-300 text-left">PERSONNEL</th>
@@ -6679,29 +6817,41 @@ export default function App({
                               </>
                             ) : (
                               <>
-                                <th className="p-2 border border-slate-300 text-left">PURPOSE &amp; MODE</th>
-                                <th className="p-2 border border-slate-300 text-left">DETAILS / COMMENT</th>
+                                <th className="p-2 border border-slate-300 text-left">উদ্দেশ্য ও মাধ্যম</th>
+                                <th className="p-2 border border-slate-300 text-left">খাত ও মন্তব্য</th>
                               </>
                             )}
-                            <th className="p-2 border border-slate-300 text-right">DEPOSIT</th>
-                            <th className="p-2 border border-slate-300 text-right">WITHDRAW</th>
                             <th className="p-2 border border-slate-300 text-right">
-                              {reportData.isMaster ? 'C. BALANCE' : 'BALANCE'}
+                              {isBanglaReport ? 'অফিসে জমা' : 'DEPOSIT'}
+                            </th>
+                            <th className="p-2 border border-slate-300 text-right">
+                              {isBanglaReport ? 'উত্তোলন' : 'WITHDRAW'}
+                            </th>
+                            <th className="p-2 border border-slate-300 text-right">
+                              {isBanglaReport
+                                ? 'ব্যালেন্স'
+                                : reportData.isMaster
+                                ? 'C. BALANCE'
+                                : 'BALANCE'}
                             </th>
                           </tr>
                         </thead>
                         <tbody id="report-body" className="text-slate-800">
                           <tr className="text-[9px] font-bold bg-slate-50">
                             <td className="p-2 border border-slate-300 text-slate-700" colSpan={6}>
-                              Opening Balance as on {reportStart}
+                              {isBanglaReport
+                                ? `প্রারম্ভিক ব্যালেন্স (${toBanglaDigits(reportStart)} অনুযায়ী)`
+                                : `Opening Balance as on ${reportStart}`}
                             </td>
                             <td className="p-2 border border-slate-300 text-right text-blue-700">
-                              {fmt(reportData.openingBal)}
+                              {fmtReportAmt(reportData.openingBal)}
                             </td>
                           </tr>
                           {reportData.rows.map((r) => (
                             <tr key={r.key} className="text-[9px]">
-                              <td className="p-2 border border-slate-300 text-slate-700">{r.date}</td>
+                              <td className="p-2 border border-slate-300 text-slate-700">
+                                {isBanglaReport ? toBanglaDigits(r.date) : r.date}
+                              </td>
                               <td className="p-2 border border-slate-300 text-slate-700 font-mono">
                                 {getTxnId(r.key)}
                               </td>
@@ -6712,27 +6862,31 @@ export default function App({
                                     : 'text-slate-700'
                                 }`}
                               >
-                                {formatLedgerCellCol3(
-                                  r,
-                                  reportData.isMaster,
-                                  staffData[r.staffId]?.desig
-                                )}
+                                {isBanglaReport
+                                  ? formatLedgerCellCol3Bn(r)
+                                  : formatLedgerCellCol3(
+                                      r,
+                                      reportData.isMaster,
+                                      staffData[r.staffId]?.desig
+                                    )}
                               </td>
                               <td className="p-2 border border-slate-300 text-slate-700 whitespace-pre-line">
-                                {formatLedgerCellCol4(r, reportData.isMaster)}
+                                {isBanglaReport
+                                  ? formatLedgerCellCol4Bn(r)
+                                  : formatLedgerCellCol4(r, reportData.isMaster)}
                               </td>
                               <td className="p-2 border border-slate-300 text-right text-teal-700">
-                                {r.isInc ? fmt(r.amount) : '-'}
+                                {r.isInc ? fmtReportAmt(r.amount) : '-'}
                               </td>
                               <td className="p-2 border border-slate-300 text-right text-rose-700">
-                                {!r.isInc ? fmt(r.amount) : '-'}
+                                {!r.isInc ? fmtReportAmt(r.amount) : '-'}
                               </td>
                               <td
                                 className={`p-2 border border-slate-300 text-right font-bold ${
                                   reportData.isMaster ? 'text-slate-900' : 'text-blue-700'
                                 }`}
                               >
-                                {fmt(reportData.isMaster ? r.runCen : r.runInd)}
+                                {fmtReportAmt(reportData.isMaster ? r.runCen : r.runInd)}
                               </td>
                             </tr>
                           ))}
@@ -6743,22 +6897,28 @@ export default function App({
                         className="summary-group mt-6 border-t-2 border-slate-300 pt-4 pb-2 space-y-1 font-bold text-right"
                         id="report-summary"
                       >
-                        <p className="text-[10px] uppercase font-bold text-slate-700">
-                          Total Deposit: <span className="text-teal-700">{fmt(reportData.totalIn)}</span>
+                        <p className="text-[10px] font-bold text-slate-700">
+                          {isBanglaReport ? 'মোট অফিসে জমা' : 'TOTAL DEPOSIT'}:{' '}
+                          <span className="text-teal-700">{fmtReportAmt(reportData.totalIn)}</span>
                         </p>
-                        <p className="text-[10px] uppercase font-bold text-slate-700">
-                          Total Withdraw: <span className="text-rose-700">{fmt(reportData.totalOut)}</span>
+                        <p className="text-[10px] font-bold text-slate-700">
+                          {isBanglaReport ? 'মোট অফিস থেকে উত্তোলন' : 'TOTAL WITHDRAW'}:{' '}
+                          <span className="text-rose-700">{fmtReportAmt(reportData.totalOut)}</span>
                         </p>
-                        <p className="text-xs uppercase font-black text-slate-900 border-t border-slate-300 pt-2 mt-2">
-                          Closing Balance as on {reportEnd}:{' '}
-                          <span className="text-blue-700">{fmt(reportData.closingBal)}</span>
+                        <p className="text-xs font-black text-slate-900 border-t border-slate-300 pt-2 mt-2">
+                          {isBanglaReport
+                            ? `সমাপনী ব্যালেন্স (${toBanglaDigits(reportEnd)} অনুযায়ী)`
+                            : `CLOSING BALANCE AS ON ${reportEnd}`}
+                          :{' '}
+                          <span className="text-blue-700">{fmtReportAmt(reportData.closingBal)}</span>
                         </p>
                       </div>
                     </div>
                   </div>
                 </div>
               </>
-            )}
+              );
+            })()}
           </div>
         )}
 
@@ -7127,7 +7287,7 @@ export default function App({
                 <div className="flex justify-between items-center p-3.5 border-b border-[var(--border-color)] bg-[var(--bg-main)] z-20">
                   <h3 className="font-bold text-[var(--text-primary)] text-sm">
                     <i className="fa-solid fa-receipt text-[var(--accent)] mr-2"></i>{' '}
-                    Document Preview
+                    মেমো প্রিভিউ
                   </h3>
                   <button
                     onClick={() => setMemoModalOpen(false)}
@@ -7140,179 +7300,13 @@ export default function App({
                 <div className="p-3.5 overflow-y-auto flex-1 bg-[var(--bg-main)]">
                   <div id="memo-content-container">
                     {currentMemoData &&
-                      currentMemoData.isStaff &&
-                      staffData[currentMemoData.id] && (
-                        <div
-                          id="memo-pdf-content"
-                          className="bg-white p-5 rounded-xl mx-auto w-full font-sans relative overflow-hidden"
-                          style={{ textAlign: 'center', color: '#0f172a' }}
-                        >
-                          <img
-                            src={EMBEDDED_LOGO_B64}
-                            alt=""
-                            aria-hidden="true"
-                            style={{
-                              position: 'absolute',
-                              top: '50%',
-                              left: '50%',
-                              transform: 'translate(-50%, -50%)',
-                              width: '220px',
-                              height: 'auto',
-                              opacity: 0.06,
-                              pointerEvents: 'none',
-                              zIndex: 0,
-                            }}
-                          />
-                          <div className="relative z-10">
-                            <div className="text-center mb-6 mt-2 border-b border-slate-200 pb-4">
-                              <div className="flex justify-between items-start mb-2">
-                                <img
-                                  src={EMBEDDED_LOGO_B64}
-                                  alt="G4S Logo"
-                                  className="h-10 w-auto object-contain"
-                                />
-                                <div className="text-right flex-1">
-                                  <h1 className="font-black text-sm mb-0.5 uppercase tracking-widest text-slate-800">
-                                    Imprest Account, G4S Cumilla Branch
-                                  </h1>
-                                  <p className="font-bold text-slate-500 mb-0.5 text-[9px]">
-                                    44/A, Judge Court Road, Cumilla -3500
-                                  </p>
-                                </div>
-                              </div>
-                              <div
-                                className="bg-slate-100 border border-slate-200 rounded"
-                                style={{
-                                  display: 'table',
-                                  margin: '16px auto',
-                                  padding: '6px 16px',
-                                }}
-                              >
-                                <h2 className="font-black text-xs uppercase tracking-widest text-slate-700 m-0 text-center">
-                                  Last Transaction Update
-                                </h2>
-                              </div>
-                            </div>
-                            <div
-                              className="nexus-card mx-auto !bg-white !border-slate-300 !shadow-none !rounded-xl"
-                              style={{
-                                maxWidth: '500px',
-                                textAlign: 'left',
-                                marginBottom: '24px',
-                              }}
-                            >
-                              <div className="nexus-header !bg-slate-50 !border-slate-200">
-                                <span className="nexus-header-label !text-blue-600">
-                                  Generated: {getDhakaDate()}
-                                </span>
-                                <span className="nexus-header-val !text-slate-700">
-                                  {staffData[currentMemoData.id].clockUsername
-                                    ? `UID: ${staffData[currentMemoData.id].clockUsername}`
-                                    : staffData[currentMemoData.id].desig || 'Imprest Staff'}
-                                </span>
-                              </div>
-                              <div className="nexus-body">
-                                <div className="nexus-row !border-slate-100">
-                                  <span className="nexus-key !text-slate-500">
-                                    Beneficiary
-                                  </span>
-                                  <span className="nexus-val !text-slate-800">
-                                    {staffData[currentMemoData.id].name}
-                                  </span>
-                                </div>
-                                <div className="nexus-row !border-slate-100">
-                                  <span className="nexus-key !text-slate-500">
-                                    Designation
-                                  </span>
-                                  <span className="nexus-val !text-slate-800">
-                                    {staffData[currentMemoData.id].desig}
-                                  </span>
-                                </div>
-                                <div className="nexus-row !border-slate-100">
-                                  <span className="nexus-key !text-slate-500">
-                                    Contact No.
-                                  </span>
-                                  <span className="nexus-val !text-slate-800">
-                                    {staffData[currentMemoData.id].phone}
-                                  </span>
-                                </div>
-                                <div className="nexus-row !bg-slate-50 items-center mt-2">
-                                  <span className="nexus-key !text-blue-600 leading-tight !w-auto pr-2 min-w-[105px]">
-                                    Current Balance
-                                    {staffData[currentMemoData.id].balance > 0 && (
-                                      <>
-                                        <br />
-                                        <span className="text-[8px] font-normal text-slate-500">
-                                          (অফিসের নিকট আপনি পাবেন)
-                                        </span>
-                                      </>
-                                    )}
-                                    {staffData[currentMemoData.id].balance < 0 && (
-                                      <>
-                                        <br />
-                                        <span className="text-[8px] font-normal text-slate-500">
-                                          (অফিস আপনার নিকট পাওনা রইলো)
-                                        </span>
-                                      </>
-                                    )}
-                                  </span>
-                                  <span className="nexus-val !text-blue-600 font-black text-right">
-                                    {fmt(staffData[currentMemoData.id].balance)}
-                                  </span>
-                                </div>
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      )}
-
-                    {currentMemoData &&
-                      !currentMemoData.isStaff &&
                       (() => {
-                        const data = currentMemoData;
-                        const u = staffData[data.staffId];
-                        const tsDate = data.ts
-                          ? new Date(data.ts).toLocaleString('en-GB')
-                          : 'N/A';
-
-                        const staffLogs = logsWithBalData.enriched
-                          .filter((l) => l.staffId === data.staffId)
-                          .sort((a, b) => a.ts - b.ts);
-                        const currentIdx = staffLogs.findIndex(
-                          (l) => l.key === data.key
-                        );
-                        const lastTxn =
-                          currentIdx > 0
-                            ? staffLogs[currentIdx - 1]
-                            : staffLogs.length > 0 && currentIdx === -1
-                            ? staffLogs[staffLogs.length - 1]
-                            : null;
-
-                        let lastTxnStr = 'No Previous Record';
-                        if (lastTxn) {
-                          const lastTypeStr =
-                            lastTxn.type === 'income'
-                              ? 'অফিসে জমা'
-                              : 'অফিস থেকে উত্তোলন';
-                          lastTxnStr = `সর্বশেষ লেনদেন ছিলো ${
-                            lastTxn.date
-                          } তারিখে, ${lastTypeStr} যার পরিমাণ ছিলো ${fmt(
-                            lastTxn.amount
-                          )} এবং সর্বশেষ ব্যালেন্স ছিল ${fmt(lastTxn.sb)}।`;
-                        }
-
-                        const txnTypeStr =
-                          data.type === 'income'
-                            ? 'Deposit to Office (অফিসে জমা)'
-                            : 'Withdraw from Office (অফিস থেকে উত্তোলন)';
-                        const modeLabel = formatBrimpModeLabel(data.mode);
-                        const breakdownLine = formatBreakdownSummary(data.expenseBreakdown);
-
+                        const view = buildUnifiedMemoView(currentMemoData);
                         return (
                           <div
                             id="memo-pdf-content"
-                            className="bg-white p-5 rounded-xl mx-auto w-full font-sans relative overflow-hidden"
-                            style={{ textAlign: 'center', color: '#0f172a' }}
+                            className="bg-white px-4 py-4 rounded-xl mx-auto w-full font-sans relative overflow-hidden"
+                            style={{ maxWidth: '380px', textAlign: 'left', color: '#0f172a' }}
                           >
                             <img
                               src={EMBEDDED_LOGO_B64}
@@ -7320,179 +7314,122 @@ export default function App({
                               aria-hidden="true"
                               style={{
                                 position: 'absolute',
-                                top: '50%',
+                                top: '52%',
                                 left: '50%',
                                 transform: 'translate(-50%, -50%)',
-                                width: '220px',
+                                width: '165px',
                                 height: 'auto',
-                                opacity: 0.06,
+                                opacity: 0.045,
                                 pointerEvents: 'none',
                                 zIndex: 0,
                               }}
                             />
                             <div className="relative z-10">
-                              <div className="text-center mb-6 mt-2 border-b border-slate-200 pb-4">
-                                <div className="flex justify-between items-start mb-2">
+                              <div className="text-center mb-3.5 mt-0.5">
+                                <div className="inline-flex items-center justify-center gap-2.5 text-left">
                                   <img
                                     src={EMBEDDED_LOGO_B64}
                                     alt="G4S Logo"
-                                    className="h-10 w-auto object-contain"
+                                    className="h-8 w-auto object-contain shrink-0"
                                   />
-                                  <div className="text-right flex-1">
-                                    <h1 className="font-black text-sm mb-0.5 uppercase tracking-widest text-slate-800">
-                                      Imprest Account, G4S Cumilla Branch
+                                  <div className="leading-tight">
+                                    <h1 className="font-extrabold text-[13px] text-slate-900">
+                                      জি৪এস কুমিল্লা শাখা · ইমপ্রেস্ট
                                     </h1>
-                                    <p className="font-bold text-slate-500 mb-0.5 text-[9px]">
-                                      44/A, Judge Court Road, Cumilla -3500
+                                    <p className="font-semibold text-slate-500 text-[9.5px] mt-0.5">
+                                      ৪৪/এ, জজ কোর্ট রোড, কুমিল্লা -৩৫০০
                                     </p>
                                   </div>
                                 </div>
-                                <div
-                                  className="bg-slate-100 border border-slate-200 rounded"
-                                  style={{
-                                    display: 'table',
-                                    margin: '16px auto',
-                                    padding: '6px 16px',
-                                  }}
-                                >
-                                  <h2 className="font-black text-xs uppercase tracking-widest text-slate-700 m-0 text-center">
-                                    Last Transaction Update
-                                  </h2>
-                                </div>
+
+                                <h2 className="font-bold text-[12.5px] text-slate-800 mt-3 text-center">
+                                  {view.titleBadge}
+                                </h2>
+                                {(view.headerLeft || view.headerRight) && (
+                                  <p className="text-[10.5px] font-medium text-slate-600 mt-0.5 text-center">
+                                    {[view.headerLeft, view.headerRight].filter(Boolean).join('  ·  ')}
+                                  </p>
+                                )}
                               </div>
-                              <div
-                                className="nexus-card mx-auto !bg-white !border-slate-300 !shadow-none !rounded-xl"
-                                style={{
-                                  maxWidth: '500px',
-                                  textAlign: 'left',
-                                  marginBottom: '24px',
-                                }}
-                              >
-                                <div className="nexus-header !bg-slate-50 !border-slate-200">
-                                  <span className="nexus-header-label !text-blue-600">
-                                    {data.date}
-                                  </span>
-                                  <span className="nexus-header-val !text-slate-700">
-                                    TRXID: {getTxnId(data.key)}
-                                  </span>
-                                </div>
-                                <div className="nexus-body">
-                                  <div className="nexus-row !border-slate-100">
-                                    <span className="nexus-key !text-slate-500">
-                                      Date & Time
-                                    </span>
-                                    <span className="nexus-val !text-slate-800">
-                                      : {tsDate}
-                                    </span>
-                                  </div>
-                                  <div className="nexus-row !border-slate-100">
-                                    <span className="nexus-key !text-slate-500">
-                                      Beneficiary
-                                    </span>
-                                    <span className="nexus-val !text-slate-800">
-                                      : {data.staffName}
-                                    </span>
-                                  </div>
-                                  <div className="nexus-row !border-slate-100">
-                                    <span className="nexus-key !text-slate-500">
-                                      Designation
-                                    </span>
-                                    <span className="nexus-val !text-slate-800">
-                                      : {u ? u.desig : '-'}
-                                    </span>
-                                  </div>
-                                  <div className="nexus-row !border-slate-100">
-                                    <span className="nexus-key !text-slate-500">
-                                      Transaction Type
-                                    </span>
-                                    <span className="nexus-val !text-slate-800">
-                                      : {txnTypeStr}
-                                    </span>
-                                  </div>
-                                  {modeLabel && (
-                                    <div className="nexus-row !border-slate-100">
-                                      <span className="nexus-key !text-slate-500">
-                                        Payment Mode
-                                      </span>
-                                      <span className="nexus-val !text-slate-800">
-                                        : {modeLabel}
-                                      </span>
-                                    </div>
-                                  )}
-                                  <div className="nexus-row !border-slate-100">
-                                    <span className="nexus-key !text-slate-500">
-                                      Purpose
-                                    </span>
-                                    <span className="nexus-val !text-slate-800">
-                                      : {data.cat || '-'}
-                                    </span>
-                                  </div>
-                                  {(breakdownLine || data.expenseHead) && (
-                                    <div className="nexus-row !border-slate-100">
-                                      <span className="nexus-key !text-slate-500">
-                                        {breakdownLine ? 'Expense Heads' : 'Expense Head'}
-                                      </span>
-                                      <span className="nexus-val !text-slate-800">
-                                        : {breakdownLine || data.expenseHead}
-                                      </span>
-                                    </div>
-                                  )}
-                                  <div className="nexus-row !border-slate-100">
-                                    <span className="nexus-key !text-slate-500">
-                                      TRXN Amount
-                                    </span>
-                                    <span
-                                      className={`nexus-val font-black ${
-                                        data.type === 'income'
-                                          ? '!text-teal-600'
-                                          : '!text-rose-600'
-                                      }`}
+
+                              <div className="space-y-3">
+                                {view.sections.map((sec) => (
+                                  <div key={sec.title}>
+                                    <div
+                                      className="flex items-baseline justify-between gap-2 pb-1 mb-0.5 border-b-[1.5px]"
+                                      style={{ borderColor: '#94a3b8' }}
                                     >
-                                      : {fmt(data.amount)}
-                                    </span>
-                                  </div>
-                                  <div className="nexus-row !bg-slate-50 items-center">
-                                    <span className="nexus-key !text-blue-600 leading-tight !w-auto pr-2 min-w-[105px]">
-                                      Current Balance
-                                      {(data.sb || 0) > 0 && (
-                                        <>
-                                          <br />
-                                          <span className="text-[8px] font-normal text-slate-500">
-                                            (অফিসের নিকট আপনি পাবেন)
-                                          </span>
-                                        </>
+                                      <span className="text-[11.5px] font-extrabold text-slate-900">
+                                        {sec.title}
+                                      </span>
+                                      {sec.badge && (
+                                        <span className="text-[10px] font-semibold text-slate-600 font-mono">
+                                          {sec.badge}
+                                        </span>
                                       )}
-                                      {(data.sb || 0) < 0 && (
-                                        <>
-                                          <br />
-                                          <span className="text-[8px] font-normal text-slate-500">
-                                            (অফিস আপনার নিকট পাওনা রইলো)
-                                          </span>
-                                        </>
-                                      )}
-                                    </span>
-                                    <span className="nexus-val !text-blue-600 font-black">
-                                      : {fmt(data.sb)}
-                                    </span>
+                                    </div>
+
+                                    {sec.rows.length === 0 ? (
+                                      <p className="text-center text-[10.5px] font-medium text-slate-500 py-3">
+                                        {sec.emptyMessage || 'কোনো তথ্য নেই।'}
+                                      </p>
+                                    ) : (
+                                      <div>
+                                        {sec.rows.map((r, idx) => {
+                                          const nextIsHighlight = sec.rows[idx + 1]?.highlight;
+                                          const showDivider =
+                                            !r.highlight &&
+                                            idx < sec.rows.length - 1 &&
+                                            !nextIsHighlight;
+                                          return (
+                                            <div
+                                              key={`${sec.title}-${r.label}`}
+                                              className={
+                                                r.highlight
+                                                  ? 'flex items-center justify-between gap-3 bg-slate-200/80 rounded px-2 py-2 my-1'
+                                                  : `flex items-start justify-between gap-3 py-1.5 ${
+                                                      showDivider ? 'border-b border-slate-200' : ''
+                                                    }`
+                                              }
+                                            >
+                                              <span
+                                                className={`leading-snug text-left min-w-[105px] ${
+                                                  r.highlight
+                                                    ? 'text-[11.5px] font-extrabold text-slate-900'
+                                                    : 'text-[11px] font-medium text-slate-600'
+                                                }`}
+                                              >
+                                                {r.label}
+                                                {r.sublabel && (
+                                                  <span className="block text-[9px] font-normal text-slate-500 mt-0.5">
+                                                    {r.sublabel}
+                                                  </span>
+                                                )}
+                                              </span>
+                                              <span
+                                                className={`leading-snug text-right break-words max-w-[58%] ${
+                                                  r.bold || r.highlight
+                                                    ? 'text-[11.5px] font-extrabold'
+                                                    : 'text-[11.5px] font-semibold'
+                                                }`}
+                                                style={{
+                                                  color: r.valueColor || '#0f172a',
+                                                }}
+                                              >
+                                                {r.value}
+                                              </span>
+                                            </div>
+                                          );
+                                        })}
+                                      </div>
+                                    )}
                                   </div>
-                                  <div className="nexus-row !border-slate-100">
-                                    <span className="nexus-key !text-slate-500">
-                                      Last Transaction
-                                    </span>
-                                    <span className="nexus-val !text-slate-700">
-                                      : {lastTxnStr}
-                                    </span>
-                                  </div>
-                                  <div className="nexus-row !border-slate-100">
-                                    <span className="nexus-key !text-slate-500">
-                                      Reference / Comment
-                                    </span>
-                                    <span className="nexus-val !text-slate-700">
-                                      : {data.note || '-'}
-                                    </span>
-                                  </div>
-                                </div>
+                                ))}
                               </div>
+
+                              <p className="mt-4 pt-1 text-center text-[9.5px] font-medium text-slate-500">
+                                এই রসিদটি জি৪এস কুমিল্লা ইমপ্রেস্ট সিস্টেম থেকে স্বয়ংক্রিয়ভাবে তৈরি।
+                              </p>
                             </div>
                           </div>
                         );
@@ -7509,7 +7446,7 @@ export default function App({
                       className="btn-action !py-2 !text-[11px] !px-1.5"
                     >
                       <i className="fa-solid fa-image"></i>
-                      <span>{exportingMemo ? 'Working...' : 'Share Image'}</span>
+                      <span>{exportingMemo ? 'তৈরি হচ্ছে...' : 'ছবি শেয়ার'}</span>
                     </button>
                     <button
                       type="button"
@@ -7518,7 +7455,7 @@ export default function App({
                       className="btn-action !py-2 !text-[11px] !px-1.5"
                     >
                       <i className="fa-solid fa-share-nodes"></i>
-                      <span>Share PDF</span>
+                      <span>PDF শেয়ার</span>
                     </button>
                     <button
                       type="button"
@@ -7527,7 +7464,7 @@ export default function App({
                       className="btn-action btn-outline !py-2 !text-[11px] !px-1.5"
                     >
                       <i className="fa-solid fa-file-arrow-down"></i>
-                      <span>Save PDF</span>
+                      <span>PDF সেভ</span>
                     </button>
                   </div>
                   <div className="grid grid-cols-2 gap-1.5">
@@ -7538,7 +7475,7 @@ export default function App({
                       className="btn-action btn-outline !py-2 !text-[11px] !px-2"
                     >
                       <i className="fa-brands fa-whatsapp"></i>
-                      <span>Share Text</span>
+                      <span>টেক্সট শেয়ার</span>
                     </button>
                     <button
                       type="button"
@@ -7547,7 +7484,7 @@ export default function App({
                       className="btn-action btn-outline !py-2 !text-[11px] !px-2"
                     >
                       <i className="fa-solid fa-print"></i>
-                      <span>Print</span>
+                      <span>প্রিন্ট</span>
                     </button>
                   </div>
                 </div>
