@@ -3124,6 +3124,14 @@ export default function App({
             <div className="brimp-quick-strip" role="navigation" aria-label="BRIMP Quick Actions">
               <button
                 type="button"
+                onClick={() => showPage('entry-page')}
+                className="brimp-quick-btn"
+              >
+                <i className="fa-solid fa-circle-plus"></i>
+                <span>New Entry</span>
+              </button>
+              <button
+                type="button"
                 onClick={() => showPage('users-page')}
                 className="brimp-quick-btn"
               >
@@ -3132,11 +3140,11 @@ export default function App({
               </button>
               <button
                 type="button"
-                onClick={() => showPage('entry-page')}
+                onClick={() => showPage('staff-mgmt-page')}
                 className="brimp-quick-btn"
               >
-                <i className="fa-solid fa-circle-plus"></i>
-                <span>New Entry</span>
+                <i className="fa-solid fa-user-gear"></i>
+                <span>Staff</span>
               </button>
               <button
                 type="button"
@@ -3169,6 +3177,18 @@ export default function App({
               >
                 <i className="fa-solid fa-database"></i>
                 <span>Backup</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (typeof window !== 'undefined') {
+                    window.location.hash = '#tools-brimp-menu';
+                  }
+                }}
+                className="brimp-quick-btn"
+              >
+                <i className="fa-solid fa-table-cells-large"></i>
+                <span>All Menus</span>
               </button>
             </div>
 

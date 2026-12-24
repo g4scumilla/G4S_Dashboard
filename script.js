@@ -1820,7 +1820,7 @@ function initToolsMenu() {
   if (els.toolsBrimpLink) {
     els.toolsBrimpLink.addEventListener('click', (event) => {
       event.preventDefault();
-      navigateToHash('#tools-brimp');
+      navigateToHash(isDeveloperLoggedIn() ? '#tools-brimp-menu' : '#tools-brimp');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     });
   }

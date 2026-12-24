@@ -349,15 +349,22 @@
 /* ==================== QUICK SHORTCUT STRIP ==================== */
 #brimp-root .brimp-quick-strip {
     display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 8px;
     margin-bottom: 10px;
 }
 
 @media (max-width: 640px) {
     #brimp-root .brimp-quick-strip {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 7px;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 6px;
+    }
+}
+
+@media (max-width: 360px) {
+    #brimp-root .brimp-quick-strip {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px;
     }
 }
 
@@ -406,30 +413,33 @@
     gap: 7px;
 }
 
-@media (max-width: 480px) {
-    #brimp-root .brimp-export-bar {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
+@media (max-width: 640px) {
     #brimp-root .brimp-quick-strip {
         gap: 6px;
     }
 
     #brimp-root .brimp-quick-btn {
-        padding: 6px 5px;
+        flex-direction: column;
+        padding: 8px 4px;
         gap: 4px;
-        font-size: 11px;
+        font-size: 10.5px;
         white-space: normal;
         line-height: 1.15;
         text-align: center;
         min-width: 0;
-        min-height: 40px;
+        min-height: 52px;
     }
 
     #brimp-root .brimp-quick-btn i {
-        width: 18px;
-        height: 18px;
-        font-size: 9px;
+        width: 22px;
+        height: 22px;
+        font-size: 10px;
+    }
+}
+
+@media (max-width: 480px) {
+    #brimp-root .brimp-export-bar {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
     #brimp-root .brimp-export-btn {
