@@ -2373,7 +2373,7 @@ const ADMIN_TASK_REGISTRY_ = [
   {
     id: 'email_sync_resync',
     title: 'Re-sync Last Email Attachments',
-    description: 'One-time fast re-scan of the newest matching Gmail Excel attachments to fill missing Passing Out Date, Batch No, Blood Group & guard details without duplicating rows.',
+    description: 'One-time fast re-scan of the newest matching Gmail Excel attachments to fill missing Passing Out Date (uses last date of Duration if Passing Out Date is missing), Batch No, Blood Group & guard details without duplicating rows.',
     risk: 'write',
     category: 'utility',
     permanent: false,
@@ -2394,11 +2394,11 @@ const ADMIN_TASK_REGISTRY_ = [
   },
   {
     id: 'health_summary',
-    title: 'Workbook & Quota Summary',
-    description: 'Checks merged PF status, remaining daily mail quota & Drive storage.',
+    title: 'Email & Storage Space Check',
+    description: 'Shows how many emails you can still send today, Google Drive free space, and PF sheet status. Safe to run anytime (does not change any data).',
     risk: 'safe',
-    category: 'utility',
-    permanent: false,
+    category: 'regular',
+    permanent: true,
     run: function () {
       const ss = SpreadsheetApp.getActiveSpreadsheet();
       const merged = hasMergedPfTabs_(ss);
@@ -3277,9 +3277,10 @@ function buildGuardsMasterTab_(payload) {
       const passingOutFoundSet = {};
 
       // Pre-scan top rows of ALL tabs (including cover/summary tabs without a Clock column)
-      // so a workbook-wide Batch No or Passing Out Date banner applies even if repeated tabs omit it.
+      // so a workbook-wide Batch No, Passing Out Date, or Duration end-date banner applies even if repeated tabs omit it.
       const workbookBatchCandidates = {};
       const workbookPassingOutCandidates = {};
+      const workbookDurationCandidates = {};
       for (let sPre = 0; sPre < sourceTabEntries.length; sPre++) {
         const preEntry = sourceTabEntries[sPre];
         let preTop = [];
@@ -3304,12 +3305,20 @@ function buildGuardsMasterTab_(payload) {
         if (preBatch) workbookBatchCandidates[preBatch] = true;
 
         const prePo = extractPassingOutDateFromTopGrid_(preTop, preTop.length, preEntry.name);
-        if (prePo) workbookPassingOutCandidates[prePo] = true;
+        if (prePo) {
+          workbookPassingOutCandidates[prePo] = true;
+        } else {
+          const preDur = extractDurationEndDateFromTopGrid_(preTop, preTop.length, preEntry.name);
+          if (preDur) workbookDurationCandidates[preDur] = true;
+        }
       }
       const uniqueWbBatches = Object.keys(workbookBatchCandidates);
       const uniqueWbPassingOut = Object.keys(workbookPassingOutCandidates);
+      const uniqueWbDuration = Object.keys(workbookDurationCandidates);
       const workbookBannerBatchNo = uniqueWbBatches.length === 1 ? uniqueWbBatches[0] : '';
-      const workbookBannerPassingOut = uniqueWbPassingOut.length === 1 ? uniqueWbPassingOut[0] : '';
+      const workbookBannerPassingOut = uniqueWbPassingOut.length === 1
+        ? uniqueWbPassingOut[0]
+        : (uniqueWbPassingOut.length === 0 && uniqueWbDuration.length === 1 ? uniqueWbDuration[0] : '');
 
       for (let s = 0; s < sourceTabEntries.length; s++) {
         const entry = sourceTabEntries[s];
@@ -3461,6 +3470,21 @@ function buildGuardsMasterTab_(payload) {
           if (colsList.length > 0) detectedColSet[f] = true;
         }
 
+        // Fallback Duration columns (e.g. Training Duration / Course Duration / Period / সময়কাল)
+        // used to extract the last date as Passing Out Date when explicit Passing Out Date is missing.
+        const durationColList = [];
+        for (let c = 0; c < headerRowDisp.length; c++) {
+          const rawC = String(headerRowDisp[c] || '').trim();
+          const chFlat = headerColKeys[c] || '';
+          if (!chFlat && !rawC) continue;
+          if (/(referee|\bref\b|emergency|nominee|guarantor|parent|father|mother|wife|husband|relative|witness|service|employment|leave|job|work|contract)/.test(chFlat)) {
+            continue;
+          }
+          if (/\b(duration|period|date\s*range|from\s*to)\b/.test(chFlat) || /সময়কাল|মেয়াদ|সময়কাল|মেয়াদ/.test(rawC)) {
+            durationColList.push(c);
+          }
+        }
+
         const bankFieldColMap = {};
         for (let b = 0; b < BANK_ACCOUNT_FIELDS_.length; b++) {
           const bf = BANK_ACCOUNT_FIELDS_[b];
@@ -3545,13 +3569,24 @@ function buildGuardsMasterTab_(payload) {
 
         const passingOutFieldIdx = EXTRA_GUARD_FIELDS_.findIndex(function (d) { return d.header === 'Passing Out Date'; });
         let tabBannerPassingOutDate = '';
+        let tabBannerDurationEndDate = '';
         if (passingOutFieldIdx >= 0) {
           tabBannerPassingOutDate = extractPassingOutDateFromTopGrid_(topVals, headerRowIdx, tabLabel) ||
-            workbookBannerPassingOut ||
             extractPassingOutDateFromText_(payload && payload.uploadedFileName) ||
             extractPassingOutDateFromText_(payload && payload.uploadedSubject) ||
-            extractPassingOutDateFromText_(payload && payload.uploadedBodyText);
-          if (tabBannerPassingOutDate) {
+            extractPassingOutDateFromText_(payload && payload.uploadedBodyText) ||
+            (uniqueWbPassingOut.length === 1 ? uniqueWbPassingOut[0] : '');
+
+          tabBannerDurationEndDate = extractDurationEndDateFromTopGrid_(topVals, headerRowIdx, tabLabel) ||
+            extractDurationEndDateFromText_(payload && payload.uploadedFileName) ||
+            extractDurationEndDateFromText_(payload && payload.uploadedSubject) ||
+            extractDurationEndDateFromText_(payload && payload.uploadedBodyText) ||
+            (uniqueWbDuration.length === 1 ? uniqueWbDuration[0] : '');
+
+          if (!tabBannerPassingOutDate && workbookBannerPassingOut) {
+            tabBannerPassingOutDate = workbookBannerPassingOut;
+          }
+          if (tabBannerPassingOutDate || tabBannerDurationEndDate || durationColList.length > 0) {
             detectedColSet[passingOutFieldIdx] = true;
           }
         }
@@ -3819,10 +3854,26 @@ function buildGuardsMasterTab_(payload) {
               if (isBatchField && tabBannerBatchNo) {
                 g.extra[f] = tabBannerBatchNo;
                 extraStats.fieldsPopulated++;
-              } else if (isPassingOutField && tabBannerPassingOutDate) {
-                g.extra[f] = tabBannerPassingOutDate;
-                passingOutFoundSet[tabBannerPassingOutDate] = true;
-                extraStats.fieldsPopulated++;
+              } else if (isPassingOutField) {
+                // Priority: explicit banner -> row Duration column end date -> Duration banner end date
+                let fallbackPo = tabBannerPassingOutDate || '';
+                if (!fallbackPo && durationColList.length > 0) {
+                  for (let dci = 0; dci < durationColList.length; dci++) {
+                    const durVal = extractLastDateFromRangeString_(row[durationColList[dci]]);
+                    if (durVal) {
+                      fallbackPo = durVal;
+                      break;
+                    }
+                  }
+                }
+                if (!fallbackPo && tabBannerDurationEndDate) {
+                  fallbackPo = tabBannerDurationEndDate;
+                }
+                if (fallbackPo) {
+                  g.extra[f] = fallbackPo;
+                  passingOutFoundSet[fallbackPo] = true;
+                  extraStats.fieldsPopulated++;
+                }
               }
             }
           }
@@ -5634,6 +5685,54 @@ function extractLeadingDateFromString_(rawText) {
   return '';
 }
 
+function extractLastDateFromRangeString_(rawText) {
+  let s = String(rawText === null || rawText === undefined ? '' : rawText)
+    .replace(/[০-৯]/g, function (ch) { return String(ch.charCodeAt(0) - 0x09E6); })
+    .replace(/[\u2013\u2014\u2212~]/g, '–')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!s) return '';
+
+  // Strip leading filler words such as "from", "between", "held on", etc.
+  s = s.replace(/^(?:from|between|held\s+on|held|date|dt\.?|duration|period)\s*[:\-–=.]*\s*/i, '').trim();
+  if (!s) return '';
+
+  // 1) Shared month/year day-first range: "01 to 15 Jan 2026", "10th–24th May, 2026", "01-15 Jan 26"
+  let m = s.match(/^\d{1,2}(?:st|nd|rd|th)?\s*(?:to|till|until|thru|through|and|থেকে|হতে|পর্যন্ত|–|-)\s*(\d{1,2}(?:st|nd|rd|th)?[\s./\-,]+[A-Za-z]{3,9}[\s.,/\-'’]+\d{2,4})\b/i);
+  if (m && m[1]) {
+    const dt1 = parseFlexibleDateString_(m[1]);
+    if (dt1) return formatDisplayDate_(dt1);
+  }
+
+  // 2) Shared month/year month-first range: "Jan 01-15, 2026", "May 10 to 24 2026"
+  m = s.match(/^([A-Za-z]{3,9})[\s./\-]+\d{1,2}(?:st|nd|rd|th)?\s*(?:to|till|until|thru|through|and|থেকে|হতে|পর্যন্ত|–|-)\s*(\d{1,2})(?:st|nd|rd|th)?[\s.,/\-'’]+(\d{2,4})\b/i);
+  if (m && m[1] && m[2] && m[3]) {
+    const dt2 = parseFlexibleDateString_(m[2] + ' ' + m[1] + ' ' + m[3]);
+    if (dt2) return formatDisplayDate_(dt2);
+  }
+
+  // 3) Split on explicit range separators and inspect from the last segment backwards
+  const parts = s.split(/\s*(?:\b(?:to|till|until|thru|through|and)\b|থেকে|হতে|পর্যন্ত|–)\s*|\s+-\s+/i);
+  if (parts.length >= 2) {
+    for (let i = parts.length - 1; i >= 1; i--) {
+      const seg = parts[i].replace(/^\s*(?:to|till|until|dt\.?)\s*[:\-–=.]*\s*/i, '').trim();
+      if (!seg) continue;
+      const segHit = extractLeadingDateFromString_(seg);
+      if (segHit) return segHit;
+    }
+  }
+
+  // 4) Find all valid date tokens anywhere in the range text (handles unspaced "01/01/2026-15/01/2026")
+  const tokenRe = /\b(?:\d{4}\s*[./\-]\s*\d{1,2}\s*[./\-]\s*\d{1,2}|\d{1,2}(?:st|nd|rd|th)?[\s./\-,]+[A-Za-z]{3,9}[\s.,/\-'’]+\d{2,4}|[A-Za-z]{3,9}[\s./\-]+\d{1,2}(?:st|nd|rd|th)?[\s.,/\-'’]+\d{2,4}|\d{1,2}\s*[./\-]\s*\d{1,2}\s*[./\-]\s*\d{2,4})\b/gi;
+  let lastValid = '';
+  let tok;
+  while ((tok = tokenRe.exec(s)) !== null) {
+    const dt = parseFlexibleDateString_(tok[0]);
+    if (dt) lastValid = formatDisplayDate_(dt);
+  }
+  return lastValid;
+}
+
 function normalizePassingOutDateFieldValue_(raw) {
   if (raw instanceof Date && !isNaN(raw.getTime())) {
     return formatDisplayDate_(raw);
@@ -5642,6 +5741,8 @@ function normalizePassingOutDateFieldValue_(raw) {
   if (!s || isPlaceholderFieldValue_(s, true)) return '';
   const dt = parseFlexibleDateString_(s);
   if (dt) return formatDisplayDate_(dt);
+  const rangeEnd = extractLastDateFromRangeString_(s);
+  if (rangeEnd) return rangeEnd;
   const parsed = parseSheetDate_(null, s);
   if (parsed) return formatDisplayDate_(parsed);
   return s;
@@ -5656,6 +5757,29 @@ function extractPassingOutDateFromText_(text) {
     const tail = s.slice(match.index + match[0].length, match.index + match[0].length + 55).trim();
     if (!tail) continue;
     const hit = extractLeadingDateFromString_(tail);
+    if (hit) return hit;
+  }
+  return '';
+}
+
+function extractDurationEndDateFromText_(text) {
+  const s = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!s) return '';
+
+  // 1) Explicit duration / period label followed by a date range
+  const durLabelRe = /(?:(?:trg\.?|training|course|batch|basic|induction|cts|dts)\s*(?:duration|period)|time\s*period|date\s*(?:range|period)|(?:duration|period)(?:\s*of\s*(?:trg\.?|training|course|batch))?|সময়কাল|সময়কাল|মেয়াদ|মেয়াদ)\s*(?:is|was|held|from)?\s*[:\-–=.,]*\s*/gi;
+  let match;
+  while ((match = durLabelRe.exec(s)) !== null) {
+    const tail = s.slice(match.index + match[0].length, match.index + match[0].length + 80).trim();
+    if (!tail) continue;
+    const endHit = extractLastDateFromRangeString_(tail);
+    if (endHit) return endHit;
+  }
+
+  // 2) Fallback inline date range phrase like "from 01 Jan 2026 to 15 Jan 2026"
+  const fromToRe = /\bfrom\s+([^\n;,|]{4,35}?\s*(?:\b(?:to|till|until|thru|through)\b|থেকে|পর্যন্ত|[\u2013\u2014~]|\s-\s)\s*[^\n;,|]{4,35})/gi;
+  while ((match = fromToRe.exec(s)) !== null) {
+    const hit = extractLastDateFromRangeString_(match[1]);
     if (hit) return hit;
   }
   return '';
@@ -5700,6 +5824,47 @@ function extractPassingOutDateFromTopGrid_(topVals, headerRowIdx, tabLabel) {
   }
 
   return extractPassingOutDateFromText_(tabLabel);
+}
+
+function extractDurationEndDateFromTopGrid_(topVals, headerRowIdx, tabLabel) {
+  const bannerRows = Math.min(Math.max(headerRowIdx, 0), Array.isArray(topVals) ? topVals.length : 0);
+  const durLabelOnlyRe = /^(?:(?:trg\.?|training|course|batch|basic|induction|cts|dts)\s*(?:duration|period)|time\s*period|date\s*(?:range|period)|(?:duration|period)(?:\s*of\s*(?:trg\.?|training|course|batch))?|সময়কাল|সময়কাল|মেয়াদ|মেয়াদ)\s*[:\-–=.]*$/i;
+
+  for (let r = 0; r < bannerRows; r++) {
+    const row = topVals[r];
+    if (!Array.isArray(row)) continue;
+
+    for (let c = 0; c < row.length; c++) {
+      const cellTxt = String(row[c] || '').replace(/\s+/g, ' ').trim();
+      if (!cellTxt) continue;
+
+      const inlineHit = extractDurationEndDateFromText_(cellTxt);
+      if (inlineHit) return inlineHit;
+
+      if (durLabelOnlyRe.test(cellTxt)) {
+        for (let nc = c + 1; nc < row.length; nc++) {
+          const adj = String(row[nc] || '').replace(/\s+/g, ' ').trim();
+          if (!adj || /^[:\-–=|.]+$/.test(adj)) continue;
+          const adjHit = extractLastDateFromRangeString_(adj);
+          if (adjHit) return adjHit;
+          break;
+        }
+        if (r + 1 < bannerRows && Array.isArray(topVals[r + 1]) && c < topVals[r + 1].length) {
+          const below = String(topVals[r + 1][c] || '').replace(/\s+/g, ' ').trim();
+          if (below) {
+            const belowHit = extractLastDateFromRangeString_(below);
+            if (belowHit) return belowHit;
+          }
+        }
+      }
+    }
+
+    const rowJoined = row.join(' ');
+    const rowHit = extractDurationEndDateFromText_(rowJoined);
+    if (rowHit) return rowHit;
+  }
+
+  return extractDurationEndDateFromText_(tabLabel);
 }
 
 function extractEmailAddress_(rawFrom) {

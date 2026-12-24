@@ -10,6 +10,7 @@ import {
   generateMemoCanvas,
   generateOfficerA4Pdf,
   generateSummaryA4Pdf,
+  generateSummaryImageCanvas,
   getDashboardQrDataUrl,
   isAbortError,
   shareFileSmart,
@@ -773,6 +774,10 @@ export default function App({
   const [reportExportAction, setReportExportAction] = useState<'share' | 'print' | 'download'>(
     'share'
   );
+  const [summaryExportFormat, setSummaryExportFormat] = useState<'img' | 'pdf' | 'csv'>('img');
+  const [summaryExportAction, setSummaryExportAction] = useState<'share' | 'print' | 'download'>(
+    'share'
+  );
 
   // Memo & Export States (Single clean preview - never duplicated)
   const [memoModalOpen, setMemoModalOpen] = useState(false);
@@ -812,6 +817,9 @@ export default function App({
     if (activePage === 'reports-page') {
       setReportExportFormat('img');
       setReportExportAction('share');
+    } else if (activePage === 'users-page' || activePage === 'summary-page') {
+      setSummaryExportFormat('img');
+      setSummaryExportAction('share');
     }
   }, [activePage]);
 
@@ -2608,27 +2616,144 @@ export default function App({
     }
   };
 
+  const buildSummaryExportPayload = () => {
+    const dateStr = getDhakaDate();
+    return {
+      dateStr,
+      rows: sortedStaffKeys.map((id, idx) => {
+        const u = staffData[id];
+        return {
+          sl: idx + 1,
+          name: u.name,
+          desig: u.desig || '-',
+          phone: u.phone || '-',
+          balanceStr: fmt(u.balance),
+          isPositive: u.balance >= 0,
+        };
+      }),
+      centralBalanceStr: fmt(logsWithBalData.centralBalance),
+    };
+  };
+
+  const exportSummaryImage = async (action: 'share' | 'save' = 'share') => {
+    if (exportingSummary) return;
+    setExportingSummary(true);
+    const payload = buildSummaryExportPayload();
+    const filename = `Balance_Summary_${payload.dateStr}.png`;
+    const task = startPdfTask('Balance Summary Image', 'Preparing staff accounts...');
+    try {
+      const canvas = await generateSummaryImageCanvas({
+        logoSrc: EMBEDDED_LOGO_B64,
+        ...payload,
+        signal: task.signal,
+        onProgress: (pct, detail) => task.update(pct, detail),
+      });
+      task.throwIfCancelled();
+      const dataUri = canvas.toDataURL('image/png');
+      const blob = await new Promise<Blob | undefined>((resolve) =>
+        canvas.toBlob((b) => resolve(b || undefined), 'image/png')
+      );
+      task.throwIfCancelled();
+      task.finish('Image Ready!');
+
+      if (action === 'share') {
+        const res = await shareFileSmart({
+          blob,
+          dataUri,
+          filename,
+          mimeType: 'image/png',
+          title: 'G4S Imprest Balance Summary',
+          text: `G4S Cumilla Branch Imprest Balance Summary (${payload.dateStr})`,
+        });
+        if (res === 'saved') {
+          showToast(`Saved ${filename}`, 'success');
+        }
+      } else {
+        await downloadFileSmart({
+          blob,
+          dataUri,
+          filename,
+          mimeType: 'image/png',
+        });
+        showToast(`Saved ${filename}`, 'success');
+      }
+    } catch (e) {
+      task.finish();
+      if (isAbortError(e)) return;
+      console.error('Summary image export error:', e);
+      showToast('Could not export balance summary image.', 'error');
+    } finally {
+      setExportingSummary(false);
+    }
+  };
+
+  const exportSummaryCSV = async (action: 'share' | 'save' = 'share') => {
+    if (exportingSummary) return;
+    setExportingSummary(true);
+    const payload = buildSummaryExportPayload();
+    const filename = `Balance_Summary_${payload.dateStr}.csv`;
+    const escapeCsv = (val: unknown) => {
+      const s = String(val ?? '').replace(/\r\n/g, ' ').replace(/\n/g, ' ');
+      return /[",]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+
+    try {
+      const csvLines: string[] = [
+        ['SL', 'PERSONNEL NAME', 'DESIGNATION', 'CONTACT', 'CURRENT BALANCE']
+          .map(escapeCsv)
+          .join(','),
+        ...payload.rows.map((r) =>
+          [r.sl, r.name, r.desig, r.phone, r.balanceStr].map(escapeCsv).join(',')
+        ),
+        ['', 'TOTAL CENTRAL BALANCE', '', '', payload.centralBalanceStr]
+          .map(escapeCsv)
+          .join(','),
+      ];
+
+      const csvContent = '\uFEFF' + csvLines.join('\r\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8' });
+      const dataUri = `data:text/csv;charset=utf-8,${encodeURIComponent(csvContent)}`;
+
+      if (action === 'share') {
+        const res = await shareFileSmart({
+          blob,
+          dataUri,
+          filename,
+          mimeType: 'text/csv;charset=utf-8',
+          title: 'G4S Imprest Balance Summary',
+          text: `G4S Cumilla Branch Imprest Balance Summary (${payload.dateStr})`,
+        });
+        if (res === 'saved') {
+          showToast(`Saved ${filename}`, 'success');
+        }
+      } else {
+        await downloadFileSmart({
+          blob,
+          dataUri,
+          filename,
+          mimeType: 'text/csv;charset=utf-8',
+        });
+        showToast(`Saved ${filename}`, 'success');
+      }
+    } catch (e) {
+      if (isAbortError(e)) return;
+      console.error('Summary CSV export error:', e);
+      showToast('Could not export CSV.', 'error');
+    } finally {
+      setExportingSummary(false);
+    }
+  };
+
   const exportSummaryPDF = async (action: 'share' | 'save' = 'save') => {
     if (exportingSummary) return;
     setExportingSummary(true);
-    const filename = `Balance_Summary_${getDhakaDate()}.pdf`;
+    const payload = buildSummaryExportPayload();
+    const filename = `Balance_Summary_${payload.dateStr}.pdf`;
     const task = startPdfTask('Balance Summary A4 PDF', 'Preparing staff accounts...');
     try {
       const pdf = await generateSummaryA4Pdf({
         logoSrc: EMBEDDED_LOGO_B64,
-        dateStr: getDhakaDate(),
-        rows: sortedStaffKeys.map((id, idx) => {
-          const u = staffData[id];
-          return {
-            sl: idx + 1,
-            name: u.name,
-            desig: u.desig || '-',
-            phone: u.phone || '-',
-            balanceStr: fmt(u.balance),
-            isPositive: u.balance >= 0,
-          };
-        }),
-        centralBalanceStr: fmt(logsWithBalData.centralBalance),
+        ...payload,
         signal: task.signal,
         onProgress: (pct, detail) => task.update(pct, detail),
       });
@@ -2644,7 +2769,7 @@ export default function App({
           filename,
           mimeType: 'application/pdf',
           title: 'G4S Imprest Balance Summary',
-          text: `G4S Cumilla Branch Imprest Balance Summary (${getDhakaDate()})`,
+          text: `G4S Cumilla Branch Imprest Balance Summary (${payload.dateStr})`,
         });
         if (res === 'saved') {
           showToast(`Saved ${filename}`, 'success');
@@ -2668,24 +2793,19 @@ export default function App({
     }
   };
 
-  const shareSummaryText = async () => {
-    const displayBal =
-      logsWithBalData.centralBalance === 0 ? 0 : -logsWithBalData.centralBalance;
-    const lines = [
-      '*G4S Cumilla Branch · Balance Summary*',
-      `Date: ${getDhakaDate()}`,
-      `Central Balance: ${displayBal < 0 ? '-' : '+'}BDT ${Math.abs(displayBal).toLocaleString('en-BD', { minimumFractionDigits: 2 })}`,
-      '',
-      ...sortedStaffKeys.map((id, idx) => {
-        const u = staffData[id];
-        return `${idx + 1}. ${u.name}${u.desig ? ` (${u.desig})` : ''}: ${fmt(u.balance)}`;
-      }),
-    ];
-    try {
-      const res = await shareTextSmart('Balance Summary', lines.join('\n'));
-      if (res === 'copied') showToast('Summary copied to clipboard!', 'success');
-    } catch {
-      showToast('Could not share summary.', 'error');
+  const handleSummaryExport = async (action: 'share' | 'print' | 'download') => {
+    setSummaryExportAction(action);
+    if (action === 'print') {
+      triggerAndroidPrint('printing-summary', `Balance_Summary_${getDhakaDate()}`);
+      return;
+    }
+    const mode = action === 'share' ? 'share' : 'save';
+    if (summaryExportFormat === 'img') {
+      await exportSummaryImage(mode);
+    } else if (summaryExportFormat === 'pdf') {
+      await exportSummaryPDF(mode);
+    } else {
+      await exportSummaryCSV(mode);
     }
   };
 
@@ -3345,462 +3465,438 @@ export default function App({
                     );
                   })()}
 
-                  {/* Primary New Transaction Action */}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowProposalForm((prev) => !prev);
-                      setProposalDate(getDhakaDate());
-                    }}
-                    className={`w-full py-3 px-4 rounded-[14px] text-sm font-extrabold flex items-center justify-center gap-2 transition-colors cursor-pointer ${
-                      showProposalForm
-                        ? 'bg-[var(--bg-card)] border border-[var(--border-strong)] text-[var(--text-primary)]'
-                        : 'bg-[var(--accent)] text-white shadow-sm hover:opacity-95'
-                    }`}
-                  >
-                    <i className={`fa-solid ${showProposalForm ? 'fa-xmark' : 'fa-plus'} text-xs`}></i>
-                    <span>
-                      {showProposalForm
-                        ? 'Close Form · বন্ধ করুন'
-                        : 'New Transaction · নতুন লেনদেন'}
-                    </span>
-                  </button>
+                  {/* Primary New Transaction Action & Compact Centered Form */}
+                  <div className="max-w-[440px] mx-auto w-full space-y-2.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowProposalForm((prev) => !prev);
+                        setProposalDate(getDhakaDate());
+                      }}
+                      className={`w-full py-2.5 px-4 rounded-xl text-[13px] font-bold flex items-center justify-center gap-2 transition-all cursor-pointer whitespace-nowrap ${
+                        showProposalForm
+                          ? 'bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--text-primary)] hover:border-[var(--accent)] hover:text-[var(--accent)]'
+                          : 'bg-[var(--accent)] text-white shadow-sm hover:opacity-95'
+                      }`}
+                    >
+                      <i className={`fa-solid ${showProposalForm ? 'fa-xmark' : 'fa-plus'} text-[11px]`}></i>
+                      <span>
+                        {showProposalForm
+                          ? 'Close Form · বন্ধ করুন'
+                          : 'New Transaction · নতুন লেনদেন'}
+                      </span>
+                    </button>
 
-                  {/* NEW TRANSACTION PROPOSAL FORM (Shown on Demand) */}
-                  {showProposalForm && (() => {
-                    const propResolved = resolveHeadAmountsSubmission(
-                      proposalAmt,
-                      proposalHeadAmounts,
-                      proposalExtraHeads
-                    );
-                    const hasGeneralProp = Number(proposalAmt) > 0;
-                    const hasHeadProp =
-                      !hasGeneralProp &&
-                      Object.values(proposalHeadAmounts).some(
-                        (v) => String(v || '').trim() !== '' && Number(v) > 0
+                    {/* NEW TRANSACTION PROPOSAL FORM (Shown on Demand) */}
+                    {showProposalForm && (() => {
+                      const propResolved = resolveHeadAmountsSubmission(
+                        proposalAmt,
+                        proposalHeadAmounts,
+                        proposalExtraHeads
                       );
-                    const parsedPropAmt = propResolved.total;
-                    const projectedBal =
-                      proposalType === 'income'
-                        ? matchedOfficerAccount.balance + parsedPropAmt
-                        : matchedOfficerAccount.balance - parsedPropAmt;
-                    const proposalHeadsList = [...BRIMP_DEFAULT_EXPENSE_HEADS, ...proposalExtraHeads];
-                    const availableMorePropHeads = BRIMP_MORE_EXPENSE_HEADS.filter(
-                      (h) => !proposalHeadsList.some((x) => x.toLowerCase() === h.toLowerCase())
-                    );
-                    const addPropExtraHead = (rawHead: string) => {
-                      const clean = rawHead.trim().slice(0, 80);
-                      if (!clean) return;
-                      if (
-                        clean.toLowerCase() === 'general' ||
-                        proposalHeadsList.some((x) => x.toLowerCase() === clean.toLowerCase())
-                      ) {
-                        showToast('Head already added.', 'info');
-                        return;
-                      }
-                      setProposalExtraHeads((prev) => [...prev, clean]);
-                      setProposalCustomHeadName('');
-                    };
-                    return (
-                      <div className="p-3.5 rounded-[14px] bg-[var(--bg-card)] border border-[var(--border-strong)] space-y-3">
-                        <div className="flex items-start justify-between gap-2 pb-2 border-b border-[var(--border-color)]">
-                          <div className="min-w-0">
-                            <h3 className="text-sm font-extrabold text-[var(--text-primary)] flex items-center gap-2">
-                              <span className="w-6 h-6 rounded-md bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent)] flex items-center justify-center text-[11px] shrink-0">
-                                <i className="fa-solid fa-paper-plane"></i>
-                              </span>
-                              <span className="truncate">New Transaction</span>
+                      const hasGeneralProp = Number(proposalAmt) > 0;
+                      const hasHeadProp =
+                        !hasGeneralProp &&
+                        Object.values(proposalHeadAmounts).some(
+                          (v) => String(v || '').trim() !== '' && Number(v) > 0
+                        );
+                      const parsedPropAmt = propResolved.total;
+                      const projectedBal =
+                        proposalType === 'income'
+                          ? matchedOfficerAccount.balance + parsedPropAmt
+                          : matchedOfficerAccount.balance - parsedPropAmt;
+                      const proposalHeadsList = [...BRIMP_DEFAULT_EXPENSE_HEADS, ...proposalExtraHeads];
+                      const availableMorePropHeads = BRIMP_MORE_EXPENSE_HEADS.filter(
+                        (h) => !proposalHeadsList.some((x) => x.toLowerCase() === h.toLowerCase())
+                      );
+                      const addPropExtraHead = (rawHead: string) => {
+                        const clean = rawHead.trim().slice(0, 80);
+                        if (!clean) return;
+                        if (
+                          clean.toLowerCase() === 'general' ||
+                          proposalHeadsList.some((x) => x.toLowerCase() === clean.toLowerCase())
+                        ) {
+                          showToast('Head already added.', 'info');
+                          return;
+                        }
+                        setProposalExtraHeads((prev) => [...prev, clean]);
+                        setProposalCustomHeadName('');
+                      };
+                      return (
+                        <div className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] shadow-sm overflow-hidden">
+                          {/* Compact Centered Header */}
+                          <div className="px-4 pt-3.5 pb-2.5 text-center border-b border-[var(--border-color)]">
+                            <h3 className="text-[14px] font-extrabold tracking-tight text-[var(--text-primary)]">
+                              New Transaction
                             </h3>
                             <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">
-                              Requests stay pending until approved by Developer.
-                            </p>
-                          </div>
-                        </div>
-
-                        {/* 1. Transaction With (User) */}
-                        <div className="p-3 rounded-xl bg-[var(--bg-main)] border border-[var(--border-strong)] space-y-2">
-                          <label className="form-label !mb-0 inline-flex items-center gap-1.5">
-                            <i className="fa-solid fa-user-check text-[var(--accent)] text-[10px]"></i>
-                            <span>Transaction With</span>
-                          </label>
-                          <div className="px-3 py-2.5 rounded-xl bg-[var(--accent-soft)] border border-[var(--accent-border)] flex items-center justify-between gap-2 text-[11px]">
-                            <span className="font-bold text-[var(--accent)] truncate">
                               {matchedOfficerAccount.staff.name}
                               {matchedOfficerAccount.staff.clockUsername
-                                ? ` (${matchedOfficerAccount.staff.clockUsername})`
+                                ? ` · ${matchedOfficerAccount.staff.clockUsername}`
                                 : ''}
-                            </span>
-                            {parsedPropAmt > 0 && (
-                              <span className="font-mono font-bold text-[var(--text-primary)] shrink-0">
-                                After Approval: {fmt(projectedBal)}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-
-                        {/* 2. Deposit to Office / Withdraw from Office */}
-                        <div className="p-3 rounded-xl bg-[var(--bg-main)] border border-[var(--border-strong)] space-y-2">
-                          <label className="form-label !mb-0 inline-flex items-center gap-1.5">
-                            <i className="fa-solid fa-right-left text-[var(--accent)] text-[10px]"></i>
-                            <span>Transaction Type</span>
-                          </label>
-                          <div className="flex gap-2.5">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setProposalType('income');
-                                if (proposalMode === 'voucher') {
-                                  setProposalCat('Voucher');
-                                } else if (!BRIMP_PURPOSES_IN.includes(proposalCat)) {
-                                  setProposalCat(BRIMP_PURPOSES_IN[0]);
-                                }
-                              }}
-                              className={`flex-1 py-2.5 px-2 rounded-xl font-bold border flex flex-col items-center gap-0.5 cursor-pointer transition-all ${
-                                proposalType === 'income'
-                                  ? 'bg-[rgba(16,185,129,0.12)] border-[rgba(16,185,129,0.45)] text-[var(--accent)]'
-                                  : 'bg-[var(--bg-card)] border-[var(--border-strong)] text-[var(--text-secondary)]'
-                              }`}
-                            >
-                              <i className="fa-solid fa-circle-arrow-down text-sm"></i>
-                              <span className="text-[11px] leading-tight">Deposit to Office</span>
-                              <span className="text-[9.5px] opacity-80">অফিসে জমা</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setProposalType('expense');
-                                if (proposalMode === 'voucher') {
-                                  setProposalCat('V. Returned');
-                                } else if (!BRIMP_PURPOSES_OUT.includes(proposalCat)) {
-                                  setProposalCat(BRIMP_PURPOSES_OUT[0]);
-                                }
-                              }}
-                              className={`flex-1 py-2.5 px-2 rounded-xl font-bold border flex flex-col items-center gap-0.5 cursor-pointer transition-all ${
-                                proposalType === 'expense'
-                                  ? 'bg-[rgba(239,68,68,0.12)] border-[rgba(239,68,68,0.45)] text-[var(--danger)]'
-                                  : 'bg-[var(--bg-card)] border-[var(--border-strong)] text-[var(--text-secondary)]'
-                              }`}
-                            >
-                              <i className="fa-solid fa-circle-arrow-up text-sm"></i>
-                              <span className="text-[11px] leading-tight">Withdraw from Office</span>
-                              <span className="text-[9.5px] opacity-80">অফিস থেকে উত্তোলন</span>
-                            </button>
-                          </div>
-                        </div>
-
-                        {/* 3. Payment Mode */}
-                        <div className="p-3 rounded-xl bg-[var(--bg-main)] border border-[var(--border-strong)] space-y-2">
-                          <label className="form-label !mb-0 inline-flex items-center gap-1.5">
-                            <i className="fa-solid fa-wallet text-[var(--accent)] text-[10px]"></i>
-                            <span>Payment Mode</span>
-                          </label>
-                          <div className="grid grid-cols-3 gap-2">
-                            {BRIMP_PAYMENT_MODES.map((m) => (
-                              <button
-                                key={m.value}
-                                type="button"
-                                onClick={() => {
-                                  setProposalMode(m.value);
-                                  if (m.value === 'voucher') {
-                                    setProposalCat(
-                                      proposalType === 'income' ? 'Voucher' : 'V. Returned'
-                                    );
-                                  } else if (
-                                    proposalCat === 'Voucher' ||
-                                    proposalCat === 'V. Returned'
-                                  ) {
-                                    setProposalCat(
-                                      proposalType === 'income' ? BRIMP_PURPOSES_IN[0] : BRIMP_PURPOSES_OUT[0]
-                                    );
-                                  }
-                                }}
-                                className={`py-2 px-2 rounded-xl border text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
-                                  proposalMode === m.value
-                                    ? 'bg-[var(--accent-soft)] border-[var(--accent)] text-[var(--accent)]'
-                                    : 'bg-[var(--bg-card)] border-[var(--border-strong)] text-[var(--text-secondary)]'
-                                }`}
-                              >
-                                <i className={`fa-solid ${m.icon} text-[10px]`}></i>
-                                <span>{m.label}</span>
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-
-                        {/* 4. Purpose & Date */}
-                        <div className="grid grid-cols-2 gap-2.5">
-                          <div
-                            className={`p-2.5 rounded-xl bg-[var(--bg-main)] border border-[var(--border-strong)] space-y-1.5 ${
-                              proposalCat === 'Others' ? 'col-span-2' : ''
-                            }`}
-                          >
-                            <label className="form-label !mb-0 inline-flex items-center gap-1.5">
-                              <i className="fa-solid fa-tag text-[var(--accent)] text-[10px]"></i>
-                              <span>Purpose</span>
-                            </label>
-                            <select
-                              value={proposalCat}
-                              onChange={(e) => {
-                                const val = e.target.value;
-                                setProposalCat(val);
-                                if (val !== 'Others') setProposalCustomPurpose('');
-                              }}
-                              className="form-select !text-xs !bg-[var(--bg-card)]"
-                            >
-                              {(proposalType === 'income' ? BRIMP_PURPOSES_IN : BRIMP_PURPOSES_OUT).map(
-                                (p) => (
-                                  <option key={p} value={p}>
-                                    {p}
-                                  </option>
-                                )
-                              )}
-                            </select>
-                            {proposalCat === 'Others' && (
-                              <input
-                                type="text"
-                                maxLength={100}
-                                placeholder="Write what purpose..."
-                                value={proposalCustomPurpose}
-                                onChange={(e) => setProposalCustomPurpose(e.target.value)}
-                                className="form-input !text-xs !bg-[var(--bg-card)]"
-                                autoFocus
-                              />
-                            )}
-                          </div>
-                          <div
-                            className={`p-2.5 rounded-xl bg-[var(--bg-main)] border border-[var(--border-strong)] space-y-1.5 ${
-                              proposalCat === 'Others' ? 'col-span-2' : ''
-                            }`}
-                          >
-                            <label className="form-label !mb-0 inline-flex items-center gap-1.5">
-                              <i className="fa-regular fa-calendar text-[var(--accent)] text-[10px]"></i>
-                              <span>Date *</span>
-                            </label>
-                            <input
-                              type="date"
-                              required
-                              value={proposalDate}
-                              onChange={(e) => setProposalDate(e.target.value)}
-                              className="form-input !text-xs !bg-[var(--bg-card)]"
-                            />
-                          </div>
-                        </div>
-
-                        {/* 5. Amount / Heads (General & Cost Heads hide each other when active) */}
-                        <div className="p-3 rounded-xl bg-[var(--bg-main)] border border-[var(--border-strong)] space-y-2.5">
-                          {!hasHeadProp && (
-                            <>
-                              <div className="flex items-center justify-between gap-2">
-                                <label className="form-label !mb-0 inline-flex items-center gap-1.5">
-                                  <i className="fa-solid fa-layer-group text-[var(--accent)] text-[10px]"></i>
-                                  <span>General Amount (BDT)</span>
-                                </label>
-                                {hasGeneralProp && (
-                                  <span className="text-[10px] font-bold text-[var(--accent)]">
-                                    Other heads hidden
-                                  </span>
-                                )}
-                              </div>
-                              <input
-                                type="number"
-                                inputMode="decimal"
-                                min="0"
-                                placeholder="0.00"
-                                value={proposalAmt}
-                                onChange={(e) => setProposalAmt(e.target.value)}
-                                className="w-full text-2xl font-black text-center py-2 bg-[var(--bg-card)] border border-[var(--border-strong)] rounded-xl text-[var(--accent)] outline-none placeholder:text-[rgba(16,185,129,0.3)]"
-                              />
-                              <div className="flex flex-wrap justify-center gap-1.5">
-                                {[500, 1000, 2000, 5000].map((quickAmt) => (
-                                  <button
-                                    key={quickAmt}
-                                    type="button"
-                                    onClick={() =>
-                                      setProposalAmt((prev) =>
-                                        String((Number(prev) || 0) + quickAmt)
-                                      )
+                            </p>
+                            <p className="text-[10.5px] text-[var(--text-secondary)] opacity-85 mt-0.5">
+                              {parsedPropAmt > 0 ? (
+                                <span className="tabular-nums">
+                                  Pending approval · Balance after:{' '}
+                                  <strong
+                                    className={
+                                      projectedBal >= 0
+                                        ? 'text-[var(--accent)]'
+                                        : 'text-[var(--danger)]'
                                     }
-                                    className="px-2.5 py-1 rounded-lg text-[10.5px] font-bold border border-[var(--border-strong)] bg-[var(--bg-card)] text-[var(--text-primary)] hover:border-[var(--accent)] hover:text-[var(--accent)] cursor-pointer"
                                   >
-                                    +{quickAmt.toLocaleString('en-BD')}
+                                    {fmt(projectedBal)}
+                                  </strong>
+                                </span>
+                              ) : (
+                                'Stays pending until approved by Developer'
+                              )}
+                            </p>
+                          </div>
+
+                          <div className="px-4 py-3 space-y-3">
+                            {/* 1. Transaction Type */}
+                            <div className="space-y-1.5">
+                              <span className="text-[10.5px] font-semibold text-[var(--text-secondary)] text-center block">
+                                Transaction Type
+                              </span>
+                              <div className="grid grid-cols-2 gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setProposalType('income');
+                                    if (proposalMode === 'voucher') {
+                                      setProposalCat('Voucher');
+                                    } else if (!BRIMP_PURPOSES_IN.includes(proposalCat)) {
+                                      setProposalCat(BRIMP_PURPOSES_IN[0]);
+                                    }
+                                  }}
+                                  className={`py-2 px-2 rounded-xl border text-center flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all ${
+                                    proposalType === 'income'
+                                      ? 'bg-[rgba(16,185,129,0.1)] border-[rgba(16,185,129,0.45)] text-[var(--accent)] font-bold'
+                                      : 'bg-[var(--bg-main)] border-[var(--border-color)] text-[var(--text-secondary)] font-semibold hover:text-[var(--text-primary)]'
+                                  }`}
+                                >
+                                  <span className="text-[11.5px] leading-tight inline-flex items-center gap-1 whitespace-nowrap">
+                                    <i className="fa-solid fa-arrow-down text-[10px]"></i>
+                                    Deposit to Office
+                                  </span>
+                                  <span className="text-[9.5px] opacity-80 leading-tight">অফিসে জমা</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setProposalType('expense');
+                                    if (proposalMode === 'voucher') {
+                                      setProposalCat('V. Returned');
+                                    } else if (!BRIMP_PURPOSES_OUT.includes(proposalCat)) {
+                                      setProposalCat(BRIMP_PURPOSES_OUT[0]);
+                                    }
+                                  }}
+                                  className={`py-2 px-2 rounded-xl border text-center flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all ${
+                                    proposalType === 'expense'
+                                      ? 'bg-[rgba(239,68,68,0.09)] border-[rgba(239,68,68,0.42)] text-[var(--danger)] font-bold'
+                                      : 'bg-[var(--bg-main)] border-[var(--border-color)] text-[var(--text-secondary)] font-semibold hover:text-[var(--text-primary)]'
+                                  }`}
+                                >
+                                  <span className="text-[11.5px] leading-tight inline-flex items-center gap-1 whitespace-nowrap">
+                                    <i className="fa-solid fa-arrow-up text-[10px]"></i>
+                                    Withdraw
+                                  </span>
+                                  <span className="text-[9.5px] opacity-80 leading-tight">অফিস থেকে উত্তোলন</span>
+                                </button>
+                              </div>
+                            </div>
+
+                            {/* 2. Payment Mode (Segmented Track) */}
+                            <div className="space-y-1.5">
+                              <span className="text-[10.5px] font-semibold text-[var(--text-secondary)] text-center block">
+                                Payment Mode
+                              </span>
+                              <div className="p-1 rounded-xl bg-[var(--bg-main)] grid grid-cols-3 gap-1">
+                                {BRIMP_PAYMENT_MODES.map((m) => (
+                                  <button
+                                    key={m.value}
+                                    type="button"
+                                    onClick={() => {
+                                      setProposalMode(m.value);
+                                      if (m.value === 'voucher') {
+                                        setProposalCat(
+                                          proposalType === 'income' ? 'Voucher' : 'V. Returned'
+                                        );
+                                      } else if (
+                                        proposalCat === 'Voucher' ||
+                                        proposalCat === 'V. Returned'
+                                      ) {
+                                        setProposalCat(
+                                          proposalType === 'income'
+                                            ? BRIMP_PURPOSES_IN[0]
+                                            : BRIMP_PURPOSES_OUT[0]
+                                        );
+                                      }
+                                    }}
+                                    className={`py-1.5 px-2 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-all whitespace-nowrap ${
+                                      proposalMode === m.value
+                                        ? 'bg-[var(--bg-card)] text-[var(--accent)] shadow-sm'
+                                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                                    }`}
+                                  >
+                                    <i className={`fa-solid ${m.icon} text-[10px]`}></i>
+                                    <span>{m.label}</span>
                                   </button>
                                 ))}
-                                {proposalAmt && (
-                                  <button
-                                    type="button"
-                                    onClick={() => setProposalAmt('')}
-                                    className="px-2.5 py-1 rounded-lg text-[10.5px] font-bold border border-[rgba(220,38,38,0.28)] bg-[var(--danger-soft)] text-[var(--danger)] cursor-pointer"
-                                  >
-                                    Clear
-                                  </button>
-                                )}
                               </div>
-                            </>
-                          )}
+                            </div>
 
-                          {!hasGeneralProp && (
-                            <div
-                              className={
-                                hasHeadProp
-                                  ? 'space-y-2'
-                                  : 'pt-2.5 border-t border-[var(--border-color)] space-y-2'
-                              }
-                            >
-                              <div className="flex items-center justify-between gap-2">
-                                <label className="form-label !mb-0 inline-flex items-center gap-1.5">
-                                  <i className="fa-solid fa-list-ul text-[var(--accent)] text-[10px]"></i>
-                                  <span>
-                                    {hasHeadProp
-                                      ? 'Cost Heads (BDT)'
-                                      : 'Or split by Cost Head (amount only)'}
-                                  </span>
+                            {/* 3. Purpose & Date */}
+                            <div className="grid grid-cols-2 gap-2.5 pt-2.5 border-t border-[var(--border-color)]">
+                              <div className={`space-y-1 ${proposalCat === 'Others' ? 'col-span-2' : ''}`}>
+                                <label className="text-[10.5px] font-semibold text-[var(--text-secondary)] text-center block">
+                                  Purpose
                                 </label>
-                                {hasHeadProp && (
-                                  <button
-                                    type="button"
-                                    onClick={() => setProposalHeadAmounts({})}
-                                    className="px-2 py-0.5 rounded-md text-[10px] font-bold border border-[rgba(220,38,38,0.28)] bg-[var(--danger-soft)] text-[var(--danger)] cursor-pointer shrink-0"
-                                  >
-                                    Clear Heads
-                                  </button>
+                                <select
+                                  value={proposalCat}
+                                  onChange={(e) => {
+                                    const val = e.target.value;
+                                    setProposalCat(val);
+                                    if (val !== 'Others') setProposalCustomPurpose('');
+                                  }}
+                                  className="form-select !py-2 !px-2.5 !text-xs !text-center !rounded-xl !border-[var(--border-color)] !bg-[var(--bg-main)]"
+                                >
+                                  {(proposalType === 'income' ? BRIMP_PURPOSES_IN : BRIMP_PURPOSES_OUT).map(
+                                    (p) => (
+                                      <option key={p} value={p}>
+                                        {p}
+                                      </option>
+                                    )
+                                  )}
+                                </select>
+                                {proposalCat === 'Others' && (
+                                  <input
+                                    type="text"
+                                    maxLength={100}
+                                    placeholder="Write what purpose..."
+                                    value={proposalCustomPurpose}
+                                    onChange={(e) => setProposalCustomPurpose(e.target.value)}
+                                    className="form-input !py-2 !px-2.5 !text-xs !text-center !rounded-xl !border-[var(--border-color)] !bg-[var(--bg-main)] mt-1.5"
+                                    autoFocus
+                                  />
                                 )}
                               </div>
-                              {proposalHeadsList.map((head) => {
-                                const isExtra = !BRIMP_DEFAULT_EXPENSE_HEADS.includes(head);
-                                return (
-                                  <div key={head} className="flex items-center gap-2">
-                                    <span className="flex-1 text-[11.5px] font-semibold text-[var(--text-primary)] truncate">
-                                      {head}
-                                    </span>
-                                    <input
-                                      type="number"
-                                      inputMode="decimal"
-                                      min="0"
-                                      placeholder="0.00"
-                                      value={proposalHeadAmounts[head] || ''}
-                                      onChange={(e) =>
-                                        setProposalHeadAmounts((prev) => ({
-                                          ...prev,
-                                          [head]: e.target.value,
-                                        }))
-                                      }
-                                      className="form-input !w-28 sm:!w-32 !py-1.5 !px-2.5 !text-xs text-right tabular-nums !bg-[var(--bg-card)]"
-                                    />
-                                    {isExtra && (
+                              <div className={`space-y-1 ${proposalCat === 'Others' ? 'col-span-2' : ''}`}>
+                                <label className="text-[10.5px] font-semibold text-[var(--text-secondary)] text-center block">
+                                  Date *
+                                </label>
+                                <input
+                                  type="date"
+                                  required
+                                  value={proposalDate}
+                                  onChange={(e) => setProposalDate(e.target.value)}
+                                  className="form-input !py-2 !px-2.5 !text-xs !text-center tabular-nums !rounded-xl !border-[var(--border-color)] !bg-[var(--bg-main)]"
+                                />
+                              </div>
+                            </div>
+
+                            {/* 4. Amount / Cost Heads */}
+                            <div className="pt-2.5 border-t border-[var(--border-color)] space-y-2.5">
+                              {!hasHeadProp && (
+                                <div className="space-y-2">
+                                  <label className="text-[10.5px] font-semibold text-[var(--text-secondary)] text-center block">
+                                    Amount (BDT)
+                                  </label>
+                                  <input
+                                    type="number"
+                                    inputMode="decimal"
+                                    min="0"
+                                    placeholder="0.00"
+                                    value={proposalAmt}
+                                    onChange={(e) => setProposalAmt(e.target.value)}
+                                    className="w-full text-2xl font-extrabold text-center tabular-nums py-2 px-3 bg-[var(--bg-main)] border border-[var(--border-color)] focus:border-[var(--accent)] rounded-xl text-[var(--accent)] outline-none placeholder:text-[rgba(16,185,129,0.28)] transition-colors"
+                                  />
+                                  <div className="flex flex-wrap justify-center gap-1.5">
+                                    {[500, 1000, 2000, 5000].map((quickAmt) => (
+                                      <button
+                                        key={quickAmt}
+                                        type="button"
+                                        onClick={() =>
+                                          setProposalAmt((prev) =>
+                                            String((Number(prev) || 0) + quickAmt)
+                                          )
+                                        }
+                                        className="px-2.5 py-1 rounded-lg text-[10.5px] font-semibold border border-[var(--border-color)] bg-[var(--bg-card)] text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)] cursor-pointer transition-colors tabular-nums"
+                                      >
+                                        +{quickAmt.toLocaleString('en-BD')}
+                                      </button>
+                                    ))}
+                                    {proposalAmt && (
                                       <button
                                         type="button"
-                                        onClick={() => {
-                                          setProposalExtraHeads((prev) => prev.filter((x) => x !== head));
-                                          setProposalHeadAmounts((prev) => {
-                                            const next = { ...prev };
-                                            delete next[head];
-                                            return next;
-                                          });
-                                        }}
-                                        className="w-7 h-7 rounded-lg border border-[rgba(220,38,38,0.28)] bg-[var(--danger-soft)] text-[var(--danger)] flex items-center justify-center text-[11px] shrink-0 cursor-pointer"
-                                        aria-label={`Remove ${head}`}
+                                        onClick={() => setProposalAmt('')}
+                                        className="px-2.5 py-1 rounded-lg text-[10.5px] font-semibold border border-[rgba(220,38,38,0.25)] bg-[var(--danger-soft)] text-[var(--danger)] cursor-pointer"
                                       >
-                                        <i className="fa-solid fa-xmark"></i>
+                                        Clear
                                       </button>
                                     )}
                                   </div>
-                                );
-                              })}
-
-                              <button
-                                type="button"
-                                onClick={() => setProposalShowAddHead((prev) => !prev)}
-                                className="w-full py-1.5 px-2.5 rounded-lg border border-dashed border-[var(--border-strong)] text-[11px] font-bold text-[var(--accent)] hover:bg-[var(--accent-soft)] cursor-pointer flex items-center justify-center gap-1.5"
-                              >
-                                <i
-                                  className={`fa-solid ${proposalShowAddHead ? 'fa-chevron-up' : 'fa-plus'} text-[10px]`}
-                                ></i>
-                                <span>{proposalShowAddHead ? 'Hide More Heads' : 'Add More Head'}</span>
-                              </button>
-
-                              {proposalShowAddHead && (
-                                <div className="p-2.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border-strong)] space-y-2">
-                                  {availableMorePropHeads.length > 0 && (
-                                    <div className="flex flex-wrap gap-1.5">
-                                      {availableMorePropHeads.map((h) => (
-                                        <button
-                                          key={h}
-                                          type="button"
-                                          onClick={() => addPropExtraHead(h)}
-                                          className="px-2 py-1 rounded-md border border-[var(--border-strong)] bg-[var(--bg-main)] text-[10.5px] font-semibold text-[var(--text-primary)] hover:border-[var(--accent)] hover:text-[var(--accent)] cursor-pointer"
-                                        >
-                                          + {h}
-                                        </button>
-                                      ))}
-                                    </div>
-                                  )}
-                                  <div className="flex gap-1.5">
-                                    <input
-                                      type="text"
-                                      placeholder="Custom head name..."
-                                      value={proposalCustomHeadName}
-                                      onChange={(e) => setProposalCustomHeadName(e.target.value)}
-                                      onKeyDown={(e) => {
-                                        if (e.key === 'Enter') {
-                                          e.preventDefault();
-                                          addPropExtraHead(proposalCustomHeadName);
-                                        }
-                                      }}
-                                      className="form-input !py-1.5 !px-2.5 !text-xs flex-1"
-                                    />
-                                    <button
-                                      type="button"
-                                      onClick={() => addPropExtraHead(proposalCustomHeadName)}
-                                      className="px-3 py-1.5 rounded-lg bg-[var(--accent)] text-white text-[11px] font-bold cursor-pointer shrink-0"
-                                    >
-                                      Add
-                                    </button>
-                                  </div>
                                 </div>
                               )}
 
-                              {parsedPropAmt > 0 && (
-                                <div className="flex items-center justify-between pt-2 border-t border-[var(--border-color)] text-xs font-extrabold">
-                                  <span className="text-[var(--text-secondary)]">Total Amount</span>
-                                  <span className="text-[var(--accent)] tabular-nums">
-                                    {fmt(parsedPropAmt)}
-                                  </span>
+                              {!hasGeneralProp && (
+                                <div className={hasHeadProp ? 'space-y-2' : 'pt-2 border-t border-dashed border-[var(--border-color)] space-y-2'}>
+                                  <div className="flex items-center justify-center gap-2">
+                                    <span className="text-[10.5px] font-semibold text-[var(--text-secondary)] text-center">
+                                      {hasHeadProp ? 'Cost Heads (BDT)' : 'Or split by Cost Head'}
+                                    </span>
+                                    {hasHeadProp && (
+                                      <button
+                                        type="button"
+                                        onClick={() => setProposalHeadAmounts({})}
+                                        className="text-[10px] font-semibold text-[var(--danger)] hover:underline cursor-pointer"
+                                      >
+                                        Clear
+                                      </button>
+                                    )}
+                                  </div>
+                                  <div className="divide-y divide-[var(--border-color)]">
+                                    {proposalHeadsList.map((head) => {
+                                      const isExtra = !BRIMP_DEFAULT_EXPENSE_HEADS.includes(head);
+                                      return (
+                                        <div key={head} className="flex items-center gap-2 py-1.5">
+                                          <span className="flex-1 text-[11.5px] font-medium text-[var(--text-primary)] truncate">
+                                            {head}
+                                          </span>
+                                          <input
+                                            type="number"
+                                            inputMode="decimal"
+                                            min="0"
+                                            placeholder="0.00"
+                                            value={proposalHeadAmounts[head] || ''}
+                                            onChange={(e) =>
+                                              setProposalHeadAmounts((prev) => ({
+                                                ...prev,
+                                                [head]: e.target.value,
+                                              }))
+                                            }
+                                            className="form-input !w-24 sm:!w-28 !py-1 !px-2 !text-xs text-right tabular-nums !rounded-lg !border-[var(--border-color)] !bg-[var(--bg-main)]"
+                                          />
+                                          {isExtra && (
+                                            <button
+                                              type="button"
+                                              onClick={() => {
+                                                setProposalExtraHeads((prev) => prev.filter((x) => x !== head));
+                                                setProposalHeadAmounts((prev) => {
+                                                  const next = { ...prev };
+                                                  delete next[head];
+                                                  return next;
+                                                });
+                                              }}
+                                              className="w-6 h-6 rounded-md text-[var(--danger)] hover:bg-[var(--danger-soft)] flex items-center justify-center text-[10px] shrink-0 cursor-pointer"
+                                              aria-label={`Remove ${head}`}
+                                            >
+                                              <i className="fa-solid fa-xmark"></i>
+                                            </button>
+                                          )}
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+
+                                  <button
+                                    type="button"
+                                    onClick={() => setProposalShowAddHead((prev) => !prev)}
+                                    className="w-full py-1.5 px-2.5 rounded-lg border border-dashed border-[var(--border-color)] text-[10.5px] font-semibold text-[var(--accent)] hover:bg-[var(--accent-soft)] cursor-pointer flex items-center justify-center gap-1.5 transition-colors"
+                                  >
+                                    <i
+                                      className={`fa-solid ${proposalShowAddHead ? 'fa-chevron-up' : 'fa-plus'} text-[9px]`}
+                                    ></i>
+                                    <span>{proposalShowAddHead ? 'Hide More Heads' : 'Add More Head'}</span>
+                                  </button>
+
+                                  {proposalShowAddHead && (
+                                    <div className="p-2.5 rounded-xl bg-[var(--bg-main)] space-y-2">
+                                      {availableMorePropHeads.length > 0 && (
+                                        <div className="flex flex-wrap justify-center gap-1">
+                                          {availableMorePropHeads.map((h) => (
+                                            <button
+                                              key={h}
+                                              type="button"
+                                              onClick={() => addPropExtraHead(h)}
+                                              className="px-2 py-0.5 rounded-md border border-[var(--border-color)] bg-[var(--bg-card)] text-[10px] font-medium text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)] cursor-pointer"
+                                            >
+                                              + {h}
+                                            </button>
+                                          ))}
+                                        </div>
+                                      )}
+                                      <div className="flex gap-1.5">
+                                        <input
+                                          type="text"
+                                          placeholder="Custom head name..."
+                                          value={proposalCustomHeadName}
+                                          onChange={(e) => setProposalCustomHeadName(e.target.value)}
+                                          onKeyDown={(e) => {
+                                            if (e.key === 'Enter') {
+                                              e.preventDefault();
+                                              addPropExtraHead(proposalCustomHeadName);
+                                            }
+                                          }}
+                                          className="form-input !py-1.5 !px-2.5 !text-xs !rounded-lg !border-[var(--border-color)] !bg-[var(--bg-card)] flex-1"
+                                        />
+                                        <button
+                                          type="button"
+                                          onClick={() => addPropExtraHead(proposalCustomHeadName)}
+                                          className="px-3 py-1.5 rounded-lg bg-[var(--accent)] text-white text-[11px] font-bold cursor-pointer shrink-0"
+                                        >
+                                          Add
+                                        </button>
+                                      </div>
+                                    </div>
+                                  )}
+
+                                  {parsedPropAmt > 0 && (
+                                    <div className="flex items-center justify-between pt-2 border-t border-[var(--border-color)] text-xs font-bold">
+                                      <span className="text-[var(--text-secondary)]">Total</span>
+                                      <span className="text-[var(--accent)] tabular-nums">
+                                        {fmt(parsedPropAmt)}
+                                      </span>
+                                    </div>
+                                  )}
                                 </div>
                               )}
                             </div>
-                          )}
-                        </div>
 
-                        {/* 6. Reference / Comment */}
-                        <div className="p-3 rounded-xl bg-[var(--bg-main)] border border-[var(--border-strong)] space-y-2">
-                          <label className="form-label !mb-0 inline-flex items-center gap-1.5">
-                            <i className="fa-regular fa-comment-dots text-[var(--accent)] text-[10px]"></i>
-                            <span>Reference / Comment</span>
-                          </label>
-                          <textarea
-                            placeholder="Optional reference or comment for Developer approval..."
-                            value={proposalNote}
-                            onChange={(e) => setProposalNote(e.target.value)}
-                            className="form-input h-14 resize-none !text-xs !bg-[var(--bg-card)]"
-                          ></textarea>
-                        </div>
+                            {/* 5. Reference / Comment */}
+                            <div className="pt-2.5 border-t border-[var(--border-color)] space-y-1">
+                              <label className="text-[10.5px] font-semibold text-[var(--text-secondary)] text-center block">
+                                Reference / Comment
+                              </label>
+                              <textarea
+                                placeholder="Optional note for approval..."
+                                value={proposalNote}
+                                onChange={(e) => setProposalNote(e.target.value)}
+                                className="form-input h-12 resize-none !py-2 !px-3 !text-xs text-center placeholder:text-center !rounded-xl !border-[var(--border-color)] !bg-[var(--bg-main)]"
+                              ></textarea>
+                            </div>
 
-                        <button
-                          type="button"
-                          onClick={handleSubmitProposal}
-                          disabled={submittingProposal}
-                          className="btn-action !py-2.5 !text-xs !rounded-xl"
-                        >
-                          <i className="fa-solid fa-paper-plane"></i>
-                          <span>
-                            {submittingProposal
-                              ? 'Submitting Request...'
-                              : 'Submit for Developer Approval'}
-                          </span>
-                        </button>
-                      </div>
-                    );
-                  })()}
+                            <button
+                              type="button"
+                              onClick={handleSubmitProposal}
+                              disabled={submittingProposal}
+                              className="btn-action !py-2.5 !text-xs !rounded-xl shadow-sm"
+                            >
+                              <i className="fa-solid fa-paper-plane text-[11px]"></i>
+                              <span>
+                                {submittingProposal
+                                  ? 'Submitting Request...'
+                                  : 'Submit for Approval'}
+                              </span>
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })()}
+                  </div>
 
                   {/* Pending / Recent Requests (only shown when user has requests) */}
                   {matchedOfficerAccount.myRequests.length > 0 && (
@@ -4910,575 +5006,576 @@ export default function App({
         {/* NEW ENTRY PAGE */}
         {isLoggedIn && activePage === 'entry-page' && (
           <div id="entry-page" className="page">
-            <div className="bg-[var(--bg-card)] border border-[var(--border-strong)] p-4 rounded-[14px] mb-4 space-y-3.5">
-              {/* 1. Transaction With (User) */}
-              <div className="p-3.5 rounded-xl bg-[var(--bg-main)] border border-[var(--border-strong)] space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <label className="form-label !mb-0 inline-flex items-center gap-1.5">
-                    <i className="fa-solid fa-user-check text-[var(--accent)] text-[10px]"></i>
-                    <span>Transaction With</span>
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => setShowStaffBrowse((prev) => !prev)}
-                    className="text-[11px] font-bold text-[var(--accent)] hover:underline cursor-pointer"
-                  >
-                    {showStaffBrowse
-                      ? 'Hide List'
-                      : `Browse All (${allStaffDirectory.length})`}
-                  </button>
-                </div>
-                <div className="relative">
-                  <i className="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-secondary)] text-xs"></i>
-                  <input
-                    id="staff-search"
-                    type="text"
-                    placeholder="Tap 'Browse All' or search by name, UID, or phone..."
-                    value={staffSearchQuery}
-                    onChange={(e) => {
-                      setStaffSearchQuery(e.target.value);
-                      if (e.target.value.trim()) setShowStaffBrowse(false);
-                    }}
-                    className="form-input !pl-9 !bg-[var(--bg-card)]"
-                  />
-                </div>
+            <div className="max-w-[440px] mx-auto w-full rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] shadow-sm overflow-hidden mb-4">
+              {/* Compact Centered Header */}
+              <div className="px-4 pt-3.5 pb-2.5 text-center border-b border-[var(--border-color)]">
+                <h2 className="text-[14.5px] font-extrabold tracking-tight text-[var(--text-primary)]">
+                  New Transaction
+                </h2>
+                <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">
+                  Post a direct deposit or withdrawal entry
+                </p>
+              </div>
 
-                {!selectedStaff &&
-                  !staffSearchQuery.trim() &&
-                  !showStaffBrowse &&
-                  topTxnStaffShortcuts.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-1 pt-0.5">
-                    {topTxnStaffShortcuts.map(({ id, u }) => (
-                      <button
-                        key={id}
-                        type="button"
-                        title={u.desig ? `${u.name} · ${u.desig}` : u.name}
-                        onClick={() => {
-                          setSelectedStaff({ id, name: u.name });
-                          setStaffSearchQuery('');
-                          setShowStaffBrowse(false);
-                        }}
-                        className="px-2 py-1 rounded-lg border text-[10.5px] leading-tight cursor-pointer transition-colors inline-flex items-center gap-1 max-w-full bg-[var(--bg-card)] border-[var(--border-strong)] text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)]"
-                      >
-                        <span className="font-semibold truncate max-w-[115px]">{u.name}</span>
-                        {u.desig && (
-                          <span className="text-[9.5px] font-medium opacity-75 truncate max-w-[85px]">
-                            · {u.desig}
-                          </span>
-                        )}
-                      </button>
-                    ))}
-                  </div>
-                )}
-
-                {(staffSearchQuery.trim().length > 0 || showStaffBrowse) && (
-                  <div
-                    id="search-results"
-                    className="max-h-52 overflow-y-auto bg-[var(--bg-card)] border border-[var(--border-strong)] rounded-xl divide-y divide-[var(--border-color)]"
-                  >
-                    {(staffSearchQuery.trim().length > 0 ? staffSearchResults : allStaffDirectory).length ===
-                    0 ? (
-                      <p className="p-4 text-center text-[11px] text-[var(--text-secondary)] font-bold uppercase">
-                        No Personnel Found
-                      </p>
-                    ) : (
-                      (staffSearchQuery.trim().length > 0
-                        ? staffSearchResults
-                        : allStaffDirectory
-                      ).map(({ id, u }) => (
-                        <div
-                          key={id}
-                          onClick={() => {
-                            setSelectedStaff({ id, name: u.name });
-                            setStaffSearchQuery('');
-                            setShowStaffBrowse(false);
-                          }}
-                          className="search-item flex items-center justify-between gap-2"
-                        >
-                          <div className="min-w-0">
-                            <p className="text-[12px] font-bold text-[var(--text-primary)] truncate">
-                              {u.name}
-                            </p>
-                            <p className="text-[10px] text-[var(--text-secondary)] font-semibold truncate">
-                              {u.desig || 'Staff'}
-                              {u.clockUsername ? ` · ${u.clockUsername}` : ''}
-                            </p>
-                          </div>
-                          <span
-                            className={`text-[11px] font-extrabold tabular-nums shrink-0 ${
-                              u.balance >= 0 ? 'text-[var(--accent)]' : 'text-[var(--danger)]'
-                            }`}
-                          >
-                            {fmt(u.balance)}
-                          </span>
-                        </div>
-                      ))
-                    )}
-                  </div>
-                )}
-
-                {selectedStaff && (() => {
-                  const curStaff = staffData[selectedStaff.id];
-                  const curBal = Number(curStaff?.balance || 0);
-                  const parsedAmt = resolveHeadAmountsSubmission(
-                    entryAmt,
-                    entryHeadAmounts,
-                    entryExtraHeads
-                  ).total;
-                  const projected =
-                    entryType === 'income' ? curBal + parsedAmt : curBal - parsedAmt;
-                  return (
-                    <div
-                      id="selected-staff-view"
-                      className="p-3 bg-[var(--accent-soft)] border border-[var(--accent-border)] rounded-xl space-y-2"
+              <div className="px-4 py-3 space-y-3">
+                {/* 1. Transaction With (User) */}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-center gap-2">
+                    <label
+                      htmlFor="staff-search"
+                      className="text-[10.5px] font-semibold text-[var(--text-secondary)]"
                     >
-                      <div className="flex justify-between items-start gap-2">
-                        <div className="min-w-0">
-                          <p
-                            id="sel-name"
-                            className="text-xs font-extrabold text-[var(--accent)] truncate"
+                      Transaction With
+                    </label>
+                    <span className="text-[var(--border-strong)]" aria-hidden="true">·</span>
+                    <button
+                      type="button"
+                      onClick={() => setShowStaffBrowse((prev) => !prev)}
+                      className="text-[10.5px] font-semibold text-[var(--accent)] hover:underline cursor-pointer whitespace-nowrap"
+                    >
+                      {showStaffBrowse
+                        ? 'Hide List'
+                        : `Browse All (${allStaffDirectory.length})`}
+                    </button>
+                  </div>
+
+                  {!selectedStaff && (
+                    <div className="relative">
+                      <i className="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-secondary)] text-[11px]"></i>
+                      <input
+                        id="staff-search"
+                        type="text"
+                        placeholder="Search by name, UID, or phone..."
+                        value={staffSearchQuery}
+                        onChange={(e) => {
+                          setStaffSearchQuery(e.target.value);
+                          if (e.target.value.trim()) setShowStaffBrowse(false);
+                        }}
+                        className="form-input !pl-8 !py-2 !text-xs !rounded-xl !border-[var(--border-color)] !bg-[var(--bg-main)]"
+                      />
+                    </div>
+                  )}
+
+                  {!selectedStaff &&
+                    !staffSearchQuery.trim() &&
+                    !showStaffBrowse &&
+                    topTxnStaffShortcuts.length > 0 && (
+                      <div className="flex flex-wrap justify-center items-center gap-1">
+                        {topTxnStaffShortcuts.map(({ id, u }) => (
+                          <button
+                            key={id}
+                            type="button"
+                            title={u.desig ? `${u.name} · ${u.desig}` : u.name}
+                            onClick={() => {
+                              setSelectedStaff({ id, name: u.name });
+                              setStaffSearchQuery('');
+                              setShowStaffBrowse(false);
+                            }}
+                            className="px-2 py-0.5 rounded-lg border text-[10.5px] leading-tight cursor-pointer transition-colors inline-flex items-center gap-1 max-w-full bg-[var(--bg-card)] border-[var(--border-color)] text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)]"
                           >
-                            {selectedStaff.name}
-                          </p>
-                          <p
-                            id="sel-id"
-                            className="text-[10px] font-mono font-bold text-[var(--text-secondary)] mt-0.5"
+                            <span className="font-medium truncate max-w-[115px]">{u.name}</span>
+                            {u.desig && (
+                              <span className="text-[9.5px] opacity-70 truncate max-w-[75px]">
+                                · {u.desig}
+                              </span>
+                            )}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                  {(staffSearchQuery.trim().length > 0 || showStaffBrowse) && (
+                    <div
+                      id="search-results"
+                      className="max-h-48 overflow-y-auto bg-[var(--bg-main)] border border-[var(--border-color)] rounded-xl divide-y divide-[var(--border-color)]"
+                    >
+                      {(staffSearchQuery.trim().length > 0 ? staffSearchResults : allStaffDirectory).length ===
+                      0 ? (
+                        <p className="p-3.5 text-center text-[11px] text-[var(--text-secondary)] font-semibold">
+                          No matching staff found
+                        </p>
+                      ) : (
+                        (staffSearchQuery.trim().length > 0
+                          ? staffSearchResults
+                          : allStaffDirectory
+                        ).map(({ id, u }) => (
+                          <div
+                            key={id}
+                            onClick={() => {
+                              setSelectedStaff({ id, name: u.name });
+                              setStaffSearchQuery('');
+                              setShowStaffBrowse(false);
+                            }}
+                            className="search-item flex items-center justify-between gap-2 !py-2 !px-3"
                           >
-                            {curStaff?.desig || 'Staff'}
-                            {curStaff?.clockUsername ? ` · ${curStaff.clockUsername}` : ''}
-                          </p>
-                        </div>
+                            <div className="min-w-0">
+                              <p className="text-[12px] font-bold text-[var(--text-primary)] truncate">
+                                {u.name}
+                              </p>
+                              <p className="text-[10px] text-[var(--text-secondary)] truncate">
+                                {u.desig || 'Staff'}
+                                {u.clockUsername ? ` · ${u.clockUsername}` : ''}
+                              </p>
+                            </div>
+                            <span
+                              className={`text-[11px] font-bold tabular-nums shrink-0 ${
+                                u.balance >= 0 ? 'text-[var(--accent)]' : 'text-[var(--danger)]'
+                              }`}
+                            >
+                              {fmt(u.balance)}
+                            </span>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  )}
+
+                  {selectedStaff && (() => {
+                    const curStaff = staffData[selectedStaff.id];
+                    const curBal = Number(curStaff?.balance || 0);
+                    const parsedAmt = resolveHeadAmountsSubmission(
+                      entryAmt,
+                      entryHeadAmounts,
+                      entryExtraHeads
+                    ).total;
+                    const projected =
+                      entryType === 'income' ? curBal + parsedAmt : curBal - parsedAmt;
+                    return (
+                      <div
+                        id="selected-staff-view"
+                        className="relative px-3.5 py-2.5 bg-[var(--accent-soft)] border border-[var(--accent-border)] rounded-xl text-center"
+                      >
                         <button
                           type="button"
                           onClick={() => setSelectedStaff(null)}
-                          className="text-[var(--text-secondary)] hover:text-[var(--danger)] transition-colors cursor-pointer"
+                          className="absolute right-2.5 top-2.5 text-[var(--text-secondary)] hover:text-[var(--danger)] transition-colors cursor-pointer"
                           aria-label="Clear selected staff"
                         >
-                          <i className="fa-solid fa-circle-xmark text-base"></i>
+                          <i className="fa-solid fa-xmark text-xs"></i>
                         </button>
-                      </div>
-                      <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--accent-border)] text-[11px] tabular-nums">
-                        <span className="text-[var(--text-secondary)] font-semibold">
-                          Current:{' '}
-                          <strong
-                            className={
-                              curBal >= 0 ? 'text-[var(--accent)]' : 'text-[var(--danger)]'
-                            }
-                          >
-                            {fmt(curBal)}
-                          </strong>
-                        </span>
-                        {parsedAmt > 0 && (
-                          <span className="text-[var(--text-secondary)] font-semibold">
-                            New:{' '}
+                        <p
+                          id="sel-name"
+                          className="text-[12.5px] font-bold text-[var(--accent)] truncate px-4"
+                        >
+                          {selectedStaff.name}
+                        </p>
+                        <p
+                          id="sel-id"
+                          className="text-[10px] text-[var(--text-secondary)] mt-0.5 truncate"
+                        >
+                          {curStaff?.desig || 'Staff'}
+                          {curStaff?.clockUsername ? ` · ${curStaff.clockUsername}` : ''}
+                        </p>
+                        <div className="flex items-center justify-center gap-3 pt-1.5 mt-1.5 border-t border-[var(--accent-border)] text-[10.5px] tabular-nums">
+                          <span className="text-[var(--text-secondary)]">
+                            Current{' '}
                             <strong
                               className={
-                                projected >= 0 ? 'text-[var(--accent)]' : 'text-[var(--danger)]'
+                                curBal >= 0 ? 'text-[var(--accent)]' : 'text-[var(--danger)]'
                               }
                             >
-                              {fmt(projected)}
+                              {fmt(curBal)}
                             </strong>
                           </span>
-                        )}
+                          {parsedAmt > 0 && (
+                            <>
+                              <span className="text-[var(--accent-border)]" aria-hidden="true">→</span>
+                              <span className="text-[var(--text-secondary)]">
+                                New{' '}
+                                <strong
+                                  className={
+                                    projected >= 0 ? 'text-[var(--accent)]' : 'text-[var(--danger)]'
+                                  }
+                                >
+                                  {fmt(projected)}
+                                </strong>
+                              </span>
+                            </>
+                          )}
+                        </div>
                       </div>
+                    );
+                  })()}
+                </div>
+
+                {/* 2. Transaction Type */}
+                <div className="pt-2.5 border-t border-[var(--border-color)] space-y-1.5">
+                  <span className="text-[10.5px] font-semibold text-[var(--text-secondary)] text-center block">
+                    Transaction Type
+                  </span>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEntryType('income');
+                        if (entryMode === 'voucher') {
+                          setEntryCat('Voucher');
+                        } else if (!BRIMP_PURPOSES_IN.includes(entryCat)) {
+                          setEntryCat(BRIMP_PURPOSES_IN[0]);
+                        }
+                      }}
+                      id="ti"
+                      className={`py-2 px-2 rounded-xl border text-center flex flex-col items-center justify-center gap-0.5 transition-all cursor-pointer ${
+                        entryType === 'income'
+                          ? 'bg-[rgba(16,185,129,0.1)] border-[rgba(16,185,129,0.45)] text-[var(--accent)] font-bold'
+                          : 'bg-[var(--bg-main)] border-[var(--border-color)] text-[var(--text-secondary)] font-semibold hover:text-[var(--text-primary)]'
+                      }`}
+                    >
+                      <span className="text-[11.5px] leading-tight inline-flex items-center gap-1 whitespace-nowrap">
+                        <i className="fa-solid fa-arrow-down text-[10px]"></i>
+                        Deposit to Office
+                      </span>
+                      <span className="text-[9.5px] opacity-80 leading-tight">অফিসে জমা</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEntryType('expense');
+                        if (entryMode === 'voucher') {
+                          setEntryCat('V. Returned');
+                        } else if (!BRIMP_PURPOSES_OUT.includes(entryCat)) {
+                          setEntryCat(BRIMP_PURPOSES_OUT[0]);
+                        }
+                      }}
+                      id="te"
+                      className={`py-2 px-2 rounded-xl border text-center flex flex-col items-center justify-center gap-0.5 transition-all cursor-pointer ${
+                        entryType === 'expense'
+                          ? 'bg-[rgba(239,68,68,0.09)] border-[rgba(239,68,68,0.42)] text-[var(--danger)] font-bold'
+                          : 'bg-[var(--bg-main)] border-[var(--border-color)] text-[var(--text-secondary)] font-semibold hover:text-[var(--text-primary)]'
+                      }`}
+                    >
+                      <span className="text-[11.5px] leading-tight inline-flex items-center gap-1 whitespace-nowrap">
+                        <i className="fa-solid fa-arrow-up text-[10px]"></i>
+                        Withdraw
+                      </span>
+                      <span className="text-[9.5px] opacity-80 leading-tight">অফিস থেকে উত্তোলন</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* 3. Payment Mode (Segmented Track) */}
+                <div className="space-y-1.5">
+                  <span className="text-[10.5px] font-semibold text-[var(--text-secondary)] text-center block">
+                    Payment Mode
+                  </span>
+                  <div className="p-1 rounded-xl bg-[var(--bg-main)] grid grid-cols-3 gap-1">
+                    {BRIMP_PAYMENT_MODES.map((m) => (
+                      <button
+                        key={m.value}
+                        type="button"
+                        onClick={() => {
+                          setEntryMode(m.value);
+                          if (m.value === 'voucher') {
+                            setEntryCat(
+                              entryType === 'income' ? 'Voucher' : 'V. Returned'
+                            );
+                          } else if (
+                            entryCat === 'Voucher' ||
+                            entryCat === 'V. Returned'
+                          ) {
+                            setEntryCat(
+                              entryType === 'income' ? BRIMP_PURPOSES_IN[0] : BRIMP_PURPOSES_OUT[0]
+                            );
+                          }
+                        }}
+                        className={`py-1.5 px-2 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-all whitespace-nowrap ${
+                          entryMode === m.value
+                            ? 'bg-[var(--bg-card)] text-[var(--accent)] shadow-sm'
+                            : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                        }`}
+                      >
+                        <i className={`fa-solid ${m.icon} text-[10px]`}></i>
+                        <span>{m.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* 4. Purpose & Date */}
+                <div className="grid grid-cols-2 gap-2.5 pt-2.5 border-t border-[var(--border-color)]">
+                  <div className={`space-y-1 ${entryCat === 'Others' ? 'col-span-2' : ''}`}>
+                    <label
+                      htmlFor="m-cat"
+                      className="text-[10.5px] font-semibold text-[var(--text-secondary)] text-center block"
+                    >
+                      Purpose
+                    </label>
+                    <select
+                      id="m-cat"
+                      value={entryCat}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setEntryCat(val);
+                        if (val !== 'Others') setEntryCustomPurpose('');
+                      }}
+                      className="form-select !py-2 !px-2.5 !text-xs !text-center !rounded-xl !border-[var(--border-color)] !bg-[var(--bg-main)]"
+                    >
+                      {(entryType === 'income' ? BRIMP_PURPOSES_IN : BRIMP_PURPOSES_OUT).map((p) => (
+                        <option key={p} value={p}>
+                          {p}
+                        </option>
+                      ))}
+                    </select>
+                    {entryCat === 'Others' && (
+                      <input
+                        id="m-cat-custom"
+                        type="text"
+                        maxLength={100}
+                        placeholder="Write what purpose..."
+                        value={entryCustomPurpose}
+                        onChange={(e) => setEntryCustomPurpose(e.target.value)}
+                        className="form-input !py-2 !px-2.5 !text-xs !text-center !rounded-xl !border-[var(--border-color)] !bg-[var(--bg-main)] mt-1.5"
+                        autoFocus
+                      />
+                    )}
+                  </div>
+                  <div className={`space-y-1 ${entryCat === 'Others' ? 'col-span-2' : ''}`}>
+                    <label
+                      htmlFor="m-date"
+                      className="text-[10.5px] font-semibold text-[var(--text-secondary)] text-center block"
+                    >
+                      Date *
+                    </label>
+                    <input
+                      id="m-date"
+                      type="date"
+                      required
+                      value={entryDate}
+                      onChange={(e) => setEntryDate(e.target.value)}
+                      className="form-input !py-2 !px-2.5 !text-xs !text-center tabular-nums !rounded-xl !border-[var(--border-color)] !bg-[var(--bg-main)]"
+                    />
+                  </div>
+                </div>
+
+                {/* 5. General Amount & Cost Heads */}
+                {(() => {
+                  const hasGeneralEntry = Number(entryAmt) > 0;
+                  const hasHeadEntry =
+                    !hasGeneralEntry &&
+                    Object.values(entryHeadAmounts).some(
+                      (v) => String(v || '').trim() !== '' && Number(v) > 0
+                    );
+                  const entryResolved = resolveHeadAmountsSubmission(
+                    entryAmt,
+                    entryHeadAmounts,
+                    entryExtraHeads
+                  );
+                  const entryHeadsList = [...BRIMP_DEFAULT_EXPENSE_HEADS, ...entryExtraHeads];
+                  const availableMoreEntryHeads = BRIMP_MORE_EXPENSE_HEADS.filter(
+                    (h) => !entryHeadsList.some((x) => x.toLowerCase() === h.toLowerCase())
+                  );
+                  const addEntryExtraHead = (rawHead: string) => {
+                    const clean = rawHead.trim().slice(0, 80);
+                    if (!clean) return;
+                    if (
+                      clean.toLowerCase() === 'general' ||
+                      entryHeadsList.some((x) => x.toLowerCase() === clean.toLowerCase())
+                    ) {
+                      showToast('Head already added.', 'info');
+                      return;
+                    }
+                    setEntryExtraHeads((prev) => [...prev, clean]);
+                    setEntryCustomHeadName('');
+                  };
+                  return (
+                    <div className="pt-2.5 border-t border-[var(--border-color)] space-y-2.5">
+                      {!hasHeadEntry && (
+                        <div className="space-y-2">
+                          <label
+                            htmlFor="m-amt"
+                            className="text-[10.5px] font-semibold text-[var(--text-secondary)] text-center block"
+                          >
+                            Amount (BDT)
+                          </label>
+                          <input
+                            id="m-amt"
+                            type="number"
+                            inputMode="decimal"
+                            min="0"
+                            placeholder="0.00"
+                            value={entryAmt}
+                            onChange={(e) => setEntryAmt(e.target.value)}
+                            className="w-full text-2xl sm:text-[26px] font-extrabold text-center tabular-nums py-2 px-3 bg-[var(--bg-main)] border border-[var(--border-color)] focus:border-[var(--accent)] rounded-xl text-[var(--accent)] outline-none placeholder:text-[rgba(16,185,129,0.28)] transition-colors"
+                          />
+                          <div className="flex flex-wrap justify-center gap-1.5">
+                            {[500, 1000, 2000, 5000].map((quickAmt) => (
+                              <button
+                                key={quickAmt}
+                                type="button"
+                                onClick={() =>
+                                  setEntryAmt((prev) => String((Number(prev) || 0) + quickAmt))
+                                }
+                                className="px-2.5 py-1 rounded-lg text-[10.5px] font-semibold border border-[var(--border-color)] bg-[var(--bg-card)] text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)] cursor-pointer transition-colors tabular-nums"
+                              >
+                                +{quickAmt.toLocaleString('en-BD')}
+                              </button>
+                            ))}
+                            {entryAmt && (
+                              <button
+                                type="button"
+                                onClick={() => setEntryAmt('')}
+                                className="px-2.5 py-1 rounded-lg text-[10.5px] font-semibold border border-[rgba(220,38,38,0.25)] bg-[var(--danger-soft)] text-[var(--danger)] cursor-pointer"
+                              >
+                                Clear
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      )}
+
+                      {!hasGeneralEntry && (
+                        <div className={hasHeadEntry ? 'space-y-2' : 'pt-2 border-t border-dashed border-[var(--border-color)] space-y-2'}>
+                          <div className="flex items-center justify-center gap-2">
+                            <span className="text-[10.5px] font-semibold text-[var(--text-secondary)] text-center">
+                              {hasHeadEntry ? 'Cost Heads (BDT)' : 'Or split by Cost Head'}
+                            </span>
+                            {hasHeadEntry && (
+                              <button
+                                type="button"
+                                onClick={() => setEntryHeadAmounts({})}
+                                className="text-[10px] font-semibold text-[var(--danger)] hover:underline cursor-pointer"
+                              >
+                                Clear
+                              </button>
+                            )}
+                          </div>
+                          <div className="divide-y divide-[var(--border-color)]">
+                            {entryHeadsList.map((head) => {
+                              const isExtra = !BRIMP_DEFAULT_EXPENSE_HEADS.includes(head);
+                              return (
+                                <div key={head} className="flex items-center gap-2 py-1.5">
+                                  <span className="flex-1 text-[11.5px] font-medium text-[var(--text-primary)] truncate">
+                                    {head}
+                                  </span>
+                                  <input
+                                    type="number"
+                                    inputMode="decimal"
+                                    min="0"
+                                    placeholder="0.00"
+                                    value={entryHeadAmounts[head] || ''}
+                                    onChange={(e) =>
+                                      setEntryHeadAmounts((prev) => ({
+                                        ...prev,
+                                        [head]: e.target.value,
+                                      }))
+                                    }
+                                    className="form-input !w-24 sm:!w-28 !py-1 !px-2 !text-xs text-right tabular-nums !rounded-lg !border-[var(--border-color)] !bg-[var(--bg-main)]"
+                                  />
+                                  {isExtra && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setEntryExtraHeads((prev) => prev.filter((x) => x !== head));
+                                        setEntryHeadAmounts((prev) => {
+                                          const next = { ...prev };
+                                          delete next[head];
+                                          return next;
+                                        });
+                                      }}
+                                      className="w-6 h-6 rounded-md text-[var(--danger)] hover:bg-[var(--danger-soft)] flex items-center justify-center text-[10px] shrink-0 cursor-pointer"
+                                      aria-label={`Remove ${head}`}
+                                    >
+                                      <i className="fa-solid fa-xmark"></i>
+                                    </button>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => setEntryShowAddHead((prev) => !prev)}
+                            className="w-full py-1.5 px-2.5 rounded-lg border border-dashed border-[var(--border-color)] text-[10.5px] font-semibold text-[var(--accent)] hover:bg-[var(--accent-soft)] cursor-pointer flex items-center justify-center gap-1.5 transition-colors"
+                          >
+                            <i
+                              className={`fa-solid ${entryShowAddHead ? 'fa-chevron-up' : 'fa-plus'} text-[9px]`}
+                            ></i>
+                            <span>{entryShowAddHead ? 'Hide More Heads' : 'Add More Head'}</span>
+                          </button>
+
+                          {entryShowAddHead && (
+                            <div className="p-2.5 rounded-xl bg-[var(--bg-main)] space-y-2">
+                              {availableMoreEntryHeads.length > 0 && (
+                                <div className="flex flex-wrap justify-center gap-1">
+                                  {availableMoreEntryHeads.map((h) => (
+                                    <button
+                                      key={h}
+                                      type="button"
+                                      onClick={() => addEntryExtraHead(h)}
+                                      className="px-2 py-0.5 rounded-md border border-[var(--border-color)] bg-[var(--bg-card)] text-[10px] font-medium text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)] cursor-pointer"
+                                    >
+                                      + {h}
+                                    </button>
+                                  ))}
+                                </div>
+                              )}
+                              <div className="flex gap-1.5">
+                                <input
+                                  type="text"
+                                  placeholder="Custom head name..."
+                                  value={entryCustomHeadName}
+                                  onChange={(e) => setEntryCustomHeadName(e.target.value)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                      e.preventDefault();
+                                      addEntryExtraHead(entryCustomHeadName);
+                                    }
+                                  }}
+                                  className="form-input !py-1.5 !px-2.5 !text-xs !rounded-lg !border-[var(--border-color)] !bg-[var(--bg-card)] flex-1"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => addEntryExtraHead(entryCustomHeadName)}
+                                  className="px-3 py-1.5 rounded-lg bg-[var(--accent)] text-white text-[11px] font-bold cursor-pointer shrink-0"
+                                >
+                                  Add
+                                </button>
+                              </div>
+                            </div>
+                          )}
+
+                          {entryResolved.total > 0 && (
+                            <div className="flex items-center justify-between pt-2 border-t border-[var(--border-color)] text-xs font-bold">
+                              <span className="text-[var(--text-secondary)]">Total</span>
+                              <span className="text-[var(--accent)] tabular-nums">
+                                {fmt(entryResolved.total)}
+                              </span>
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
                   );
                 })()}
-              </div>
 
-              {/* 2. Deposit to Office / Withdraw from Office */}
-              <div className="p-3.5 rounded-xl bg-[var(--bg-main)] border border-[var(--border-strong)] space-y-2.5">
-                <label className="form-label !mb-0 inline-flex items-center gap-1.5">
-                  <i className="fa-solid fa-right-left text-[var(--accent)] text-[10px]"></i>
-                  <span>Transaction Type</span>
-                </label>
-                <div className="flex gap-3">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEntryType('income');
-                      if (entryMode === 'voucher') {
-                        setEntryCat('Voucher');
-                      } else if (!BRIMP_PURPOSES_IN.includes(entryCat)) {
-                        setEntryCat(BRIMP_PURPOSES_IN[0]);
-                      }
-                    }}
-                    id="ti"
-                    className={`flex-1 py-3 px-2 rounded-xl font-bold border flex flex-col items-center gap-0.5 transition-all cursor-pointer ${
-                      entryType === 'income'
-                        ? 'bg-[rgba(16,185,129,0.12)] border-[rgba(16,185,129,0.45)] text-[var(--accent)]'
-                        : 'bg-[var(--bg-card)] border-[var(--border-strong)] text-[var(--text-secondary)]'
-                    }`}
+                {/* 6. Reference / Comment */}
+                <div className="pt-2.5 border-t border-[var(--border-color)] space-y-1">
+                  <label
+                    htmlFor="m-note"
+                    className="text-[10.5px] font-semibold text-[var(--text-secondary)] text-center block"
                   >
-                    <i className="fa-solid fa-circle-arrow-down text-base"></i>
-                    <span className="text-[11.5px] leading-tight">Deposit to Office</span>
-                    <span className="text-[9.5px] opacity-80">অফিসে জমা</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEntryType('expense');
-                      if (entryMode === 'voucher') {
-                        setEntryCat('V. Returned');
-                      } else if (!BRIMP_PURPOSES_OUT.includes(entryCat)) {
-                        setEntryCat(BRIMP_PURPOSES_OUT[0]);
-                      }
-                    }}
-                    id="te"
-                    className={`flex-1 py-3 px-2 rounded-xl font-bold border flex flex-col items-center gap-0.5 transition-all cursor-pointer ${
-                      entryType === 'expense'
-                        ? 'bg-[rgba(239,68,68,0.12)] border-[rgba(239,68,68,0.45)] text-[var(--danger)]'
-                        : 'bg-[var(--bg-card)] border-[var(--border-strong)] text-[var(--text-secondary)]'
-                    }`}
-                  >
-                    <i className="fa-solid fa-circle-arrow-up text-base"></i>
-                    <span className="text-[11.5px] leading-tight">Withdraw from Office</span>
-                    <span className="text-[9.5px] opacity-80">অফিস থেকে উত্তোলন</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* 3. Payment Mode */}
-              <div className="p-3.5 rounded-xl bg-[var(--bg-main)] border border-[var(--border-strong)] space-y-2.5">
-                <label className="form-label !mb-0 inline-flex items-center gap-1.5">
-                  <i className="fa-solid fa-wallet text-[var(--accent)] text-[10px]"></i>
-                  <span>Payment Mode</span>
-                </label>
-                <div className="grid grid-cols-3 gap-2">
-                  {BRIMP_PAYMENT_MODES.map((m) => (
-                    <button
-                      key={m.value}
-                      type="button"
-                      onClick={() => {
-                        setEntryMode(m.value);
-                        if (m.value === 'voucher') {
-                          setEntryCat(
-                            entryType === 'income' ? 'Voucher' : 'V. Returned'
-                          );
-                        } else if (
-                          entryCat === 'Voucher' ||
-                          entryCat === 'V. Returned'
-                        ) {
-                          setEntryCat(
-                            entryType === 'income' ? BRIMP_PURPOSES_IN[0] : BRIMP_PURPOSES_OUT[0]
-                          );
-                        }
-                      }}
-                      className={`py-2.5 px-2 rounded-xl border text-[12px] font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
-                        entryMode === m.value
-                          ? 'bg-[var(--accent-soft)] border-[var(--accent)] text-[var(--accent)]'
-                          : 'bg-[var(--bg-card)] border-[var(--border-strong)] text-[var(--text-secondary)]'
-                      }`}
-                    >
-                      <i className={`fa-solid ${m.icon} text-[11px]`}></i>
-                      <span>{m.label}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* 4. Purpose & Date */}
-              <div className="grid grid-cols-2 gap-3">
-                <div
-                  className={`p-3 rounded-xl bg-[var(--bg-main)] border border-[var(--border-strong)] space-y-2 ${
-                    entryCat === 'Others' ? 'col-span-2' : ''
-                  }`}
-                >
-                  <label className="form-label !mb-0 inline-flex items-center gap-1.5">
-                    <i className="fa-solid fa-tag text-[var(--accent)] text-[10px]"></i>
-                    <span>Purpose</span>
+                    Reference / Comment
                   </label>
-                  <select
-                    id="m-cat"
-                    value={entryCat}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setEntryCat(val);
-                      if (val !== 'Others') setEntryCustomPurpose('');
-                    }}
-                    className="form-select !bg-[var(--bg-card)]"
-                  >
-                    {(entryType === 'income' ? BRIMP_PURPOSES_IN : BRIMP_PURPOSES_OUT).map((p) => (
-                      <option key={p} value={p}>
-                        {p}
-                      </option>
-                    ))}
-                  </select>
-                  {entryCat === 'Others' && (
-                    <input
-                      id="m-cat-custom"
-                      type="text"
-                      maxLength={100}
-                      placeholder="Write what purpose..."
-                      value={entryCustomPurpose}
-                      onChange={(e) => setEntryCustomPurpose(e.target.value)}
-                      className="form-input !bg-[var(--bg-card)]"
-                      autoFocus
-                    />
-                  )}
+                  <textarea
+                    id="m-note"
+                    placeholder="Optional reference or comment..."
+                    value={entryNote}
+                    onChange={(e) => setEntryNote(e.target.value)}
+                    className="form-input h-12 resize-none !py-2 !px-3 !text-xs text-center placeholder:text-center !rounded-xl !border-[var(--border-color)] !bg-[var(--bg-main)]"
+                  ></textarea>
                 </div>
-                <div
-                  className={`p-3 rounded-xl bg-[var(--bg-main)] border border-[var(--border-strong)] space-y-2 ${
-                    entryCat === 'Others' ? 'col-span-2' : ''
-                  }`}
+
+                <button
+                  type="button"
+                  onClick={handlePostTxn}
+                  disabled={postingTxn}
+                  className="btn-action !py-2.5 !text-xs !rounded-xl shadow-sm"
                 >
-                  <label className="form-label !mb-0 inline-flex items-center gap-1.5">
-                    <i className="fa-regular fa-calendar text-[var(--accent)] text-[10px]"></i>
-                    <span>Date *</span>
-                  </label>
-                  <input
-                    id="m-date"
-                    type="date"
-                    required
-                    value={entryDate}
-                    onChange={(e) => setEntryDate(e.target.value)}
-                    className="form-input !bg-[var(--bg-card)]"
-                  />
-                </div>
+                  <i className="fa-solid fa-paper-plane text-[11px]"></i>
+                  <span>{postingTxn ? 'Posting...' : 'Post Transaction'}</span>
+                </button>
               </div>
-
-              {/* 5. General Amount & Expense Heads (auto-hides other heads when General > 0) */}
-              {(() => {
-                const hasGeneralEntry = Number(entryAmt) > 0;
-                const hasHeadEntry =
-                  !hasGeneralEntry &&
-                  Object.values(entryHeadAmounts).some(
-                    (v) => String(v || '').trim() !== '' && Number(v) > 0
-                  );
-                const entryResolved = resolveHeadAmountsSubmission(
-                  entryAmt,
-                  entryHeadAmounts,
-                  entryExtraHeads
-                );
-                const entryHeadsList = [...BRIMP_DEFAULT_EXPENSE_HEADS, ...entryExtraHeads];
-                const availableMoreEntryHeads = BRIMP_MORE_EXPENSE_HEADS.filter(
-                  (h) => !entryHeadsList.some((x) => x.toLowerCase() === h.toLowerCase())
-                );
-                const addEntryExtraHead = (rawHead: string) => {
-                  const clean = rawHead.trim().slice(0, 80);
-                  if (!clean) return;
-                  if (
-                    clean.toLowerCase() === 'general' ||
-                    entryHeadsList.some((x) => x.toLowerCase() === clean.toLowerCase())
-                  ) {
-                    showToast('Head already added.', 'info');
-                    return;
-                  }
-                  setEntryExtraHeads((prev) => [...prev, clean]);
-                  setEntryCustomHeadName('');
-                };
-                return (
-                  <div className="p-3.5 rounded-xl bg-[var(--bg-main)] border border-[var(--border-strong)] space-y-3">
-                    {!hasHeadEntry && (
-                      <>
-                        <div className="flex items-center justify-between gap-2">
-                          <label className="form-label !mb-0 inline-flex items-center gap-1.5">
-                            <i className="fa-solid fa-layer-group text-[var(--accent)] text-[10px]"></i>
-                            <span>General Amount (BDT)</span>
-                          </label>
-                          {hasGeneralEntry && (
-                            <span className="text-[10.5px] font-bold text-[var(--accent)]">
-                              Other heads hidden
-                            </span>
-                          )}
-                        </div>
-                        <input
-                          id="m-amt"
-                          type="number"
-                          inputMode="decimal"
-                          min="0"
-                          placeholder="0.00"
-                          value={entryAmt}
-                          onChange={(e) => setEntryAmt(e.target.value)}
-                          className="w-full text-3xl sm:text-4xl font-black text-center py-2.5 bg-[var(--bg-card)] border border-[var(--border-strong)] rounded-xl text-[var(--accent)] outline-none placeholder:text-[rgba(16,185,129,0.3)]"
-                        />
-                        <div className="flex flex-wrap justify-center gap-1.5">
-                          {[500, 1000, 2000, 5000].map((quickAmt) => (
-                            <button
-                              key={quickAmt}
-                              type="button"
-                              onClick={() =>
-                                setEntryAmt((prev) => String((Number(prev) || 0) + quickAmt))
-                              }
-                              className="px-2.5 py-1 rounded-lg text-[11px] font-bold border border-[var(--border-strong)] bg-[var(--bg-card)] text-[var(--text-primary)] hover:border-[var(--accent)] hover:text-[var(--accent)] cursor-pointer transition-colors"
-                            >
-                              +{quickAmt.toLocaleString('en-BD')}
-                            </button>
-                          ))}
-                          {entryAmt && (
-                            <button
-                              type="button"
-                              onClick={() => setEntryAmt('')}
-                              className="px-2.5 py-1 rounded-lg text-[11px] font-bold border border-[rgba(220,38,38,0.28)] bg-[var(--danger-soft)] text-[var(--danger)] cursor-pointer"
-                            >
-                              Clear
-                            </button>
-                          )}
-                        </div>
-                      </>
-                    )}
-
-                    {!hasGeneralEntry && (
-                      <div
-                        className={
-                          hasHeadEntry
-                            ? 'space-y-2.5'
-                            : 'pt-3 border-t border-[var(--border-color)] space-y-2.5'
-                        }
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <label className="form-label !mb-0 inline-flex items-center gap-1.5">
-                            <i className="fa-solid fa-list-ul text-[var(--accent)] text-[10px]"></i>
-                            <span>
-                              {hasHeadEntry
-                                ? 'Cost Heads (BDT)'
-                                : 'Or enter amounts by Cost Head'}
-                            </span>
-                          </label>
-                          {hasHeadEntry && (
-                            <button
-                              type="button"
-                              onClick={() => setEntryHeadAmounts({})}
-                              className="px-2.5 py-0.5 rounded-md text-[10.5px] font-bold border border-[rgba(220,38,38,0.28)] bg-[var(--danger-soft)] text-[var(--danger)] cursor-pointer shrink-0"
-                            >
-                              Clear Heads
-                            </button>
-                          )}
-                        </div>
-                        {entryHeadsList.map((head) => {
-                          const isExtra = !BRIMP_DEFAULT_EXPENSE_HEADS.includes(head);
-                          return (
-                            <div key={head} className="flex items-center gap-2.5">
-                              <span className="flex-1 text-[12.5px] font-semibold text-[var(--text-primary)] truncate">
-                                {head}
-                              </span>
-                              <input
-                                type="number"
-                                inputMode="decimal"
-                                min="0"
-                                placeholder="0.00"
-                                value={entryHeadAmounts[head] || ''}
-                                onChange={(e) =>
-                                  setEntryHeadAmounts((prev) => ({
-                                    ...prev,
-                                    [head]: e.target.value,
-                                  }))
-                                }
-                                className="form-input !w-32 sm:!w-36 !py-2 !px-3 !text-[13px] text-right tabular-nums !bg-[var(--bg-card)]"
-                              />
-                              {isExtra && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setEntryExtraHeads((prev) => prev.filter((x) => x !== head));
-                                    setEntryHeadAmounts((prev) => {
-                                      const next = { ...prev };
-                                      delete next[head];
-                                      return next;
-                                    });
-                                  }}
-                                  className="w-8 h-8 rounded-lg border border-[rgba(220,38,38,0.28)] bg-[var(--danger-soft)] text-[var(--danger)] flex items-center justify-center text-xs shrink-0 cursor-pointer"
-                                  aria-label={`Remove ${head}`}
-                                >
-                                  <i className="fa-solid fa-xmark"></i>
-                                </button>
-                              )}
-                            </div>
-                          );
-                        })}
-
-                        <button
-                          type="button"
-                          onClick={() => setEntryShowAddHead((prev) => !prev)}
-                          className="w-full py-2 px-3 rounded-xl border border-dashed border-[var(--border-strong)] text-[11.5px] font-bold text-[var(--accent)] hover:bg-[var(--accent-soft)] cursor-pointer flex items-center justify-center gap-1.5"
-                        >
-                          <i
-                            className={`fa-solid ${entryShowAddHead ? 'fa-chevron-up' : 'fa-plus'} text-[10px]`}
-                          ></i>
-                          <span>{entryShowAddHead ? 'Hide More Heads' : 'Add More Head'}</span>
-                        </button>
-
-                        {entryShowAddHead && (
-                          <div className="p-3 rounded-xl bg-[var(--bg-card)] border border-[var(--border-strong)] space-y-2.5">
-                            {availableMoreEntryHeads.length > 0 && (
-                              <div className="flex flex-wrap gap-1.5">
-                                {availableMoreEntryHeads.map((h) => (
-                                  <button
-                                    key={h}
-                                    type="button"
-                                    onClick={() => addEntryExtraHead(h)}
-                                    className="px-2.5 py-1 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-main)] text-[11px] font-semibold text-[var(--text-primary)] hover:border-[var(--accent)] hover:text-[var(--accent)] cursor-pointer"
-                                  >
-                                    + {h}
-                                  </button>
-                                ))}
-                              </div>
-                            )}
-                            <div className="flex gap-2">
-                              <input
-                                type="text"
-                                placeholder="Custom head name..."
-                                value={entryCustomHeadName}
-                                onChange={(e) => setEntryCustomHeadName(e.target.value)}
-                                onKeyDown={(e) => {
-                                  if (e.key === 'Enter') {
-                                    e.preventDefault();
-                                    addEntryExtraHead(entryCustomHeadName);
-                                  }
-                                }}
-                                className="form-input !py-2 !px-3 !text-xs flex-1"
-                              />
-                              <button
-                                type="button"
-                                onClick={() => addEntryExtraHead(entryCustomHeadName)}
-                                className="px-3.5 py-2 rounded-xl bg-[var(--accent)] text-white text-xs font-bold cursor-pointer shrink-0"
-                              >
-                                Add
-                              </button>
-                            </div>
-                          </div>
-                        )}
-
-                        {entryResolved.total > 0 && (
-                          <div className="flex items-center justify-between pt-2.5 border-t border-[var(--border-color)] text-sm font-extrabold">
-                            <span className="text-[var(--text-secondary)]">Total Amount</span>
-                            <span className="text-[var(--accent)] tabular-nums">
-                              {fmt(entryResolved.total)}
-                            </span>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                );
-              })()}
-
-              {/* 6. Reference / Comment */}
-              <div className="p-3.5 rounded-xl bg-[var(--bg-main)] border border-[var(--border-strong)] space-y-2">
-                <label className="form-label !mb-0 inline-flex items-center gap-1.5">
-                  <i className="fa-regular fa-comment-dots text-[var(--accent)] text-[10px]"></i>
-                  <span>Reference / Comment</span>
-                </label>
-                <textarea
-                  id="m-note"
-                  placeholder="Optional reference or comment..."
-                  value={entryNote}
-                  onChange={(e) => setEntryNote(e.target.value)}
-                  className="form-input h-16 resize-none !bg-[var(--bg-card)]"
-                ></textarea>
-              </div>
-
-              <button
-                type="button"
-                onClick={handlePostTxn}
-                disabled={postingTxn}
-                className="btn-action !py-3 !text-[13px] !rounded-xl shadow-sm"
-              >
-                <span className="w-5 h-5 rounded-md bg-white/20 flex items-center justify-center text-[11px]">
-                  <i className="fa-solid fa-paper-plane"></i>
-                </span>
-                <span>{postingTxn ? 'Posting...' : 'Post Transaction'}</span>
-              </button>
             </div>
           </div>
         )}
@@ -5534,43 +5631,91 @@ export default function App({
             </div>
 
             {/* Summary Export / Share Bar */}
-            <div className="brimp-export-bar mb-2.5" role="group" aria-label="Balance Summary Export">
-              <button
-                type="button"
-                onClick={() => exportSummaryPDF('share')}
-                disabled={exportingSummary}
-                className="brimp-export-btn is-primary"
-              >
-                <i className="fa-solid fa-share-nodes"></i>
-                <span>{exportingSummary ? 'Exporting...' : 'Share PDF'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => exportSummaryPDF('save')}
-                disabled={exportingSummary}
-                className="brimp-export-btn"
-              >
-                <i className="fa-solid fa-file-arrow-down"></i>
-                <span>Save PDF</span>
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  triggerAndroidPrint('printing-summary', `Balance_Summary_${getDhakaDate()}`)
-                }
-                className="brimp-export-btn"
-              >
-                <i className="fa-solid fa-print"></i>
-                <span>Print</span>
-              </button>
-              <button
-                type="button"
-                onClick={shareSummaryText}
-                className="brimp-export-btn"
-              >
-                <i className="fa-brands fa-whatsapp"></i>
-                <span>Share Text</span>
-              </button>
+            <div className="mb-2.5 space-y-2" role="group" aria-label="Balance Summary Export">
+              <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Export Format">
+                <button
+                  type="button"
+                  onClick={() => setSummaryExportFormat('img')}
+                  disabled={exportingSummary}
+                  aria-pressed={summaryExportFormat === 'img'}
+                  className={`btn-action !px-2 !py-2 !text-[11.5px] ${
+                    summaryExportFormat === 'img' ? '' : 'btn-outline'
+                  }`}
+                >
+                  <i className="fa-solid fa-image"></i>
+                  <span>IMG</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSummaryExportFormat('pdf')}
+                  disabled={exportingSummary}
+                  aria-pressed={summaryExportFormat === 'pdf'}
+                  className={`btn-action !px-2 !py-2 !text-[11.5px] ${
+                    summaryExportFormat === 'pdf' ? '' : 'btn-outline'
+                  }`}
+                >
+                  <i className="fa-solid fa-file-pdf"></i>
+                  <span>PDF</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSummaryExportFormat('csv')}
+                  disabled={exportingSummary}
+                  aria-pressed={summaryExportFormat === 'csv'}
+                  className={`btn-action !px-2 !py-2 !text-[11.5px] ${
+                    summaryExportFormat === 'csv' ? '' : 'btn-outline'
+                  }`}
+                >
+                  <i className="fa-solid fa-file-csv"></i>
+                  <span>CSV</span>
+                </button>
+              </div>
+              <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Export Action">
+                <button
+                  type="button"
+                  onClick={() => handleSummaryExport('share')}
+                  disabled={exportingSummary}
+                  aria-pressed={summaryExportAction === 'share'}
+                  className={`btn-action !px-2 !py-2 !text-[11.5px] ${
+                    summaryExportAction === 'share' ? '' : 'btn-outline'
+                  }`}
+                >
+                  <i className="fa-solid fa-share-nodes"></i>
+                  <span>
+                    {exportingSummary && summaryExportAction === 'share'
+                      ? 'Generating...'
+                      : 'Share'}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSummaryExport('print')}
+                  disabled={exportingSummary}
+                  aria-pressed={summaryExportAction === 'print'}
+                  className={`btn-action !px-2 !py-2 !text-[11.5px] ${
+                    summaryExportAction === 'print' ? '' : 'btn-outline'
+                  }`}
+                >
+                  <i className="fa-solid fa-print"></i>
+                  <span>Print</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSummaryExport('download')}
+                  disabled={exportingSummary}
+                  aria-pressed={summaryExportAction === 'download'}
+                  className={`btn-action !px-2 !py-2 !text-[11.5px] ${
+                    summaryExportAction === 'download' ? '' : 'btn-outline'
+                  }`}
+                >
+                  <i className="fa-solid fa-download"></i>
+                  <span>
+                    {exportingSummary && summaryExportAction === 'download'
+                      ? 'Generating...'
+                      : 'Download'}
+                  </span>
+                </button>
+              </div>
             </div>
 
             {/* Search, Balance Filters & Manage Staff Bar */}

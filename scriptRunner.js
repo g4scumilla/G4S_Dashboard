@@ -17,7 +17,8 @@ const PERMANENT_TASK_IDS = new Set([
   'email_sync_get_config',
   'email_sync_save_config',
   'email_sync_preview',
-  'email_sync_run'
+  'email_sync_run',
+  'health_summary'
 ]);
 
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
@@ -179,6 +180,12 @@ function syncPermanentButtons() {
     state.els.wagesRescanBtn.textContent = state.runningTaskId === 'wages_mail_rescan'
       ? tr('srun.running', 'Running...')
       : tr('srun.wagesRescanBtn', 'Re-scan All');
+  }
+  if (state.els.quotaCheckBtn) {
+    state.els.quotaCheckBtn.disabled = isBusy;
+    state.els.quotaCheckBtn.textContent = state.runningTaskId === 'health_summary'
+      ? tr('srun.running', 'Running...')
+      : tr('srun.quotaBtn', 'Check Now');
   }
 }
 
@@ -624,6 +631,17 @@ async function runTask(task) {
             `Email sync done: ${count} attachment${count === 1 ? '' : 's'} processed${errCount > 0 ? `, ${errCount} note(s)` : ''}${unauthNote}.`
           );
         }
+      } else if (task.id === 'health_summary' && innerResult) {
+        const mailLeft = innerResult.remainingMailQuota;
+        const drive = innerResult.driveStorage || {};
+        const freeGb = drive.freeBytes > 0 ? `${(drive.freeBytes / (1024 ** 3)).toFixed(2)} GB free` : '';
+        const parts = [];
+        if (mailLeft !== undefined && mailLeft !== null) parts.push(`Emails left today: ${mailLeft}`);
+        if (freeGb) parts.push(`Drive: ${freeGb}`);
+        if (innerResult.pfTabsMerged !== undefined) {
+          parts.push(innerResult.pfTabsMerged ? 'PF: inside this sheet' : 'PF: separate sheet');
+        }
+        showBanner('success', parts.length > 0 ? parts.join(' · ') : `${tr('srun.runSuccess', 'Completed')}: ${task.title}`);
       } else {
         showBanner('success', `${tr('srun.runSuccess', 'Completed')}: ${task.title}`);
       }
@@ -723,6 +741,7 @@ export function initScriptRunnerModule(deps) {
     wagesSyncBtn: $('srun-wages-sync-btn'),
     wagesRescanBtn: $('srun-wages-rescan-btn'),
     wagesMeta: $('srun-wages-meta'),
+    quotaCheckBtn: $('srun-quota-check-btn'),
     otherCount: $('srun-other-count'),
     keyStatus: $('srun-key-status'),
     refreshBtn: $('srun-refresh-btn'),
@@ -838,6 +857,16 @@ export function initScriptRunnerModule(deps) {
 
   if (state.els.wagesRescanBtn) {
     state.els.wagesRescanBtn.addEventListener('click', () => runWagesMailSync({ force: true }));
+  }
+
+  if (state.els.quotaCheckBtn) {
+    state.els.quotaCheckBtn.addEventListener('click', () => {
+      runTask({
+        id: 'health_summary',
+        title: tr('srun.quotaTitle', '5. Email & Storage Space Check'),
+        risk: 'safe'
+      });
+    });
   }
 
   if (state.els.keyToggle && state.els.keyInput) {

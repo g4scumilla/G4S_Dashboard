@@ -1560,6 +1560,10 @@ const EN = {
   'srun.wagesRescanBtn': 'Re-scan All',
   'srun.wagesHint': 'Manual buttons are only for Developer testing/backfill. Normal monthly updates happen automatically with zero clicks.',
   'srun.wagesRedeployHint': 'Wages endpoint is not live in Apps Script yet. Wait for auto-deploy to finish or deploy a New Version.',
+  'srun.quotaTitle': '5. Email & Storage Space Check',
+  'srun.quotaBadge': 'Read-Only',
+  'srun.quotaDesc': 'Shows how many emails you can still send today, Google Drive free space, and PF sheet status. Safe to run anytime — it does not change any data.',
+  'srun.quotaBtn': 'Check Now',
 
   'backup.quota.title': 'Storage & Quota',
   'backup.quota.sub': 'Free-tier usage across Firestore & Google Drive.',
@@ -3333,6 +3337,10 @@ const BN = {
   'srun.wagesRescanBtn': 'সব পুনরায় স্ক্যান',
   'srun.wagesHint': 'ম্যানুয়াল বাটনগুলো শুধু ডেভেলপার টেস্টিং বা আগের ইমেইল আনার জন্য। সাধারণত কোনো ক্লিক ছাড়াই নিজে থেকেই আপডেট হবে।',
   'srun.wagesRedeployHint': 'Apps Script-এ Wages অপশনটি এখনো লাইভ হয়নি। অটো-ডিপ্লয় শেষ হলে আবার চেষ্টা করুন।',
+  'srun.quotaTitle': '৫. ইমেইল ও স্টোরেজ স্পেস চেক',
+  'srun.quotaBadge': 'শুধু দেখার জন্য',
+  'srun.quotaDesc': 'আজ আর কয়টি ইমেইল পাঠানো যাবে, Google Drive-এ কত জায়গা খালি আছে এবং PF শিটের অবস্থা দেখায়। যেকোনো সময় চালাতে নিরাপদ — কোনো ডাটা পরিবর্তন হয় না।',
+  'srun.quotaBtn': 'এখনই দেখুন',
 
   'backup.quota.title': 'স্টোরেজ ও কোটা',
   'backup.quota.sub': 'Firestore ও Google Drive ফ্রি ব্যবহার।',

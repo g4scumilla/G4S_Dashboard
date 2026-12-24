@@ -1572,6 +1572,237 @@ export async function generateSummaryA4Pdf(opts: {
   return pdf;
 }
 
+export async function generateSummaryImageCanvas(opts: {
+  logoSrc: string;
+  dateStr: string;
+  rows: SummaryPdfStaffRow[];
+  centralBalanceStr: string;
+  signal?: AbortSignal;
+  onProgress?: (pct: number, detail: string) => void;
+}): Promise<HTMLCanvasElement> {
+  const { logoSrc, dateStr, rows, centralBalanceStr, signal, onProgress } = opts;
+
+  assertNotAborted(signal);
+  onProgress?.(12, 'Loading G4S template & fonts...');
+  const [logoImg, qrImg] = await Promise.all([
+    ensureFontsAndLogo(logoSrc),
+    ensureDashboardQrImage(),
+  ]);
+  assertNotAborted(signal);
+
+  const measureCanvas = document.createElement('canvas');
+  const mCtx = measureCanvas.getContext('2d');
+  if (!mCtx) throw new Error('Canvas 2D unavailable');
+
+  const cols: TableColumnSpec[] = [
+    { label: 'SL', width: 58, align: 'center' },
+    { label: 'PERSONNEL NAME', width: 348, align: 'left' },
+    { label: 'DESIGNATION', width: 250, align: 'left' },
+    { label: 'CONTACT', width: 240, align: 'left' },
+    { label: 'CURRENT BALANCE', width: CONTENT_W - (58 + 348 + 250 + 240), align: 'right' },
+  ];
+
+  const padX = 10;
+  const padY = 9;
+  const lineH = 19;
+
+  onProgress?.(28, `Formatting ${rows.length} staff accounts...`);
+  const preparedRows: PreparedTableRow[] = [];
+  let rowsTotalH = 0;
+  for (let i = 0; i < rows.length; i++) {
+    if (i > 0 && i % 40 === 0) {
+      assertNotAborted(signal);
+      await yieldToUi();
+    }
+    const r = rows[i];
+    const nameLines = wrapTextLines(
+      mCtx,
+      r.name || '-',
+      cols[1].width - padX * 2,
+      `700 13.5px ${FONT_SANS}`
+    );
+    const desigLines = wrapTextLines(
+      mCtx,
+      r.desig || '-',
+      cols[2].width - padX * 2,
+      `600 13.5px ${FONT_SANS}`
+    );
+    const phoneLines = wrapTextLines(
+      mCtx,
+      r.phone || '-',
+      cols[3].width - padX * 2,
+      `600 13.5px ${FONT_SANS}`
+    );
+    const maxLines = Math.max(1, nameLines.length, desigLines.length, phoneLines.length);
+    const height = padY * 2 + maxLines * lineH;
+    rowsTotalH += height;
+
+    preparedRows.push({
+      height,
+      bg: i % 2 === 1 ? '#f8fafc' : '#ffffff',
+      cells: [
+        { lines: [String(r.sl)], color: '#1e293b' },
+        { lines: nameLines, color: '#0f172a', bold: true },
+        { lines: desigLines, color: '#1e293b' },
+        { lines: phoneLines, color: '#1e293b' },
+        { lines: [r.balanceStr], color: r.isPositive ? '#0f766e' : '#be123c', bold: true },
+      ],
+    });
+  }
+
+  assertNotAborted(signal);
+
+  const headerBlockH = 184;
+  const tableHeaderH = 38;
+  const emptyRowH = preparedRows.length === 0 ? 44 : 0;
+  const totalBarBlockH = 92;
+  const footerBlockH = 148;
+
+  const rawTotalH = headerBlockH + tableHeaderH + emptyRowH + rowsTotalH + totalBarBlockH + footerBlockH;
+  const maxCanvasH = 15000;
+  const canvasH = Math.min(maxCanvasH, Math.max(760, rawTotalH));
+  const scale = rawTotalH > maxCanvasH ? maxCanvasH / rawTotalH : 1;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(A4_PX_W * scale);
+  canvas.height = Math.round(canvasH * scale);
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Canvas 2D unavailable');
+
+  if (scale !== 1) {
+    ctx.scale(scale, scale);
+  }
+  const logicalH = canvasH / scale;
+
+  onProgress?.(60, 'Rendering staff balance image...');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, A4_PX_W, logicalH);
+
+  // Subtle centered G4S watermark
+  if (logoImg && logoImg.naturalWidth > 0) {
+    ctx.save();
+    ctx.globalAlpha = 0.035;
+    const wmW = 390;
+    const wmH = (logoImg.naturalHeight / logoImg.naturalWidth) * wmW;
+    ctx.drawImage(logoImg, (A4_PX_W - wmW) / 2, Math.max(160, (logicalH - wmH) / 2), wmW, wmH);
+    ctx.restore();
+  }
+
+  // Same header as Imprest Ledger
+  const centerX = A4_PX_W / 2;
+  const branchName = 'G4S CUMILLA BRANCH · IMPREST';
+  const branchAddr = '44/A, Judge Court Road, Cumilla -3500';
+  const docTitle = 'Personnel & Central Balance Summary';
+  const subtitle = `As on ${dateStr}`;
+  const summaryPrintDate = `Print Date: ${dateStr}`;
+
+  let y = 46;
+  if (logoImg && logoImg.naturalWidth > 0) {
+    const logoH = 52;
+    const logoW = Math.round((logoImg.naturalWidth / logoImg.naturalHeight) * logoH);
+    ctx.font = `800 22px ${FONT_SANS}`;
+    const titleW = ctx.measureText(branchName).width;
+    ctx.font = `600 14px ${FONT_SANS}`;
+    const addrW = ctx.measureText(branchAddr).width;
+    const textBlockW = Math.max(titleW, addrW);
+    const gap = 16;
+    const groupW = logoW + gap + textBlockW;
+    const groupX = Math.max(PAGE_MARGIN_X, Math.round(centerX - groupW / 2));
+
+    ctx.drawImage(logoImg, groupX, y, logoW, logoH);
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillStyle = '#0f172a';
+    ctx.font = `800 22px ${FONT_SANS}`;
+    ctx.fillText(branchName, groupX + logoW + gap, y + 2);
+
+    ctx.fillStyle = '#334155';
+    ctx.font = `600 14px ${FONT_SANS}`;
+    ctx.fillText(branchAddr, groupX + logoW + gap, y + 30);
+  } else {
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.fillStyle = '#0f172a';
+    ctx.font = `800 22px ${FONT_SANS}`;
+    ctx.fillText(branchName, centerX, y);
+    ctx.fillStyle = '#334155';
+    ctx.font = `600 14px ${FONT_SANS}`;
+    ctx.fillText(branchAddr, centerX, y + 28);
+  }
+
+  y += 66;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  ctx.fillStyle = '#0f172a';
+  ctx.font = `800 19px ${FONT_SANS}`;
+  ctx.fillText(docTitle, centerX, y);
+
+  y += 28;
+  ctx.fillStyle = '#1e293b';
+  ctx.font = `600 14.5px ${FONT_SANS}`;
+  ctx.fillText(subtitle, centerX, y);
+
+  y += 26;
+  ctx.strokeStyle = '#94a3b8';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(PAGE_MARGIN_X, y);
+  ctx.lineTo(A4_PX_W - PAGE_MARGIN_X, y);
+  ctx.stroke();
+
+  y += 18;
+  y = drawTableHeaderRow(ctx, y, cols);
+
+  if (preparedRows.length === 0) {
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(PAGE_MARGIN_X, y, CONTENT_W, 44);
+    ctx.strokeStyle = '#94a3b8';
+    ctx.strokeRect(PAGE_MARGIN_X, y, CONTENT_W, 44);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#334155';
+    ctx.font = `600 14px ${FONT_SANS}`;
+    ctx.fillText('No staff accounts found.', A4_PX_W / 2, y + 22);
+    y += 44;
+  } else {
+    for (const row of preparedRows) {
+      y = drawPreparedTableRow(ctx, y, cols, row);
+    }
+  }
+
+  y += 20;
+  ctx.fillStyle = '#e2e8f0';
+  drawRoundedRect(ctx, PAGE_MARGIN_X, y, CONTENT_W, 42, 6);
+  ctx.fill();
+
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#0f172a';
+  ctx.font = `800 16px ${FONT_SANS}`;
+  ctx.fillText('TOTAL CENTRAL BALANCE', PAGE_MARGIN_X + 16, y + 21);
+
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#1d4ed8';
+  ctx.font = `800 18px ${FONT_SANS}`;
+  ctx.fillText(centralBalanceStr, A4_PX_W - PAGE_MARGIN_X - 16, y + 21);
+
+  // Same QR footer as Imprest Ledger
+  const footerDividerY = logicalH - 126;
+  const footerContentY = logicalH - 108;
+  ctx.strokeStyle = '#cbd5e1';
+  ctx.lineWidth = 1.25;
+  ctx.beginPath();
+  ctx.moveTo(PAGE_MARGIN_X, footerDividerY);
+  ctx.lineTo(A4_PX_W - PAGE_MARGIN_X, footerDividerY);
+  ctx.stroke();
+  drawA4QrFooterBlock(ctx, qrImg, PAGE_MARGIN_X, footerContentY, summaryPrintDate, false);
+
+  await yieldToUi();
+  assertNotAborted(signal);
+  onProgress?.(94, 'Finalizing staff balance image...');
+  return canvas;
+}
+
 export async function generateOfficerA4Pdf(opts: {
   logoSrc: string;
   dateStr: string;
