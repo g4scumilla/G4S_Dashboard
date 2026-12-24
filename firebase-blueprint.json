@@ -152,7 +152,18 @@
         "date": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
         "cat": { "type": "string", "maxLength": 120 },
         "mode": { "type": "string", "enum": ["cash", "bt", "voucher"] },
-        "expenseHead": { "type": "string", "maxLength": 100 },
+        "expenseHead": { "type": "string", "maxLength": 200 },
+        "expenseBreakdown": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "head": { "type": "string", "minLength": 1, "maxLength": 80 },
+              "amount": { "type": "number" }
+            },
+            "required": ["head", "amount"]
+          }
+        },
         "note": { "type": "string", "maxLength": 600 },
         "ts": { "type": "integer" }
       },
@@ -187,7 +198,18 @@
         "date": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
         "cat": { "type": "string", "maxLength": 120 },
         "mode": { "type": "string", "enum": ["cash", "bt", "voucher"] },
-        "expenseHead": { "type": "string", "maxLength": 100 },
+        "expenseHead": { "type": "string", "maxLength": 200 },
+        "expenseBreakdown": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "head": { "type": "string", "minLength": 1, "maxLength": 80 },
+              "amount": { "type": "number" }
+            },
+            "required": ["head", "amount"]
+          }
+        },
         "note": { "type": "string", "maxLength": 600 },
         "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
         "createdAtMs": { "type": "integer" },

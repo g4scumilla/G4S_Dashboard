@@ -217,9 +217,22 @@ service cloud.firestore {
              data.updatedAtMs is int && data.updatedAtMs >= 1700000000000 && data.updatedAtMs <= 4102444800000;
     }
 
+    function isValidExpenseBreakdownItem(item) {
+      return item is map &&
+             item.keys().hasAll(['head', 'amount']) &&
+             item.keys().hasOnly(['head', 'amount']) &&
+             item.head is string && item.head.size() >= 1 && item.head.size() <= 80 &&
+             item.amount is number && item.amount > 0 && item.amount <= 1000000000;
+    }
+
+    function isValidExpenseBreakdown(items) {
+      return items is list && items.size() >= 1 && items.size() <= 20 &&
+             isValidExpenseBreakdownItem(items[0]);
+    }
+
     function isValidBrimpLog(data) {
       return data.keys().hasAll(['id', 'staffId', 'staffName', 'amount', 'type', 'date', 'cat', 'note', 'ts']) &&
-             data.keys().hasOnly(['id', 'staffId', 'staffName', 'amount', 'type', 'date', 'cat', 'mode', 'expenseHead', 'note', 'ts']) &&
+             data.keys().hasOnly(['id', 'staffId', 'staffName', 'amount', 'type', 'date', 'cat', 'mode', 'expenseHead', 'expenseBreakdown', 'note', 'ts']) &&
              isValidId(data.id) &&
              data.staffId is string && data.staffId.size() >= 1 && data.staffId.size() <= 128 &&
              data.staffName is string && data.staffName.size() >= 1 && data.staffName.size() <= 120 &&
@@ -228,7 +241,8 @@ service cloud.firestore {
              isValidDateKey(data.date) &&
              data.cat is string && data.cat.size() <= 120 &&
              (!data.keys().hasAny(['mode']) || (data.mode is string && data.mode in ['cash', 'bt', 'voucher'])) &&
-             isOptString(data, 'expenseHead', 100) &&
+             isOptString(data, 'expenseHead', 200) &&
+             (!data.keys().hasAny(['expenseBreakdown']) || isValidExpenseBreakdown(data.expenseBreakdown)) &&
              data.note is string && data.note.size() <= 600 &&
              data.ts is int && data.ts >= 1700000000000 && data.ts <= 4102444800000;
     }
@@ -244,7 +258,7 @@ service cloud.firestore {
 
     function isValidBrimpRequest(data) {
       return data.keys().hasAll(['id', 'staffId', 'staffName', 'requesterCode', 'requesterName', 'requesterRole', 'amount', 'type', 'date', 'cat', 'note', 'status', 'createdAtMs', 'updatedAtMs']) &&
-             data.keys().hasOnly(['id', 'staffId', 'staffName', 'staffClockUsername', 'requesterCode', 'requesterName', 'requesterRole', 'amount', 'type', 'date', 'cat', 'mode', 'expenseHead', 'note', 'status', 'createdAtMs', 'updatedAtMs', 'reviewedBy', 'reviewedAtMs', 'reviewNote', 'approvedTxnId']) &&
+             data.keys().hasOnly(['id', 'staffId', 'staffName', 'staffClockUsername', 'requesterCode', 'requesterName', 'requesterRole', 'amount', 'type', 'date', 'cat', 'mode', 'expenseHead', 'expenseBreakdown', 'note', 'status', 'createdAtMs', 'updatedAtMs', 'reviewedBy', 'reviewedAtMs', 'reviewNote', 'approvedTxnId']) &&
              isValidId(data.id) && data.id.size() >= 3 &&
              data.staffId is string && data.staffId.size() >= 1 && data.staffId.size() <= 128 &&
              data.staffName is string && data.staffName.size() >= 1 && data.staffName.size() <= 120 &&
@@ -257,7 +271,8 @@ service cloud.firestore {
              isValidDateKey(data.date) &&
              data.cat is string && data.cat.size() <= 120 &&
              (!data.keys().hasAny(['mode']) || (data.mode is string && data.mode in ['cash', 'bt', 'voucher'])) &&
-             isOptString(data, 'expenseHead', 100) &&
+             isOptString(data, 'expenseHead', 200) &&
+             (!data.keys().hasAny(['expenseBreakdown']) || isValidExpenseBreakdown(data.expenseBreakdown)) &&
              data.note is string && data.note.size() <= 600 &&
              data.status is string && data.status in ['pending', 'approved', 'rejected'] &&
              data.createdAtMs is int && data.createdAtMs >= 1700000000000 && data.createdAtMs <= 4102444800000 &&

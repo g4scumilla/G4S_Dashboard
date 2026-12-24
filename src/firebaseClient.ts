@@ -2420,6 +2420,11 @@ export interface BrimpStaffDoc {
 
 export type BrimpPaymentMode = 'cash' | 'bt' | 'voucher';
 
+export interface BrimpExpenseBreakdownItem {
+  head: string;
+  amount: number;
+}
+
 export interface BrimpLogDoc {
   id: string;
   staffId: string;
@@ -2430,6 +2435,7 @@ export interface BrimpLogDoc {
   cat: string;
   mode?: BrimpPaymentMode;
   expenseHead?: string;
+  expenseBreakdown?: BrimpExpenseBreakdownItem[];
   note: string;
   ts: number;
 }
@@ -2455,6 +2461,7 @@ export interface BrimpRequestDoc {
   cat: string;
   mode?: BrimpPaymentMode;
   expenseHead?: string;
+  expenseBreakdown?: BrimpExpenseBreakdownItem[];
   note: string;
   status: 'pending' | 'approved' | 'rejected';
   createdAtMs: number;
@@ -2463,6 +2470,23 @@ export interface BrimpRequestDoc {
   reviewedAtMs?: number;
   reviewNote?: string;
   approvedTxnId?: string;
+}
+
+function sanitizeBrimpExpenseBreakdown(
+  raw: unknown
+): BrimpExpenseBreakdownItem[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const cleaned: BrimpExpenseBreakdownItem[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const obj = item as Record<string, unknown>;
+    const head = String(obj.head || '').trim().slice(0, 80);
+    const amount = Number(obj.amount);
+    if (!head || !Number.isFinite(amount) || amount <= 0 || amount > 1000000000) continue;
+    cleaned.push({ head, amount: Math.round(amount * 100) / 100 });
+    if (cleaned.length >= 20) break;
+  }
+  return cleaned.length > 0 ? cleaned : undefined;
 }
 
 const BRIMP_ID_RE = /^[a-zA-Z0-9_-]+$/;
@@ -2572,7 +2596,8 @@ export async function saveBrimpLogToFirestore(
     input.mode === 'cash' || input.mode === 'bt' || input.mode === 'voucher'
       ? input.mode
       : undefined;
-  const cleanHead = String(input.expenseHead || '').trim().slice(0, 100);
+  const cleanHead = String(input.expenseHead || '').trim().slice(0, 200);
+  const cleanBreakdown = sanitizeBrimpExpenseBreakdown(input.expenseBreakdown);
   const payload: BrimpLogDoc = {
     id,
     staffId: String(input.staffId || 'unknown').trim().slice(0, 128) || 'unknown',
@@ -2583,6 +2608,7 @@ export async function saveBrimpLogToFirestore(
     cat: String(input.cat || '').trim().slice(0, 120),
     ...(cleanMode ? { mode: cleanMode } : {}),
     ...(cleanHead ? { expenseHead: cleanHead } : {}),
+    ...(cleanBreakdown ? { expenseBreakdown: cleanBreakdown } : {}),
     note: String(input.note || '').trim().slice(0, 600),
     ts: clampBrimpTimestamp(input.ts)
   };
@@ -2625,7 +2651,8 @@ function mapBrimpLogSnap(snap: QuerySnapshot<DocumentData>): {
       d.mode === 'cash' || d.mode === 'bt' || d.mode === 'voucher'
         ? d.mode
         : undefined;
-    const mappedHead = String(d.expenseHead || '').trim().slice(0, 100);
+    const mappedHead = String(d.expenseHead || '').trim().slice(0, 200);
+    const mappedBreakdown = sanitizeBrimpExpenseBreakdown(d.expenseBreakdown);
     logs[docSnap.id] = {
       staffId: String(d.staffId || ''),
       staffName: String(d.staffName || ''),
@@ -2635,6 +2662,7 @@ function mapBrimpLogSnap(snap: QuerySnapshot<DocumentData>): {
       cat: String(d.cat || ''),
       ...(mappedMode ? { mode: mappedMode } : {}),
       ...(mappedHead ? { expenseHead: mappedHead } : {}),
+      ...(mappedBreakdown ? { expenseBreakdown: mappedBreakdown } : {}),
       note: String(d.note || ''),
       ts: tsVal
     };
@@ -2818,7 +2846,8 @@ export async function saveBrimpRequestToFirestore(
     input.mode === 'cash' || input.mode === 'bt' || input.mode === 'voucher'
       ? input.mode
       : undefined;
-  const cleanHead = String(input.expenseHead || '').trim().slice(0, 100);
+  const cleanHead = String(input.expenseHead || '').trim().slice(0, 200);
+  const cleanBreakdown = sanitizeBrimpExpenseBreakdown(input.expenseBreakdown);
   const payload: BrimpRequestDoc = {
     id,
     staffId: String(input.staffId || 'unknown').trim().slice(0, 128) || 'unknown',
@@ -2833,6 +2862,7 @@ export async function saveBrimpRequestToFirestore(
     cat: String(input.cat || '').trim().slice(0, 120),
     ...(cleanMode ? { mode: cleanMode } : {}),
     ...(cleanHead ? { expenseHead: cleanHead } : {}),
+    ...(cleanBreakdown ? { expenseBreakdown: cleanBreakdown } : {}),
     note: String(input.note || '').trim().slice(0, 600),
     status: 'pending',
     createdAtMs: nowMs,
@@ -2855,6 +2885,7 @@ export async function decideBrimpRequestInFirestore(
     reviewNote?: string;
     approvedTxnId?: string;
     expenseHead?: string;
+    expenseBreakdown?: BrimpExpenseBreakdownItem[];
     mode?: BrimpPaymentMode;
   }
 ): Promise<void> {
@@ -2878,8 +2909,12 @@ export async function decideBrimpRequestInFirestore(
     updates.mode = decision.mode;
   }
   if (decision.expenseHead !== undefined) {
-    const cleanedHead = String(decision.expenseHead || '').trim().slice(0, 100);
+    const cleanedHead = String(decision.expenseHead || '').trim().slice(0, 200);
     if (cleanedHead) updates.expenseHead = cleanedHead;
+  }
+  if (decision.expenseBreakdown !== undefined) {
+    const cleanedBreakdown = sanitizeBrimpExpenseBreakdown(decision.expenseBreakdown);
+    if (cleanedBreakdown) updates.expenseBreakdown = cleanedBreakdown;
   }
   const path = `brimp_requests/${id}`;
   try {
@@ -2923,7 +2958,8 @@ export function subscribeToBrimpRequestsInFirestore(
           d.mode === 'cash' || d.mode === 'bt' || d.mode === 'voucher'
             ? d.mode
             : undefined;
-        const mappedHead = String(d.expenseHead || '').trim().slice(0, 100);
+        const mappedHead = String(d.expenseHead || '').trim().slice(0, 200);
+        const mappedBreakdown = sanitizeBrimpExpenseBreakdown(d.expenseBreakdown);
         list.push({
           id: docSnap.id,
           staffId: String(d.staffId || ''),
@@ -2938,6 +2974,7 @@ export function subscribeToBrimpRequestsInFirestore(
           cat: String(d.cat || ''),
           ...(mappedMode ? { mode: mappedMode } : {}),
           ...(mappedHead ? { expenseHead: mappedHead } : {}),
+          ...(mappedBreakdown ? { expenseBreakdown: mappedBreakdown } : {}),
           note: String(d.note || ''),
           status,
           createdAtMs: Number(d.createdAtMs || Date.now()),
