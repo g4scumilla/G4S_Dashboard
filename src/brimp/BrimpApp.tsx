@@ -749,7 +749,7 @@ export default function App({
   useEffect(() => {
     const onOnline = () => {
       setIsOnline(true);
-      showToast('Internet connection restored. Syncing with Firebase...', 'success');
+      showToast('Internet connection restored. Syncing with server...', 'success');
     };
     const onOffline = () => {
       setIsOnline(false);
@@ -842,7 +842,7 @@ export default function App({
 
       if (remaining.length === 0) {
         setFirebaseConnected(true);
-        showToast('All offline transactions synced to Firestore!', 'success');
+        showToast('All offline transactions synced to server!', 'success');
       }
     };
 
@@ -949,14 +949,14 @@ export default function App({
         isFlushingRef.current = false;
         if (remaining.length === 0) {
           setFirebaseConnected(true);
-          showToast('BRIMP Vault synced with Firestore!', 'success');
+          showToast('BRIMP Vault synced with server!', 'success');
         } else {
           setFirebaseConnected(false);
           showToast(`${remaining.length} transaction(s) still pending sync.`, 'info');
         }
       } else {
         showToast(
-          firebaseConnected ? 'BRIMP Vault is Live & synced.' : 'Reconnecting to Firestore...',
+          firebaseConnected ? 'BRIMP Vault is Live & synced.' : 'Reconnecting to server...',
           firebaseConnected ? 'success' : 'info'
         );
       }
@@ -5411,7 +5411,7 @@ export default function App({
                   {importRunning && importProgress && (
                     <div className="mb-4 space-y-1.5">
                       <div className="flex items-center justify-between text-[11px] font-bold text-[var(--text-secondary)]">
-                        <span>Syncing to Firestore...</span>
+                        <span>Syncing to server...</span>
                         <span className="font-mono text-[var(--accent)]">
                           {importProgress.done} / {importProgress.total}
                         </span>

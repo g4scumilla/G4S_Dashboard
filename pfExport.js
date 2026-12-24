@@ -174,7 +174,7 @@ function renderData() {
     if (state.els.tableWrap) state.els.tableWrap.innerHTML = '';
     if (state.els.emptyNote) {
       state.els.emptyNote.textContent = state.loading
-        ? tr('pfexp.loading', 'Loading List tab from Google Sheet...')
+        ? tr('pfexp.loading', 'Loading from server...')
         : tr('pfexp.empty', 'No rows loaded yet. Tap Refresh to fetch live data.');
       state.els.emptyNote.classList.remove('hidden');
     }
@@ -251,7 +251,7 @@ async function fetchLivePfList({ silentIfCached = false } = {}) {
   state.loading = true;
   updateButtonsDisabled();
   if (!silentIfCached) {
-    showBanner('info', tr('pfexp.loading', 'Loading List tab from Google Sheet...'));
+    showBanner('info', tr('pfexp.loading', 'Loading from server...'));
   }
 
   try {

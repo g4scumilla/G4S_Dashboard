@@ -991,7 +991,7 @@ function renderSuggestions(query) {
       const addedLocalMsg = tr('nr.addedGuard', 'Added {clock} — {name}', { clock: clk, name: name || rank || '' });
       showBanner('success', addedLocalMsg);
       queueRealtimeSheetSync(
-        tr('nr.addedGuardSynced', 'Added {clock} — {name} and saved to Google Sheet.', { clock: clk, name: name || rank || '' }),
+        tr('nr.addedGuardSynced', 'Added {clock} — {name} and saved to server.', { clock: clk, name: name || rank || '' }),
         false
       );
     });
@@ -1303,7 +1303,7 @@ function handleRowSaveEdit() {
   closeRowModal();
   showBanner('success', tr('nr.rowUpdatedOk', 'Updated row #{sl}.', { sl: idx + 1 }));
   queueRealtimeSheetSync(
-    tr('nr.rowSyncedOk', 'Updated row #{sl} and saved to Google Sheet.', { sl: idx + 1 }),
+    tr('nr.rowSyncedOk', 'Updated row #{sl} and saved to server.', { sl: idx + 1 }),
     true
   );
 }
@@ -1879,7 +1879,7 @@ function applyColumnOrderChange(newOrder, msg) {
   renderRows();
   if (msg) showBanner('success', msg);
   if (nrState.rows.length > 0 && nrState.clientName.trim()) {
-    queueRealtimeSheetSync(tr('nr.colsSyncedOk', 'Updated columns & saved to Google Sheet.'), false);
+    queueRealtimeSheetSync(tr('nr.colsSyncedOk', 'Updated columns & saved to server.'), false);
   }
 }
 
@@ -1927,7 +1927,7 @@ function toggleOptionalColumn(colKey) {
   }
   showBanner('success', tr('nr.colsUpdatedOk', 'Column updated: {label}', { label: def.label }));
   if (nrState.rows.length > 0 && nrState.clientName.trim()) {
-    queueRealtimeSheetSync(tr('nr.colsSyncedOk', 'Updated columns & saved to Google Sheet.'), false);
+    queueRealtimeSheetSync(tr('nr.colsSyncedOk', 'Updated columns & saved to server.'), false);
   }
 }
 
@@ -1939,7 +1939,7 @@ function resetColumnsToDefault() {
   renderRows();
   showBanner('info', tr('nr.colsResetOk', 'Reset columns to default (Sl, Clock, Name, Rank, Remarks).'));
   if (nrState.rows.length > 0 && nrState.clientName.trim()) {
-    queueRealtimeSheetSync(tr('nr.colsSyncedOk', 'Updated columns & saved to Google Sheet.'), false);
+    queueRealtimeSheetSync(tr('nr.colsSyncedOk', 'Updated columns & saved to server.'), false);
   }
 }
 
@@ -2237,7 +2237,7 @@ async function loadSavedClients(silent = true) {
   const backend = getBackendConfig();
   if (!backend) {
     if (!silent) {
-      showBanner('error', tr('nr.sheetNoUrl', 'Connect your Google Apps Script URL first.'));
+      showBanner('error', tr('nr.sheetNoUrl', 'Server connection is not configured yet.'));
     }
     renderSavedList();
     return;
@@ -2252,7 +2252,7 @@ async function loadSavedClients(silent = true) {
       if (!silent) {
         showBanner(
           'info',
-          tr('nr.savedRefreshed', 'Loaded {count} saved client(s) from Google Sheet.', {
+          tr('nr.savedRefreshed', 'Loaded {count} saved client(s) from server.', {
             count: res.clients.length
           })
         );
@@ -2280,7 +2280,7 @@ async function openSavedClient(sheetName) {
   if (!sheetName) return;
   const backend = getBackendConfig();
   if (!backend) {
-    showBanner('error', tr('nr.sheetNoUrl', 'Connect your Google Apps Script URL first.'));
+    showBanner('error', tr('nr.sheetNoUrl', 'Server connection is not configured yet.'));
     return;
   }
 
@@ -2382,7 +2382,7 @@ async function flushRealtimeSheetSync() {
 
   nrState.syncQueuedMsg = null;
   nrState.syncInFlight = true;
-  showBanner('info', tr('nr.syncingSheet', 'Updating Google Sheet...'));
+  showBanner('info', tr('nr.syncingSheet', 'Updating server...'));
 
   arrangeNominalRollRows();
 
@@ -2411,14 +2411,14 @@ async function flushRealtimeSheetSync() {
     } else if (!nrState.syncQueuedMsg) {
       showBanner(
         'error',
-        (res && res.message) || tr('nr.rowSyncErr', 'Updated locally, but could not sync to Google Sheet.')
+        (res && res.message) || tr('nr.rowSyncErr', 'Updated locally, but could not sync to server.')
       );
     }
   } catch (err) {
     if (!nrState.syncQueuedMsg) {
       showBanner(
         'error',
-        (err && err.message) || tr('nr.rowSyncErr', 'Updated locally, but could not sync to Google Sheet.')
+        (err && err.message) || tr('nr.rowSyncErr', 'Updated locally, but could not sync to server.')
       );
     }
   } finally {
@@ -2433,7 +2433,7 @@ function queueRealtimeSheetSync(successMessage, immediate = true) {
   const clientName = nrState.clientName.trim();
   if (!clientName || nrState.rows.length === 0 || !getBackendConfig()) return;
 
-  nrState.syncQueuedMsg = String(successMessage || tr('nr.savedSheetOk', 'Saved Nominal Roll to Google Sheet: {client}', { client: clientName }));
+  nrState.syncQueuedMsg = String(successMessage || tr('nr.savedSheetOk', 'Saved Nominal Roll to server: {client}', { client: clientName }));
   if (nrState.syncDebounceTimer) {
     clearTimeout(nrState.syncDebounceTimer);
     nrState.syncDebounceTimer = null;
@@ -2453,18 +2453,18 @@ async function handleSaveToSheet() {
   const clientName = nrState.clientName.trim();
   if (!clientName) {
     setHeaderFieldsOpen(true);
-    showBanner('error', tr('nr.clientRequired', 'Enter a Client Name before saving to Google Sheet.'));
+    showBanner('error', tr('nr.clientRequired', 'Enter a Client Name before saving to server.'));
     if (nrState.els.clientName) nrState.els.clientName.focus();
     return;
   }
   if (nrState.rows.length === 0) {
-    showBanner('error', tr('nr.emptySaveErr', 'Add at least one guard before saving to Google Sheet.'));
+    showBanner('error', tr('nr.emptySaveErr', 'Add at least one guard before saving to server.'));
     return;
   }
 
   const backend = getBackendConfig();
   if (!backend) {
-    showBanner('error', tr('nr.sheetNoUrl', 'Connect your Google Apps Script URL first.'));
+    showBanner('error', tr('nr.sheetNoUrl', 'Server connection is not configured yet.'));
     return;
   }
 
@@ -2476,7 +2476,7 @@ async function handleSaveToSheet() {
 
   arrangeNominalRollRows();
   setBusy(true);
-  showBanner('info', tr('nr.savingSheet', 'Saving Nominal Roll to Google Sheet...'));
+  showBanner('info', tr('nr.savingSheet', 'Saving Nominal Roll to server...'));
   try {
     const res = await backend.callApi(backend.url, {
       action: 'nominalrollsave',
@@ -2487,7 +2487,7 @@ async function handleSaveToSheet() {
       rows: buildRowsPayload()
     });
     if (!res || !res.ok) {
-      showBanner('error', (res && res.message) || tr('nr.saveSheetErr', 'Could not save Nominal Roll to Google Sheet.'));
+      showBanner('error', (res && res.message) || tr('nr.saveSheetErr', 'Could not save Nominal Roll to server.'));
       return;
     }
 
@@ -2495,7 +2495,7 @@ async function handleSaveToSheet() {
     await loadSavedClients(true);
     showBanner(
       'success',
-      res.message || tr('nr.savedSheetOk', 'Saved Nominal Roll to Google Sheet: {client}', { client: clientName })
+      res.message || tr('nr.savedSheetOk', 'Saved Nominal Roll to server: {client}', { client: clientName })
     );
     if (typeof nrState.deps.recordMasterlog === 'function') {
       nrState.deps.recordMasterlog({
@@ -2508,7 +2508,7 @@ async function handleSaveToSheet() {
       });
     }
   } catch (err) {
-    showBanner('error', (err && err.message) || tr('nr.saveSheetErr', 'Could not save Nominal Roll to Google Sheet.'));
+    showBanner('error', (err && err.message) || tr('nr.saveSheetErr', 'Could not save Nominal Roll to server.'));
   } finally {
     setBusy(false);
     if (nrState.syncQueuedMsg) {
@@ -3182,11 +3182,11 @@ async function handleExport(mode) {
     }
     const saveOutcome = await sheetSavePromise;
     if (saveOutcome && saveOutcome.ok) {
-      showBanner('success', tr('nr.exportAndSavedOk', '{actionMsg} & saved to Google Sheet.', { actionMsg }));
+      showBanner('success', tr('nr.exportAndSavedOk', '{actionMsg} & saved to server.', { actionMsg }));
     } else if (saveOutcome && saveOutcome.skipped) {
       showBanner('success', actionMsg);
     } else {
-      showBanner('error', tr('nr.exportSheetFail', '{actionMsg} (could not save to Google Sheet).', { actionMsg }));
+      showBanner('error', tr('nr.exportSheetFail', '{actionMsg} (could not save to server).', { actionMsg }));
     }
   };
 
@@ -3234,7 +3234,7 @@ async function handleExport(mode) {
               if (saveOutcome && saveOutcome.ok) {
                 showBanner(
                   'success',
-                  tr('nr.savedSheetOk', 'Saved Nominal Roll to Google Sheet: {client}', { client: clientName })
+                  tr('nr.savedSheetOk', 'Saved Nominal Roll to server: {client}', { client: clientName })
                 );
               } else {
                 showBanner('', '');

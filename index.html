@@ -2689,7 +2689,7 @@
                       </div>
 
                       <div class="ata-um-toolbar-actions">
-                        <button type="button" id="ata-um-refresh-btn" class="ata-um-icon-btn" aria-label="Refresh users" title="Refresh from Firebase">
+                        <button type="button" id="ata-um-refresh-btn" class="ata-um-icon-btn" aria-label="Refresh users" title="Refresh from server">
                           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <polyline points="23 4 23 10 17 10"></polyline>
                             <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
@@ -3647,7 +3647,7 @@
                   <h3 class="ata-card-title" data-i18n="pfexp.previewTitle">Live List Tab Preview</h3>
                   <span class="pfexp-preview-hint" data-i18n="pfexp.previewHint">Exact rows that will be exported to HR</span>
                 </div>
-                <p id="pfexp-empty-note" class="pfexp-empty-note">Loading List tab from Google Sheet...</p>
+                <p id="pfexp-empty-note" class="pfexp-empty-note">Loading from server...</p>
                 <div id="pfexp-table-wrap" class="pfexp-table-wrap" role="region" aria-label="PF List Preview Table"></div>
               </section>
             </div>
@@ -5705,7 +5705,7 @@ Best regards,</textarea>
                   <h3 id="mlog-clear-title" data-i18n="mlog.clear.title">Clear Device Audit Cache?</h3>
                 </div>
                 <div class="trn-modal-body">
-                  <p data-i18n="mlog.clear.desc">This clears the local Masterlogs buffer stored on this browser/device. Records already synced to Firebase Firestore will not be deleted and can be reloaded anytime via Refresh.</p>
+                  <p data-i18n="mlog.clear.desc">This clears the local Masterlogs buffer stored on this browser/device. Records already synced to the server will not be deleted and can be reloaded anytime via Refresh.</p>
                 </div>
                 <div class="trn-modal-foot">
                   <button type="button" id="mlog-clear-cancel-btn" class="btn btn-secondary btn-compact">Cancel</button>
@@ -7249,7 +7249,7 @@ Best regards,</textarea>
                 <div class="ata-header-copy">
                   <span class="menu-mod-eyebrow" data-i18n="menuHeader.eyebrow.nominalRoll">User Tool · PDF &amp; Excel</span>
                   <h2 class="ata-header-title" data-i18n="tools.nominalRoll.title">Nominal Roll</h2>
-                  <p class="ata-header-sub" data-i18n="tools.nominalRoll.viewSub">Build client Nominal Rolls from Master &amp; User Saved Guards, sync to Google Sheets, and export as PDF or Excel (.xlsx).</p>
+                  <p class="ata-header-sub" data-i18n="tools.nominalRoll.viewSub">Build client Nominal Rolls from Master &amp; User Saved Guards, sync to the server, and export as PDF or Excel (.xlsx).</p>
                 </div>
               </div>
             </header>

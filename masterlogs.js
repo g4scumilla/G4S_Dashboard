@@ -237,7 +237,7 @@ function updateSyncStatusBadge() {
     return;
   }
   if (pendingCount > 0) {
-    mlogEls.syncStatus.textContent = `${pendingCount} log${pendingCount === 1 ? '' : 's'} queued for Firebase sync`;
+    mlogEls.syncStatus.textContent = `${pendingCount} log${pendingCount === 1 ? '' : 's'} queued for server sync`;
     return;
   }
   if (mlogState.cloudStatus === 'synced') {

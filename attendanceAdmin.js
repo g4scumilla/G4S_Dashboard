@@ -1965,7 +1965,7 @@ function renderUsersDirectoryList() {
   if (ataState.usersLoading && ataState.usersDirectory.length === 0) {
     const loading = document.createElement('div');
     loading.className = 'ata-um-empty';
-    loading.textContent = 'Loading users from Firebase...';
+    loading.textContent = 'Loading users from server...';
     ataEls.umList.appendChild(loading);
     return;
   }
@@ -2461,7 +2461,7 @@ async function handleUserManageSubmit(event) {
     if (saved) {
       showAtaBanner(editId ? `Updated ${fullName} (${idTag}).` : `Added ${fullName} (${idTag}).`);
     } else {
-      showAtaBanner(`Saved ${fullName} locally; Firebase sync will retry when online.`, true);
+      showAtaBanner(`Saved ${fullName} locally; server sync will retry when online.`, true);
     }
   } finally {
     if (ataEls.umSubmitBtn) ataEls.umSubmitBtn.disabled = false;
@@ -2505,7 +2505,7 @@ async function handleDeleteUser(user) {
   if (deletedCloud) {
     showAtaBanner(`Removed ${user.fullName} (${delIdTag}).`);
   } else {
-    showAtaBanner(`Removed ${user.fullName} locally; could not delete from Firebase right now.`, true);
+    showAtaBanner(`Removed ${user.fullName} locally; could not delete from server right now.`, true);
   }
 }
 
@@ -2685,11 +2685,11 @@ export async function changeAdminPin(newPinRaw, confirmPinRaw) {
     details: `${roleLabel} PIN / password updated${saved ? '' : ' [local pending sync]'}.`
   });
   if (saved) {
-    showAtaBanner(`${roleLabel} PIN / Password updated in Firebase.`);
-    return { ok: true, message: `${roleLabel} PIN / Password updated in Firebase.` };
+    showAtaBanner(`${roleLabel} PIN / Password updated on server.`);
+    return { ok: true, message: `${roleLabel} PIN / Password updated on server.` };
   }
-  showAtaBanner(`${roleLabel} PIN / Password updated locally; Firebase sync will retry when online.`, true);
-  return { ok: true, message: `${roleLabel} PIN / Password updated locally; Firebase sync will retry when online.` };
+  showAtaBanner(`${roleLabel} PIN / Password updated locally; server sync will retry when online.`, true);
+  return { ok: true, message: `${roleLabel} PIN / Password updated locally; server sync will retry when online.` };
 }
 
 async function handleAdminProfileSubmit(event) {
@@ -2800,9 +2800,9 @@ async function handleAdminProfileSubmit(event) {
       details: `Updated ${roleLabel} profile (${fullName}, ${designation}${newPin ? ', password updated' : ''}).`
     });
     if (saved) {
-      showAtaBanner(`${roleLabel} profile saved to Firebase.`);
+      showAtaBanner(`${roleLabel} profile saved to server.`);
     } else {
-      showAtaBanner(`${roleLabel} profile saved locally; Firebase sync will retry when online.`, true);
+      showAtaBanner(`${roleLabel} profile saved locally; server sync will retry when online.`, true);
     }
     try {
       window.dispatchEvent(new CustomEvent('g4s:admin-profile-synced', { detail: { admin: syncedData } }));
@@ -3111,14 +3111,14 @@ async function handlePushNotificationSubmit(event) {
     });
 
     await loadAndRenderNotificationsHistory();
-    showAtaBanner('Notification saved to Firebase & pushed to logged-in users.', false, {
+    showAtaBanner('Notification saved to server & pushed to logged-in users.', false, {
       toast: true,
       autoDismissMs: 4000
     });
   } catch (err) {
     const rawMsg = err && err.message ? err.message : 'Failed to push notification.';
     const friendly = /permission/i.test(rawMsg)
-      ? 'Firebase blocked saving to app_notifications. Please check Firestore Rules.'
+      ? 'Server blocked saving this notification. Please check access permissions.'
       : 'Could not push notification. Please check your connection and try again.';
     showAtaBanner(friendly, true);
   } finally {
@@ -3145,7 +3145,7 @@ async function handleDeleteNotification(item) {
       actor: `${ataState.activeUser?.displayName || ''} (${ataState.activeUser?.username || 'developer'})`,
       actorRole: getActiveActorRole(),
       target: item.title || item.id,
-      details: `Removed notification "${item.title || item.id}" from Firebase.`
+      details: `Removed notification "${item.title || item.id}" from server.`
     });
     await loadAndRenderNotificationsHistory();
     showAtaBanner('Removed notification from history.', false, {
@@ -3155,7 +3155,7 @@ async function handleDeleteNotification(item) {
   } catch (err) {
     const rawMsg = err && err.message ? err.message : '';
     const friendly = /permission/i.test(rawMsg)
-      ? 'Firebase blocked deleting from app_notifications. Please check Firestore Rules.'
+      ? 'Server blocked deleting this notification. Please check access permissions.'
       : 'Could not delete notification right now.';
     showAtaBanner(friendly, true);
   }
@@ -7574,7 +7574,7 @@ export function initAttendanceAdminModule(portalRef) {
             user: ataState.activeUser.displayName
           }));
         } else {
-          showAtaBanner('Email settings saved locally; Firebase sync will retry when online.', true);
+          showAtaBanner('Email settings saved locally; server sync will retry when online.', true);
         }
       } finally {
         ataEls.emailSaveBtn.disabled = false;
@@ -7597,7 +7597,7 @@ export function initAttendanceAdminModule(portalRef) {
         if (cloudSaved) {
           showAtaBanner(t('ata.email.msgCleared', { user: ataState.activeUser.displayName }));
         } else {
-          showAtaBanner('Cleared emails locally; Firebase sync will retry when online.', true);
+          showAtaBanner('Cleared emails locally; server sync will retry when online.', true);
         }
       } finally {
         ataEls.emailClearBtn.disabled = false;

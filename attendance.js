@@ -822,7 +822,7 @@ async function syncAttendanceFromSheet({ silent = true } = {}) {
     return true;
   } catch (_) {
     if (!silent) {
-      showAttBanner('Could not refresh attendance history from Google Sheet right now.', true);
+      showAttBanner('Could not refresh attendance history from server right now.', true);
     }
     return false;
   } finally {
@@ -1309,11 +1309,11 @@ export async function changeOfficerPin(newPinRaw, confirmPinRaw) {
     } catch (_) {
       // Ignore dispatch error
     }
-    showAttBanner('PIN updated and synced to Firebase.');
-    return { ok: true, message: 'PIN updated and synced to Firebase.' };
+    showAttBanner('PIN updated and synced to server.');
+    return { ok: true, message: 'PIN updated and synced to server.' };
   }
-  showAttBanner('Could not sync PIN to Firebase right now. Please check your connection and try again.', true);
-  return { ok: false, message: 'Could not sync PIN to Firebase right now. Please check your connection and try again.' };
+  showAttBanner('Could not sync PIN to server right now. Please check your connection and try again.', true);
+  return { ok: false, message: 'Could not sync PIN to server right now. Please check your connection and try again.' };
 }
 
 let officerProfileUnsubscribe = null;
@@ -2758,7 +2758,7 @@ async function handleProfileSave(event) {
   });
   renderAllViews();
   if (!savedCloud) {
-    showAttBanner('Could not sync profile to Firebase right now. Saved locally — please try again when online.', true);
+    showAttBanner('Could not sync profile to server right now. Saved locally — please try again when online.', true);
     return;
   }
   showAttBanner(t('att.msg.profileSaved'));
