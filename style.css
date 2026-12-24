@@ -3812,6 +3812,7 @@ html.dark .idcard-field-hint.is-present {
   .topbar,
   .notice-strip,
   #app-update-banner,
+  #app-changelog-modal,
   #android-web-install-banner,
   #pf-portal-shell,
   .tools-page-header,
@@ -4012,92 +4013,226 @@ html.dark .idcard-field-hint.is-present {
   }
 }
 
-/* Automatic Android App Update Banner (shown only inside Android App when update is available) */
+/* Automatic Android App Update Dialog (shown only inside Android App when update is available) */
+body.app-update-modal-open {
+  overflow: hidden;
+}
+
 .app-update-banner {
+  position: fixed;
+  inset: 0;
+  z-index: 9500;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 10px;
-  padding: 10px 12px;
-  background: linear-gradient(135deg, var(--accent-emerald-soft) 0%, var(--bg-surface) 100%);
-  border: 1.5px solid var(--accent-emerald);
-  border-radius: 16px;
-  box-shadow: 0 6px 16px -6px rgba(5, 150, 105, 0.25);
-}
-
-.app-update-banner-left {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  flex: 1;
-}
-
-.app-update-icon {
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  background: linear-gradient(135deg, #065f46 0%, #059669 100%);
-  color: #ffffff;
-  display: inline-flex;
   align-items: center;
   justify-content: center;
-  flex-shrink: 0;
+  padding: 20px;
+  background: rgba(0, 0, 0, 0.45);
 }
 
-.app-update-icon svg {
-  width: 18px;
-  height: 18px;
-}
-
-.app-update-copy {
+.app-update-dialog {
+  width: 100%;
+  max-width: 340px;
+  max-height: calc(100vh - 48px);
   display: flex;
   flex-direction: column;
-  min-width: 0;
+  background: #ffffff;
+  border-radius: 6px;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.28), 0 2px 8px rgba(0, 0, 0, 0.12);
+  overflow: hidden;
+}
+
+.app-update-header {
+  padding: 20px 22px 16px;
+  border-bottom: 1px solid #e5e7eb;
 }
 
 .app-update-title {
-  font-size: 0.84rem;
-  font-weight: 800;
-  color: var(--text-primary);
+  margin: 0;
+  font-size: 1.18rem;
+  font-weight: 700;
   line-height: 1.25;
+  color: #1f2937;
+  letter-spacing: -0.01em;
 }
 
-.app-update-sub {
-  font-size: 0.72rem;
+.app-update-body {
+  padding: 16px 22px 18px;
+  overflow-y: auto;
+  flex: 1 1 auto;
+}
+
+.app-update-version-row {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.app-update-version {
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: #1f2937;
+}
+
+.app-update-ready {
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: #059669;
+}
+
+.app-update-notes {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 185px;
+  overflow-y: auto;
+}
+
+.app-update-note-line {
+  margin: 0;
+  font-size: 0.89rem;
+  font-weight: 400;
+  line-height: 1.48;
+  color: #6b7280;
+  word-break: break-word;
+}
+
+.app-update-note-line.is-error {
+  color: #dc2626;
   font-weight: 600;
-  color: var(--text-muted);
-  line-height: 1.3;
 }
 
-.app-update-actions {
+.app-update-changelog-link {
+  display: inline-block;
+  margin-top: 14px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #059669;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.app-changelog-dialog {
+  max-width: 380px;
+}
+
+.app-changelog-notes {
+  max-height: 55vh;
+  gap: 6px;
+}
+
+#app-changelog-modal {
+  z-index: 9600;
+}
+
+.app-update-changelog-link:hover,
+.app-update-changelog-link:focus-visible {
+  text-decoration: underline;
+}
+
+.app-update-footer {
   display: flex;
   align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
+  justify-content: flex-end;
+  gap: 4px;
+  padding: 8px 12px;
+  border-top: 1px solid #e5e7eb;
 }
 
-.app-update-now-btn {
-  min-height: 34px;
-  padding: 6px 12px;
-  font-size: 0.76rem;
-}
-
-.app-update-dismiss-btn {
-  width: 30px;
-  height: 30px;
-  border-radius: 9px;
-  border: 1.5px solid var(--border-strong);
-  background-color: var(--bg-surface);
-  color: var(--text-muted);
-  font-size: 1.05rem;
-  font-weight: 700;
-  line-height: 1;
+.app-update-action-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  min-height: 40px;
+  padding: 8px 14px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  font-family: inherit;
+  font-size: 0.92rem;
+  line-height: 1.2;
+  text-decoration: none;
   cursor: pointer;
+  transition: background-color 0.15s ease, opacity 0.15s ease;
+}
+
+.app-update-dismiss-btn {
+  font-weight: 600;
+  color: #6b7280;
+}
+
+.app-update-dismiss-btn:hover,
+.app-update-dismiss-btn:focus-visible {
+  background: rgba(107, 114, 128, 0.1);
+  color: #374151;
+}
+
+.app-update-now-btn {
+  font-weight: 700;
+  color: #059669;
+}
+
+.app-update-now-btn:hover,
+.app-update-now-btn:focus-visible {
+  background: rgba(5, 150, 105, 0.1);
+  color: #047857;
+}
+
+.app-update-now-btn.is-disabled {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+html.dark .app-update-banner {
+  background: rgba(0, 0, 0, 0.68);
+}
+
+html.dark .app-update-dialog {
+  background: #171f1b;
+  box-shadow: 0 20px 46px rgba(0, 0, 0, 0.55);
+}
+
+html.dark .app-update-header {
+  border-bottom-color: rgba(255, 255, 255, 0.1);
+}
+
+html.dark .app-update-footer {
+  border-top-color: rgba(255, 255, 255, 0.1);
+}
+
+html.dark .app-update-title,
+html.dark .app-update-version {
+  color: #f3f4f6;
+}
+
+html.dark .app-update-note-line {
+  color: #9ca3af;
+}
+
+html.dark .app-update-ready,
+html.dark .app-update-changelog-link,
+html.dark .app-update-now-btn {
+  color: #34d399;
+}
+
+html.dark .app-update-dismiss-btn {
+  color: #9ca3af;
+}
+
+html.dark .app-update-dismiss-btn:hover,
+html.dark .app-update-dismiss-btn:focus-visible {
+  background: rgba(255, 255, 255, 0.08);
+  color: #e5e7eb;
+}
+
+html.dark .app-update-now-btn:hover,
+html.dark .app-update-now-btn:focus-visible {
+  background: rgba(52, 211, 153, 0.12);
 }
 
 /* Android Web Visitor Full-Screen Install Gate */
@@ -4348,9 +4483,92 @@ html.dark .about-dev-link {
   color: #34d399;
 }
 
-.app-update-dismiss-btn:hover {
-  border-color: var(--accent-emerald);
+.about-dev-profile-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  margin-top: 14px;
+  padding: 14px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.08), rgba(5, 150, 105, 0.03));
+  border: 1px solid rgba(16, 185, 129, 0.25);
+}
+
+.about-dev-initials {
+  width: 48px;
+  height: 48px;
+  border-radius: 13px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #059669, #047857);
+  color: #ffffff;
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  box-shadow: 0 4px 12px rgba(4, 120, 87, 0.22);
+}
+
+.about-dev-profile-body {
+  min-width: 0;
+  flex: 1;
+}
+
+.about-dev-profile-name {
+  margin: 0;
+  font-size: 1.02rem;
+  font-weight: 800;
   color: var(--text-primary);
+  line-height: 1.25;
+}
+
+.about-dev-profile-tagline {
+  margin: 3px 0 8px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #047857;
+  line-height: 1.35;
+}
+
+.about-dev-profile-bio {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.55;
+  color: var(--text-secondary, var(--text-muted));
+}
+
+.about-dev-quote {
+  margin: 12px 0 0;
+  padding: 10px 14px;
+  border-left: 3px solid #059669;
+  border-radius: 0 10px 10px 0;
+  background: var(--bg-subtle, rgba(148, 163, 184, 0.08));
+  font-size: 0.82rem;
+  font-style: italic;
+  font-weight: 600;
+  color: var(--text-primary);
+  line-height: 1.45;
+}
+
+html.dark .about-dev-profile-card {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.14), rgba(6, 78, 59, 0.16));
+  border-color: rgba(52, 211, 153, 0.28);
+}
+
+html.dark .about-dev-profile-tagline {
+  color: #6ee7b7;
+}
+
+html.dark .about-dev-quote {
+  border-left-color: #34d399;
+}
+
+@media (max-width: 480px) {
+  .about-dev-profile-card {
+    flex-direction: column;
+    gap: 10px;
+  }
 }
 
 /* Main Content */

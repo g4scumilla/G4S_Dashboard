@@ -551,9 +551,17 @@ const els = {
   signoutConfirmCloseX: document.getElementById('signout-confirm-close-x'),
   appUpdateBanner: document.getElementById('app-update-banner'),
   appUpdateBannerTitle: document.getElementById('app-update-banner-title'),
+  appUpdateBannerVersion: document.getElementById('app-update-banner-version'),
+  appUpdateBannerReady: document.getElementById('app-update-banner-ready'),
+  appUpdateBannerNotes: document.getElementById('app-update-banner-notes'),
   appUpdateBannerSub: document.getElementById('app-update-banner-sub'),
+  appUpdateBannerChangelog: document.getElementById('app-update-banner-changelog'),
   appUpdateBannerBtn: document.getElementById('app-update-banner-btn'),
   appUpdateDismissBtn: document.getElementById('app-update-dismiss-btn'),
+  appChangelogModal: document.getElementById('app-changelog-modal'),
+  appChangelogModalVersion: document.getElementById('app-changelog-modal-version'),
+  appChangelogModalNotes: document.getElementById('app-changelog-modal-notes'),
+  appChangelogCloseBtn: document.getElementById('app-changelog-close-btn'),
   androidWebInstallBanner: document.getElementById('android-web-install-banner'),
   androidWebInstallLaterBtn: document.getElementById('android-web-install-later-btn'),
   portalPushBanner: document.getElementById('portal-push-banner'),
@@ -6925,8 +6933,7 @@ function getLocalEndOfMonthLabel() {
   return dd + '-' + mmm + '-' + yyyy;
 }
 
-const DEFAULT_APK_DOWNLOAD_URL =
-  'https://github.com/g4scumilla/G4S_Dashboard/releases/latest/download/app-release.apk';
+const DEFAULT_APK_DOWNLOAD_URL = '/api/download-app';
 const APP_UPDATE_DISMISS_KEY = 'g4s_app_update_dismissed_code';
 const ANDROID_INSTALL_DISMISS_KEY = 'g4s_android_install_prompt_dismissed';
 
@@ -6939,9 +6946,62 @@ const appEnvState = {
   latestVersionName: '',
   latestVersionCode: 0,
   apkUrl: DEFAULT_APK_DOWNLOAD_URL,
+  releaseNotes: '',
   checkedOnce: false,
   lastOutcome: ''
 };
+
+function parseUpdateChangelogLines(rawNotes, installedLabel, includeAll) {
+  const cleaned = String(rawNotes || '')
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .filter((line) => {
+      const low = line.toLowerCase();
+      if (low.startsWith('android webview apk for ')) return false;
+      if (low.startsWith('version:')) return false;
+      if (low.startsWith('signing mode:')) return false;
+      if (low.startsWith('if android shows')) return false;
+      if (low.includes('github.com')) return false;
+      if (/^#{1,6}\s*$/.test(line)) return false;
+      return true;
+    })
+    .map((line) => line.replace(/^#{1,6}\s+/, '').replace(/^[-*•]\s+/, '').trim())
+    .filter(Boolean);
+
+  if (cleaned.length > 0) {
+    if (includeAll) return cleaned;
+    const trimmed = cleaned.slice(0, 7);
+    if (cleaned.length > 7) {
+      trimmed.push(t('update.moreLine'));
+    }
+    return trimmed;
+  }
+
+  return String(t(includeAll ? 'update.noChangelog' : 'update.subVer', { cur: installedLabel }))
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean);
+}
+
+function renderUpdateDialogNotes(lines, errorMessage) {
+  if (!els.appUpdateBannerNotes) return;
+  els.appUpdateBannerNotes.textContent = '';
+  const list = Array.isArray(lines) ? lines : [];
+  list.forEach((text, idx) => {
+    const p = document.createElement('p');
+    p.className = 'app-update-note-line';
+    if (idx === 0) p.id = 'app-update-banner-sub';
+    p.textContent = text;
+    els.appUpdateBannerNotes.appendChild(p);
+  });
+  if (errorMessage) {
+    const err = document.createElement('p');
+    err.className = 'app-update-note-line is-error';
+    err.textContent = errorMessage;
+    els.appUpdateBannerNotes.appendChild(err);
+  }
+}
 
 function detectAndroidAppContext() {
   try {
@@ -7052,6 +7112,7 @@ function setToolsAppFlag(text, variant, show = true) {
 function renderAndroidAppUpdateUI() {
   if (!appEnvState.isApp) {
     hideElement(els.appUpdateBanner);
+    document.body.classList.remove('app-update-modal-open');
     setToolsAppAvatarState('app');
     setToolsAppFlag(t('tools.app.flag'), 'app', false);
     return;
@@ -7124,20 +7185,40 @@ function renderAndroidAppUpdateUI() {
 
     if (els.appUpdateBanner && dismissedCode !== appEnvState.latestVersionCode) {
       if (els.appUpdateBannerTitle) {
-        els.appUpdateBannerTitle.textContent = t('update.titleVer', { ver: nextLabel });
+        els.appUpdateBannerTitle.textContent = t('update.title');
       }
-      if (els.appUpdateBannerSub) {
-        els.appUpdateBannerSub.textContent = t('update.subVer', { cur: installedLabel });
+      if (els.appUpdateBannerVersion) {
+        els.appUpdateBannerVersion.textContent = t('update.versionLabel', {
+          ver: appEnvState.latestVersionName
+        });
+      }
+      if (els.appUpdateBannerReady) {
+        els.appUpdateBannerReady.textContent = t('update.ready');
+      }
+      renderUpdateDialogNotes(
+        parseUpdateChangelogLines(appEnvState.releaseNotes, installedLabel, false),
+        ''
+      );
+      if (els.appUpdateBannerChangelog) {
+        els.appUpdateBannerChangelog.textContent = t('update.fullChangelog');
       }
       if (els.appUpdateBannerBtn) {
         els.appUpdateBannerBtn.href = appEnvState.apkUrl || DEFAULT_APK_DOWNLOAD_URL;
+        const btnSpan = els.appUpdateBannerBtn.querySelector('span');
+        if (btnSpan && !els.appUpdateBannerBtn.classList.contains('is-disabled')) {
+          btnSpan.textContent = t('update.btn');
+        }
       }
       showElement(els.appUpdateBanner);
+      document.body.classList.add('app-update-modal-open');
+    } else {
+      document.body.classList.remove('app-update-modal-open');
     }
     return;
   }
 
   hideElement(els.appUpdateBanner);
+  document.body.classList.remove('app-update-modal-open');
   setToolsAppAvatarState('ok');
   setToolsAppFlag(t('tools.app.flagOk'), 'ok');
 
@@ -7167,31 +7248,6 @@ function renderAndroidAppUpdateUI() {
   }
 }
 
-async function fetchLatestReleaseFromGitHubApi() {
-  const ghResp = await fetch('https://api.github.com/repos/g4scumilla/G4S_Dashboard/releases/latest', {
-    method: 'GET',
-    headers: { Accept: 'application/vnd.github+json' },
-    cache: 'no-store'
-  });
-  if (!ghResp.ok) return null;
-  const rel = await ghResp.json().catch(() => null);
-  if (!rel) return null;
-  const bodyStr = String(rel.body || '');
-  const nameStr = String(rel.name || '');
-  const buildMatch = bodyStr.match(/Version:\s*v?([0-9.]+)\s*\(Build\s*([0-9]+)\)/i);
-  const titleVerMatch = nameStr.match(/v?([0-9]+\.[0-9]+(?:\.[0-9]+)?)/i);
-  const apkAsset = Array.isArray(rel.assets)
-    ? rel.assets.find((a) => String(a && a.name ? a.name : '').toLowerCase().endsWith('.apk'))
-    : null;
-  return {
-    ok: true,
-    latestVersionCode: buildMatch && buildMatch[2] ? Number(buildMatch[2]) : 2,
-    latestVersionName:
-      (buildMatch && buildMatch[1]) || (titleVerMatch && titleVerMatch[1]) || '1.0.1',
-    apkUrl: String((apkAsset && apkAsset.browser_download_url) || DEFAULT_APK_DOWNLOAD_URL)
-  };
-}
-
 async function checkForAppUpdate(options) {
   if (!appEnvState.isApp || appEnvState.checking) return;
   const manual = Boolean(options && options.manual);
@@ -7213,11 +7269,7 @@ async function checkForAppUpdate(options) {
         }
       }
     } catch (_) {
-      // Fall back to direct GitHub API below
-    }
-
-    if (!data) {
-      data = await fetchLatestReleaseFromGitHubApi();
+      data = null;
     }
 
     if (data && data.ok && Number(data.latestVersionCode) > 0) {
@@ -7225,7 +7277,8 @@ async function checkForAppUpdate(options) {
       const latestName = String(data.latestVersionName || '').trim();
       appEnvState.latestVersionCode = latestCode;
       appEnvState.latestVersionName = latestName;
-      appEnvState.apkUrl = String(data.apkUrl || DEFAULT_APK_DOWNLOAD_URL);
+      appEnvState.apkUrl = DEFAULT_APK_DOWNLOAD_URL;
+      appEnvState.releaseNotes = String(data.releaseNotes || '');
       appEnvState.checkedOnce = true;
 
       if (latestCode > appEnvState.versionCode) {
@@ -7248,8 +7301,17 @@ async function checkForAppUpdate(options) {
   }
 }
 
+function resolveDownloadUrl(rawUrl) {
+  const candidate = String(rawUrl || DEFAULT_APK_DOWNLOAD_URL).trim();
+  try {
+    return new URL(candidate, window.location.origin).toString();
+  } catch (_) {
+    return DEFAULT_APK_DOWNLOAD_URL;
+  }
+}
+
 function triggerApkUpdateDownload(url) {
-  const targetUrl = String(url || DEFAULT_APK_DOWNLOAD_URL).trim();
+  const targetUrl = resolveDownloadUrl(url);
   try {
     if (
       window.AndroidAppBridge &&
@@ -7283,6 +7345,7 @@ function initAndroidAppEnvironment() {
 
   if (!ctx.isApp) {
     hideElement(els.appUpdateBanner);
+    document.body.classList.remove('app-update-modal-open');
     if (els.androidWebInstallBanner) {
       let dismissed = false;
       try {
@@ -7329,14 +7392,18 @@ function initAndroidAppEnvironment() {
       const span = els.appUpdateBannerBtn.querySelector('span');
       if (status === 'downloading') {
         els.appUpdateBannerBtn.classList.add('is-disabled');
-        if (span) span.textContent = 'Downloading...';
+        if (span) span.textContent = t('update.downloading');
       } else {
         els.appUpdateBannerBtn.classList.remove('is-disabled');
         if (span) span.textContent = t('update.btn');
       }
     }
-    if (status === 'error' && msg && els.appUpdateBannerSub) {
-      els.appUpdateBannerSub.textContent = msg;
+    if (status === 'error' && msg) {
+      const installedLabel = 'v' + (appEnvState.versionName || '1.0');
+      renderUpdateDialogNotes(
+        parseUpdateChangelogLines(appEnvState.releaseNotes, installedLabel),
+        msg
+      );
     }
   };
 
@@ -7377,6 +7444,45 @@ function initAndroidAppEnvironment() {
         // Ignore storage errors
       }
       hideElement(els.appUpdateBanner);
+      hideElement(els.appChangelogModal);
+      document.body.classList.remove('app-update-modal-open');
+    });
+  }
+  if (els.appUpdateBannerChangelog && els.appChangelogModal) {
+    els.appUpdateBannerChangelog.addEventListener('click', () => {
+      if (els.appChangelogModalVersion) {
+        els.appChangelogModalVersion.textContent = t('update.versionLabel', {
+          ver: appEnvState.latestVersionName || 'Latest'
+        });
+      }
+      if (els.appChangelogModalNotes) {
+        els.appChangelogModalNotes.textContent = '';
+        const installedLabel = 'v' + (appEnvState.versionName || '1.0');
+        const allLines = parseUpdateChangelogLines(
+          appEnvState.releaseNotes,
+          installedLabel,
+          true
+        );
+        allLines.forEach((line) => {
+          const p = document.createElement('p');
+          p.className = 'app-update-note-line';
+          p.textContent = line;
+          els.appChangelogModalNotes.appendChild(p);
+        });
+      }
+      showElement(els.appChangelogModal);
+    });
+  }
+  if (els.appChangelogCloseBtn && els.appChangelogModal) {
+    els.appChangelogCloseBtn.addEventListener('click', () => {
+      hideElement(els.appChangelogModal);
+    });
+  }
+  if (els.appChangelogModal) {
+    els.appChangelogModal.addEventListener('click', (event) => {
+      if (event.target === els.appChangelogModal) {
+        hideElement(els.appChangelogModal);
+      }
     });
   }
 
@@ -8278,7 +8384,7 @@ function initLimitationsView() {
         'G4S Cumilla Portal — Free-Tier Limitations Summary',
         'Google Account: nothingistruehereinourselves@gmail.com',
         'Frontend: Vercel Hobby (g4scumilla.vercel.app)',
-        'Source & APK Releases: github.com/g4scumilla/G4S_Dashboard',
+        'App & APK Releases: Managed Cloud Releases',
         'Users/Logins/Masterlogs: Firebase Spark Plan',
         ''
       ];

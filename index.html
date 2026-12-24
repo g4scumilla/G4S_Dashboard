@@ -365,35 +365,57 @@
     </header>
 
     <main class="container main-shell">
-      <!-- Automatic App Update Banner (shown only inside Android App when update is available) -->
-      <section id="app-update-banner" class="app-update-banner hidden" role="region" aria-label="App Update Available">
-        <div class="app-update-banner-left">
-          <span class="app-update-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-              <polyline points="7 10 12 15 17 10"></polyline>
-              <line x1="12" y1="15" x2="12" y2="3"></line>
-            </svg>
-          </span>
-          <div class="app-update-copy">
-            <div class="app-update-title-row">
-              <span class="menu-flag menu-flag-update" data-i18n="update.flag">Update</span>
-              <strong id="app-update-banner-title" class="app-update-title" data-i18n="update.title">App Update Available</strong>
+      <!-- Automatic App Update Dialog (shown only inside Android App when update is available) -->
+      <section id="app-update-banner" class="app-update-banner hidden" role="dialog" aria-modal="true" aria-labelledby="app-update-banner-title">
+        <div class="app-update-dialog">
+          <div class="app-update-header">
+            <h2 id="app-update-banner-title" class="app-update-title" data-i18n="update.title">Update available</h2>
+          </div>
+          <div class="app-update-body">
+            <div class="app-update-version-row">
+              <strong id="app-update-banner-version" class="app-update-version">Version —</strong>
+              <span id="app-update-banner-ready" class="app-update-ready" data-i18n="update.ready">Ready to install</span>
             </div>
-            <span id="app-update-banner-sub" class="app-update-sub" data-i18n="update.sub">A newer version of the Android app is ready.</span>
+            <div id="app-update-banner-notes" class="app-update-notes">
+              <p id="app-update-banner-sub" class="app-update-note-line" data-i18n="update.sub">A newer version of the Android app is ready.</p>
+            </div>
+            <button
+              type="button"
+              id="app-update-banner-changelog"
+              class="app-update-changelog-link"
+              data-i18n="update.fullChangelog"
+            >Full changelog</button>
+          </div>
+          <div class="app-update-footer">
+            <button type="button" id="app-update-dismiss-btn" class="app-update-action-btn app-update-dismiss-btn" data-i18n="update.laterBtn">Ask later</button>
+            <a
+              id="app-update-banner-btn"
+              href="/api/download-app"
+              download="G4S-Cumilla-Dashboard.apk"
+              class="app-update-action-btn app-update-now-btn"
+            >
+              <span data-i18n="update.btn">Install now</span>
+            </a>
           </div>
         </div>
-        <div class="app-update-actions">
-          <a
-            id="app-update-banner-btn"
-            href="https://github.com/g4scumilla/G4S_Dashboard/releases/latest/download/app-release.apk"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="btn btn-primary btn-compact app-update-now-btn"
-          >
-            <span data-i18n="update.btn">Update Now</span>
-          </a>
-          <button type="button" id="app-update-dismiss-btn" class="app-update-dismiss-btn" data-i18n-aria-label="update.dismissAria" aria-label="Dismiss update notice">&times;</button>
+      </section>
+
+      <!-- In-App Full Changelog Modal (keeps release notes inside app without exposing external source host) -->
+      <section id="app-changelog-modal" class="app-update-banner hidden" role="dialog" aria-modal="true" aria-labelledby="app-changelog-modal-title">
+        <div class="app-update-dialog app-changelog-dialog">
+          <div class="app-update-header">
+            <h2 id="app-changelog-modal-title" class="app-update-title" data-i18n="update.changelogTitle">Full changelog</h2>
+          </div>
+          <div class="app-update-body">
+            <div class="app-update-version-row">
+              <strong id="app-changelog-modal-version" class="app-update-version">Version —</strong>
+              <span class="app-update-ready" data-i18n="update.ready">Ready to install</span>
+            </div>
+            <div id="app-changelog-modal-notes" class="app-update-notes app-changelog-notes"></div>
+          </div>
+          <div class="app-update-footer">
+            <button type="button" id="app-changelog-close-btn" class="app-update-action-btn app-update-now-btn" data-i18n="update.closeBtn">Close</button>
+          </div>
         </div>
       </section>
 
@@ -422,9 +444,7 @@
           <div class="android-install-actions">
             <a
               id="android-web-install-cta"
-              href="https://github.com/g4scumilla/G4S_Dashboard/releases/latest/download/app-release.apk"
-              target="_blank"
-              rel="noopener noreferrer"
+              href="/api/download-app"
               download="G4S-Cumilla-Dashboard.apk"
               class="btn btn-primary android-install-cta"
             >
@@ -1190,7 +1210,7 @@
               </a>
 
               <!-- Dev Menu 6: Limitations -->
-              <a href="#tools-limitations" id="tools-limitations-link" class="tools-menu-card" data-search-keywords="limitations limits quota free tier vercel firebase firestore google sheet drive apps script github release apk nid scan developer সীমাবদ্ধতা কোটা লিমিট ফ্রি ডেভেলপার">
+              <a href="#tools-limitations" id="tools-limitations-link" class="tools-menu-card" data-search-keywords="limitations limits quota free tier vercel firebase firestore google sheet drive apps script release apk nid scan developer সীমাবদ্ধতা কোটা লিমিট ফ্রি ডেভেলপার">
                 <div class="tools-card-icon-wrap tools-icon-limitations" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"></path>
@@ -1353,7 +1373,7 @@
               </a>
 
               <!-- Help 3b: About Developer -->
-              <a href="#tools-about-developer" id="tools-about-dev-link" class="tools-directory-row" data-search-keywords="about developer creator author source github tech stack app version ডেভেলপার পরিচিতি নির্মাতা">
+              <a href="#tools-about-developer" id="tools-about-dev-link" class="tools-directory-row" data-search-keywords="about developer upcoming ডেভেলপার পরিচিতি আসন্ন">
                 <span class="tools-card-icon-wrap tools-icon-about-dev tools-dir-icon" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <polyline points="16 18 22 12 16 6"></polyline>
@@ -1362,7 +1382,7 @@
                 </span>
                 <span class="tools-dir-meta">
                   <span class="tools-dir-title" data-i18n="tools.aboutDev.title">About Developer</span>
-                  <span class="tools-dir-sub" data-i18n="tools.aboutDev.sub">Creator info, tech stack &amp; app release.</span>
+                  <span class="tools-dir-sub" data-i18n="tools.aboutDev.sub">Upcoming</span>
                 </span>
                 <svg class="tools-dir-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
               </a>
@@ -1415,9 +1435,7 @@
             </div>
 
             <a
-              href="https://github.com/g4scumilla/G4S_Dashboard/releases/latest/download/app-release.apk"
-              target="_blank"
-              rel="noopener noreferrer"
+              href="/api/download-app"
               download="G4S-Cumilla-Dashboard.apk"
               id="tools-download-app-link"
               class="tools-menu-card tools-app-banner-card"
@@ -1469,9 +1487,7 @@
         <div id="tools-download-view" class="tools-subview hidden" aria-label="Download files">
           <div class="tools-link-list">
             <a
-              href="https://github.com/g4scumilla/PDF-Upload-Library/releases/download/pdf-library-v1/PF_Inclusion_App_Form.pdf"
-              target="_blank"
-              rel="noopener noreferrer"
+              href="/api/download-app?doc=pf-inclusion"
               download="PF_Inclusion_App_Form.pdf"
               id="pf-form-download-link"
               class="tools-link-row"
@@ -1498,9 +1514,7 @@
             </a>
 
             <a
-              href="https://github.com/g4scumilla/PDF-Upload-Library/releases/download/pdf-library-v1/Rank_Down_Form_Updated.pdf"
-              target="_blank"
-              rel="noopener noreferrer"
+              href="/api/download-app?doc=rank-down"
               download="Rank_Down_Form_Updated.pdf"
               id="rankdown-form-download-link"
               class="tools-link-row"
@@ -5751,8 +5765,8 @@ Best regards,</textarea>
                 <div class="lim-meta-chip">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"/></svg>
                   <div>
-                    <span class="lim-meta-lbl" data-i18n="lim.meta.repoLbl">Source &amp; APK Releases</span>
-                    <strong class="lim-meta-val lim-mono">github.com/g4scumilla/G4S_Dashboard</strong>
+                    <span class="lim-meta-lbl" data-i18n="lim.meta.repoLbl">App &amp; APK Releases</span>
+                    <strong class="lim-meta-val lim-mono">Managed Cloud Releases</strong>
                   </div>
                 </div>
                 <div class="lim-meta-chip">
@@ -5779,7 +5793,7 @@ Best regards,</textarea>
               <button type="button" class="lim-filter-chip" data-lim-filter="vercel" role="tab" aria-selected="false" data-i18n="lim.filter.vercel">Vercel</button>
               <button type="button" class="lim-filter-chip" data-lim-filter="google" role="tab" aria-selected="false" data-i18n="lim.filter.google">Google / Sheets / Drive</button>
               <button type="button" class="lim-filter-chip" data-lim-filter="firebase" role="tab" aria-selected="false" data-i18n="lim.filter.firebase">Firebase</button>
-              <button type="button" class="lim-filter-chip" data-lim-filter="github" role="tab" aria-selected="false" data-i18n="lim.filter.github">GitHub &amp; APK</button>
+              <button type="button" class="lim-filter-chip" data-lim-filter="github" role="tab" aria-selected="false" data-i18n="lim.filter.github">App &amp; APK</button>
               <button type="button" class="lim-filter-chip" data-lim-filter="app" role="tab" aria-selected="false" data-i18n="lim.filter.app">AI &amp; App</button>
             </div>
 
@@ -5892,24 +5906,24 @@ Best regards,</textarea>
                 </ul>
               </article>
 
-              <!-- 6. GitHub Source & Releases (APK) -->
+              <!-- 6. Android App & Release Builds (APK) -->
               <article class="lim-card" data-lim-cat="github">
                 <header class="lim-card-head">
                   <span class="lim-card-icon lim-icon-github" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"/></svg>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M12 18h.01"/></svg>
                   </span>
                   <div class="lim-card-head-copy">
-                    <h3 class="lim-card-title" data-i18n="lim.github.title">6. GitHub Source &amp; Release APK Builds</h3>
-                    <p class="lim-card-sub" data-i18n="lim.github.sub">GitHub Actions (ubuntu-latest) + Releases Distribution</p>
+                    <h3 class="lim-card-title" data-i18n="lim.github.title">6. Android App &amp; Release APK Builds</h3>
+                    <p class="lim-card-sub" data-i18n="lim.github.sub">Automated Cloud Build + Release Distribution</p>
                   </div>
-                  <span class="lim-plan-tag" data-i18n="lim.tag.ciLimit">Actions Quota</span>
+                  <span class="lim-plan-tag" data-i18n="lim.tag.ciLimit">Release Quota</span>
                 </header>
                 <ul class="lim-list">
-                  <li><strong data-i18n="lim.github.i1k">GitHub Actions Minutes:</strong> <span data-i18n="lim.github.i1v">Unlimited free for Public repos; 2,000 min/month cap for Private repos (~5–12 min per Android APK build).</span></li>
-                  <li><strong data-i18n="lim.github.i2k">File &amp; Release Size Limits:</strong> <span data-i18n="lim.github.i2v">Max 100 MB per file in git repo (keep repo &lt; 1 GB); max 2 GB per APK asset attached to a GitHub Release.</span></li>
-                  <li><strong data-i18n="lim.github.i3k">Unauthenticated API Rate Limit:</strong> <span data-i18n="lim.github.i3v">60 requests/hour per IP on api.github.com (shared Vercel IPs can hit 429; app-version.json is checked first to avoid this).</span></li>
-                  <li><strong data-i18n="lim.github.i4k">Public Visibility for Updates:</strong> <span data-i18n="lim.github.i4v">If the repository is switched to Private, public APK downloads and automatic in-app update checks stop working.</span></li>
-                  <li><strong data-i18n="lim.github.i5k">Manual Android APK Installs:</strong> <span data-i18n="lim.github.i5v">No Google Play auto-update; users must enable "Install unknown apps" and tap Update Now manually.</span></li>
+                  <li><strong data-i18n="lim.github.i1k">Cloud Build Minutes:</strong> <span data-i18n="lim.github.i1v">Each Android APK build takes roughly 5–12 minutes on the automated build pipeline.</span></li>
+                  <li><strong data-i18n="lim.github.i2k">File &amp; Release Size Limits:</strong> <span data-i18n="lim.github.i2v">Individual package assets are kept compact so updates download fast on mobile networks.</span></li>
+                  <li><strong data-i18n="lim.github.i3k">Update Check Rate Limit:</strong> <span data-i18n="lim.github.i3v">Update metadata is cached briefly to prevent excessive requests on shared server IPs.</span></li>
+                  <li><strong data-i18n="lim.github.i4k">Release Availability:</strong> <span data-i18n="lim.github.i4v">APK downloads and automatic in-app update checks require the release channel to stay online.</span></li>
+                  <li><strong data-i18n="lim.github.i5k">Manual Android APK Installs:</strong> <span data-i18n="lim.github.i5v">No Google Play auto-update; users must enable "Install unknown apps" and tap Install now manually.</span></li>
                   <li><strong data-i18n="lim.github.i6k">Signing Key Consistency:</strong> <span data-i18n="lim.github.i6v">Every APK update must use the same signing keystore; changing keys forces users to uninstall &amp; reinstall.</span></li>
                 </ul>
               </article>
@@ -5958,7 +5972,7 @@ Best regards,</textarea>
                 </div>
                 <div class="lim-check-item">
                   <span class="lim-check-dot"></span>
-                  <span data-i18n="lim.check.c4">Keep GitHub repo signing keystore &amp; recovery codes backed up safely outside the phone.</span>
+                  <span data-i18n="lim.check.c4">Keep the Android signing keystore &amp; recovery codes backed up safely outside the phone.</span>
                 </div>
               </div>
               <div class="lim-actions-row">
@@ -6366,92 +6380,19 @@ Best regards,</textarea>
                 <div class="tools-card-title-row">
                   <h2 class="tools-card-title" data-i18n="tools.aboutDev.title">About Developer</h2>
                 </div>
-                <p class="tools-card-sub" data-i18n="tools.aboutDev.viewSub">Built and maintained for G4S Cumilla Dashboard operations.</p>
+                <p class="tools-card-sub" data-i18n="tools.aboutDev.viewSub">Upcoming</p>
               </div>
             </div>
 
             <div class="tools-living-note tools-hp-note">
-              <svg class="tools-hp-note-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
-              <span data-i18n="tools.aboutDev.livingNote">Crafted as a lightweight, ad-free, bilingual dashboard for G4S Cumilla Branch teams on Android and Web.</span>
-            </div>
-
-            <div class="tools-policy-list">
-              <section class="tools-policy-section">
-                <h3 class="tools-policy-heading" data-i18n="tools.aboutDev.s1Title">Application &amp; Release Info</h3>
-                <dl class="about-dev-meta-list">
-                  <div class="about-dev-meta-row">
-                    <dt data-i18n="tools.aboutDev.metaName">Application</dt>
-                    <dd>G4S Cumilla Dashboard</dd>
-                  </div>
-                  <div class="about-dev-meta-row">
-                    <dt data-i18n="tools.aboutDev.metaVersion">Version</dt>
-                    <dd id="about-dev-app-version" class="about-dev-mono">Web Latest</dd>
-                  </div>
-                  <div class="about-dev-meta-row">
-                    <dt data-i18n="tools.aboutDev.metaPkg">Android Package</dt>
-                    <dd class="about-dev-mono">com.g4scumilla.dashboard</dd>
-                  </div>
-                  <div class="about-dev-meta-row">
-                    <dt data-i18n="tools.aboutDev.metaWeb">Web Dashboard</dt>
-                    <dd>
-                      <a href="https://g4scumilla.vercel.app" target="_blank" rel="noopener noreferrer" class="about-dev-link about-dev-mono">g4scumilla.vercel.app</a>
-                    </dd>
-                  </div>
-                  <div class="about-dev-meta-row">
-                    <dt data-i18n="tools.aboutDev.metaRepo">GitHub Repository</dt>
-                    <dd>
-                      <a href="https://github.com/g4scumilla/G4S_Dashboard" target="_blank" rel="noopener noreferrer" class="about-dev-link about-dev-mono">g4scumilla/G4S_Dashboard</a>
-                    </dd>
-                  </div>
-                </dl>
-              </section>
-
-              <section class="tools-policy-section">
-                <h3 class="tools-policy-heading" data-i18n="tools.aboutDev.s2Title">Core Technology Stack</h3>
-                <ul class="tools-hp-services-grid">
-                  <li class="tools-hp-service-item">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="m9 12 2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg>
-                    <span data-i18n="tools.aboutDev.tech1">HTML, CSS, JavaScript, React &amp; Vite</span>
-                  </li>
-                  <li class="tools-hp-service-item">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="m9 12 2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg>
-                    <span data-i18n="tools.aboutDev.tech2">Firebase Cloud Firestore &amp; Security Rules</span>
-                  </li>
-                  <li class="tools-hp-service-item">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="m9 12 2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg>
-                    <span data-i18n="tools.aboutDev.tech3">Google Apps Script &amp; Google Sheets Sync</span>
-                  </li>
-                  <li class="tools-hp-service-item">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="m9 12 2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg>
-                    <span data-i18n="tools.aboutDev.tech4">Android WebView App (Kotlin + Biometrics)</span>
-                  </li>
-                  <li class="tools-hp-service-item">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="m9 12 2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg>
-                    <span data-i18n="tools.aboutDev.tech5">Client-side A4 PDF &amp; Excel Export</span>
-                  </li>
-                  <li class="tools-hp-service-item">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="m9 12 2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg>
-                    <span data-i18n="tools.aboutDev.tech6">Vercel Hosting &amp; GitHub Actions CI/CD</span>
-                  </li>
-                </ul>
-              </section>
-
-              <section class="tools-policy-section">
-                <h3 class="tools-policy-heading" data-i18n="tools.aboutDev.s3Title">Support &amp; Feedback</h3>
-                <p class="tools-policy-copy" data-i18n="tools.aboutDev.s3Body">Found a bug, have a feature idea, or need help with the G4S Cumilla Dashboard web or Android app? Reach out via the Contact Us page or track updates on GitHub.</p>
-              </section>
+              <svg class="tools-hp-note-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+              <span data-i18n="tools.aboutDev.upcomingNote">Upcoming</span>
             </div>
 
             <div class="tools-upcoming-actions tools-hp-actions">
               <a href="#tools" id="tools-about-dev-back-btn" class="btn btn-mint-outline btn-compact tools-get-started-btn">
                 <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="m15 18-6-6 6-6"/></svg>
                 <span data-i18n="tools.aboutDev.backBtn">Back to Menu</span>
-              </a>
-              <a href="https://github.com/g4scumilla/G4S_Dashboard" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-compact tools-hp-link-btn">
-                <span data-i18n="tools.aboutDev.repoBtn">View GitHub</span>
-              </a>
-              <a href="https://github.com/g4scumilla/G4S_Dashboard/releases/latest/download/app-release.apk" target="_blank" rel="noopener noreferrer" download="G4S-Cumilla-Dashboard.apk" id="about-dev-apk-btn" class="btn btn-primary btn-compact tools-hp-link-btn">
-                <span data-i18n="tools.aboutDev.apkBtn">Download APK</span>
               </a>
             </div>
           </div>
@@ -8282,9 +8223,7 @@ Best regards,</textarea>
                       <span data-i18n="cc.printBtn">Print A4</span>
                     </button>
                     <a
-                      href="https://github.com/g4scumilla/PDF-Upload-Library/releases/download/pdf-library-v1/Rank_Down_Form_Updated.pdf"
-                      target="_blank"
-                      rel="noopener noreferrer"
+                      href="/api/download-app?doc=rank-down"
                       download="Rank_Down_Form_Updated.pdf"
                       id="app-reg-rankdown-official-btn"
                       class="btn btn-mint-outline btn-compact cc-action-btn cc-field-full hidden"
@@ -8356,9 +8295,7 @@ Best regards,</textarea>
               <div class="apps-detail-actions">
                 <a href="#tools-clearance-cert" id="apps-shortcut-clearance" class="btn btn-primary btn-compact hidden" data-i18n="apps.openClearance">Open Clearance Certificate</a>
                 <a
-                  href="https://github.com/g4scumilla/PDF-Upload-Library/releases/download/pdf-library-v1/Rank_Down_Form_Updated.pdf"
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  href="/api/download-app?doc=rank-down"
                   download="Rank_Down_Form_Updated.pdf"
                   id="apps-shortcut-rankdown-pdf"
                   class="btn btn-primary btn-compact hidden"

@@ -688,6 +688,7 @@ interface AppVersionPayload {
   latestVersionName: string;
   apkUrl: string;
   releasePageUrl: string;
+  releaseNotes?: string;
   updatedAt: string | null;
 }
 
@@ -708,6 +709,8 @@ async function resolveLatestAppVersion(): Promise<AppVersionPayload> {
         versionName?: unknown;
         apkUrl?: unknown;
         releasePageUrl?: unknown;
+        releaseNotes?: unknown;
+        changelog?: unknown;
         updatedAt?: unknown;
       };
       const code = Number(meta?.versionCode);
@@ -717,8 +720,9 @@ async function resolveLatestAppVersion(): Promise<AppVersionPayload> {
           ok: true,
           latestVersionCode: code,
           latestVersionName: name,
-          apkUrl: String(meta?.apkUrl || APP_APK_FALLBACK_URL),
-          releasePageUrl: String(meta?.releasePageUrl || APP_RELEASE_PAGE_URL),
+          apkUrl: '/api/download-app',
+          releasePageUrl: '',
+          releaseNotes: String(meta?.releaseNotes || meta?.changelog || ''),
           updatedAt: meta?.updatedAt ? String(meta.updatedAt) : null
         };
       }
@@ -751,8 +755,9 @@ async function resolveLatestAppVersion(): Promise<AppVersionPayload> {
         ok: true,
         latestVersionCode,
         latestVersionName,
-        apkUrl: String(apkAsset?.browser_download_url || APP_APK_FALLBACK_URL),
-        releasePageUrl: String(rel?.html_url || APP_RELEASE_PAGE_URL),
+        apkUrl: '/api/download-app',
+        releasePageUrl: '',
+        releaseNotes: bodyStr,
         updatedAt: apkAsset?.updated_at || (rel?.published_at ? String(rel.published_at) : null)
       };
     }
@@ -764,15 +769,69 @@ async function resolveLatestAppVersion(): Promise<AppVersionPayload> {
     ok: false,
     latestVersionCode: null,
     latestVersionName: '',
-    apkUrl: APP_APK_FALLBACK_URL,
-    releasePageUrl: APP_RELEASE_PAGE_URL,
+    apkUrl: '/api/download-app',
+    releasePageUrl: '',
     updatedAt: null
   };
 }
 
+const WORKER_DOWNLOAD_TARGETS: Record<
+  string,
+  { url: string; filename: string; contentType: string; cacheControl: string }
+> = {
+  apk: {
+    url: APP_APK_FALLBACK_URL,
+    filename: 'G4S-Cumilla-Dashboard.apk',
+    contentType: 'application/vnd.android.package-archive',
+    cacheControl: 'public, max-age=300'
+  },
+  'pf-inclusion': {
+    url: 'https://github.com/g4scumilla/PDF-Upload-Library/releases/download/pdf-library-v1/PF_Inclusion_App_Form.pdf',
+    filename: 'PF_Inclusion_App_Form.pdf',
+    contentType: 'application/pdf',
+    cacheControl: 'public, max-age=3600'
+  },
+  'rank-down': {
+    url: 'https://github.com/g4scumilla/PDF-Upload-Library/releases/download/pdf-library-v1/Rank_Down_Form_Updated.pdf',
+    filename: 'Rank_Down_Form_Updated.pdf',
+    contentType: 'application/pdf',
+    cacheControl: 'public, max-age=3600'
+  }
+};
+
 export default {
   async fetch(request: Request, env: WorkerEnv): Promise<Response> {
     const url = new URL(request.url);
+
+    if (url.pathname === '/api/download-app') {
+      const docKey = (url.searchParams.get('doc') || 'apk').trim().toLowerCase();
+      const target = WORKER_DOWNLOAD_TARGETS[docKey];
+      if (!target) {
+        return Response.json({ ok: false, error: 'Unknown download resource.' }, { status: 404 });
+      }
+      try {
+        const upstream = await fetch(target.url, {
+          redirect: 'follow',
+          headers: { 'User-Agent': 'g4s-cumilla-dashboard' }
+        });
+        if (!upstream.ok || !upstream.body) {
+          return Response.json(
+            { ok: false, error: 'Download is temporarily unavailable.' },
+            { status: upstream.status >= 400 && upstream.status < 600 ? upstream.status : 502 }
+          );
+        }
+        const headers = new Headers();
+        headers.set('Content-Type', target.contentType);
+        headers.set('Content-Disposition', `attachment; filename="${target.filename}"`);
+        headers.set('Cache-Control', target.cacheControl);
+        headers.set('X-Content-Type-Options', 'nosniff');
+        const contentLength = upstream.headers.get('content-length');
+        if (contentLength) headers.set('Content-Length', contentLength);
+        return new Response(upstream.body, { status: 200, headers });
+      } catch {
+        return Response.json({ ok: false, error: 'Could not reach download server.' }, { status: 502 });
+      }
+    }
 
     if (url.pathname === '/api/health') {
       return Response.json({

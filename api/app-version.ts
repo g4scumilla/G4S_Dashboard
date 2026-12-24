@@ -26,6 +26,8 @@ export async function GET(): Promise<Response> {
         versionName?: unknown;
         apkUrl?: unknown;
         releasePageUrl?: unknown;
+        releaseNotes?: unknown;
+        changelog?: unknown;
         updatedAt?: unknown;
       };
       const code = Number(meta?.versionCode);
@@ -36,8 +38,9 @@ export async function GET(): Promise<Response> {
             ok: true,
             latestVersionCode: code,
             latestVersionName: name,
-            apkUrl: String(meta?.apkUrl || FALLBACK_APK_URL),
-            releasePageUrl: String(meta?.releasePageUrl || FALLBACK_PAGE_URL),
+            apkUrl: '/api/download-app',
+            releasePageUrl: '',
+            releaseNotes: String(meta?.releaseNotes || meta?.changelog || ''),
             updatedAt: meta?.updatedAt ? String(meta.updatedAt) : null
           },
           { status: 200, headers: noCacheHeaders }
@@ -71,8 +74,9 @@ export async function GET(): Promise<Response> {
           ok: true,
           latestVersionCode: buildMatch?.[2] ? Number(buildMatch[2]) : 2,
           latestVersionName: buildMatch?.[1] || titleVerMatch?.[1] || '1.0.1',
-          apkUrl: String(apkAsset?.browser_download_url || FALLBACK_APK_URL),
-          releasePageUrl: String(rel?.html_url || FALLBACK_PAGE_URL),
+          apkUrl: '/api/download-app',
+          releasePageUrl: '',
+          releaseNotes: bodyStr,
           updatedAt: apkAsset?.updated_at || (rel?.published_at ? String(rel.published_at) : null)
         },
         { status: 200, headers: noCacheHeaders }
@@ -87,8 +91,8 @@ export async function GET(): Promise<Response> {
       ok: false,
       latestVersionCode: null,
       latestVersionName: '',
-      apkUrl: FALLBACK_APK_URL,
-      releasePageUrl: FALLBACK_PAGE_URL,
+      apkUrl: '/api/download-app',
+      releasePageUrl: '',
       updatedAt: null
     },
     { status: 502, headers: noCacheHeaders }

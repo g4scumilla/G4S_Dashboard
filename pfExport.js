@@ -273,7 +273,7 @@ async function fetchLivePfList({ silentIfCached = false } = {}) {
     renderData();
     const rawMsg = String((err && err.message) || err || '');
     const hint = /UNKNOWN_ACTION/i.test(rawMsg)
-      ? tr('pfexp.deployHint', 'Push this update to GitHub so Apps Script auto-deploys, then tap Refresh.')
+      ? tr('pfexp.deployHint', 'Wait for the backend update to finish deploying, then tap Refresh.')
       : rawMsg || tr('pfexp.loadFailed', 'Could not load List tab. Check internet and try again.');
     showBanner('error', hint);
   } finally {

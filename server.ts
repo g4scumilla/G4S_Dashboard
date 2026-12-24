@@ -2,6 +2,8 @@ import 'dotenv/config';
 import express from 'express';
 import fs from 'fs';
 import path from 'path';
+import { Readable } from 'stream';
+import type { ReadableStream as NodeReadableStream } from 'stream/web';
 import { fileURLToPath } from 'url';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -551,6 +553,8 @@ async function startServer() {
           versionName?: unknown;
           apkUrl?: unknown;
           releasePageUrl?: unknown;
+          releaseNotes?: unknown;
+          changelog?: unknown;
           updatedAt?: unknown;
         };
         const code = Number(meta?.versionCode);
@@ -561,8 +565,9 @@ async function startServer() {
             ok: true,
             latestVersionCode: code,
             latestVersionName: name,
-            apkUrl: String(meta?.apkUrl || fallbackApkUrl),
-            releasePageUrl: String(meta?.releasePageUrl || fallbackPageUrl),
+            apkUrl: '/api/download-app',
+            releasePageUrl: '',
+            releaseNotes: String(meta?.releaseNotes || meta?.changelog || ''),
             updatedAt: meta?.updatedAt ? String(meta.updatedAt) : null
           });
         }
@@ -596,8 +601,9 @@ async function startServer() {
           ok: true,
           latestVersionCode: buildMatch?.[2] ? Number(buildMatch[2]) : 2,
           latestVersionName: buildMatch?.[1] || titleVerMatch?.[1] || '1.0.1',
-          apkUrl: String(apkAsset?.browser_download_url || fallbackApkUrl),
-          releasePageUrl: String(rel?.html_url || fallbackPageUrl),
+          apkUrl: '/api/download-app',
+          releasePageUrl: '',
+          releaseNotes: bodyStr,
           updatedAt: apkAsset?.updated_at || (rel?.published_at ? String(rel.published_at) : null)
         });
       }
@@ -610,10 +616,65 @@ async function startServer() {
       ok: false,
       latestVersionCode: null,
       latestVersionName: '',
-      apkUrl: fallbackApkUrl,
-      releasePageUrl: fallbackPageUrl,
+      apkUrl: '/api/download-app',
+      releasePageUrl: '',
       updatedAt: null
     });
+  });
+
+  app.get('/api/download-app', async (req, res) => {
+    const targets: Record<
+      string,
+      { url: string; filename: string; contentType: string; cacheControl: string }
+    > = {
+      apk: {
+        url: 'https://github.com/g4scumilla/G4S_Dashboard/releases/latest/download/app-release.apk',
+        filename: 'G4S-Cumilla-Dashboard.apk',
+        contentType: 'application/vnd.android.package-archive',
+        cacheControl: 'public, max-age=300'
+      },
+      'pf-inclusion': {
+        url: 'https://github.com/g4scumilla/PDF-Upload-Library/releases/download/pdf-library-v1/PF_Inclusion_App_Form.pdf',
+        filename: 'PF_Inclusion_App_Form.pdf',
+        contentType: 'application/pdf',
+        cacheControl: 'public, max-age=3600'
+      },
+      'rank-down': {
+        url: 'https://github.com/g4scumilla/PDF-Upload-Library/releases/download/pdf-library-v1/Rank_Down_Form_Updated.pdf',
+        filename: 'Rank_Down_Form_Updated.pdf',
+        contentType: 'application/pdf',
+        cacheControl: 'public, max-age=3600'
+      }
+    };
+
+    const docKey = String(req.query.doc || 'apk').trim().toLowerCase();
+    const target = targets[docKey];
+    if (!target) {
+      return res.status(404).json({ ok: false, error: 'Unknown download resource.' });
+    }
+
+    try {
+      const upstream = await fetch(target.url, {
+        redirect: 'follow',
+        headers: { 'User-Agent': 'g4s-cumilla-dashboard' }
+      });
+      if (!upstream.ok || !upstream.body) {
+        return res
+          .status(upstream.status >= 400 && upstream.status < 600 ? upstream.status : 502)
+          .json({ ok: false, error: 'Download is temporarily unavailable.' });
+      }
+      res.setHeader('Content-Type', target.contentType);
+      res.setHeader('Content-Disposition', `attachment; filename="${target.filename}"`);
+      res.setHeader('Cache-Control', target.cacheControl);
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      const contentLength = upstream.headers.get('content-length');
+      if (contentLength) {
+        res.setHeader('Content-Length', contentLength);
+      }
+      Readable.fromWeb(upstream.body as unknown as NodeReadableStream).pipe(res);
+    } catch {
+      return res.status(502).json({ ok: false, error: 'Could not reach download server.' });
+    }
   });
 
   app.get('/api/drive-image', async (req, res) => {

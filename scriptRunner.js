@@ -465,7 +465,7 @@ async function fetchTasks() {
     renderKeyStatus();
     const rawMsg = String((err && err.message) || err || '');
     const msg = /UNKNOWN_ACTION/i.test(rawMsg)
-      ? tr('srun.deployHint', 'Push this update to GitHub so Apps Script auto-deploys, then tap Refresh.')
+      ? tr('srun.deployHint', 'Wait for the backend update to finish deploying, then tap Refresh.')
       : rawMsg;
     showBanner('error', msg);
   } finally {
@@ -914,7 +914,7 @@ async function runWagesMailSync({ force = false } = {}) {
         code === 'UNKNOWN_ACTION'
           ? tr(
               'srun.wagesRedeployHint',
-              'Wages endpoint is not live in Apps Script yet. Wait for GitHub auto-deploy to finish or deploy a New Version.'
+              'Wages endpoint is not live in Apps Script yet. Wait for auto-deploy to finish or deploy a New Version.'
             )
           : (data && data.message) || tr('srun.runFailed', 'Task failed.');
       showBanner('error', msg);
