@@ -2,12 +2,14 @@ import React, { useEffect, useRef, useState, useMemo, useCallback } from 'react'
 import { createPortal } from 'react-dom';
 import { EMBEDDED_LOGO_B64 } from './embeddedAssets';
 import {
+  DASHBOARD_LIVE_URL,
   downloadFileSmart,
   generateLedgerA4Pdf,
   generateMemoA4Pdf,
   generateMemoCanvas,
   generateOfficerA4Pdf,
   generateSummaryA4Pdf,
+  getDashboardQrDataUrl,
   isAbortError,
   shareFileSmart,
   shareTextSmart,
@@ -771,6 +773,7 @@ export default function App({
   const [memoModalOpen, setMemoModalOpen] = useState(false);
   const [memoExportFormat, setMemoExportFormat] = useState<'img' | 'pdf'>('img');
   const [memoExportAction, setMemoExportAction] = useState<'share' | 'download'>('share');
+  const [dashboardQrUrl, setDashboardQrUrl] = useState<string>('');
   const [currentMemoData, setCurrentMemoData] = useState<
     | ({ isStaff: true; id: string; name: string })
     | ({ isStaff?: false } & TransactionLog)
@@ -780,6 +783,18 @@ export default function App({
   const [exportingSummary, setExportingSummary] = useState(false);
   const [exportingReport, setExportingReport] = useState(false);
   const [exportingOfficerPdf, setExportingOfficerPdf] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    getDashboardQrDataUrl()
+      .then((url) => {
+        if (active && url) setDashboardQrUrl(url);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (memoModalOpen) {
@@ -2347,7 +2362,7 @@ export default function App({
         : '(কোনো পাওনা-দেনা নেই)';
 
     const userSection: MemoSectionSpec = {
-      title: '১. ব্যবহারকারীর তথ্য',
+      title: '১. লেনদেনকারীর তথ্য',
       badge: u?.clockUsername
         ? `আইডি: ${u.clockUsername}`
         : u?.desig || 'কর্মী',
@@ -2444,33 +2459,6 @@ export default function App({
     };
   };
 
-  const buildMemoShareText = (
-    memoData: NonNullable<typeof currentMemoData>
-  ): string => {
-    const view = buildUnifiedMemoView(memoData);
-    const lines: string[] = [
-      '*জি৪এস কুমিল্লা শাখা · হিসাব ও লেনদেনের মেমো*',
-      `${view.headerLeft}`,
-    ];
-    view.sections.forEach((sec) => {
-      lines.push('');
-      lines.push(`*${sec.title}*${sec.badge ? ` (${sec.badge})` : ''}`);
-      if (sec.rows.length === 0) {
-        lines.push(sec.emptyMessage || 'কোনো তথ্য নেই।');
-      } else {
-        sec.rows.forEach((r) => {
-          const suffix = r.sublabel ? ` ${r.sublabel}` : '';
-          lines.push(`${r.label}: ${r.value}${suffix}`);
-        });
-      }
-    });
-    if (view.footerPrintDate) {
-      lines.push('');
-      lines.push(`_${view.footerPrintDate}_`);
-    }
-    return lines.join('\n');
-  };
-
   const buildMemoCanvasPayload = (
     memoData: NonNullable<typeof currentMemoData>
   ) => {
@@ -2526,8 +2514,8 @@ export default function App({
           dataUri: imgDataUrl,
           filename,
           mimeType: 'image/png',
-          title: 'জি৪এস ইমপ্রেস্ট মেমো',
-          text: buildMemoShareText(currentMemoData),
+          title: 'লেনদেন মেমো',
+          text: 'লেনদেন মেমো',
         });
         if (res === 'saved') {
           showToast(`Saved ${filename}`, 'success');
@@ -2574,8 +2562,8 @@ export default function App({
           dataUri,
           filename,
           mimeType: 'application/pdf',
-          title: filename,
-          text: buildMemoShareText(currentMemoData),
+          title: 'লেনদেন মেমো',
+          text: 'লেনদেন মেমো',
         });
         if (res === 'saved') {
           showToast(`Saved ${filename}`, 'success');
@@ -7453,15 +7441,35 @@ export default function App({
                                 ))}
                               </div>
 
-                              <div className="mt-4 pt-1 text-center space-y-0.5">
-                                <p className="text-[9.5px] font-semibold text-slate-700">
-                                  এই রসিদটি জি৪এস কুমিল্লা ইমপ্রেস্ট সিস্টেম থেকে স্বয়ংক্রিয়ভাবে তৈরি।
-                                </p>
-                                {view.footerPrintDate && (
-                                  <p className="text-[9.5px] font-bold text-slate-900">
-                                    {view.footerPrintDate}
-                                  </p>
+                              <div className="mt-3.5 pt-3 border-t border-slate-300 flex items-center gap-2.5 text-left">
+                                {dashboardQrUrl && (
+                                  <img
+                                    src={dashboardQrUrl}
+                                    alt="G4S Cumilla Dashboard QR Code"
+                                    className="w-[58px] h-[58px] rounded border border-slate-300 bg-white p-0.5 shrink-0 object-contain"
+                                  />
                                 )}
+                                <div className="min-w-0 flex-1 leading-snug space-y-0.5">
+                                  <p className="text-[10px] font-bold text-slate-900">
+                                    লাইভ বিস্তারিত দেখতে স্ক্যান বা ভিজিট করুন:
+                                  </p>
+                                  <a
+                                    href={DASHBOARD_LIVE_URL}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="block text-[10px] font-bold text-blue-700 underline break-all"
+                                  >
+                                    {DASHBOARD_LIVE_URL}
+                                  </a>
+                                  <p className="text-[9px] font-semibold text-slate-700">
+                                    এই রসিদটি জি৪এস কুমিল্লা ইমপ্রেস্ট সিস্টেম থেকে তৈরি।
+                                  </p>
+                                  {view.footerPrintDate && (
+                                    <p className="text-[9px] font-bold text-slate-900">
+                                      {view.footerPrintDate}
+                                    </p>
+                                  )}
+                                </div>
                               </div>
                             </div>
                           </div>
