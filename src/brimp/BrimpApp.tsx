@@ -2724,6 +2724,30 @@ export default function App({
     });
   }, [sortedStaffKeys, staffData]);
 
+  const topTxnStaffShortcuts = useMemo(() => {
+    const stats = new Map<string, { count: number; lastTs: number }>();
+    Object.values(logsMap).forEach((l) => {
+      if (!l || !l.staffId) return;
+      const prev = stats.get(l.staffId) || { count: 0, lastTs: 0 };
+      const ts = Number(l.ts || 0);
+      stats.set(l.staffId, {
+        count: prev.count + 1,
+        lastTs: ts > prev.lastTs ? ts : prev.lastTs,
+      });
+    });
+    return allStaffDirectory
+      .map(({ id, u }) => {
+        const st = stats.get(id) || { count: 0, lastTs: 0 };
+        return { id, u, count: st.count, lastTs: st.lastTs };
+      })
+      .sort((a, b) => {
+        if (b.count !== a.count) return b.count - a.count;
+        if (b.lastTs !== a.lastTs) return b.lastTs - a.lastTs;
+        return a.u.name.localeCompare(b.u.name);
+      })
+      .slice(0, 5);
+  }, [allStaffDirectory, logsMap]);
+
   const staffSearchResults = useMemo(() => {
     const q = staffSearchQuery.trim().toLowerCase();
     if (!q) return [];
@@ -3027,6 +3051,11 @@ export default function App({
                       proposalExtraHeads
                     );
                     const hasGeneralProp = Number(proposalAmt) > 0;
+                    const hasHeadProp =
+                      !hasGeneralProp &&
+                      Object.values(proposalHeadAmounts).some(
+                        (v) => String(v || '').trim() !== '' && Number(v) > 0
+                      );
                     const parsedPropAmt = propResolved.total;
                     const projectedBal =
                       proposalType === 'income'
@@ -3210,59 +3239,85 @@ export default function App({
                           </div>
                         </div>
 
-                        {/* 5. Amount / Heads (General first; hides other heads when entered) */}
+                        {/* 5. Amount / Heads (General & Cost Heads hide each other when active) */}
                         <div className="p-3 rounded-xl bg-[var(--bg-main)] border border-[var(--border-strong)] space-y-2.5">
-                          <div className="flex items-center justify-between gap-2">
-                            <label className="form-label !mb-0 inline-flex items-center gap-1.5">
-                              <i className="fa-solid fa-layer-group text-[var(--accent)] text-[10px]"></i>
-                              <span>General Amount (BDT)</span>
-                            </label>
-                            {hasGeneralProp && (
-                              <span className="text-[10px] font-bold text-[var(--accent)]">
-                                Other heads hidden
-                              </span>
-                            )}
-                          </div>
-                          <input
-                            type="number"
-                            inputMode="decimal"
-                            min="0"
-                            placeholder="0.00"
-                            value={proposalAmt}
-                            onChange={(e) => setProposalAmt(e.target.value)}
-                            className="w-full text-2xl font-black text-center py-2 bg-[var(--bg-card)] border border-[var(--border-strong)] rounded-xl text-[var(--accent)] outline-none placeholder:text-[rgba(16,185,129,0.3)]"
-                          />
-                          <div className="flex flex-wrap justify-center gap-1.5">
-                            {[100, 500, 1000, 5000].map((quickAmt) => (
-                              <button
-                                key={quickAmt}
-                                type="button"
-                                onClick={() =>
-                                  setProposalAmt((prev) =>
-                                    String((Number(prev) || 0) + quickAmt)
-                                  )
-                                }
-                                className="px-2.5 py-1 rounded-lg text-[10.5px] font-bold border border-[var(--border-strong)] bg-[var(--bg-card)] text-[var(--text-primary)] hover:border-[var(--accent)] hover:text-[var(--accent)] cursor-pointer"
-                              >
-                                +{quickAmt.toLocaleString('en-BD')}
-                              </button>
-                            ))}
-                            {proposalAmt && (
-                              <button
-                                type="button"
-                                onClick={() => setProposalAmt('')}
-                                className="px-2.5 py-1 rounded-lg text-[10.5px] font-bold border border-[rgba(220,38,38,0.28)] bg-[var(--danger-soft)] text-[var(--danger)] cursor-pointer"
-                              >
-                                Clear
-                              </button>
-                            )}
-                          </div>
+                          {!hasHeadProp && (
+                            <>
+                              <div className="flex items-center justify-between gap-2">
+                                <label className="form-label !mb-0 inline-flex items-center gap-1.5">
+                                  <i className="fa-solid fa-layer-group text-[var(--accent)] text-[10px]"></i>
+                                  <span>General Amount (BDT)</span>
+                                </label>
+                                {hasGeneralProp && (
+                                  <span className="text-[10px] font-bold text-[var(--accent)]">
+                                    Other heads hidden
+                                  </span>
+                                )}
+                              </div>
+                              <input
+                                type="number"
+                                inputMode="decimal"
+                                min="0"
+                                placeholder="0.00"
+                                value={proposalAmt}
+                                onChange={(e) => setProposalAmt(e.target.value)}
+                                className="w-full text-2xl font-black text-center py-2 bg-[var(--bg-card)] border border-[var(--border-strong)] rounded-xl text-[var(--accent)] outline-none placeholder:text-[rgba(16,185,129,0.3)]"
+                              />
+                              <div className="flex flex-wrap justify-center gap-1.5">
+                                {[500, 1000, 2000, 5000].map((quickAmt) => (
+                                  <button
+                                    key={quickAmt}
+                                    type="button"
+                                    onClick={() =>
+                                      setProposalAmt((prev) =>
+                                        String((Number(prev) || 0) + quickAmt)
+                                      )
+                                    }
+                                    className="px-2.5 py-1 rounded-lg text-[10.5px] font-bold border border-[var(--border-strong)] bg-[var(--bg-card)] text-[var(--text-primary)] hover:border-[var(--accent)] hover:text-[var(--accent)] cursor-pointer"
+                                  >
+                                    +{quickAmt.toLocaleString('en-BD')}
+                                  </button>
+                                ))}
+                                {proposalAmt && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setProposalAmt('')}
+                                    className="px-2.5 py-1 rounded-lg text-[10.5px] font-bold border border-[rgba(220,38,38,0.28)] bg-[var(--danger-soft)] text-[var(--danger)] cursor-pointer"
+                                  >
+                                    Clear
+                                  </button>
+                                )}
+                              </div>
+                            </>
+                          )}
 
                           {!hasGeneralProp && (
-                            <div className="pt-2.5 border-t border-[var(--border-color)] space-y-2">
-                              <p className="text-[10.5px] font-bold text-[var(--text-secondary)]">
-                                Or split by Head (amount only — optional)
-                              </p>
+                            <div
+                              className={
+                                hasHeadProp
+                                  ? 'space-y-2'
+                                  : 'pt-2.5 border-t border-[var(--border-color)] space-y-2'
+                              }
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <label className="form-label !mb-0 inline-flex items-center gap-1.5">
+                                  <i className="fa-solid fa-list-ul text-[var(--accent)] text-[10px]"></i>
+                                  <span>
+                                    {hasHeadProp
+                                      ? 'Cost Heads (BDT)'
+                                      : 'Or split by Cost Head (amount only)'}
+                                  </span>
+                                </label>
+                                {hasHeadProp && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setProposalHeadAmounts({})}
+                                    className="px-2 py-0.5 rounded-md text-[10px] font-bold border border-[rgba(220,38,38,0.28)] bg-[var(--danger-soft)] text-[var(--danger)] cursor-pointer shrink-0"
+                                  >
+                                    Clear Heads
+                                  </button>
+                                )}
+                              </div>
                               {proposalHeadsList.map((head) => {
                                 const isExtra = !BRIMP_DEFAULT_EXPENSE_HEADS.includes(head);
                                 return (
@@ -4505,6 +4560,32 @@ export default function App({
                   />
                 </div>
 
+                {!staffSearchQuery.trim() && !showStaffBrowse && topTxnStaffShortcuts.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1 pt-0.5">
+                    {topTxnStaffShortcuts.map(({ id, u }) => {
+                      const isPicked = selectedStaff?.id === id;
+                      return (
+                        <button
+                          key={id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedStaff({ id, name: u.name });
+                            setStaffSearchQuery('');
+                            setShowStaffBrowse(false);
+                          }}
+                          className={`px-2 py-1 rounded-lg border text-[10.5px] font-semibold leading-none cursor-pointer transition-colors max-w-[125px] truncate ${
+                            isPicked
+                              ? 'bg-[var(--accent-soft)] border-[var(--accent)] text-[var(--accent)]'
+                              : 'bg-[var(--bg-card)] border-[var(--border-strong)] text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)]'
+                          }`}
+                        >
+                          {u.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
                 {(staffSearchQuery.trim().length > 0 || showStaffBrowse) && (
                   <div
                     id="search-results"
@@ -4749,6 +4830,11 @@ export default function App({
               {/* 5. General Amount & Expense Heads (auto-hides other heads when General > 0) */}
               {(() => {
                 const hasGeneralEntry = Number(entryAmt) > 0;
+                const hasHeadEntry =
+                  !hasGeneralEntry &&
+                  Object.values(entryHeadAmounts).some(
+                    (v) => String(v || '').trim() !== '' && Number(v) > 0
+                  );
                 const entryResolved = resolveHeadAmountsSubmission(
                   entryAmt,
                   entryHeadAmounts,
@@ -4773,56 +4859,82 @@ export default function App({
                 };
                 return (
                   <div className="p-3.5 rounded-xl bg-[var(--bg-main)] border border-[var(--border-strong)] space-y-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <label className="form-label !mb-0 inline-flex items-center gap-1.5">
-                        <i className="fa-solid fa-layer-group text-[var(--accent)] text-[10px]"></i>
-                        <span>General Amount (BDT)</span>
-                      </label>
-                      {hasGeneralEntry && (
-                        <span className="text-[10.5px] font-bold text-[var(--accent)]">
-                          Other heads hidden
-                        </span>
-                      )}
-                    </div>
-                    <input
-                      id="m-amt"
-                      type="number"
-                      inputMode="decimal"
-                      min="0"
-                      placeholder="0.00"
-                      value={entryAmt}
-                      onChange={(e) => setEntryAmt(e.target.value)}
-                      className="w-full text-3xl sm:text-4xl font-black text-center py-2.5 bg-[var(--bg-card)] border border-[var(--border-strong)] rounded-xl text-[var(--accent)] outline-none placeholder:text-[rgba(16,185,129,0.3)]"
-                    />
-                    <div className="flex flex-wrap justify-center gap-1.5">
-                      {[100, 500, 1000, 5000].map((quickAmt) => (
-                        <button
-                          key={quickAmt}
-                          type="button"
-                          onClick={() =>
-                            setEntryAmt((prev) => String((Number(prev) || 0) + quickAmt))
-                          }
-                          className="px-2.5 py-1 rounded-lg text-[11px] font-bold border border-[var(--border-strong)] bg-[var(--bg-card)] text-[var(--text-primary)] hover:border-[var(--accent)] hover:text-[var(--accent)] cursor-pointer transition-colors"
-                        >
-                          +{quickAmt.toLocaleString('en-BD')}
-                        </button>
-                      ))}
-                      {entryAmt && (
-                        <button
-                          type="button"
-                          onClick={() => setEntryAmt('')}
-                          className="px-2.5 py-1 rounded-lg text-[11px] font-bold border border-[rgba(220,38,38,0.28)] bg-[var(--danger-soft)] text-[var(--danger)] cursor-pointer"
-                        >
-                          Clear
-                        </button>
-                      )}
-                    </div>
+                    {!hasHeadEntry && (
+                      <>
+                        <div className="flex items-center justify-between gap-2">
+                          <label className="form-label !mb-0 inline-flex items-center gap-1.5">
+                            <i className="fa-solid fa-layer-group text-[var(--accent)] text-[10px]"></i>
+                            <span>General Amount (BDT)</span>
+                          </label>
+                          {hasGeneralEntry && (
+                            <span className="text-[10.5px] font-bold text-[var(--accent)]">
+                              Other heads hidden
+                            </span>
+                          )}
+                        </div>
+                        <input
+                          id="m-amt"
+                          type="number"
+                          inputMode="decimal"
+                          min="0"
+                          placeholder="0.00"
+                          value={entryAmt}
+                          onChange={(e) => setEntryAmt(e.target.value)}
+                          className="w-full text-3xl sm:text-4xl font-black text-center py-2.5 bg-[var(--bg-card)] border border-[var(--border-strong)] rounded-xl text-[var(--accent)] outline-none placeholder:text-[rgba(16,185,129,0.3)]"
+                        />
+                        <div className="flex flex-wrap justify-center gap-1.5">
+                          {[500, 1000, 2000, 5000].map((quickAmt) => (
+                            <button
+                              key={quickAmt}
+                              type="button"
+                              onClick={() =>
+                                setEntryAmt((prev) => String((Number(prev) || 0) + quickAmt))
+                              }
+                              className="px-2.5 py-1 rounded-lg text-[11px] font-bold border border-[var(--border-strong)] bg-[var(--bg-card)] text-[var(--text-primary)] hover:border-[var(--accent)] hover:text-[var(--accent)] cursor-pointer transition-colors"
+                            >
+                              +{quickAmt.toLocaleString('en-BD')}
+                            </button>
+                          ))}
+                          {entryAmt && (
+                            <button
+                              type="button"
+                              onClick={() => setEntryAmt('')}
+                              className="px-2.5 py-1 rounded-lg text-[11px] font-bold border border-[rgba(220,38,38,0.28)] bg-[var(--danger-soft)] text-[var(--danger)] cursor-pointer"
+                            >
+                              Clear
+                            </button>
+                          )}
+                        </div>
+                      </>
+                    )}
 
                     {!hasGeneralEntry && (
-                      <div className="pt-3 border-t border-[var(--border-color)] space-y-2.5">
-                        <p className="text-[11px] font-bold text-[var(--text-secondary)]">
-                          Or enter amounts by Expense Head
-                        </p>
+                      <div
+                        className={
+                          hasHeadEntry
+                            ? 'space-y-2.5'
+                            : 'pt-3 border-t border-[var(--border-color)] space-y-2.5'
+                        }
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <label className="form-label !mb-0 inline-flex items-center gap-1.5">
+                            <i className="fa-solid fa-list-ul text-[var(--accent)] text-[10px]"></i>
+                            <span>
+                              {hasHeadEntry
+                                ? 'Cost Heads (BDT)'
+                                : 'Or enter amounts by Cost Head'}
+                            </span>
+                          </label>
+                          {hasHeadEntry && (
+                            <button
+                              type="button"
+                              onClick={() => setEntryHeadAmounts({})}
+                              className="px-2.5 py-0.5 rounded-md text-[10.5px] font-bold border border-[rgba(220,38,38,0.28)] bg-[var(--danger-soft)] text-[var(--danger)] cursor-pointer shrink-0"
+                            >
+                              Clear Heads
+                            </button>
+                          )}
+                        </div>
                         {entryHeadsList.map((head) => {
                           const isExtra = !BRIMP_DEFAULT_EXPENSE_HEADS.includes(head);
                           return (
