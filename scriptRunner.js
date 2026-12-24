@@ -316,7 +316,7 @@ async function fetchTasks() {
     renderKeyStatus();
     renderEmailSchedBadge();
     if (state.els.emailMeta && state.emailSyncLastRunAt) {
-      state.els.emailMeta.textContent = `Last email sync: ${state.emailSyncLastRunAt} · Optional Gmail label: G4S-Guards-Sync (processed emails get labeled G4S-Guards-Synced).`;
+      state.els.emailMeta.textContent = `Last email sync: ${state.emailSyncLastRunAt} · Optional Gmail label: G4S-Guards-Sync (processed emails get labeled Processed).`;
     }
     if (!payload.keyConfigured) {
       showBanner(
@@ -432,7 +432,7 @@ async function runTask(task) {
         } else {
           state.emailSyncLastRunAt = String(innerResult.ranAt || '');
           if (state.els.emailMeta && state.emailSyncLastRunAt) {
-            state.els.emailMeta.textContent = `Last email sync: ${state.emailSyncLastRunAt} · Optional Gmail label: G4S-Guards-Sync (processed emails get labeled G4S-Guards-Synced).`;
+            state.els.emailMeta.textContent = `Last email sync: ${state.emailSyncLastRunAt} · Optional Gmail label: G4S-Guards-Sync (processed emails get labeled Processed).`;
           }
           showBanner(
             errCount > 0 ? 'info' : 'success',

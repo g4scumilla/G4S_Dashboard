@@ -5164,7 +5164,7 @@ function extractBankAccountsFromSheet_(payload) {
 // ============================================================================
 
 const EMAIL_SYNC_LABEL_PENDING_ = 'G4S-Guards-Sync';
-const EMAIL_SYNC_LABEL_DONE_ = 'G4S-Guards-Synced';
+const EMAIL_SYNC_LABEL_DONE_ = 'Processed';
 const EMAIL_SYNC_TRIGGER_FN_ = 'runScheduledEmailGuardsSync';
 const EMAIL_SYNC_PROP_SENDERS_ = 'EMAIL_SYNC_ALLOWED_SENDERS';
 const EMAIL_SYNC_PROP_KEYWORD_ = 'EMAIL_SYNC_SUBJECT_KEYWORD';
