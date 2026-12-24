@@ -19783,6 +19783,102 @@ html.dark #ata-recent-logs-section .ata-table tbody tr:hover td {
   border-bottom: 0;
 }
 
+@media (min-width: 641px) {
+  #ata-recent-logs-section .ata-table-scroll,
+  #ata-recent-logs-section .ata-table-scroll-fit {
+    overflow-x: hidden;
+  }
+
+  #ata-recent-logs-section .ata-table {
+    width: 100%;
+    table-layout: fixed;
+  }
+
+  #ata-recent-logs-section .ata-table thead th {
+    white-space: normal;
+    line-height: 1.2;
+    word-break: normal;
+    overflow-wrap: break-word;
+  }
+
+  #ata-recent-logs-section .ata-table tbody td {
+    min-width: 0;
+    overflow-wrap: break-word;
+    word-break: break-word;
+    vertical-align: top;
+  }
+
+  #ata-recent-logs-section .ata-table th:nth-child(1),
+  #ata-recent-logs-section .ata-table td:nth-child(1) { width: 4%; }
+  #ata-recent-logs-section .ata-table th:nth-child(2),
+  #ata-recent-logs-section .ata-table td:nth-child(2) { width: 9%; }
+  #ata-recent-logs-section .ata-table th:nth-child(3),
+  #ata-recent-logs-section .ata-table td:nth-child(3) { width: 13%; }
+  #ata-recent-logs-section .ata-table th:nth-child(4),
+  #ata-recent-logs-section .ata-table td:nth-child(4) { width: 10%; }
+  #ata-recent-logs-section .ata-table th:nth-child(5),
+  #ata-recent-logs-section .ata-table td:nth-child(5) { width: 18%; }
+  #ata-recent-logs-section .ata-table th:nth-child(6),
+  #ata-recent-logs-section .ata-table td:nth-child(6) { width: 18%; }
+  #ata-recent-logs-section .ata-table th:nth-child(7),
+  #ata-recent-logs-section .ata-table td:nth-child(7) { width: 8%; }
+  #ata-recent-logs-section .ata-table th:nth-child(8),
+  #ata-recent-logs-section .ata-table td:nth-child(8) { width: 9%; }
+  #ata-recent-logs-section .ata-table th:nth-child(9),
+  #ata-recent-logs-section .ata-table td:nth-child(9) { width: 11%; }
+
+  #ata-recent-logs-section .ata-time-loc-cell,
+  #ata-recent-logs-section .ata-cell-loc {
+    width: 100%;
+    min-width: 0;
+  }
+
+  #ata-recent-logs-section .ata-loc-link,
+  #ata-onduty-section .ata-onduty-details .ata-loc-link {
+    display: inline-flex;
+    align-items: flex-start;
+    max-width: 100%;
+    min-width: 0;
+    gap: 3px;
+    line-height: 1.25;
+  }
+
+  #ata-recent-logs-section .ata-loc-pin,
+  #ata-onduty-section .ata-onduty-details .ata-loc-pin {
+    margin-top: 1px;
+    flex-shrink: 0;
+  }
+
+  #ata-recent-logs-section .ata-loc-text,
+  #ata-onduty-section .ata-onduty-details .ata-loc-text {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: unset;
+    overflow-wrap: anywhere;
+    line-height: 1.25;
+  }
+
+  #ata-recent-logs-section .ata-table td[data-col="zone"] .ata-trunc {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: unset;
+  }
+
+  #ata-recent-logs-section .att-pic-pair {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px;
+    align-items: center;
+  }
+
+  #ata-recent-logs-section .ata-rem-pill {
+    white-space: normal;
+    line-height: 1.2;
+    padding: 2px 5px;
+    text-align: left;
+  }
+}
+
 /* Clean Audit Logs Rows & Controls */
 #ata-audit-logs-section .ata-audit-controls {
   gap: 6px;
@@ -20331,7 +20427,7 @@ html.dark #ata-audit-logs-section .ata-audit-row:focus-visible {
    ============================================================================ */
 .ata-logs-switcher-row {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   width: 100%;
 }

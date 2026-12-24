@@ -86,8 +86,8 @@ const ataState = {
     attendance: []
   },
   sheetRecords: [],
-  recentExpanded: false,
-  recentVisibleLimit: 8,
+  recentExpanded: true,
+  recentVisibleLimit: 4,
   auditExpanded: false,
   auditVisibleLimit: 25,
   auditFilters: {
@@ -3339,15 +3339,90 @@ function formatReverseGeoName(data) {
   return '';
 }
 
+const RAW_COORD_TEXT_RE = /^\s*-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?\s*$/;
+
+function isRawCoordText(str) {
+  return RAW_COORD_TEXT_RE.test(String(str || ''));
+}
+
+function formatBigDataCloudName(data) {
+  if (!data || typeof data !== 'object') return '';
+  const locality = String(data.locality || '').trim();
+  const city = String(data.city || data.principalSubdivision || '').trim();
+  if (locality && city && locality.toLowerCase() !== city.toLowerCase()) {
+    return `${locality}, ${city}`;
+  }
+  return locality || city;
+}
+
 function applyResolvedLocationName(geoKey, placeName) {
-  if (!placeName) return;
+  if (!placeName || isRawCoordText(placeName)) return;
   const escaped = geoKey.replace(/"/g, '\\"');
   document.querySelectorAll(`[data-geo-key="${escaped}"]`).forEach((el) => {
     const lbl = el.querySelector('.ata-loc-text');
     if (lbl) lbl.textContent = placeName;
     const prefix = el.dataset.geoPrefix || 'Location';
+    el.dataset.geoResolved = '1';
     el.title = `${prefix}: ${placeName} (open in Google Maps)`;
   });
+}
+
+async function resolvePlaceNameFromApis(lat, lng) {
+  let usedDirectNominatim = false;
+
+  // 1) Same-origin server proxy (works reliably on laptop/Windows/ChromeOS with proper User-Agent)
+  try {
+    const resp = await fetch(
+      `/api/reverse-geo?lat=${encodeURIComponent(lat)}&lng=${encodeURIComponent(lng)}`,
+      { headers: { Accept: 'application/json' } }
+    );
+    if (resp.ok) {
+      const json = await resp.json();
+      const named = String(json?.placeName || '').trim();
+      if (named && !isRawCoordText(named)) {
+        return { named, usedDirectNominatim };
+      }
+    }
+  } catch (_) {
+    // Fall back to CORS-friendly public API below
+  }
+
+  // 2) BigDataCloud client reverse geocoding (CORS-friendly, fast, no key required)
+  try {
+    const bdcUrl = `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${encodeURIComponent(
+      lat
+    )}&longitude=${encodeURIComponent(lng)}&localityLanguage=en`;
+    const bdcResp = await fetch(bdcUrl, { headers: { Accept: 'application/json' } });
+    if (bdcResp.ok) {
+      const json = await bdcResp.json();
+      const named = formatBigDataCloudName(json);
+      if (named && !isRawCoordText(named)) {
+        return { named, usedDirectNominatim };
+      }
+    }
+  } catch (_) {
+    // Fall back to Nominatim below
+  }
+
+  // 3) OpenStreetMap Nominatim direct fallback
+  try {
+    usedDirectNominatim = true;
+    const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(
+      lat
+    )}&lon=${encodeURIComponent(lng)}&zoom=16&accept-language=en`;
+    const resp = await fetch(url, { headers: { Accept: 'application/json' } });
+    if (resp.ok) {
+      const json = await resp.json();
+      const named = formatReverseGeoName(json);
+      if (named && !isRawCoordText(named)) {
+        return { named, usedDirectNominatim };
+      }
+    }
+  } catch (_) {
+    // Keep fallback named label silently if offline
+  }
+
+  return { named: '', usedDirectNominatim };
 }
 
 async function processGeoQueue() {
@@ -3356,29 +3431,28 @@ async function processGeoQueue() {
   while (geoQueue.length > 0) {
     const { key, lat, lng } = geoQueue.shift();
     const cache = loadGeoNameCache();
-    if (cache[key]) {
-      applyResolvedLocationName(key, cache[key]);
+    const cached = cache[key] && !isRawCoordText(cache[key]) ? cache[key] : '';
+    if (cached) {
+      applyResolvedLocationName(key, cached);
+      geoInFlight.delete(key);
       continue;
     }
+    let delayMs = 80;
     try {
-      const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}&zoom=16&accept-language=en`;
-      const resp = await fetch(url, { headers: { Accept: 'application/json' } });
-      if (resp.ok) {
-        const json = await resp.json();
-        const named = formatReverseGeoName(json);
-        if (named) {
-          cache[key] = named;
-          saveGeoNameCache();
-          applyResolvedLocationName(key, named);
-        }
+      const { named, usedDirectNominatim } = await resolvePlaceNameFromApis(lat, lng);
+      if (named) {
+        cache[key] = named;
+        saveGeoNameCache();
+        applyResolvedLocationName(key, named);
       }
+      if (usedDirectNominatim) delayMs = 1100;
     } catch (_) {
-      // Keep fallback named label silently if offline
+      // Ignore silently
     } finally {
       geoInFlight.delete(key);
     }
     if (geoQueue.length > 0) {
-      await new Promise((r) => setTimeout(r, 1050));
+      await new Promise((r) => setTimeout(r, delayMs));
     }
   }
   geoQueueRunning = false;
@@ -3386,14 +3460,16 @@ async function processGeoQueue() {
 
 function queueReverseGeocode(key, lat, lng) {
   const cache = loadGeoNameCache();
-  if (cache[key] || geoInFlight.has(key)) return;
+  const cached = cache[key] && !isRawCoordText(cache[key]) ? cache[key] : '';
+  if (cached || geoInFlight.has(key)) return;
   geoInFlight.set(key, true);
   geoQueue.push({ key, lat, lng });
   processGeoQueue();
 }
 
 function buildLocationNode(lat, lng, titlePrefix = 'Location', namedHint = '') {
-  const cleanHint = String(namedHint || '').trim();
+  const rawHint = String(namedHint || '').trim();
+  const cleanHint = rawHint && rawHint !== '--' && !isRawCoordText(rawHint) ? rawHint : '';
   const nLat = typeof lat === 'number' ? lat : (lat !== null && lat !== undefined && lat !== '' ? Number(lat) : NaN);
   const nLng = typeof lng === 'number' ? lng : (lng !== null && lng !== undefined && lng !== '' ? Number(lng) : NaN);
   const valid = Number.isFinite(nLat) && Number.isFinite(nLng) && (Math.abs(nLat) > 0.0001 || Math.abs(nLng) > 0.0001);
@@ -3401,14 +3477,14 @@ function buildLocationNode(lat, lng, titlePrefix = 'Location', namedHint = '') {
   if (!valid) {
     const empty = document.createElement('span');
     empty.className = 'ata-loc-empty';
-    empty.textContent = '--';
+    empty.textContent = cleanHint || '--';
     return empty;
   }
 
   const geoKey = `${nLat.toFixed(4)},${nLng.toFixed(4)}`;
   const cache = loadGeoNameCache();
-  const cachedName = cache[geoKey] || '';
-  const initialLabel = cachedName || (cleanHint && cleanHint !== '--' ? cleanHint : 'View on Map');
+  const cachedName = cache[geoKey] && !isRawCoordText(cache[geoKey]) ? cache[geoKey] : '';
+  const initialLabel = cachedName || cleanHint || 'Locating...';
 
   const link = document.createElement('a');
   link.className = 'ata-loc-link';
@@ -3417,11 +3493,12 @@ function buildLocationNode(lat, lng, titlePrefix = 'Location', namedHint = '') {
   link.rel = 'noopener noreferrer';
   link.dataset.geoKey = geoKey;
   link.dataset.geoPrefix = titlePrefix;
+  if (cachedName) link.dataset.geoResolved = '1';
   link.title = `${titlePrefix}: ${initialLabel} (open in Google Maps)`;
   link.innerHTML =
     '<svg class="ata-loc-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>';
   const txt = document.createElement('span');
-  txt.className = 'ata-loc-text ata-trunc';
+  txt.className = 'ata-loc-text';
   txt.textContent = initialLabel;
   link.appendChild(txt);
 
@@ -3987,24 +4064,14 @@ function appendAttendanceTableRow(tbody, item, idx) {
 }
 
 function syncRecentLogsExpandUi() {
-  const expanded = Boolean(ataState.recentExpanded);
-  if (ataEls.recentToggleBtn) {
-    ataEls.recentToggleBtn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
-    ataEls.recentToggleBtn.classList.toggle('is-expanded', expanded);
-  }
   if (ataEls.recentLogsBody) {
-    ataEls.recentLogsBody.classList.toggle('hidden', !expanded);
-  }
-  if (ataEls.recentToggleLabel) {
-    ataEls.recentToggleLabel.textContent = expanded
-      ? (t('ata.recent.collapse') || 'Collapse')
-      : (t('ata.recent.expand') || 'Expand');
+    ataEls.recentLogsBody.classList.remove('hidden');
   }
 }
 
 function renderRecentLogs() {
   const all = getAllRecords().map(classifyAttendanceRecord);
-  const limit = Math.max(8, Number(ataState.recentVisibleLimit) || 8);
+  const limit = Math.max(4, Number(ataState.recentVisibleLimit) || 4);
   const recent = all.slice(0, limit);
 
   if (ataEls.recentCountPill) {
@@ -4023,9 +4090,10 @@ function renderRecentLogs() {
     const remaining = all.length - recent.length;
     ataEls.recentLoadMoreBtn.classList.toggle('hidden', remaining <= 0);
     if (remaining > 0) {
+      const nextBatch = Math.min(4, remaining);
       const baseLabel = t('ata.recent.showMore') || 'Show More';
       const lblEl = ataEls.recentLoadMoreLabel || ataEls.recentLoadMoreBtn;
-      lblEl.textContent = `${baseLabel} (${remaining})`;
+      lblEl.textContent = `${baseLabel} (+${nextBatch})`;
     }
   }
 
@@ -7683,7 +7751,7 @@ export function initAttendanceAdminModule(portalRef) {
       if (ataState.recentExpanded) {
         ataState.auditExpanded = false;
         syncAuditLogsExpandUi();
-        ataState.recentVisibleLimit = 8;
+        ataState.recentVisibleLimit = 4;
         renderRecentLogs();
       } else {
         syncRecentLogsExpandUi();
@@ -7693,7 +7761,7 @@ export function initAttendanceAdminModule(portalRef) {
 
   if (ataEls.recentLoadMoreBtn) {
     ataEls.recentLoadMoreBtn.addEventListener('click', () => {
-      ataState.recentVisibleLimit = (Number(ataState.recentVisibleLimit) || 8) + 8;
+      ataState.recentVisibleLimit = (Number(ataState.recentVisibleLimit) || 4) + 4;
       renderRecentLogs();
     });
   }
@@ -7701,10 +7769,6 @@ export function initAttendanceAdminModule(portalRef) {
   if (ataEls.auditToggleBtn) {
     ataEls.auditToggleBtn.addEventListener('click', () => {
       ataState.auditExpanded = !ataState.auditExpanded;
-      if (ataState.auditExpanded) {
-        ataState.recentExpanded = false;
-        syncRecentLogsExpandUi();
-      }
       syncAuditLogsExpandUi();
       if (ataState.auditExpanded) {
         renderAuditLogs();

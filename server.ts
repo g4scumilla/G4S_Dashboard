@@ -534,6 +534,107 @@ async function startServer() {
     });
   });
 
+  app.get('/api/reverse-geo', async (req, res) => {
+    const lat = Number(req.query.lat);
+    const lng = Number(req.query.lng);
+    if (
+      !Number.isFinite(lat) ||
+      !Number.isFinite(lng) ||
+      lat < -90 ||
+      lat > 90 ||
+      lng < -180 ||
+      lng > 180 ||
+      (Math.abs(lat) < 0.0001 && Math.abs(lng) < 0.0001)
+    ) {
+      return res.status(400).json({ ok: false, placeName: '', error: 'Invalid coordinates.' });
+    }
+
+    const pick = (...vals: unknown[]) => {
+      for (const v of vals) {
+        const s = String(v || '').trim();
+        if (s) return s;
+      }
+      return '';
+    };
+
+    try {
+      const nomUrl = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(
+        lat
+      )}&lon=${encodeURIComponent(lng)}&zoom=16&accept-language=en`;
+      const nomResp = await fetch(nomUrl, {
+        headers: {
+          Accept: 'application/json',
+          'User-Agent': 'g4s-cumilla-dashboard/1.0'
+        }
+      });
+      if (nomResp.ok) {
+        const data = (await nomResp.json().catch(() => null)) as Record<string, unknown> | null;
+        if (data && typeof data === 'object') {
+          const addr = (data.address && typeof data.address === 'object' ? data.address : {}) as Record<
+            string,
+            unknown
+          >;
+          const primary = pick(
+            addr.neighbourhood,
+            addr.suburb,
+            addr.road,
+            addr.quarter,
+            addr.village,
+            addr.hamlet,
+            addr.town,
+            data.name
+          );
+          const secondary = pick(addr.city, addr.town, addr.county, addr.state_district);
+          const placeName =
+            primary && secondary && primary.toLowerCase() !== secondary.toLowerCase()
+              ? `${primary}, ${secondary}`
+              : primary ||
+                secondary ||
+                (typeof data.display_name === 'string'
+                  ? data.display_name
+                      .split(',')
+                      .slice(0, 2)
+                      .map((s) => s.trim())
+                      .filter(Boolean)
+                      .join(', ')
+                  : '');
+          if (placeName) {
+            res.setHeader('Cache-Control', 'public, max-age=86400');
+            return res.json({ ok: true, placeName, provider: 'nominatim' });
+          }
+        }
+      }
+    } catch {
+      // Fall back to BigDataCloud below
+    }
+
+    try {
+      const bdcUrl = `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${encodeURIComponent(
+        lat
+      )}&longitude=${encodeURIComponent(lng)}&localityLanguage=en`;
+      const bdcResp = await fetch(bdcUrl, { headers: { Accept: 'application/json' } });
+      if (bdcResp.ok) {
+        const data = (await bdcResp.json().catch(() => null)) as Record<string, unknown> | null;
+        if (data && typeof data === 'object') {
+          const locality = pick(data.locality);
+          const city = pick(data.city, data.principalSubdivision);
+          const placeName =
+            locality && city && locality.toLowerCase() !== city.toLowerCase()
+              ? `${locality}, ${city}`
+              : locality || city;
+          if (placeName) {
+            res.setHeader('Cache-Control', 'public, max-age=86400');
+            return res.json({ ok: true, placeName, provider: 'bigdatacloud' });
+          }
+        }
+      }
+    } catch {
+      // Handled below
+    }
+
+    return res.status(502).json({ ok: false, placeName: '' });
+  });
+
   app.get('/api/app-version', async (_req, res) => {
     const fallbackApkUrl = 'https://github.com/g4scumilla/G4S_Dashboard/releases/latest/download/app-release.apk';
     const fallbackPageUrl = 'https://github.com/g4scumilla/G4S_Dashboard/releases/latest';

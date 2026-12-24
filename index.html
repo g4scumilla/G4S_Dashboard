@@ -2111,64 +2111,9 @@
                 <div id="ata-onduty-list" class="ata-onduty-list"></div>
               </section>
 
-              <!-- 2 & 3. Side-by-Side Switcher Tiles for Attendance Logs & Masterlogs -->
-              <div class="ata-logs-switcher-row ata-nonprint" role="group" aria-label="Logs">
-                <button
-                  type="button"
-                  id="ata-recent-toggle-btn"
-                  class="ata-log-tile ata-log-tile-amber"
-                  aria-expanded="false"
-                  aria-controls="ata-recent-logs-body"
-                >
-                  <div class="ata-log-tile-top">
-                    <span class="ata-title-icon ata-title-icon-sm ata-title-icon-logs" aria-hidden="true">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/></svg>
-                    </span>
-                    <span class="ata-log-tile-action">
-                      <span id="ata-recent-toggle-label" class="ata-log-tile-action-lbl" data-i18n="ata.recent.expand">Expand</span>
-                      <span class="ata-log-tile-chev" aria-hidden="true">
-                        <svg class="ata-collapse-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                          <path d="m6 9 6 6 6-6"></path>
-                        </svg>
-                      </span>
-                    </span>
-                  </div>
-                  <div class="ata-log-tile-copy">
-                    <h3 id="ata-recent-title" class="ata-log-tile-title" data-i18n="ata.recent.title">Attendance Logs</h3>
-                    <p id="ata-recent-meta" class="ata-log-tile-meta">Total Logs: 0</p>
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  id="ata-audit-toggle-btn"
-                  class="ata-log-tile ata-log-tile-blue"
-                  aria-expanded="false"
-                  aria-controls="ata-audit-logs-body"
-                >
-                  <div class="ata-log-tile-top">
-                    <span class="ata-title-icon ata-title-icon-sm ata-title-icon-audit" aria-hidden="true">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6"/><path d="M9 16h4"/></svg>
-                    </span>
-                    <span class="ata-log-tile-action">
-                      <span id="ata-audit-toggle-label" class="ata-log-tile-action-lbl" data-i18n="ata.audit.expand">Expand</span>
-                      <span class="ata-log-tile-chev" aria-hidden="true">
-                        <svg class="ata-collapse-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                          <path d="m6 9 6 6 6-6"></path>
-                        </svg>
-                      </span>
-                    </span>
-                  </div>
-                  <div class="ata-log-tile-copy">
-                    <h3 id="ata-audit-title" class="ata-log-tile-title" data-i18n="ata.audit.title">Masterlogs</h3>
-                    <p id="ata-audit-meta" class="ata-log-tile-meta">Total Logs: 0</p>
-                  </div>
-                </button>
-              </div>
-
-              <!-- 2. Attendance Logs Full-Width Panel (opens below tiles) -->
-              <section id="ata-recent-logs-section" class="ata-card ata-compact-card ata-log-panel ata-log-panel-amber ata-nonprint" aria-labelledby="ata-recent-title">
-                <div id="ata-recent-logs-body" class="ata-collapsible-body hidden">
+              <!-- 2. Recent Attendance Logs Panel (always visible, 4 initially + 4 per Show More) -->
+              <section id="ata-recent-logs-section" class="ata-card ata-compact-card ata-log-panel ata-log-panel-amber ata-nonprint" aria-label="Recent Attendance Logs">
+                <div id="ata-recent-logs-body" class="ata-collapsible-body">
                   <div class="ata-table-scroll ata-table-scroll-fit">
                     <table class="ata-table ata-table-mobile-fit">
                       <thead>
@@ -2195,6 +2140,35 @@
                   </div>
                 </div>
               </section>
+
+              <!-- 3. Masterlogs Toggle Tile & Panel -->
+              <div class="ata-logs-switcher-row ata-nonprint" role="group" aria-label="Masterlogs">
+                <button
+                  type="button"
+                  id="ata-audit-toggle-btn"
+                  class="ata-log-tile ata-log-tile-blue"
+                  aria-expanded="false"
+                  aria-controls="ata-audit-logs-body"
+                >
+                  <div class="ata-log-tile-top">
+                    <span class="ata-title-icon ata-title-icon-sm ata-title-icon-audit" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6"/><path d="M9 16h4"/></svg>
+                    </span>
+                    <span class="ata-log-tile-action">
+                      <span id="ata-audit-toggle-label" class="ata-log-tile-action-lbl" data-i18n="ata.audit.expand">Expand</span>
+                      <span class="ata-log-tile-chev" aria-hidden="true">
+                        <svg class="ata-collapse-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="m6 9 6 6 6-6"></path>
+                        </svg>
+                      </span>
+                    </span>
+                  </div>
+                  <div class="ata-log-tile-copy">
+                    <h3 id="ata-audit-title" class="ata-log-tile-title" data-i18n="ata.audit.title">Masterlogs</h3>
+                    <p id="ata-audit-meta" class="ata-log-tile-meta">Total Logs: 0</p>
+                  </div>
+                </button>
+              </div>
 
               <!-- 3. Masterlogs Full-Width Panel (opens below tiles) -->
               <section id="ata-audit-logs-section" class="ata-card ata-compact-card ata-log-panel ata-log-panel-blue ata-nonprint" aria-labelledby="ata-audit-title">
