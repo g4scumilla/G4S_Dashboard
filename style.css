@@ -23582,6 +23582,22 @@ html.dark .tools-imprest-bn-banner.is-payable .tools-imprest-bn-text {
   order: 5;
 }
 
+#tools-menu-view.is-dev-first > [data-tools-section='dev'] {
+  order: 1;
+}
+
+#tools-menu-view.is-dev-first > [data-tools-section='admin'] {
+  order: 2;
+}
+
+#tools-menu-view.is-dev-first .tools-menu-filter-tabs [data-tools-filter='dev'] {
+  order: 1;
+}
+
+#tools-menu-view.is-dev-first .tools-menu-filter-tabs [data-tools-filter='admin'] {
+  order: 2;
+}
+
 #tools-admin-section .tools-card-heading-group,
 #tools-developer-section .tools-card-heading-group,
 #brimp-menu-grid .tools-card-heading-group {

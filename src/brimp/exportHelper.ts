@@ -413,7 +413,6 @@ export interface LedgerPdfOptions {
   staffMeta?: {
     name: string;
     desig: string;
-    g4sId: string;
     phone: string;
   } | null;
   openingBalStr: string;
@@ -582,7 +581,7 @@ export async function generateLedgerA4Pdf(opts: LedgerPdfOptions): Promise<jsPDF
       ctx.fillStyle = '#475569';
       ctx.font = `700 13.5px ${FONT_SANS}`;
       ctx.fillText(
-        `${staffMeta.desig || 'Personnel'} · ID: ${staffMeta.g4sId}`,
+        staffMeta.desig || 'Personnel',
         PAGE_MARGIN_X + 18,
         y + 42
       );
@@ -692,7 +691,6 @@ export async function generateLedgerA4Pdf(opts: LedgerPdfOptions): Promise<jsPDF
 
 export interface SummaryPdfStaffRow {
   sl: number;
-  g4sId: string;
   name: string;
   desig: string;
   phone: string;
@@ -723,11 +721,10 @@ export async function generateSummaryA4Pdf(opts: {
 
   const cols: TableColumnSpec[] = [
     { label: 'SL', width: 58, align: 'center' },
-    { label: 'STAFF ID', width: 138, align: 'left', mono: true },
-    { label: 'PERSONNEL NAME', width: 290, align: 'left' },
-    { label: 'DESIGNATION', width: 205, align: 'left' },
-    { label: 'CONTACT', width: 205, align: 'left' },
-    { label: 'CURRENT BALANCE', width: CONTENT_W - (58 + 138 + 290 + 205 + 205), align: 'right' },
+    { label: 'PERSONNEL NAME', width: 348, align: 'left' },
+    { label: 'DESIGNATION', width: 250, align: 'left' },
+    { label: 'CONTACT', width: 240, align: 'left' },
+    { label: 'CURRENT BALANCE', width: CONTENT_W - (58 + 348 + 250 + 240), align: 'right' },
   ];
 
   const padX = 10;
@@ -742,9 +739,9 @@ export async function generateSummaryA4Pdf(opts: {
       await yieldToUi();
     }
     const r = rows[i];
-    const nameLines = wrapTextLines(ctx, r.name || '-', cols[2].width - padX * 2, `700 13.5px ${FONT_SANS}`);
-    const desigLines = wrapTextLines(ctx, r.desig || '-', cols[3].width - padX * 2, `500 13.5px ${FONT_SANS}`);
-    const phoneLines = wrapTextLines(ctx, r.phone || '-', cols[4].width - padX * 2, `500 13.5px ${FONT_SANS}`);
+    const nameLines = wrapTextLines(ctx, r.name || '-', cols[1].width - padX * 2, `700 13.5px ${FONT_SANS}`);
+    const desigLines = wrapTextLines(ctx, r.desig || '-', cols[2].width - padX * 2, `500 13.5px ${FONT_SANS}`);
+    const phoneLines = wrapTextLines(ctx, r.phone || '-', cols[3].width - padX * 2, `500 13.5px ${FONT_SANS}`);
     const maxLines = Math.max(1, nameLines.length, desigLines.length, phoneLines.length);
     const height = padY * 2 + maxLines * lineH;
 
@@ -753,7 +750,6 @@ export async function generateSummaryA4Pdf(opts: {
       bg: i % 2 === 1 ? '#f8fafc' : '#ffffff',
       cells: [
         { lines: [String(r.sl)], color: '#334155' },
-        { lines: [r.g4sId], color: '#334155', mono: true },
         { lines: nameLines, color: '#0f172a', bold: true },
         { lines: desigLines, color: '#334155' },
         { lines: phoneLines, color: '#334155' },
@@ -846,7 +842,6 @@ export async function generateOfficerA4Pdf(opts: {
   dateStr: string;
   staffName: string;
   desig: string;
-  g4sId: string;
   balanceStr: string;
   totalInStr: string;
   totalOutStr: string;
@@ -867,7 +862,6 @@ export async function generateOfficerA4Pdf(opts: {
     dateStr,
     staffName,
     desig,
-    g4sId,
     balanceStr,
     totalInStr,
     totalOutStr,
@@ -884,7 +878,6 @@ export async function generateOfficerA4Pdf(opts: {
     staffMeta: {
       name: staffName,
       desig: desig || 'Officer',
-      g4sId,
       phone: balanceStr,
     },
     openingBalStr: 'BDT 0.00',

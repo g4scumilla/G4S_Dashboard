@@ -5588,6 +5588,7 @@ function syncAppAuthChrome(anyLoggedIn) {
   const toolsMenuViewEl = els.toolsMenuView || document.getElementById('tools-menu-view');
   if (toolsMenuViewEl) {
     toolsMenuViewEl.classList.toggle('is-admin-first', adminOn);
+    toolsMenuViewEl.classList.toggle('is-dev-first', devOn);
   }
   const toolsAdminSection = document.getElementById('tools-admin-section');
   if (toolsAdminSection) {

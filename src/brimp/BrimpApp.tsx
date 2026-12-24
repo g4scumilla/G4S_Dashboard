@@ -421,7 +421,6 @@ export default function App({
   const [selectedStaff, setSelectedStaff] = useState<{
     id: string;
     name: string;
-    gid: string;
   } | null>(null);
   const [entryAmt, setEntryAmt] = useState('');
   const [entryCat, setEntryCat] = useState('Amount Advanced');
@@ -1084,17 +1083,8 @@ export default function App({
     setOfficerTxnVisibleLimit(3);
   }, [matchedOfficerAccount?.staffId]);
 
-  // Derived Sorted Staff Keys & G4S ID Helper
+  // Derived Sorted Staff Keys
   const sortedStaffKeys = useMemo(() => Object.keys(staffData).sort(), [staffData]);
-
-  const getStaffG4SId = useCallback(
-    (staffId: string) => {
-      const idx = sortedStaffKeys.indexOf(staffId);
-      if (idx === -1) return 'N/A';
-      return `G4SXXXX${(idx + 1).toString().padStart(2, '0')}`;
-    },
-    [sortedStaffKeys]
-  );
 
   // Derived Sorted Logs & Running Balances
   const logsWithBalData = useMemo(() => {
@@ -1662,12 +1652,14 @@ export default function App({
       return [
         '*G4S Cumilla Branch · Imprest Account*',
         `Date: ${getDhakaDate()}`,
-        `Staff ID: ${getStaffG4SId(memoData.id)}`,
         `Name: ${s.name}`,
+        s.clockUsername ? `Clock / Username: ${s.clockUsername}` : '',
         `Designation: ${s.desig || '-'}`,
         `Phone: ${s.phone || '-'}`,
         `Current Balance: ${fmt(bal)} ${balNote}`,
-      ].join('\n');
+      ]
+        .filter(Boolean)
+        .join('\n');
     }
 
     const txn = memoData;
@@ -1684,7 +1676,7 @@ export default function App({
       '*G4S Cumilla Branch · Transaction Update*',
       `TRXID: ${getTxnId(txn.key)}`,
       `Date: ${txn.date}`,
-      `Beneficiary: ${txn.staffName} (${getStaffG4SId(txn.staffId)})`,
+      `Beneficiary: ${txn.staffName}`,
       `Type: ${typeLabel}`,
       `Category: ${txn.cat || '-'}`,
       `Amount: ${fmt(txn.amount)}`,
@@ -1711,7 +1703,7 @@ export default function App({
         logoSrc: EMBEDDED_LOGO_B64,
         isStaff: true,
         headerLeft: `Generated: ${getDhakaDate()}`,
-        headerRight: `ID: ${getStaffG4SId(memoData.id)}`,
+        headerRight: s?.clockUsername ? `Clock: ${s.clockUsername}` : (s?.desig || 'Imprest Staff'),
         rows: [
           { label: 'Beneficiary', value: s?.name || memoData.name || '-', bold: true },
           { label: 'Designation', value: s?.desig || '-' },
@@ -1731,7 +1723,6 @@ export default function App({
 
     const data = memoData;
     const u = staffData[data.staffId];
-    const g4sUserId = getStaffG4SId(data.staffId);
     const tsDate = data.ts ? new Date(data.ts).toLocaleString('en-GB') : 'N/A';
 
     const staffLogs = logsWithBalData.enriched
@@ -1772,7 +1763,6 @@ export default function App({
       rows: [
         { label: 'Date & Time', value: tsDate },
         { label: 'Beneficiary', value: data.staffName, bold: true },
-        { label: 'Staff ID', value: g4sUserId },
         { label: 'Designation', value: u ? u.desig : '-' },
         { label: 'Type (Category)', value: `${txnTypeStr} (${data.cat || '-'})` },
         {
@@ -1930,7 +1920,6 @@ export default function App({
           const u = staffData[id];
           return {
             sl: idx + 1,
-            g4sId: `G4SXXXX${(idx + 1).toString().padStart(2, '0')}`,
             name: u.name,
             desig: u.desig || '-',
             phone: u.phone || '-',
@@ -1988,8 +1977,7 @@ export default function App({
       '',
       ...sortedStaffKeys.map((id, idx) => {
         const u = staffData[id];
-        const gid = `G4SXXXX${(idx + 1).toString().padStart(2, '0')}`;
-        return `${idx + 1}. ${u.name} (${gid}): ${fmt(u.balance)}`;
+        return `${idx + 1}. ${u.name}${u.desig ? ` (${u.desig})` : ''}: ${fmt(u.balance)}`;
       }),
     ];
     try {
@@ -2017,7 +2005,6 @@ export default function App({
           ? {
               name: targetStaff.name,
               desig: targetStaff.desig || 'Personnel',
-              g4sId: getStaffG4SId(reportStaffId),
               phone: targetStaff.phone || '-',
             }
           : null,
@@ -2084,7 +2071,6 @@ export default function App({
         dateStr: `${matchedOfficerAccount.activeMonthLabel} (Printed ${getDhakaDate()})`,
         staffName: matchedOfficerAccount.staff.name,
         desig: matchedOfficerAccount.staff.desig || 'Officer',
-        g4sId: getStaffG4SId(matchedOfficerAccount.staffId),
         balanceStr: fmt(matchedOfficerAccount.closingBalance),
         totalInStr: fmt(matchedOfficerAccount.totalIn),
         totalOutStr: fmt(matchedOfficerAccount.totalOut),
@@ -2172,29 +2158,28 @@ export default function App({
 
   // ==================== FILTERED LISTS & REPORT CALCULATIONS ====================
   const allStaffDirectory = useMemo(() => {
-    return sortedStaffKeys.map((id, index) => {
+    return sortedStaffKeys.map((id) => {
       const u = staffData[id];
-      const gid = `G4SXXXX${(index + 1).toString().padStart(2, '0')}`;
-      return { id, u, gid };
+      return { id, u };
     });
   }, [sortedStaffKeys, staffData]);
 
   const staffSearchResults = useMemo(() => {
     const q = staffSearchQuery.trim().toLowerCase();
     if (!q) return [];
-    return allStaffDirectory.filter(({ u, gid }) =>
-      `${u.name} ${gid} ${u.clockUsername || ''} ${u.desig} ${u.phone}`.toLowerCase().includes(q)
+    return allStaffDirectory.filter(({ u }) =>
+      `${u.name} ${u.clockUsername || ''} ${u.desig} ${u.phone}`.toLowerCase().includes(q)
     );
   }, [staffSearchQuery, allStaffDirectory]);
 
   const usersPageFiltered = useMemo(() => {
     const q = usersSearchQuery.trim().toLowerCase();
-    return allStaffDirectory.filter(({ u, gid }) => {
+    return allStaffDirectory.filter(({ u }) => {
       if (usersBalanceFilter === 'pos' && !(u.balance > 0)) return false;
       if (usersBalanceFilter === 'neg' && !(u.balance < 0)) return false;
       if (usersBalanceFilter === 'zero' && u.balance !== 0) return false;
       if (!q) return true;
-      return `${u.name} ${gid} ${u.clockUsername || ''} ${u.desig} ${u.phone} ${u.email}`
+      return `${u.name} ${u.clockUsername || ''} ${u.desig} ${u.phone} ${u.email}`
         .toLowerCase()
         .includes(q);
     });
@@ -2203,8 +2188,8 @@ export default function App({
   const staffMgmtFiltered = useMemo(() => {
     const q = staffMgmtSearch.trim().toLowerCase();
     if (!q) return allStaffDirectory;
-    return allStaffDirectory.filter(({ u, gid }) =>
-      `${u.name} ${gid} ${u.clockUsername || ''} ${u.desig} ${u.phone} ${u.email}`
+    return allStaffDirectory.filter(({ u }) =>
+      `${u.name} ${u.clockUsername || ''} ${u.desig} ${u.phone} ${u.email}`
         .toLowerCase()
         .includes(q)
     );
@@ -2323,7 +2308,7 @@ export default function App({
   const shareReportText = async () => {
     const targetName =
       !reportData.isMaster && staffData[reportStaffId]
-        ? `${staffData[reportStaffId].name} (${getStaffG4SId(reportStaffId)})`
+        ? staffData[reportStaffId].name
         : 'Master Ledger (All Personnel)';
     const text = [
       '*G4S Cumilla Branch · Ledger Summary*',
@@ -2902,7 +2887,10 @@ export default function App({
                               {matchedOfficerAccount.staff.name}
                             </h2>
                             <p className="text-[9px] font-bold text-slate-600 uppercase tracking-wider mt-0.5">
-                              {matchedOfficerAccount.staff.desig} · ID: {getStaffG4SId(matchedOfficerAccount.staffId)}
+                              {matchedOfficerAccount.staff.desig || 'Officer'}
+                              {matchedOfficerAccount.staff.clockUsername
+                                ? ` · ${matchedOfficerAccount.staff.clockUsername}`
+                                : ''}
                             </p>
                           </div>
                           <div className="text-right">
@@ -3260,7 +3248,7 @@ export default function App({
                                 <strong className="text-[var(--text-primary)]">
                                   {targetStaff?.name || req.staffName}
                                 </strong>{' '}
-                                ({getStaffG4SId(req.staffId)}) · {req.date} · {req.cat || 'TRX'}
+                                · {req.date} · {req.cat || 'TRX'}
                               </p>
                               {req.note && (
                                 <p className="text-[11px] text-[var(--text-secondary)] mt-1 break-words">
@@ -3416,7 +3404,6 @@ export default function App({
                   recentLogsFiltered.map((l) => {
                     const isInc = l.type === 'income';
                     const u = staffData[l.staffId];
-                    const staffGid = getStaffG4SId(l.staffId);
                     return (
                       <div
                         key={l.key}
@@ -3434,11 +3421,6 @@ export default function App({
                             <span className="inline-flex items-center gap-1">
                               <i className="fa-regular fa-calendar text-[9.5px]"></i>
                               {l.date}
-                            </span>
-                            <span aria-hidden="true">·</span>
-                            <span className="font-mono inline-flex items-center gap-1">
-                              <i className="fa-solid fa-id-badge text-[9.5px] text-[var(--accent)]"></i>
-                              {staffGid}
                             </span>
                           </div>
                           <span
@@ -3581,7 +3563,7 @@ export default function App({
                   <input
                     id="staff-search"
                     type="text"
-                    placeholder="Tap 'Browse All' or search by name / ID..."
+                    placeholder="Tap 'Browse All' or search by name, clock, or phone..."
                     value={staffSearchQuery}
                     onChange={(e) => {
                       setStaffSearchQuery(e.target.value);
@@ -3606,11 +3588,11 @@ export default function App({
                     (staffSearchQuery.trim().length > 0
                       ? staffSearchResults
                       : allStaffDirectory
-                    ).map(({ id, u, gid }) => (
+                    ).map(({ id, u }) => (
                       <div
                         key={id}
                         onClick={() => {
-                          setSelectedStaff({ id, name: u.name, gid });
+                          setSelectedStaff({ id, name: u.name });
                           setStaffSearchQuery('');
                           setShowStaffBrowse(false);
                         }}
@@ -3621,7 +3603,8 @@ export default function App({
                             {u.name}
                           </p>
                           <p className="text-[10px] text-[var(--text-secondary)] font-semibold truncate">
-                            {gid} · {u.desig}
+                            {u.desig || 'Staff'}
+                            {u.clockUsername ? ` · ${u.clockUsername}` : ''}
                           </p>
                         </div>
                         <span
@@ -3660,8 +3643,8 @@ export default function App({
                           id="sel-id"
                           className="text-[10px] font-mono font-bold text-[var(--text-secondary)] mt-0.5"
                         >
-                          {selectedStaff.gid}
-                          {curStaff?.desig ? ` · ${curStaff.desig}` : ''}
+                          {curStaff?.desig || 'Staff'}
+                          {curStaff?.clockUsername ? ` · ${curStaff.clockUsername}` : ''}
                         </p>
                       </div>
                       <button
@@ -3947,7 +3930,7 @@ export default function App({
                 <i className="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-[11px] text-[var(--text-secondary)]"></i>
                 <input
                   type="text"
-                  placeholder="Search staff by name, ID, designation or phone..."
+                  placeholder="Search staff by name, clock, designation or phone..."
                   value={usersSearchQuery}
                   onChange={(e) => setUsersSearchQuery(e.target.value)}
                   className="form-input !pl-8 !py-2 !text-xs"
@@ -3988,7 +3971,7 @@ export default function App({
                   </p>
                 </div>
               ) : (
-                usersPageFiltered.map(({ id, u, gid }) => {
+                usersPageFiltered.map(({ id, u }) => {
                   const initials = u.name
                     ? u.name
                         .split(' ')
@@ -4017,10 +4000,7 @@ export default function App({
                               {u.name}
                             </h4>
                             <p className="text-[11px] text-[var(--text-secondary)] truncate mt-0.5">
-                              <span className="font-mono text-[var(--accent)] font-semibold">
-                                {gid}
-                              </span>{' '}
-                              · {u.desig}
+                              {u.desig || 'Personnel'}
                             </p>
                           </div>
                         </div>
@@ -4073,7 +4053,7 @@ export default function App({
                         <button
                           type="button"
                           onClick={() => {
-                            setSelectedStaff({ id, name: u.name, gid });
+                            setSelectedStaff({ id, name: u.name });
                             setShowStaffBrowse(false);
                             showPage('entry-page');
                           }}
@@ -4158,7 +4138,6 @@ export default function App({
                     <thead>
                       <tr className="bg-slate-100 text-[8.5px] text-slate-700 border-b border-slate-200">
                         <th className="p-2 border border-slate-300 text-left">SL</th>
-                        <th className="p-2 border border-slate-300 text-left">STAFF ID</th>
                         <th className="p-2 border border-slate-300 text-left">PERSONNEL NAME</th>
                         <th className="p-2 border border-slate-300 text-left">DESIGNATION</th>
                         <th className="p-2 border border-slate-300 text-left">CONTACT</th>
@@ -4168,14 +4147,10 @@ export default function App({
                     <tbody className="text-slate-800">
                       {sortedStaffKeys.map((id, idx) => {
                         const u = staffData[id];
-                        const gid = `G4SXXXX${(idx + 1).toString().padStart(2, '0')}`;
                         return (
                           <tr key={id} className="text-[9px]">
                             <td className="p-2 border border-slate-300 text-slate-700">
                               {idx + 1}
-                            </td>
-                            <td className="p-2 border border-slate-300 text-slate-700 font-mono">
-                              {gid}
                             </td>
                             <td className="p-2 border border-slate-300 text-slate-800 font-bold">
                               {u.name}
@@ -4316,7 +4291,7 @@ export default function App({
                   <input
                     id="lookup-trxid"
                     type="text"
-                    placeholder="e.g., G4SXXXXXX or staff name or 500..."
+                    placeholder="e.g., TRXID, staff name, or 500..."
                     value={lookupTrxId}
                     onChange={(e) => setLookupTrxId(e.target.value)}
                     className="form-input !pl-10 font-mono"
@@ -4353,12 +4328,6 @@ export default function App({
                       <div className="nexus-row">
                         <span className="nexus-key">Beneficiary</span>
                         <span className="nexus-val">: {item.staffName}</span>
-                      </div>
-                      <div className="nexus-row">
-                        <span className="nexus-key">Staff ID</span>
-                        <span className="nexus-val">
-                          : {getStaffG4SId(item.staffId)}
-                        </span>
                       </div>
                       <div className="nexus-row">
                         <span className="nexus-key">Type</span>
@@ -4507,12 +4476,11 @@ export default function App({
                   No Personnel Data
                 </p>
               ) : (
-                staffMgmtFiltered.map(({ id, u, gid }) => {
-                  const g4sUserId = gid;
+                staffMgmtFiltered.map(({ id, u }) => {
                   return (
                     <div key={id} className="staff-directory-card">
                       <div className="nexus-header !bg-gradient-to-r from-[rgba(16,185,129,0.08)] via-transparent to-[rgba(14,165,233,0.08)]">
-                        <span className="nexus-header-label">{g4sUserId}</span>
+                        <span className="nexus-header-label">{u.desig || 'Personnel'}</span>
                       </div>
                       <div className="nexus-body">
                         <div className="nexus-row">
@@ -4626,9 +4594,10 @@ export default function App({
                   className="form-select !py-2 !text-xs"
                 >
                   <option value="">All Staff Members</option>
-                  {allStaffDirectory.map(({ id, u, gid }) => (
+                  {allStaffDirectory.map(({ id, u }) => (
                     <option key={id} value={id}>
-                      {u.name} ({gid})
+                      {u.name}
+                      {u.desig ? ` (${u.desig})` : ''}
                     </option>
                   ))}
                 </select>
@@ -4733,7 +4702,6 @@ export default function App({
                 historyLogsFiltered.map((l) => {
                   const isInc = l.type === 'income';
                   const u = staffData[l.staffId];
-                  const staffGid = getStaffG4SId(l.staffId);
                   return (
                     <div
                       key={l.key}
@@ -4751,11 +4719,6 @@ export default function App({
                           <span className="inline-flex items-center gap-1">
                             <i className="fa-regular fa-calendar text-[9.5px]"></i>
                             {l.date}
-                          </span>
-                          <span aria-hidden="true">·</span>
-                          <span className="font-mono inline-flex items-center gap-1">
-                            <i className="fa-solid fa-id-badge text-[9.5px] text-[var(--accent)]"></i>
-                            {staffGid}
                           </span>
                         </div>
                         <span
@@ -4946,10 +4909,10 @@ export default function App({
                   className="form-select !py-2 !text-xs"
                 >
                   <option value="">All Personnel (Master Ledger)</option>
-                  {sortedStaffKeys.map((id, idx) => (
+                  {sortedStaffKeys.map((id) => (
                     <option key={id} value={id}>
-                      {staffData[id].name} (G4SXXXX
-                      {(idx + 1).toString().padStart(2, '0')})
+                      {staffData[id].name}
+                      {staffData[id].desig ? ` (${staffData[id].desig})` : ''}
                     </option>
                   ))}
                 </select>
@@ -5023,7 +4986,7 @@ export default function App({
                         </h3>
                         <p className="text-[11px] font-semibold text-[var(--text-secondary)] mt-0.5 truncate">
                           {!reportData.isMaster && staffData[reportStaffId]
-                            ? `${getStaffG4SId(reportStaffId)} · ${staffData[reportStaffId].desig || 'Personnel'}`
+                            ? staffData[reportStaffId].desig || 'Personnel'
                             : 'G4S Cumilla Branch Vault'}
                         </p>
                       </div>
@@ -5213,9 +5176,6 @@ export default function App({
                               </h2>
                               <p className="text-[9px] font-bold text-slate-600 uppercase tracking-wider mt-0.5">
                                 {staffData[reportStaffId].desig}
-                              </p>
-                              <p className="text-[9px] font-bold text-slate-600 uppercase tracking-wider">
-                                ID: {getStaffG4SId(reportStaffId)}
                               </p>
                             </div>
                             <div className="text-right">
@@ -5749,7 +5709,9 @@ export default function App({
                                   Generated: {getDhakaDate()}
                                 </span>
                                 <span className="nexus-header-val !text-slate-700">
-                                  ID: {getStaffG4SId(currentMemoData.id)}
+                                  {staffData[currentMemoData.id].clockUsername
+                                    ? `Clock: ${staffData[currentMemoData.id].clockUsername}`
+                                    : staffData[currentMemoData.id].desig || 'Imprest Staff'}
                                 </span>
                               </div>
                               <div className="nexus-body">
@@ -5820,7 +5782,6 @@ export default function App({
                       (() => {
                         const data = currentMemoData;
                         const u = staffData[data.staffId];
-                        const g4sUserId = getStaffG4SId(data.staffId);
                         const tsDate = data.ts
                           ? new Date(data.ts).toLocaleString('en-GB')
                           : 'N/A';
@@ -5939,14 +5900,6 @@ export default function App({
                                     </span>
                                     <span className="nexus-val !text-slate-800">
                                       : {data.staffName}
-                                    </span>
-                                  </div>
-                                  <div className="nexus-row !border-slate-100">
-                                    <span className="nexus-key !text-slate-500">
-                                      Staff ID
-                                    </span>
-                                    <span className="nexus-val !text-slate-800">
-                                      : {g4sUserId}
                                     </span>
                                   </div>
                                   <div className="nexus-row !border-slate-100">
