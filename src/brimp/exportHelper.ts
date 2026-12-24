@@ -260,7 +260,7 @@ function drawA4PageBase(
   // Subtle centered G4S watermark
   if (logoImg && logoImg.naturalWidth > 0) {
     ctx.save();
-    ctx.globalAlpha = 0.055;
+    ctx.globalAlpha = 0.035;
     const wmW = 390;
     const wmH = (logoImg.naturalHeight / logoImg.naturalWidth) * wmW;
     ctx.drawImage(logoImg, (A4_PX_W - wmW) / 2, (A4_PX_H - wmH) / 2, wmW, wmH);
@@ -290,7 +290,7 @@ function drawA4PageBase(
     y + 4
   );
 
-  ctx.fillStyle = '#64748b';
+  ctx.fillStyle = '#334155';
   ctx.font = `700 14px ${FONT_SANS}`;
   ctx.fillText(
     bangla ? '৪৪/এ, জজ কোর্ট রোড, কুমিল্লা -৩৫০০' : '44/A, Judge Court Road, Cumilla -3500',
@@ -299,7 +299,7 @@ function drawA4PageBase(
   );
 
   y += 74;
-  ctx.strokeStyle = '#cbd5e1';
+  ctx.strokeStyle = '#94a3b8';
   ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.moveTo(PAGE_MARGIN_X, y);
@@ -309,12 +309,12 @@ function drawA4PageBase(
   y += 14;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'top';
-  ctx.fillStyle = '#334155';
+  ctx.fillStyle = '#0f172a';
   ctx.font = `800 16px ${FONT_SANS}`;
   ctx.fillText(bangla ? subtitleBanner : subtitleBanner.toUpperCase(), A4_PX_W / 2, y);
 
   y += 28;
-  ctx.strokeStyle = '#e2e8f0';
+  ctx.strokeStyle = '#cbd5e1';
   ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.moveTo(PAGE_MARGIN_X, y);
@@ -323,7 +323,7 @@ function drawA4PageBase(
 
   // Footer on every page
   const footerY = A4_PX_H - 42;
-  ctx.strokeStyle = '#e2e8f0';
+  ctx.strokeStyle = '#cbd5e1';
   ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.moveTo(PAGE_MARGIN_X, footerY - 12);
@@ -331,22 +331,20 @@ function drawA4PageBase(
   ctx.stroke();
 
   ctx.textBaseline = 'top';
-  ctx.fillStyle = '#475569';
-  ctx.font = `600 13px ${FONT_SANS}`;
+  ctx.fillStyle = '#334155';
+  ctx.font = `600 12.5px ${FONT_SANS}`;
   ctx.textAlign = 'left';
   ctx.fillText(footerLeft, PAGE_MARGIN_X, footerY);
-  if (bangla) {
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#1d4ed8';
-    ctx.font = `700 12.5px ${FONT_SANS}`;
-    ctx.fillText(
-      `লাইভ বিস্তারিত: ${DASHBOARD_LIVE_URL}`,
-      A4_PX_W / 2,
-      footerY
-    );
-  }
-  ctx.fillStyle = '#475569';
-  ctx.font = `600 13px ${FONT_SANS}`;
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#1d4ed8';
+  ctx.font = `700 12.5px ${FONT_SANS}`;
+  ctx.fillText(
+    bangla ? `লাইভ বিস্তারিত: ${DASHBOARD_LIVE_URL}` : `Live Details: ${DASHBOARD_LIVE_URL}`,
+    A4_PX_W / 2,
+    footerY
+  );
+  ctx.fillStyle = '#334155';
+  ctx.font = `600 12.5px ${FONT_SANS}`;
   ctx.textAlign = 'right';
   ctx.fillText(
     bangla
@@ -357,6 +355,63 @@ function drawA4PageBase(
   );
 
   return y + 18;
+}
+
+function drawA4QrFooterBlock(
+  ctx: CanvasRenderingContext2D,
+  qrImg: HTMLImageElement | null,
+  x: number,
+  y: number,
+  printDateLabel: string,
+  bangla: boolean
+) {
+  const qrSize = 76;
+  const qrPad = 5;
+  const qrBoxSize = qrSize + qrPad * 2;
+
+  if (qrImg && qrImg.naturalWidth > 0) {
+    ctx.fillStyle = '#ffffff';
+    drawRoundedRect(ctx, x, y, qrBoxSize, qrBoxSize, 6);
+    ctx.fill();
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    ctx.drawImage(qrImg, x + qrPad, y + qrPad, qrSize, qrSize);
+  }
+
+  const textX = qrImg && qrImg.naturalWidth > 0 ? x + qrBoxSize + 14 : x;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+
+  ctx.fillStyle = '#0f172a';
+  ctx.font = `700 13px ${FONT_SANS}`;
+  ctx.fillText(
+    bangla
+      ? 'লাইভ বিস্তারিত দেখতে স্ক্যান বা ভিজিট করুন:'
+      : 'Scan or visit for live account details:',
+    textX,
+    y + 2
+  );
+
+  ctx.fillStyle = '#1d4ed8';
+  ctx.font = `700 13px ${FONT_SANS}`;
+  ctx.fillText(DASHBOARD_LIVE_URL, textX, y + 22);
+
+  ctx.fillStyle = '#1e293b';
+  ctx.font = `600 12px ${FONT_SANS}`;
+  ctx.fillText(
+    bangla
+      ? 'এই রসিদটি জি৪এস কুমিল্লা ইমপ্রেস্ট সিস্টেম থেকে তৈরি।'
+      : 'Generated automatically by G4S Cumilla Imprest System.',
+    textX,
+    y + 42
+  );
+
+  if (printDateLabel) {
+    ctx.fillStyle = '#0f172a';
+    ctx.font = `700 12px ${FONT_SANS}`;
+    ctx.fillText(printDateLabel, textX, y + 61);
+  }
 }
 
 interface TableColumnSpec {
@@ -385,15 +440,15 @@ function drawTableHeaderRow(
   cols: TableColumnSpec[]
 ): number {
   const rowH = 38;
-  ctx.fillStyle = '#f1f5f9';
+  ctx.fillStyle = '#e2e8f0';
   ctx.fillRect(PAGE_MARGIN_X, y, CONTENT_W, rowH);
-  ctx.strokeStyle = '#94a3b8';
+  ctx.strokeStyle = '#64748b';
   ctx.lineWidth = 1.25;
   ctx.strokeRect(PAGE_MARGIN_X, y, CONTENT_W, rowH);
 
   let x = PAGE_MARGIN_X;
   ctx.font = `800 13px ${FONT_SANS}`;
-  ctx.fillStyle = '#1e293b';
+  ctx.fillStyle = '#0f172a';
   ctx.textBaseline = 'middle';
 
   cols.forEach((col, idx) => {
@@ -429,7 +484,7 @@ function drawPreparedTableRow(
     ctx.fillStyle = row.bg;
     ctx.fillRect(PAGE_MARGIN_X, y, CONTENT_W, h);
   }
-  ctx.strokeStyle = '#cbd5e1';
+  ctx.strokeStyle = '#94a3b8';
   ctx.lineWidth = 1;
   ctx.strokeRect(PAGE_MARGIN_X, y, CONTENT_W, h);
 
@@ -447,10 +502,10 @@ function drawPreparedTableRow(
       ctx.stroke();
     }
     const cell = row.cells[idx];
-    const weight = cell?.bold ? '700' : '500';
+    const weight = cell?.bold ? '700' : '600';
     const fam = cell?.mono || col.mono ? FONT_MONO : FONT_SANS;
     ctx.font = `${weight} 13.5px ${fam}`;
-    ctx.fillStyle = cell?.color || '#1e293b';
+    ctx.fillStyle = cell?.color || '#0f172a';
     ctx.textBaseline = 'top';
     ctx.textAlign = col.align;
 
@@ -498,6 +553,7 @@ export interface LedgerPdfOptions {
   totalInStr: string;
   totalOutStr: string;
   closingBalStr: string;
+  printDateStr?: string;
   signal?: AbortSignal;
   onProgress?: (pct: number, detail: string) => void;
 }
@@ -515,13 +571,17 @@ export async function generateLedgerA4Pdf(opts: LedgerPdfOptions): Promise<jsPDF
     totalInStr,
     totalOutStr,
     closingBalStr,
+    printDateStr,
     signal,
     onProgress,
   } = opts;
 
   assertNotAborted(signal);
   onProgress?.(10, bangla ? 'জি৪এস টেমপ্লেট প্রস্তুত হচ্ছে...' : 'Loading G4S template & fonts...');
-  const logoImg = await ensureFontsAndLogo(logoSrc);
+  const [logoImg, qrImg] = await Promise.all([
+    ensureFontsAndLogo(logoSrc),
+    ensureDashboardQrImage(),
+  ]);
   assertNotAborted(signal);
 
   const canvas = document.createElement('canvas');
@@ -532,7 +592,7 @@ export async function generateLedgerA4Pdf(opts: LedgerPdfOptions): Promise<jsPDF
 
   const cols: TableColumnSpec[] = [
     { label: bangla ? 'তারিখ' : 'DATE', width: 112, align: 'left' },
-    { label: bangla ? 'আইডি' : 'TRXID', width: 118, align: 'left', mono: true },
+    { label: bangla ? 'আইডি' : 'TRXID', width: 116, align: 'left', mono: true },
     {
       label: bangla
         ? isMaster
@@ -541,7 +601,7 @@ export async function generateLedgerA4Pdf(opts: LedgerPdfOptions): Promise<jsPDF
         : isMaster
         ? 'PERSONNEL'
         : 'PURPOSE & MODE',
-      width: 196,
+      width: 202,
       align: 'left',
     },
     {
@@ -552,14 +612,14 @@ export async function generateLedgerA4Pdf(opts: LedgerPdfOptions): Promise<jsPDF
         : isMaster
         ? 'PURPOSE & DETAILS'
         : 'DETAILS / COMMENT',
-      width: 254,
+      width: 256,
       align: 'left',
     },
-    { label: bangla ? 'অফিসে জমা' : 'DEPOSIT', width: 142, align: 'right' },
-    { label: bangla ? 'উত্তোলন' : 'WITHDRAW', width: 142, align: 'right' },
+    { label: bangla ? 'অফিসে জমা' : 'DEPOSIT', width: 138, align: 'right' },
+    { label: bangla ? 'উত্তোলন' : 'WITHDRAW', width: 138, align: 'right' },
     {
       label: bangla ? 'ব্যালেন্স' : isMaster ? 'C. BALANCE' : 'BALANCE',
-      width: CONTENT_W - (112 + 118 + 196 + 254 + 142 + 142),
+      width: CONTENT_W - (112 + 116 + 202 + 256 + 138 + 138),
       align: 'right',
     },
   ];
@@ -568,7 +628,12 @@ export async function generateLedgerA4Pdf(opts: LedgerPdfOptions): Promise<jsPDF
   const padY = 9;
   const lineH = 19;
 
-  onProgress?.(20, bangla ? `${toBanglaDigits(rows.length)}টি লেনদেন সাজানো হচ্ছে...` : `Formatting ${rows.length} ledger rows...`);
+  onProgress?.(
+    20,
+    bangla
+      ? `${toBanglaDigits(rows.length)}টি লেনদেন সাজানো হচ্ছে...`
+      : `Formatting ${rows.length} ledger rows...`
+  );
   const preparedRows: PreparedTableRow[] = [];
   for (let i = 0; i < rows.length; i++) {
     if (i > 0 && i % 40 === 0) {
@@ -577,7 +642,7 @@ export async function generateLedgerA4Pdf(opts: LedgerPdfOptions): Promise<jsPDF
     }
     const r = rows[i];
     const col3Lines = wrapTextLines(ctx, r.col3 || '-', cols[2].width - padX * 2, `600 13.5px ${FONT_SANS}`);
-    const col4Lines = wrapTextLines(ctx, r.col4 || '-', cols[3].width - padX * 2, `500 13.5px ${FONT_SANS}`);
+    const col4Lines = wrapTextLines(ctx, r.col4 || '-', cols[3].width - padX * 2, `600 13.5px ${FONT_SANS}`);
     const maxLines = Math.max(1, col3Lines.length, col4Lines.length);
     const height = padY * 2 + maxLines * lineH;
 
@@ -585,12 +650,20 @@ export async function generateLedgerA4Pdf(opts: LedgerPdfOptions): Promise<jsPDF
       height,
       bg: i % 2 === 1 ? '#f8fafc' : '#ffffff',
       cells: [
-        { lines: [r.date || '-'], color: '#334155' },
-        { lines: [r.trxId || '-'], color: '#334155', mono: true },
+        { lines: [r.date || '-'], color: '#1e293b' },
+        { lines: [r.trxId || '-'], color: '#1e293b', mono: true },
         { lines: col3Lines, color: '#0f172a', bold: isMaster },
-        { lines: col4Lines, color: '#334155' },
-        { lines: [r.cashIn || '-'], color: r.cashIn && r.cashIn !== '-' ? '#0f766e' : '#94a3b8', bold: Boolean(r.cashIn && r.cashIn !== '-') },
-        { lines: [r.cashOut || '-'], color: r.cashOut && r.cashOut !== '-' ? '#be123c' : '#94a3b8', bold: Boolean(r.cashOut && r.cashOut !== '-') },
+        { lines: col4Lines, color: '#1e293b' },
+        {
+          lines: [r.cashIn || '-'],
+          color: r.cashIn && r.cashIn !== '-' ? '#0f766e' : '#64748b',
+          bold: Boolean(r.cashIn && r.cashIn !== '-'),
+        },
+        {
+          lines: [r.cashOut || '-'],
+          color: r.cashOut && r.cashOut !== '-' ? '#be123c' : '#64748b',
+          bold: Boolean(r.cashOut && r.cashOut !== '-'),
+        },
         { lines: [r.balance || '-'], color: isMaster ? '#0f172a' : '#1d4ed8', bold: true },
       ],
     });
@@ -602,9 +675,9 @@ export async function generateLedgerA4Pdf(opts: LedgerPdfOptions): Promise<jsPDF
   const pageNTopY = 200;
   const tableHeaderH = 38;
   const bottomSafeY = A4_PX_H - 72;
-  const staffMetaH = !isMaster && staffMeta ? 96 : 0;
+  const topMetaH = (!isMaster && staffMeta) ? 96 : isMaster ? 78 : 0;
   const openingRowH = 36;
-  const summaryBlockH = 128;
+  const summaryBlockH = 152;
 
   // Paginate rows cleanly so no row ever splits across pages
   interface LedgerPageChunk {
@@ -621,7 +694,7 @@ export async function generateLedgerA4Pdf(opts: LedgerPdfOptions): Promise<jsPDF
   } else {
     while (cursor < preparedRows.length) {
       const startY =
-        (isFirst ? page1TopY + staffMetaH : pageNTopY) +
+        (isFirst ? page1TopY + topMetaH : pageNTopY) +
         tableHeaderH +
         (isFirst ? openingRowH : 0);
       let avail = bottomSafeY - startY;
@@ -664,6 +737,9 @@ export async function generateLedgerA4Pdf(opts: LedgerPdfOptions): Promise<jsPDF
     : isMaster
     ? 'G4S Cumilla Branch · Master Imprest Ledger'
     : `G4S Cumilla Branch · ${staffMeta?.name || 'Personal Ledger'}`;
+  const resolvedPrintDateLabel = bangla
+    ? `প্রিন্টের তারিখ: ${printDateStr || toBanglaDigits(new Date().toLocaleDateString('en-GB', { timeZone: 'Asia/Dhaka' }))}`
+    : `Print Date: ${printDateStr || new Date().toLocaleDateString('en-GB', { timeZone: 'Asia/Dhaka' })}`;
 
   for (let p = 0; p < pages.length; p++) {
     assertNotAborted(signal);
@@ -682,8 +758,8 @@ export async function generateLedgerA4Pdf(opts: LedgerPdfOptions): Promise<jsPDF
       ctx.fillStyle = '#f8fafc';
       drawRoundedRect(ctx, PAGE_MARGIN_X, y, CONTENT_W, 82, 10);
       ctx.fill();
-      ctx.strokeStyle = '#cbd5e1';
-      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 1.25;
       ctx.stroke();
 
       ctx.textBaseline = 'top';
@@ -692,16 +768,18 @@ export async function generateLedgerA4Pdf(opts: LedgerPdfOptions): Promise<jsPDF
       ctx.font = `800 18px ${FONT_SANS}`;
       ctx.fillText(staffMeta.name, PAGE_MARGIN_X + 18, y + 14);
 
-      ctx.fillStyle = '#475569';
+      ctx.fillStyle = '#334155';
       ctx.font = `700 13.5px ${FONT_SANS}`;
       ctx.fillText(
-        staffMeta.desig || (bangla ? 'কর্মী' : 'Personnel'),
+        `${staffMeta.desig || (bangla ? 'কর্মী' : 'Personnel')}  ·  ${
+          bangla ? `মোট লেনদেন: ${toBanglaDigits(rows.length)}টি` : `${rows.length} Entries`
+        }`,
         PAGE_MARGIN_X + 18,
-        y + 42
+        y + 44
       );
 
       ctx.textAlign = 'right';
-      ctx.fillStyle = '#64748b';
+      ctx.fillStyle = '#334155';
       ctx.font = `700 12.5px ${FONT_SANS}`;
       ctx.fillText(
         staffMeta.rightLabel || (bangla ? 'যোগাযোগ' : 'CONTACT'),
@@ -709,10 +787,40 @@ export async function generateLedgerA4Pdf(opts: LedgerPdfOptions): Promise<jsPDF
         y + 16
       );
       ctx.fillStyle = '#0f172a';
-      ctx.font = `800 14.5px ${FONT_SANS}`;
+      ctx.font = `800 15px ${FONT_SANS}`;
       ctx.fillText(staffMeta.phone || '-', A4_PX_W - PAGE_MARGIN_X - 18, y + 40);
 
       y += 96;
+    } else if (chunk.isFirst && isMaster) {
+      const cardGap = 12;
+      const cardW = (CONTENT_W - cardGap * 3) / 4;
+      const cardH = 64;
+      const summaryCards = [
+        { label: 'ENTRIES', val: String(rows.length), color: '#0f172a' },
+        { label: 'OPENING BALANCE', val: openingBalStr, color: '#1e293b' },
+        { label: 'TOTAL DEPOSIT', val: `+${totalInStr}`, color: '#0f766e' },
+        { label: 'TOTAL WITHDRAW', val: `-${totalOutStr}`, color: '#be123c' },
+      ];
+      summaryCards.forEach((sc, sci) => {
+        const cx = PAGE_MARGIN_X + sci * (cardW + cardGap);
+        ctx.fillStyle = '#f8fafc';
+        drawRoundedRect(ctx, cx, y, cardW, cardH, 8);
+        ctx.fill();
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.fillStyle = '#334155';
+        ctx.font = `700 11.5px ${FONT_SANS}`;
+        ctx.fillText(sc.label, cx + 14, y + 11);
+
+        ctx.fillStyle = sc.color;
+        ctx.font = `800 15px ${FONT_SANS}`;
+        ctx.fillText(sc.val, cx + 14, y + 32);
+      });
+      y += 78;
     }
 
     if (chunk.isFirst || chunk.rows.length > 0) {
@@ -720,15 +828,15 @@ export async function generateLedgerA4Pdf(opts: LedgerPdfOptions): Promise<jsPDF
     }
 
     if (chunk.isFirst) {
-      ctx.fillStyle = '#f8fafc';
+      ctx.fillStyle = '#f1f5f9';
       ctx.fillRect(PAGE_MARGIN_X, y, CONTENT_W, openingRowH);
-      ctx.strokeStyle = '#cbd5e1';
+      ctx.strokeStyle = '#94a3b8';
       ctx.lineWidth = 1;
       ctx.strokeRect(PAGE_MARGIN_X, y, CONTENT_W, openingRowH);
 
       ctx.textBaseline = 'middle';
       ctx.textAlign = 'left';
-      ctx.fillStyle = '#334155';
+      ctx.fillStyle = '#0f172a';
       ctx.font = `700 13.5px ${FONT_SANS}`;
       ctx.fillText(
         bangla
@@ -740,18 +848,18 @@ export async function generateLedgerA4Pdf(opts: LedgerPdfOptions): Promise<jsPDF
 
       ctx.textAlign = 'right';
       ctx.fillStyle = '#1d4ed8';
-      ctx.font = `800 13.5px ${FONT_SANS}`;
+      ctx.font = `800 14px ${FONT_SANS}`;
       ctx.fillText(openingBalStr, A4_PX_W - PAGE_MARGIN_X - 10, y + openingRowH / 2);
       y += openingRowH;
 
       if (preparedRows.length === 0) {
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(PAGE_MARGIN_X, y, CONTENT_W, 44);
-        ctx.strokeStyle = '#cbd5e1';
+        ctx.strokeStyle = '#94a3b8';
         ctx.strokeRect(PAGE_MARGIN_X, y, CONTENT_W, 44);
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillStyle = '#64748b';
+        ctx.fillStyle = '#334155';
         ctx.font = `600 14px ${FONT_SANS}`;
         ctx.fillText(
           bangla
@@ -769,63 +877,82 @@ export async function generateLedgerA4Pdf(opts: LedgerPdfOptions): Promise<jsPDF
     }
 
     if (chunk.includeSummary) {
-      y += 22;
-      ctx.strokeStyle = '#94a3b8';
-      ctx.lineWidth = 2;
+      y += 20;
+      ctx.strokeStyle = '#64748b';
+      ctx.lineWidth = 1.8;
       ctx.beginPath();
       ctx.moveTo(PAGE_MARGIN_X, y);
       ctx.lineTo(A4_PX_W - PAGE_MARGIN_X, y);
       ctx.stroke();
 
       y += 18;
-      ctx.textAlign = 'right';
+
+      // Left side: Identical Memo QR Code + Live Details Note + System Note + Print Date
+      drawA4QrFooterBlock(ctx, qrImg, PAGE_MARGIN_X, y, resolvedPrintDateLabel, bangla);
+
+      // Right side: Crisp Totals & Highlighted Closing Balance Bar
+      const rightEdge = A4_PX_W - PAGE_MARGIN_X;
+      const summaryLeft = PAGE_MARGIN_X + 585;
+      const summaryColonX = summaryLeft + 275;
+
       ctx.textBaseline = 'top';
 
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#1e293b';
+      ctx.font = `700 14.5px ${FONT_SANS}`;
+      ctx.fillText(bangla ? 'মোট অফিসে জমা' : 'Total Deposit', summaryLeft, y + 2);
+      ctx.textAlign = 'center';
+      ctx.fillText(':', summaryColonX, y + 2);
+      ctx.textAlign = 'right';
       ctx.fillStyle = '#0f766e';
-      ctx.font = `700 15px ${FONT_SANS}`;
-      ctx.fillText(
-        bangla ? `মোট অফিসে জমা: ${totalInStr}` : `TOTAL DEPOSIT: ${totalInStr}`,
-        A4_PX_W - PAGE_MARGIN_X,
-        y
-      );
-      y += 24;
+      ctx.font = `800 15px ${FONT_SANS}`;
+      ctx.fillText(totalInStr, rightEdge, y + 2);
 
+      y += 26;
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#1e293b';
+      ctx.font = `700 14.5px ${FONT_SANS}`;
+      ctx.fillText(bangla ? 'মোট অফিস থেকে উত্তোলন' : 'Total Withdraw', summaryLeft, y + 2);
+      ctx.textAlign = 'center';
+      ctx.fillText(':', summaryColonX, y + 2);
+      ctx.textAlign = 'right';
       ctx.fillStyle = '#be123c';
-      ctx.fillText(
-        bangla ? `মোট অফিস থেকে উত্তোলন: ${totalOutStr}` : `TOTAL WITHDRAW: ${totalOutStr}`,
-        A4_PX_W - PAGE_MARGIN_X,
-        y
-      );
-      y += 28;
+      ctx.font = `800 15px ${FONT_SANS}`;
+      ctx.fillText(totalOutStr, rightEdge, y + 2);
 
-      ctx.strokeStyle = '#cbd5e1';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(PAGE_MARGIN_X + CONTENT_W * 0.45, y);
-      ctx.lineTo(A4_PX_W - PAGE_MARGIN_X, y);
-      ctx.stroke();
+      y += 30;
+      ctx.fillStyle = '#e2e8f0';
+      drawRoundedRect(ctx, summaryLeft - 10, y, rightEdge - (summaryLeft - 10) + 4, 38, 6);
+      ctx.fill();
 
-      y += 12;
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'left';
       ctx.fillStyle = '#0f172a';
-      ctx.font = `800 18px ${FONT_SANS}`;
+      ctx.font = `800 15px ${FONT_SANS}`;
       ctx.fillText(
         bangla
-          ? `সমাপনী ব্যালেন্স (${toBanglaDigits(periodEnd)} অনুযায়ী): ${closingBalStr}`
-          : `CLOSING BALANCE AS ON ${periodEnd}: ${closingBalStr}`,
-        A4_PX_W - PAGE_MARGIN_X,
-        y
+          ? `সমাপনী ব্যালেন্স (${toBanglaDigits(periodEnd)})`
+          : `Closing Balance (${periodEnd})`,
+        summaryLeft,
+        y + 19
       );
+      ctx.textAlign = 'center';
+      ctx.fillText(':', summaryColonX, y + 19);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#1d4ed8';
+      ctx.font = `800 17px ${FONT_SANS}`;
+      ctx.fillText(closingBalStr, rightEdge - 2, y + 19);
     }
 
     if (p > 0) pdf.addPage('a4', 'portrait');
-    const imgData = canvas.toDataURL('image/jpeg', 0.93);
+    const imgData = canvas.toDataURL('image/jpeg', 0.97);
     pdf.addImage(imgData, 'JPEG', 0, 0, 210, 297, undefined, 'FAST');
 
     await yieldToUi();
   }
 
   assertNotAborted(signal);
-  onProgress?.(95, 'Finalizing A4 PDF file...');
+  onProgress?.(95, bangla ? 'A4 PDF তৈরি সম্পন্ন...' : 'Finalizing A4 PDF file...');
   return pdf;
 }
 
@@ -850,7 +977,10 @@ export async function generateSummaryA4Pdf(opts: {
 
   assertNotAborted(signal);
   onProgress?.(12, 'Loading G4S template & fonts...');
-  const logoImg = await ensureFontsAndLogo(logoSrc);
+  const [logoImg, qrImg] = await Promise.all([
+    ensureFontsAndLogo(logoSrc),
+    ensureDashboardQrImage(),
+  ]);
   assertNotAborted(signal);
 
   const canvas = document.createElement('canvas');
@@ -880,8 +1010,8 @@ export async function generateSummaryA4Pdf(opts: {
     }
     const r = rows[i];
     const nameLines = wrapTextLines(ctx, r.name || '-', cols[1].width - padX * 2, `700 13.5px ${FONT_SANS}`);
-    const desigLines = wrapTextLines(ctx, r.desig || '-', cols[2].width - padX * 2, `500 13.5px ${FONT_SANS}`);
-    const phoneLines = wrapTextLines(ctx, r.phone || '-', cols[3].width - padX * 2, `500 13.5px ${FONT_SANS}`);
+    const desigLines = wrapTextLines(ctx, r.desig || '-', cols[2].width - padX * 2, `600 13.5px ${FONT_SANS}`);
+    const phoneLines = wrapTextLines(ctx, r.phone || '-', cols[3].width - padX * 2, `600 13.5px ${FONT_SANS}`);
     const maxLines = Math.max(1, nameLines.length, desigLines.length, phoneLines.length);
     const height = padY * 2 + maxLines * lineH;
 
@@ -889,10 +1019,10 @@ export async function generateSummaryA4Pdf(opts: {
       height,
       bg: i % 2 === 1 ? '#f8fafc' : '#ffffff',
       cells: [
-        { lines: [String(r.sl)], color: '#334155' },
+        { lines: [String(r.sl)], color: '#1e293b' },
         { lines: nameLines, color: '#0f172a', bold: true },
-        { lines: desigLines, color: '#334155' },
-        { lines: phoneLines, color: '#334155' },
+        { lines: desigLines, color: '#1e293b' },
+        { lines: phoneLines, color: '#1e293b' },
         { lines: [r.balanceStr], color: r.isPositive ? '#0f766e' : '#be123c', bold: true },
       ],
     });
@@ -903,7 +1033,7 @@ export async function generateSummaryA4Pdf(opts: {
   const pageTopY = 200;
   const tableHeaderH = 38;
   const bottomSafeY = A4_PX_H - 72;
-  const summaryFooterH = 72;
+  const summaryFooterH = 128;
 
   const pages: { rows: PreparedTableRow[]; includeTotal: boolean }[] = [];
   let cursor = 0;
@@ -952,23 +1082,25 @@ export async function generateSummaryA4Pdf(opts: {
 
     if (chunk.includeTotal) {
       y += 20;
-      ctx.strokeStyle = '#94a3b8';
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#64748b';
+      ctx.lineWidth = 1.8;
       ctx.beginPath();
       ctx.moveTo(PAGE_MARGIN_X, y);
       ctx.lineTo(A4_PX_W - PAGE_MARGIN_X, y);
       ctx.stroke();
 
       y += 18;
+      drawA4QrFooterBlock(ctx, qrImg, PAGE_MARGIN_X, y, `Print Date: ${dateStr}`, false);
+
       ctx.textAlign = 'right';
       ctx.textBaseline = 'top';
       ctx.fillStyle = '#0f172a';
       ctx.font = `800 18px ${FONT_SANS}`;
-      ctx.fillText(`TOTAL CENTRAL BALANCE: ${centralBalanceStr}`, A4_PX_W - PAGE_MARGIN_X, y);
+      ctx.fillText(`TOTAL CENTRAL BALANCE: ${centralBalanceStr}`, A4_PX_W - PAGE_MARGIN_X, y + 6);
     }
 
     if (p > 0) pdf.addPage('a4', 'portrait');
-    pdf.addImage(canvas.toDataURL('image/jpeg', 0.93), 'JPEG', 0, 0, 210, 297, undefined, 'FAST');
+    pdf.addImage(canvas.toDataURL('image/jpeg', 0.97), 'JPEG', 0, 0, 210, 297, undefined, 'FAST');
     await yieldToUi();
   }
 
@@ -982,6 +1114,7 @@ export async function generateOfficerA4Pdf(opts: {
   dateStr: string;
   periodStart?: string;
   periodEnd?: string;
+  printDateStr?: string;
   staffName: string;
   desig: string;
   openingBalStr?: string;
@@ -1008,6 +1141,7 @@ export async function generateOfficerA4Pdf(opts: {
     dateStr,
     periodStart,
     periodEnd,
+    printDateStr,
     staffName,
     desig,
     openingBalStr,
@@ -1045,6 +1179,7 @@ export async function generateOfficerA4Pdf(opts: {
     totalInStr,
     totalOutStr,
     closingBalStr: balanceStr,
+    printDateStr,
     signal,
     onProgress,
   });
