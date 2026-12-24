@@ -54,8 +54,12 @@ const attState = {
   attendance: [],
   portalRef: null,
   clockTimerId: null,
-  pendingConfirmation: null
+  pendingConfirmation: null,
+  reportVisibleLimit: 4
 };
+
+const OFFICER_REPORT_INITIAL_ROWS = 4;
+const OFFICER_REPORT_LOAD_STEP = 5;
 
 const attEls = {};
 let officerSessionRestorePromise = Promise.resolve();
@@ -521,6 +525,7 @@ export function signOutOfficer() {
   saveActiveOfficerSession(null);
   attState.profileMenuOpen = false;
   attState.editProfileOpen = false;
+  attState.reportVisibleLimit = OFFICER_REPORT_INITIAL_ROWS;
   attState.profile = { ...DEFAULT_USER_PROFILE };
   if (attEls.gateClock) attEls.gateClock.value = '';
   if (attEls.gatePin) attEls.gatePin.value = '';
@@ -1049,6 +1054,114 @@ function getMonthToDateRows() {
   return rows;
 }
 
+function getPreviousMonthFirstKey(refDate = new Date()) {
+  const dt = new Date(refDate.getFullYear(), refDate.getMonth() - 1, 1);
+  return `${dt.getFullYear()}-${pad2(dt.getMonth() + 1)}-01`;
+}
+
+function buildReportEntryFromRecord(rec, sl) {
+  const hasIn = Boolean(String(rec.checkInTime || '').trim());
+  const hasOut = Boolean(String(rec.checkOutTime || '').trim());
+  const isAutoStopped = Boolean(rec.autoStopped || rec.status === 'AUTO_STOPPED');
+  const startMs = getRecordStartMs(rec);
+  const isExpired24h = startMs !== null && Date.now() - startMs >= SHIFT_MAX_DURATION_MS;
+  const isStillRunning = isOpenShiftRecord(rec) && !isExpired24h;
+  const mins = computeDutyMinutes(rec);
+  const rawNote = String(rec.checkOutNote || rec.checkInNote || '').trim();
+  const note = rawNote.toLowerCase() === 'missing out' ? '' : rawNote;
+
+  let remarkText = '';
+  let remarkKind = 'ok';
+  let isMissing = false;
+
+  if (!hasIn && !hasOut) {
+    remarkText = t('att.rem.missingBoth');
+    remarkKind = 'warn';
+    isMissing = true;
+  } else if (!hasIn && hasOut) {
+    remarkText = note ? `${t('att.rem.missingIn')} · ${note}` : t('att.rem.missingIn');
+    remarkKind = 'warn';
+    isMissing = true;
+  } else if (hasIn && !hasOut) {
+    if (isStillRunning && !isAutoStopped) {
+      remarkText = note ? `${t('att.rem.onDuty')} · ${note}` : t('att.rem.onDuty');
+      remarkKind = 'active';
+    } else {
+      remarkText = note ? `${t('att.rem.missingOut')} · ${note}` : t('att.rem.missingOut');
+      remarkKind = 'warn';
+      isMissing = true;
+    }
+  } else {
+    remarkText = note || t('att.rem.completed');
+    remarkKind = 'ok';
+  }
+
+  const inLat = typeof rec.checkInLat === 'number' && !Number.isNaN(rec.checkInLat) ? rec.checkInLat : null;
+  const inLng = typeof rec.checkInLng === 'number' && !Number.isNaN(rec.checkInLng) ? rec.checkInLng : null;
+  const outLat = typeof rec.checkOutLat === 'number' && !Number.isNaN(rec.checkOutLat) ? rec.checkOutLat : null;
+  const outLng = typeof rec.checkOutLng === 'number' && !Number.isNaN(rec.checkOutLng) ? rec.checkOutLng : null;
+  const hasInLocation = inLat !== null && inLng !== null;
+  const hasOutLocation = outLat !== null && outLng !== null;
+  const inMapUrl = hasInLocation
+    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${inLat},${inLng}`)}`
+    : '';
+  const outMapUrl = hasOutLocation
+    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${outLat},${outLng}`)}`
+    : '';
+
+  return {
+    sl,
+    isEmpty: false,
+    raw: rec,
+    dateKey: String(rec.dateKey || ''),
+    dateText: formatDisplayDate(rec.dateKey),
+    shortDateText: formatCompactDate(rec.dateKey),
+    inTimeText: hasIn ? rec.checkInTime : '--',
+    outTimeText: hasOut ? rec.checkOutTime : '--',
+    totalDutyMinutes: mins || 0,
+    totalDutyText: mins !== null ? formatDurationMinutes(mins) : '--',
+    hasInLocation,
+    inLat,
+    inLng,
+    inMapUrl,
+    hasOutLocation,
+    outLat,
+    outLng,
+    outMapUrl,
+    remarkText,
+    remarkKind,
+    isCompleted: hasIn && hasOut,
+    isMissing,
+    isOnDuty: isStillRunning && !isAutoStopped
+  };
+}
+
+function getOfficerAccessibleDutyRows() {
+  const now = new Date();
+  const todayStr = todayKey();
+  const canIncludePrevMonth = now.getDate() <= 7;
+  const currentMonthStart = firstOfMonthKey(todayStr);
+  const startStr = canIncludePrevMonth ? getPreviousMonthFirstKey(now) : currentMonthStart;
+
+  const sortedRecords = getUserRecords()
+    .filter((r) => r && r.dateKey && r.dateKey >= startStr && r.dateKey <= todayStr)
+    .sort((a, b) => {
+      const aActive = isOpenShiftRecord(a) ? 1 : 0;
+      const bActive = isOpenShiftRecord(b) ? 1 : 0;
+      if (aActive !== bActive) return bActive - aActive;
+      const dateCmp = String(b.dateKey).localeCompare(String(a.dateKey));
+      if (dateCmp !== 0) return dateCmp;
+      return (getRecordStartMs(b) || 0) - (getRecordStartMs(a) || 0);
+    });
+
+  return {
+    rows: sortedRecords.map((rec, idx) => buildReportEntryFromRecord(rec, idx + 1)),
+    canIncludePrevMonth,
+    currentMonthStart,
+    startStr
+  };
+}
+
 function getElapsedString(shiftRec) {
   if (!shiftRec || !shiftRec.checkInTime) return '--:--';
   const nowMs = Date.now();
@@ -1433,8 +1546,27 @@ function renderReportAndPdfSheet() {
   };
 
   if (attEls.screenTableBody) {
+    const accessible = getOfficerAccessibleDutyRows();
+    const allDutyRows = accessible.rows;
+    const limit = Math.max(
+      OFFICER_REPORT_INITIAL_ROWS,
+      Number(attState.reportVisibleLimit) || OFFICER_REPORT_INITIAL_ROWS
+    );
+    const visibleDutyRows = allDutyRows.slice(0, limit);
+    const remainingCount = Math.max(0, allDutyRows.length - visibleDutyRows.length);
+
     attEls.screenTableBody.replaceChildren();
-    rows.forEach((row) => {
+    if (!visibleDutyRows.length) {
+      const emptyTr = document.createElement('tr');
+      emptyTr.className = 'att-empty-row';
+      const emptyTd = document.createElement('td');
+      emptyTd.colSpan = 8;
+      emptyTd.textContent = t('att.rep.emptyRows');
+      emptyTr.appendChild(emptyTd);
+      attEls.screenTableBody.appendChild(emptyTr);
+    }
+
+    visibleDutyRows.forEach((row) => {
       const tr = document.createElement('tr');
       if (row.isEmpty) tr.className = 'att-row-empty';
 
@@ -1530,6 +1662,38 @@ function renderReportAndPdfSheet() {
         attEls.screenTableBody.appendChild(subTr);
       }
     });
+
+    if (attEls.repMoreWrap) {
+      const showFooter = allDutyRows.length > OFFICER_REPORT_INITIAL_ROWS || accessible.canIncludePrevMonth;
+      attEls.repMoreWrap.classList.toggle('hidden', !showFooter || allDutyRows.length === 0);
+
+      if (attEls.repLoadMoreBtn) {
+        attEls.repLoadMoreBtn.classList.toggle('hidden', remainingCount <= 0);
+        if (remainingCount > 0) {
+          const step = Math.min(OFFICER_REPORT_LOAD_STEP, remainingCount);
+          attEls.repLoadMoreBtn.textContent = t('att.rep.loadMoreCount', {
+            step,
+            left: remainingCount
+          });
+        }
+      }
+
+      if (attEls.repMoreMeta) {
+        const parts = [];
+        if (allDutyRows.length > 0) {
+          parts.push(
+            t('att.rep.showingCount', {
+              shown: visibleDutyRows.length,
+              total: allDutyRows.length
+            })
+          );
+        }
+        if (accessible.canIncludePrevMonth) {
+          parts.push(t('att.rep.prevMonthHint'));
+        }
+        attEls.repMoreMeta.textContent = parts.join(' · ');
+      }
+    }
   }
 
   // Sync printable A4 PDF Sheet (User details + G4S Logo at top-right corner)
@@ -3027,6 +3191,9 @@ export function initAttendanceModule(portalRef) {
   attEls.sumHours = document.getElementById('att-sum-hours');
   attEls.sumMissing = document.getElementById('att-sum-missing');
   attEls.screenTableBody = document.getElementById('att-screen-table-body');
+  attEls.repMoreWrap = document.getElementById('att-rep-more-wrap');
+  attEls.repLoadMoreBtn = document.getElementById('att-rep-load-more-btn');
+  attEls.repMoreMeta = document.getElementById('att-rep-more-meta');
 
   attEls.pdfSheet = document.getElementById('att-pdf-sheet');
   attEls.pdfLogo = document.getElementById('att-pdf-g4s-logo');
@@ -3290,6 +3457,7 @@ export function initAttendanceModule(portalRef) {
         syncEyeToggleState(attEls.gatePinToggle, attEls.gatePin, 'Show PIN', 'Hide PIN', false);
         attState.profileMenuOpen = false;
         attState.editProfileOpen = false;
+        attState.reportVisibleLimit = OFFICER_REPORT_INITIAL_ROWS;
         populateProfileForm();
         renderAllViews();
         syncAttendanceFromSheet({ silent: true });
@@ -3367,6 +3535,15 @@ export function initAttendanceModule(portalRef) {
       attEls.reportSection.classList.toggle('hidden', !isHidden);
       attEls.reportsToggleBtn.setAttribute('aria-expanded', isHidden ? 'true' : 'false');
       attEls.reportsToggleBtn.classList.toggle('is-open', isHidden);
+    });
+  }
+
+  if (attEls.repLoadMoreBtn) {
+    attEls.repLoadMoreBtn.addEventListener('click', () => {
+      attState.reportVisibleLimit =
+        (Number(attState.reportVisibleLimit) || OFFICER_REPORT_INITIAL_ROWS) +
+        OFFICER_REPORT_LOAD_STEP;
+      renderReportAndPdfSheet();
     });
   }
 

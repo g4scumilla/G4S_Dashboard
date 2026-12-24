@@ -1848,19 +1848,23 @@
                 <!-- Compact Tabular Summary Strip -->
                 <div class="att-summary-strip">
                   <div class="att-sum-cell">
-                    <span class="att-sum-label" data-i18n="att.sum.days">Days Logged</span>
+                    <span class="att-sum-label att-sum-label-full" data-i18n="att.sum.days">Days Logged</span>
+                    <span class="att-sum-label att-sum-label-short" data-i18n="att.sum.daysShort">Days</span>
                     <strong id="att-sum-days" class="att-sum-val">0</strong>
                   </div>
                   <div class="att-sum-cell">
-                    <span class="att-sum-label" data-i18n="att.sum.completed">Completed</span>
+                    <span class="att-sum-label att-sum-label-full" data-i18n="att.sum.completed">Completed</span>
+                    <span class="att-sum-label att-sum-label-short" data-i18n="att.sum.completedShort">Done</span>
                     <strong id="att-sum-completed" class="att-sum-val">0</strong>
                   </div>
                   <div class="att-sum-cell">
-                    <span class="att-sum-label" data-i18n="att.sum.totalDuty">Total Duty</span>
+                    <span class="att-sum-label att-sum-label-full" data-i18n="att.sum.totalDuty">Total Duty</span>
+                    <span class="att-sum-label att-sum-label-short" data-i18n="att.sum.totalDutyShort">Duty</span>
                     <strong id="att-sum-hours" class="att-sum-val">0h 00m</strong>
                   </div>
                   <div class="att-sum-cell">
-                    <span class="att-sum-label" data-i18n="att.sum.missing">Missing In / Out</span>
+                    <span class="att-sum-label att-sum-label-full" data-i18n="att.sum.missing">Missing In / Out</span>
+                    <span class="att-sum-label att-sum-label-short" data-i18n="att.sum.missingShort">Missing</span>
                     <strong id="att-sum-missing" class="att-sum-val att-sum-warn">0</strong>
                   </div>
                 </div>
@@ -1881,6 +1885,11 @@
                     </thead>
                     <tbody id="att-screen-table-body"></tbody>
                   </table>
+                </div>
+
+                <div id="att-rep-more-wrap" class="att-rep-more-wrap hidden">
+                  <button type="button" id="att-rep-load-more-btn" class="btn btn-mint-outline btn-compact att-rep-load-more-btn" data-i18n="att.rep.loadMore">Load more</button>
+                  <span id="att-rep-more-meta" class="att-rep-more-meta"></span>
                 </div>
               </div>
             </section>

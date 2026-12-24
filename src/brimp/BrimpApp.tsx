@@ -380,6 +380,7 @@ export default function App({
   const isLoggedIn = isDeveloper;
   const [officerSearch, setOfficerSearch] = useState('');
   const [officerPeriod, setOfficerPeriod] = useState<'current' | 'last'>('current');
+  const [officerTxnVisibleLimit, setOfficerTxnVisibleLimit] = useState(3);
   const [isOnline, setIsOnline] = useState<boolean>(
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
@@ -1047,10 +1048,15 @@ export default function App({
 
     const closingBalance = openingBalance + totalIn - totalOut;
 
+    const lastMonthStartDate = `${lastMonthKey}-01`;
+    const recentWindowLogs = allLogsDesc.filter(
+      (l) => String(l.date || '') >= lastMonthStartDate
+    );
+
     const myRequests = requestsList.filter(
       (r) =>
         r.staffId === staffId &&
-        (r.status === 'pending' || String(r.date || '').startsWith(activeMonthKey))
+        (r.status === 'pending' || String(r.date || '') >= lastMonthStartDate)
     );
 
     return {
@@ -1062,6 +1068,8 @@ export default function App({
       totalIn,
       totalOut,
       logs: periodLogs,
+      recentWindowLogs,
+      lastMonthStartDate,
       lastTxnDate: allLogsDesc[0]?.date,
       activeMonthKey,
       monthStartDate,
@@ -1071,6 +1079,10 @@ export default function App({
       myRequests,
     };
   }, [isOfficerView, devUser, staffData, logsMap, requestsList, officerPeriod]);
+
+  useEffect(() => {
+    setOfficerTxnVisibleLimit(3);
+  }, [matchedOfficerAccount?.staffId]);
 
   // Derived Sorted Staff Keys & G4S ID Helper
   const sortedStaffKeys = useMemo(() => Object.keys(staffData).sort(), [staffData]);
@@ -2426,485 +2438,303 @@ export default function App({
                     );
                   })()}
 
-                  {/* Month Selector + Selected Month Cash In / Out */}
-                  <div className="space-y-2.5">
-                    <div
-                      className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)]"
-                      role="tablist"
-                      aria-label="Select Month"
-                    >
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={officerPeriod === 'current'}
-                        onClick={() => setOfficerPeriod('current')}
-                        className={`py-2 px-3 rounded-lg text-[11.5px] font-bold transition-colors cursor-pointer ${
-                          officerPeriod === 'current'
-                            ? 'bg-[var(--accent)] text-white shadow-sm'
-                            : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                        }`}
-                      >
-                        This Month ({matchedOfficerAccount.currentMonthLabel})
-                      </button>
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={officerPeriod === 'last'}
-                        onClick={() => setOfficerPeriod('last')}
-                        className={`py-2 px-3 rounded-lg text-[11.5px] font-bold transition-colors cursor-pointer ${
-                          officerPeriod === 'last'
-                            ? 'bg-[var(--accent)] text-white shadow-sm'
-                            : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                        }`}
-                      >
-                        Last Month ({matchedOfficerAccount.lastMonthLabel})
-                      </button>
-                    </div>
+                  {/* Primary New Transaction Action */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowProposalForm((prev) => !prev);
+                      setProposalDate(getDhakaDate());
+                    }}
+                    className={`w-full py-3 px-4 rounded-[14px] text-sm font-extrabold flex items-center justify-center gap-2 transition-colors cursor-pointer ${
+                      showProposalForm
+                        ? 'bg-[var(--bg-card)] border border-[var(--border-strong)] text-[var(--text-primary)]'
+                        : 'bg-[var(--accent)] text-white shadow-sm hover:opacity-95'
+                    }`}
+                  >
+                    <i className={`fa-solid ${showProposalForm ? 'fa-xmark' : 'fa-plus'} text-xs`}></i>
+                    <span>
+                      {showProposalForm
+                        ? 'Close Form · বন্ধ করুন'
+                        : 'New Transaction · নতুন লেনদেন'}
+                    </span>
+                  </button>
 
-                    {(() => {
-                      const { text: openingBnText, tone: openingTone } =
-                        getBanglaOpeningBalanceSummary(matchedOfficerAccount.openingBalance);
-                      const isOpenPayable = openingTone === 'payable';
-                      return (
-                        <div className="space-y-2">
-                          <div
-                            className={`px-3 py-2.5 rounded-[12px] border flex items-start gap-2.5 ${
-                              isOpenPayable
-                                ? 'bg-[var(--danger-soft)] border-[rgba(220,38,38,0.25)]'
-                                : 'bg-[var(--bg-card)] border-[var(--border-color)]'
-                            }`}
-                          >
-                            <span
-                              className={`w-7 h-7 rounded-lg border flex items-center justify-center shrink-0 mt-0.5 ${
-                                isOpenPayable
-                                  ? 'bg-[var(--bg-card)] border-[rgba(220,38,38,0.28)] text-[var(--danger)]'
-                                  : 'bg-[var(--bg-main)] border-[var(--border-color)] text-[var(--text-secondary)]'
-                              }`}
-                            >
-                              <i className="fa-solid fa-flag-checkered text-[10px]"></i>
-                            </span>
-                            <div className="min-w-0 flex-1">
-                              <p
-                                className={`text-[12px] font-bold leading-snug break-words ${
-                                  isOpenPayable
-                                    ? 'text-[var(--danger)]'
-                                    : 'text-[var(--text-primary)]'
-                                }`}
-                              >
-                                {openingBnText}
-                              </p>
-                            </div>
-                          </div>
-
-                          <div className="grid grid-cols-2 gap-2">
-                            <div className="brimp-stat-in px-3 py-2 rounded-[12px] flex items-center justify-between gap-2">
-                              <div className="min-w-0">
-                                <p className="text-[10.5px] font-semibold text-[var(--text-secondary)] truncate">
-                                  অফিসে জমা · In
-                                </p>
-                                <p className="text-[15px] font-extrabold text-[var(--accent)] tabular-nums leading-tight mt-0.5">
-                                  ৳
-                                  {matchedOfficerAccount.totalIn.toLocaleString('en-BD', {
-                                    minimumFractionDigits: 0,
-                                    maximumFractionDigits: 2,
-                                  })}
-                                </p>
-                              </div>
-                              <span className="w-7 h-7 rounded-lg bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent)] flex items-center justify-center shrink-0">
-                                <i className="fa-solid fa-arrow-down-long text-[11px]"></i>
+                  {/* NEW TRANSACTION PROPOSAL FORM (Shown on Demand) */}
+                  {showProposalForm && (() => {
+                    const parsedPropAmt = Number(proposalAmt) || 0;
+                    const projectedBal =
+                      proposalType === 'income'
+                        ? matchedOfficerAccount.balance + parsedPropAmt
+                        : matchedOfficerAccount.balance - parsedPropAmt;
+                    return (
+                      <div className="p-3.5 rounded-[14px] bg-[var(--bg-card)] border border-[var(--border-strong)] space-y-3">
+                        <div className="flex items-start justify-between gap-2 pb-2 border-b border-[var(--border-color)]">
+                          <div className="min-w-0">
+                            <h3 className="text-sm font-extrabold text-[var(--text-primary)] flex items-center gap-2">
+                              <span className="w-6 h-6 rounded-md bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent)] flex items-center justify-center text-[11px] shrink-0">
+                                <i className="fa-solid fa-paper-plane"></i>
                               </span>
-                            </div>
-                            <div className="brimp-stat-out px-3 py-2 rounded-[12px] flex items-center justify-between gap-2">
-                              <div className="min-w-0">
-                                <p className="text-[10.5px] font-semibold text-[var(--text-secondary)] truncate">
-                                  উত্তোলন · Out
-                                </p>
-                                <p className="text-[15px] font-extrabold text-[var(--danger)] tabular-nums leading-tight mt-0.5">
-                                  ৳
-                                  {matchedOfficerAccount.totalOut.toLocaleString('en-BD', {
-                                    minimumFractionDigits: 0,
-                                    maximumFractionDigits: 2,
-                                  })}
-                                </p>
-                              </div>
-                              <span className="w-7 h-7 rounded-lg bg-[var(--danger-soft)] border border-[rgba(220,38,38,0.28)] text-[var(--danger)] flex items-center justify-center shrink-0">
-                                <i className="fa-solid fa-arrow-up-long text-[11px]"></i>
-                              </span>
-                            </div>
-                          </div>
-
-                          <div className="px-3 py-2 rounded-[12px] bg-[var(--bg-card)] border border-[var(--border-strong)] flex items-center justify-between gap-2">
-                            <p className="text-[11px] font-semibold text-[var(--text-secondary)]">
-                              সমাপনী জের · Closing ({matchedOfficerAccount.activeMonthLabel})
-                            </p>
-                            <p
-                              className={`text-[14.5px] font-extrabold tabular-nums shrink-0 ${
-                                matchedOfficerAccount.closingBalance < 0
-                                  ? 'text-[var(--danger)]'
-                                  : 'text-[var(--accent)]'
-                              }`}
-                            >
-                              {matchedOfficerAccount.closingBalance < 0 ? '-' : ''}৳
-                              {Math.abs(matchedOfficerAccount.closingBalance).toLocaleString('en-BD', {
-                                minimumFractionDigits: 0,
-                                maximumFractionDigits: 2,
-                              })}
+                              <span className="truncate">New Transaction</span>
+                            </h3>
+                            <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">
+                              Requests stay pending until approved by Developer.
                             </p>
                           </div>
                         </div>
-                      );
-                    })()}
-                  </div>
 
-                    {/* Officer Quick Statement Export / Share Bar */}
-                    <div className="brimp-export-bar" role="group" aria-label="Statement Export Actions">
-                      <button
-                        type="button"
-                        onClick={() => exportOfficerPDF('share')}
-                        disabled={exportingOfficerPdf}
-                        className="brimp-export-btn is-primary"
-                      >
-                        <i className="fa-solid fa-share-nodes"></i>
-                        <span>{exportingOfficerPdf ? 'Preparing...' : 'Share PDF'}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => exportOfficerPDF('save')}
-                        disabled={exportingOfficerPdf}
-                        className="brimp-export-btn"
-                      >
-                        <i className="fa-solid fa-file-arrow-down"></i>
-                        <span>Save PDF</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          triggerAndroidPrint(
-                            'printing-summary',
-                            `My_Imprest_${matchedOfficerAccount.staffId}`
-                          )
-                        }
-                        className="brimp-export-btn"
-                      >
-                        <i className="fa-solid fa-print"></i>
-                        <span>Print</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={shareOfficerText}
-                        className="brimp-export-btn"
-                      >
-                        <i className="fa-brands fa-whatsapp"></i>
-                        <span>Share Text</span>
-                      </button>
-                    </div>
-
-                  {/* PROPOSE TRANSACTION REQUEST PANEL (VIEW & PROPOSE ONLY) */}
-                  <div className="p-3.5 rounded-[14px] bg-[var(--bg-card)] border border-[var(--border-strong)] space-y-2.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="min-w-0">
-                        <h3 className="text-sm font-extrabold text-[var(--text-primary)] flex items-center gap-2">
-                          <span className="w-6 h-6 rounded-md bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent)] flex items-center justify-center text-[11px] shrink-0">
-                            <i className="fa-solid fa-paper-plane"></i>
+                        <div className="px-3 py-2 rounded-xl bg-[var(--accent-soft)] border border-[var(--accent-border)] flex items-center justify-between gap-2 text-[11px]">
+                          <span className="font-bold text-[var(--accent)] truncate">
+                            Linked: {matchedOfficerAccount.staff.name}
+                            {matchedOfficerAccount.staff.clockUsername
+                              ? ` (${matchedOfficerAccount.staff.clockUsername})`
+                              : ''}
                           </span>
-                          <span className="truncate">Propose Transaction</span>
-                        </h3>
-                        <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">
-                          Requests stay pending until approved by Developer.
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setShowProposalForm((prev) => !prev);
-                          setProposalDate(getDhakaDate());
-                        }}
-                        className="px-3 py-1.5 rounded-lg text-[11.5px] font-bold border border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)] hover:border-[var(--accent)] cursor-pointer shrink-0 inline-flex items-center gap-1.5"
-                      >
-                        <i className={`fa-solid ${showProposalForm ? 'fa-xmark' : 'fa-plus'} text-[10px]`}></i>
-                        <span>{showProposalForm ? 'Close' : 'New Request'}</span>
-                      </button>
-                    </div>
-
-                    {showProposalForm && (() => {
-                      const parsedPropAmt = Number(proposalAmt) || 0;
-                      const projectedBal =
-                        proposalType === 'income'
-                          ? matchedOfficerAccount.balance + parsedPropAmt
-                          : matchedOfficerAccount.balance - parsedPropAmt;
-                      return (
-                        <div className="pt-2.5 border-t border-[var(--border-color)] space-y-3">
-                          <div className="px-3 py-2 rounded-xl bg-[var(--accent-soft)] border border-[var(--accent-border)] flex items-center justify-between gap-2 text-[11px]">
-                            <span className="font-bold text-[var(--accent)] truncate">
-                              Linked: {matchedOfficerAccount.staff.name}
-                              {matchedOfficerAccount.staff.clockUsername
-                                ? ` (${matchedOfficerAccount.staff.clockUsername})`
-                                : ''}
+                          {parsedPropAmt > 0 && (
+                            <span className="font-mono font-bold text-[var(--text-primary)] shrink-0">
+                              After Approval: {fmt(projectedBal)}
                             </span>
-                            {parsedPropAmt > 0 && (
-                              <span className="font-mono font-bold text-[var(--text-primary)] shrink-0">
-                                After Approval: {fmt(projectedBal)}
-                              </span>
+                          )}
+                        </div>
+
+                        <div className="form-group text-center !mb-0">
+                          <label className="form-label !mb-1">Amount (BDT)</label>
+                          <input
+                            type="number"
+                            inputMode="decimal"
+                            min="0"
+                            placeholder="0.00"
+                            value={proposalAmt}
+                            onChange={(e) => setProposalAmt(e.target.value)}
+                            className="w-full text-2xl sm:text-3xl font-black text-center py-2.5 bg-[var(--bg-main)] border border-[var(--border-strong)] rounded-xl text-[var(--accent)] outline-none placeholder:text-[rgba(16,185,129,0.3)]"
+                          />
+                          <div className="flex flex-wrap justify-center gap-1.5 mt-2">
+                            {[100, 500, 1000, 5000].map((quickAmt) => (
+                              <button
+                                key={quickAmt}
+                                type="button"
+                                onClick={() =>
+                                  setProposalAmt((prev) =>
+                                    String((Number(prev) || 0) + quickAmt)
+                                  )
+                                }
+                                className="px-2.5 py-1 rounded-lg text-[11px] font-bold border border-[var(--border-color)] bg-[var(--bg-main)] text-[var(--text-primary)] hover:border-[var(--accent)] hover:text-[var(--accent)] cursor-pointer"
+                              >
+                                +{quickAmt.toLocaleString('en-BD')}
+                              </button>
+                            ))}
+                            {proposalAmt && (
+                              <button
+                                type="button"
+                                onClick={() => setProposalAmt('')}
+                                className="px-2.5 py-1 rounded-lg text-[11px] font-bold border border-[rgba(220,38,38,0.28)] bg-[var(--danger-soft)] text-[var(--danger)] cursor-pointer"
+                              >
+                                Clear
+                              </button>
                             )}
                           </div>
+                        </div>
 
-                          <div className="form-group text-center !mb-0">
-                            <label className="form-label !mb-1">Amount (BDT)</label>
-                            <input
-                              type="number"
-                              inputMode="decimal"
-                              min="0"
-                              placeholder="0.00"
-                              value={proposalAmt}
-                              onChange={(e) => setProposalAmt(e.target.value)}
-                              className="w-full text-2xl sm:text-3xl font-black text-center py-2.5 bg-[var(--bg-main)] border border-[var(--border-strong)] rounded-xl text-[var(--accent)] outline-none placeholder:text-[rgba(16,185,129,0.3)]"
-                            />
-                            <div className="flex flex-wrap justify-center gap-1.5 mt-2">
-                              {[100, 500, 1000, 5000].map((quickAmt) => (
-                                <button
-                                  key={quickAmt}
-                                  type="button"
-                                  onClick={() =>
-                                    setProposalAmt((prev) =>
-                                      String((Number(prev) || 0) + quickAmt)
-                                    )
-                                  }
-                                  className="px-2.5 py-1 rounded-lg text-[11px] font-bold border border-[var(--border-color)] bg-[var(--bg-main)] text-[var(--text-primary)] hover:border-[var(--accent)] hover:text-[var(--accent)] cursor-pointer"
-                                >
-                                  +{quickAmt.toLocaleString('en-BD')}
-                                </button>
-                              ))}
-                              {proposalAmt && (
-                                <button
-                                  type="button"
-                                  onClick={() => setProposalAmt('')}
-                                  className="px-2.5 py-1 rounded-lg text-[11px] font-bold border border-[rgba(220,38,38,0.28)] bg-[var(--danger-soft)] text-[var(--danger)] cursor-pointer"
-                                >
-                                  Clear
-                                </button>
-                              )}
-                            </div>
-                          </div>
-
-                          <div className="grid grid-cols-2 gap-2.5">
-                            <div className="form-group !mb-0">
-                              <label className="form-label">Category</label>
-                              <select
-                                value={proposalCat}
-                                onChange={(e) => setProposalCat(e.target.value)}
-                                className="form-select !border-[var(--border-strong)] !text-xs"
-                              >
-                                <option>Amount Advanced</option>
-                                <option>Vouchers Received</option>
-                                <option>Due Paid</option>
-                                <option>Amount Returned</option>
-                                <option>Vouchers Returned</option>
-                                <option>Amount Received</option>
-                                <option>Others (See Note)</option>
-                              </select>
-                            </div>
-                            <div className="form-group !mb-0">
-                              <label className="form-label">Date</label>
-                              <input
-                                type="date"
-                                value={proposalDate}
-                                onChange={(e) => setProposalDate(e.target.value)}
-                                className="form-input !border-[var(--border-strong)] !text-xs"
-                              />
-                            </div>
-                          </div>
-
+                        <div className="grid grid-cols-2 gap-2.5">
                           <div className="form-group !mb-0">
-                            <label className="form-label">Narration / Details</label>
-                            <textarea
-                              placeholder="Explain this transaction for Developer approval..."
-                              value={proposalNote}
-                              onChange={(e) => setProposalNote(e.target.value)}
-                              className="form-input !border-[var(--border-strong)] h-14 resize-none !text-xs"
-                            ></textarea>
-                          </div>
-
-                          <div className="flex gap-2.5">
-                            <button
-                              type="button"
-                              onClick={() => setProposalType('income')}
-                              className={`flex-1 py-2.5 rounded-xl font-bold border flex flex-col items-center gap-1 cursor-pointer ${
-                                proposalType === 'income'
-                                  ? 'bg-[rgba(16,185,129,0.12)] border-[rgba(16,185,129,0.4)] text-[var(--accent)]'
-                                  : 'bg-[var(--bg-main)] border-[var(--border-color)] text-[var(--text-secondary)]'
-                              }`}
+                            <label className="form-label">Category</label>
+                            <select
+                              value={proposalCat}
+                              onChange={(e) => setProposalCat(e.target.value)}
+                              className="form-select !border-[var(--border-strong)] !text-xs"
                             >
-                              <i className="fa-solid fa-plus-circle text-sm"></i>
-                              <span className="text-[10.5px]">অফিসে জমা (Cash In)</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setProposalType('expense')}
-                              className={`flex-1 py-2.5 rounded-xl font-bold border flex flex-col items-center gap-1 cursor-pointer ${
-                                proposalType === 'expense'
-                                  ? 'bg-[rgba(239,68,68,0.12)] border-[rgba(239,68,68,0.4)] text-[var(--danger)]'
-                                  : 'bg-[var(--bg-main)] border-[var(--border-color)] text-[var(--text-secondary)]'
-                              }`}
-                            >
-                              <i className="fa-solid fa-minus-circle text-sm"></i>
-                              <span className="text-[10.5px]">অফিস থেকে উত্তোলন (Out)</span>
-                            </button>
+                              <option>Amount Advanced</option>
+                              <option>Vouchers Received</option>
+                              <option>Due Paid</option>
+                              <option>Amount Returned</option>
+                              <option>Vouchers Returned</option>
+                              <option>Amount Received</option>
+                              <option>Others (See Note)</option>
+                            </select>
                           </div>
+                          <div className="form-group !mb-0">
+                            <label className="form-label">Date</label>
+                            <input
+                              type="date"
+                              value={proposalDate}
+                              onChange={(e) => setProposalDate(e.target.value)}
+                              className="form-input !border-[var(--border-strong)] !text-xs"
+                            />
+                          </div>
+                        </div>
 
+                        <div className="form-group !mb-0">
+                          <label className="form-label">Narration / Details</label>
+                          <textarea
+                            placeholder="Explain this transaction for Developer approval..."
+                            value={proposalNote}
+                            onChange={(e) => setProposalNote(e.target.value)}
+                            className="form-input !border-[var(--border-strong)] h-14 resize-none !text-xs"
+                          ></textarea>
+                        </div>
+
+                        <div className="flex gap-2.5">
                           <button
                             type="button"
-                            onClick={handleSubmitProposal}
-                            disabled={submittingProposal}
-                            className="btn-action !py-2.5 !text-xs !rounded-xl"
+                            onClick={() => setProposalType('income')}
+                            className={`flex-1 py-2.5 rounded-xl font-bold border flex flex-col items-center gap-1 cursor-pointer ${
+                              proposalType === 'income'
+                                ? 'bg-[rgba(16,185,129,0.12)] border-[rgba(16,185,129,0.4)] text-[var(--accent)]'
+                                : 'bg-[var(--bg-main)] border-[var(--border-color)] text-[var(--text-secondary)]'
+                            }`}
                           >
-                            <i className="fa-solid fa-paper-plane"></i>
-                            <span>
-                              {submittingProposal
-                                ? 'Submitting Request...'
-                                : 'Submit for Developer Approval'}
-                            </span>
+                            <i className="fa-solid fa-plus-circle text-sm"></i>
+                            <span className="text-[10.5px]">অফিসে জমা (Cash In)</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setProposalType('expense')}
+                            className={`flex-1 py-2.5 rounded-xl font-bold border flex flex-col items-center gap-1 cursor-pointer ${
+                              proposalType === 'expense'
+                                ? 'bg-[rgba(239,68,68,0.12)] border-[rgba(239,68,68,0.4)] text-[var(--danger)]'
+                                : 'bg-[var(--bg-main)] border-[var(--border-color)] text-[var(--text-secondary)]'
+                            }`}
+                          >
+                            <i className="fa-solid fa-minus-circle text-sm"></i>
+                            <span className="text-[10.5px]">অফিস থেকে উত্তোলন (Out)</span>
                           </button>
                         </div>
-                      );
-                    })()}
 
-                    {matchedOfficerAccount.myRequests.length > 0 && (
-                      <div className="pt-2.5 border-t border-[var(--border-color)] space-y-2">
-                        <p className="text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">
-                          My Requests ({matchedOfficerAccount.myRequests.length})
-                        </p>
-                        <div className="space-y-2 max-h-[260px] overflow-y-auto pr-1">
-                          {matchedOfficerAccount.myRequests.map((req) => {
-                            const isIn = req.type === 'income';
-                            const statusBadge =
-                              req.status === 'approved'
-                                ? {
-                                    text: 'Approved · Saved',
-                                    cls: 'bg-[var(--accent-soft)] border-[var(--accent-border)] text-[var(--accent)]',
-                                  }
-                                : req.status === 'rejected'
-                                ? {
-                                    text: 'Rejected',
-                                    cls: 'bg-[var(--danger-soft)] border-[rgba(220,38,38,0.28)] text-[var(--danger)]',
-                                  }
-                                : {
-                                    text: 'Pending Approval',
-                                    cls: 'bg-[rgba(245,158,11,0.12)] border-[rgba(245,158,11,0.35)] text-[var(--warning)]',
-                                  };
-                            return (
-                              <div
-                                key={req.id}
-                                className="p-2.5 rounded-xl bg-[var(--bg-main)] border border-[var(--border-color)] flex items-start justify-between gap-2.5"
-                              >
-                                <div className="min-w-0 flex-1">
-                                  <div className="flex items-center gap-1.5 flex-wrap">
-                                    <span
-                                      className={`px-2 py-0.5 rounded border text-[9.5px] font-bold ${statusBadge.cls}`}
-                                    >
-                                      {statusBadge.text}
-                                    </span>
-                                    <span className="text-[10px] font-mono text-[var(--text-secondary)]">
-                                      {req.date}
-                                    </span>
-                                    <span className="text-[10.5px] font-bold text-[var(--text-primary)]">
-                                      · {req.cat || (isIn ? 'Cash In' : 'Cash Out')}
-                                    </span>
-                                  </div>
-                                  {req.note && (
-                                    <p className="text-[11px] text-[var(--text-secondary)] mt-1 break-words">
-                                      {req.note}
-                                    </p>
-                                  )}
-                                  {req.reviewNote && (
-                                    <p className="text-[10.5px] text-[var(--danger)] font-semibold mt-1 break-words">
-                                      Developer note: {req.reviewNote}
-                                    </p>
-                                  )}
-                                  {req.approvedTxnId && (
-                                    <p className="text-[10px] font-mono text-[var(--accent)] mt-0.5">
-                                      Posted ID: {getTxnId(req.approvedTxnId)}
-                                    </p>
-                                  )}
-                                </div>
-                                <div className="text-right shrink-0 flex flex-col items-end gap-1">
-                                  <span
-                                    className={`text-xs font-extrabold tabular-nums ${
-                                      isIn ? 'text-[var(--accent)]' : 'text-[var(--danger)]'
-                                    }`}
-                                  >
-                                    {isIn ? '+' : '-'}৳
-                                    {Number(req.amount || 0).toLocaleString('en-BD', {
-                                      minimumFractionDigits: 0,
-                                      maximumFractionDigits: 2,
-                                    })}
-                                  </span>
-                                  {req.status === 'pending' && (
-                                    <button
-                                      type="button"
-                                      onClick={() => handleWithdrawRequest(req)}
-                                      className="px-2 py-0.5 rounded text-[10px] font-bold border border-[rgba(220,38,38,0.28)] bg-[var(--danger-soft)] text-[var(--danger)] cursor-pointer"
-                                    >
-                                      Withdraw
-                                    </button>
-                                  )}
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
+                        <button
+                          type="button"
+                          onClick={handleSubmitProposal}
+                          disabled={submittingProposal}
+                          className="btn-action !py-2.5 !text-xs !rounded-xl"
+                        >
+                          <i className="fa-solid fa-paper-plane"></i>
+                          <span>
+                            {submittingProposal
+                              ? 'Submitting Request...'
+                              : 'Submit for Developer Approval'}
+                          </span>
+                        </button>
                       </div>
-                    )}
-                  </div>
+                    );
+                  })()}
 
-                  {/* Transaction History */}
+                  {/* Pending / Recent Requests (only shown when user has requests) */}
+                  {matchedOfficerAccount.myRequests.length > 0 && (
+                    <div className="p-3.5 rounded-[14px] bg-[var(--bg-card)] border border-[var(--border-strong)] space-y-2">
+                      <p className="text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">
+                        My Requests ({matchedOfficerAccount.myRequests.length})
+                      </p>
+                      <div className="space-y-2 max-h-[260px] overflow-y-auto pr-1">
+                        {matchedOfficerAccount.myRequests.map((req) => {
+                          const isIn = req.type === 'income';
+                          const statusBadge =
+                            req.status === 'approved'
+                              ? {
+                                  text: 'Approved · Saved',
+                                  cls: 'bg-[var(--accent-soft)] border-[var(--accent-border)] text-[var(--accent)]',
+                                }
+                              : req.status === 'rejected'
+                              ? {
+                                  text: 'Rejected',
+                                  cls: 'bg-[var(--danger-soft)] border-[rgba(220,38,38,0.28)] text-[var(--danger)]',
+                                }
+                              : {
+                                  text: 'Pending Approval',
+                                  cls: 'bg-[rgba(245,158,11,0.12)] border-[rgba(245,158,11,0.35)] text-[var(--warning)]',
+                                };
+                          return (
+                            <div
+                              key={req.id}
+                              className="p-2.5 rounded-xl bg-[var(--bg-main)] border border-[var(--border-color)] flex items-start justify-between gap-2.5"
+                            >
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  <span
+                                    className={`px-2 py-0.5 rounded border text-[9.5px] font-bold ${statusBadge.cls}`}
+                                  >
+                                    {statusBadge.text}
+                                  </span>
+                                  <span className="text-[10px] font-mono text-[var(--text-secondary)]">
+                                    {req.date}
+                                  </span>
+                                  <span className="text-[10.5px] font-bold text-[var(--text-primary)]">
+                                    · {req.cat || (isIn ? 'Cash In' : 'Cash Out')}
+                                  </span>
+                                </div>
+                                {req.note && (
+                                  <p className="text-[11px] text-[var(--text-secondary)] mt-1 break-words">
+                                    {req.note}
+                                  </p>
+                                )}
+                                {req.reviewNote && (
+                                  <p className="text-[10.5px] text-[var(--danger)] font-semibold mt-1 break-words">
+                                    Developer note: {req.reviewNote}
+                                  </p>
+                                )}
+                                {req.approvedTxnId && (
+                                  <p className="text-[10px] font-mono text-[var(--accent)] mt-0.5">
+                                    Posted ID: {getTxnId(req.approvedTxnId)}
+                                  </p>
+                                )}
+                              </div>
+                              <div className="text-right shrink-0 flex flex-col items-end gap-1">
+                                <span
+                                  className={`text-xs font-extrabold tabular-nums ${
+                                    isIn ? 'text-[var(--accent)]' : 'text-[var(--danger)]'
+                                  }`}
+                                >
+                                  {isIn ? '+' : '-'}৳
+                                  {Number(req.amount || 0).toLocaleString('en-BD', {
+                                    minimumFractionDigits: 0,
+                                    maximumFractionDigits: 2,
+                                  })}
+                                </span>
+                                {req.status === 'pending' && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleWithdrawRequest(req)}
+                                    className="px-2 py-0.5 rounded text-[10px] font-bold border border-[rgba(220,38,38,0.28)] bg-[var(--danger-soft)] text-[var(--danger)] cursor-pointer"
+                                  >
+                                    Withdraw
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Recent Transactions (3 initially, +3 per Load More up to last full month) */}
                   <div className="p-3.5 rounded-[14px] bg-[var(--bg-card)] border border-[var(--border-strong)] space-y-2.5">
                     <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border-color)]">
                       <h3 className="text-sm font-extrabold text-[var(--text-primary)] flex items-center gap-2">
                         <span className="w-6 h-6 rounded-md bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent)] flex items-center justify-center text-[11px]">
                           <i className="fa-solid fa-clock-rotate-left"></i>
                         </span>
-                        Transactions ({matchedOfficerAccount.logs.length})
+                        <span>সাম্প্রতিক লেনদেন</span>
                       </h3>
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
-                        {matchedOfficerAccount.activeMonthLabel}
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-secondary)] shrink-0">
+                        From {matchedOfficerAccount.lastMonthLabel}
                       </span>
                     </div>
 
-                    <div className="relative">
-                      <i className="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-[11px] text-[var(--text-secondary)]"></i>
-                      <input
-                        type="text"
-                        placeholder="Search by date, category or note..."
-                        value={officerSearch}
-                        onChange={(e) => setOfficerSearch(e.target.value)}
-                        className="form-input !pl-9 !py-2.5 !text-xs"
-                      />
-                    </div>
-
                     {(() => {
-                      const q = officerSearch.trim().toLowerCase();
-                      const filtered = q
-                        ? matchedOfficerAccount.logs.filter(
-                            (l) =>
-                              String(l.date || '').toLowerCase().includes(q) ||
-                              String(l.cat || '').toLowerCase().includes(q) ||
-                              String(l.note || '').toLowerCase().includes(q) ||
-                              String(l.key || '').toLowerCase().includes(q) ||
-                              getTxnId(l.key).toLowerCase().includes(q)
-                          )
-                        : matchedOfficerAccount.logs;
-
-                      if (filtered.length === 0) {
+                      const allRecent = matchedOfficerAccount.recentWindowLogs;
+                      if (allRecent.length === 0) {
                         return (
-                          <div className="py-8 text-center text-xs font-semibold text-[var(--text-secondary)]">
-                            No transactions found for {matchedOfficerAccount.activeMonthLabel}.
+                          <div className="py-6 text-center text-xs font-semibold text-[var(--text-secondary)]">
+                            No transactions since {matchedOfficerAccount.lastMonthLabel}.
                           </div>
                         );
                       }
 
+                      const visibleLogs = allRecent.slice(0, officerTxnVisibleLimit);
+                      const remainingCount = Math.max(0, allRecent.length - visibleLogs.length);
+                      const nextBatch = Math.min(3, remainingCount);
+
                       return (
-                        <div className="space-y-2 max-h-[420px] overflow-y-auto pr-1">
-                          {filtered.map((l) => {
+                        <div className="space-y-2">
+                          {visibleLogs.map((l) => {
                             const isIn = l.type === 'income';
                             return (
                               <div
@@ -2999,33 +2829,26 @@ export default function App({
                             );
                           })}
 
-                          {/* Opening Balance (Brought Forward) Reference Row */}
-                          {!q && (() => {
-                            const { text: openingBnText, tone: openingTone } =
-                              getBanglaOpeningBalanceSummary(matchedOfficerAccount.openingBalance);
-                            const isOpenPayable = openingTone === 'payable';
-                            return (
-                              <div className="p-2.5 rounded-xl bg-[var(--bg-main)] border border-dashed border-[var(--border-strong)] flex items-start gap-2.5">
-                                <span className="w-7 h-7 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--text-secondary)] flex items-center justify-center shrink-0 mt-0.5">
-                                  <i className="fa-solid fa-flag-checkered text-[10px]"></i>
-                                </span>
-                                <div className="min-w-0 flex-1">
-                                  <p
-                                    className={`text-[11.5px] font-bold leading-snug break-words ${
-                                      isOpenPayable
-                                        ? 'text-[var(--danger)]'
-                                        : 'text-[var(--text-primary)]'
-                                    }`}
-                                  >
-                                    {openingBnText}
-                                  </p>
-                                  <p className="text-[10px] font-mono text-[var(--text-secondary)] mt-0.5">
-                                    {toBanglaDigits(matchedOfficerAccount.monthStartDate)}
-                                  </p>
-                                </div>
-                              </div>
-                            );
-                          })()}
+                          <div className="pt-1 flex flex-col items-center gap-1.5">
+                            {remainingCount > 0 && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setOfficerTxnVisibleLimit((prev) =>
+                                    Math.min(prev + 3, allRecent.length)
+                                  )
+                                }
+                                className="w-full py-2.5 px-3 rounded-xl text-xs font-bold border border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)] hover:border-[var(--accent)] cursor-pointer inline-flex items-center justify-center gap-1.5"
+                              >
+                                <i className="fa-solid fa-angles-down text-[10px]"></i>
+                                <span>Load {nextBatch} More</span>
+                              </button>
+                            )}
+                            <p className="text-[10.5px] font-semibold text-[var(--text-secondary)]">
+                              Showing {visibleLogs.length} of {allRecent.length} (from{' '}
+                              {matchedOfficerAccount.lastMonthLabel})
+                            </p>
+                          </div>
                         </div>
                       );
                     })()}
