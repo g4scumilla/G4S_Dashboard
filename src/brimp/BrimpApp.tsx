@@ -59,18 +59,17 @@ const BRIMP_PAYMENT_MODES: { value: BrimpPaymentMode; label: string; icon: strin
 ];
 
 const BRIMP_PURPOSES_IN = [
-  'Advance Received',
-  'Due Paid',
-  'Amount Returned',
-  'Voucher Received',
-  'Other',
+  'Voucher',
+  'Return',
+  'Advance',
+  'Others',
 ];
 
 const BRIMP_PURPOSES_OUT = [
-  'Advance Given',
-  'Payment / Due Paid',
-  'Voucher Returned',
-  'Other',
+  'Advance',
+  'Prev. Due',
+  'V. Returned',
+  'Others',
 ];
 
 const BRIMP_DEFAULT_EXPENSE_HEADS = [
@@ -564,7 +563,8 @@ export default function App({
   } | null>(null);
   const [entryAmt, setEntryAmt] = useState('');
   const [entryMode, setEntryMode] = useState<BrimpPaymentMode>('cash');
-  const [entryCat, setEntryCat] = useState('Advance Given');
+  const [entryCat, setEntryCat] = useState('Advance');
+  const [entryCustomPurpose, setEntryCustomPurpose] = useState('');
   const [entryHeadAmounts, setEntryHeadAmounts] = useState<Record<string, string>>({});
   const [entryExtraHeads, setEntryExtraHeads] = useState<string[]>([]);
   const [entryShowAddHead, setEntryShowAddHead] = useState(false);
@@ -610,7 +610,8 @@ export default function App({
   const [showProposalForm, setShowProposalForm] = useState(false);
   const [proposalAmt, setProposalAmt] = useState('');
   const [proposalMode, setProposalMode] = useState<BrimpPaymentMode>('cash');
-  const [proposalCat, setProposalCat] = useState('Advance Given');
+  const [proposalCat, setProposalCat] = useState('Advance');
+  const [proposalCustomPurpose, setProposalCustomPurpose] = useState('');
   const [proposalHeadAmounts, setProposalHeadAmounts] = useState<Record<string, string>>({});
   const [proposalExtraHeads, setProposalExtraHeads] = useState<string[]>([]);
   const [proposalShowAddHead, setProposalShowAddHead] = useState(false);
@@ -1775,6 +1776,12 @@ export default function App({
       showToast('Select user, enter General or Head amount (> 0), and choose date', 'error');
       return;
     }
+    const resolvedCat =
+      entryCat === 'Others' ? entryCustomPurpose.trim().slice(0, 100) : entryCat;
+    if (entryCat === 'Others' && !resolvedCat) {
+      showToast('Please write the purpose for "Others"', 'error');
+      return;
+    }
     const sid = selectedStaff.id;
     const staff = staffData[sid];
     if (!staff) {
@@ -1797,7 +1804,7 @@ export default function App({
         amount: amt,
         type: entryType,
         date: entryDate,
-        cat: entryCat,
+        cat: resolvedCat,
         mode: entryMode,
         ...(resolved.expenseHead ? { expenseHead: resolved.expenseHead } : {}),
         ...(resolved.expenseBreakdown ? { expenseBreakdown: resolved.expenseBreakdown } : {}),
@@ -1825,6 +1832,7 @@ export default function App({
       setSelectedStaff(null);
       setShowStaffBrowse(false);
       setEntryAmt('');
+      setEntryCustomPurpose('');
       setEntryNote('');
       setEntryHeadAmounts({});
       setEntryExtraHeads([]);
@@ -1944,6 +1952,12 @@ export default function App({
       showToast('Enter General or Head amount (> 0) and choose date.', 'error');
       return;
     }
+    const resolvedProposalCat =
+      proposalCat === 'Others' ? proposalCustomPurpose.trim().slice(0, 100) : proposalCat;
+    if (proposalCat === 'Others' && !resolvedProposalCat) {
+      showToast('Please write the purpose for "Others".', 'error');
+      return;
+    }
     if (!isOnline) {
       showToast('Internet connection is required to submit a transaction request.', 'error');
       return;
@@ -1968,7 +1982,7 @@ export default function App({
         amount: amt,
         type: proposalType,
         date: proposalDate,
-        cat: proposalCat,
+        cat: resolvedProposalCat,
         mode: proposalMode,
         ...(resolved.expenseHead ? { expenseHead: resolved.expenseHead } : {}),
         ...(resolved.expenseBreakdown ? { expenseBreakdown: resolved.expenseBreakdown } : {}),
@@ -1982,6 +1996,7 @@ export default function App({
       });
 
       setProposalAmt('');
+      setProposalCustomPurpose('');
       setProposalNote('');
       setProposalHeadAmounts({});
       setProposalExtraHeads([]);
@@ -3127,7 +3142,7 @@ export default function App({
                               onClick={() => {
                                 setProposalType('income');
                                 if (proposalMode === 'voucher') {
-                                  setProposalCat('Voucher Received');
+                                  setProposalCat('Voucher');
                                 } else if (!BRIMP_PURPOSES_IN.includes(proposalCat)) {
                                   setProposalCat(BRIMP_PURPOSES_IN[0]);
                                 }
@@ -3147,7 +3162,7 @@ export default function App({
                               onClick={() => {
                                 setProposalType('expense');
                                 if (proposalMode === 'voucher') {
-                                  setProposalCat('Voucher Returned');
+                                  setProposalCat('V. Returned');
                                 } else if (!BRIMP_PURPOSES_OUT.includes(proposalCat)) {
                                   setProposalCat(BRIMP_PURPOSES_OUT[0]);
                                 }
@@ -3180,11 +3195,11 @@ export default function App({
                                   setProposalMode(m.value);
                                   if (m.value === 'voucher') {
                                     setProposalCat(
-                                      proposalType === 'income' ? 'Voucher Received' : 'Voucher Returned'
+                                      proposalType === 'income' ? 'Voucher' : 'V. Returned'
                                     );
                                   } else if (
-                                    proposalCat === 'Voucher Received' ||
-                                    proposalCat === 'Voucher Returned'
+                                    proposalCat === 'Voucher' ||
+                                    proposalCat === 'V. Returned'
                                   ) {
                                     setProposalCat(
                                       proposalType === 'income' ? BRIMP_PURPOSES_IN[0] : BRIMP_PURPOSES_OUT[0]
@@ -3206,14 +3221,22 @@ export default function App({
 
                         {/* 4. Purpose & Date */}
                         <div className="grid grid-cols-2 gap-2.5">
-                          <div className="p-2.5 rounded-xl bg-[var(--bg-main)] border border-[var(--border-strong)] space-y-1.5">
+                          <div
+                            className={`p-2.5 rounded-xl bg-[var(--bg-main)] border border-[var(--border-strong)] space-y-1.5 ${
+                              proposalCat === 'Others' ? 'col-span-2' : ''
+                            }`}
+                          >
                             <label className="form-label !mb-0 inline-flex items-center gap-1.5">
                               <i className="fa-solid fa-tag text-[var(--accent)] text-[10px]"></i>
                               <span>Purpose</span>
                             </label>
                             <select
                               value={proposalCat}
-                              onChange={(e) => setProposalCat(e.target.value)}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setProposalCat(val);
+                                if (val !== 'Others') setProposalCustomPurpose('');
+                              }}
                               className="form-select !text-xs !bg-[var(--bg-card)]"
                             >
                               {(proposalType === 'income' ? BRIMP_PURPOSES_IN : BRIMP_PURPOSES_OUT).map(
@@ -3224,8 +3247,23 @@ export default function App({
                                 )
                               )}
                             </select>
+                            {proposalCat === 'Others' && (
+                              <input
+                                type="text"
+                                maxLength={100}
+                                placeholder="Write what purpose..."
+                                value={proposalCustomPurpose}
+                                onChange={(e) => setProposalCustomPurpose(e.target.value)}
+                                className="form-input !text-xs !bg-[var(--bg-card)]"
+                                autoFocus
+                              />
+                            )}
                           </div>
-                          <div className="p-2.5 rounded-xl bg-[var(--bg-main)] border border-[var(--border-strong)] space-y-1.5">
+                          <div
+                            className={`p-2.5 rounded-xl bg-[var(--bg-main)] border border-[var(--border-strong)] space-y-1.5 ${
+                              proposalCat === 'Others' ? 'col-span-2' : ''
+                            }`}
+                          >
                             <label className="form-label !mb-0 inline-flex items-center gap-1.5">
                               <i className="fa-regular fa-calendar text-[var(--accent)] text-[10px]"></i>
                               <span>Date</span>
@@ -4560,29 +4598,31 @@ export default function App({
                   />
                 </div>
 
-                {!staffSearchQuery.trim() && !showStaffBrowse && topTxnStaffShortcuts.length > 0 && (
+                {!selectedStaff &&
+                  !staffSearchQuery.trim() &&
+                  !showStaffBrowse &&
+                  topTxnStaffShortcuts.length > 0 && (
                   <div className="flex flex-wrap items-center gap-1 pt-0.5">
-                    {topTxnStaffShortcuts.map(({ id, u }) => {
-                      const isPicked = selectedStaff?.id === id;
-                      return (
-                        <button
-                          key={id}
-                          type="button"
-                          onClick={() => {
-                            setSelectedStaff({ id, name: u.name });
-                            setStaffSearchQuery('');
-                            setShowStaffBrowse(false);
-                          }}
-                          className={`px-2 py-1 rounded-lg border text-[10.5px] font-semibold leading-none cursor-pointer transition-colors max-w-[125px] truncate ${
-                            isPicked
-                              ? 'bg-[var(--accent-soft)] border-[var(--accent)] text-[var(--accent)]'
-                              : 'bg-[var(--bg-card)] border-[var(--border-strong)] text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)]'
-                          }`}
-                        >
-                          {u.name}
-                        </button>
-                      );
-                    })}
+                    {topTxnStaffShortcuts.map(({ id, u }) => (
+                      <button
+                        key={id}
+                        type="button"
+                        title={u.desig ? `${u.name} · ${u.desig}` : u.name}
+                        onClick={() => {
+                          setSelectedStaff({ id, name: u.name });
+                          setStaffSearchQuery('');
+                          setShowStaffBrowse(false);
+                        }}
+                        className="px-2 py-1 rounded-lg border text-[10.5px] leading-tight cursor-pointer transition-colors inline-flex items-center gap-1 max-w-full bg-[var(--bg-card)] border-[var(--border-strong)] text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)]"
+                      >
+                        <span className="font-semibold truncate max-w-[115px]">{u.name}</span>
+                        {u.desig && (
+                          <span className="text-[9.5px] font-medium opacity-75 truncate max-w-[85px]">
+                            · {u.desig}
+                          </span>
+                        )}
+                      </button>
+                    ))}
                   </div>
                 )}
 
@@ -4713,7 +4753,7 @@ export default function App({
                     onClick={() => {
                       setEntryType('income');
                       if (entryMode === 'voucher') {
-                        setEntryCat('Voucher Received');
+                        setEntryCat('Voucher');
                       } else if (!BRIMP_PURPOSES_IN.includes(entryCat)) {
                         setEntryCat(BRIMP_PURPOSES_IN[0]);
                       }
@@ -4734,7 +4774,7 @@ export default function App({
                     onClick={() => {
                       setEntryType('expense');
                       if (entryMode === 'voucher') {
-                        setEntryCat('Voucher Returned');
+                        setEntryCat('V. Returned');
                       } else if (!BRIMP_PURPOSES_OUT.includes(entryCat)) {
                         setEntryCat(BRIMP_PURPOSES_OUT[0]);
                       }
@@ -4768,11 +4808,11 @@ export default function App({
                         setEntryMode(m.value);
                         if (m.value === 'voucher') {
                           setEntryCat(
-                            entryType === 'income' ? 'Voucher Received' : 'Voucher Returned'
+                            entryType === 'income' ? 'Voucher' : 'V. Returned'
                           );
                         } else if (
-                          entryCat === 'Voucher Received' ||
-                          entryCat === 'Voucher Returned'
+                          entryCat === 'Voucher' ||
+                          entryCat === 'V. Returned'
                         ) {
                           setEntryCat(
                             entryType === 'income' ? BRIMP_PURPOSES_IN[0] : BRIMP_PURPOSES_OUT[0]
@@ -4794,7 +4834,11 @@ export default function App({
 
               {/* 4. Purpose & Date */}
               <div className="grid grid-cols-2 gap-3">
-                <div className="p-3 rounded-xl bg-[var(--bg-main)] border border-[var(--border-strong)] space-y-2">
+                <div
+                  className={`p-3 rounded-xl bg-[var(--bg-main)] border border-[var(--border-strong)] space-y-2 ${
+                    entryCat === 'Others' ? 'col-span-2' : ''
+                  }`}
+                >
                   <label className="form-label !mb-0 inline-flex items-center gap-1.5">
                     <i className="fa-solid fa-tag text-[var(--accent)] text-[10px]"></i>
                     <span>Purpose</span>
@@ -4802,7 +4846,11 @@ export default function App({
                   <select
                     id="m-cat"
                     value={entryCat}
-                    onChange={(e) => setEntryCat(e.target.value)}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setEntryCat(val);
+                      if (val !== 'Others') setEntryCustomPurpose('');
+                    }}
                     className="form-select !bg-[var(--bg-card)]"
                   >
                     {(entryType === 'income' ? BRIMP_PURPOSES_IN : BRIMP_PURPOSES_OUT).map((p) => (
@@ -4811,8 +4859,24 @@ export default function App({
                       </option>
                     ))}
                   </select>
+                  {entryCat === 'Others' && (
+                    <input
+                      id="m-cat-custom"
+                      type="text"
+                      maxLength={100}
+                      placeholder="Write what purpose..."
+                      value={entryCustomPurpose}
+                      onChange={(e) => setEntryCustomPurpose(e.target.value)}
+                      className="form-input !bg-[var(--bg-card)]"
+                      autoFocus
+                    />
+                  )}
                 </div>
-                <div className="p-3 rounded-xl bg-[var(--bg-main)] border border-[var(--border-strong)] space-y-2">
+                <div
+                  className={`p-3 rounded-xl bg-[var(--bg-main)] border border-[var(--border-strong)] space-y-2 ${
+                    entryCat === 'Others' ? 'col-span-2' : ''
+                  }`}
+                >
                   <label className="form-label !mb-0 inline-flex items-center gap-1.5">
                     <i className="fa-regular fa-calendar text-[var(--accent)] text-[10px]"></i>
                     <span>Date</span>
