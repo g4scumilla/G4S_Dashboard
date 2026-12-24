@@ -869,6 +869,7 @@ function init() {
   initPdfProgressSystem();
   lastAuthLoggedInState = isAnyUserLoggedIn();
   const handleAuthLifecycleUpdate = () => {
+    toolsHelpAudienceOverride = null;
     const nowLoggedIn = isAnyUserLoggedIn();
     const justLoggedIn = !lastAuthLoggedInState && nowLoggedIn && initialSessionsResolved;
     lastAuthLoggedInState = nowLoggedIn;
@@ -2041,6 +2042,16 @@ function initToolsMenu() {
       event.preventDefault();
       navigateToHash(targetHash);
       window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  });
+
+  document.querySelectorAll('[data-hp-audience-btn]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = btn.getAttribute('data-hp-audience-btn');
+      if (target === 'user' || target === 'admin') {
+        toolsHelpAudienceOverride = target;
+        syncToolsHelpAudienceUI();
+      }
     });
   });
 
@@ -5457,6 +5468,28 @@ const GUEST_ALLOWED_HASHES = new Set([
   '#tools-masterlogs'
 ]);
 
+let toolsHelpAudienceOverride = null;
+
+function getEffectiveToolsHelpAudience() {
+  if (toolsHelpAudienceOverride === 'user' || toolsHelpAudienceOverride === 'admin') {
+    return toolsHelpAudienceOverride;
+  }
+  return isAttendanceAdminLoggedIn() || isDeveloperLoggedIn() ? 'admin' : 'user';
+}
+
+function syncToolsHelpAudienceUI() {
+  const activeAudience = getEffectiveToolsHelpAudience();
+  document.querySelectorAll('[data-hp-audience-btn]').forEach((btn) => {
+    const isActive = btn.getAttribute('data-hp-audience-btn') === activeAudience;
+    btn.classList.toggle('is-active', isActive);
+    btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+  });
+  document.querySelectorAll('[data-hp-pane]').forEach((pane) => {
+    const matches = pane.getAttribute('data-hp-pane') === activeAudience;
+    pane.classList.toggle('hidden', !matches);
+  });
+}
+
 function isAnyUserLoggedIn() {
   return isOfficerLoggedIn() || isAttendanceAdminLoggedIn();
 }
@@ -5499,6 +5532,7 @@ function syncAppAuthChrome(anyLoggedIn) {
   if (toolsAdminSection) {
     toolsAdminSection.classList.toggle('hidden', officerOnly);
   }
+  syncToolsHelpAudienceUI();
   const toolsBrimpSection = document.getElementById('tools-brimp-section');
   if (toolsBrimpSection) {
     toolsBrimpSection.classList.toggle('hidden', nonDev);
@@ -6243,6 +6277,7 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
     activeViewEl = els.toolsIdCardView;
     activeRouteKey = 'id-card';
   } else if (hash === '#tools-faq') {
+    syncToolsHelpAudienceUI();
     showElement(els.toolsFaqView);
     menuTitleKey = 'tools.faq.title';
     menuSubKey = 'tools.faq.viewSub';
@@ -6253,6 +6288,7 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
     activeViewEl = els.toolsFaqView;
     activeRouteKey = 'faq';
   } else if (hash === '#tools-privacy') {
+    syncToolsHelpAudienceUI();
     showElement(els.toolsPrivacyView);
     menuTitleKey = 'tools.privacy.title';
     menuSubKey = 'tools.privacy.viewSub';
@@ -6263,6 +6299,7 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
     activeViewEl = els.toolsPrivacyView;
     activeRouteKey = 'privacy';
   } else if (hash === '#tools-terms') {
+    syncToolsHelpAudienceUI();
     showElement(els.toolsTermsView);
     menuTitleKey = 'tools.terms.title';
     menuSubKey = 'tools.terms.viewSub';
