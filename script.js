@@ -201,7 +201,6 @@ function getCurrentBrimpDevUser() {
     return {
       username: String(admin.username || admin.usernameKey || 'developer').trim(),
       displayName: String(admin.displayName || admin.fullName || admin.username || 'Developer').trim(),
-      email: String(admin.email || '').trim(),
       phone: String(admin.phone || '').trim(),
       designation: String(admin.designation || 'Developer').trim(),
       role: 'developer'
@@ -218,7 +217,6 @@ function getCurrentBrimpDevUser() {
         ? String(adminFallback.username || adminFallback.usernameKey || '').trim()
         : undefined,
       displayName: String(officer.fullName || officer.personnelCode || 'Officer').trim(),
-      email: String(officer.email || '').trim(),
       phone: String(officer.phone || '').trim(),
       designation: String(officer.designation || 'Officer').trim(),
       role: 'officer'
@@ -230,7 +228,6 @@ function getCurrentBrimpDevUser() {
     return {
       username: String(admin.username || admin.usernameKey || 'admin').trim(),
       displayName: String(admin.displayName || admin.fullName || admin.username || 'Admin').trim(),
-      email: String(admin.email || '').trim(),
       phone: String(admin.phone || '').trim(),
       designation: String(admin.designation || 'Admin').trim(),
       role: String(admin.role || 'admin')
@@ -5869,8 +5866,6 @@ async function refreshToolsProfileView({ skipCloudFetch = false } = {}) {
   const summaryUsername = document.getElementById('tools-profile-summary-username');
   const summaryRoleChip = document.getElementById('tools-profile-summary-role-chip');
   const summaryRoleText = document.getElementById('tools-profile-summary-role-text');
-  const summaryEmailChip = document.getElementById('tools-profile-summary-email-chip');
-  const summaryEmail = document.getElementById('tools-profile-summary-email');
   const summaryPhone = document.getElementById('tools-profile-summary-phone');
 
   const guestWrap = document.getElementById('tools-profile-guest-wrap');
@@ -5881,7 +5876,6 @@ async function refreshToolsProfileView({ skipCloudFetch = false } = {}) {
   if (summaryZoneChip) summaryZoneChip.classList.toggle('hidden', !officerOn);
   if (summaryUsernameChip) summaryUsernameChip.classList.toggle('hidden', !adminOn || officerOn);
   if (summaryRoleChip) summaryRoleChip.classList.toggle('hidden', !adminOn || officerOn);
-  if (summaryEmailChip) summaryEmailChip.classList.toggle('hidden', !adminOn || officerOn);
   setToolsProfilePanel(toolsProfilePanelMode);
   if (typeof renderProfileBiometricControl === 'function') {
     renderProfileBiometricControl();
@@ -5935,16 +5929,13 @@ async function refreshToolsProfileView({ skipCloudFetch = false } = {}) {
       summaryCode.textContent = (isOffPrimary ? officerInfo.personnelCode : adminInfo?.username) || '--';
     }
     if (summaryBranch) {
-      summaryBranch.textContent = primary.branchUnit || 'Cumilla Branch';
+      summaryBranch.textContent = String(primary.branchUnit || 'Cumilla').trim().replace(/\s+Branch$/i, '') || 'Cumilla';
     }
     if (summaryRank) {
       summaryRank.textContent = primary.designation || (isOffPrimary ? 'Patrol Officer' : adminRoleShort);
     }
     if (summaryZone) {
       summaryZone.textContent = primary.dutyPost || '--';
-    }
-    if (summaryEmail) {
-      summaryEmail.textContent = adminInfo?.email || '--';
     }
     if (summaryPhone) {
       summaryPhone.textContent = primary.phone || '--';

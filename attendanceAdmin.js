@@ -552,9 +552,8 @@ export const DEFAULT_FIRST_ADMIN = {
   displayName: 'System Administrator',
   designation: 'Admin',
   dutyPost: '',
-  branchUnit: 'Cumilla Branch',
+  branchUnit: 'Cumilla',
   phone: '',
-  email: '',
   pinHash: '535be5c0a15aead6d9cabec4318bbce9f6671f9efc34aa4333a96863a239b071',
   role: 'admin',
   createdAt: '2026-01-01T00:00:00.000Z'
@@ -567,9 +566,8 @@ export const DEFAULT_FIRST_DEVELOPER = {
   displayName: 'Lead Developer',
   designation: 'Developer',
   dutyPost: '',
-  branchUnit: 'Cumilla Branch',
+  branchUnit: 'Cumilla',
   phone: '',
-  email: '',
   pinHash: 'c28ad65ed785df0c264fc41c010d29579677305559d698e533c99732c42cd4cd',
   role: 'developer',
   createdAt: '2026-01-01T00:00:00.000Z'
@@ -664,9 +662,8 @@ export function getGuardLocalSnapshot(rawClock) {
         role: normalizeStaffRole(u.role),
         designation: u.designation || '',
         dutyPost: u.dutyPost || '',
-        branchUnit: u.branchUnit || '',
-        phone: u.phone || '',
-        email: u.email || ''
+        branchUnit: String(u.branchUnit || 'Cumilla').trim().replace(/\s+Branch$/i, '') || 'Cumilla',
+        phone: u.phone || ''
       };
     }
   }
@@ -734,9 +731,8 @@ export async function authenticateAdminUser(rawUser, pin) {
         displayName: resolvedCloud.fullName || resolvedCloud.personnelCode,
         designation: resolvedCloud.designation || found?.designation || getStaffRoleLabel(resolvedRole),
         dutyPost: isStaffAdmin ? '' : (resolvedCloud.dutyPost || found?.dutyPost || 'Lima -3'),
-        branchUnit: resolvedCloud.branchUnit || found?.branchUnit || 'Cumilla Branch',
+        branchUnit: 'Cumilla',
         phone: resolvedCloud.phone ?? found?.phone ?? '',
-        email: isStaffAdmin ? String(resolvedCloud.email ?? found?.email ?? '').trim().toLowerCase() : '',
         pinHash: resolvedCloud.pinHash || found?.pinHash || '',
         loginCode: resolvedCloud.loginCode || found?.loginCode || '',
         role: resolvedRole,
@@ -1587,9 +1583,6 @@ function syncUserManageRoleFields(rawRole) {
   if (ataEls.umZoneField) {
     ataEls.umZoneField.classList.toggle('hidden', isStaffAdmin);
   }
-  if (ataEls.umEmailField) {
-    ataEls.umEmailField.classList.toggle('hidden', !isStaffAdmin);
-  }
   if (ataEls.umPin) {
     ataEls.umPin.inputMode = isStaffAdmin ? 'text' : 'numeric';
     ataEls.umPin.maxLength = isStaffAdmin ? 50 : 12;
@@ -1621,9 +1614,8 @@ function mapLocalEntryToDirectoryItem(u) {
     fullName: String(u.displayName || u.fullName || code).trim(),
     designation: String(u.designation || getStaffRoleLabel(role)).trim(),
     dutyPost: isStaffAdmin ? '' : resolveAtaOfficerZone(u.dutyPost),
-    branchUnit: String(u.branchUnit || 'Cumilla Branch').trim(),
+    branchUnit: 'Cumilla',
     phone: String(u.phone || '').trim(),
-    email: isStaffAdmin ? String(u.email || '').trim().toLowerCase() : '',
     pinHash: u.pinHash || '',
     loginCode: u.loginCode || '',
     role,
@@ -1658,9 +1650,8 @@ function syncDirectoryItemToLocal(item) {
     displayName: item.fullName,
     designation: item.designation || prev.designation || getStaffRoleLabel(role),
     dutyPost: isStaffAdmin ? '' : resolveAtaOfficerZone(item.dutyPost || prev.dutyPost),
-    branchUnit: item.branchUnit || prev.branchUnit || 'Cumilla Branch',
+    branchUnit: 'Cumilla',
     phone: item.phone ?? prev.phone ?? '',
-    email: isStaffAdmin ? String(item.email ?? prev.email ?? '').trim().toLowerCase() : '',
     role,
     pinHash: item.pinHash || prev.pinHash || '',
     loginCode: item.loginCode || prev.loginCode || '',
@@ -1685,9 +1676,8 @@ function applySyncedAdminSelfProfile(cloud) {
     roleLabel: getStaffRoleLabel(syncedRole),
     rank: cloud.designation || getStaffRoleLabel(syncedRole),
     post: '',
-    unit: cloud.branchUnit || 'Cumilla Branch',
-    phone: cloud.phone || '',
-    email: cloud.email || ''
+    unit: 'Cumilla',
+    phone: cloud.phone || ''
   };
 
   if (
@@ -1710,9 +1700,8 @@ function applySyncedAdminSelfProfile(cloud) {
     fullName: syncedData.name,
     designation: syncedData.rank,
     dutyPost: '',
-    branchUnit: syncedData.unit,
+    branchUnit: 'Cumilla',
     phone: syncedData.phone,
-    email: syncedData.email,
     pinHash: cloud.pinHash || '',
     loginCode: cloud.loginCode || '',
     role: syncedRole,
@@ -1760,9 +1749,8 @@ function reconcileCloudUsersDirectory(cloudUsers) {
         fullName: String(cu.fullName || prev.fullName || code).trim(),
         designation: String(cu.designation || prev.designation || getStaffRoleLabel(role)).trim(),
         dutyPost: isStaffAdmin ? '' : resolveAtaOfficerZone(cu.dutyPost || prev.dutyPost),
-        branchUnit: String(cu.branchUnit || prev.branchUnit || 'Cumilla Branch').trim(),
+        branchUnit: 'Cumilla',
         phone: String(cu.phone ?? prev.phone ?? '').trim(),
-        email: isStaffAdmin ? String(cu.email ?? prev.email ?? '').trim().toLowerCase() : '',
         role,
         pinHash: cu.pinHash || prev.pinHash || '',
         loginCode: cu.loginCode || prev.loginCode || '',
@@ -1796,9 +1784,8 @@ function reconcileCloudUsersDirectory(cloudUsers) {
       displayName: item.fullName,
       designation: item.designation,
       dutyPost: item.dutyPost,
-      branchUnit: item.branchUnit,
+      branchUnit: 'Cumilla',
       phone: item.phone,
-      email: item.email,
       role: item.role,
       pinHash: item.pinHash,
       loginCode: item.loginCode,
@@ -1982,7 +1969,7 @@ function renderUsersDirectoryList() {
     if (roleFilter === 'admin' && role !== 'admin') return false;
     if (roleFilter === 'officer' && role !== 'officer') return false;
     if (!q) return true;
-    const hay = `${u.personnelCode} ${u.fullName} ${u.dutyPost || ''} ${u.designation || ''} ${u.branchUnit || ''} ${u.phone || ''} ${u.email || ''} ${u.role}`.toLowerCase();
+    const hay = `${u.personnelCode} ${u.fullName} ${u.dutyPost || ''} ${u.designation || ''} ${u.branchUnit || ''} ${u.phone || ''} ${u.role}`.toLowerCase();
     return hay.includes(q);
   });
 
@@ -2096,18 +2083,7 @@ function renderUsersDirectoryList() {
       }
     }
 
-    const branchText = String(user.branchUnit || 'Cumilla Branch').trim();
-    if (branchText) {
-      body.appendChild(buildFieldRow('Branch', document.createTextNode(branchText)));
-    }
-
-    if (isStaffAdmin && user.email) {
-      const mailLink = document.createElement('a');
-      mailLink.href = `mailto:${user.email}`;
-      mailLink.className = 'ata-um-nexus-link';
-      mailLink.textContent = user.email;
-      body.appendChild(buildFieldRow('Email', mailLink));
-    }
+    body.appendChild(buildFieldRow('Branch', document.createTextNode('Cumilla')));
 
     card.appendChild(body);
 
@@ -2253,8 +2229,7 @@ function resetUserManageForm() {
   if (ataEls.umPin) ataEls.umPin.value = '';
   if (ataEls.umRank) ataEls.umRank.value = getStaffRoleLabel(activeFormRole);
   if (ataEls.umPost) ataEls.umPost.value = 'Lima -3';
-  if (ataEls.umEmail) ataEls.umEmail.value = '';
-  if (ataEls.umUnit) ataEls.umUnit.value = 'Cumilla Branch';
+  if (ataEls.umUnit) ataEls.umUnit.value = 'Cumilla';
   if (ataEls.umPhone) ataEls.umPhone.value = '';
   if (ataEls.umFormTitle) ataEls.umFormTitle.textContent = 'Add User';
   if (ataEls.umFormSub) ataEls.umFormSub.textContent = 'Create a Developer, Admin, or Officer synced with Firebase.';
@@ -2359,12 +2334,6 @@ async function lookupUmGuardsMasterByUid() {
     const foundPhone =
       pick(['mobile no', 'mobile', 'phone', 'phone no', 'contact no', 'contact', '[user input] mobile']) ||
       pickByTest((k) => k.includes('mobile') || k.includes('phone') || k.includes('contact'));
-    const foundBranch =
-      pick(['branch', 'branch / unit', 'unit', 'region', 'location']) ||
-      pickByTest((k) => k.includes('branch') && !k.includes('bank'));
-    const foundEmail =
-      pick(['email', 'e-mail', 'email address', 'mail']) ||
-      pickByTest((k) => k.includes('email') || k.includes('e-mail'));
     const foundZoneRaw =
       pick(['zone', 'patrol zone', 'duty post', 'sector']) ||
       pickByTest((k) => k.includes('zone'));
@@ -2385,15 +2354,10 @@ async function lookupUmGuardsMasterByUid() {
       ataEls.umPhone.value = foundPhone;
       filledCount += 1;
     }
-    if (ataEls.umUnit && foundBranch) {
-      ataEls.umUnit.value = foundBranch;
-      filledCount += 1;
+    if (ataEls.umUnit) {
+      ataEls.umUnit.value = 'Cumilla';
     }
     const activeRole = normalizeStaffRole(ataEls.umRole?.value);
-    if (isPrivilegedStaffRole(activeRole) && ataEls.umEmail && foundEmail) {
-      ataEls.umEmail.value = foundEmail.toLowerCase();
-      filledCount += 1;
-    }
     if (!isPrivilegedStaffRole(activeRole) && ataEls.umPost && foundZoneRaw) {
       const zKey = normalizeAtaZoneKey(foundZoneRaw);
       const matchOpt = Array.from(ataEls.umPost.options || []).find(
@@ -2478,13 +2442,12 @@ function startEditingUser(user) {
   if (ataEls.umPinHint) ataEls.umPinHint.textContent = '(leave blank to keep current)';
   if (ataEls.umRank) ataEls.umRank.value = user.designation || getStaffRoleLabel(editRole);
   if (ataEls.umPost) ataEls.umPost.value = resolveAtaOfficerZone(user.dutyPost);
-  if (ataEls.umEmail) ataEls.umEmail.value = isStaffAdmin ? (user.email || '') : '';
-  if (ataEls.umUnit) ataEls.umUnit.value = user.branchUnit || 'Cumilla Branch';
+  if (ataEls.umUnit) ataEls.umUnit.value = 'Cumilla';
   if (ataEls.umPhone) ataEls.umPhone.value = user.phone || '';
   if (ataEls.umFormTitle) {
     ataEls.umFormTitle.textContent = `Edit ${getStaffRoleLabel(editRole)} · UID ${user.personnelCode || user.id}`;
   }
-  setUmUidNote('', 'Tap Lookup to refresh Name, Designation, Phone & Branch from GuardsMaster.');
+  setUmUidNote('', 'Tap Lookup to refresh Name, Designation & Phone from GuardsMaster.');
   if (ataEls.umFormSub) ataEls.umFormSub.textContent = 'Update details or leave PIN blank to keep current.';
   if (ataEls.umSubmitLbl) ataEls.umSubmitLbl.textContent = 'Save Changes';
   revealUserManageForm({ focusTarget: ataEls.umName });
@@ -2506,8 +2469,7 @@ async function handleUserManageSubmit(event) {
   const pin = String(ataEls.umPin?.value || '').trim();
   const designation = String(ataEls.umRank?.value || '').trim() || getStaffRoleLabel(finalRole);
   const dutyPost = isStaffAdmin ? '' : resolveAtaOfficerZone(ataEls.umPost?.value);
-  const email = isStaffAdmin ? String(ataEls.umEmail?.value || '').trim().toLowerCase() : '';
-  const branchUnit = String(ataEls.umUnit?.value || '').trim() || 'Cumilla Branch';
+  const branchUnit = 'Cumilla';
   const phone = String(ataEls.umPhone?.value || '').trim();
 
   if (code.length < 2 || fullName.length < 2) {
@@ -2515,14 +2477,7 @@ async function handleUserManageSubmit(event) {
     return;
   }
 
-  if (isStaffAdmin && email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    showUmFormAlert('Please enter a valid email address.');
-    if (ataEls.umEmail) ataEls.umEmail.focus();
-    return;
-  }
-
   const finalDutyPost = isStaffAdmin ? '' : dutyPost;
-  const finalEmail = isStaffAdmin ? email : '';
   const userKey = normalizeUsernameKey(code);
   const existing = ataState.usersDirectory.find(
     (u) => u.id === targetId || normalizeUsernameKey(u.personnelCode) === userKey
@@ -2580,7 +2535,6 @@ async function handleUserManageSubmit(event) {
         dutyPost: finalDutyPost,
         branchUnit,
         phone,
-        email: finalEmail,
         ...(loginCode ? { loginCode } : {}),
         ...(pinHash ? { pinHash } : {}),
         role: finalRole
@@ -2597,7 +2551,6 @@ async function handleUserManageSubmit(event) {
       dutyPost: finalDutyPost,
       branchUnit,
       phone,
-      email: finalEmail,
       pinHash,
       loginCode,
       role: finalRole,
@@ -2621,7 +2574,6 @@ async function handleUserManageSubmit(event) {
         dutyPost: finalDutyPost,
         branchUnit,
         phone,
-        email: finalEmail,
         pinHash,
         loginCode,
         role: finalRole
@@ -2701,7 +2653,6 @@ function applyAdminFieldsToTarget(fields, data) {
   if (fields.post) fields.post.value = data.post;
   if (fields.unit) fields.unit.value = data.unit;
   if (fields.phone) fields.phone.value = data.phone;
-  if (fields.email) fields.email.value = data.email || '';
   if (fields.pin) fields.pin.value = '';
 }
 
@@ -2714,7 +2665,6 @@ function getToolsAdminProfileFields() {
     post: ataEls.toolsApPost,
     unit: ataEls.toolsApUnit,
     phone: ataEls.toolsApPhone,
-    email: ataEls.toolsApEmail,
     pin: ataEls.toolsApPin,
     saveBtn: ataEls.toolsApSaveBtn
   };
@@ -2735,9 +2685,8 @@ async function populateAdminProfileForm() {
     name: localMatch?.displayName || ataState.activeUser.displayName || '',
     rank: localMatch?.designation || currentRoleLabel,
     post: '',
-    unit: localMatch?.branchUnit || 'Cumilla Branch',
-    phone: localMatch?.phone || '',
-    email: localMatch?.email || ''
+    unit: 'Cumilla',
+    phone: localMatch?.phone || ''
   };
   applyAdminFieldsToTarget(getToolsAdminProfileFields(), initialData);
 
@@ -2753,9 +2702,8 @@ async function populateAdminProfileForm() {
         name: cloud.fullName || initialData.name,
         rank: cloud.designation || cloudRoleLabel,
         post: '',
-        unit: cloud.branchUnit || 'Cumilla Branch',
-        phone: cloud.phone || '',
-        email: cloud.email || ''
+        unit: 'Cumilla',
+        phone: cloud.phone || ''
       };
       applyAdminFieldsToTarget(getToolsAdminProfileFields(), cloudData);
       syncDirectoryItemToLocal({
@@ -2764,9 +2712,8 @@ async function populateAdminProfileForm() {
         fullName: cloud.fullName || ataState.activeUser.displayName,
         designation: cloud.designation || cloudRoleLabel,
         dutyPost: '',
-        branchUnit: cloud.branchUnit || 'Cumilla Branch',
+        branchUnit: 'Cumilla',
         phone: cloud.phone || '',
-        email: cloud.email || '',
         pinHash: cloud.pinHash || localMatch?.pinHash || '',
         loginCode: cloud.loginCode || localMatch?.loginCode || '',
         role: cloudRole
@@ -2794,9 +2741,8 @@ export async function refreshAdminToolsProfileView({ skipCloudFetch = false } = 
     fullName: ataEls.toolsApName?.value || localMatch?.displayName || ataState.activeUser?.displayName || roleLabel,
     designation: ataEls.toolsApRank?.value || localMatch?.designation || roleLabel,
     dutyPost: '',
-    branchUnit: ataEls.toolsApUnit?.value || localMatch?.branchUnit || 'Cumilla Branch',
-    phone: ataEls.toolsApPhone?.value || localMatch?.phone || '',
-    email: ataEls.toolsApEmail?.value || localMatch?.email || ''
+    branchUnit: 'Cumilla',
+    phone: ataEls.toolsApPhone?.value || localMatch?.phone || ''
   };
 }
 
@@ -2822,9 +2768,8 @@ export async function changeAdminPin(newPinRaw, confirmPinRaw) {
   const pinHash = await hashPasscode(userKey, newPin);
   const fullName = existing?.displayName || ataState.activeUser.displayName || code;
   const designation = existing?.designation || roleLabel;
-  const branchUnit = existing?.branchUnit || 'Cumilla Branch';
+  const branchUnit = 'Cumilla';
   const phone = existing?.phone || '';
-  const email = existing?.email || '';
 
   const saved = await saveUserProfileToFirestore(
     {
@@ -2835,7 +2780,6 @@ export async function changeAdminPin(newPinRaw, confirmPinRaw) {
       dutyPost: '',
       branchUnit,
       phone,
-      email,
       loginCode: newPin,
       pinHash,
       role: activeRole
@@ -2850,7 +2794,6 @@ export async function changeAdminPin(newPinRaw, confirmPinRaw) {
     dutyPost: '',
     branchUnit,
     phone,
-    email,
     pinHash,
     loginCode: newPin,
     role: activeRole,
@@ -2888,20 +2831,13 @@ async function handleAdminProfileSubmit(event) {
   const roleLabel = getStaffRoleLabel(activeRole);
   const fullName = String(fields.name?.value || '').trim().toUpperCase();
   const designation = String(fields.rank?.value || '').trim() || roleLabel;
-  const branchUnit = String(fields.unit?.value || '').trim() || 'Cumilla Branch';
+  const branchUnit = 'Cumilla';
   const phone = String(fields.phone?.value || '').trim();
-  const email = String(fields.email?.value || '').trim().toLowerCase();
   const newPin = String(fields.pin?.value || '').trim();
 
   if (fullName.length < 2) {
     showAtaBanner('Full Name must be at least 2 characters.', true);
     if (fields.name) fields.name.focus();
-    return;
-  }
-
-  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    showAtaBanner('Please enter a valid email address.', true);
-    if (fields.email) fields.email.focus();
     return;
   }
 
@@ -2926,7 +2862,6 @@ async function handleAdminProfileSubmit(event) {
         dutyPost: '',
         branchUnit,
         phone,
-        email,
         ...(loginCode ? { loginCode } : {}),
         ...(pinHash ? { pinHash } : {}),
         role: activeRole
@@ -2943,7 +2878,6 @@ async function handleAdminProfileSubmit(event) {
       dutyPost: '',
       branchUnit,
       phone,
-      email,
       pinHash,
       loginCode,
       role: activeRole,
@@ -2967,8 +2901,7 @@ async function handleAdminProfileSubmit(event) {
       rank: designation,
       post: '',
       unit: branchUnit,
-      phone,
-      email
+      phone
     };
     applyAdminFieldsToTarget(getToolsAdminProfileFields(), syncedData);
     await loadAndRenderUsersDirectory();
@@ -6153,8 +6086,6 @@ export function initAttendanceAdminModule(portalRef) {
   ataEls.umRank = $('ata-um-rank');
   ataEls.umZoneField = $('ata-um-zone-field');
   ataEls.umPost = $('ata-um-post');
-  ataEls.umEmailField = $('ata-um-email-field');
-  ataEls.umEmail = $('ata-um-email');
   ataEls.umUnit = $('ata-um-unit');
   ataEls.umPhone = $('ata-um-phone');
   ataEls.umSubmitBtn = $('ata-um-submit-btn');
@@ -6190,7 +6121,6 @@ export function initAttendanceAdminModule(portalRef) {
   ataEls.toolsApPost = $('tools-ap-post');
   ataEls.toolsApUnit = $('tools-ap-unit');
   ataEls.toolsApPhone = $('tools-ap-phone');
-  ataEls.toolsApEmail = $('tools-ap-email');
   ataEls.toolsApPin = $('tools-ap-pin');
   ataEls.toolsApSaveBtn = $('tools-ap-save-btn');
 

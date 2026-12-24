@@ -537,8 +537,7 @@ function enrichWithLocalAdminData(result, clock) {
     pushIfNew('personal', 'Mobile No', portalUser.phone || '', 'mobile no');
     pushIfNew('ops', 'Posting Zone', portalUser.dutyPost || '', 'posting zone');
     pushIfNew('portal', 'Portal Role', portalUser.role === 'admin' ? 'Admin' : 'Patrol Officer', 'portal role');
-    pushIfNew('portal', 'Branch / Unit', portalUser.branchUnit || '', 'portal unit');
-    pushIfNew('portal', 'Portal Email', portalUser.email || '', 'portal email');
+    pushIfNew('portal', 'Branch', portalUser.branchUnit || 'Cumilla', 'portal unit');
     if (!result.found) result.found = true;
   }
 

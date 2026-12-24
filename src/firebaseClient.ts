@@ -14,6 +14,7 @@ import {
   setDoc,
   updateDoc,
   deleteDoc,
+  deleteField,
   increment,
   query,
   where,
@@ -648,7 +649,6 @@ export interface UserProfileData {
   dutyPost?: string;
   branchUnit?: string;
   phone?: string;
-  email?: string;
   loginCode?: string;
   pinHash?: string;
   role: UserRole;
@@ -719,6 +719,7 @@ export async function saveUserProfileToFirestore(
 
     let existingRole: UserRole | null = null;
     let existingCreatedAt = '';
+    let existingHasEmail = false;
     try {
       let existingSnap = await trackedGetDoc(userDocRef);
       if (!existingSnap.exists() && cleanId.toLowerCase() !== cleanId) {
@@ -735,6 +736,7 @@ export async function saveUserProfileToFirestore(
         const existingData = existingSnap.data();
         existingRole = normalizeUserRole(existingData?.role);
         existingCreatedAt = existingData?.createdAt || '';
+        existingHasEmail = existingData !== undefined && Object.prototype.hasOwnProperty.call(existingData, 'email');
       }
     } catch (_) {
       // Proceed with create payload
@@ -756,7 +758,6 @@ export async function saveUserProfileToFirestore(
     if (profile.dutyPost !== undefined) payload.dutyPost = String(profile.dutyPost || '').trim().slice(0, 100);
     if (profile.branchUnit !== undefined) payload.branchUnit = String(profile.branchUnit || '').trim().slice(0, 100);
     if (profile.phone !== undefined) payload.phone = String(profile.phone || '').trim().slice(0, 50);
-    if (profile.email !== undefined) payload.email = String(profile.email || '').trim().toLowerCase().slice(0, 150);
     if (profile.loginCode !== undefined && String(profile.loginCode).trim() !== '') {
       payload.loginCode = String(profile.loginCode).trim().slice(0, 50);
     }
@@ -765,7 +766,16 @@ export async function saveUserProfileToFirestore(
     }
     if (profile.emailSettings) payload.emailSettings = profile.emailSettings;
 
-    await trackedSetDoc(userDocRef, payload, { merge: true });
+    if (existingHasEmail) {
+      await setDoc(userDocRef, { ...payload, email: deleteField() }, { merge: true });
+      const { docBytes } = estimateFirestoreDocStorageBytes(userDocRef.path, payload as unknown as Record<string, unknown>);
+      recordQuotaUsage({
+        writeOps: 1,
+        writeUnits: Math.max(1, Math.ceil(docBytes / 1024))
+      });
+    } else {
+      await trackedSetDoc(userDocRef, payload, { merge: true });
+    }
     return payload;
   } catch (err) {
     console.warn('Failed to save user profile to Firestore:', err);
@@ -1016,9 +1026,8 @@ export async function seedAdminUserInFirestore() {
       fullName: 'System Administrator',
       designation: 'Admin',
       dutyPost: '',
-      branchUnit: 'Cumilla Branch',
+      branchUnit: 'Cumilla',
       phone: '',
-      email: '',
       loginCode: 'admin',
       role: 'admin',
       createdAt: '2026-01-01T00:00:00.000Z',
@@ -1043,9 +1052,8 @@ export async function seedDeveloperUserInFirestore() {
       fullName: 'Lead Developer',
       designation: 'Developer',
       dutyPost: '',
-      branchUnit: 'Cumilla Branch',
+      branchUnit: 'Cumilla',
       phone: '',
-      email: '',
       loginCode: 'developer',
       pinHash: 'c28ad65ed785df0c264fc41c010d29579677305559d698e533c99732c42cd4cd',
       role: 'developer',
@@ -1736,7 +1744,6 @@ function sanitizeBackupUserRecord(raw: Partial<UserProfileData>): UserProfileDat
   if (raw?.dutyPost !== undefined) payload.dutyPost = String(raw.dutyPost || '').trim().slice(0, 100);
   if (raw?.branchUnit !== undefined) payload.branchUnit = String(raw.branchUnit || '').trim().slice(0, 100);
   if (raw?.phone !== undefined) payload.phone = String(raw.phone || '').trim().slice(0, 50);
-  if (raw?.email !== undefined) payload.email = String(raw.email || '').trim().toLowerCase().slice(0, 150);
   if (raw?.loginCode !== undefined && String(raw.loginCode).trim() !== '') {
     payload.loginCode = String(raw.loginCode).trim().slice(0, 50);
   }

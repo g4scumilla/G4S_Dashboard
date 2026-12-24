@@ -47,7 +47,7 @@ service cloud.firestore {
 
     function isValidUser(data) {
       return data.keys().hasAll(['id', 'personnelCode', 'fullName', 'role']) &&
-             data.keys().hasOnly(['id', 'personnelCode', 'fullName', 'designation', 'dutyPost', 'branchUnit', 'phone', 'email', 'loginCode', 'pinHash', 'role', 'emailSettings', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['id', 'personnelCode', 'fullName', 'designation', 'dutyPost', 'branchUnit', 'phone', 'loginCode', 'pinHash', 'role', 'emailSettings', 'createdAt', 'updatedAt']) &&
              data.id is string && data.id.size() <= 100 &&
              data.personnelCode is string && data.personnelCode.size() <= 50 &&
              data.fullName is string && data.fullName.size() <= 150 &&
@@ -56,7 +56,6 @@ service cloud.firestore {
              isOptString(data, 'dutyPost', 100) &&
              isOptString(data, 'branchUnit', 100) &&
              isOptString(data, 'phone', 50) &&
-             isOptString(data, 'email', 150) &&
              isOptString(data, 'loginCode', 50) &&
              isOptString(data, 'pinHash', 128) &&
              isOptString(data, 'createdAt', 50) &&

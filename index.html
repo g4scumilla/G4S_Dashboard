@@ -2694,19 +2694,12 @@
                           <option value="Lima -6">Lima -6</option>
                         </select>
                       </label>
-                      <label id="ata-um-email-field" class="ata-field hidden">
-                        <span class="ata-field-lbl">
-                          <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
-                          <span>Email</span>
-                        </span>
-                        <input id="ata-um-email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" class="ata-input" maxlength="150" placeholder="admin@example.com" />
-                      </label>
                       <label class="ata-field">
                         <span class="ata-field-lbl">
                           <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-4h6v4"/></svg>
-                          <span>Branch / Unit</span>
+                          <span>Branch</span>
                         </span>
-                        <input id="ata-um-unit" type="text" autocomplete="organization" autocapitalize="words" enterkeyhint="next" class="ata-input" placeholder="Cumilla Branch" value="Cumilla Branch" />
+                        <input id="ata-um-unit" type="text" autocomplete="organization" autocapitalize="words" enterkeyhint="next" class="ata-input tools-input-locked" placeholder="Cumilla" value="Cumilla" readonly />
                       </label>
                       <label class="ata-field">
                         <span class="ata-field-lbl">
@@ -4262,16 +4255,6 @@
                   </span>
                   <strong id="tools-profile-summary-zone">--</strong>
                 </div>
-                <div id="tools-profile-summary-email-chip" class="tools-profile-meta-chip hidden">
-                  <span class="tools-profile-chip-lbl">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <rect x="2" y="4" width="20" height="16" rx="2"></rect>
-                      <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path>
-                    </svg>
-                    <span data-i18n="tools.profile.emailLabel">Email</span>
-                  </span>
-                  <strong id="tools-profile-summary-email">--</strong>
-                </div>
                 <div class="tools-profile-meta-chip">
                   <span class="tools-profile-chip-lbl">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -4444,9 +4427,9 @@
                             <path d="M9 22v-4h6v4"></path>
                             <path d="M8 6h.01M16 6h.01M12 6h.01M12 10h.01M12 14h.01M16 10h.01M16 14h.01M8 10h.01M8 14h.01"></path>
                           </svg>
-                          <span>Branch / Unit</span>
+                          <span>Branch</span>
                         </span>
-                        <input id="att-prof-unit" type="text" class="ata-input" placeholder="Cumilla Branch" autocomplete="organization" autocapitalize="words" enterkeyhint="next" />
+                        <input id="att-prof-unit" type="text" class="ata-input tools-input-locked" placeholder="Cumilla" value="Cumilla" readonly autocomplete="organization" autocapitalize="words" enterkeyhint="next" />
                       </label>
                       <label class="ata-field">
                         <span class="ata-field-lbl">
@@ -4546,9 +4529,9 @@
                             <path d="M9 22v-4h6v4"></path>
                             <path d="M8 6h.01M16 6h.01M12 6h.01M12 10h.01M12 14h.01M16 10h.01M16 14h.01M8 10h.01M8 14h.01"></path>
                           </svg>
-                          <span>Branch / Unit</span>
+                          <span>Branch</span>
                         </span>
-                        <input id="tools-ap-unit" type="text" class="ata-input" placeholder="Cumilla Branch" autocomplete="organization" autocapitalize="words" enterkeyhint="next" />
+                        <input id="tools-ap-unit" type="text" class="ata-input tools-input-locked" placeholder="Cumilla" value="Cumilla" readonly autocomplete="organization" autocapitalize="words" enterkeyhint="next" />
                       </label>
                       <label class="ata-field">
                         <span class="ata-field-lbl">
@@ -4557,17 +4540,7 @@
                           </svg>
                           <span>Phone Number</span>
                         </span>
-                        <input id="tools-ap-phone" type="tel" inputmode="tel" autocomplete="tel" enterkeyhint="next" class="ata-input" maxlength="50" placeholder="01XXXXXXXXX" />
-                      </label>
-                      <label class="ata-field tools-modal-field-full">
-                        <span class="ata-field-lbl">
-                          <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <rect x="2" y="4" width="20" height="16" rx="2"></rect>
-                            <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path>
-                          </svg>
-                          <span data-i18n="tools.profile.emailLabel">Email</span>
-                        </span>
-                        <input id="tools-ap-email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done" class="ata-input" maxlength="150" placeholder="admin@example.com" />
+                        <input id="tools-ap-phone" type="tel" inputmode="tel" autocomplete="tel" enterkeyhint="done" class="ata-input" maxlength="50" placeholder="01XXXXXXXXX" />
                       </label>
                     </div>
                   </div>
