@@ -613,7 +613,6 @@
                 <button type="button" class="tools-filter-tab is-active" role="tab" aria-selected="true" data-tools-filter="all" data-i18n="tools.filter.all">All</button>
                 <button type="button" class="tools-filter-tab" role="tab" aria-selected="false" data-tools-filter="ops" data-i18n="tools.filter.ops">Operations</button>
                 <button type="button" id="tools-filter-admin-tab" class="tools-filter-tab" role="tab" aria-selected="false" data-tools-filter="admin" data-i18n="tools.filter.admin">Admin</button>
-                <button type="button" id="tools-filter-brimp-tab" class="tools-filter-tab hidden" role="tab" aria-selected="false" data-tools-filter="brimp" data-i18n="tools.filter.brimp">BRIMP</button>
                 <button type="button" id="tools-filter-dev-tab" class="tools-filter-tab hidden" role="tab" aria-selected="false" data-tools-filter="dev" data-i18n="tools.filter.dev">Developer</button>
                 <button type="button" class="tools-filter-tab" role="tab" aria-selected="false" data-tools-filter="account" data-i18n="tools.filter.account">Preferences</button>
                 <button type="button" class="tools-filter-tab" role="tab" aria-selected="false" data-tools-filter="help" data-i18n="tools.filter.help">Help</button>
@@ -921,182 +920,6 @@
           </section>
 
           <!-- 2b. Developer Controls (Dedicated strictly to Developer logins) -->
-          <!-- 3B. BRIMP Menu (Developer Only) -->
-          <section id="tools-brimp-section" class="tools-section-group hidden" data-tools-section="brimp" aria-labelledby="tools-kicker-brimp">
-            <div class="tools-section-header">
-              <div class="tools-section-kicker" id="tools-kicker-brimp">
-                <svg class="tools-section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"></path>
-                  <path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"></path>
-                </svg>
-                <span data-i18n="tools.brimpKicker">BRIMP (Imprest Vault)</span>
-              </div>
-              <span class="tools-section-rule" aria-hidden="true"></span>
-            </div>
-
-            <div class="tools-menu-grid">
-              <!-- BRIMP 1: Vault Dashboard -->
-              <a href="#tools-brimp" id="tools-brimp-link" class="tools-menu-card tools-menu-card-featured" data-search-keywords="brimp vault dashboard imprest central balance cash home ব্রিম্প ভল্ট ড্যাশবোর্ড">
-                <div class="tools-card-icon-wrap tools-icon-brimp" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"></path>
-                    <path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"></path>
-                  </svg>
-                </div>
-                <div class="tools-card-heading-group">
-                  <div class="tools-card-title-row">
-                    <h3 class="tools-card-title" data-i18n="tools.brimp.title">BRIMP Vault</h3>
-                  </div>
-                  <p class="tools-card-sub" data-i18n="tools.brimp.sub">Live central vault balance &amp; quick actions.</p>
-                </div>
-                <span class="tools-chevron-tile" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg>
-                </span>
-              </a>
-
-              <!-- BRIMP 2: Post Transaction -->
-              <a href="#tools-brimp-entry" id="tools-brimp-entry-link" class="tools-menu-card" data-search-keywords="brimp post transaction cash in out entry deposit withdraw লেনদেন জমা উত্তোলন">
-                <div class="tools-card-icon-wrap fin-icon-imprest" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
-                    <path d="M18.375 2.625a2.121 2.121 0 1 1 3 3L12 15l-4 1 1-4Z"></path>
-                  </svg>
-                </div>
-                <div class="tools-card-heading-group">
-                  <div class="tools-card-title-row">
-                    <h3 class="tools-card-title" data-i18n="tools.brimp.entry.title">Post Transaction</h3>
-                  </div>
-                  <p class="tools-card-sub" data-i18n="tools.brimp.entry.sub">Record cash deposited or withdrawn.</p>
-                </div>
-                <span class="tools-chevron-tile" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg>
-                </span>
-              </a>
-
-              <!-- BRIMP 3: Staff & Balances (Merged Staff Accounts + Balance Summary) -->
-              <a href="#tools-brimp-users" id="tools-brimp-users-link" class="tools-menu-card" data-search-keywords="brimp staff accounts balance summary balances pdf memo export overview স্টাফ অ্যাকাউন্ট ব্যালেন্স সারসংক্ষেপ পিডিএফ">
-                <div class="tools-card-icon-wrap tools-icon-users" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
-                    <circle cx="9" cy="7" r="4"></circle>
-                    <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
-                    <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
-                  </svg>
-                </div>
-                <div class="tools-card-heading-group">
-                  <div class="tools-card-title-row">
-                    <h3 class="tools-card-title" data-i18n="tools.brimp.users.title">Staff &amp; Balances</h3>
-                  </div>
-                  <p class="tools-card-sub" data-i18n="tools.brimp.users.sub">All staff balances, quick memos &amp; PDF summary.</p>
-                </div>
-                <span class="tools-chevron-tile" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg>
-                </span>
-              </a>
-
-              <!-- BRIMP 5: Ledger Reports -->
-              <a href="#tools-brimp-reports" id="tools-brimp-reports-link" class="tools-menu-card" data-search-keywords="brimp ledger reports statement pdf export লেজার রিপোর্ট স্টেটমেন্ট">
-                <div class="tools-card-icon-wrap fin-icon-expense" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                    <polyline points="14 2 14 8 20 8"></polyline>
-                    <line x1="8" y1="13" x2="16" y2="13"></line>
-                    <line x1="8" y1="17" x2="13" y2="17"></line>
-                  </svg>
-                </div>
-                <div class="tools-card-heading-group">
-                  <div class="tools-card-title-row">
-                    <h3 class="tools-card-title" data-i18n="tools.brimp.reports.title">Ledger Reports</h3>
-                  </div>
-                  <p class="tools-card-sub" data-i18n="tools.brimp.reports.sub">Generate &amp; export account statements.</p>
-                </div>
-                <span class="tools-chevron-tile" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg>
-                </span>
-              </a>
-
-              <!-- BRIMP 6: TRXID Lookup -->
-              <a href="#tools-brimp-trxid" id="tools-brimp-trxid-link" class="tools-menu-card" data-search-keywords="brimp trxid lookup search memo transaction id অনুসন্ধান মেমো">
-                <div class="tools-card-icon-wrap tools-icon-pf" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <circle cx="11" cy="11" r="8"></circle>
-                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-                  </svg>
-                </div>
-                <div class="tools-card-heading-group">
-                  <div class="tools-card-title-row">
-                    <h3 class="tools-card-title" data-i18n="tools.brimp.trxid.title">TRXID Lookup</h3>
-                  </div>
-                  <p class="tools-card-sub" data-i18n="tools.brimp.trxid.sub">Find specific transaction memos by ID.</p>
-                </div>
-                <span class="tools-chevron-tile" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg>
-                </span>
-              </a>
-
-              <!-- BRIMP 7: Staff Management -->
-              <a href="#tools-brimp-staff" id="tools-brimp-staff-link" class="tools-menu-card" data-search-keywords="brimp staff management add edit profile phone স্টাফ ম্যানেজমেন্ট">
-                <div class="tools-card-icon-wrap tools-icon-nominal-roll" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
-                    <circle cx="8.5" cy="7" r="4"></circle>
-                    <line x1="20" y1="8" x2="20" y2="14"></line>
-                    <line x1="23" y1="11" x2="17" y2="11"></line>
-                  </svg>
-                </div>
-                <div class="tools-card-heading-group">
-                  <div class="tools-card-title-row">
-                    <h3 class="tools-card-title" data-i18n="tools.brimp.staff.title">Staff Management</h3>
-                  </div>
-                  <p class="tools-card-sub" data-i18n="tools.brimp.staff.sub">Add or edit personnel profiles.</p>
-                </div>
-                <span class="tools-chevron-tile" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg>
-                </span>
-              </a>
-
-              <!-- BRIMP 8: Transaction History -->
-              <a href="#tools-brimp-history" id="tools-brimp-history-link" class="tools-menu-card" data-search-keywords="brimp transaction history logs reverse delete লেনদেনের ইতিহাস">
-                <div class="tools-card-icon-wrap tools-icon-masterlogs" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
-                    <path d="M3 3v5h5"></path>
-                    <path d="M12 7v5l3 3"></path>
-                  </svg>
-                </div>
-                <div class="tools-card-heading-group">
-                  <div class="tools-card-title-row">
-                    <h3 class="tools-card-title" data-i18n="tools.brimp.history.title">Transaction History</h3>
-                  </div>
-                  <p class="tools-card-sub" data-i18n="tools.brimp.history.sub">View and reverse raw transaction logs.</p>
-                </div>
-                <span class="tools-chevron-tile" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg>
-                </span>
-              </a>
-
-              <!-- BRIMP 9: Import / Export JSON -->
-              <a href="#tools-brimp-backup" id="tools-brimp-backup-link" class="tools-menu-card" data-search-keywords="brimp import export json backup sync old app ইমপোর্ট এক্সপোর্ট ব্যাকআপ">
-                <div class="tools-card-icon-wrap tools-icon-backup" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
-                    <path d="M3 5v14a9 9 0 0 0 18 0V5"></path>
-                    <path d="M3 12a9 9 0 0 0 18 0"></path>
-                  </svg>
-                </div>
-                <div class="tools-card-heading-group">
-                  <div class="tools-card-title-row">
-                    <h3 class="tools-card-title" data-i18n="tools.brimp.backup.title">Import / Export JSON</h3>
-                  </div>
-                  <p class="tools-card-sub" data-i18n="tools.brimp.backup.sub">Import old app data &amp; download JSON backups.</p>
-                </div>
-                <span class="tools-chevron-tile" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg>
-                </span>
-              </a>
-            </div>
-          </section>
-
           <section id="tools-developer-section" class="tools-section-group hidden" data-tools-section="dev" aria-labelledby="tools-kicker-dev">
             <div class="tools-section-header">
               <div class="tools-section-kicker tools-section-kicker-dev" id="tools-kicker-dev">
@@ -1110,6 +933,25 @@
             </div>
 
             <div class="tools-menu-grid">
+              <!-- Dev Menu 0: BRIMP (Imprest Vault Hub) -->
+              <a href="#tools-brimp-menu" id="tools-brimp-link" class="tools-menu-card tools-menu-card-featured" data-search-keywords="brimp vault dashboard imprest central balance post transaction staff balances ledger reports trxid lookup history import export json backup developer ব্রিম্প ভল্ট ড্যাশবোর্ড লেনদেন ব্যালেন্স রিপোর্ট">
+                <div class="tools-card-icon-wrap tools-icon-brimp" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"></path>
+                    <path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"></path>
+                  </svg>
+                </div>
+                <div class="tools-card-heading-group">
+                  <div class="tools-card-title-row">
+                    <h3 class="tools-card-title" data-i18n="tools.brimpMenu.title">BRIMP</h3>
+                  </div>
+                  <p class="tools-card-sub" data-i18n="tools.brimpMenu.sub">Vault, post transactions, balances, reports &amp; JSON backup.</p>
+                </div>
+                <span class="tools-chevron-tile" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg>
+                </span>
+              </a>
+
               <!-- Dev Menu 1: User Management -->
               <a href="#tools-user-management" id="tools-user-management-link" class="tools-menu-card" data-search-keywords="user management users add edit remove officer admin pin role clock number zone developer ইউজার ম্যানেজমেন্ট কর্মী অ্যাডমিন ডেভেলপার">
                 <div class="tools-card-icon-wrap tools-icon-users" aria-hidden="true">
@@ -8788,6 +8630,167 @@ Best regards,</textarea>
                 </div>
               </div>
             </header>
+            <div id="brimp-menu-grid" class="tools-menu-grid hidden" role="navigation" aria-label="BRIMP Menus">
+              <!-- BRIMP 1: Vault Dashboard -->
+              <a href="#tools-brimp" id="tools-brimp-vault-link" class="tools-menu-card tools-menu-card-featured">
+                <div class="tools-card-icon-wrap tools-icon-brimp" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"></path>
+                    <path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"></path>
+                  </svg>
+                </div>
+                <div class="tools-card-heading-group">
+                  <div class="tools-card-title-row">
+                    <h3 class="tools-card-title" data-i18n="tools.brimp.title">BRIMP Vault</h3>
+                  </div>
+                  <p class="tools-card-sub" data-i18n="tools.brimp.sub">Live central vault balance &amp; quick actions.</p>
+                </div>
+                <span class="tools-chevron-tile" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg>
+                </span>
+              </a>
+
+              <!-- BRIMP 2: Post Transaction -->
+              <a href="#tools-brimp-entry" id="tools-brimp-entry-link" class="tools-menu-card">
+                <div class="tools-card-icon-wrap fin-icon-imprest" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                    <path d="M18.375 2.625a2.121 2.121 0 1 1 3 3L12 15l-4 1 1-4Z"></path>
+                  </svg>
+                </div>
+                <div class="tools-card-heading-group">
+                  <div class="tools-card-title-row">
+                    <h3 class="tools-card-title" data-i18n="tools.brimp.entry.title">Post Transaction</h3>
+                  </div>
+                  <p class="tools-card-sub" data-i18n="tools.brimp.entry.sub">Record cash deposited or withdrawn.</p>
+                </div>
+                <span class="tools-chevron-tile" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg>
+                </span>
+              </a>
+
+              <!-- BRIMP 3: Staff & Balances -->
+              <a href="#tools-brimp-users" id="tools-brimp-users-link" class="tools-menu-card">
+                <div class="tools-card-icon-wrap tools-icon-users" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+                    <circle cx="9" cy="7" r="4"></circle>
+                    <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
+                    <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                  </svg>
+                </div>
+                <div class="tools-card-heading-group">
+                  <div class="tools-card-title-row">
+                    <h3 class="tools-card-title" data-i18n="tools.brimp.users.title">Staff &amp; Balances</h3>
+                  </div>
+                  <p class="tools-card-sub" data-i18n="tools.brimp.users.sub">All staff balances, quick memos &amp; PDF summary.</p>
+                </div>
+                <span class="tools-chevron-tile" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg>
+                </span>
+              </a>
+
+              <!-- BRIMP 4: Ledger Reports -->
+              <a href="#tools-brimp-reports" id="tools-brimp-reports-link" class="tools-menu-card">
+                <div class="tools-card-icon-wrap fin-icon-expense" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                    <polyline points="14 2 14 8 20 8"></polyline>
+                    <line x1="8" y1="13" x2="16" y2="13"></line>
+                    <line x1="8" y1="17" x2="13" y2="17"></line>
+                  </svg>
+                </div>
+                <div class="tools-card-heading-group">
+                  <div class="tools-card-title-row">
+                    <h3 class="tools-card-title" data-i18n="tools.brimp.reports.title">Ledger Reports</h3>
+                  </div>
+                  <p class="tools-card-sub" data-i18n="tools.brimp.reports.sub">Generate &amp; export account statements.</p>
+                </div>
+                <span class="tools-chevron-tile" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg>
+                </span>
+              </a>
+
+              <!-- BRIMP 5: TRXID Lookup -->
+              <a href="#tools-brimp-trxid" id="tools-brimp-trxid-link" class="tools-menu-card">
+                <div class="tools-card-icon-wrap tools-icon-pf" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                  </svg>
+                </div>
+                <div class="tools-card-heading-group">
+                  <div class="tools-card-title-row">
+                    <h3 class="tools-card-title" data-i18n="tools.brimp.trxid.title">TRXID Lookup</h3>
+                  </div>
+                  <p class="tools-card-sub" data-i18n="tools.brimp.trxid.sub">Find specific transaction memos by ID.</p>
+                </div>
+                <span class="tools-chevron-tile" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg>
+                </span>
+              </a>
+
+              <!-- BRIMP 6: Staff Management -->
+              <a href="#tools-brimp-staff" id="tools-brimp-staff-link" class="tools-menu-card">
+                <div class="tools-card-icon-wrap tools-icon-nominal-roll" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                    <circle cx="8.5" cy="7" r="4"></circle>
+                    <line x1="20" y1="8" x2="20" y2="14"></line>
+                    <line x1="23" y1="11" x2="17" y2="11"></line>
+                  </svg>
+                </div>
+                <div class="tools-card-heading-group">
+                  <div class="tools-card-title-row">
+                    <h3 class="tools-card-title" data-i18n="tools.brimp.staff.title">Staff Management</h3>
+                  </div>
+                  <p class="tools-card-sub" data-i18n="tools.brimp.staff.sub">Add or edit personnel profiles.</p>
+                </div>
+                <span class="tools-chevron-tile" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg>
+                </span>
+              </a>
+
+              <!-- BRIMP 7: Transaction History -->
+              <a href="#tools-brimp-history" id="tools-brimp-history-link" class="tools-menu-card">
+                <div class="tools-card-icon-wrap tools-icon-masterlogs" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+                    <path d="M3 3v5h5"></path>
+                    <path d="M12 7v5l3 3"></path>
+                  </svg>
+                </div>
+                <div class="tools-card-heading-group">
+                  <div class="tools-card-title-row">
+                    <h3 class="tools-card-title" data-i18n="tools.brimp.history.title">Transaction History</h3>
+                  </div>
+                  <p class="tools-card-sub" data-i18n="tools.brimp.history.sub">View and reverse raw transaction logs.</p>
+                </div>
+                <span class="tools-chevron-tile" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg>
+                </span>
+              </a>
+
+              <!-- BRIMP 8: Import / Export JSON -->
+              <a href="#tools-brimp-backup" id="tools-brimp-backup-link" class="tools-menu-card">
+                <div class="tools-card-icon-wrap tools-icon-backup" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
+                    <path d="M3 5v14a9 3 0 0 0 18 0V5"></path>
+                    <path d="M3 12a9 3 0 0 0 18 0"></path>
+                  </svg>
+                </div>
+                <div class="tools-card-heading-group">
+                  <div class="tools-card-title-row">
+                    <h3 class="tools-card-title" data-i18n="tools.brimp.backup.title">Import / Export JSON</h3>
+                  </div>
+                  <p class="tools-card-sub" data-i18n="tools.brimp.backup.sub">Import old app data &amp; download JSON backups.</p>
+                </div>
+                <span class="tools-chevron-tile" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg>
+                </span>
+              </a>
+            </div>
             <div id="brimp-react-root"></div>
           </div>
         </div>

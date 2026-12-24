@@ -255,6 +255,7 @@ const BRIMP_HASH_BY_PAGE = Object.fromEntries(
 );
 
 const BRIMP_PAGE_META = {
+  menu: { titleKey: 'tools.brimpMenu.title', subKey: 'tools.brimpMenu.sub' },
   'dashboard-page': { titleKey: 'tools.brimp.title', subKey: 'tools.brimp.sub' },
   'entry-page': { titleKey: 'tools.brimp.entry.title', subKey: 'tools.brimp.entry.sub' },
   'users-page': { titleKey: 'tools.brimp.users.title', subKey: 'tools.brimp.users.sub' },
@@ -267,6 +268,7 @@ const BRIMP_PAGE_META = {
 
 function getBrimpPageFromHash(hash) {
   const key = String(hash || '').trim().toLowerCase();
+  if (key === '#tools-brimp-menu') return 'menu';
   if (key === '#tools-brimp-summary') return 'users-page';
   return Object.prototype.hasOwnProperty.call(BRIMP_PAGE_MAP, key) ? BRIMP_PAGE_MAP[key] : null;
 }
@@ -276,11 +278,61 @@ function isBrimpRouteHash(hash) {
 }
 
 let brimpCurrentPage = 'dashboard-page';
+let brimpOpenedFromMenu = false;
+
+function syncBrimpOuterChrome(requestedPage, devOn) {
+  const view = els.toolsBrimpView;
+  if (!view) return;
+  const isMenuPage = devOn && requestedPage === 'menu';
+  const menuGrid = document.getElementById('brimp-menu-grid');
+  const reactRoot = document.getElementById('brimp-react-root');
+  if (menuGrid) menuGrid.classList.toggle('hidden', !isMenuPage);
+  if (reactRoot) reactRoot.classList.toggle('hidden', isMenuPage);
+
+  const brimpOuterHeader = view.querySelector('.ata-header');
+  const brimpBackBtn = document.getElementById('brimp-back-btn');
+  const brimpHeaderEl = view.querySelector('.ata-header-copy');
+  const hideOuterHeaderForDevHome =
+    devOn && requestedPage === 'dashboard-page' && !brimpOpenedFromMenu;
+  if (brimpOuterHeader) {
+    brimpOuterHeader.classList.toggle('hidden', hideOuterHeaderForDevHome);
+  }
+  if (brimpBackBtn) {
+    const backTarget = isMenuPage
+      ? '#tools'
+      : devOn && brimpOpenedFromMenu
+      ? '#tools-brimp-menu'
+      : devOn && requestedPage !== 'dashboard-page'
+      ? '#tools-brimp'
+      : '#tools';
+    brimpBackBtn.setAttribute('href', backTarget);
+    brimpBackBtn.classList.toggle('hidden', hideOuterHeaderForDevHome);
+  }
+  if (brimpHeaderEl) {
+    const eyebrowEl = brimpHeaderEl.querySelector('.menu-mod-eyebrow');
+    const titleEl = brimpHeaderEl.querySelector('.ata-header-title');
+    const subEl = brimpHeaderEl.querySelector('.ata-header-sub');
+    const meta = BRIMP_PAGE_META[requestedPage] || BRIMP_PAGE_META['dashboard-page'];
+    if (eyebrowEl) {
+      eyebrowEl.setAttribute('data-i18n', devOn ? 'menuHeader.eyebrow.brimp' : 'fin.myImprest.eyebrow');
+      eyebrowEl.textContent = devOn ? t('menuHeader.eyebrow.brimp') : t('fin.myImprest.eyebrow');
+    }
+    if (titleEl) {
+      titleEl.setAttribute('data-i18n', devOn ? meta.titleKey : 'fin.myImprest.title');
+      titleEl.textContent = devOn ? t(meta.titleKey) : t('fin.myImprest.title');
+    }
+    if (subEl) {
+      subEl.setAttribute('data-i18n', devOn ? meta.subKey : 'fin.myImprest.viewSub');
+      subEl.textContent = devOn ? t(meta.subKey) : t('fin.myImprest.viewSub');
+    }
+  }
+}
 
 function handleBrimpPageChange(pageId) {
   if (!isDeveloperLoggedIn()) return;
   const targetHash = BRIMP_HASH_BY_PAGE[pageId] || '#tools-brimp';
   brimpCurrentPage = pageId;
+  syncBrimpOuterChrome(pageId, true);
   if (String(window.location.hash || '').toLowerCase() !== targetHash) {
     try {
       history.replaceState(null, '', targetHash);
@@ -5136,7 +5188,9 @@ function handleNavBack() {
     hash === '#tools-clearance-cert' ||
     hash === '#tools-applications' ||
     hash === '#tools-finance' ||
-    isBrimpRouteHash(hash) ||
+    hash === '#tools-brimp-menu' ||
+    (isBrimpRouteHash(hash) &&
+      (!isDeveloperLoggedIn() || (hash === '#tools-brimp' && !brimpOpenedFromMenu))) ||
     hash === '#tools-script-runner' ||
     hash === '#tools-guard-info' ||
     hash === '#tools-wages' ||
@@ -5149,6 +5203,11 @@ function handleNavBack() {
     hash === '#tools-contact'
   ) {
     navigateToHash('#tools');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    return;
+  }
+  if (isBrimpRouteHash(hash) && hash !== '#tools-brimp-menu') {
+    navigateToHash(brimpOpenedFromMenu ? '#tools-brimp-menu' : '#tools-brimp');
     window.scrollTo({ top: 0, behavior: 'smooth' });
     return;
   }
@@ -5266,6 +5325,7 @@ function syncMobileBottomNav(hash) {
     const showPostTxnFab =
       isDeveloperLoggedIn() &&
       isBrimpRouteHash(normalized) &&
+      normalized !== '#tools-brimp-menu' &&
       normalized !== '#tools-brimp-entry';
     els.bottomNavPostTxn.classList.toggle('hidden', !showPostTxnFab);
   }
@@ -5534,10 +5594,6 @@ function syncAppAuthChrome(anyLoggedIn) {
     toolsAdminSection.classList.toggle('hidden', officerOnly);
   }
   syncToolsHelpAudienceUI();
-  const toolsBrimpSection = document.getElementById('tools-brimp-section');
-  if (toolsBrimpSection) {
-    toolsBrimpSection.classList.toggle('hidden', nonDev);
-  }
   const toolsDevSection = document.getElementById('tools-developer-section');
   if (toolsDevSection) {
     toolsDevSection.classList.toggle('hidden', nonDev);
@@ -5604,13 +5660,6 @@ function syncAppAuthChrome(anyLoggedIn) {
   if (toolsFilterAdminTab) {
     toolsFilterAdminTab.classList.toggle('hidden', officerOnly);
     if (officerOnly && activeToolsMenuFilter === 'admin') {
-      setActiveToolsMenuFilter('all');
-    }
-  }
-  const toolsFilterBrimpTab = document.getElementById('tools-filter-brimp-tab');
-  if (toolsFilterBrimpTab) {
-    toolsFilterBrimpTab.classList.toggle('hidden', nonDev);
-    if (nonDev && activeToolsMenuFilter === 'brimp') {
       setActiveToolsMenuFilter('all');
     }
   }
@@ -6222,38 +6271,18 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
     activeRouteKey = `finance:${finSlug}:${adminOn ? 'in' : 'guest'}`;
   } else if (isBrimpRouteHash(hash)) {
     const requestedPage = devOn ? getBrimpPageFromHash(hash) || 'dashboard-page' : 'dashboard-page';
+    if (requestedPage === 'menu') {
+      brimpOpenedFromMenu = true;
+    } else if (lastToolsRouteHash === '#tools-brimp-menu') {
+      brimpOpenedFromMenu = true;
+    } else if (!isBrimpRouteHash(lastToolsRouteHash)) {
+      brimpOpenedFromMenu = false;
+    }
     showElement(els.toolsBrimpView);
-    const brimpOuterHeader = els.toolsBrimpView ? els.toolsBrimpView.querySelector('.ata-header') : null;
-    const brimpBackBtn = document.getElementById('brimp-back-btn');
-    const brimpHeaderEl = els.toolsBrimpView ? els.toolsBrimpView.querySelector('.ata-header-copy') : null;
-    const hideOuterHeaderForDevHome = devOn && requestedPage === 'dashboard-page';
-    if (brimpOuterHeader) {
-      brimpOuterHeader.classList.toggle('hidden', hideOuterHeaderForDevHome);
+    syncBrimpOuterChrome(requestedPage, devOn);
+    if (requestedPage !== 'menu') {
+      ensureBrimpMounted(requestedPage);
     }
-    if (brimpBackBtn) {
-      const subpageBackHref = devOn ? '#tools-brimp' : '#tools';
-      brimpBackBtn.setAttribute('href', requestedPage !== 'dashboard-page' ? subpageBackHref : '#tools');
-      brimpBackBtn.classList.toggle('hidden', hideOuterHeaderForDevHome);
-    }
-    if (brimpHeaderEl) {
-      const eyebrowEl = brimpHeaderEl.querySelector('.menu-mod-eyebrow');
-      const titleEl = brimpHeaderEl.querySelector('.ata-header-title');
-      const subEl = brimpHeaderEl.querySelector('.ata-header-sub');
-      const meta = BRIMP_PAGE_META[requestedPage] || BRIMP_PAGE_META['dashboard-page'];
-      if (eyebrowEl) {
-        eyebrowEl.setAttribute('data-i18n', devOn ? 'menuHeader.eyebrow.brimp' : 'fin.myImprest.eyebrow');
-        eyebrowEl.textContent = devOn ? t('menuHeader.eyebrow.brimp') : t('fin.myImprest.eyebrow');
-      }
-      if (titleEl) {
-        titleEl.setAttribute('data-i18n', devOn ? meta.titleKey : 'fin.myImprest.title');
-        titleEl.textContent = devOn ? t(meta.titleKey) : t('fin.myImprest.title');
-      }
-      if (subEl) {
-        subEl.setAttribute('data-i18n', devOn ? meta.subKey : 'fin.myImprest.viewSub');
-        subEl.textContent = devOn ? t(meta.subKey) : t('fin.myImprest.viewSub');
-      }
-    }
-    ensureBrimpMounted(requestedPage);
     activeViewEl = els.toolsBrimpView;
     activeRouteKey = `brimp:${requestedPage}:${devOn ? 'dev' : anyLoggedIn ? 'officer' : 'guest'}`;
   } else if (hash === '#tools-script-runner') {

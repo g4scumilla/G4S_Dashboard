@@ -23584,7 +23584,7 @@ html.dark .tools-imprest-bn-banner.is-payable .tools-imprest-bn-text {
 
 #tools-admin-section .tools-card-heading-group,
 #tools-developer-section .tools-card-heading-group,
-#tools-brimp-section .tools-card-heading-group {
+#brimp-menu-grid .tools-card-heading-group {
   min-width: 0;
   max-width: 100%;
   flex: 1 1 0%;
@@ -23593,7 +23593,7 @@ html.dark .tools-imprest-bn-banner.is-payable .tools-imprest-bn-text {
 
 #tools-admin-section .tools-card-title,
 #tools-developer-section .tools-card-title,
-#tools-brimp-section .tools-card-title {
+#brimp-menu-grid .tools-card-title {
   min-width: 0;
   max-width: 100%;
   white-space: normal;
@@ -23603,7 +23603,7 @@ html.dark .tools-imprest-bn-banner.is-payable .tools-imprest-bn-text {
 
 #tools-admin-section .tools-card-sub,
 #tools-developer-section .tools-card-sub,
-#tools-brimp-section .tools-card-sub {
+#brimp-menu-grid .tools-card-sub {
   min-width: 0;
   max-width: 100%;
   white-space: normal;
