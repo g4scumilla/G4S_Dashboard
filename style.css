@@ -13496,9 +13496,9 @@ html.dark #ata-onduty-section .ata-empty {
 }
 
 .ata-rem-ok {
-  border-color: rgba(100, 116, 139, 0.25);
-  background: var(--bg-page);
-  color: var(--text-secondary);
+  border-color: rgba(16, 185, 129, 0.38);
+  background: rgba(16, 185, 129, 0.1);
+  color: #047857;
 }
 
 html.dark .ata-rem-active {
@@ -13514,9 +13514,9 @@ html.dark .ata-rem-warn {
 }
 
 html.dark .ata-rem-ok {
-  border-color: var(--border-strong, #2b4b3e);
-  background: rgba(15, 23, 42, 0.45);
-  color: var(--text-secondary);
+  border-color: rgba(52, 211, 153, 0.42);
+  background: rgba(16, 185, 129, 0.16);
+  color: #6ee7b7;
 }
 
 /* Mobile / Android fit-to-screen layout */
