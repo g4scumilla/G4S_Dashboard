@@ -351,7 +351,8 @@ function syncBrimpDevSession(targetPage) {
     container,
     getCurrentBrimpDevUser(),
     pageToRender,
-    handleBrimpPageChange
+    handleBrimpPageChange,
+    getConfiguredUrl
   );
 }
 
@@ -377,7 +378,8 @@ function ensureBrimpMounted(targetPage = 'dashboard-page') {
             container,
             getCurrentBrimpDevUser(),
             brimpCurrentPage,
-            handleBrimpPageChange
+            handleBrimpPageChange,
+            getConfiguredUrl
           );
           brimpMounted = true;
         }

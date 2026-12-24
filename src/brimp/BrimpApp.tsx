@@ -350,10 +350,12 @@ export default function App({
   devUser = null,
   initialPage = 'dashboard-page',
   onPageChange,
+  getApiUrl,
 }: {
   devUser?: BrimpDevUser | null;
   initialPage?: BrimpPageId;
   onPageChange?: (page: BrimpPageId) => void;
+  getApiUrl?: () => string;
 }) {
   // Follow the main portal's active theme automatically
   const [resolvedTheme, setResolvedTheme] = useState<'light' | 'dark'>(() =>
@@ -443,6 +445,11 @@ export default function App({
   const [newStaffPhone, setNewStaffPhone] = useState('');
   const [newStaffEmail, setNewStaffEmail] = useState('');
   const [newStaffClockUsername, setNewStaffClockUsername] = useState('');
+  const [newStaffLookupLoading, setNewStaffLookupLoading] = useState(false);
+  const [newStaffLookupNote, setNewStaffLookupNote] = useState<{
+    type: 'ok' | 'warn' | 'error';
+    text: string;
+  } | null>(null);
 
   // Edit Staff Modal State
   const [editingStaffId, setEditingStaffId] = useState<string | null>(null);
@@ -451,6 +458,11 @@ export default function App({
   const [editStaffPhone, setEditStaffPhone] = useState('');
   const [editStaffEmail, setEditStaffEmail] = useState('');
   const [editStaffClockUsername, setEditStaffClockUsername] = useState('');
+  const [editStaffLookupLoading, setEditStaffLookupLoading] = useState(false);
+  const [editStaffLookupNote, setEditStaffLookupNote] = useState<{
+    type: 'ok' | 'warn' | 'error';
+    text: string;
+  } | null>(null);
 
   // Officer/Admin Transaction Proposal & Developer Approval State
   const [requestsList, setRequestsList] = useState<BrimpRequestDoc[]>(() =>
@@ -1362,6 +1374,154 @@ export default function App({
     [onPageChange]
   );
 
+  const lookupGuardsMasterByUid = useCallback(
+    async (mode: 'add' | 'edit') => {
+      const rawUid = (mode === 'add' ? newStaffClockUsername : editStaffClockUsername).trim();
+      const setLoading =
+        mode === 'add' ? setNewStaffLookupLoading : setEditStaffLookupLoading;
+      const setNote = mode === 'add' ? setNewStaffLookupNote : setEditStaffLookupNote;
+
+      if (!rawUid) {
+        setNote({ type: 'warn', text: 'Enter a UID first.' });
+        return;
+      }
+
+      const apiUrl = typeof getApiUrl === 'function' ? String(getApiUrl() || '').trim() : '';
+      if (!apiUrl) {
+        setNote({ type: 'error', text: 'GuardsMaster connection is unavailable.' });
+        return;
+      }
+
+      setLoading(true);
+      setNote(null);
+      try {
+        const sep = apiUrl.includes('?') ? '&' : '?';
+        const resp = await fetch(
+          `${apiUrl}${sep}action=guardinfo&clock=${encodeURIComponent(rawUid)}&_ts=${Date.now()}`,
+          { method: 'GET', cache: 'no-store' }
+        );
+        const data = (await resp.json().catch(() => null)) as {
+          ok?: boolean;
+          found?: boolean;
+          source?: string;
+          clock?: string;
+          rawMap?: Record<string, unknown>;
+          fields?: Array<{ key?: string; label?: string; value?: unknown }>;
+          pfLookup?: { record?: { name?: unknown; rank?: unknown } } | null;
+          message?: string;
+        } | null;
+
+        if (!data || !data.ok) {
+          setNote({
+            type: 'error',
+            text: data?.message || 'Could not check GuardsMaster right now.',
+          });
+          return;
+        }
+
+        if (!data.found) {
+          setNote({
+            type: 'warn',
+            text: 'No GuardsMaster record found for this UID. You can enter details manually.',
+          });
+          return;
+        }
+
+        const rawMap = data.rawMap && typeof data.rawMap === 'object' ? data.rawMap : {};
+        const fields = Array.isArray(data.fields) ? data.fields : [];
+        const pick = (keys: string[]) => {
+          for (const k of keys) {
+            const direct = String(rawMap[k] ?? '').trim();
+            if (direct) return direct;
+          }
+          for (const k of keys) {
+            const hit = fields.find(
+              (f) => String(f?.key || '').trim().toLowerCase() === k && String(f?.value ?? '').trim()
+            );
+            if (hit) return String(hit.value).trim();
+          }
+          return '';
+        };
+        const pickByTest = (tester: (k: string) => boolean) => {
+          for (const [k, v] of Object.entries(rawMap)) {
+            const s = String(v ?? '').trim();
+            if (s && tester(k.toLowerCase())) return s;
+          }
+          for (const f of fields) {
+            const k = String(f?.key || '').toLowerCase();
+            const s = String(f?.value ?? '').trim();
+            if (s && tester(k)) return s;
+          }
+          return '';
+        };
+
+        const pfRec = data.pfLookup?.record;
+        const foundClock = String(data.clock || pick(['clock number', 'clock no', 'clock']) || rawUid).trim();
+        const foundName =
+          pick(['employee name', 'guard name', 'name', '[user input] name']) ||
+          String(pfRec?.name ?? '').trim() ||
+          pickByTest(
+            (k) =>
+              k.includes('name') &&
+              !k.includes('father') &&
+              !k.includes('mother') &&
+              !k.includes('bank') &&
+              !k.includes('site') &&
+              !k.includes('branch') &&
+              !k.includes('client')
+          );
+        const foundDesig =
+          pick(['designation / rank', 'designation', 'rank', 'post', '[user input] rank']) ||
+          String(pfRec?.rank ?? '').trim() ||
+          pickByTest((k) => k.includes('designation') || k.includes('rank'));
+        const foundPhone =
+          pick(['mobile no', 'mobile', 'phone', 'phone no', 'contact no', 'contact', '[user input] mobile']) ||
+          pickByTest((k) => k.includes('mobile') || k.includes('phone') || k.includes('contact'));
+        const foundEmail =
+          pick(['email', 'email address', 'e-mail', 'mail', 'portal email']) ||
+          pickByTest((k) => k.includes('email') || k === 'mail' || k.includes('e-mail'));
+
+        const cleanOrKeep = (val: string, prev: string) => {
+          if (val) return val;
+          return prev === 'N/A' ? '' : prev;
+        };
+
+        if (mode === 'add') {
+          setNewStaffClockUsername(foundClock);
+          setNewStaffName((prev) => cleanOrKeep(foundName, prev));
+          setNewStaffDes((prev) => cleanOrKeep(foundDesig, prev));
+          setNewStaffPhone((prev) => cleanOrKeep(foundPhone, prev));
+          setNewStaffEmail((prev) => cleanOrKeep(foundEmail, prev));
+        } else {
+          setEditStaffClockUsername(foundClock);
+          setEditStaffName((prev) => cleanOrKeep(foundName, prev));
+          setEditStaffDes((prev) => cleanOrKeep(foundDesig, prev));
+          setEditStaffPhone((prev) => cleanOrKeep(foundPhone, prev));
+          setEditStaffEmail((prev) => cleanOrKeep(foundEmail, prev));
+        }
+
+        const filledCount = [foundName, foundDesig, foundPhone, foundEmail].filter(Boolean).length;
+        const srcLabel = data.source ? String(data.source) : 'GuardsMaster';
+        setNote({
+          type: 'ok',
+          text:
+            filledCount > 0
+              ? `Loaded ${filledCount} field${filledCount > 1 ? 's' : ''} from ${srcLabel}.`
+              : `Matched UID in ${srcLabel}.`,
+        });
+        showToast('Details retrieved from GuardsMaster.', 'success');
+      } catch {
+        setNote({
+          type: 'error',
+          text: 'Network error while checking GuardsMaster.',
+        });
+      } finally {
+        setLoading(false);
+      }
+    },
+    [editStaffClockUsername, getApiUrl, newStaffClockUsername, showToast]
+  );
+
   // ==================== ACTIONS ====================
   const handleSaveUser = async () => {
     if (!newStaffName.trim()) {
@@ -1390,6 +1550,7 @@ export default function App({
     setNewStaffPhone('');
     setNewStaffEmail('');
     setNewStaffClockUsername('');
+    setNewStaffLookupNote(null);
 
     await mutateVault({
       kind: 'set_staff',
@@ -1408,6 +1569,7 @@ export default function App({
     setEditStaffPhone(u.phone);
     setEditStaffEmail(u.email);
     setEditStaffClockUsername(u.clockUsername || '');
+    setEditStaffLookupNote(null);
   };
 
   const handleUpdateStaff = async () => {
@@ -1861,7 +2023,7 @@ export default function App({
         '*G4S Cumilla Branch · Imprest Account*',
         `Date: ${getDhakaDate()}`,
         `Name: ${s.name}`,
-        s.clockUsername ? `Clock / Username: ${s.clockUsername}` : '',
+        s.clockUsername ? `UID: ${s.clockUsername}` : '',
         `Designation: ${s.desig || '-'}`,
         `Phone: ${s.phone || '-'}`,
         `Current Balance: ${fmt(bal)} ${balNote}`,
@@ -1911,7 +2073,7 @@ export default function App({
         logoSrc: EMBEDDED_LOGO_B64,
         isStaff: true,
         headerLeft: `Generated: ${getDhakaDate()}`,
-        headerRight: s?.clockUsername ? `Clock: ${s.clockUsername}` : (s?.desig || 'Imprest Staff'),
+        headerRight: s?.clockUsername ? `UID: ${s.clockUsername}` : (s?.desig || 'Imprest Staff'),
         rows: [
           { label: 'Beneficiary', value: s?.name || memoData.name || '-', bold: true },
           { label: 'Designation', value: s?.desig || '-' },
@@ -3198,7 +3360,7 @@ export default function App({
                     Imprest Account Not Linked Yet
                   </h3>
                   <p className="text-xs text-[var(--text-secondary)] leading-relaxed max-w-sm mx-auto">
-                    No matching petty cash ledger was found for your portal login. Ask the Developer to add your matching Clock / Username shown below inside BRIMP Staff Management.
+                    No matching petty cash ledger was found for your portal login. Ask the Developer to add your matching UID shown below inside BRIMP Staff Management.
                   </p>
                   <div className="p-3 rounded-2xl bg-[var(--bg-main)] border border-[var(--border-color)] text-left text-xs space-y-1 max-w-xs mx-auto">
                     <p>
@@ -3208,7 +3370,7 @@ export default function App({
                       </span>
                     </p>
                     <p>
-                      <span className="font-bold text-[var(--text-secondary)]">ID / Clock:</span>{' '}
+                      <span className="font-bold text-[var(--text-secondary)]">UID:</span>{' '}
                       <span className="font-mono font-bold text-[var(--text-primary)]">
                         {devUser?.personnelCode || devUser?.username || '—'}
                       </span>
@@ -3820,7 +3982,7 @@ export default function App({
                   <input
                     id="staff-search"
                     type="text"
-                    placeholder="Tap 'Browse All' or search by name, clock, or phone..."
+                    placeholder="Tap 'Browse All' or search by name, UID, or phone..."
                     value={staffSearchQuery}
                     onChange={(e) => {
                       setStaffSearchQuery(e.target.value);
@@ -4187,7 +4349,7 @@ export default function App({
                 <i className="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-[11px] text-[var(--text-secondary)]"></i>
                 <input
                   type="text"
-                  placeholder="Search staff by name, clock, designation or phone..."
+                  placeholder="Search staff by name, UID, designation or phone..."
                   value={usersSearchQuery}
                   onChange={(e) => setUsersSearchQuery(e.target.value)}
                   className="form-input !pl-8 !py-2 !text-xs"
@@ -4686,6 +4848,61 @@ export default function App({
                   Add Personnel
                 </h3>
                 <div className="form-group">
+                  <label className="form-label inline-flex items-center gap-1.5">
+                    <i className="fa-solid fa-link text-[var(--accent)] text-[10px]"></i>
+                    <span>UID (GuardsMaster Lookup / Portal Link)</span>
+                  </label>
+                  <div className="flex gap-2 items-stretch">
+                    <input
+                      id="u-clock-username"
+                      type="text"
+                      placeholder="Clock No. or Username"
+                      value={newStaffClockUsername}
+                      onChange={(e) => {
+                        setNewStaffClockUsername(e.target.value);
+                        if (newStaffLookupNote) setNewStaffLookupNote(null);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          lookupGuardsMasterByUid('add');
+                        }
+                      }}
+                      className="form-input font-mono flex-1 min-w-0"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => lookupGuardsMasterByUid('add')}
+                      disabled={newStaffLookupLoading || !newStaffClockUsername.trim()}
+                      className="btn-action btn-outline !w-auto !px-3.5 !py-2 !text-xs shrink-0 whitespace-nowrap disabled:opacity-50"
+                    >
+                      <i
+                        className={`fa-solid ${
+                          newStaffLookupLoading ? 'fa-spinner fa-spin' : 'fa-magnifying-glass'
+                        }`}
+                      ></i>
+                      <span>{newStaffLookupLoading ? 'Checking...' : 'Lookup'}</span>
+                    </button>
+                  </div>
+                  {newStaffLookupNote ? (
+                    <p
+                      className={`text-[10.5px] font-semibold mt-1 ${
+                        newStaffLookupNote.type === 'ok'
+                          ? 'text-emerald-600 dark:text-emerald-400'
+                          : newStaffLookupNote.type === 'error'
+                            ? 'text-[var(--danger)]'
+                            : 'text-amber-600 dark:text-amber-400'
+                      }`}
+                    >
+                      {newStaffLookupNote.text}
+                    </p>
+                  ) : (
+                    <p className="text-[10.5px] text-[var(--text-secondary)] mt-1">
+                      Enter a Clock No. and tap Lookup to auto-fill from GuardsMaster, or enter a username manually.
+                    </p>
+                  )}
+                </div>
+                <div className="form-group">
                   <input
                     id="u-name"
                     type="text"
@@ -4725,23 +4942,6 @@ export default function App({
                     className="form-input"
                   />
                 </div>
-                <div className="form-group">
-                  <label className="form-label inline-flex items-center gap-1.5">
-                    <i className="fa-solid fa-link text-[var(--accent)] text-[10px]"></i>
-                    <span>Clock / Username (Portal Link)</span>
-                  </label>
-                  <input
-                    id="u-clock-username"
-                    type="text"
-                    placeholder="Officer Clock No. or Admin Username (Optional)"
-                    value={newStaffClockUsername}
-                    onChange={(e) => setNewStaffClockUsername(e.target.value)}
-                    className="form-input font-mono"
-                  />
-                  <p className="text-[10.5px] text-[var(--text-secondary)] mt-1">
-                    When matching an Officer or Admin login, they can view their own ledger and propose transactions.
-                  </p>
-                </div>
                 <button onClick={handleSaveUser} className="btn-action mt-2">
                   Register Personnel
                 </button>
@@ -4766,7 +4966,7 @@ export default function App({
                           <span className="nexus-val">: {u.name}</span>
                         </div>
                         <div className="nexus-row">
-                          <span className="nexus-key">Clock / Username</span>
+                          <span className="nexus-key">UID</span>
                           <span className="nexus-val font-mono text-[var(--accent)]">
                             : {u.clockUsername || 'Not linked'}
                           </span>
@@ -5789,6 +5989,58 @@ export default function App({
                   </button>
                 </div>
                 <div className="form-group">
+                  <label className="form-label">UID (GuardsMaster Lookup / Portal Link)</label>
+                  <div className="flex gap-2 items-stretch">
+                    <input
+                      id="edit-u-clock-username"
+                      type="text"
+                      placeholder="Clock No. or Username"
+                      value={editStaffClockUsername}
+                      onChange={(e) => {
+                        setEditStaffClockUsername(e.target.value);
+                        if (editStaffLookupNote) setEditStaffLookupNote(null);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          lookupGuardsMasterByUid('edit');
+                        }
+                      }}
+                      className="form-input font-mono flex-1 min-w-0"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => lookupGuardsMasterByUid('edit')}
+                      disabled={editStaffLookupLoading || !editStaffClockUsername.trim()}
+                      className="btn-action btn-outline !w-auto !px-3.5 !py-2 !text-xs shrink-0 whitespace-nowrap disabled:opacity-50"
+                    >
+                      <i
+                        className={`fa-solid ${
+                          editStaffLookupLoading ? 'fa-spinner fa-spin' : 'fa-magnifying-glass'
+                        }`}
+                      ></i>
+                      <span>{editStaffLookupLoading ? 'Checking...' : 'Lookup'}</span>
+                    </button>
+                  </div>
+                  {editStaffLookupNote ? (
+                    <p
+                      className={`text-[10.5px] font-semibold mt-1 ${
+                        editStaffLookupNote.type === 'ok'
+                          ? 'text-emerald-600 dark:text-emerald-400'
+                          : editStaffLookupNote.type === 'error'
+                            ? 'text-[var(--danger)]'
+                            : 'text-amber-600 dark:text-amber-400'
+                      }`}
+                    >
+                      {editStaffLookupNote.text}
+                    </p>
+                  ) : (
+                    <p className="text-[10.5px] text-[var(--text-secondary)] mt-1">
+                      Tap Lookup to pull Name, Designation, Phone &amp; Email from GuardsMaster, or enter a username manually.
+                    </p>
+                  )}
+                </div>
+                <div className="form-group">
                   <label className="form-label">Full Name</label>
                   <input
                     id="edit-u-name"
@@ -5829,20 +6081,6 @@ export default function App({
                       className="form-input"
                     />
                   </div>
-                </div>
-                <div className="form-group">
-                  <label className="form-label">Clock / Username (Portal Link)</label>
-                  <input
-                    id="edit-u-clock-username"
-                    type="text"
-                    placeholder="Officer Clock No. or Admin Username"
-                    value={editStaffClockUsername}
-                    onChange={(e) => setEditStaffClockUsername(e.target.value)}
-                    className="form-input font-mono"
-                  />
-                  <p className="text-[10.5px] text-[var(--text-secondary)] mt-1">
-                    Must match the portal Clock No. or Admin Username to link personal view &amp; proposals.
-                  </p>
                 </div>
                 <div className="flex gap-2 mt-6">
                   <button
@@ -6012,7 +6250,7 @@ export default function App({
                                 </span>
                                 <span className="nexus-header-val !text-slate-700">
                                   {staffData[currentMemoData.id].clockUsername
-                                    ? `Clock: ${staffData[currentMemoData.id].clockUsername}`
+                                    ? `UID: ${staffData[currentMemoData.id].clockUsername}`
                                     : staffData[currentMemoData.id].desig || 'Imprest Staff'}
                                 </span>
                               </div>

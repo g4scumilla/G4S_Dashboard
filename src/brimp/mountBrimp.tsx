@@ -11,7 +11,8 @@ export function mountBrimpApp(
   container: HTMLElement | null,
   devUser: BrimpDevUser | null = null,
   initialPage: BrimpPageId = 'dashboard-page',
-  onPageChange?: (page: BrimpPageId) => void
+  onPageChange?: (page: BrimpPageId) => void,
+  getApiUrl?: () => string
 ): void {
   if (!container) return;
   if (!brimpRoot) {
@@ -22,6 +23,7 @@ export function mountBrimpApp(
       devUser={devUser}
       initialPage={initialPage}
       onPageChange={onPageChange}
+      getApiUrl={getApiUrl}
     />
   );
 }
