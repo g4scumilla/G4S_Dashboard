@@ -248,10 +248,12 @@ function drawRoundedRect(
 function drawA4PageBase(
   ctx: CanvasRenderingContext2D,
   logoImg: HTMLImageElement | null,
+  qrImg: HTMLImageElement | null,
+  docTitle: string,
   subtitleBanner: string,
   pageNumber: number,
   totalPages: number,
-  footerLeft: string,
+  printDateLabel: string,
   bangla = false
 ): number {
   ctx.fillStyle = '#ffffff';
@@ -267,38 +269,62 @@ function drawA4PageBase(
     ctx.restore();
   }
 
-  let y = 52;
+  // Memo-style centered Top Header: Logo + Branch Name & Address side-by-side centered
+  const centerX = A4_PX_W / 2;
+  const branchName = bangla
+    ? 'জি৪এস কুমিল্লা শাখা · ইমপ্রেস্ট'
+    : 'G4S CUMILLA BRANCH · IMPREST';
+  const branchAddr = bangla
+    ? '৪৪/এ, জজ কোর্ট রোড, কুমিল্লা -৩৫০০'
+    : '44/A, Judge Court Road, Cumilla -3500';
+
+  let y = 46;
   if (logoImg && logoImg.naturalWidth > 0) {
-    const logoH = 56;
+    const logoH = 52;
     const logoW = Math.round((logoImg.naturalWidth / logoImg.naturalHeight) * logoH);
-    ctx.drawImage(logoImg, PAGE_MARGIN_X, y, logoW, logoH);
-  } else {
-    ctx.fillStyle = '#d91b24';
-    ctx.font = `800 30px ${FONT_SANS}`;
+    ctx.font = `800 22px ${FONT_SANS}`;
+    const titleW = ctx.measureText(branchName).width;
+    ctx.font = `600 14px ${FONT_SANS}`;
+    const addrW = ctx.measureText(branchAddr).width;
+    const textBlockW = Math.max(titleW, addrW);
+    const gap = 16;
+    const groupW = logoW + gap + textBlockW;
+    const groupX = Math.max(PAGE_MARGIN_X, Math.round(centerX - groupW / 2));
+
+    ctx.drawImage(logoImg, groupX, y, logoW, logoH);
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
-    ctx.fillText('G4S', PAGE_MARGIN_X, y + 6);
+    ctx.fillStyle = '#0f172a';
+    ctx.font = `800 22px ${FONT_SANS}`;
+    ctx.fillText(branchName, groupX + logoW + gap, y + 2);
+
+    ctx.fillStyle = '#334155';
+    ctx.font = `600 14px ${FONT_SANS}`;
+    ctx.fillText(branchAddr, groupX + logoW + gap, y + 30);
+  } else {
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.fillStyle = '#0f172a';
+    ctx.font = `800 22px ${FONT_SANS}`;
+    ctx.fillText(branchName, centerX, y);
+    ctx.fillStyle = '#334155';
+    ctx.font = `600 14px ${FONT_SANS}`;
+    ctx.fillText(branchAddr, centerX, y + 28);
   }
 
-  ctx.textAlign = 'right';
+  y += 66;
+  ctx.textAlign = 'center';
   ctx.textBaseline = 'top';
   ctx.fillStyle = '#0f172a';
-  ctx.font = `800 22px ${FONT_SANS}`;
-  ctx.fillText(
-    bangla ? 'ইমপ্রেস্ট অ্যাকাউন্ট, জি৪এস কুমিল্লা শাখা' : 'IMPREST ACCOUNT, G4S CUMILLA BRANCH',
-    A4_PX_W - PAGE_MARGIN_X,
-    y + 4
-  );
+  ctx.font = `800 19px ${FONT_SANS}`;
+  ctx.fillText(docTitle, centerX, y);
 
-  ctx.fillStyle = '#334155';
-  ctx.font = `700 14px ${FONT_SANS}`;
-  ctx.fillText(
-    bangla ? '৪৪/এ, জজ কোর্ট রোড, কুমিল্লা -৩৫০০' : '44/A, Judge Court Road, Cumilla -3500',
-    A4_PX_W - PAGE_MARGIN_X,
-    y + 34
-  );
+  y += 28;
+  ctx.fillStyle = '#1e293b';
+  ctx.font = `600 14.5px ${FONT_SANS}`;
+  ctx.fillText(subtitleBanner, centerX, y);
 
-  y += 74;
+  y += 26;
   ctx.strokeStyle = '#94a3b8';
   ctx.lineWidth = 1.5;
   ctx.beginPath();
@@ -306,52 +332,29 @@ function drawA4PageBase(
   ctx.lineTo(A4_PX_W - PAGE_MARGIN_X, y);
   ctx.stroke();
 
-  y += 14;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'top';
-  ctx.fillStyle = '#0f172a';
-  ctx.font = `800 16px ${FONT_SANS}`;
-  ctx.fillText(bangla ? subtitleBanner : subtitleBanner.toUpperCase(), A4_PX_W / 2, y);
+  // Bottom Footer: QR Code + Web Note + System Note + Print Date (old footer removed, adequate top spacing)
+  const footerDividerY = A4_PX_H - 138;
+  const footerContentY = A4_PX_H - 120;
 
-  y += 28;
   ctx.strokeStyle = '#cbd5e1';
-  ctx.lineWidth = 1.5;
+  ctx.lineWidth = 1.25;
   ctx.beginPath();
-  ctx.moveTo(PAGE_MARGIN_X, y);
-  ctx.lineTo(A4_PX_W - PAGE_MARGIN_X, y);
+  ctx.moveTo(PAGE_MARGIN_X, footerDividerY);
+  ctx.lineTo(A4_PX_W - PAGE_MARGIN_X, footerDividerY);
   ctx.stroke();
 
-  // Footer on every page
-  const footerY = A4_PX_H - 42;
-  ctx.strokeStyle = '#cbd5e1';
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(PAGE_MARGIN_X, footerY - 12);
-  ctx.lineTo(A4_PX_W - PAGE_MARGIN_X, footerY - 12);
-  ctx.stroke();
+  drawA4QrFooterBlock(ctx, qrImg, PAGE_MARGIN_X, footerContentY, printDateLabel, bangla);
 
   ctx.textBaseline = 'top';
-  ctx.fillStyle = '#334155';
-  ctx.font = `600 12.5px ${FONT_SANS}`;
-  ctx.textAlign = 'left';
-  ctx.fillText(footerLeft, PAGE_MARGIN_X, footerY);
-  ctx.textAlign = 'center';
-  ctx.fillStyle = '#1d4ed8';
-  ctx.font = `700 12.5px ${FONT_SANS}`;
-  ctx.fillText(
-    bangla ? `লাইভ বিস্তারিত: ${DASHBOARD_LIVE_URL}` : `Live Details: ${DASHBOARD_LIVE_URL}`,
-    A4_PX_W / 2,
-    footerY
-  );
-  ctx.fillStyle = '#334155';
-  ctx.font = `600 12.5px ${FONT_SANS}`;
+  ctx.fillStyle = '#475569';
+  ctx.font = `600 12px ${FONT_SANS}`;
   ctx.textAlign = 'right';
   ctx.fillText(
     bangla
       ? `পৃষ্ঠা ${toBanglaDigits(pageNumber)} / ${toBanglaDigits(totalPages)}`
       : `Page ${pageNumber} of ${totalPages}`,
     A4_PX_W - PAGE_MARGIN_X,
-    footerY
+    footerContentY + 61
   );
 
   return y + 18;
@@ -365,7 +368,7 @@ function drawA4QrFooterBlock(
   printDateLabel: string,
   bangla: boolean
 ) {
-  const qrSize = 76;
+  const qrSize = 72;
   const qrPad = 5;
   const qrBoxSize = qrSize + qrPad * 2;
 
@@ -379,7 +382,7 @@ function drawA4QrFooterBlock(
     ctx.drawImage(qrImg, x + qrPad, y + qrPad, qrSize, qrSize);
   }
 
-  const textX = qrImg && qrImg.naturalWidth > 0 ? x + qrBoxSize + 14 : x;
+  const textX = qrImg && qrImg.naturalWidth > 0 ? x + qrBoxSize + 16 : x;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
 
@@ -671,13 +674,13 @@ export async function generateLedgerA4Pdf(opts: LedgerPdfOptions): Promise<jsPDF
 
   assertNotAborted(signal);
 
-  const page1TopY = 200;
-  const pageNTopY = 200;
+  const page1TopY = 184;
+  const pageNTopY = 184;
   const tableHeaderH = 38;
-  const bottomSafeY = A4_PX_H - 72;
+  const bottomSafeY = A4_PX_H - 166;
   const topMetaH = (!isMaster && staffMeta) ? 96 : isMaster ? 78 : 0;
   const openingRowH = 36;
-  const summaryBlockH = 152;
+  const summaryBlockH = 128;
 
   // Paginate rows cleanly so no row ever splits across pages
   interface LedgerPageChunk {
@@ -729,14 +732,14 @@ export async function generateLedgerA4Pdf(opts: LedgerPdfOptions): Promise<jsPDF
     compress: true,
   });
 
+  const docTitle = bangla
+    ? 'হিসাব ও লেনদেনের বিবরণী'
+    : isMaster
+    ? 'Master Imprest Ledger'
+    : 'Personal Imprest Ledger';
   const subtitle = bangla
     ? `হিসাবের সময়কাল: ${toBanglaDigits(periodStart)} থেকে ${toBanglaDigits(periodEnd)}`
-    : `STATEMENT PERIOD: ${periodStart} TO ${periodEnd}`;
-  const footerLeft = bangla
-    ? `জি৪এস কুমিল্লা শাখা · ${staffMeta?.name || 'ব্যক্তিগত লেনদেন বিবরণী'}`
-    : isMaster
-    ? 'G4S Cumilla Branch · Master Imprest Ledger'
-    : `G4S Cumilla Branch · ${staffMeta?.name || 'Personal Ledger'}`;
+    : `Period: ${periodStart} to ${periodEnd}`;
   const resolvedPrintDateLabel = bangla
     ? `প্রিন্টের তারিখ: ${printDateStr || toBanglaDigits(new Date().toLocaleDateString('en-GB', { timeZone: 'Asia/Dhaka' }))}`
     : `Print Date: ${printDateStr || new Date().toLocaleDateString('en-GB', { timeZone: 'Asia/Dhaka' })}`;
@@ -752,7 +755,17 @@ export async function generateLedgerA4Pdf(opts: LedgerPdfOptions): Promise<jsPDF
     );
 
     const chunk = pages[p];
-    let y = drawA4PageBase(ctx, logoImg, subtitle, p + 1, totalPages, footerLeft, bangla);
+    let y = drawA4PageBase(
+      ctx,
+      logoImg,
+      qrImg,
+      docTitle,
+      subtitle,
+      p + 1,
+      totalPages,
+      resolvedPrintDateLabel,
+      bangla
+    );
 
     if (chunk.isFirst && !isMaster && staffMeta) {
       ctx.fillStyle = '#f8fafc';
@@ -877,23 +890,20 @@ export async function generateLedgerA4Pdf(opts: LedgerPdfOptions): Promise<jsPDF
     }
 
     if (chunk.includeSummary) {
-      y += 20;
+      y += 18;
       ctx.strokeStyle = '#64748b';
-      ctx.lineWidth = 1.8;
+      ctx.lineWidth = 1.6;
       ctx.beginPath();
       ctx.moveTo(PAGE_MARGIN_X, y);
       ctx.lineTo(A4_PX_W - PAGE_MARGIN_X, y);
       ctx.stroke();
 
-      y += 18;
+      y += 16;
 
-      // Left side: Identical Memo QR Code + Live Details Note + System Note + Print Date
-      drawA4QrFooterBlock(ctx, qrImg, PAGE_MARGIN_X, y, resolvedPrintDateLabel, bangla);
-
-      // Right side: Crisp Totals & Highlighted Closing Balance Bar
+      // Crisp Closing Summary Totals with aligned ':' colons & Highlighted Closing Balance Bar
       const rightEdge = A4_PX_W - PAGE_MARGIN_X;
-      const summaryLeft = PAGE_MARGIN_X + 585;
-      const summaryColonX = summaryLeft + 275;
+      const summaryLeft = PAGE_MARGIN_X + 560;
+      const summaryColonX = summaryLeft + 290;
 
       ctx.textBaseline = 'top';
 
@@ -922,7 +932,7 @@ export async function generateLedgerA4Pdf(opts: LedgerPdfOptions): Promise<jsPDF
 
       y += 30;
       ctx.fillStyle = '#e2e8f0';
-      drawRoundedRect(ctx, summaryLeft - 10, y, rightEdge - (summaryLeft - 10) + 4, 38, 6);
+      drawRoundedRect(ctx, summaryLeft - 12, y, rightEdge - (summaryLeft - 12) + 4, 38, 6);
       ctx.fill();
 
       ctx.textBaseline = 'middle';
@@ -1030,10 +1040,10 @@ export async function generateSummaryA4Pdf(opts: {
 
   assertNotAborted(signal);
 
-  const pageTopY = 200;
+  const pageTopY = 184;
   const tableHeaderH = 38;
-  const bottomSafeY = A4_PX_H - 72;
-  const summaryFooterH = 128;
+  const bottomSafeY = A4_PX_H - 166;
+  const summaryFooterH = 74;
 
   const pages: { rows: PreparedTableRow[]; includeTotal: boolean }[] = [];
   let cursor = 0;
@@ -1062,7 +1072,9 @@ export async function generateSummaryA4Pdf(opts: {
 
   const totalPages = pages.length;
   const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait', compress: true });
-  const subtitle = `PERSONNEL & CENTRAL BALANCE SUMMARY AS ON ${dateStr}`;
+  const docTitle = 'Personnel & Central Balance Summary';
+  const subtitle = `As on ${dateStr}`;
+  const summaryPrintDate = `Print Date: ${dateStr}`;
 
   for (let p = 0; p < pages.length; p++) {
     assertNotAborted(signal);
@@ -1070,7 +1082,17 @@ export async function generateSummaryA4Pdf(opts: {
     onProgress?.(pct, `Rendering A4 Page ${p + 1} of ${totalPages}...`);
 
     const chunk = pages[p];
-    let y = drawA4PageBase(ctx, logoImg, subtitle, p + 1, totalPages, 'G4S Cumilla Branch · Balance Summary');
+    let y = drawA4PageBase(
+      ctx,
+      logoImg,
+      qrImg,
+      docTitle,
+      subtitle,
+      p + 1,
+      totalPages,
+      summaryPrintDate,
+      false
+    );
 
     if (chunk.rows.length > 0 || p === 0) {
       y = drawTableHeaderRow(ctx, y, cols);
@@ -1082,21 +1104,20 @@ export async function generateSummaryA4Pdf(opts: {
 
     if (chunk.includeTotal) {
       y += 20;
-      ctx.strokeStyle = '#64748b';
-      ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      ctx.moveTo(PAGE_MARGIN_X, y);
-      ctx.lineTo(A4_PX_W - PAGE_MARGIN_X, y);
-      ctx.stroke();
+      ctx.fillStyle = '#e2e8f0';
+      drawRoundedRect(ctx, PAGE_MARGIN_X, y, CONTENT_W, 42, 6);
+      ctx.fill();
 
-      y += 18;
-      drawA4QrFooterBlock(ctx, qrImg, PAGE_MARGIN_X, y, `Print Date: ${dateStr}`, false);
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#0f172a';
+      ctx.font = `800 16px ${FONT_SANS}`;
+      ctx.fillText('TOTAL CENTRAL BALANCE', PAGE_MARGIN_X + 16, y + 21);
 
       ctx.textAlign = 'right';
-      ctx.textBaseline = 'top';
-      ctx.fillStyle = '#0f172a';
+      ctx.fillStyle = '#1d4ed8';
       ctx.font = `800 18px ${FONT_SANS}`;
-      ctx.fillText(`TOTAL CENTRAL BALANCE: ${centralBalanceStr}`, A4_PX_W - PAGE_MARGIN_X, y + 6);
+      ctx.fillText(centralBalanceStr, A4_PX_W - PAGE_MARGIN_X - 16, y + 21);
     }
 
     if (p > 0) pdf.addPage('a4', 'portrait');

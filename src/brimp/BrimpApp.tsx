@@ -3940,7 +3940,7 @@ export default function App({
                   <div className="summary-pdf-stage" aria-hidden="true">
                     <div
                       id="summary-pdf-content"
-                      className="p-8 text-[10px] w-[794px] min-h-[1122px] box-border relative font-sans overflow-hidden bg-white"
+                      className="p-8 text-[10px] w-[794px] min-h-[1122px] box-border relative font-sans overflow-hidden bg-white flex flex-col"
                     >
                       <img
                         src={EMBEDDED_LOGO_B64}
@@ -3953,30 +3953,35 @@ export default function App({
                           transform: 'translate(-50%, -50%)',
                           width: '260px',
                           height: 'auto',
-                          opacity: 0.06,
+                          opacity: 0.035,
                           pointerEvents: 'none',
                           zIndex: 0,
                         }}
                       />
-                      <div className="relative z-10">
-                        <div className="flex justify-between items-start mb-2">
-                          <img
-                            src={EMBEDDED_LOGO_B64}
-                            alt="G4S Logo"
-                            className="h-10 w-auto object-contain"
-                          />
-                          <div className="text-right flex-1">
-                            <h1 className="font-black text-sm mb-0.5 text-slate-800">
-                              ইমপ্রেস্ট অ্যাকাউন্ট, জি৪এস কুমিল্লা শাখা
-                            </h1>
-                            <p className="font-bold text-slate-500 mb-0.5 text-[9px]">
-                              ৪৪/এ, জজ কোর্ট রোড, কুমিল্লা -৩৫০০
-                            </p>
+                      <div className="relative z-10 flex-1 flex flex-col">
+                        <div className="text-center mb-4 border-b border-slate-400 pb-3">
+                          <div className="inline-flex items-center justify-center gap-3 text-left">
+                            <img
+                              src={EMBEDDED_LOGO_B64}
+                              alt="G4S Logo"
+                              className="h-10 w-auto object-contain shrink-0"
+                            />
+                            <div className="leading-tight">
+                              <h1 className="font-black text-sm text-slate-900">
+                                জি৪এস কুমিল্লা শাখা · ইমপ্রেস্ট
+                              </h1>
+                              <p className="font-semibold text-slate-700 text-[9.5px] mt-0.5">
+                                ৪৪/এ, জজ কোর্ট রোড, কুমিল্লা -৩৫০০
+                              </p>
+                            </div>
                           </div>
+                          <h2 className="font-extrabold text-[13px] text-slate-900 mt-3">
+                            হিসাব ও লেনদেনের বিবরণী
+                          </h2>
+                          <p className="text-[10px] text-slate-800 mt-0.5 font-semibold">
+                            মাস: {translateMonthLabelToBn(matchedOfficerAccount.activeMonthLabel)} · তারিখ: {formatBrimpDateBn(getDhakaDate())}
+                          </p>
                         </div>
-                        <p className="text-center text-[10px] text-slate-800 mb-4 font-bold border-b border-slate-300 pb-2">
-                          লেনদেনের বিবরণী · {translateMonthLabelToBn(matchedOfficerAccount.activeMonthLabel)} (তারিখ: {formatBrimpDateBn(getDhakaDate())})
-                        </p>
 
                         <div className="mb-4 p-4 border border-slate-300 rounded-lg bg-slate-50 text-slate-900 flex justify-between items-start">
                           <div>
@@ -4057,8 +4062,23 @@ export default function App({
                           </tbody>
                         </table>
 
-                        <div className="mt-6 border-t-2 border-slate-400 pt-4 flex items-start justify-between gap-6">
-                          <div className="flex items-center gap-3 text-left">
+                        <div className="mt-5 border-t-2 border-slate-400 pt-3 text-right space-y-1">
+                          <p className="text-[10px] font-bold text-slate-800">
+                            প্রারম্ভিক ব্যালেন্স: <span className="text-slate-900">{formatBrimpCurrencyBn(matchedOfficerAccount.openingBalance)}</span>
+                          </p>
+                          <p className="text-[10px] font-bold text-slate-800">
+                            মোট অফিসে জমা: <span className="text-teal-700">{formatBrimpCurrencyBn(matchedOfficerAccount.totalIn)}</span>
+                          </p>
+                          <p className="text-[10px] font-bold text-slate-800">
+                            মোট অফিস থেকে উত্তোলন: <span className="text-rose-700">{formatBrimpCurrencyBn(matchedOfficerAccount.totalOut)}</span>
+                          </p>
+                          <p className="text-xs font-black text-slate-900 bg-slate-200 rounded px-3 py-1.5 mt-1 inline-block">
+                            সমাপনী ব্যালেন্স: <span className="text-blue-700">{formatBrimpCurrencyBn(matchedOfficerAccount.closingBalance)}</span>
+                          </p>
+                        </div>
+
+                        <div className="mt-auto pt-8">
+                          <div className="border-t border-slate-300 pt-4 flex items-center gap-3.5 text-left">
                             {dashboardQrUrl && (
                               <img
                                 src={dashboardQrUrl}
@@ -4080,20 +4100,6 @@ export default function App({
                                 প্রিন্টের তারিখ: {formatBrimpDateBn(getDhakaDate())}
                               </p>
                             </div>
-                          </div>
-                          <div className="text-right space-y-1 min-w-[230px]">
-                            <p className="text-[10px] font-bold text-slate-800">
-                              প্রারম্ভিক ব্যালেন্স: <span className="text-slate-900">{formatBrimpCurrencyBn(matchedOfficerAccount.openingBalance)}</span>
-                            </p>
-                            <p className="text-[10px] font-bold text-slate-800">
-                              মোট অফিসে জমা: <span className="text-teal-700">{formatBrimpCurrencyBn(matchedOfficerAccount.totalIn)}</span>
-                            </p>
-                            <p className="text-[10px] font-bold text-slate-800">
-                              মোট অফিস থেকে উত্তোলন: <span className="text-rose-700">{formatBrimpCurrencyBn(matchedOfficerAccount.totalOut)}</span>
-                            </p>
-                            <p className="text-xs font-black text-slate-900 bg-slate-200 rounded px-2.5 py-1.5 mt-1 inline-block">
-                              সমাপনী ব্যালেন্স: <span className="text-blue-700">{formatBrimpCurrencyBn(matchedOfficerAccount.closingBalance)}</span>
-                            </p>
                           </div>
                         </div>
                       </div>
@@ -5611,7 +5617,7 @@ export default function App({
             <div className="summary-pdf-stage" aria-hidden="true">
               <div
                 id="summary-pdf-content"
-                className="p-8 text-[10px] w-[794px] min-h-[1122px] box-border relative font-sans overflow-hidden bg-white"
+                className="p-8 text-[10px] w-[794px] min-h-[1122px] box-border relative font-sans overflow-hidden bg-white flex flex-col"
               >
                 <img
                   src={EMBEDDED_LOGO_B64}
@@ -5624,34 +5630,39 @@ export default function App({
                     transform: 'translate(-50%, -50%)',
                     width: '260px',
                     height: 'auto',
-                    opacity: 0.06,
+                    opacity: 0.035,
                     pointerEvents: 'none',
                     zIndex: 0,
                   }}
                 />
-                <div className="relative z-10">
-                  <div className="flex justify-between items-start mb-2">
-                    <img
-                      src={EMBEDDED_LOGO_B64}
-                      alt="G4S Logo"
-                      className="h-10 w-auto object-contain"
-                    />
-                    <div className="text-right flex-1">
-                      <h1 className="font-black text-sm mb-0.5 uppercase tracking-widest text-slate-800">
-                        Imprest Account, G4S Cumilla Branch
-                      </h1>
-                      <p className="font-bold text-slate-500 mb-0.5 text-[9px]">
-                        44/A, Judge Court Road, Cumilla -3500
-                      </p>
+                <div className="relative z-10 flex-1 flex flex-col">
+                  <div className="text-center mb-4 border-b border-slate-400 pb-3">
+                    <div className="inline-flex items-center justify-center gap-3 text-left">
+                      <img
+                        src={EMBEDDED_LOGO_B64}
+                        alt="G4S Logo"
+                        className="h-10 w-auto object-contain shrink-0"
+                      />
+                      <div className="leading-tight">
+                        <h1 className="font-black text-sm uppercase tracking-wide text-slate-900">
+                          G4S CUMILLA BRANCH · IMPREST
+                        </h1>
+                        <p className="font-semibold text-slate-700 text-[9.5px] mt-0.5">
+                          44/A, Judge Court Road, Cumilla -3500
+                        </p>
+                      </div>
                     </div>
+                    <h2 className="font-extrabold text-[13px] text-slate-900 mt-3">
+                      Personnel &amp; Central Balance Summary
+                    </h2>
+                    <p className="text-[10px] text-slate-800 mt-0.5 font-semibold">
+                      As on {getDhakaDate()}
+                    </p>
                   </div>
-                  <p className="text-center text-[10px] text-slate-600 mb-4 font-bold border-b border-slate-200 pb-2 uppercase">
-                    PERSONNEL &amp; CENTRAL BALANCE SUMMARY AS ON {getDhakaDate()}
-                  </p>
 
-                  <table className="w-full border-collapse border border-slate-200">
+                  <table className="w-full border-collapse border border-slate-300">
                     <thead>
-                      <tr className="bg-slate-100 text-[8.5px] text-slate-700 border-b border-slate-200">
+                      <tr className="bg-slate-200 text-[8.5px] text-slate-900 border-b border-slate-400">
                         <th className="p-2 border border-slate-300 text-left">SL</th>
                         <th className="p-2 border border-slate-300 text-left">PERSONNEL NAME</th>
                         <th className="p-2 border border-slate-300 text-left">DESIGNATION</th>
@@ -5659,21 +5670,21 @@ export default function App({
                         <th className="p-2 border border-slate-300 text-right">CURRENT BALANCE</th>
                       </tr>
                     </thead>
-                    <tbody className="text-slate-800">
+                    <tbody className="text-slate-900">
                       {sortedStaffKeys.map((id, idx) => {
                         const u = staffData[id];
                         return (
                           <tr key={id} className="text-[9px]">
-                            <td className="p-2 border border-slate-300 text-slate-700">
+                            <td className="p-2 border border-slate-300 text-slate-800">
                               {idx + 1}
                             </td>
-                            <td className="p-2 border border-slate-300 text-slate-800 font-bold">
+                            <td className="p-2 border border-slate-300 text-slate-900 font-bold">
                               {u.name}
                             </td>
-                            <td className="p-2 border border-slate-300 text-slate-700">
+                            <td className="p-2 border border-slate-300 text-slate-800">
                               {u.desig}
                             </td>
-                            <td className="p-2 border border-slate-300 text-slate-700">
+                            <td className="p-2 border border-slate-300 text-slate-800">
                               {u.phone}
                             </td>
                             <td
@@ -5689,13 +5700,39 @@ export default function App({
                     </tbody>
                   </table>
 
-                  <div className="mt-6 border-t-2 border-slate-300 pt-4 text-right pb-2">
-                    <p className="text-xs uppercase font-black text-slate-900">
-                      Total Central Balance:{' '}
-                      <span className="text-blue-700">
-                        {fmt(logsWithBalData.centralBalance)}
-                      </span>
-                    </p>
+                  <div className="mt-4 bg-slate-200 rounded px-3.5 py-2.5 flex items-center justify-between">
+                    <span className="text-xs font-black text-slate-900 uppercase">
+                      Total Central Balance
+                    </span>
+                    <span className="text-xs font-black text-blue-700">
+                      {fmt(logsWithBalData.centralBalance)}
+                    </span>
+                  </div>
+
+                  <div className="mt-auto pt-8">
+                    <div className="border-t border-slate-300 pt-4 flex items-center gap-3.5 text-left">
+                      {dashboardQrUrl && (
+                        <img
+                          src={dashboardQrUrl}
+                          alt="G4S Cumilla Dashboard QR Code"
+                          className="w-[62px] h-[62px] rounded border border-slate-400 bg-white p-1 shrink-0 object-contain"
+                        />
+                      )}
+                      <div className="leading-snug space-y-0.5">
+                        <p className="text-[9.5px] font-bold text-slate-900">
+                          Scan or visit for live account details:
+                        </p>
+                        <p className="text-[9.5px] font-bold text-blue-700 underline">
+                          {DASHBOARD_LIVE_URL}
+                        </p>
+                        <p className="text-[8.5px] font-semibold text-slate-700">
+                          Generated automatically by G4S Cumilla Imprest System.
+                        </p>
+                        <p className="text-[8.5px] font-bold text-slate-900">
+                          Print Date: {getDhakaDate()}
+                        </p>
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -6566,8 +6603,33 @@ export default function App({
               return (
               <>
                 {/* COMPACT FIT-TO-SCREEN WEB LEDGER PREVIEW */}
-                <div id="report-view" className="space-y-2.5">
+                <div id="report-view" className="space-y-3">
                   <div className="bg-[var(--bg-card)] border border-[var(--border-strong)] rounded-[14px] p-3.5 space-y-3">
+                    <div className="text-center pb-2.5 border-b border-[var(--border-color)]">
+                      <div className="inline-flex items-center justify-center gap-2.5 text-left">
+                        <img
+                          src={EMBEDDED_LOGO_B64}
+                          alt="G4S Logo"
+                          className="h-7 w-auto object-contain shrink-0"
+                        />
+                        <div className="leading-tight">
+                          <h2 className="font-extrabold text-[12.5px] text-[var(--text-primary)]">
+                            {isBanglaReport
+                              ? 'জি৪এস কুমিল্লা শাখা · ইমপ্রেস্ট'
+                              : 'G4S CUMILLA BRANCH · IMPREST'}
+                          </h2>
+                          <p className="font-semibold text-[9.5px] text-[var(--text-secondary)] mt-0.5">
+                            {isBanglaReport
+                              ? '৪৪/এ, জজ কোর্ট রোড, কুমিল্লা -৩৫০০'
+                              : '44/A, Judge Court Road, Cumilla -3500'}
+                          </p>
+                        </div>
+                      </div>
+                      <p className="text-[12px] font-extrabold text-[var(--text-primary)] mt-2">
+                        {isBanglaReport ? 'হিসাব ও লেনদেনের বিবরণী' : 'Master Imprest Ledger'}
+                      </p>
+                    </div>
+
                     <div className="flex items-start justify-between gap-2 pb-2.5 border-b border-[var(--border-color)]">
                       <div className="min-w-0">
                         <h3 className="text-[14px] font-extrabold text-[var(--text-primary)] truncate leading-tight">
@@ -6754,12 +6816,12 @@ export default function App({
                   </div>
 
                   {/* Ledger On-Screen QR & Live Website Footer Card */}
-                  <div className="bg-[var(--bg-card)] border border-[var(--border-strong)] rounded-[14px] p-3 flex items-center gap-3">
+                  <div className="bg-[var(--bg-card)] border border-[var(--border-strong)] rounded-[14px] p-3.5 mt-4 flex items-center gap-3.5">
                     {dashboardQrUrl && (
                       <img
                         src={dashboardQrUrl}
                         alt="G4S Cumilla Dashboard QR Code"
-                        className="w-[54px] h-[54px] rounded border border-[var(--border-strong)] bg-white p-0.5 shrink-0 object-contain"
+                        className="w-[58px] h-[58px] rounded border border-[var(--border-strong)] bg-white p-0.5 shrink-0 object-contain"
                       />
                     )}
                     <div className="min-w-0 flex-1 leading-snug space-y-0.5">
@@ -6778,8 +6840,13 @@ export default function App({
                       </a>
                       <p className="text-[10px] font-medium text-[var(--text-secondary)]">
                         {isBanglaReport
-                          ? `এই রসিদটি জি৪এস কুমিল্লা ইমপ্রেস্ট সিস্টেম থেকে তৈরি। · প্রিন্টের তারিখ: ${formatBrimpDateBn(getDhakaDate())}`
-                          : `Generated by G4S Cumilla Imprest System · Print Date: ${getDhakaDate()}`}
+                          ? 'এই রসিদটি জি৪এস কুমিল্লা ইমপ্রেস্ট সিস্টেম থেকে তৈরি।'
+                          : 'Generated automatically by G4S Cumilla Imprest System.'}
+                      </p>
+                      <p className="text-[10px] font-bold text-[var(--text-primary)]">
+                        {isBanglaReport
+                          ? `প্রিন্টের তারিখ: ${formatBrimpDateBn(getDhakaDate())}`
+                          : `Print Date: ${getDhakaDate()}`}
                       </p>
                     </div>
                   </div>
@@ -6789,7 +6856,7 @@ export default function App({
                 <div className="report-pdf-stage" aria-hidden="true">
                   <div
                     id="pdf-content"
-                    className="p-6 text-[10px] w-[794px] min-h-[1122px] box-border relative font-sans overflow-hidden bg-white"
+                    className="p-8 text-[10px] w-[794px] min-h-[1122px] box-border relative font-sans overflow-hidden bg-white flex flex-col"
                   >
                     <img
                       src={EMBEDDED_LOGO_B64}
@@ -6807,34 +6874,43 @@ export default function App({
                         zIndex: 0,
                       }}
                     />
-                    <div className="relative z-10">
-                      <div className="flex justify-between items-start mb-2">
-                        <img
-                          src={EMBEDDED_LOGO_B64}
-                          alt="G4S Logo"
-                          className="h-10 w-auto object-contain"
-                        />
-                        <div className="text-right flex-1">
-                          <h1 className="font-black text-sm mb-0.5 text-slate-900">
-                            {isBanglaReport
-                              ? 'ইমপ্রেস্ট অ্যাকাউন্ট, জি৪এস কুমিল্লা শাখা'
-                              : 'IMPREST ACCOUNT, G4S CUMILLA BRANCH'}
-                          </h1>
-                          <p className="font-bold text-slate-700 mb-0.5 text-[9px]">
-                            {isBanglaReport
-                              ? '৪৪/এ, জজ কোর্ট রোড, কুমিল্লা -৩৫০০'
-                              : '44/A, Judge Court Road, Cumilla -3500'}
-                          </p>
+                    <div className="relative z-10 flex-1 flex flex-col">
+                      <div className="text-center mb-4 border-b border-slate-400 pb-3">
+                        <div className="inline-flex items-center justify-center gap-3 text-left">
+                          <img
+                            src={EMBEDDED_LOGO_B64}
+                            alt="G4S Logo"
+                            className="h-10 w-auto object-contain shrink-0"
+                          />
+                          <div className="leading-tight">
+                            <h1 className="font-black text-sm text-slate-900">
+                              {isBanglaReport
+                                ? 'জি৪এস কুমিল্লা শাখা · ইমপ্রেস্ট'
+                                : 'G4S CUMILLA BRANCH · IMPREST'}
+                            </h1>
+                            <p className="font-semibold text-slate-700 text-[9.5px] mt-0.5">
+                              {isBanglaReport
+                                ? '৪৪/এ, জজ কোর্ট রোড, কুমিল্লা -৩৫০০'
+                                : '44/A, Judge Court Road, Cumilla -3500'}
+                            </p>
+                          </div>
                         </div>
+                        <h2 className="font-extrabold text-[13px] text-slate-900 mt-3">
+                          {isBanglaReport
+                            ? 'হিসাব ও লেনদেনের বিবরণী'
+                            : reportData.isMaster
+                            ? 'Master Imprest Ledger'
+                            : 'Personal Imprest Ledger'}
+                        </h2>
+                        <p
+                          id="report-duration"
+                          className="text-[10px] text-slate-800 mt-0.5 font-semibold"
+                        >
+                          {isBanglaReport
+                            ? `হিসাবের সময়কাল: ${formatBrimpDateBn(reportStart)} থেকে ${formatBrimpDateBn(reportEnd)}`
+                            : `Period: ${reportStart} to ${reportEnd}`}
+                        </p>
                       </div>
-                      <p
-                        id="report-duration"
-                        className="text-center text-[10px] text-slate-900 mb-4 font-bold border-b border-slate-300 pb-2"
-                      >
-                        {isBanglaReport
-                          ? `হিসাবের সময়কাল: ${formatBrimpDateBn(reportStart)} থেকে ${formatBrimpDateBn(reportEnd)}`
-                          : `STATEMENT PERIOD: ${reportStart} TO ${reportEnd}`}
-                      </p>
 
                       {isBanglaReport && staffData[reportStaffId] && (
                         <div
@@ -6956,10 +7032,28 @@ export default function App({
                       </table>
 
                       <div
-                        className="summary-group mt-6 border-t-2 border-slate-400 pt-4 pb-2 flex items-start justify-between gap-6"
+                        className="summary-group mt-5 border-t-2 border-slate-400 pt-3 text-right space-y-1"
                         id="report-summary"
                       >
-                        <div className="flex items-center gap-3 text-left">
+                        <p className="text-[10px] font-bold text-slate-800">
+                          {isBanglaReport ? 'মোট অফিসে জমা' : 'Total Deposit'}:{' '}
+                          <span className="text-teal-700">{fmtReportAmt(reportData.totalIn)}</span>
+                        </p>
+                        <p className="text-[10px] font-bold text-slate-800">
+                          {isBanglaReport ? 'মোট অফিস থেকে উত্তোলন' : 'Total Withdraw'}:{' '}
+                          <span className="text-rose-700">{fmtReportAmt(reportData.totalOut)}</span>
+                        </p>
+                        <p className="text-xs font-black text-slate-900 bg-slate-200 rounded px-3 py-1.5 mt-1 inline-block">
+                          {isBanglaReport
+                            ? `সমাপনী ব্যালেন্স (${formatBrimpDateBn(reportEnd)})`
+                            : `Closing Balance (${reportEnd})`}
+                          :{' '}
+                          <span className="text-blue-700">{fmtReportAmt(reportData.closingBal)}</span>
+                        </p>
+                      </div>
+
+                      <div className="mt-auto pt-8">
+                        <div className="border-t border-slate-300 pt-4 flex items-center gap-3.5 text-left">
                           {dashboardQrUrl && (
                             <img
                               src={dashboardQrUrl}
@@ -6987,24 +7081,6 @@ export default function App({
                                 : `Print Date: ${getDhakaDate()}`}
                             </p>
                           </div>
-                        </div>
-
-                        <div className="space-y-1 font-bold text-right min-w-[230px]">
-                          <p className="text-[10px] font-bold text-slate-800">
-                            {isBanglaReport ? 'মোট অফিসে জমা' : 'TOTAL DEPOSIT'}:{' '}
-                            <span className="text-teal-700">{fmtReportAmt(reportData.totalIn)}</span>
-                          </p>
-                          <p className="text-[10px] font-bold text-slate-800">
-                            {isBanglaReport ? 'মোট অফিস থেকে উত্তোলন' : 'TOTAL WITHDRAW'}:{' '}
-                            <span className="text-rose-700">{fmtReportAmt(reportData.totalOut)}</span>
-                          </p>
-                          <p className="text-xs font-black text-slate-900 bg-slate-200 rounded px-2.5 py-1.5 mt-1 inline-block">
-                            {isBanglaReport
-                              ? `সমাপনী ব্যালেন্স (${formatBrimpDateBn(reportEnd)})`
-                              : `CLOSING BALANCE (${reportEnd})`}
-                            :{' '}
-                            <span className="text-blue-700">{fmtReportAmt(reportData.closingBal)}</span>
-                          </p>
                         </div>
                       </div>
                     </div>
