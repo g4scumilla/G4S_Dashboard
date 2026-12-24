@@ -96,7 +96,7 @@
 #brimp-root,
 .brimp-portal-layer {
     width: 100%;
-    font-family: 'Plus Jakarta Sans', 'Hind Siliguri', 'Noto Sans Bengali', sans-serif;
+    font-family: 'Plus Jakarta Sans', 'Noto Sans Bengali', 'Hind Siliguri', sans-serif;
     color: var(--text-primary);
 }
 

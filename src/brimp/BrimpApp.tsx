@@ -39,6 +39,7 @@ import {
 import {
   findMatchedBrimpStaff,
   formatBrimpCurrencyBn,
+  formatBrimpDateBn,
   formatBrimpModeBn,
   getBanglaBalanceSummary,
   getBanglaOpeningBalanceSummary,
@@ -768,6 +769,8 @@ export default function App({
 
   // Memo & Export States (Single clean preview - never duplicated)
   const [memoModalOpen, setMemoModalOpen] = useState(false);
+  const [memoExportFormat, setMemoExportFormat] = useState<'img' | 'pdf'>('img');
+  const [memoExportAction, setMemoExportAction] = useState<'share' | 'download'>('share');
   const [currentMemoData, setCurrentMemoData] = useState<
     | ({ isStaff: true; id: string; name: string })
     | ({ isStaff?: false } & TransactionLog)
@@ -777,6 +780,13 @@ export default function App({
   const [exportingSummary, setExportingSummary] = useState(false);
   const [exportingReport, setExportingReport] = useState(false);
   const [exportingOfficerPdf, setExportingOfficerPdf] = useState(false);
+
+  useEffect(() => {
+    if (memoModalOpen) {
+      setMemoExportFormat('img');
+      setMemoExportAction('share');
+    }
+  }, [memoModalOpen]);
 
   // JSON Export / Old-App Import State
   const importFileRef = useRef<HTMLInputElement | null>(null);
@@ -2319,6 +2329,7 @@ export default function App({
     titleBadge: string;
     headerLeft: string;
     headerRight: string;
+    footerPrintDate: string;
     sections: MemoSectionSpec[];
   } => {
     const staffId = memoData.isStaff ? memoData.id : memoData.staffId;
@@ -2366,9 +2377,7 @@ export default function App({
 
     let txnSection: MemoSectionSpec;
     if (targetTxn) {
-      const tsDate = targetTxn.ts
-        ? toBanglaDigits(new Date(targetTxn.ts).toLocaleString('en-GB'))
-        : toBanglaDigits(targetTxn.date);
+      const txnDateBn = formatBrimpDateBn(targetTxn.date, targetTxn.ts);
       const txnTypeStr =
         targetTxn.type === 'income' ? 'অফিসে জমা' : 'অফিস থেকে উত্তোলন';
       const modeBn = formatBrimpModeBn(targetTxn.mode);
@@ -2377,7 +2386,7 @@ export default function App({
       const postTxnBal = Number(targetTxn.sb ?? currentBal);
 
       const txnRows: MemoRowSpec[] = [
-        { label: 'তারিখ ও সময়', value: tsDate },
+        { label: 'লেনদেনের তারিখ', value: txnDateBn },
         { label: 'লেনদেনের ধরন', value: txnTypeStr },
       ];
       if (modeBn) {
@@ -2427,9 +2436,10 @@ export default function App({
       isStaff: Boolean(memoData.isStaff),
       titleBadge: 'হিসাব ও লেনদেনের মেমো',
       headerLeft: targetTxn
-        ? `তারিখ: ${toBanglaDigits(targetTxn.date)}`
-        : `তারিখ: ${toBanglaDigits(getDhakaDate())}`,
-      headerRight: `প্রিন্ট: ${toBanglaDigits(getDhakaDate())}`,
+        ? `তারিখ: ${formatBrimpDateBn(targetTxn.date, targetTxn.ts)}`
+        : `তারিখ: ${formatBrimpDateBn(getDhakaDate())}`,
+      headerRight: '',
+      footerPrintDate: `প্রিন্টের তারিখ: ${formatBrimpDateBn(getDhakaDate())}`,
       sections: [userSection, txnSection],
     };
   };
@@ -2454,6 +2464,10 @@ export default function App({
         });
       }
     });
+    if (view.footerPrintDate) {
+      lines.push('');
+      lines.push(`_${view.footerPrintDate}_`);
+    }
     return lines.join('\n');
   };
 
@@ -2468,14 +2482,18 @@ export default function App({
       titleBadge: view.titleBadge,
       headerLeft: view.headerLeft,
       headerRight: view.headerRight,
+      footerPrintDate: view.footerPrintDate,
       sections: view.sections,
     };
   };
 
-  const shareMemoImage = async () => {
+  const shareMemoImage = async (action: 'share' | 'download' = 'share') => {
     if (!currentMemoData || exportingMemo) return;
     setExportingMemo(true);
-    const task = startPdfTask('মেমো ছবি তৈরি হচ্ছে', 'রসিদ প্রস্তুত করা হচ্ছে...');
+    const task = startPdfTask(
+      action === 'share' ? 'মেমো ছবি তৈরি হচ্ছে' : 'মেমো ছবি সংরক্ষণ হচ্ছে',
+      'রসিদ প্রস্তুত করা হচ্ছে...'
+    );
     try {
       const payload = buildMemoCanvasPayload(currentMemoData);
       const canvas = await generateMemoCanvas({
@@ -2494,18 +2512,28 @@ export default function App({
       );
       task.throwIfCancelled();
       task.finish('প্রস্তুত!');
-      const res = await shareFileSmart({
-        blob,
-        dataUri: imgDataUrl,
-        filename,
-        mimeType: 'image/png',
-        title: 'জি৪এস ইমপ্রেস্ট মেমো',
-        text: buildMemoShareText(currentMemoData),
-      });
-      if (res === 'saved') {
+      if (action === 'download') {
+        await downloadFileSmart({
+          blob,
+          dataUri: imgDataUrl,
+          filename,
+          mimeType: 'image/png',
+        });
         showToast(`Saved ${filename}`, 'success');
-      } else if (res === 'shared') {
-        showToast('Ready to share!', 'success');
+      } else {
+        const res = await shareFileSmart({
+          blob,
+          dataUri: imgDataUrl,
+          filename,
+          mimeType: 'image/png',
+          title: 'জি৪এস ইমপ্রেস্ট মেমো',
+          text: buildMemoShareText(currentMemoData),
+        });
+        if (res === 'saved') {
+          showToast(`Saved ${filename}`, 'success');
+        } else if (res === 'shared') {
+          showToast('Ready to share!', 'success');
+        }
       }
     } catch (e) {
       task.finish();
@@ -2571,27 +2599,13 @@ export default function App({
     }
   };
 
-  const shareMemoText = async () => {
-    if (!currentMemoData) return;
-    try {
-      const res = await shareTextSmart(
-        'জি৪এস ইমপ্রেস্ট মেমো',
-        buildMemoShareText(currentMemoData)
-      );
-      if (res === 'copied') {
-        showToast('Memo summary copied to clipboard!', 'success');
-      }
-    } catch {
-      showToast('Could not share text.', 'error');
+  const handleMemoExport = async (action: 'share' | 'download') => {
+    setMemoExportAction(action);
+    if (memoExportFormat === 'img') {
+      await shareMemoImage(action);
+    } else {
+      await exportMemoPdfAction(action === 'share' ? 'share' : 'save');
     }
-  };
-
-  const printMemoDocument = () => {
-    if (!currentMemoData) return;
-    const jobName = currentMemoData.isStaff
-      ? `Staff_Profile_${currentMemoData.id}`
-      : `Memo_${getTxnId(currentMemoData.key)}`;
-    triggerAndroidPrint('printing-memo', jobName);
   };
 
   const exportSummaryPDF = async (action: 'share' | 'save' = 'save') => {
@@ -3429,10 +3443,11 @@ export default function App({
                           >
                             <label className="form-label !mb-0 inline-flex items-center gap-1.5">
                               <i className="fa-regular fa-calendar text-[var(--accent)] text-[10px]"></i>
-                              <span>Date</span>
+                              <span>Date *</span>
                             </label>
                             <input
                               type="date"
+                              required
                               value={proposalDate}
                               onChange={(e) => setProposalDate(e.target.value)}
                               className="form-input !text-xs !bg-[var(--bg-card)]"
@@ -5047,11 +5062,12 @@ export default function App({
                 >
                   <label className="form-label !mb-0 inline-flex items-center gap-1.5">
                     <i className="fa-regular fa-calendar text-[var(--accent)] text-[10px]"></i>
-                    <span>Date</span>
+                    <span>Date *</span>
                   </label>
                   <input
                     id="m-date"
                     type="date"
+                    required
                     value={entryDate}
                     onChange={(e) => setEntryDate(e.target.value)}
                     className="form-input !bg-[var(--bg-card)]"
@@ -7319,7 +7335,7 @@ export default function App({
                                 transform: 'translate(-50%, -50%)',
                                 width: '165px',
                                 height: 'auto',
-                                opacity: 0.045,
+                                opacity: 0.03,
                                 pointerEvents: 'none',
                                 zIndex: 0,
                               }}
@@ -7336,17 +7352,17 @@ export default function App({
                                     <h1 className="font-extrabold text-[13px] text-slate-900">
                                       জি৪এস কুমিল্লা শাখা · ইমপ্রেস্ট
                                     </h1>
-                                    <p className="font-semibold text-slate-500 text-[9.5px] mt-0.5">
+                                    <p className="font-semibold text-slate-700 text-[9.5px] mt-0.5">
                                       ৪৪/এ, জজ কোর্ট রোড, কুমিল্লা -৩৫০০
                                     </p>
                                   </div>
                                 </div>
 
-                                <h2 className="font-bold text-[12.5px] text-slate-800 mt-3 text-center">
+                                <h2 className="font-bold text-[12.5px] text-slate-900 mt-3 text-center">
                                   {view.titleBadge}
                                 </h2>
                                 {(view.headerLeft || view.headerRight) && (
-                                  <p className="text-[10.5px] font-medium text-slate-600 mt-0.5 text-center">
+                                  <p className="text-[10.5px] font-semibold text-slate-800 mt-0.5 text-center">
                                     {[view.headerLeft, view.headerRight].filter(Boolean).join('  ·  ')}
                                   </p>
                                 )}
@@ -7357,20 +7373,20 @@ export default function App({
                                   <div key={sec.title}>
                                     <div
                                       className="flex items-baseline justify-between gap-2 pb-1 mb-0.5 border-b-[1.5px]"
-                                      style={{ borderColor: '#94a3b8' }}
+                                      style={{ borderColor: '#64748b' }}
                                     >
                                       <span className="text-[11.5px] font-extrabold text-slate-900">
                                         {sec.title}
                                       </span>
                                       {sec.badge && (
-                                        <span className="text-[10px] font-semibold text-slate-600 font-mono">
+                                        <span className="text-[10px] font-bold text-slate-700 font-mono">
                                           {sec.badge}
                                         </span>
                                       )}
                                     </div>
 
                                     {sec.rows.length === 0 ? (
-                                      <p className="text-center text-[10.5px] font-medium text-slate-500 py-3">
+                                      <p className="text-center text-[10.5px] font-semibold text-slate-700 py-3">
                                         {sec.emptyMessage || 'কোনো তথ্য নেই।'}
                                       </p>
                                     ) : (
@@ -7386,31 +7402,41 @@ export default function App({
                                               key={`${sec.title}-${r.label}`}
                                               className={
                                                 r.highlight
-                                                  ? 'flex items-center justify-between gap-3 bg-slate-200/80 rounded px-2 py-2 my-1'
-                                                  : `flex items-start justify-between gap-3 py-1.5 ${
-                                                      showDivider ? 'border-b border-slate-200' : ''
+                                                  ? 'grid grid-cols-[minmax(136px,44%)_12px_1fr] items-center gap-x-1.5 bg-slate-200 rounded -mx-2 px-2 py-2 my-1'
+                                                  : `grid grid-cols-[minmax(136px,44%)_12px_1fr] items-start gap-x-1.5 py-1.5 ${
+                                                      showDivider ? 'border-b border-slate-300' : ''
                                                     }`
                                               }
                                             >
                                               <span
-                                                className={`leading-snug text-left min-w-[105px] ${
+                                                className={`leading-snug text-left ${
                                                   r.highlight
                                                     ? 'text-[11.5px] font-extrabold text-slate-900'
-                                                    : 'text-[11px] font-medium text-slate-600'
+                                                    : 'text-[11px] font-semibold text-slate-800'
                                                 }`}
                                               >
                                                 {r.label}
                                                 {r.sublabel && (
-                                                  <span className="block text-[9px] font-normal text-slate-500 mt-0.5">
+                                                  <span className="block text-[9px] font-semibold text-slate-700 mt-0.5">
                                                     {r.sublabel}
                                                   </span>
                                                 )}
                                               </span>
                                               <span
-                                                className={`leading-snug text-right break-words max-w-[58%] ${
+                                                aria-hidden="true"
+                                                className={`leading-snug text-center select-none ${
+                                                  r.highlight
+                                                    ? 'text-[11.5px] font-extrabold text-slate-900'
+                                                    : 'text-[11px] font-bold text-slate-800'
+                                                }`}
+                                              >
+                                                :
+                                              </span>
+                                              <span
+                                                className={`leading-snug text-left break-words min-w-0 ${
                                                   r.bold || r.highlight
                                                     ? 'text-[11.5px] font-extrabold'
-                                                    : 'text-[11.5px] font-semibold'
+                                                    : 'text-[11.5px] font-bold'
                                                 }`}
                                                 style={{
                                                   color: r.valueColor || '#0f172a',
@@ -7427,9 +7453,16 @@ export default function App({
                                 ))}
                               </div>
 
-                              <p className="mt-4 pt-1 text-center text-[9.5px] font-medium text-slate-500">
-                                এই রসিদটি জি৪এস কুমিল্লা ইমপ্রেস্ট সিস্টেম থেকে স্বয়ংক্রিয়ভাবে তৈরি।
-                              </p>
+                              <div className="mt-4 pt-1 text-center space-y-0.5">
+                                <p className="text-[9.5px] font-semibold text-slate-700">
+                                  এই রসিদটি জি৪এস কুমিল্লা ইমপ্রেস্ট সিস্টেম থেকে স্বয়ংক্রিয়ভাবে তৈরি।
+                                </p>
+                                {view.footerPrintDate && (
+                                  <p className="text-[9.5px] font-bold text-slate-900">
+                                    {view.footerPrintDate}
+                                  </p>
+                                )}
+                              </div>
                             </div>
                           </div>
                         );
@@ -7438,53 +7471,62 @@ export default function App({
                 </div>
 
                 <div className="p-3 border-t border-[var(--border-color)] bg-[var(--bg-main)] z-20 space-y-2">
-                  <div className="grid grid-cols-3 gap-1.5">
+                  <div className="grid grid-cols-2 gap-1.5">
                     <button
                       type="button"
-                      onClick={shareMemoImage}
+                      onClick={() => setMemoExportFormat('img')}
                       disabled={exportingMemo}
-                      className="btn-action !py-2 !text-[11px] !px-1.5"
+                      aria-pressed={memoExportFormat === 'img'}
+                      className={`btn-action !py-2 !text-[11.5px] ${
+                        memoExportFormat === 'img' ? '' : 'btn-outline'
+                      }`}
                     >
                       <i className="fa-solid fa-image"></i>
-                      <span>{exportingMemo ? 'তৈরি হচ্ছে...' : 'ছবি শেয়ার'}</span>
+                      <span>IMG</span>
                     </button>
                     <button
                       type="button"
-                      onClick={() => exportMemoPdfAction('share')}
+                      onClick={() => setMemoExportFormat('pdf')}
                       disabled={exportingMemo}
-                      className="btn-action !py-2 !text-[11px] !px-1.5"
+                      aria-pressed={memoExportFormat === 'pdf'}
+                      className={`btn-action !py-2 !text-[11.5px] ${
+                        memoExportFormat === 'pdf' ? '' : 'btn-outline'
+                      }`}
                     >
-                      <i className="fa-solid fa-share-nodes"></i>
-                      <span>PDF শেয়ার</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => exportMemoPdfAction('save')}
-                      disabled={exportingMemo}
-                      className="btn-action btn-outline !py-2 !text-[11px] !px-1.5"
-                    >
-                      <i className="fa-solid fa-file-arrow-down"></i>
-                      <span>PDF সেভ</span>
+                      <i className="fa-solid fa-file-pdf"></i>
+                      <span>PDF</span>
                     </button>
                   </div>
                   <div className="grid grid-cols-2 gap-1.5">
                     <button
                       type="button"
-                      onClick={shareMemoText}
+                      onClick={() => handleMemoExport('share')}
                       disabled={exportingMemo}
-                      className="btn-action btn-outline !py-2 !text-[11px] !px-2"
+                      aria-pressed={memoExportAction === 'share'}
+                      className={`btn-action !py-2 !text-[11.5px] ${
+                        memoExportAction === 'share' ? '' : 'btn-outline'
+                      }`}
                     >
-                      <i className="fa-brands fa-whatsapp"></i>
-                      <span>টেক্সট শেয়ার</span>
+                      <i className="fa-solid fa-share-nodes"></i>
+                      <span>
+                        {exportingMemo && memoExportAction === 'share' ? 'তৈরি হচ্ছে...' : 'Share'}
+                      </span>
                     </button>
                     <button
                       type="button"
-                      onClick={printMemoDocument}
+                      onClick={() => handleMemoExport('download')}
                       disabled={exportingMemo}
-                      className="btn-action btn-outline !py-2 !text-[11px] !px-2"
+                      aria-pressed={memoExportAction === 'download'}
+                      className={`btn-action !py-2 !text-[11.5px] ${
+                        memoExportAction === 'download' ? '' : 'btn-outline'
+                      }`}
                     >
-                      <i className="fa-solid fa-print"></i>
-                      <span>প্রিন্ট</span>
+                      <i className="fa-solid fa-download"></i>
+                      <span>
+                        {exportingMemo && memoExportAction === 'download'
+                          ? 'তৈরি হচ্ছে...'
+                          : 'Download'}
+                      </span>
                     </button>
                   </div>
                 </div>

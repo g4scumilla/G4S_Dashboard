@@ -104,6 +104,27 @@ export function toBanglaDigits(val: string | number): string {
   return String(val).replace(/\d/g, (d) => BN_DIGITS[Number(d)] ?? d);
 }
 
+export function formatBrimpDateBn(rawDate?: string, fallbackTs?: number): string {
+  const clean = String(rawDate || '').trim();
+  const isoMatch = clean.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (isoMatch) {
+    return toBanglaDigits(`${isoMatch[3]}/${isoMatch[2]}/${isoMatch[1]}`);
+  }
+  if (clean) {
+    return toBanglaDigits(clean);
+  }
+  if (fallbackTs && Number.isFinite(fallbackTs)) {
+    const formatted = new Date(fallbackTs).toLocaleDateString('en-GB', {
+      timeZone: 'Asia/Dhaka',
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+    });
+    return toBanglaDigits(formatted);
+  }
+  return '-';
+}
+
 export function formatBanglaTaka(num?: number): string {
   const abs = Math.abs(Number(num || 0));
   const formatted = abs.toLocaleString('en-BD', {

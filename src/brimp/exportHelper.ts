@@ -92,18 +92,27 @@ const A4_PX_W = 1240; // 150 DPI A4 Portrait
 const A4_PX_H = 1754;
 const PAGE_MARGIN_X = 64;
 const CONTENT_W = A4_PX_W - PAGE_MARGIN_X * 2;
-const FONT_SANS = "'Plus Jakarta Sans', 'Hind Siliguri', 'Noto Sans Bengali', sans-serif";
+const FONT_SANS = "'Plus Jakarta Sans', 'Noto Sans Bengali', 'Hind Siliguri', sans-serif";
 const FONT_MONO = "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace";
 
 let cachedLogoSrc = '';
 let cachedLogoImg: HTMLImageElement | null = null;
 
 async function ensureFontsAndLogo(logoSrc: string): Promise<HTMLImageElement | null> {
-  if (typeof document !== 'undefined' && document.fonts?.ready) {
+  if (typeof document !== 'undefined' && document.fonts) {
     try {
       await Promise.race([
-        document.fonts.ready,
-        new Promise((resolve) => setTimeout(resolve, 160)),
+        Promise.allSettled([
+          document.fonts.ready,
+          document.fonts.load("400 16px 'Noto Sans Bengali'", 'বাংলা'),
+          document.fonts.load("500 16px 'Noto Sans Bengali'", 'বাংলা'),
+          document.fonts.load("600 16px 'Noto Sans Bengali'", 'বাংলা'),
+          document.fonts.load("700 16px 'Noto Sans Bengali'", 'বাংলা'),
+          document.fonts.load("800 16px 'Noto Sans Bengali'", 'বাংলা'),
+          document.fonts.load("600 16px 'Plus Jakarta Sans'", 'G4S'),
+          document.fonts.load("800 16px 'Plus Jakarta Sans'", 'G4S'),
+        ]),
+        new Promise((resolve) => setTimeout(resolve, 1500)),
       ]);
     } catch {
       // Offline fallback: proceed immediately with system fonts
@@ -1012,7 +1021,8 @@ export interface MemoRenderOptions {
   bangla?: boolean;
   titleBadge?: string;
   headerLeft: string;
-  headerRight: string;
+  headerRight?: string;
+  footerPrintDate?: string;
   rows?: MemoRowSpec[];
   sections?: MemoSectionSpec[];
   format: 'pdf' | 'png';
@@ -1028,6 +1038,7 @@ export async function generateMemoCanvas(opts: MemoRenderOptions): Promise<HTMLC
     titleBadge,
     headerLeft,
     headerRight,
+    footerPrintDate,
     rows = [],
     sections,
     format,
@@ -1047,9 +1058,6 @@ export async function generateMemoCanvas(opts: MemoRenderOptions): Promise<HTMLC
   const receiptX = Math.round((canvasW - receiptW) / 2);
   const innerPadX = isPdf ? 42 : 34;
   const contentW = receiptW - innerPadX * 2;
-  const keyColW = Math.round(contentW * 0.43);
-  const valColW = contentW - keyColW - 14;
-
   // Measure card content first using temporary context
   const measureCanvas = document.createElement('canvas');
   const mCtx = measureCanvas.getContext('2d');
@@ -1059,6 +1067,26 @@ export async function generateMemoCanvas(opts: MemoRenderOptions): Promise<HTMLC
   const subFontSize = isPdf ? 12 : 11;
   const valFontSize = isPdf ? 16 : 14.5;
   const lineStep = isPdf ? 22 : 20;
+
+  const activeSections: MemoSectionSpec[] =
+    sections && sections.length > 0
+      ? sections
+      : [{ title: '', rows }];
+
+  // Unified fixed label column across all sections so every ':' aligns vertically
+  let maxMeasuredLabelW = 0;
+  activeSections.forEach((sec) => {
+    sec.rows.forEach((r) => {
+      mCtx.font = `${r.highlight ? '800' : '500'} ${labelFontSize}px ${FONT_SANS}`;
+      const w = mCtx.measureText(r.label).width;
+      if (w > maxMeasuredLabelW) maxMeasuredLabelW = w;
+    });
+  });
+  const minKeyColW = Math.round(contentW * 0.36);
+  const maxKeyColW = Math.round(contentW * 0.46);
+  const keyColW = Math.min(maxKeyColW, Math.max(minKeyColW, Math.ceil(maxMeasuredLabelW + 8)));
+  const colonGap = isPdf ? 14 : 12;
+  const valColW = contentW - keyColW - colonGap - 2;
 
   const measureRow = (r: MemoRowSpec) => {
     const valLines = wrapTextLines(
@@ -1070,7 +1098,7 @@ export async function generateMemoCanvas(opts: MemoRenderOptions): Promise<HTMLC
     const labelLines = wrapTextLines(
       mCtx,
       r.label,
-      keyColW - 6,
+      keyColW - 4,
       `${r.highlight ? '800' : '500'} ${labelFontSize}px ${FONT_SANS}`
     );
     const labelBlockH = labelLines.length * lineStep + (r.sublabel ? subFontSize + 5 : 0);
@@ -1080,11 +1108,6 @@ export async function generateMemoCanvas(opts: MemoRenderOptions): Promise<HTMLC
     const rowH = Math.max(r.highlight ? 42 : 34, textH + padV * 2);
     return { ...r, valLines, labelLines, padV, rowH };
   };
-
-  const activeSections: MemoSectionSpec[] =
-    sections && sections.length > 0
-      ? sections
-      : [{ title: '', rows }];
 
   const measuredSections = activeSections.map((sec) => {
     const mRows = sec.rows.map(measureRow);
@@ -1103,7 +1126,7 @@ export async function generateMemoCanvas(opts: MemoRenderOptions): Promise<HTMLC
 
   const sectionsGap = 14;
   const brandHeaderH = isPdf ? 148 : 132;
-  const footerH = isPdf ? 56 : 52;
+  const footerH = footerPrintDate ? (isPdf ? 74 : 68) : (isPdf ? 56 : 52);
   const topPad = isPdf ? 36 : 24;
   const bottomPad = isPdf ? 36 : 26;
   const sectionsTotalH =
@@ -1112,12 +1135,19 @@ export async function generateMemoCanvas(opts: MemoRenderOptions): Promise<HTMLC
 
   const receiptH = topPad + brandHeaderH + sectionsTotalH + footerH + bottomPad;
   const canvasH = isPdf ? Math.max(A4_PX_H, receiptH + 100) : receiptH;
+  const renderScale = isPdf ? 1 : 2;
 
   const canvas = document.createElement('canvas');
-  canvas.width = canvasW;
-  canvas.height = canvasH;
+  canvas.width = Math.round(canvasW * renderScale);
+  canvas.height = Math.round(canvasH * renderScale);
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Canvas 2D unavailable');
+
+  if (renderScale !== 1) {
+    ctx.scale(renderScale, renderScale);
+  }
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
 
   onProgress?.(60, bangla ? 'মেমো ডকুমেন্ট তৈরি হচ্ছে...' : 'Rendering memo document...');
   ctx.fillStyle = isPdf ? '#f8fafc' : '#ffffff';
@@ -1137,7 +1167,7 @@ export async function generateMemoCanvas(opts: MemoRenderOptions): Promise<HTMLC
   // Subtle watermark inside receipt area
   if (logoImg && logoImg.naturalWidth > 0) {
     ctx.save();
-    ctx.globalAlpha = 0.045;
+    ctx.globalAlpha = 0.03;
     const wmW = isPdf ? 280 : 230;
     const wmH = (logoImg.naturalHeight / logoImg.naturalWidth) * wmW;
     ctx.drawImage(
@@ -1178,7 +1208,7 @@ export async function generateMemoCanvas(opts: MemoRenderOptions): Promise<HTMLC
     ctx.fillStyle = '#0f172a';
     ctx.fillText(branchName, groupX + logoW + gap, y + 2);
 
-    ctx.fillStyle = '#64748b';
+    ctx.fillStyle = '#334155';
     ctx.font = `600 ${isPdf ? 12.5 : 11.5}px ${FONT_SANS}`;
     ctx.fillText(branchAddr, groupX + logoW + gap, y + (isPdf ? 27 : 24));
   } else {
@@ -1187,14 +1217,14 @@ export async function generateMemoCanvas(opts: MemoRenderOptions): Promise<HTMLC
     ctx.fillStyle = '#0f172a';
     ctx.font = `800 ${isPdf ? 19 : 17.5}px ${FONT_SANS}`;
     ctx.fillText(branchName, centerX, y);
-    ctx.fillStyle = '#64748b';
+    ctx.fillStyle = '#334155';
     ctx.font = `600 ${isPdf ? 12.5 : 11.5}px ${FONT_SANS}`;
     ctx.fillText(branchAddr, centerX, y + 24);
   }
 
   y += isPdf ? 64 : 56;
 
-  // Subtitle: Memo title + date/print line (clean centered DBBL style)
+  // Subtitle: Memo title + date line (clean centered DBBL style)
   const badgeText =
     titleBadge ||
     (bangla
@@ -1204,15 +1234,15 @@ export async function generateMemoCanvas(opts: MemoRenderOptions): Promise<HTMLC
       : 'Transaction Memo');
   ctx.textAlign = 'center';
   ctx.textBaseline = 'top';
-  ctx.fillStyle = '#1e293b';
+  ctx.fillStyle = '#0f172a';
   ctx.font = `700 ${isPdf ? 16.5 : 15}px ${FONT_SANS}`;
   ctx.fillText(badgeText, centerX, y);
   y += isPdf ? 25 : 22;
 
   const metaLine = [headerLeft, headerRight].filter(Boolean).join('  ·  ');
   if (metaLine) {
-    ctx.fillStyle = '#475569';
-    ctx.font = `500 ${isPdf ? 13 : 12}px ${FONT_SANS}`;
+    ctx.fillStyle = '#1e293b';
+    ctx.font = `600 ${isPdf ? 13 : 12}px ${FONT_SANS}`;
     ctx.fillText(metaLine, centerX, y);
   }
   y += isPdf ? 46 : 40;
@@ -1232,14 +1262,14 @@ export async function generateMemoCanvas(opts: MemoRenderOptions): Promise<HTMLC
 
       if (sec.badge) {
         ctx.textAlign = 'right';
-        ctx.fillStyle = '#475569';
-        ctx.font = `600 ${isPdf ? 13 : 12}px ${FONT_SANS}`;
+        ctx.fillStyle = '#334155';
+        ctx.font = `700 ${isPdf ? 13 : 12}px ${FONT_SANS}`;
         ctx.fillText(sec.badge, rightX, y + 6);
       }
 
       y += sec.secHeaderH - 4;
-      ctx.strokeStyle = '#94a3b8';
-      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = '#64748b';
+      ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.moveTo(leftX, y);
       ctx.lineTo(rightX, y);
@@ -1250,7 +1280,7 @@ export async function generateMemoCanvas(opts: MemoRenderOptions): Promise<HTMLC
     if (sec.measuredRows.length === 0) {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillStyle = '#64748b';
+      ctx.fillStyle = '#334155';
       ctx.font = `600 ${labelFontSize}px ${FONT_SANS}`;
       ctx.fillText(
         sec.emptyMessage || (bangla ? 'কোনো তথ্য নেই।' : 'No details available.'),
@@ -1267,7 +1297,7 @@ export async function generateMemoCanvas(opts: MemoRenderOptions): Promise<HTMLC
         drawRoundedRect(ctx, leftX - 4, y + 1, contentW + 8, row.rowH - 2, 4);
         ctx.fill();
       } else if (idx < sec.measuredRows.length - 1 && !sec.measuredRows[idx + 1]?.highlight) {
-        ctx.strokeStyle = '#e2e8f0';
+        ctx.strokeStyle = '#cbd5e1';
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.moveTo(leftX, y + row.rowH);
@@ -1275,16 +1305,19 @@ export async function generateMemoCanvas(opts: MemoRenderOptions): Promise<HTMLC
         ctx.stroke();
       }
 
+      const colonX = leftX + keyColW;
+      const valX = colonX + colonGap;
+
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
-      ctx.fillStyle = row.highlight ? '#0f172a' : '#475569';
-      ctx.font = `${row.highlight ? '800' : '500'} ${labelFontSize}px ${FONT_SANS}`;
+      ctx.fillStyle = row.highlight ? '#0f172a' : '#1e293b';
+      ctx.font = `${row.highlight ? '800' : '600'} ${labelFontSize}px ${FONT_SANS}`;
       row.labelLines.forEach((l, li) => {
         ctx.fillText(l, leftX + 2, y + row.padV + li * lineStep);
       });
       if (row.sublabel) {
-        ctx.fillStyle = '#64748b';
-        ctx.font = `500 ${subFontSize}px ${FONT_SANS}`;
+        ctx.fillStyle = '#334155';
+        ctx.font = `600 ${subFontSize}px ${FONT_SANS}`;
         ctx.fillText(
           row.sublabel,
           leftX + 2,
@@ -1292,23 +1325,28 @@ export async function generateMemoCanvas(opts: MemoRenderOptions): Promise<HTMLC
         );
       }
 
-      ctx.textAlign = 'right';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = row.highlight ? '#0f172a' : '#1e293b';
+      ctx.font = `${row.highlight ? '800' : '700'} ${labelFontSize}px ${FONT_SANS}`;
+      ctx.fillText(':', colonX, y + row.padV);
+
+      ctx.textAlign = 'left';
       ctx.fillStyle = row.valueColor || '#0f172a';
-      ctx.font = `${row.bold || row.highlight ? '800' : '600'} ${valFontSize}px ${FONT_SANS}`;
+      ctx.font = `${row.bold || row.highlight ? '800' : '700'} ${valFontSize}px ${FONT_SANS}`;
       row.valLines.forEach((l, li) => {
-        ctx.fillText(l, rightX - 2, y + row.padV + li * lineStep);
+        ctx.fillText(l, valX, y + row.padV + li * lineStep);
       });
 
       y += row.rowH;
     });
   });
 
-  // Compact DBBL-style bottom footer note
+  // Compact DBBL-style bottom footer note + Print Date
   y += 18;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'top';
-  ctx.fillStyle = '#64748b';
-  ctx.font = `500 ${isPdf ? 12 : 11}px ${FONT_SANS}`;
+  ctx.fillStyle = '#334155';
+  ctx.font = `600 ${isPdf ? 12 : 11}px ${FONT_SANS}`;
   ctx.fillText(
     bangla
       ? 'এই রসিদটি জি৪এস কুমিল্লা ইমপ্রেস্ট সিস্টেম থেকে স্বয়ংক্রিয়ভাবে তৈরি।'
@@ -1316,6 +1354,11 @@ export async function generateMemoCanvas(opts: MemoRenderOptions): Promise<HTMLC
     centerX,
     y
   );
+  if (footerPrintDate) {
+    ctx.fillStyle = '#0f172a';
+    ctx.font = `700 ${isPdf ? 12 : 11}px ${FONT_SANS}`;
+    ctx.fillText(footerPrintDate, centerX, y + (isPdf ? 19 : 17));
+  }
 
   await yieldToUi();
   assertNotAborted(signal);
@@ -1326,7 +1369,7 @@ export async function generateMemoCanvas(opts: MemoRenderOptions): Promise<HTMLC
 export async function generateMemoA4Pdf(opts: Omit<MemoRenderOptions, 'format'>): Promise<jsPDF> {
   const canvas = await generateMemoCanvas({ ...opts, format: 'pdf' });
   const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait', compress: true });
-  const imgData = canvas.toDataURL('image/jpeg', 0.94);
+  const imgData = canvas.toDataURL('image/jpeg', 0.98);
   pdf.addImage(imgData, 'JPEG', 0, 0, 210, 297, undefined, 'FAST');
   return pdf;
 }
