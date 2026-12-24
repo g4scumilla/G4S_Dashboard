@@ -17720,7 +17720,17 @@ html {
 .card,
 .tools-page,
 .tools-subview,
+.tools-subview > *,
 .tools-page-header,
+.tools-menu-header,
+.tools-menu-grid,
+.tools-feature-grid,
+.tools-directory-list,
+.tools-hp-panel,
+#pf-portal-shell,
+#pf-portal-shell > *,
+.portal-grid > *,
+.portal-primary > *,
 .ata-header,
 .trn-header,
 .mlog-header,
@@ -17728,6 +17738,8 @@ html {
 .att-shell,
 .ata-shell,
 .trn-shell,
+.trn-report-layout > *,
+.trn-report-editor,
 .mlog-shell,
 .att-card,
 .ata-card,
@@ -17735,7 +17747,36 @@ html {
 .trn-report-preview-col,
 .ata-stats-row,
 .ata-duty-split-grid,
-.preview-grid {
+.preview-grid,
+.pfexp-stack,
+.pfexp-card,
+.rb-stack,
+.rb-card,
+.nr-stack,
+.nr-card,
+.gi-stack,
+.gi-search-card,
+.gi-hero-card,
+.gi-group-card,
+.wages-stack,
+.wages-search-card,
+.lim-shell,
+.ata-backup-stack,
+.ata-backup-card,
+.ata-um-shell-card,
+.srun-stack,
+.srun-card,
+.cc-shell,
+.cc-workspace,
+.cc-workspace > *,
+.cc-form-card,
+.cc-preview-panel,
+.cc-field,
+.apps-shell,
+.apps-detail-card,
+.fin-shell,
+#brimp-root,
+#brimp-react-root {
   min-width: 0;
   max-width: 100%;
 }
@@ -17746,16 +17787,20 @@ html {
 .mlog-table-scroll,
 .trn-a4-scroll,
 .idcard-a4-scroll,
-.ata-modal-table-scroll {
+.ata-modal-table-scroll,
+.pfexp-table-wrap,
+.rb-table-wrap,
+.nr-table-wrap,
+.cc-a4-scroll {
   max-width: 100%;
   min-width: 0;
   -webkit-overflow-scrolling: touch;
 }
 
-/* Respect iPhone/iPad safe areas horizontally while keeping standard 12px/20px padding */
+/* Respect iPhone/iPad & Android safe areas horizontally while keeping crisp mobile framing */
 .container {
-  padding-left: max(12px, calc(12px + env(safe-area-inset-left, 0px)));
-  padding-right: max(12px, calc(12px + env(safe-area-inset-right, 0px)));
+  padding-left: max(9px, calc(9px + env(safe-area-inset-left, 0px)));
+  padding-right: max(9px, calc(9px + env(safe-area-inset-right, 0px)));
 }
 
 @media (min-width: 640px) {
@@ -30768,4 +30813,230 @@ html.dark .wages-bank-summary {
     font-size: 12px;
   }
 }
+
+/* ==================== ANDROID & NARROW MOBILE FIT-TO-SCREEN ==================== */
+@media (max-width: 639px) {
+  /* Eliminate double horizontal padding inside tool views on Android/mobile */
+  .tools-page,
+  .tools-page:has(#tools-attendance-view:not(.hidden)),
+  .tools-page:has(#tools-attendance-admin-view:not(.hidden)),
+  .tools-page:has(#tools-attendance-admin-settings-view:not(.hidden)),
+  .tools-page:has(#tools-profile-view:not(.hidden)),
+  .tools-page:has(#tools-training-view:not(.hidden)),
+  .tools-page:has(#tools-masterlogs-view:not(.hidden)),
+  .tools-page:has(#tools-brimp-view:not(.hidden)),
+  .tools-page:has(#tools-clearance-cert-view:not(.hidden)),
+  .tools-page:has(#tools-applications-view:not(.hidden)),
+  .tools-page:has(#tools-finance-view:not(.hidden)),
+  .tools-page:has(#tools-id-card-view:not(.hidden)),
+  .tools-page:has(#tools-nominal-roll-view:not(.hidden)),
+  .tools-page:has(#tools-recruitment-bill-view:not(.hidden)),
+  .tools-page:has(#tools-pf-export-view:not(.hidden)),
+  .tools-page:has(#tools-guard-info-view:not(.hidden)),
+  .tools-page:has(#tools-wages-view:not(.hidden)),
+  .tools-page:has(#tools-backup-view:not(.hidden)),
+  .tools-page:has(#tools-user-management-view:not(.hidden)),
+  .tools-page:has(#tools-script-runner-view:not(.hidden)),
+  .tools-page:has(#tools-limitations-view:not(.hidden)) {
+    padding-left: 0;
+    padding-right: 0;
+  }
+
+  .container:has(#tools-brimp-view:not(.hidden)) {
+    padding-left: max(9px, calc(9px + env(safe-area-inset-left, 0px)));
+    padding-right: max(9px, calc(9px + env(safe-area-inset-right, 0px)));
+  }
+
+  /* Keep tool subviews and headers strictly inside mobile viewport */
+  .tools-feature-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .tools-page-header,
+  .ata-header,
+  .trn-header,
+  .mlog-header {
+    gap: 8px;
+  }
+
+  /* Compact Recruitment Bill preview & controls on phones */
+  .rb-preview-top-row {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .rb-prev-meta-line {
+    flex-wrap: wrap;
+    gap: 4px 10px;
+  }
+  .rb-prev-month-box {
+    padding: 5px 8px;
+  }
+  .rb-clear-row {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .rb-sig-grid {
+    gap: 12px 14px;
+  }
+
+  /* Nominal Roll controls */
+  .nr-format-row {
+    flex-wrap: wrap;
+  }
+  .nr-format-group {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  /* Clearance Cert / Applications / Finance form & preview toolbars */
+  .cc-input,
+  .cc-select,
+  .cc-textarea,
+  input[type="date"] {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .cc-preview-head,
+  .fin-form-top-actions,
+  .fin-items-head,
+  .fin-live-total-bar {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+}
+
+@media (max-width: 480px) {
+  /* Tools hub preferences strip & directory cards */
+  .tools-prefs-merged-bar {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  /* PF Export stats grid: 2x2 instead of 4 cramped columns on narrow phones */
+  .pfexp-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+  .pfexp-controls {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  /* Guard Info action buttons wrap label cleanly instead of clipping */
+  .gi-action-btn {
+    white-space: normal;
+    line-height: 1.2;
+    text-align: center;
+    padding: 6px 8px;
+  }
+
+  /* Backup & Cleanup headers & badges */
+  .ata-backup-card-head {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .ata-cleanup-cutoff-badge {
+    white-space: normal;
+    text-align: left;
+  }
+  .ata-backup-actions-row {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  /* Masterlogs filters stack neatly into 1 column */
+  .mlog-filter-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Script Runner cards wrap gracefully */
+  .srun-task-top,
+  .srun-key-row,
+  .srun-result-head {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  /* App & portal cards */
+  .card {
+    padding: 13px 12px;
+  }
+}
+
+@media (max-width: 400px) {
+  /* Topbar tight spacing so brand + live + lang + icons never squeeze */
+  .topbar-inner {
+    gap: 5px;
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+  .btn-topbar-live {
+    padding: 0 7px;
+    font-size: 0.68rem;
+  }
+  .btn-topbar-lang {
+    padding: 3px 6px;
+  }
+  .btn-topbar {
+    padding: 4px 7px;
+  }
+
+  /* Clearance cert tick row & bottom bar on extra-narrow phones */
+  .cc-tick-row {
+    gap: 8px;
+  }
+  .cc-actions-bar {
+    gap: 6px;
+  }
+}
+
+/* Interactive A4 Sheet Preview fit-to-screen zoom (only inside preview scrollboxes; PDF stages unaffected) */
+@media (max-width: 820px) {
+  .idcard-a4-scroll,
+  .trn-a4-scroll,
+  .cc-a4-scroll {
+    padding: 8px 6px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .idcard-a4-scroll > .idcard-a4-sheet {
+    width: 560px;
+    min-width: 560px;
+    zoom: var(--g4s-a4-zoom, 1);
+  }
+
+  .trn-a4-scroll > .trn-a4-sheet {
+    zoom: var(--g4s-a4-zoom, 1);
+  }
+
+  .cc-a4-scroll > .cc-a4-sheet,
+  .cc-a4-scroll > .app-reg-a4-sheet,
+  .cc-a4-scroll > .fin-a4-sheet {
+    zoom: var(--g4s-a4-zoom, 1);
+  }
+}
+
+/* Guarantee offscreen PDF export stages and printing always stay unscaled */
+.idcard-a4-pdf-stage,
+.idcard-a4-pdf-stage *,
+.trn-pdf-stage,
+.trn-pdf-stage *,
+.cc-pdf-stage,
+.cc-pdf-stage * {
+  zoom: 1 !important;
+}
+
+@media print {
+  .idcard-a4-sheet,
+  .trn-a4-sheet,
+  .cc-a4-sheet,
+  .app-reg-a4-sheet,
+  .fin-a4-sheet {
+    zoom: 1 !important;
+  }
+}
+
 

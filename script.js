@@ -867,6 +867,7 @@ function init() {
   });
   initSmartFeedbackToasts();
   initPdfProgressSystem();
+  initResponsiveA4PreviewZoom();
   lastAuthLoggedInState = isAnyUserLoggedIn();
   const handleAuthLifecycleUpdate = () => {
     toolsHelpAudienceOverride = null;
@@ -8458,5 +8459,65 @@ function initLimitationsView() {
   }
 }
 
+function initResponsiveA4PreviewZoom() {
+  const specs = [
+    { containerSel: '.idcard-a4-scroll', sheetSel: '.idcard-a4-sheet', baseWidth: 560 },
+    { containerSel: '.trn-a4-scroll', sheetSel: '.trn-a4-sheet', baseWidth: 710 },
+    { containerSel: '.cc-a4-scroll', sheetSel: '.cc-a4-sheet', baseWidth: 750 },
+    { containerSel: '.cc-a4-scroll', sheetSel: '.app-reg-a4-sheet', baseWidth: 750 },
+    { containerSel: '.cc-a4-scroll', sheetSel: '.fin-a4-sheet', baseWidth: 760 }
+  ];
+
+  const updateZoom = () => {
+    const isNarrow = window.innerWidth <= 820;
+    specs.forEach(({ containerSel, sheetSel, baseWidth }) => {
+      document.querySelectorAll(containerSel).forEach((container) => {
+        const sheet = container.querySelector(`:scope > ${sheetSel}`);
+        if (!sheet) return;
+        if (!isNarrow) {
+          container.style.removeProperty('--g4s-a4-zoom');
+          return;
+        }
+        const width = container.clientWidth;
+        if (!width || width <= 0) return;
+        const cs = window.getComputedStyle(container);
+        const padLeft = parseFloat(cs.paddingLeft) || 0;
+        const padRight = parseFloat(cs.paddingRight) || 0;
+        const available = Math.max(220, width - padLeft - padRight - 2);
+        const scale = Math.min(1, Math.max(0.32, available / baseWidth));
+        container.style.setProperty('--g4s-a4-zoom', scale.toFixed(4));
+      });
+    });
+  };
+
+  let rafId = 0;
+  const scheduleUpdate = () => {
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = requestAnimationFrame(() => {
+      rafId = 0;
+      updateZoom();
+    });
+  };
+
+  if (typeof ResizeObserver !== 'undefined') {
+    const ro = new ResizeObserver(scheduleUpdate);
+    document.querySelectorAll('.idcard-a4-scroll, .trn-a4-scroll, .cc-a4-scroll').forEach((el) => {
+      ro.observe(el);
+    });
+  }
+
+  if (typeof MutationObserver !== 'undefined') {
+    const mo = new MutationObserver(scheduleUpdate);
+    document.querySelectorAll('.tools-subview').forEach((view) => {
+      mo.observe(view, { attributes: true, attributeFilter: ['class'] });
+    });
+  }
+
+  window.addEventListener('resize', scheduleUpdate, { passive: true });
+  window.addEventListener('hashchange', scheduleUpdate);
+  scheduleUpdate();
+}
+
 document.addEventListener('DOMContentLoaded', init);
+
 

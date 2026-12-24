@@ -410,6 +410,36 @@
     #brimp-root .brimp-export-bar {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
+
+    #brimp-root .brimp-quick-strip {
+        gap: 6px;
+    }
+
+    #brimp-root .brimp-quick-btn {
+        padding: 6px 5px;
+        gap: 4px;
+        font-size: 11px;
+        white-space: normal;
+        line-height: 1.15;
+        text-align: center;
+        min-width: 0;
+        min-height: 40px;
+    }
+
+    #brimp-root .brimp-quick-btn i {
+        width: 18px;
+        height: 18px;
+        font-size: 9px;
+    }
+
+    #brimp-root .brimp-export-btn {
+        padding: 6px 7px;
+        font-size: 11px;
+        white-space: normal;
+        line-height: 1.15;
+        text-align: center;
+        min-width: 0;
+    }
 }
 
 #brimp-root .brimp-export-btn {
@@ -863,6 +893,29 @@
     flex-direction: column;
     overflow: hidden;
     max-width: 480px;
+}
+
+@media (max-width: 420px) {
+    #brimp-root .nexus-key,
+    .brimp-portal-layer .nexus-key {
+        width: 82px;
+        font-size: 11.5px;
+    }
+
+    #brimp-root .nexus-val,
+    .brimp-portal-layer .nexus-val {
+        font-size: 11.5px;
+    }
+
+    #brimp-root .modal-backdrop,
+    .brimp-portal-layer .modal-backdrop {
+        padding: 10px;
+    }
+
+    #brimp-root .modal-card,
+    .brimp-portal-layer .modal-card {
+        padding: 14px;
+    }
 }
 
 /* Floating action button kept subtle & compact above portal bottom nav */
