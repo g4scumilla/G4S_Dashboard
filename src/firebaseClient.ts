@@ -632,12 +632,13 @@ function trackedOnSnapshotDoc<T = DocumentData>(
   );
 }
 
-export type UserRole = 'developer' | 'admin' | 'officer';
+export type UserRole = 'developer' | 'admin' | 'officer' | 'security';
 
 export function normalizeUserRole(rawRole: unknown): UserRole {
   const r = String(rawRole || '').trim().toLowerCase();
   if (r === 'developer') return 'developer';
   if (r === 'admin') return 'admin';
+  if (r === 'security' || r === 'security personnel' || r === 'security_personnel') return 'security';
   return 'officer';
 }
 

@@ -5934,6 +5934,9 @@ async function refreshToolsProfileView({ skipCloudFetch = false } = {}) {
     if (summaryRank) {
       summaryRank.textContent = primary.designation || (isOffPrimary ? 'Patrol Officer' : adminRoleShort);
     }
+    if (summaryZoneChip) {
+      summaryZoneChip.classList.toggle('hidden', !isOffPrimary || !String(primary.dutyPost || '').trim());
+    }
     if (summaryZone) {
       summaryZone.textContent = primary.dutyPost || '--';
     }

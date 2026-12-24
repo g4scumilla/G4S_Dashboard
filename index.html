@@ -1581,7 +1581,7 @@
                 </div>
 
                 <div class="att-profile-details-grid">
-                  <div class="att-profile-detail-row">
+                  <div id="att-user-zone-row" class="att-profile-detail-row">
                     <svg class="att-detail-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
                       <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0Z"></path>
                       <circle cx="12" cy="10" r="3"></circle>
@@ -1768,7 +1768,7 @@
                   <span class="att-pdf-meta-lbl" data-i18n="att.user.lblRank">Rank</span>
                   <strong id="att-pdf-user-rank" class="att-pdf-meta-val">--</strong>
                 </div>
-                <div class="att-pdf-user-item">
+                <div id="att-pdf-user-post-row" class="att-pdf-user-item">
                   <span class="att-pdf-meta-lbl" data-i18n="att.user.lblPost">Zone</span>
                   <strong id="att-pdf-user-post" class="att-pdf-meta-val">--</strong>
                 </div>
@@ -2582,6 +2582,10 @@
                         <span>Admins</span>
                         <span id="ata-um-count-admins" class="ata-um-tab-num">0</span>
                       </button>
+                      <button type="button" class="ata-um-role-tab" data-um-role-filter="security" role="tab" aria-selected="false">
+                        <span>Security</span>
+                        <span id="ata-um-count-security" class="ata-um-tab-num">0</span>
+                      </button>
                     </div>
                   </div>
 
@@ -2608,7 +2612,7 @@
                     </span>
                     <div class="ata-card-head-copy">
                       <h3 id="ata-um-form-title" class="ata-card-title">Add User</h3>
-                      <p id="ata-um-form-sub" class="ata-card-meta">Create an Officer, Admin, or Developer synced with Firebase.</p>
+                      <p id="ata-um-form-sub" class="ata-card-meta">Create an Officer, Admin, Developer, or Security Personnel synced with Firebase.</p>
                     </div>
                   </div>
                   <button type="button" id="ata-um-close-x-btn" class="tools-profile-modal-close-btn" aria-label="Close user form" title="Close">
@@ -2648,9 +2652,10 @@
                           <span>Role</span>
                         </span>
                         <select id="ata-um-role" class="ata-select">
-                          <option value="officer">Patrol Officer</option>
+                          <option value="officer">Officer</option>
                           <option value="admin">Admin</option>
                           <option value="developer">Developer</option>
+                          <option value="security">Security Personnel</option>
                         </select>
                       </label>
                       <label class="ata-field">
@@ -2685,9 +2690,10 @@
                       <label id="ata-um-zone-field" class="ata-field">
                         <span class="ata-field-lbl">
                           <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
-                          <span>Zone</span>
+                          <span>Zone (Optional)</span>
                         </span>
                         <select id="ata-um-post" class="ata-select">
+                          <option value="">— None / Skip —</option>
                           <option value="Lima -3">Lima -3</option>
                           <option value="Lima -4">Lima -4</option>
                           <option value="Lima -5">Lima -5</option>
@@ -4411,9 +4417,10 @@
                             <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"></path>
                             <circle cx="12" cy="10" r="3"></circle>
                           </svg>
-                          <span>Zone / Duty Post</span>
+                          <span>Zone / Duty Post (Optional)</span>
                         </span>
-                        <select id="att-prof-post" class="ata-input ata-select" required>
+                        <select id="att-prof-post" class="ata-input ata-select">
+                          <option value="">— None / Skip —</option>
                           <option value="Lima -3">Lima -3</option>
                           <option value="Lima -4">Lima -4</option>
                           <option value="Lima -5">Lima -5</option>
@@ -9397,7 +9404,7 @@ Best regards,</textarea>
             <span class="att-confirm-lbl" data-i18n="att.confirm.lblOfficer">Officer</span>
             <strong id="att-confirm-officer" class="att-confirm-val">--</strong>
           </div>
-          <div class="att-confirm-row">
+          <div id="att-confirm-zone-row" class="att-confirm-row">
             <span class="att-confirm-lbl" data-i18n="att.confirm.lblZone">Zone</span>
             <strong id="att-confirm-zone" class="att-confirm-val">--</strong>
           </div>

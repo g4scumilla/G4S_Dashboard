@@ -37,8 +37,8 @@ const DEFAULT_USER_PROFILE = {
   personnelCode: '',
   fullName: '',
   designation: 'Patrol Officer',
-  dutyPost: 'Lima -3',
-  branchUnit: 'Cumilla Branch',
+  dutyPost: '',
+  branchUnit: 'Cumilla',
   phone: ''
 };
 
@@ -232,16 +232,16 @@ function hydrateProfileFromOfficerSession(sessionUser) {
         'Patrol Officer'
     ).trim(),
     dutyPost: String(
-      (isSameUser && prev.dutyPost) ||
-        sessionUser.dutyPost ||
-        localDirMatch?.dutyPost ||
-        'Lima -3'
+      (isSameUser ? prev.dutyPost : undefined) ??
+        sessionUser.dutyPost ??
+        localDirMatch?.dutyPost ??
+        ''
     ).trim(),
     branchUnit: String(
       (isSameUser && prev.branchUnit) ||
         sessionUser.branchUnit ||
         localDirMatch?.branchUnit ||
-        'Cumilla Branch'
+        'Cumilla'
     ).trim(),
     phone: String(
       (isSameUser ? prev.phone : '') ||
@@ -256,6 +256,7 @@ function normalizeAttRole(role) {
   const clean = String(role || '').trim().toLowerCase();
   if (clean === 'developer') return 'developer';
   if (clean === 'admin') return 'admin';
+  if (clean === 'security' || clean === 'security personnel' || clean === 'security_personnel') return 'security';
   return 'officer';
 }
 
@@ -333,8 +334,8 @@ function upsertLocalUserDirectoryEntry(profile, extra = {}) {
       username: profile.personnelCode,
       displayName: profile.fullName || prev.displayName || profile.personnelCode,
       designation: profile.designation || prev.designation || 'Patrol Officer',
-      dutyPost: profile.dutyPost || prev.dutyPost || 'Lima -3',
-      branchUnit: profile.branchUnit || prev.branchUnit || 'Cumilla Branch',
+      dutyPost: profile.dutyPost !== undefined ? profile.dutyPost : (prev.dutyPost || ''),
+      branchUnit: profile.branchUnit || prev.branchUnit || 'Cumilla',
       phone: profile.phone ?? prev.phone ?? '',
       role: profile.role || prev.role || 'officer',
       ...extra
@@ -429,8 +430,8 @@ async function authenticateOfficerUser(rawClock, rawPin) {
         personnelCode: localMatch.username || cleanClock,
         fullName: localMatch.displayName || localMatch.username || cleanClock,
         designation: localMatch.designation || 'Patrol Officer',
-        dutyPost: resolveOfficerZoneOption(localMatch.dutyPost || 'Lima -3'),
-        branchUnit: localMatch.branchUnit || 'Cumilla Branch',
+        dutyPost: resolveOfficerZoneOption(localMatch.dutyPost || ''),
+        branchUnit: localMatch.branchUnit || 'Cumilla',
         phone: localMatch.phone || '',
         role: 'officer'
       }
@@ -457,8 +458,8 @@ function applyAuthenticatedUserToState(userObj, { silent = false } = {}) {
     personnelCode: code,
     fullName: String(userObj.fullName || (isSameUser ? prev.fullName : '') || code).trim().toUpperCase(),
     designation: String(userObj.designation || (isSameUser ? prev.designation : '') || (userObj.role === 'developer' ? 'System Developer' : userObj.role === 'admin' ? 'Attendance Admin' : 'Patrol Officer')).trim(),
-    dutyPost: resolveOfficerZoneOption(rawZone || 'Lima -3'),
-    branchUnit: String(userObj.branchUnit || (isSameUser ? prev.branchUnit : '') || 'Cumilla Branch').trim(),
+    dutyPost: resolveOfficerZoneOption(rawZone || ''),
+    branchUnit: String(userObj.branchUnit || (isSameUser ? prev.branchUnit : '') || 'Cumilla').trim(),
     phone: String(userObj.phone ?? (isSameUser ? prev.phone : '') ?? '').trim()
   };
 
@@ -1196,8 +1197,12 @@ function renderProfileHeader() {
   if (attEls.userClDisplay) {
     attEls.userClDisplay.textContent = p.personnelCode || '--';
   }
+  const zoneVal = String(p.dutyPost || '').trim();
+  if (attEls.userZoneRow) {
+    attEls.userZoneRow.classList.toggle('hidden', !zoneVal);
+  }
   if (attEls.userZoneDisplay) {
-    attEls.userZoneDisplay.textContent = p.dutyPost || '--';
+    attEls.userZoneDisplay.textContent = zoneVal || '--';
   }
   if (attEls.userRankDisplay) {
     attEls.userRankDisplay.textContent = p.designation || '--';
@@ -1225,12 +1230,12 @@ const ALLOWED_OFFICER_ZONES = ['Lima -3', 'Lima -4', 'Lima -5', 'Lima -6'];
 
 function resolveOfficerZoneOption(rawZone) {
   const cleaned = String(rawZone || '').trim();
-  if (!cleaned) return 'Lima -3';
+  if (!cleaned) return '';
   const norm = cleaned.toLowerCase().replace(/\s+/g, '');
   const matched = ALLOWED_OFFICER_ZONES.find(
     (z) => z.toLowerCase().replace(/\s+/g, '') === norm
   );
-  return matched || 'Lima -3';
+  return matched || '';
 }
 
 function populateProfileForm() {
@@ -1244,12 +1249,12 @@ function populateProfileForm() {
       const hasOption = Array.from(attEls.profPost.options).some(
         (opt) => opt.value === targetZone
       );
-      attEls.profPost.value = hasOption ? targetZone : 'Lima -3';
+      attEls.profPost.value = hasOption ? targetZone : '';
     } else {
       attEls.profPost.value = p.dutyPost || targetZone;
     }
   }
-  if (attEls.profUnit) attEls.profUnit.value = p.branchUnit || '';
+  if (attEls.profUnit) attEls.profUnit.value = 'Cumilla';
   if (attEls.profPhone) attEls.profPhone.value = p.phone || '';
   if (attEls.profPin) attEls.profPin.value = '';
 }
@@ -1285,8 +1290,8 @@ export async function changeOfficerPin(newPinRaw, confirmPinRaw) {
     personnelCode: code,
     fullName: String(p.fullName || attState.activeUser?.fullName || code).trim().slice(0, 150),
     designation: String(p.designation || 'Patrol Officer').trim().slice(0, 100),
-    dutyPost: String(resolvedZone || 'Lima -3').trim().slice(0, 100),
-    branchUnit: String(p.branchUnit || 'Cumilla Branch').trim().slice(0, 100),
+    dutyPost: String(resolvedZone || '').trim().slice(0, 100),
+    branchUnit: 'Cumilla',
     phone: String(p.phone || '').trim().slice(0, 50),
     loginCode: newPin.slice(0, 50),
     pinHash: String(pinHash || '').slice(0, 128),
@@ -1704,8 +1709,10 @@ function renderReportAndPdfSheet() {
   if (attEls.pdfUserName) attEls.pdfUserName.textContent = p.fullName || '--';
   if (attEls.pdfUserCode) attEls.pdfUserCode.textContent = p.personnelCode || '--';
   if (attEls.pdfUserRank) attEls.pdfUserRank.textContent = p.designation || '--';
-  if (attEls.pdfUserPost) attEls.pdfUserPost.textContent = p.dutyPost || '--';
-  if (attEls.pdfUserBranch) attEls.pdfUserBranch.textContent = p.branchUnit || '--';
+  const pdfZoneVal = String(p.dutyPost || '').trim();
+  if (attEls.pdfUserPostRow) attEls.pdfUserPostRow.classList.toggle('hidden', !pdfZoneVal);
+  if (attEls.pdfUserPost) attEls.pdfUserPost.textContent = pdfZoneVal || '--';
+  if (attEls.pdfUserBranch) attEls.pdfUserBranch.textContent = String(p.branchUnit || 'Cumilla').trim().replace(/\s+Branch$/i, '') || 'Cumilla';
   if (attEls.pdfUserPhone) attEls.pdfUserPhone.textContent = p.phone || '--';
 
   if (attEls.pdfSumDays) attEls.pdfSumDays.textContent = String(loggedDayCount);
@@ -2025,8 +2032,10 @@ function renderDutyConfirmModalContent() {
   if (attEls.confirmOfficer) {
     attEls.confirmOfficer.textContent = `${p.fullName || DEFAULT_USER_PROFILE.fullName} (CL# ${p.personnelCode || DEFAULT_USER_PROFILE.personnelCode})`;
   }
+  const confirmZoneVal = String(pending.post || p.dutyPost || '').trim();
+  if (attEls.confirmZoneRow) attEls.confirmZoneRow.classList.toggle('hidden', !confirmZoneVal);
   if (attEls.confirmZone) {
-    attEls.confirmZone.textContent = pending.post || p.dutyPost || DEFAULT_USER_PROFILE.dutyPost;
+    attEls.confirmZone.textContent = confirmZoneVal || '--';
   }
   if (attEls.confirmDate) {
     attEls.confirmDate.textContent = formatDisplayDate(displayDateKey);
@@ -2670,11 +2679,11 @@ async function handleProfileSave(event) {
   const fullName = (attEls.profName?.value || '').trim().toUpperCase();
   const designation = (attEls.profRank?.value || '').trim() || 'Patrol Officer';
   const dutyPost = (attEls.profPost?.value || '').trim();
-  const branchUnit = (attEls.profUnit?.value || '').trim() || 'Cumilla Branch';
+  const branchUnit = 'Cumilla';
   const phone = (attEls.profPhone?.value || '').trim();
   const newPin = (attEls.profPin?.value || '').trim();
 
-  if (code.length < 2 || fullName.length < 2 || dutyPost.length < 2) {
+  if (code.length < 2 || fullName.length < 2) {
     showAttBanner(t('att.err.profileFields'), true);
     return;
   }
@@ -2752,9 +2761,9 @@ async function handleProfileSave(event) {
     status: savedCloud ? 'success' : 'warning',
     actor: `${attState.profile.fullName} (#${attState.profile.personnelCode})`,
     actorRole: attState.activeUser?.role || 'officer',
-    target: `${attState.profile.personnelCode} · ${attState.profile.dutyPost}`,
-    details: `Updated officer profile (${attState.profile.fullName}, ${attState.profile.designation}, Zone: ${attState.profile.dutyPost}${newPin ? ', PIN updated' : ''})${savedCloud ? '' : ' [cloud sync failed]'}.`,
-    meta: { clockNumber: attState.profile.personnelCode, zone: attState.profile.dutyPost }
+    target: attState.profile.dutyPost ? `${attState.profile.personnelCode} · ${attState.profile.dutyPost}` : attState.profile.personnelCode,
+    details: `Updated officer profile (${attState.profile.fullName}, ${attState.profile.designation}${attState.profile.dutyPost ? `, Zone: ${attState.profile.dutyPost}` : ''}${newPin ? ', PIN updated' : ''})${savedCloud ? '' : ' [cloud sync failed]'}.`,
+    meta: { clockNumber: attState.profile.personnelCode, ...(attState.profile.dutyPost ? { zone: attState.profile.dutyPost } : {}) }
   });
   renderAllViews();
   if (!savedCloud) {
@@ -3149,6 +3158,7 @@ export function initAttendanceModule(portalRef) {
 
   attEls.userNameDisplay = document.getElementById('att-user-name-display');
   attEls.userClDisplay = document.getElementById('att-user-cl-display');
+  attEls.userZoneRow = document.getElementById('att-user-zone-row');
   attEls.userZoneDisplay = document.getElementById('att-user-zone-display');
   attEls.userRankDisplay = document.getElementById('att-user-rank-display');
   attEls.userBranchDisplay = document.getElementById('att-user-branch-display');
@@ -3201,6 +3211,7 @@ export function initAttendanceModule(portalRef) {
   attEls.pdfUserName = document.getElementById('att-pdf-user-name');
   attEls.pdfUserCode = document.getElementById('att-pdf-user-code');
   attEls.pdfUserRank = document.getElementById('att-pdf-user-rank');
+  attEls.pdfUserPostRow = document.getElementById('att-pdf-user-post-row');
   attEls.pdfUserPost = document.getElementById('att-pdf-user-post');
   attEls.pdfUserBranch = document.getElementById('att-pdf-user-branch');
   attEls.pdfUserPhone = document.getElementById('att-pdf-user-phone');
@@ -3216,6 +3227,7 @@ export function initAttendanceModule(portalRef) {
   attEls.confirmTitle = document.getElementById('att-confirm-title');
   attEls.confirmSub = document.getElementById('att-confirm-sub');
   attEls.confirmOfficer = document.getElementById('att-confirm-officer');
+  attEls.confirmZoneRow = document.getElementById('att-confirm-zone-row');
   attEls.confirmZone = document.getElementById('att-confirm-zone');
   attEls.confirmDate = document.getElementById('att-confirm-date');
   attEls.confirmTimeLbl = document.getElementById('att-confirm-time-lbl');

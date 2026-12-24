@@ -14,7 +14,7 @@
         "phone": { "type": "string", "maxLength": 50 },
         "loginCode": { "type": "string", "maxLength": 50 },
         "pinHash": { "type": "string", "maxLength": 128 },
-        "role": { "type": "string", "enum": ["developer", "admin", "officer"] },
+        "role": { "type": "string", "enum": ["developer", "admin", "officer", "security"] },
         "emailSettings": {
           "type": "object",
           "properties": {
@@ -70,7 +70,7 @@
         "action": { "type": "string", "maxLength": 120 },
         "status": { "type": "string", "enum": ["success", "info", "warning", "error"] },
         "actor": { "type": "string", "maxLength": 140 },
-        "actorRole": { "type": "string", "enum": ["developer", "admin", "officer", "user", "system"] },
+        "actorRole": { "type": "string", "enum": ["developer", "admin", "officer", "security", "user", "system"] },
         "target": { "type": "string", "maxLength": 160 },
         "details": { "type": "string", "maxLength": 600 },
         "source": { "type": "string", "maxLength": 80 },

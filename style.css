@@ -21331,11 +21331,11 @@ html.dark #tools-user-management-view .ata-um-shell-card {
   color: var(--text-primary);
 }
 
-/* 4-Column Role Filter Grid matching BRIMP Users */
+/* Role Filter Grid matching BRIMP Users */
 .ata-um-role-tabs {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
   width: 100%;
 }
 
@@ -21953,6 +21953,10 @@ html.dark #ata-um-modal .tools-modal-footer {
 
   #tools-user-management-view .ata-um-toolbar {
     padding: 11px;
+  }
+
+  .ata-um-role-tabs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .ata-um-role-tab {

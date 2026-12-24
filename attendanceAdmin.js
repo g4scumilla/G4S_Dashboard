@@ -526,6 +526,7 @@ function normalizeStaffRole(rawRole) {
   const r = String(rawRole || '').trim().toLowerCase();
   if (r === 'developer') return 'developer';
   if (r === 'admin') return 'admin';
+  if (r === 'security' || r === 'security personnel' || r === 'security_personnel') return 'security';
   return 'officer';
 }
 
@@ -538,7 +539,8 @@ function getStaffRoleLabel(role) {
   const r = normalizeStaffRole(role);
   if (r === 'developer') return 'Developer';
   if (r === 'admin') return 'Admin';
-  return 'Patrol Officer';
+  if (r === 'security') return 'Security Personnel';
+  return 'Officer';
 }
 
 function getActiveActorRole() {
@@ -730,7 +732,7 @@ export async function authenticateAdminUser(rawUser, pin) {
         username: resolvedCloud.personnelCode,
         displayName: resolvedCloud.fullName || resolvedCloud.personnelCode,
         designation: resolvedCloud.designation || found?.designation || getStaffRoleLabel(resolvedRole),
-        dutyPost: isStaffAdmin ? '' : (resolvedCloud.dutyPost || found?.dutyPost || 'Lima -3'),
+        dutyPost: isStaffAdmin ? '' : resolveAtaOfficerZone(resolvedCloud.dutyPost ?? found?.dutyPost ?? ''),
         branchUnit: 'Cumilla',
         phone: resolvedCloud.phone ?? found?.phone ?? '',
         pinHash: resolvedCloud.pinHash || found?.pinHash || '',
@@ -1555,12 +1557,12 @@ const ALLOWED_ATA_OFFICER_ZONES = ['Lima -3', 'Lima -4', 'Lima -5', 'Lima -6'];
 
 function resolveAtaOfficerZone(rawZone) {
   const cleaned = String(rawZone || '').trim();
-  if (!cleaned) return 'Lima -3';
+  if (!cleaned) return '';
   const norm = cleaned.toLowerCase().replace(/\s+/g, '');
   const matched = ALLOWED_ATA_OFFICER_ZONES.find(
     (z) => z.toLowerCase().replace(/\s+/g, '') === norm
   );
-  return matched || 'Lima -3';
+  return matched || '';
 }
 
 function normalizeAtaZoneKey(rawZone) {
@@ -1595,11 +1597,11 @@ function syncUserManageRoleFields(rawRole) {
   }
   if (ataEls.umRank && !ataState.editingUserId) {
     const curRank = String(ataEls.umRank.value || '').trim();
-    const defaultRanks = new Set(['', 'Patrol Officer', 'Admin', 'HR Admin', 'Attendance Admin', 'Developer']);
+    const defaultRanks = new Set(['', 'Officer', 'Patrol Officer', 'Admin', 'HR Admin', 'Attendance Admin', 'Developer', 'Security Personnel']);
     if (defaultRanks.has(curRank)) {
-      ataEls.umRank.value = normRole === 'developer' ? 'Developer' : normRole === 'admin' ? 'Admin' : 'Patrol Officer';
+      ataEls.umRank.value = getStaffRoleLabel(normRole);
     }
-    ataEls.umRank.placeholder = normRole === 'developer' ? 'e.g. Developer' : isStaffAdmin ? 'e.g. Admin' : 'e.g. Patrol Officer';
+    ataEls.umRank.placeholder = `e.g. ${getStaffRoleLabel(normRole)}`;
   }
 }
 
@@ -1649,7 +1651,7 @@ function syncDirectoryItemToLocal(item) {
     username: item.personnelCode,
     displayName: item.fullName,
     designation: item.designation || prev.designation || getStaffRoleLabel(role),
-    dutyPost: isStaffAdmin ? '' : resolveAtaOfficerZone(item.dutyPost || prev.dutyPost),
+    dutyPost: isStaffAdmin ? '' : resolveAtaOfficerZone(item.dutyPost !== undefined ? item.dutyPost : prev.dutyPost),
     branchUnit: 'Cumilla',
     phone: item.phone ?? prev.phone ?? '',
     role,
@@ -1748,7 +1750,7 @@ function reconcileCloudUsersDirectory(cloudUsers) {
         personnelCode: code,
         fullName: String(cu.fullName || prev.fullName || code).trim(),
         designation: String(cu.designation || prev.designation || getStaffRoleLabel(role)).trim(),
-        dutyPost: isStaffAdmin ? '' : resolveAtaOfficerZone(cu.dutyPost || prev.dutyPost),
+        dutyPost: isStaffAdmin ? '' : resolveAtaOfficerZone(cu.dutyPost !== undefined ? cu.dutyPost : prev.dutyPost),
         branchUnit: 'Cumilla',
         phone: String(cu.phone ?? prev.phone ?? '').trim(),
         role,
@@ -1797,7 +1799,7 @@ function reconcileCloudUsersDirectory(cloudUsers) {
     prevByKey.forEach((v, k) => canonicalByKey.set(k, v));
   }
 
-  const roleWeight = { developer: 0, admin: 1, officer: 2 };
+  const roleWeight = { developer: 0, admin: 1, officer: 2, security: 3 };
   ataState.usersDirectory = Array.from(canonicalByKey.values()).sort((a, b) => {
     if (a.id === 'developer') return -1;
     if (b.id === 'developer') return 1;
@@ -1928,12 +1930,14 @@ function syncUserRoleTabsUi() {
   const allCount = ataState.usersDirectory.length;
   const devCount = ataState.usersDirectory.filter((u) => normalizeStaffRole(u.role) === 'developer').length;
   const adminCount = ataState.usersDirectory.filter((u) => normalizeStaffRole(u.role) === 'admin').length;
-  const officerCount = allCount - adminCount - devCount;
+  const securityCount = ataState.usersDirectory.filter((u) => normalizeStaffRole(u.role) === 'security').length;
+  const officerCount = ataState.usersDirectory.filter((u) => normalizeStaffRole(u.role) === 'officer').length;
 
   if (ataEls.umCountAll) ataEls.umCountAll.textContent = String(allCount);
   if (ataEls.umCountDevelopers) ataEls.umCountDevelopers.textContent = String(devCount);
   if (ataEls.umCountOfficers) ataEls.umCountOfficers.textContent = String(officerCount);
   if (ataEls.umCountAdmins) ataEls.umCountAdmins.textContent = String(adminCount);
+  if (ataEls.umCountSecurity) ataEls.umCountSecurity.textContent = String(securityCount);
 
   if (ataEls.umRoleTabs) {
     ataEls.umRoleTabs.querySelectorAll('[data-um-role-filter]').forEach((tab) => {
@@ -1968,6 +1972,7 @@ function renderUsersDirectoryList() {
     if (roleFilter === 'developer' && role !== 'developer') return false;
     if (roleFilter === 'admin' && role !== 'admin') return false;
     if (roleFilter === 'officer' && role !== 'officer') return false;
+    if (roleFilter === 'security' && role !== 'security') return false;
     if (!q) return true;
     const hay = `${u.personnelCode} ${u.fullName} ${u.dutyPost || ''} ${u.designation || ''} ${u.branchUnit || ''} ${u.phone || ''} ${u.role}`.toLowerCase();
     return hay.includes(q);
@@ -1997,7 +2002,9 @@ function renderUsersDirectoryList() {
     } else if (roleFilter === 'admin') {
       emptyText.textContent = 'No admins found. Tap "Add User" to add an Admin.';
     } else if (roleFilter === 'officer') {
-      emptyText.textContent = 'No patrol officers yet. Tap "Add User" to create one.';
+      emptyText.textContent = 'No officers yet. Tap "Add User" to create one.';
+    } else if (roleFilter === 'security') {
+      emptyText.textContent = 'No security personnel yet. Tap "Add User" to add one.';
     } else {
       emptyText.textContent = 'No users added yet. Tap "Add User" to create an account.';
     }
@@ -2026,8 +2033,8 @@ function renderUsersDirectoryList() {
     const isDev = role === 'developer';
     const isAdmin = role === 'admin';
     const isStaffAdmin = isPrivilegedStaffRole(role);
-    const roleClass = isDev ? 'is-developer' : isAdmin ? 'is-admin' : 'is-officer';
-    const baseRoleLabel = isDev ? 'Developer' : isAdmin ? 'Admin' : 'Patrol Officer';
+    const roleClass = isDev ? 'is-developer' : isAdmin ? 'is-admin' : role === 'security' ? 'is-security' : 'is-officer';
+    const baseRoleLabel = getStaffRoleLabel(role);
     const isSelf = normalizeUsernameKey(user.personnelCode) === activeKey;
     const isProtected = user.id === 'admin' || user.id === 'developer' || isSelf;
 
@@ -2221,18 +2228,20 @@ function resetUserManageForm() {
       ? 'developer'
       : ataState.userRoleFilter === 'admin'
         ? 'admin'
-        : 'officer';
+        : ataState.userRoleFilter === 'security'
+          ? 'security'
+          : 'officer';
     ataEls.umRole.value = defaultRole;
     ataEls.umRole.disabled = false;
   }
   const activeFormRole = normalizeStaffRole(ataEls.umRole?.value);
   if (ataEls.umPin) ataEls.umPin.value = '';
   if (ataEls.umRank) ataEls.umRank.value = getStaffRoleLabel(activeFormRole);
-  if (ataEls.umPost) ataEls.umPost.value = 'Lima -3';
+  if (ataEls.umPost) ataEls.umPost.value = '';
   if (ataEls.umUnit) ataEls.umUnit.value = 'Cumilla';
   if (ataEls.umPhone) ataEls.umPhone.value = '';
   if (ataEls.umFormTitle) ataEls.umFormTitle.textContent = 'Add User';
-  if (ataEls.umFormSub) ataEls.umFormSub.textContent = 'Create a Developer, Admin, or Officer synced with Firebase.';
+  if (ataEls.umFormSub) ataEls.umFormSub.textContent = 'Create an Officer, Admin, Developer, or Security Personnel synced with Firebase.';
   if (ataEls.umSubmitLbl) ataEls.umSubmitLbl.textContent = 'Add User';
   setUmUidNote('', 'Enter Clock No. and tap Lookup to auto-fill from GuardsMaster, or type a username manually.');
   syncUserManageRoleFields(activeFormRole);
@@ -2590,8 +2599,8 @@ async function handleUserManageSubmit(event) {
       status: saved ? 'success' : 'warning',
       actorRole: getActiveActorRole(),
       target: `${code} · ${fullName}`,
-      details: `${editId ? 'Updated' : 'Created'} ${finalRole.toUpperCase()} account for ${fullName} (${idTag}${isStaffAdmin ? '' : `, Zone: ${finalDutyPost}`}).`,
-      meta: isStaffAdmin ? { method: 'admin_username' } : { clockNumber: code, zone: finalDutyPost }
+      details: `${editId ? 'Updated' : 'Created'} ${finalRole.toUpperCase()} account for ${fullName} (${idTag}${!isStaffAdmin && finalDutyPost ? `, Zone: ${finalDutyPost}` : ''}).`,
+      meta: isStaffAdmin ? { method: 'admin_username' } : { clockNumber: code, ...(finalDutyPost ? { zone: finalDutyPost } : {}) }
     });
     if (saved) {
       showAtaBanner(editId ? `Updated ${fullName} (${idTag}).` : `Added ${fullName} (${idTag}).`);
@@ -3898,7 +3907,8 @@ function populateFilterOptions() {
       adminKeys.add(oKey);
       return;
     }
-    const zKey = registerZone(resolveAtaOfficerZone(usr.dutyPost));
+    const resolvedZone = resolveAtaOfficerZone(usr.dutyPost);
+    const zKey = resolvedZone ? registerZone(resolvedZone) : '';
     officerMap.set(oKey, {
       key: oKey,
       name: name || `CL# ${code}`,
@@ -6062,6 +6072,7 @@ export function initAttendanceAdminModule(portalRef) {
   ataEls.umCountDevelopers = $('ata-um-count-developers');
   ataEls.umCountOfficers = $('ata-um-count-officers');
   ataEls.umCountAdmins = $('ata-um-count-admins');
+  ataEls.umCountSecurity = $('ata-um-count-security');
   ataEls.umSearch = $('ata-um-search');
   ataEls.umSearchClear = $('ata-um-search-clear');
   ataEls.umCountBadge = $('ata-um-count-badge');
