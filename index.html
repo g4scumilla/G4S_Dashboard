@@ -3599,69 +3599,9 @@
                   </span>
                 </summary>
                 <div class="srun-other-body srun-perm-body">
-                  <section class="ata-card srun-card srun-guards-card" aria-label="New Guards Details Sync">
-                    <div class="srun-key-head">
-                      <label class="srun-key-lbl" for="srun-extra-sheet-input" data-i18n="srun.guardsTitle">1. New Guards Details Sync</label>
-                      <span id="srun-guards-saved-status" class="srun-saved-pill hidden" data-i18n="srun.savedLink">Saved link</span>
-                    </div>
-                    <p class="srun-task-desc srun-bank-desc" data-i18n="srun.guardsDesc">Pulls all details (EN, BN, NID, Phone, Posting, Joining, Bank if present) from your source sheet into exact GuardsMaster columns. Keeps PF, Attendance, ID Card &amp; all website features working.</p>
-                    <div class="srun-key-row">
-                      <input type="text" id="srun-extra-sheet-input" class="pfexp-input srun-key-input" autocomplete="off" inputmode="url" data-i18n-placeholder="srun.guardsSheetPh" placeholder="Paste New Guards Sheet link/ID (or leave blank to use saved)" />
-                      <button type="button" id="srun-guards-run-btn" class="btn btn-primary btn-compact srun-run-btn" data-i18n="srun.runBtn">Run</button>
-                    </div>
-                    <div class="srun-upload-row">
-                      <input type="file" id="srun-guards-file-input" class="hidden" accept=".xlsx,.xls,.csv,.ods" />
-                      <button type="button" id="srun-guards-upload-btn" class="btn btn-secondary btn-compact srun-mini-btn">
-                        <span data-i18n="srun.uploadBtn">Upload Excel / CSV</span>
-                      </button>
-                      <span id="srun-guards-file-pill" class="srun-file-pill hidden">
-                        <span id="srun-guards-file-label"></span>
-                        <button type="button" id="srun-guards-file-clear" class="srun-file-clear" aria-label="Clear selected file">&times;</button>
-                      </span>
-                    </div>
-                    <div class="srun-key-foot">
-                      <label class="pfexp-checkbox-wrap" for="srun-guards-cumilla-only">
-                        <input type="checkbox" id="srun-guards-cumilla-only" checked />
-                        <span data-i18n="srun.guardsCumillaOnly">Only import Posting Zone: Cumilla / Comilla (ignores address)</span>
-                      </label>
-                    </div>
-                  </section>
-
-                  <section class="ata-card srun-card srun-bank-card" aria-label="Bank Account Update">
-                    <div class="srun-key-head">
-                      <label class="srun-key-lbl" for="srun-bank-sheet-input" data-i18n="srun.bankTitle">2. Bank Account Update</label>
-                      <span id="srun-bank-saved-status" class="srun-saved-pill hidden" data-i18n="srun.savedLink">Saved link</span>
-                    </div>
-                    <p class="srun-task-desc srun-bank-desc" data-i18n="srun.bankDesc">Run every month before preparing Recruitment Bills. Scans every tab, matches by Clock Number, and updates Bank Name &amp; Bank Account Number in GuardsMaster.</p>
-                    <div class="srun-key-row">
-                      <input type="text" id="srun-bank-sheet-input" class="pfexp-input srun-key-input" autocomplete="off" inputmode="url" data-i18n-placeholder="srun.bankSheetPh" placeholder="Paste Bank A/C Sheet link/ID (or leave blank to use saved)" />
-                      <button type="button" id="srun-bank-run-btn" class="btn btn-primary btn-compact srun-run-btn" data-i18n="srun.runBtn">Run</button>
-                    </div>
-                    <div class="srun-upload-row">
-                      <input type="file" id="srun-bank-file-input" class="hidden" accept=".xlsx,.xls,.csv,.ods" />
-                      <button type="button" id="srun-bank-upload-btn" class="btn btn-secondary btn-compact srun-mini-btn">
-                        <span data-i18n="srun.uploadBtn">Upload Excel / CSV</span>
-                      </button>
-                      <span id="srun-bank-file-pill" class="srun-file-pill hidden">
-                        <span id="srun-bank-file-label"></span>
-                        <button type="button" id="srun-bank-file-clear" class="srun-file-clear" aria-label="Clear selected file">&times;</button>
-                      </span>
-                    </div>
-                    <div class="srun-key-foot srun-check-stack">
-                      <label class="pfexp-checkbox-wrap" for="srun-bank-add-missing">
-                        <input type="checkbox" id="srun-bank-add-missing" checked />
-                        <span data-i18n="srun.bankAddMissing">Also add missing guards from this sheet (Type 2)</span>
-                      </label>
-                      <label class="pfexp-checkbox-wrap" for="srun-bank-overwrite">
-                        <input type="checkbox" id="srun-bank-overwrite" />
-                        <span data-i18n="srun.bankOverwrite">Overwrite existing bank A/C if different</span>
-                      </label>
-                    </div>
-                  </section>
-
                   <section class="ata-card srun-card srun-email-card" aria-label="Email Attachment Sync">
                     <div class="srun-key-head">
-                      <span class="srun-key-lbl" data-i18n="srun.emailTitle">3. Email Attachment Sync (Gmail)</span>
+                      <span class="srun-key-lbl" data-i18n="srun.emailTitle">1. Email Attachment Sync (Gmail)</span>
                       <span id="srun-email-sched-status" class="srun-saved-pill" data-i18n="srun.emailSchedOff">Auto: Off</span>
                     </div>
                     <p class="srun-task-desc srun-bank-desc" data-i18n="srun.emailDesc">Reads forwarded unlocked .xlsx/.xls/.csv attachments from this Gmail account. Type 1 (multi-branch) filters Posting Zone = Cumilla/Comilla only. Type 2 (Cumilla bank sheet) adds missing guards and fills Bank A/C.</p>
@@ -3699,9 +3639,9 @@
 
                   <section class="ata-card srun-card srun-email-card" aria-label="Wages Mail Sync">
                     <div class="srun-key-head">
-                      <span class="srun-key-lbl" data-i18n="srun.wagesTitle">4. Wages Mail Sync (Gmail → Wages Tab)</span>
+                      <span class="srun-key-lbl" data-i18n="srun.wagesTitle">2. Wages Mail Sync (Gmail → Wages Tab)</span>
                     </div>
-                    <p class="srun-task-desc srun-bank-desc" data-i18n="srun.wagesDesc">Runs automatically via Card 3's daily schedule whenever a Wage Summary / Salary / Payroll mail arrives. Only the newest month is kept — all previous month rows are automatically cleared from the Wages tab.</p>
+                    <p class="srun-task-desc srun-bank-desc" data-i18n="srun.wagesDesc">Runs automatically via Card 1's daily schedule whenever a Wage Summary / Salary / Payroll mail arrives. Only the newest month is kept — all previous month rows are automatically cleared from the Wages tab.</p>
                     <div class="srun-email-actions">
                       <button type="button" id="srun-wages-sync-btn" class="btn btn-primary btn-compact srun-run-btn" data-i18n="srun.wagesSyncBtn">Sync Wage Mail</button>
                       <button type="button" id="srun-wages-rescan-btn" class="btn btn-secondary btn-compact srun-mini-btn" data-i18n="srun.wagesRescanBtn">Re-scan All</button>
@@ -3710,7 +3650,7 @@
                   </section>
                   <section class="ata-card srun-card srun-email-card" aria-label="Email &amp; Storage Space Check">
                     <div class="srun-key-head">
-                      <span class="srun-key-lbl" data-i18n="srun.quotaTitle">5. Email &amp; Storage Space Check</span>
+                      <span class="srun-key-lbl" data-i18n="srun.quotaTitle">3. Email &amp; Storage Space Check</span>
                       <span class="srun-saved-pill" data-i18n="srun.quotaBadge">Read-Only</span>
                     </div>
                     <p class="srun-task-desc srun-bank-desc" data-i18n="srun.quotaDesc">Shows how many emails you can still send today, Google Drive free space, and PF sheet status. Safe to run anytime — it does not change any data.</p>

@@ -2371,17 +2371,6 @@ const ADMIN_TASK_REGISTRY_ = [
     }
   },
   {
-    id: 'email_sync_resync',
-    title: 'Re-sync Last Email Attachments',
-    description: 'One-time fast re-scan of the newest matching Gmail Excel attachments to fill missing Passing Out Date (uses last date of Duration if Passing Out Date is missing), Batch No, Blood Group & guard details without duplicating rows.',
-    risk: 'write',
-    category: 'utility',
-    permanent: false,
-    run: function () {
-      return processEmailGuardsSync_({ previewOnly: false, triggeredBy: 'manual', reprocess: true, maxThreads: 35 });
-    }
-  },
-  {
     id: 'list_tabs',
     title: 'Inspect Workbook Tabs',
     description: 'Lists every tab name, row count, column count & headers (read-only).',
@@ -6745,7 +6734,7 @@ function processEmailGuardsSync_(options) {
 
   if (stoppedEarlyForTimeBudget && !report.hint) {
     report.hint = reprocess
-      ? 'Processed this batch within the quick-response limit. Tap Re-sync Last Email Attachments again to continue with the remaining queued emails.'
+      ? 'Processed this batch within the quick-response limit. Tap Sync Emails Now again to continue with any remaining queued emails.'
       : 'Processed the first batch within the quick-response limit. Tap Sync Email Attachments Now again if more queued emails remain.';
   } else if (reprocess && !stoppedEarlyForTimeBudget && report.messagesChecked > 0 && !report.hint) {
     report.hint = 'Re-sync complete across all recent matching email attachments!';
