@@ -2960,7 +2960,7 @@ export default function App({
                                     String((Number(prev) || 0) + quickAmt)
                                   )
                                 }
-                                className="px-2.5 py-1 rounded-lg text-[11px] font-bold border border-[var(--border-color)] bg-[var(--bg-main)] text-[var(--text-primary)] hover:border-[var(--accent)] hover:text-[var(--accent)] cursor-pointer"
+                                className="px-2.5 py-1 rounded-lg text-[11px] font-bold border border-[var(--border-strong)] bg-[var(--bg-main)] text-[var(--text-primary)] hover:border-[var(--accent)] hover:text-[var(--accent)] cursor-pointer"
                               >
                                 +{quickAmt.toLocaleString('en-BD')}
                               </button>
@@ -3003,7 +3003,7 @@ export default function App({
                                 className={`py-2 px-2 rounded-xl border text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
                                   proposalMode === m.value
                                     ? 'bg-[var(--accent-soft)] border-[var(--accent)] text-[var(--accent)]'
-                                    : 'bg-[var(--bg-main)] border-[var(--border-color)] text-[var(--text-secondary)]'
+                                    : 'bg-[var(--bg-main)] border-[var(--border-strong)] text-[var(--text-secondary)]'
                                 }`}
                               >
                                 <i className={`fa-solid ${m.icon} text-[10px]`}></i>
@@ -3081,7 +3081,7 @@ export default function App({
                             className={`flex-1 py-2.5 rounded-xl font-bold border flex flex-col items-center gap-1 cursor-pointer ${
                               proposalType === 'income'
                                 ? 'bg-[rgba(16,185,129,0.12)] border-[rgba(16,185,129,0.4)] text-[var(--accent)]'
-                                : 'bg-[var(--bg-main)] border-[var(--border-color)] text-[var(--text-secondary)]'
+                                : 'bg-[var(--bg-main)] border-[var(--border-strong)] text-[var(--text-secondary)]'
                             }`}
                           >
                             <i className="fa-solid fa-plus-circle text-sm"></i>
@@ -3100,7 +3100,7 @@ export default function App({
                             className={`flex-1 py-2.5 rounded-xl font-bold border flex flex-col items-center gap-1 cursor-pointer ${
                               proposalType === 'expense'
                                 ? 'bg-[rgba(239,68,68,0.12)] border-[rgba(239,68,68,0.4)] text-[var(--danger)]'
-                                : 'bg-[var(--bg-main)] border-[var(--border-color)] text-[var(--text-secondary)]'
+                                : 'bg-[var(--bg-main)] border-[var(--border-strong)] text-[var(--text-secondary)]'
                             }`}
                           >
                             <i className="fa-solid fa-minus-circle text-sm"></i>
@@ -4311,7 +4311,7 @@ export default function App({
                       onClick={() =>
                         setEntryAmt((prev) => String((Number(prev) || 0) + quickAmt))
                       }
-                      className="px-2.5 py-1 rounded-lg text-[11px] font-bold border border-[var(--border-color)] bg-[var(--bg-main)] text-[var(--text-primary)] hover:border-[var(--accent)] hover:text-[var(--accent)] cursor-pointer transition-colors"
+                      className="px-2.5 py-1 rounded-lg text-[11px] font-bold border border-[var(--border-strong)] bg-[var(--bg-main)] text-[var(--text-primary)] hover:border-[var(--accent)] hover:text-[var(--accent)] cursor-pointer transition-colors"
                     >
                       +{quickAmt.toLocaleString('en-BD')}
                     </button>
@@ -4356,7 +4356,7 @@ export default function App({
                       className={`py-2.5 px-2 rounded-xl border text-[12px] font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
                         entryMode === m.value
                           ? 'bg-[var(--accent-soft)] border-[var(--accent)] text-[var(--accent)]'
-                          : 'bg-[var(--bg-main)] border-[var(--border-color)] text-[var(--text-secondary)]'
+                          : 'bg-[var(--bg-main)] border-[var(--border-strong)] text-[var(--text-secondary)]'
                       }`}
                     >
                       <i className={`fa-solid ${m.icon} text-[11px]`}></i>
@@ -4449,7 +4449,7 @@ export default function App({
                   className={`flex-1 py-3 rounded-xl font-bold border flex flex-col items-center gap-1 transition-all cursor-pointer ${
                     entryType === 'income'
                       ? 'bg-[rgba(16,185,129,0.12)] border-[rgba(16,185,129,0.4)] text-[var(--accent)]'
-                      : 'bg-[var(--bg-main)] border-[var(--border-color)] text-[var(--text-secondary)]'
+                      : 'bg-[var(--bg-main)] border-[var(--border-strong)] text-[var(--text-secondary)]'
                   }`}
                 >
                   <i className="fa-solid fa-plus-circle text-lg"></i>
@@ -4469,7 +4469,7 @@ export default function App({
                   className={`flex-1 py-3 rounded-xl font-bold border flex flex-col items-center gap-1 transition-all cursor-pointer ${
                     entryType === 'expense'
                       ? 'bg-[rgba(239,68,68,0.12)] border-[rgba(239,68,68,0.4)] text-[var(--danger)]'
-                      : 'bg-[var(--bg-main)] border-[var(--border-color)] text-[var(--text-secondary)]'
+                      : 'bg-[var(--bg-main)] border-[var(--border-strong)] text-[var(--text-secondary)]'
                   }`}
                 >
                   <i className="fa-solid fa-minus-circle text-lg"></i>

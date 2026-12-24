@@ -572,7 +572,7 @@
     width: 100%;
     padding: 9px 12px;
     border-radius: 10px;
-    border: 1px solid var(--border-color);
+    border: 1px solid var(--border-strong);
     background: var(--bg-main);
     color: var(--text-primary);
     font-size: 13px;
