@@ -453,6 +453,11 @@ const els = {
   toolsAboutLink: document.getElementById('tools-about-link'),
   toolsAboutView: document.getElementById('tools-about-view'),
   toolsAboutBackBtn: document.getElementById('tools-about-back-btn'),
+  toolsAboutDevLink: document.getElementById('tools-about-dev-link'),
+  toolsAboutDevView: document.getElementById('tools-about-developer-view'),
+  toolsAboutDevBackBtn: document.getElementById('tools-about-dev-back-btn'),
+  aboutDevAppVersion: document.getElementById('about-dev-app-version'),
+  aboutDevApkBtn: document.getElementById('about-dev-apk-btn'),
   toolsContactLink: document.getElementById('tools-contact-link'),
   toolsContactView: document.getElementById('tools-contact-view'),
   toolsContactBackBtn: document.getElementById('tools-contact-back-btn'),
@@ -549,6 +554,9 @@ const els = {
   appUpdateBannerSub: document.getElementById('app-update-banner-sub'),
   appUpdateBannerBtn: document.getElementById('app-update-banner-btn'),
   appUpdateDismissBtn: document.getElementById('app-update-dismiss-btn'),
+  androidWebInstallBanner: document.getElementById('android-web-install-banner'),
+  androidWebInstallDismissBtn: document.getElementById('android-web-install-dismiss-btn'),
+  androidWebInstallLaterBtn: document.getElementById('android-web-install-later-btn'),
   portalPushBanner: document.getElementById('portal-push-banner'),
   portalPushBadge: document.getElementById('portal-push-badge'),
   portalPushTitle: document.getElementById('portal-push-title'),
@@ -581,7 +589,7 @@ function getSplashSubtitleText(mode = 'startup') {
   if (mode === 'post-login') {
     return isBn ? 'আপনার ড্যাশবোর্ড লোড হচ্ছে...' : 'Loading your dashboard...';
   }
-  return isBn ? 'জি৪এস কুমিল্লা পোর্টাল চালু হচ্ছে...' : 'Starting G4S Cumilla Portal...';
+  return isBn ? 'জি৪এস কুমিল্লা ড্যাশবোর্ড চালু হচ্ছে...' : 'Starting G4S Cumilla Dashboard...';
 }
 
 function dismissAppSplashOverlay({ immediate = false } = {}) {
@@ -2087,6 +2095,22 @@ function initToolsMenu() {
 
   if (els.toolsAboutBackBtn) {
     els.toolsAboutBackBtn.addEventListener('click', (event) => {
+      event.preventDefault();
+      navigateToHash('#tools');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  if (els.toolsAboutDevLink) {
+    els.toolsAboutDevLink.addEventListener('click', (event) => {
+      event.preventDefault();
+      navigateToHash('#tools-about-developer');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  if (els.toolsAboutDevBackBtn) {
+    els.toolsAboutDevBackBtn.addEventListener('click', (event) => {
       event.preventDefault();
       navigateToHash('#tools');
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -4827,6 +4851,7 @@ function canGoBackInPortal() {
     hash === '#tools-privacy' ||
     hash === '#tools-terms' ||
     hash === '#tools-about' ||
+    hash === '#tools-about-developer' ||
     hash === '#tools-contact'
   ) {
     return true;
@@ -5101,6 +5126,7 @@ function handleNavBack() {
     hash === '#tools-privacy' ||
     hash === '#tools-terms' ||
     hash === '#tools-about' ||
+    hash === '#tools-about-developer' ||
     hash === '#tools-contact'
   ) {
     navigateToHash('#tools');
@@ -5205,6 +5231,7 @@ function syncMobileBottomNav(hash) {
     normalized === '#tools-privacy' ||
     normalized === '#tools-terms' ||
     normalized === '#tools-about' ||
+    normalized === '#tools-about-developer' ||
     normalized === '#tools-contact';
 
   const isDevHome = isDeveloperLoggedIn() && !isOfficerLoggedIn() && normalized === '#tools-brimp';
@@ -5962,6 +5989,7 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
     hash === '#tools-privacy' ||
     hash === '#tools-terms' ||
     hash === '#tools-about' ||
+    hash === '#tools-about-developer' ||
     hash === '#tools-contact';
 
   syncMobileBottomNav(hash);
@@ -6041,6 +6069,7 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
   hideElement(els.toolsPrivacyView);
   hideElement(els.toolsTermsView);
   hideElement(els.toolsAboutView);
+  hideElement(els.toolsAboutDevView);
   hideElement(els.toolsContactView);
 
   let menuTitleKey = 'tools.title';
@@ -6246,6 +6275,24 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"></circle><path d="M12 8h.01"></path><path d="M11 12h1v4h1"></path></svg>';
     activeViewEl = els.toolsAboutView;
     activeRouteKey = 'about';
+  } else if (hash === '#tools-about-developer') {
+    showElement(els.toolsAboutDevView);
+    if (els.aboutDevAppVersion) {
+      els.aboutDevAppVersion.textContent = appEnvState.isApp
+        ? `v${appEnvState.versionName || '1.0'} (Build ${appEnvState.versionCode || 1})`
+        : 'Web Latest';
+    }
+    if (els.aboutDevApkBtn) {
+      els.aboutDevApkBtn.classList.toggle('hidden', appEnvState.isApp);
+    }
+    menuTitleKey = 'tools.aboutDev.title';
+    menuSubKey = 'tools.aboutDev.viewSub';
+    menuEyebrowKey = 'menuHeader.eyebrow.help';
+    menuIconClass = 'tools-icon-about-dev';
+    menuIconSvg =
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg>';
+    activeViewEl = els.toolsAboutDevView;
+    activeRouteKey = 'about-developer';
   } else if (hash === '#tools-contact') {
     showElement(els.toolsContactView);
     menuTitleKey = 'tools.contact.title';
@@ -6882,6 +6929,7 @@ function getLocalEndOfMonthLabel() {
 const DEFAULT_APK_DOWNLOAD_URL =
   'https://github.com/g4scumilla/G4S_Dashboard/releases/latest/download/app-release.apk';
 const APP_UPDATE_DISMISS_KEY = 'g4s_app_update_dismissed_code';
+const ANDROID_INSTALL_DISMISS_KEY = 'g4s_android_install_prompt_dismissed';
 
 const appEnvState = {
   isApp: false,
@@ -7236,8 +7284,37 @@ function initAndroidAppEnvironment() {
 
   if (!ctx.isApp) {
     hideElement(els.appUpdateBanner);
+    if (els.androidWebInstallBanner) {
+      let dismissed = false;
+      try {
+        dismissed = sessionStorage.getItem(ANDROID_INSTALL_DISMISS_KEY) === '1';
+      } catch (_) {
+        dismissed = false;
+      }
+      if (isAndroid && !dismissed) {
+        showElement(els.androidWebInstallBanner);
+      } else {
+        hideElement(els.androidWebInstallBanner);
+      }
+      const dismissAndroidInstallBanner = () => {
+        try {
+          sessionStorage.setItem(ANDROID_INSTALL_DISMISS_KEY, '1');
+        } catch (_) {
+          // Ignore storage errors
+        }
+        hideElement(els.androidWebInstallBanner);
+      };
+      if (els.androidWebInstallDismissBtn) {
+        els.androidWebInstallDismissBtn.addEventListener('click', dismissAndroidInstallBanner);
+      }
+      if (els.androidWebInstallLaterBtn) {
+        els.androidWebInstallLaterBtn.addEventListener('click', dismissAndroidInstallBanner);
+      }
+    }
     return;
   }
+
+  hideElement(els.androidWebInstallBanner);
 
   window.__onAndroidUpdateStatus = (payload) => {
     const status = String(payload?.status || '');

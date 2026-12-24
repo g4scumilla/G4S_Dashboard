@@ -1911,6 +1911,12 @@ html.dark .fp-mod-switch.is-on {
   color: #0369a1;
 }
 
+.tools-icon-about-dev {
+  background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%);
+  border-color: #a5b4fc;
+  color: #4338ca;
+}
+
 .tools-icon-contact {
   background: linear-gradient(135deg, #f0fdfa 0%, #ccfbf1 100%);
   border-color: #5eead4;
@@ -3806,6 +3812,7 @@ html.dark .idcard-field-hint.is-present {
   .topbar,
   .notice-strip,
   #app-update-banner,
+  #android-web-install-banner,
   #pf-portal-shell,
   .tools-page-header,
   .tools-subview-bar,
@@ -4091,6 +4098,249 @@ html.dark .idcard-field-hint.is-present {
   align-items: center;
   justify-content: center;
   cursor: pointer;
+}
+
+/* Android Web Visitor Install Promo Banner */
+.android-install-banner {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding: 14px;
+  background: linear-gradient(145deg, #ecfdf5 0%, #ffffff 62%, #d1fae5 100%);
+  border: 1.5px solid #34d399;
+  border-radius: 18px;
+  box-shadow: 0 10px 24px -12px rgba(5, 150, 105, 0.35);
+}
+
+html.dark .android-install-banner {
+  background: linear-gradient(145deg, #052e23 0%, #0f172a 65%, #064e3b 100%);
+  border-color: rgba(52, 211, 153, 0.48);
+  box-shadow: 0 12px 28px -12px rgba(0, 0, 0, 0.6);
+}
+
+.android-install-dismiss {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-muted);
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.android-install-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-right: 30px;
+}
+
+.android-install-icon {
+  position: relative;
+  width: 50px;
+  height: 50px;
+  border-radius: 14px;
+  background: #ffffff;
+  border: 1.5px solid #6ee7b7;
+  padding: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 6px 14px -6px rgba(5, 150, 105, 0.3);
+}
+
+.android-install-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.android-install-badge-dot {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  width: 20px;
+  height: 20px;
+  border-radius: 7px;
+  background: #059669;
+  color: #ffffff;
+  border: 2px solid var(--bg-surface);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.android-install-badge-dot svg {
+  width: 11px;
+  height: 11px;
+}
+
+.android-install-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.android-install-kicker {
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #047857;
+}
+
+html.dark .android-install-kicker {
+  color: #6ee7b7;
+}
+
+.android-install-title {
+  margin: 0;
+  font-size: 0.96rem;
+  font-weight: 800;
+  line-height: 1.25;
+  color: var(--text-primary);
+}
+
+.android-install-sub {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--text-muted);
+}
+
+.android-install-perks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.android-install-perks li {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #065f46;
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(16, 185, 129, 0.25);
+  border-radius: 9px;
+  padding: 5px 8px;
+}
+
+.android-install-perks li::before {
+  content: '✓';
+  font-weight: 900;
+  color: #059669;
+  font-size: 0.75rem;
+}
+
+html.dark .android-install-perks li {
+  color: #a7f3d0;
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(52, 211, 153, 0.3);
+}
+
+html.dark .android-install-perks li::before {
+  color: #34d399;
+}
+
+.android-install-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.android-install-cta {
+  flex: 1 1 200px;
+  min-height: 40px;
+  justify-content: center;
+  font-size: 0.84rem;
+  font-weight: 800;
+  border-radius: 12px;
+}
+
+.android-install-later {
+  flex: 0 0 auto;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1.5px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* About Developer metadata list */
+.about-dev-meta-list {
+  margin: 8px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.about-dev-meta-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: var(--bg-subtle, rgba(148, 163, 184, 0.08));
+  border: 1px solid var(--border-subtle, var(--border-strong));
+}
+
+.about-dev-meta-row dt {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.about-dev-meta-row dd {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  text-align: right;
+  word-break: break-word;
+}
+
+.about-dev-mono {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.73rem;
+}
+
+.about-dev-link {
+  color: #059669;
+  text-decoration: none;
+}
+
+.about-dev-link:hover {
+  text-decoration: underline;
+}
+
+html.dark .about-dev-link {
+  color: #34d399;
 }
 
 .app-update-dismiss-btn:hover {
@@ -7366,6 +7616,12 @@ html.dark .tools-icon-about {
   background: rgba(14, 165, 233, 0.18);
   border-color: rgba(125, 211, 252, 0.4);
   color: #7dd3fc;
+}
+
+html.dark .tools-icon-about-dev {
+  background: rgba(99, 102, 241, 0.2);
+  border-color: rgba(165, 180, 252, 0.42);
+  color: #a5b4fc;
 }
 
 html.dark .tools-icon-contact {
@@ -17157,7 +17413,9 @@ html.dark .ata-notif-cat-badge.is-important {
 /* Hide APK download & update prompts on non-Android devices */
 body[data-platform="other"] #tools-app-download-section,
 body[data-platform="other"] #info-download-app-btn,
-body[data-platform="other"] #app-update-banner {
+body[data-platform="other"] #app-update-banner,
+body[data-platform="other"] #android-web-install-banner,
+body[data-runtime="android-app"] #android-web-install-banner {
   display: none !important;
 }
 
@@ -29221,6 +29479,7 @@ html.dark .fin-live-total-val {
   body.print-finance-doc > footer,
   body.print-finance-doc .mobile-bottom-nav,
   body.print-finance-doc #app-update-banner,
+  body.print-finance-doc #android-web-install-banner,
   body.print-finance-doc #portal-push-banner,
   body.print-finance-doc #tools-finance-view .cc-nonprint,
   body.print-finance-doc #tools-finance-view .menu-mod-header {

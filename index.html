@@ -3,15 +3,15 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>G4S Cumilla Branch — Operations &amp; Tools Portal</title>
+    <title>G4S Cumilla Dashboard — Operations &amp; Tools</title>
     <meta
       name="description"
-      content="G4S Cumilla Branch Operations &amp; Tools Portal: Patrol Attendance, Provident Fund Inclusion, ID Card Application, Branch Training, Official Forms &amp; Admin Tools."
+      content="G4S Cumilla Dashboard: Patrol Attendance, Provident Fund Inclusion, ID Card Application, Branch Training, Official Forms &amp; Admin Tools."
     />
-    <meta property="og:title" content="G4S Cumilla Branch — Operations &amp; Tools Portal" />
+    <meta property="og:title" content="G4S Cumilla Dashboard — Operations &amp; Tools" />
     <meta
       property="og:description"
-      content="G4S Cumilla Branch Operations &amp; Tools Portal for Attendance, Provident Fund, ID Card forms, Branch Training, and Administration."
+      content="G4S Cumilla Dashboard for Attendance, Provident Fund, ID Card forms, Branch Training, and Administration."
     />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
@@ -218,7 +218,7 @@
     <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js" defer></script>
   </head>
   <body data-stage="tools" data-auth="guest">
-    <div id="app-startup-splash" role="status" aria-live="polite" aria-label="Starting G4S Cumilla Portal">
+    <div id="app-startup-splash" role="status" aria-live="polite" aria-label="Starting G4S Cumilla Dashboard">
       <div class="g4s-splash-ring-wrap">
         <div class="g4s-splash-glow" aria-hidden="true"></div>
         <svg class="g4s-splash-ring" viewBox="0 0 126 126" fill="none" aria-hidden="true">
@@ -245,7 +245,7 @@
         <div class="g4s-splash-bar-track" aria-hidden="true">
           <div class="g4s-splash-bar-shimmer"></div>
         </div>
-        <p id="app-splash-sub" class="g4s-splash-sub">Starting G4S Cumilla Portal...</p>
+        <p id="app-splash-sub" class="g4s-splash-sub">Starting G4S Cumilla Dashboard...</p>
       </div>
     </div>
     <script>
@@ -263,7 +263,7 @@
           var lang = localStorage.getItem('g4s_pf_portal_lang');
           var sub = document.getElementById('app-splash-sub');
           if (sub && lang === 'bn') {
-            sub.textContent = 'জি৪এস কুমিল্লা পোর্টাল চালু হচ্ছে...';
+            sub.textContent = 'জি৪এস কুমিল্লা ড্যাশবোর্ড চালু হচ্ছে...';
           }
         } catch (_) {}
       })();
@@ -385,6 +385,59 @@
             <span data-i18n="update.btn">Update Now</span>
           </a>
           <button type="button" id="app-update-dismiss-btn" class="app-update-dismiss-btn" data-i18n-aria-label="update.dismissAria" aria-label="Dismiss update notice">&times;</button>
+        </div>
+      </section>
+
+      <!-- Android Web Visitor Promo Banner (shown only on Android mobile browser, never inside APK) -->
+      <section id="android-web-install-banner" class="android-install-banner hidden" role="region" aria-label="Download Android App">
+        <button
+          type="button"
+          id="android-web-install-dismiss-btn"
+          class="android-install-dismiss"
+          data-i18n-aria-label="installPrompt.dismissAria"
+          aria-label="Dismiss app prompt"
+        >&times;</button>
+        <div class="android-install-top">
+          <div class="android-install-icon" aria-hidden="true">
+            <img src="./assets/aistudio/images__1__44af763e.png" alt="G4S Cumilla Dashboard" referrerpolicy="no-referrer" />
+            <span class="android-install-badge-dot">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>
+            </span>
+          </div>
+          <div class="android-install-copy">
+            <span class="android-install-kicker" data-i18n="installPrompt.kicker">Official Android App</span>
+            <h2 class="android-install-title" data-i18n="installPrompt.title">Get G4S Cumilla Dashboard App</h2>
+            <p class="android-install-sub" data-i18n="installPrompt.sub">Faster, smoother, and built for daily duty on Android — skip the browser tab.</p>
+          </div>
+        </div>
+        <ul class="android-install-perks" aria-label="App benefits">
+          <li data-i18n="installPrompt.perk1">Fingerprint Lock</li>
+          <li data-i18n="installPrompt.perk2">Live Push Alerts</li>
+          <li data-i18n="installPrompt.perk3">One-tap PDF/Excel</li>
+          <li data-i18n="installPrompt.perk4">Auto Updates</li>
+        </ul>
+        <div class="android-install-actions">
+          <a
+            id="android-web-install-cta"
+            href="https://github.com/g4scumilla/G4S_Dashboard/releases/latest/download/app-release.apk"
+            target="_blank"
+            rel="noopener noreferrer"
+            download="G4S-Cumilla-Dashboard.apk"
+            class="btn btn-primary android-install-cta"
+          >
+            <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+            <span data-i18n="installPrompt.cta">Download Android App (Free)</span>
+          </a>
+          <button
+            type="button"
+            id="android-web-install-later-btn"
+            class="android-install-later"
+            data-i18n="installPrompt.laterBtn"
+          >Continue on Web</button>
         </div>
       </section>
 
@@ -1288,6 +1341,21 @@
                 <svg class="tools-dir-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
               </a>
 
+              <!-- Help 3b: About Developer -->
+              <a href="#tools-about-developer" id="tools-about-dev-link" class="tools-directory-row" data-search-keywords="about developer creator author source github tech stack app version ডেভেলপার পরিচিতি নির্মাতা">
+                <span class="tools-card-icon-wrap tools-icon-about-dev tools-dir-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="16 18 22 12 16 6"></polyline>
+                    <polyline points="8 6 2 12 8 18"></polyline>
+                  </svg>
+                </span>
+                <span class="tools-dir-meta">
+                  <span class="tools-dir-title" data-i18n="tools.aboutDev.title">About Developer</span>
+                  <span class="tools-dir-sub" data-i18n="tools.aboutDev.sub">Creator info, tech stack &amp; app release.</span>
+                </span>
+                <svg class="tools-dir-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+              </a>
+
               <!-- Help 4: Privacy Policy -->
               <a href="#tools-privacy" id="tools-privacy-link" class="tools-directory-row" data-search-keywords="privacy policy data scan login গোপনীয়তা নীতি">
                 <span class="tools-card-icon-wrap tools-icon-privacy tools-dir-icon" aria-hidden="true">
@@ -1339,7 +1407,7 @@
               href="https://github.com/g4scumilla/G4S_Dashboard/releases/latest/download/app-release.apk"
               target="_blank"
               rel="noopener noreferrer"
-              download="G4S-Cumilla-Portal.apk"
+              download="G4S-Cumilla-Dashboard.apk"
               id="tools-download-app-link"
               class="tools-menu-card tools-app-banner-card"
               data-search-keywords="download app apk android update version মোবাইল অ্যাপ আপডেট অ্যান্ড্রয়েড"
@@ -6268,6 +6336,111 @@ Best regards,</textarea>
               </a>
               <a href="#tools-faq" class="btn btn-secondary btn-compact tools-hp-link-btn">
                 <span data-i18n="tools.contact.faqBtn">View FAQ</span>
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <!-- About Developer View -->
+        <div id="tools-about-developer-view" class="tools-subview hidden" aria-label="About Developer">
+          <div class="tools-upcoming-panel tools-hp-panel">
+            <div class="tools-op-row">
+              <div class="tools-card-icon-wrap tools-icon-about-dev" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="16 18 22 12 16 6"></polyline>
+                  <polyline points="8 6 2 12 8 18"></polyline>
+                </svg>
+              </div>
+              <div class="tools-card-heading-group">
+                <div class="tools-card-title-row">
+                  <h2 class="tools-card-title" data-i18n="tools.aboutDev.title">About Developer</h2>
+                </div>
+                <p class="tools-card-sub" data-i18n="tools.aboutDev.viewSub">Built and maintained for G4S Cumilla Dashboard operations.</p>
+              </div>
+            </div>
+
+            <div class="tools-living-note tools-hp-note">
+              <svg class="tools-hp-note-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+              <span data-i18n="tools.aboutDev.livingNote">Crafted as a lightweight, ad-free, bilingual dashboard for G4S Cumilla Branch teams on Android and Web.</span>
+            </div>
+
+            <div class="tools-policy-list">
+              <section class="tools-policy-section">
+                <h3 class="tools-policy-heading" data-i18n="tools.aboutDev.s1Title">Application &amp; Release Info</h3>
+                <dl class="about-dev-meta-list">
+                  <div class="about-dev-meta-row">
+                    <dt data-i18n="tools.aboutDev.metaName">Application</dt>
+                    <dd>G4S Cumilla Dashboard</dd>
+                  </div>
+                  <div class="about-dev-meta-row">
+                    <dt data-i18n="tools.aboutDev.metaVersion">Version</dt>
+                    <dd id="about-dev-app-version" class="about-dev-mono">Web Latest</dd>
+                  </div>
+                  <div class="about-dev-meta-row">
+                    <dt data-i18n="tools.aboutDev.metaPkg">Android Package</dt>
+                    <dd class="about-dev-mono">com.g4scumilla.dashboard</dd>
+                  </div>
+                  <div class="about-dev-meta-row">
+                    <dt data-i18n="tools.aboutDev.metaWeb">Web Dashboard</dt>
+                    <dd>
+                      <a href="https://g4scumilla.vercel.app" target="_blank" rel="noopener noreferrer" class="about-dev-link about-dev-mono">g4scumilla.vercel.app</a>
+                    </dd>
+                  </div>
+                  <div class="about-dev-meta-row">
+                    <dt data-i18n="tools.aboutDev.metaRepo">GitHub Repository</dt>
+                    <dd>
+                      <a href="https://github.com/g4scumilla/G4S_Dashboard" target="_blank" rel="noopener noreferrer" class="about-dev-link about-dev-mono">g4scumilla/G4S_Dashboard</a>
+                    </dd>
+                  </div>
+                </dl>
+              </section>
+
+              <section class="tools-policy-section">
+                <h3 class="tools-policy-heading" data-i18n="tools.aboutDev.s2Title">Core Technology Stack</h3>
+                <ul class="tools-hp-services-grid">
+                  <li class="tools-hp-service-item">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="m9 12 2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg>
+                    <span data-i18n="tools.aboutDev.tech1">HTML, CSS, JavaScript, React &amp; Vite</span>
+                  </li>
+                  <li class="tools-hp-service-item">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="m9 12 2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg>
+                    <span data-i18n="tools.aboutDev.tech2">Firebase Cloud Firestore &amp; Security Rules</span>
+                  </li>
+                  <li class="tools-hp-service-item">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="m9 12 2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg>
+                    <span data-i18n="tools.aboutDev.tech3">Google Apps Script &amp; Google Sheets Sync</span>
+                  </li>
+                  <li class="tools-hp-service-item">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="m9 12 2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg>
+                    <span data-i18n="tools.aboutDev.tech4">Android WebView App (Kotlin + Biometrics)</span>
+                  </li>
+                  <li class="tools-hp-service-item">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="m9 12 2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg>
+                    <span data-i18n="tools.aboutDev.tech5">Client-side A4 PDF &amp; Excel Export</span>
+                  </li>
+                  <li class="tools-hp-service-item">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="m9 12 2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg>
+                    <span data-i18n="tools.aboutDev.tech6">Vercel Hosting &amp; GitHub Actions CI/CD</span>
+                  </li>
+                </ul>
+              </section>
+
+              <section class="tools-policy-section">
+                <h3 class="tools-policy-heading" data-i18n="tools.aboutDev.s3Title">Support &amp; Feedback</h3>
+                <p class="tools-policy-copy" data-i18n="tools.aboutDev.s3Body">Found a bug, have a feature idea, or need help with the G4S Cumilla Dashboard web or Android app? Reach out via the Contact Us page or track updates on GitHub.</p>
+              </section>
+            </div>
+
+            <div class="tools-upcoming-actions tools-hp-actions">
+              <a href="#tools" id="tools-about-dev-back-btn" class="btn btn-mint-outline btn-compact tools-get-started-btn">
+                <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="m15 18-6-6 6-6"/></svg>
+                <span data-i18n="tools.aboutDev.backBtn">Back to Menu</span>
+              </a>
+              <a href="https://github.com/g4scumilla/G4S_Dashboard" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-compact tools-hp-link-btn">
+                <span data-i18n="tools.aboutDev.repoBtn">View GitHub</span>
+              </a>
+              <a href="https://github.com/g4scumilla/G4S_Dashboard/releases/latest/download/app-release.apk" target="_blank" rel="noopener noreferrer" download="G4S-Cumilla-Dashboard.apk" id="about-dev-apk-btn" class="btn btn-primary btn-compact tools-hp-link-btn">
+                <span data-i18n="tools.aboutDev.apkBtn">Download APK</span>
               </a>
             </div>
           </div>
