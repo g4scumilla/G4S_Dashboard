@@ -4100,65 +4100,79 @@ html.dark .idcard-field-hint.is-present {
   cursor: pointer;
 }
 
-/* Android Web Visitor Install Promo Banner */
+/* Android Web Visitor Full-Screen Install Gate */
+body.android-web-install-gate-active {
+  overflow: hidden;
+}
+
+body.android-web-install-gate-active .topbar,
+body.android-web-install-gate-active .notice-strip,
+body.android-web-install-gate-active #app-update-banner,
+body.android-web-install-gate-active #portal-push-banner,
+body.android-web-install-gate-active #tools-page,
+body.android-web-install-gate-active #pf-portal-shell,
+body.android-web-install-gate-active #mobile-bottom-nav,
+body.android-web-install-gate-active footer,
+body.android-web-install-gate-active .site-footer {
+  display: none !important;
+}
+
 .android-install-banner {
-  position: relative;
+  position: fixed;
+  inset: 0;
+  z-index: 9000;
   display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-bottom: 12px;
-  padding: 14px;
-  background: linear-gradient(145deg, #ecfdf5 0%, #ffffff 62%, #d1fae5 100%);
-  border: 1.5px solid #34d399;
-  border-radius: 18px;
-  box-shadow: 0 10px 24px -12px rgba(5, 150, 105, 0.35);
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: linear-gradient(180deg, #e9f7f3 0%, #f4faf8 55%, #ffffff 100%);
+  overflow-y: auto;
 }
 
 html.dark .android-install-banner {
-  background: linear-gradient(145deg, #052e23 0%, #0f172a 65%, #064e3b 100%);
-  border-color: rgba(52, 211, 153, 0.48);
-  box-shadow: 0 12px 28px -12px rgba(0, 0, 0, 0.6);
+  background: linear-gradient(180deg, #07120e 0%, #0b1411 55%, #0a110f 100%);
 }
 
-.android-install-dismiss {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  width: 28px;
-  height: 28px;
-  border-radius: 9px;
-  border: 1px solid var(--border-strong);
-  background: var(--bg-surface);
-  color: var(--text-muted);
-  font-size: 1.05rem;
-  font-weight: 700;
-  line-height: 1;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
+.android-install-card {
+  width: 100%;
+  max-width: 420px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 22px 20px;
+  background: linear-gradient(145deg, #ecfdf5 0%, #ffffff 62%, #d1fae5 100%);
+  border: 1.5px solid #34d399;
+  border-radius: 22px;
+  box-shadow: 0 18px 40px -18px rgba(5, 150, 105, 0.42);
+}
+
+html.dark .android-install-card {
+  background: linear-gradient(145deg, #052e23 0%, #0f172a 65%, #064e3b 100%);
+  border-color: rgba(52, 211, 153, 0.48);
+  box-shadow: 0 20px 44px -18px rgba(0, 0, 0, 0.7);
 }
 
 .android-install-top {
   display: flex;
+  flex-direction: column;
   align-items: center;
+  text-align: center;
   gap: 12px;
-  padding-right: 30px;
 }
 
 .android-install-icon {
   position: relative;
-  width: 50px;
-  height: 50px;
-  border-radius: 14px;
+  width: 72px;
+  height: 72px;
+  border-radius: 20px;
   background: #ffffff;
   border: 1.5px solid #6ee7b7;
-  padding: 6px;
+  padding: 9px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  box-shadow: 0 6px 14px -6px rgba(5, 150, 105, 0.3);
+  box-shadow: 0 10px 22px -8px rgba(5, 150, 105, 0.35);
 }
 
 .android-install-icon img {
@@ -4169,11 +4183,11 @@ html.dark .android-install-banner {
 
 .android-install-badge-dot {
   position: absolute;
-  right: -5px;
-  bottom: -5px;
-  width: 20px;
-  height: 20px;
-  border-radius: 7px;
+  right: -6px;
+  bottom: -6px;
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
   background: #059669;
   color: #ffffff;
   border: 2px solid var(--bg-surface);
@@ -4183,21 +4197,22 @@ html.dark .android-install-banner {
 }
 
 .android-install-badge-dot svg {
-  width: 11px;
-  height: 11px;
+  width: 13px;
+  height: 13px;
 }
 
 .android-install-copy {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  align-items: center;
+  gap: 4px;
   min-width: 0;
 }
 
 .android-install-kicker {
-  font-size: 0.68rem;
+  font-size: 0.7rem;
   font-weight: 800;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: #047857;
 }
@@ -4208,7 +4223,7 @@ html.dark .android-install-kicker {
 
 .android-install-title {
   margin: 0;
-  font-size: 0.96rem;
+  font-size: 1.2rem;
   font-weight: 800;
   line-height: 1.25;
   color: var(--text-primary);
@@ -4216,9 +4231,9 @@ html.dark .android-install-kicker {
 
 .android-install-sub {
   margin: 0;
-  font-size: 0.78rem;
+  font-size: 0.84rem;
   font-weight: 600;
-  line-height: 1.35;
+  line-height: 1.4;
   color: var(--text-muted);
 }
 
@@ -4228,27 +4243,27 @@ html.dark .android-install-kicker {
   list-style: none;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
+  gap: 8px;
 }
 
 .android-install-perks li {
   display: flex;
   align-items: center;
-  gap: 5px;
-  font-size: 0.72rem;
+  gap: 6px;
+  font-size: 0.76rem;
   font-weight: 700;
   color: #065f46;
   background: rgba(16, 185, 129, 0.12);
   border: 1px solid rgba(16, 185, 129, 0.25);
-  border-radius: 9px;
-  padding: 5px 8px;
+  border-radius: 10px;
+  padding: 7px 9px;
 }
 
 .android-install-perks li::before {
   content: '✓';
   font-weight: 900;
   color: #059669;
-  font-size: 0.75rem;
+  font-size: 0.8rem;
 }
 
 html.dark .android-install-perks li {
@@ -4263,31 +4278,21 @@ html.dark .android-install-perks li::before {
 
 .android-install-actions {
   display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
 }
 
-.android-install-cta {
-  flex: 1 1 200px;
-  min-height: 40px;
-  justify-content: center;
-  font-size: 0.84rem;
-  font-weight: 800;
-  border-radius: 12px;
-}
-
+.android-install-cta,
 .android-install-later {
-  flex: 0 0 auto;
-  min-height: 40px;
-  padding: 0 12px;
-  border-radius: 12px;
-  border: 1.5px solid var(--border-strong);
-  background: var(--bg-surface);
-  color: var(--text-muted);
-  font-size: 0.78rem;
-  font-weight: 700;
-  cursor: pointer;
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 16px;
+  justify-content: center;
+  align-items: center;
+  font-size: 0.88rem;
+  font-weight: 800;
+  border-radius: 13px;
 }
 
 /* About Developer metadata list */

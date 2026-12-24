@@ -260,6 +260,15 @@
             isApp || (/android/i.test(ua) && !/windows|macintosh|cros|iphone|ipad|ipod/i.test(ua));
           document.body.dataset.platform = isAndroid ? 'android' : 'other';
           document.body.dataset.runtime = isApp ? 'android-app' : 'web';
+          if (isAndroid && !isApp) {
+            var installDismissed = false;
+            try {
+              installDismissed = sessionStorage.getItem('g4s_android_install_prompt_dismissed') === '1';
+            } catch (_) {}
+            if (!installDismissed) {
+              document.body.classList.add('android-web-install-gate-active');
+            }
+          }
           var lang = localStorage.getItem('g4s_pf_portal_lang');
           var sub = document.getElementById('app-splash-sub');
           if (sub && lang === 'bn') {
@@ -388,56 +397,58 @@
         </div>
       </section>
 
-      <!-- Android Web Visitor Promo Banner (shown only on Android mobile browser, never inside APK) -->
-      <section id="android-web-install-banner" class="android-install-banner hidden" role="region" aria-label="Download Android App">
-        <button
-          type="button"
-          id="android-web-install-dismiss-btn"
-          class="android-install-dismiss"
-          data-i18n-aria-label="installPrompt.dismissAria"
-          aria-label="Dismiss app prompt"
-        >&times;</button>
-        <div class="android-install-top">
-          <div class="android-install-icon" aria-hidden="true">
-            <img src="./assets/aistudio/images__1__44af763e.png" alt="G4S Cumilla Dashboard" referrerpolicy="no-referrer" />
-            <span class="android-install-badge-dot">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>
-            </span>
+      <!-- Android Web Visitor Full-Screen Install Gate (only on Android mobile browser, never inside APK) -->
+      <section id="android-web-install-banner" class="android-install-banner hidden" role="dialog" aria-modal="true" aria-label="Download Android App">
+        <div class="android-install-card">
+          <div class="android-install-top">
+            <div class="android-install-icon" aria-hidden="true">
+              <img src="./assets/aistudio/images__1__44af763e.png" alt="G4S Cumilla Dashboard" referrerpolicy="no-referrer" />
+              <span class="android-install-badge-dot">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>
+              </span>
+            </div>
+            <div class="android-install-copy">
+              <span class="android-install-kicker" data-i18n="installPrompt.kicker">Official Android App</span>
+              <h2 class="android-install-title" data-i18n="installPrompt.title">Get G4S Cumilla Dashboard App</h2>
+              <p class="android-install-sub" data-i18n="installPrompt.sub">Faster, smoother, and built for daily duty on Android — skip the browser tab.</p>
+            </div>
           </div>
-          <div class="android-install-copy">
-            <span class="android-install-kicker" data-i18n="installPrompt.kicker">Official Android App</span>
-            <h2 class="android-install-title" data-i18n="installPrompt.title">Get G4S Cumilla Dashboard App</h2>
-            <p class="android-install-sub" data-i18n="installPrompt.sub">Faster, smoother, and built for daily duty on Android — skip the browser tab.</p>
+          <ul class="android-install-perks" aria-label="App benefits">
+            <li data-i18n="installPrompt.perk1">Fingerprint Lock</li>
+            <li data-i18n="installPrompt.perk2">Live Push Alerts</li>
+            <li data-i18n="installPrompt.perk3">One-tap PDF/Excel</li>
+            <li data-i18n="installPrompt.perk4">Auto Updates</li>
+          </ul>
+          <div class="android-install-actions">
+            <a
+              id="android-web-install-cta"
+              href="https://github.com/g4scumilla/G4S_Dashboard/releases/latest/download/app-release.apk"
+              target="_blank"
+              rel="noopener noreferrer"
+              download="G4S-Cumilla-Dashboard.apk"
+              class="btn btn-primary android-install-cta"
+            >
+              <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="7 10 12 15 17 10"></polyline>
+                <line x1="12" y1="15" x2="12" y2="3"></line>
+              </svg>
+              <span data-i18n="installPrompt.cta">Download Android App (Free)</span>
+            </a>
+            <button
+              type="button"
+              id="android-web-install-later-btn"
+              class="btn btn-mint-outline android-install-later"
+            >
+              <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                <circle cx="12" cy="12" r="9"></circle>
+                <line x1="3" y1="12" x2="21" y2="12"></line>
+                <path d="M12 3a14 14 0 0 1 0 18"></path>
+                <path d="M12 3a14 14 0 0 0 0 18"></path>
+              </svg>
+              <span data-i18n="installPrompt.laterBtn">Continue to Web</span>
+            </button>
           </div>
-        </div>
-        <ul class="android-install-perks" aria-label="App benefits">
-          <li data-i18n="installPrompt.perk1">Fingerprint Lock</li>
-          <li data-i18n="installPrompt.perk2">Live Push Alerts</li>
-          <li data-i18n="installPrompt.perk3">One-tap PDF/Excel</li>
-          <li data-i18n="installPrompt.perk4">Auto Updates</li>
-        </ul>
-        <div class="android-install-actions">
-          <a
-            id="android-web-install-cta"
-            href="https://github.com/g4scumilla/G4S_Dashboard/releases/latest/download/app-release.apk"
-            target="_blank"
-            rel="noopener noreferrer"
-            download="G4S-Cumilla-Dashboard.apk"
-            class="btn btn-primary android-install-cta"
-          >
-            <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-              <polyline points="7 10 12 15 17 10"></polyline>
-              <line x1="12" y1="15" x2="12" y2="3"></line>
-            </svg>
-            <span data-i18n="installPrompt.cta">Download Android App (Free)</span>
-          </a>
-          <button
-            type="button"
-            id="android-web-install-later-btn"
-            class="android-install-later"
-            data-i18n="installPrompt.laterBtn"
-          >Continue on Web</button>
         </div>
       </section>
 

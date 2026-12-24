@@ -115,7 +115,7 @@ const EN = {
   'installPrompt.perk3': 'One-tap PDF/Excel',
   'installPrompt.perk4': 'Auto Updates',
   'installPrompt.cta': 'Download Android App (Free)',
-  'installPrompt.laterBtn': 'Continue on Web',
+  'installPrompt.laterBtn': 'Continue to Web',
   'installPrompt.dismissAria': 'Dismiss app prompt',
   'tools.app.installed': 'Installed',
   'tools.app.flagChecking': 'Checking',

@@ -555,7 +555,6 @@ const els = {
   appUpdateBannerBtn: document.getElementById('app-update-banner-btn'),
   appUpdateDismissBtn: document.getElementById('app-update-dismiss-btn'),
   androidWebInstallBanner: document.getElementById('android-web-install-banner'),
-  androidWebInstallDismissBtn: document.getElementById('android-web-install-dismiss-btn'),
   androidWebInstallLaterBtn: document.getElementById('android-web-install-later-btn'),
   portalPushBanner: document.getElementById('portal-push-banner'),
   portalPushBadge: document.getElementById('portal-push-badge'),
@@ -7292,28 +7291,35 @@ function initAndroidAppEnvironment() {
         dismissed = false;
       }
       if (isAndroid && !dismissed) {
+        document.body.classList.add('android-web-install-gate-active');
         showElement(els.androidWebInstallBanner);
       } else {
+        document.body.classList.remove('android-web-install-gate-active');
         hideElement(els.androidWebInstallBanner);
       }
-      const dismissAndroidInstallBanner = () => {
+      const continueToWeb = () => {
         try {
           sessionStorage.setItem(ANDROID_INSTALL_DISMISS_KEY, '1');
         } catch (_) {
           // Ignore storage errors
         }
+        document.body.classList.remove('android-web-install-gate-active');
         hideElement(els.androidWebInstallBanner);
+        window.scrollTo({ top: 0 });
+        try {
+          window.dispatchEvent(new HashChangeEvent('hashchange'));
+        } catch (_) {
+          window.dispatchEvent(new Event('hashchange'));
+        }
       };
-      if (els.androidWebInstallDismissBtn) {
-        els.androidWebInstallDismissBtn.addEventListener('click', dismissAndroidInstallBanner);
-      }
       if (els.androidWebInstallLaterBtn) {
-        els.androidWebInstallLaterBtn.addEventListener('click', dismissAndroidInstallBanner);
+        els.androidWebInstallLaterBtn.addEventListener('click', continueToWeb);
       }
     }
     return;
   }
 
+  document.body.classList.remove('android-web-install-gate-active');
   hideElement(els.androidWebInstallBanner);
 
   window.__onAndroidUpdateStatus = (payload) => {
