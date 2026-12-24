@@ -4967,8 +4967,8 @@ export default function App({
                         </div>
                         <div className="nexus-row">
                           <span className="nexus-key">UID</span>
-                          <span className="nexus-val font-mono text-[var(--accent)]">
-                            : {u.clockUsername || 'Not linked'}
+                          <span className="nexus-val">
+                            : <span className="font-mono text-[var(--accent)]">{(u.clockUsername || '').trim() || 'Not linked'}</span>
                           </span>
                         </div>
                         <div className="nexus-row">
