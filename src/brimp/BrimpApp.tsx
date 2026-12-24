@@ -178,6 +178,47 @@ const formatBreakdownSummary = (
     .join(', ');
 };
 
+const formatLedgerCellCol3 = (
+  r: {
+    staffName: string;
+    cat: string;
+    mode?: BrimpPaymentMode;
+  },
+  isMaster: boolean,
+  staffDesig?: string
+): string => {
+  if (isMaster) {
+    return staffDesig ? `${r.staffName}\n${staffDesig}` : r.staffName || '-';
+  }
+  const modeLabel = formatBrimpModeLabel(r.mode);
+  return modeLabel ? `${r.cat || '-'}\nMode: ${modeLabel}` : r.cat || '-';
+};
+
+const formatLedgerCellCol4 = (
+  r: {
+    cat: string;
+    mode?: BrimpPaymentMode;
+    expenseHead?: string;
+    expenseBreakdown?: BrimpExpenseBreakdownItem[];
+    note: string;
+  },
+  isMaster: boolean
+): string => {
+  const modeLabel = formatBrimpModeLabel(r.mode);
+  const breakdownLine = formatBreakdownSummary(r.expenseBreakdown);
+  const headText = breakdownLine
+    ? `Heads: ${breakdownLine}`
+    : r.expenseHead
+    ? `Head: ${r.expenseHead}`
+    : '';
+  const noteText = r.note ? (isMaster ? `Ref: ${r.note}` : r.note) : '';
+  if (isMaster) {
+    const purposeLine = `${r.cat || '-'}${modeLabel ? ` · ${modeLabel}` : ''}`;
+    return [purposeLine, headText, noteText].filter(Boolean).join('\n') || '-';
+  }
+  return [headText, noteText].filter(Boolean).join('\n') || '-';
+};
+
 const cleanImportId = (raw: string, prefix: string, idx: number) => {
   const s = String(raw || '')
     .trim()
@@ -2321,7 +2362,11 @@ export default function App({
     }
 
     const txnTypeStr =
-      data.type === 'income' ? 'অফিসে জমা' : 'অফিস থেকে উত্তোলন';
+      data.type === 'income'
+        ? 'Deposit to Office (অফিসে জমা)'
+        : 'Withdraw from Office (অফিস থেকে উত্তোলন)';
+    const modeLabel = formatBrimpModeLabel(data.mode);
+    const breakdownLine = formatBreakdownSummary(data.expenseBreakdown);
     const bal = Number(data.sb || 0);
     const balNote =
       bal > 0
@@ -2330,33 +2375,54 @@ export default function App({
         ? '(অফিস আপনার নিকট পাওনা রইলো)'
         : undefined;
 
+    const memoRows: Array<{
+      label: string;
+      sublabel?: string;
+      value: string;
+      valueColor?: string;
+      bold?: boolean;
+      highlight?: boolean;
+    }> = [
+      { label: 'Date & Time', value: tsDate },
+      { label: 'Beneficiary', value: data.staffName, bold: true },
+      { label: 'Designation', value: u ? u.desig : '-' },
+      { label: 'Transaction Type', value: txnTypeStr },
+    ];
+    if (modeLabel) {
+      memoRows.push({ label: 'Payment Mode', value: modeLabel });
+    }
+    memoRows.push({ label: 'Purpose', value: data.cat || '-' });
+    if (breakdownLine || data.expenseHead) {
+      memoRows.push({
+        label: breakdownLine ? 'Expense Heads' : 'Expense Head',
+        value: breakdownLine || data.expenseHead || '-',
+      });
+    }
+    memoRows.push(
+      {
+        label: 'TRXN Amount',
+        value: fmt(data.amount),
+        valueColor: data.type === 'income' ? '#0f766e' : '#be123c',
+        bold: true,
+      },
+      {
+        label: 'Current Balance',
+        sublabel: balNote,
+        value: fmt(bal),
+        valueColor: '#2563eb',
+        bold: true,
+        highlight: true,
+      },
+      { label: 'Last Transaction', value: lastTxnStr },
+      { label: 'Reference / Comment', value: data.note || '-' }
+    );
+
     return {
       logoSrc: EMBEDDED_LOGO_B64,
       isStaff: false,
       headerLeft: data.date,
       headerRight: `TRXID: ${getTxnId(data.key)}`,
-      rows: [
-        { label: 'Date & Time', value: tsDate },
-        { label: 'Beneficiary', value: data.staffName, bold: true },
-        { label: 'Designation', value: u ? u.desig : '-' },
-        { label: 'Type (Category)', value: `${txnTypeStr} (${data.cat || '-'})` },
-        {
-          label: 'TRXN Amount',
-          value: fmt(data.amount),
-          valueColor: data.type === 'income' ? '#0f766e' : '#be123c',
-          bold: true,
-        },
-        {
-          label: 'Current Balance',
-          sublabel: balNote,
-          value: fmt(bal),
-          valueColor: '#2563eb',
-          bold: true,
-          highlight: true,
-        },
-        { label: 'Last Transaction', value: lastTxnStr },
-        { label: 'Note', value: data.note || '-' },
-      ],
+      rows: memoRows,
     };
   };
 
@@ -2587,8 +2653,8 @@ export default function App({
         rows: reportData.rows.map((r) => ({
           date: r.date,
           trxId: getTxnId(r.key),
-          col3: reportData.isMaster ? r.staffName : r.cat || '-',
-          col4: reportData.isMaster ? r.cat || '-' : r.note || '-',
+          col3: formatLedgerCellCol3(r, reportData.isMaster, staffData[r.staffId]?.desig),
+          col4: formatLedgerCellCol4(r, reportData.isMaster),
           cashIn: r.isInc ? fmt(r.amount) : '-',
           cashOut: !r.isInc ? fmt(r.amount) : '-',
           balance: fmt(reportData.isMaster ? r.runCen : r.runInd),
@@ -2644,31 +2710,25 @@ export default function App({
       const pdf = await generateOfficerA4Pdf({
         logoSrc: EMBEDDED_LOGO_B64,
         dateStr: `${matchedOfficerAccount.activeMonthLabel} (Printed ${getDhakaDate()})`,
+        periodStart: matchedOfficerAccount.monthStartDate,
+        periodEnd: `${matchedOfficerAccount.activeMonthLabel} (${getDhakaDate()})`,
         staffName: matchedOfficerAccount.staff.name,
         desig: matchedOfficerAccount.staff.desig || 'Officer',
+        openingBalStr: fmt(matchedOfficerAccount.openingBalance),
         balanceStr: fmt(matchedOfficerAccount.closingBalance),
         totalInStr: fmt(matchedOfficerAccount.totalIn),
         totalOutStr: fmt(matchedOfficerAccount.totalOut),
-        rows: [
-          {
-            date: matchedOfficerAccount.monthStartDate,
-            trxId: 'B/F',
-            cat: 'Opening Balance',
-            note: `Balance brought forward before ${matchedOfficerAccount.activeMonthLabel}`,
-            cashIn: '-',
-            cashOut: '-',
-            balance: fmt(matchedOfficerAccount.openingBalance),
-          },
-          ...[...matchedOfficerAccount.logs].reverse().map((r) => ({
-            date: r.date,
-            trxId: getTxnId(r.key),
-            cat: r.cat || '-',
-            note: r.note || '-',
-            cashIn: r.type === 'income' ? fmt(r.amount) : '-',
-            cashOut: r.type !== 'income' ? fmt(r.amount) : '-',
-            balance: fmt(r.runningBal),
-          })),
-        ],
+        rows: [...matchedOfficerAccount.logs].reverse().map((r) => ({
+          date: r.date,
+          trxId: getTxnId(r.key),
+          col3: formatLedgerCellCol3(r, false),
+          col4: formatLedgerCellCol4(r, false),
+          cat: r.cat || '-',
+          note: r.note || '-',
+          cashIn: r.type === 'income' ? fmt(r.amount) : '-',
+          cashOut: r.type !== 'income' ? fmt(r.amount) : '-',
+          balance: fmt(r.runningBal),
+        })),
         signal: task.signal,
         onProgress: (pct, detail) => task.update(pct, detail),
       });
@@ -2718,8 +2778,8 @@ export default function App({
       `Month: ${matchedOfficerAccount.activeMonthLabel}`,
       bnSummary,
       bnOpeningSummary,
-      `Month Cash In: ${fmt(matchedOfficerAccount.totalIn)}`,
-      `Month Cash Out: ${fmt(matchedOfficerAccount.totalOut)}`,
+      `Month Deposit: ${fmt(matchedOfficerAccount.totalIn)}`,
+      `Month Withdraw: ${fmt(matchedOfficerAccount.totalOut)}`,
       `Closing Balance: ${fmt(matchedOfficerAccount.closingBalance)}`,
       `Transactions: ${matchedOfficerAccount.logs.length}`,
     ].join('\n');
@@ -2930,8 +2990,8 @@ export default function App({
       `Period: ${reportStart} to ${reportEnd}`,
       `Entries: ${reportData.rows.length}`,
       `Opening Balance: ${fmt(reportData.openingBal)}`,
-      `Total Cash In: ${fmt(reportData.totalIn)}`,
-      `Total Cash Out: ${fmt(reportData.totalOut)}`,
+      `Total Deposit: ${fmt(reportData.totalIn)}`,
+      `Total Withdraw: ${fmt(reportData.totalOut)}`,
       `Closing Balance: ${fmt(reportData.closingBal)}`,
     ].join('\n');
     try {
@@ -3840,10 +3900,10 @@ export default function App({
                             <tr className="bg-slate-100 text-[8.5px] text-slate-700 border-b border-slate-200">
                               <th className="p-2 border border-slate-300 text-left">DATE</th>
                               <th className="p-2 border border-slate-300 text-left">TRXID</th>
-                              <th className="p-2 border border-slate-300 text-left">CATEGORY</th>
-                              <th className="p-2 border border-slate-300 text-left">PARTICULARS</th>
-                              <th className="p-2 border border-slate-300 text-right">CASH IN</th>
-                              <th className="p-2 border border-slate-300 text-right">CASH OUT</th>
+                              <th className="p-2 border border-slate-300 text-left">PURPOSE &amp; MODE</th>
+                              <th className="p-2 border border-slate-300 text-left">DETAILS / COMMENT</th>
+                              <th className="p-2 border border-slate-300 text-right">DEPOSIT</th>
+                              <th className="p-2 border border-slate-300 text-right">WITHDRAW</th>
                               <th className="p-2 border border-slate-300 text-right">BALANCE</th>
                             </tr>
                           </thead>
@@ -3867,8 +3927,12 @@ export default function App({
                                 <tr key={r.key} className="text-[9px]">
                                   <td className="p-2 border border-slate-300 text-slate-700">{r.date}</td>
                                   <td className="p-2 border border-slate-300 text-slate-700 font-mono">{getTxnId(r.key)}</td>
-                                  <td className="p-2 border border-slate-300 text-slate-700">{r.cat || '-'}</td>
-                                  <td className="p-2 border border-slate-300 text-slate-700">{r.note || '-'}</td>
+                                  <td className="p-2 border border-slate-300 text-slate-700 whitespace-pre-line">
+                                    {formatLedgerCellCol3(r, false)}
+                                  </td>
+                                  <td className="p-2 border border-slate-300 text-slate-700 whitespace-pre-line">
+                                    {formatLedgerCellCol4(r, false)}
+                                  </td>
                                   <td className="p-2 border border-slate-300 text-right text-teal-700">
                                     {isInc ? fmt(r.amount) : '-'}
                                   </td>
@@ -3889,10 +3953,10 @@ export default function App({
                             OPENING BALANCE: <span className="text-slate-900">{fmt(matchedOfficerAccount.openingBalance)}</span>
                           </p>
                           <p className="text-[10px] font-bold text-slate-700">
-                            TOTAL IN: <span className="text-teal-700">{fmt(matchedOfficerAccount.totalIn)}</span>
+                            TOTAL DEPOSIT: <span className="text-teal-700">{fmt(matchedOfficerAccount.totalIn)}</span>
                           </p>
                           <p className="text-[10px] font-bold text-slate-700">
-                            TOTAL OUT: <span className="text-rose-700">{fmt(matchedOfficerAccount.totalOut)}</span>
+                            TOTAL WITHDRAW: <span className="text-rose-700">{fmt(matchedOfficerAccount.totalOut)}</span>
                           </p>
                           <p className="text-xs font-black text-slate-900 pt-1">
                             CLOSING BALANCE: <span className="text-blue-700">{fmt(matchedOfficerAccount.closingBalance)}</span>
@@ -6399,7 +6463,7 @@ export default function App({
                       </div>
                       <div className="p-2.5 rounded-xl bg-[var(--bg-main)] border border-[var(--border-color)]">
                         <span className="text-[10px] font-semibold text-[var(--text-secondary)] block">
-                          Total Cash In
+                          Total Deposit
                         </span>
                         <span className="text-[13px] font-extrabold text-[var(--accent)] tabular-nums block mt-0.5 truncate">
                           +{fmt(reportData.totalIn)}
@@ -6407,7 +6471,7 @@ export default function App({
                       </div>
                       <div className="p-2.5 rounded-xl bg-[var(--bg-main)] border border-[var(--border-color)]">
                         <span className="text-[10px] font-semibold text-[var(--text-secondary)] block">
-                          Total Cash Out
+                          Total Withdraw
                         </span>
                         <span className="text-[13px] font-extrabold text-[var(--danger)] tabular-nums block mt-0.5 truncate">
                           -{fmt(reportData.totalOut)}
@@ -6447,6 +6511,9 @@ export default function App({
                       <div className="divide-y divide-[var(--border-color)]">
                         {[...reportData.rows].reverse().map((r) => {
                           const runBal = reportData.isMaster ? r.runCen : r.runInd;
+                          const modeLabel = formatBrimpModeLabel(r.mode);
+                          const breakdownLine = formatBreakdownSummary(r.expenseBreakdown);
+                          const headSummary = breakdownLine || r.expenseHead || '';
                           return (
                             <button
                               key={r.key}
@@ -6460,6 +6527,9 @@ export default function App({
                                   type: r.type,
                                   date: r.date,
                                   cat: r.cat,
+                                  mode: r.mode,
+                                  expenseHead: r.expenseHead,
+                                  expenseBreakdown: r.expenseBreakdown,
                                   note: r.note,
                                   ts: r.ts,
                                   sb: r.runInd,
@@ -6476,13 +6546,29 @@ export default function App({
                                   <span className="text-[var(--accent)] font-bold">
                                     {getTxnId(r.key)}
                                   </span>
+                                  {modeLabel && (
+                                    <>
+                                      <span aria-hidden="true">·</span>
+                                      <span className="font-sans font-semibold text-[var(--text-primary)]">
+                                        {modeLabel}
+                                      </span>
+                                    </>
+                                  )}
                                 </div>
                                 <p className="text-[12.5px] font-bold text-[var(--text-primary)] truncate mt-0.5">
-                                  {reportData.isMaster ? r.staffName : r.cat || '-'}
+                                  {reportData.isMaster
+                                    ? `${r.staffName}${staffData[r.staffId]?.desig ? ` (${staffData[r.staffId].desig})` : ''}`
+                                    : r.cat || '-'}
                                 </p>
-                                {(reportData.isMaster ? r.cat : r.note) && (
+                                {(reportData.isMaster || headSummary || r.note) && (
                                   <p className="text-[11px] text-[var(--text-secondary)] truncate mt-0.5">
-                                    {reportData.isMaster ? r.cat : r.note}
+                                    {[
+                                      reportData.isMaster ? r.cat : '',
+                                      headSummary ? `Heads: ${headSummary}` : '',
+                                      r.note || '',
+                                    ]
+                                      .filter(Boolean)
+                                      .join(' · ')}
                                   </p>
                                 )}
                               </div>
@@ -6589,16 +6675,16 @@ export default function App({
                             {reportData.isMaster ? (
                               <>
                                 <th className="p-2 border border-slate-300 text-left">PERSONNEL</th>
-                                <th className="p-2 border border-slate-300 text-left">CATEGORY</th>
+                                <th className="p-2 border border-slate-300 text-left">PURPOSE &amp; DETAILS</th>
                               </>
                             ) : (
                               <>
-                                <th className="p-2 border border-slate-300 text-left">CATEGORY</th>
-                                <th className="p-2 border border-slate-300 text-left">PARTICULARS</th>
+                                <th className="p-2 border border-slate-300 text-left">PURPOSE &amp; MODE</th>
+                                <th className="p-2 border border-slate-300 text-left">DETAILS / COMMENT</th>
                               </>
                             )}
-                            <th className="p-2 border border-slate-300 text-right">CASH IN</th>
-                            <th className="p-2 border border-slate-300 text-right">CASH OUT</th>
+                            <th className="p-2 border border-slate-300 text-right">DEPOSIT</th>
+                            <th className="p-2 border border-slate-300 text-right">WITHDRAW</th>
                             <th className="p-2 border border-slate-300 text-right">
                               {reportData.isMaster ? 'C. BALANCE' : 'BALANCE'}
                             </th>
@@ -6619,25 +6705,22 @@ export default function App({
                               <td className="p-2 border border-slate-300 text-slate-700 font-mono">
                                 {getTxnId(r.key)}
                               </td>
-                              {reportData.isMaster ? (
-                                <>
-                                  <td className="p-2 border border-slate-300 text-slate-800 font-semibold">
-                                    {r.staffName}
-                                  </td>
-                                  <td className="p-2 border border-slate-300 text-slate-700">
-                                    {r.cat || '-'}
-                                  </td>
-                                </>
-                              ) : (
-                                <>
-                                  <td className="p-2 border border-slate-300 text-slate-700">
-                                    {r.cat || '-'}
-                                  </td>
-                                  <td className="p-2 border border-slate-300 text-slate-700">
-                                    {r.note || '-'}
-                                  </td>
-                                </>
-                              )}
+                              <td
+                                className={`p-2 border border-slate-300 whitespace-pre-line ${
+                                  reportData.isMaster
+                                    ? 'text-slate-800 font-semibold'
+                                    : 'text-slate-700'
+                                }`}
+                              >
+                                {formatLedgerCellCol3(
+                                  r,
+                                  reportData.isMaster,
+                                  staffData[r.staffId]?.desig
+                                )}
+                              </td>
+                              <td className="p-2 border border-slate-300 text-slate-700 whitespace-pre-line">
+                                {formatLedgerCellCol4(r, reportData.isMaster)}
+                              </td>
                               <td className="p-2 border border-slate-300 text-right text-teal-700">
                                 {r.isInc ? fmt(r.amount) : '-'}
                               </td>
@@ -6661,10 +6744,10 @@ export default function App({
                         id="report-summary"
                       >
                         <p className="text-[10px] uppercase font-bold text-slate-700">
-                          Total Cash In: <span className="text-teal-700">{fmt(reportData.totalIn)}</span>
+                          Total Deposit: <span className="text-teal-700">{fmt(reportData.totalIn)}</span>
                         </p>
                         <p className="text-[10px] uppercase font-bold text-slate-700">
-                          Total Cash Out: <span className="text-rose-700">{fmt(reportData.totalOut)}</span>
+                          Total Withdraw: <span className="text-rose-700">{fmt(reportData.totalOut)}</span>
                         </p>
                         <p className="text-xs uppercase font-black text-slate-900 border-t border-slate-300 pt-2 mt-2">
                           Closing Balance as on {reportEnd}:{' '}
@@ -7220,8 +7303,10 @@ export default function App({
 
                         const txnTypeStr =
                           data.type === 'income'
-                            ? 'অফিসে জমা'
-                            : 'অফিস থেকে উত্তোলন';
+                            ? 'Deposit to Office (অফিসে জমা)'
+                            : 'Withdraw from Office (অফিস থেকে উত্তোলন)';
+                        const modeLabel = formatBrimpModeLabel(data.mode);
+                        const breakdownLine = formatBreakdownSummary(data.expenseBreakdown);
 
                         return (
                           <div
@@ -7318,12 +7403,40 @@ export default function App({
                                   </div>
                                   <div className="nexus-row !border-slate-100">
                                     <span className="nexus-key !text-slate-500">
-                                      Type (Category)
+                                      Transaction Type
                                     </span>
                                     <span className="nexus-val !text-slate-800">
-                                      : {txnTypeStr} ({data.cat || '-'})
+                                      : {txnTypeStr}
                                     </span>
                                   </div>
+                                  {modeLabel && (
+                                    <div className="nexus-row !border-slate-100">
+                                      <span className="nexus-key !text-slate-500">
+                                        Payment Mode
+                                      </span>
+                                      <span className="nexus-val !text-slate-800">
+                                        : {modeLabel}
+                                      </span>
+                                    </div>
+                                  )}
+                                  <div className="nexus-row !border-slate-100">
+                                    <span className="nexus-key !text-slate-500">
+                                      Purpose
+                                    </span>
+                                    <span className="nexus-val !text-slate-800">
+                                      : {data.cat || '-'}
+                                    </span>
+                                  </div>
+                                  {(breakdownLine || data.expenseHead) && (
+                                    <div className="nexus-row !border-slate-100">
+                                      <span className="nexus-key !text-slate-500">
+                                        {breakdownLine ? 'Expense Heads' : 'Expense Head'}
+                                      </span>
+                                      <span className="nexus-val !text-slate-800">
+                                        : {breakdownLine || data.expenseHead}
+                                      </span>
+                                    </div>
+                                  )}
                                   <div className="nexus-row !border-slate-100">
                                     <span className="nexus-key !text-slate-500">
                                       TRXN Amount
@@ -7372,7 +7485,7 @@ export default function App({
                                   </div>
                                   <div className="nexus-row !border-slate-100">
                                     <span className="nexus-key !text-slate-500">
-                                      Note
+                                      Reference / Comment
                                     </span>
                                     <span className="nexus-val !text-slate-700">
                                       : {data.note || '-'}

@@ -414,6 +414,7 @@ export interface LedgerPdfOptions {
     name: string;
     desig: string;
     phone: string;
+    rightLabel?: string;
   } | null;
   openingBalStr: string;
   rows: LedgerPdfRowInput[];
@@ -454,10 +455,10 @@ export async function generateLedgerA4Pdf(opts: LedgerPdfOptions): Promise<jsPDF
   const cols: TableColumnSpec[] = [
     { label: 'DATE', width: 112, align: 'left' },
     { label: 'TRXID', width: 118, align: 'left', mono: true },
-    { label: isMaster ? 'PERSONNEL' : 'CATEGORY', width: 196, align: 'left' },
-    { label: isMaster ? 'CATEGORY' : 'PARTICULARS', width: 254, align: 'left' },
-    { label: 'CASH IN', width: 142, align: 'right' },
-    { label: 'CASH OUT', width: 142, align: 'right' },
+    { label: isMaster ? 'PERSONNEL' : 'PURPOSE & MODE', width: 196, align: 'left' },
+    { label: isMaster ? 'PURPOSE & DETAILS' : 'DETAILS / COMMENT', width: 254, align: 'left' },
+    { label: 'DEPOSIT', width: 142, align: 'right' },
+    { label: 'WITHDRAW', width: 142, align: 'right' },
     { label: isMaster ? 'C. BALANCE' : 'BALANCE', width: CONTENT_W - (112 + 118 + 196 + 254 + 142 + 142), align: 'right' },
   ];
 
@@ -589,7 +590,7 @@ export async function generateLedgerA4Pdf(opts: LedgerPdfOptions): Promise<jsPDF
       ctx.textAlign = 'right';
       ctx.fillStyle = '#64748b';
       ctx.font = `700 12.5px ${FONT_SANS}`;
-      ctx.fillText('CONTACT', A4_PX_W - PAGE_MARGIN_X - 18, y + 16);
+      ctx.fillText(staffMeta.rightLabel || 'CONTACT', A4_PX_W - PAGE_MARGIN_X - 18, y + 16);
       ctx.fillStyle = '#0f172a';
       ctx.font = `800 14.5px ${FONT_SANS}`;
       ctx.fillText(staffMeta.phone || '-', A4_PX_W - PAGE_MARGIN_X - 18, y + 40);
@@ -651,13 +652,13 @@ export async function generateLedgerA4Pdf(opts: LedgerPdfOptions): Promise<jsPDF
       ctx.textAlign = 'right';
       ctx.textBaseline = 'top';
 
-      ctx.fillStyle = '#334155';
+      ctx.fillStyle = '#0f766e';
       ctx.font = `700 15px ${FONT_SANS}`;
-      ctx.fillText(`TOTAL CASH IN: ${totalInStr}`, A4_PX_W - PAGE_MARGIN_X, y);
+      ctx.fillText(`TOTAL DEPOSIT: ${totalInStr}`, A4_PX_W - PAGE_MARGIN_X, y);
       y += 24;
 
-      ctx.fillStyle = '#334155';
-      ctx.fillText(`TOTAL CASH OUT: ${totalOutStr}`, A4_PX_W - PAGE_MARGIN_X, y);
+      ctx.fillStyle = '#be123c';
+      ctx.fillText(`TOTAL WITHDRAW: ${totalOutStr}`, A4_PX_W - PAGE_MARGIN_X, y);
       y += 28;
 
       ctx.strokeStyle = '#cbd5e1';
@@ -840,14 +841,19 @@ export async function generateSummaryA4Pdf(opts: {
 export async function generateOfficerA4Pdf(opts: {
   logoSrc: string;
   dateStr: string;
+  periodStart?: string;
+  periodEnd?: string;
   staffName: string;
   desig: string;
+  openingBalStr?: string;
   balanceStr: string;
   totalInStr: string;
   totalOutStr: string;
   rows: Array<{
     date: string;
     trxId: string;
+    col3?: string;
+    col4?: string;
     cat: string;
     note: string;
     cashIn: string;
@@ -860,8 +866,11 @@ export async function generateOfficerA4Pdf(opts: {
   const {
     logoSrc,
     dateStr,
+    periodStart,
+    periodEnd,
     staffName,
     desig,
+    openingBalStr,
     balanceStr,
     totalInStr,
     totalOutStr,
@@ -872,20 +881,21 @@ export async function generateOfficerA4Pdf(opts: {
 
   return generateLedgerA4Pdf({
     logoSrc,
-    periodStart: rows.length > 0 ? rows[0].date : dateStr,
-    periodEnd: dateStr,
+    periodStart: periodStart || (rows.length > 0 ? rows[0].date : dateStr),
+    periodEnd: periodEnd || dateStr,
     isMaster: false,
     staffMeta: {
       name: staffName,
       desig: desig || 'Officer',
       phone: balanceStr,
+      rightLabel: 'CURRENT BALANCE',
     },
-    openingBalStr: 'BDT 0.00',
+    openingBalStr: openingBalStr || 'BDT 0.00',
     rows: rows.map((r) => ({
       date: r.date,
       trxId: r.trxId,
-      col3: r.cat || '-',
-      col4: r.note || '-',
+      col3: r.col3 ?? (r.cat || '-'),
+      col4: r.col4 ?? (r.note || '-'),
       cashIn: r.cashIn,
       cashOut: r.cashOut,
       balance: r.balance,
