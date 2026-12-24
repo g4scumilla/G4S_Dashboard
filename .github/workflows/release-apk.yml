@@ -22,6 +22,10 @@ on:
         description: 'GitHub Release tag (e.g. app-latest)'
         required: false
         default: 'app-latest'
+      release_notes:
+        description: 'Optional custom release notes shown in the in-app Update dialog (one line per item)'
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -37,6 +41,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 50
 
       - name: Determine release tag and portal URL
         id: meta
@@ -204,22 +210,113 @@ jobs:
 
       - name: Prepare APK and version metadata assets
         shell: bash
+        env:
+          VERSION_CODE: ${{ steps.appver.outputs.version_code }}
+          VERSION_NAME: ${{ steps.appver.outputs.version_name }}
+          CUSTOM_NOTES: ${{ github.event.inputs.release_notes }}
+          SIGNING_MODE: ${{ env.SIGNING_MODE }}
+          PREV_META: ${{ runner.temp }}/prev-app-version.json
         run: |
           cp android-webview/app/build/outputs/apk/release/app-release.apk app-release.apk
           APKSIGNER="$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -name apksigner -type f 2>/dev/null | sort -V | tail -n 1)"
           if [ -n "$APKSIGNER" ]; then
             "$APKSIGNER" verify --print-certs app-release.apk
           fi
-          UPDATED_AT="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
-          cat > app-version.json <<EOF
-          {
-            "versionCode": ${{ steps.appver.outputs.version_code }},
-            "versionName": "${{ steps.appver.outputs.version_name }}",
-            "apkUrl": "https://github.com/g4scumilla/G4S_Dashboard/releases/latest/download/app-release.apk",
-            "releasePageUrl": "https://github.com/g4scumilla/G4S_Dashboard/releases/latest",
-            "updatedAt": "$UPDATED_AT"
+
+          python3 - <<'PY'
+          import datetime
+          import json
+          import os
+          import re
+          import subprocess
+
+          version_code = int(os.environ["VERSION_CODE"])
+          version_name = os.environ["VERSION_NAME"].strip()
+          custom_notes = os.environ.get("CUSTOM_NOTES", "").strip()
+          signing_mode = os.environ.get("SIGNING_MODE", "unknown").strip()
+          prev_meta_path = os.environ.get("PREV_META", "")
+          updated_at = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+          def run_git(args):
+              try:
+                  res = subprocess.run(["git"] + args, capture_output=True, text=True, check=False)
+                  return res.stdout.strip() if res.returncode == 0 else ""
+              except Exception:
+                  return ""
+
+          current_sha = run_git(["rev-parse", "HEAD"])
+          prev_sha = ""
+          if prev_meta_path and os.path.exists(prev_meta_path):
+              try:
+                  with open(prev_meta_path, "r", encoding="utf-8") as f:
+                      prev_data = json.load(f)
+                  if isinstance(prev_data, dict):
+                      prev_sha = str(prev_data.get("lastCommitSha") or "").strip()
+              except Exception:
+                  prev_sha = ""
+
+          def clean_lines(raw_text):
+              out = []
+              seen = set()
+              for line in raw_text.splitlines():
+                  s = re.sub(r"^[-*•]\s+", "", line.strip())
+                  s = re.sub(r"\s+", " ", s).strip()
+                  if not s:
+                      continue
+                  low = s.lower()
+                  if "github" in low or "merge pull request" in low or "merge branch" in low:
+                      continue
+                  if re.match(r"^(chore|ci|wip)(\(.+\))?:", low):
+                      continue
+                  if low in seen:
+                      continue
+                  seen.add(low)
+                  out.append(s)
+              return out
+
+          notes_lines = []
+          if custom_notes:
+              notes_lines = clean_lines(custom_notes)
+
+          if not notes_lines:
+              log_out = ""
+              if prev_sha and re.match(r"^[0-9a-f]{7,40}$", prev_sha) and prev_sha != current_sha:
+                  # Verify prev_sha exists in fetched history before ranging
+                  exists = subprocess.run(["git", "cat-file", "-e", f"{prev_sha}^{{commit}}"], capture_output=True).returncode == 0
+                  if exists:
+                      log_out = run_git(["log", f"{prev_sha}..HEAD", "--no-merges", "--pretty=format:%s"])
+              if not log_out:
+                  log_out = run_git(["log", "-n", "12", "--no-merges", "--pretty=format:%s"])
+              notes_lines = clean_lines(log_out)[:12]
+
+          if not notes_lines:
+              notes_lines = ["Improvements, bug fixes, and stability updates"]
+
+          release_notes_text = "\n".join(notes_lines)
+
+          meta = {
+              "versionCode": version_code,
+              "versionName": version_name,
+              "apkUrl": "https://github.com/g4scumilla/G4S_Dashboard/releases/latest/download/app-release.apk",
+              "releasePageUrl": "https://github.com/g4scumilla/G4S_Dashboard/releases/latest",
+              "releaseNotes": release_notes_text,
+              "lastCommitSha": current_sha,
+              "updatedAt": updated_at,
           }
-          EOF
+          with open("app-version.json", "w", encoding="utf-8") as f:
+              json.dump(meta, f, ensure_ascii=False, indent=2)
+
+          bullet_block = "\n".join(f"- {line}" for line in notes_lines)
+          body = (
+              f"{bullet_block}\n\n"
+              f"Version: v{version_name} (Build {version_code})\n"
+              f"Signing mode: {signing_mode}\n\n"
+              'If Android shows "package conflicts with an existing package" when installing, uninstall the older G4SCumilla app once and install this APK.\n'
+          )
+          with open("release-body.md", "w", encoding="utf-8") as f:
+              f.write(body)
+          print("Prepared release notes:\n" + release_notes_text)
+          PY
 
       - name: Upload APK workflow artifact
         uses: actions/upload-artifact@v4
@@ -233,13 +330,8 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.meta.outputs.tag }}
-          name: "G4S Cumilla Portal Android App v${{ steps.appver.outputs.version_name }}"
-          body: |
-            Android WebView APK for G4S Cumilla Branch Provident Fund Inclusion & ID Card Portal.
-            Version: v${{ steps.appver.outputs.version_name }} (Build ${{ steps.appver.outputs.version_code }})
-            Signing mode: ${{ env.SIGNING_MODE }}
-
-            If Android shows "package conflicts with an existing package" when installing, uninstall the older G4SCumilla app once and install this APK.
+          name: "G4S Cumilla Dashboard Android App v${{ steps.appver.outputs.version_name }}"
+          body_path: release-body.md
           make_latest: true
           files: |
             app-release.apk

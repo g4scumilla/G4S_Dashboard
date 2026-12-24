@@ -6,6 +6,9 @@
   "functions": {
     "api/nid-scan.ts": {
       "maxDuration": 60
+    },
+    "api/download-app.ts": {
+      "maxDuration": 60
     }
   },
   "rewrites": [
