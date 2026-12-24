@@ -21123,127 +21123,106 @@ body.ata-um-modal-open {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 12px;
-  border: 1px solid var(--border-hairline, rgba(148, 163, 184, 0.32));
-  border-radius: 14px;
-  background: var(--bg-surface);
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
 html.dark #tools-user-management-view .ata-um-shell-card {
-  border-color: rgba(148, 163, 184, 0.2);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+  border-color: transparent;
+  box-shadow: none;
 }
 
-/* Command Toolbar */
-.ata-um-toolbar {
+/* BRIMP-Style Toolbar Card */
+#tools-user-management-view .ata-um-toolbar {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--bg-surface);
 }
 
-.ata-um-toolbar-top {
+#tools-user-management-view .ata-um-toolbar-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  flex-wrap: wrap;
 }
 
-.ata-um-role-tabs {
+.ata-um-summary-heading {
+  margin: 0;
   display: inline-flex;
   align-items: center;
-  gap: 2px;
-  padding: 3px;
-  border-radius: 10px;
-  border: 1px solid var(--border-hairline, rgba(148, 163, 184, 0.32));
-  background: var(--bg-page);
+  gap: 8px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  min-width: 0;
 }
 
-html.dark .ata-um-role-tabs {
-  border-color: rgba(148, 163, 184, 0.2);
-  background: rgba(15, 23, 42, 0.55);
-}
-
-.ata-um-role-tab {
+.ata-um-summary-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  min-height: 30px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--text-muted);
-  font-family: inherit;
-  font-size: 0.74rem;
-  font-weight: 600;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+  background: var(--accent-emerald-soft);
+  border: 1px solid var(--accent-emerald-border);
+  color: var(--accent-emerald);
+  flex-shrink: 0;
 }
 
-.ata-um-role-tab:hover {
-  color: var(--text-primary);
+.ata-um-summary-icon svg {
+  width: 12px;
+  height: 12px;
 }
 
-.ata-um-role-tab.is-active {
-  background: var(--bg-surface);
-  color: var(--accent-emerald-deep, #065f46);
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
-}
-
-html.dark .ata-um-role-tab.is-active {
-  background: rgba(30, 41, 59, 0.95);
-  color: #6ee7b7;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
-}
-
-.ata-um-tab-num {
-  font-variant-numeric: tabular-nums;
-  font-size: 0.68rem;
+.ata-um-summary-caption {
+  font-size: 0.76rem;
   font-weight: 700;
-  opacity: 0.76;
-}
-
-.ata-um-role-tab.is-active .ata-um-tab-num {
-  opacity: 1;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .ata-um-toolbar-actions {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  margin-left: auto;
+  flex-shrink: 0;
 }
 
 .ata-um-icon-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
-  min-width: 36px;
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
   padding: 0;
-  border-radius: 9px;
-  border: 1px solid var(--border-hairline, rgba(148, 163, 184, 0.34));
-  background: var(--bg-page);
-  color: var(--text-secondary);
+  border-radius: 8px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-subtle);
+  color: var(--text-muted);
   cursor: pointer;
   transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
 }
 
 .ata-um-icon-btn svg {
-  width: 15px;
-  height: 15px;
+  width: 13px;
+  height: 13px;
 }
 
 .ata-um-icon-btn:hover,
 .ata-um-icon-btn:focus-visible {
-  border-color: var(--accent-emerald, #059669);
-  background: var(--accent-emerald-soft, #ecfdf5);
-  color: var(--accent-emerald-deep, #065f46);
+  border-color: var(--accent-emerald);
+  background: var(--accent-emerald-soft);
+  color: var(--accent-emerald);
   outline: none;
 }
 
@@ -21251,50 +21230,56 @@ html.dark .ata-um-role-tab.is-active {
   animation: ataDashSpin 0.8s linear infinite;
 }
 
-html.dark .ata-um-icon-btn {
-  border-color: rgba(148, 163, 184, 0.24);
-  background: rgba(15, 23, 42, 0.48);
-  color: #cbd5e1;
-}
-
-html.dark .ata-um-icon-btn:hover,
-html.dark .ata-um-icon-btn:focus-visible {
-  border-color: #34d399;
-  background: rgba(16, 185, 129, 0.16);
-  color: #6ee7b7;
-}
-
 .ata-um-add-btn {
-  min-height: 36px;
-  height: 36px;
-  padding: 0 12px;
-  border-radius: 9px;
-  font-size: 0.76rem;
-  font-weight: 700;
-  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   gap: 5px;
+  height: 30px;
+  min-height: 30px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--accent-emerald-border);
+  background: var(--accent-emerald-soft);
+  color: var(--accent-emerald);
+  font-family: inherit;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.ata-um-add-btn svg {
+  width: 12px;
+  height: 12px;
+}
+
+.ata-um-add-btn:hover,
+.ata-um-add-btn:focus-visible {
+  border-color: var(--accent-emerald);
+  outline: none;
 }
 
 /* Search Row */
 .ata-um-search-row {
   display: flex;
   align-items: center;
-  gap: 10px;
 }
 
 .ata-um-search-wrap {
   position: relative;
   display: flex;
   align-items: center;
-  flex: 1 1 auto;
+  width: 100%;
   min-width: 0;
 }
 
 .ata-um-search-icon {
   position: absolute;
-  left: 10px;
-  width: 14px;
-  height: 14px;
+  left: 11px;
+  width: 13px;
+  height: 13px;
   color: var(--text-muted);
   pointer-events: none;
 }
@@ -21302,33 +21287,22 @@ html.dark .ata-um-icon-btn:focus-visible {
 .ata-um-search-input {
   width: 100%;
   height: 36px;
-  padding: 0 32px 0 31px;
-  border-radius: 9px;
-  border: 1px solid var(--border-hairline, rgba(148, 163, 184, 0.34));
-  background: var(--bg-page);
+  padding: 0 32px 0 32px;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-subtle);
   color: var(--text-primary);
   font-family: inherit;
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   box-sizing: border-box;
   transition: border-color 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
 }
 
 .ata-um-search-input:focus {
-  border-color: var(--accent-emerald, #059669);
+  border-color: var(--accent-emerald);
   background: var(--bg-surface);
   box-shadow: 0 0 0 2.5px rgba(16, 185, 129, 0.14);
   outline: none;
-}
-
-html.dark .ata-um-search-input {
-  border-color: rgba(148, 163, 184, 0.22);
-  background: rgba(15, 23, 42, 0.5);
-  color: #f8fafc;
-}
-
-html.dark .ata-um-search-input:focus {
-  background: rgba(15, 23, 42, 0.9);
-  border-color: #34d399;
 }
 
 .ata-um-search-clear {
@@ -21357,313 +21331,338 @@ html.dark .ata-um-search-input:focus {
   color: var(--text-primary);
 }
 
-.ata-um-summary-caption {
-  flex-shrink: 0;
-  font-size: 0.7rem;
-  font-weight: 600;
-  color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-/* Divided Minimal User Directory List */
-#tools-user-management-view .ata-um-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  border: 1px solid var(--border-hairline, rgba(148, 163, 184, 0.28));
-  border-radius: 11px;
-  background: var(--bg-surface);
-  overflow: hidden;
-}
-
-html.dark #tools-user-management-view .ata-um-list {
-  border-color: rgba(148, 163, 184, 0.18);
-  background: rgba(15, 23, 42, 0.42);
-}
-
-#tools-user-management-view .ata-um-list:has(.ata-um-empty) {
-  border-style: dashed;
-}
-
-#tools-user-management-view .ata-um-empty {
-  border: 0;
-  border-radius: 0;
-  padding: 26px 16px;
-  font-size: 0.79rem;
-}
-
-#tools-user-management-view .ata-um-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: nowrap;
-  gap: 10px;
-  padding: 10px 12px;
-  border: 0;
-  border-bottom: 1px solid var(--border-hairline, rgba(148, 163, 184, 0.2));
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-  transition: background-color 140ms ease;
-}
-
-#tools-user-management-view .ata-um-item:last-child {
-  border-bottom: 0;
-}
-
-#tools-user-management-view .ata-um-item:hover {
-  background: rgba(15, 23, 42, 0.025);
-}
-
-html.dark #tools-user-management-view .ata-um-item {
-  border-bottom-color: rgba(148, 163, 184, 0.14);
-}
-
-html.dark #tools-user-management-view .ata-um-item:hover {
-  background: rgba(148, 163, 184, 0.06);
-}
-
-#tools-user-management-view .ata-um-item.is-self-row {
-  background: rgba(16, 185, 129, 0.045);
-}
-
-html.dark #tools-user-management-view .ata-um-item.is-self-row {
-  background: rgba(16, 185, 129, 0.08);
-}
-
-.ata-um-avatar {
-  width: 36px;
-  height: 36px;
-  min-width: 36px;
-  border-radius: 10px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.74rem;
-  font-weight: 800;
-  letter-spacing: 0.02em;
-  flex-shrink: 0;
-}
-
-.ata-um-avatar.is-officer {
-  background: rgba(16, 185, 129, 0.11);
-  color: #047857;
-  border: 1px solid rgba(16, 185, 129, 0.24);
-}
-
-.ata-um-avatar.is-admin {
-  background: rgba(220, 38, 38, 0.09);
-  color: #b91c1c;
-  border: 1px solid rgba(220, 38, 38, 0.22);
-}
-
-.ata-um-avatar.is-developer {
-  background: rgba(79, 70, 229, 0.11);
-  color: #4338ca;
-  border: 1px solid rgba(79, 70, 229, 0.26);
-}
-
-html.dark .ata-um-avatar.is-officer {
-  background: rgba(16, 185, 129, 0.16);
-  color: #6ee7b7;
-  border-color: rgba(52, 211, 153, 0.3);
-}
-
-html.dark .ata-um-avatar.is-admin {
-  background: rgba(239, 68, 68, 0.16);
-  color: #fca5a5;
-  border-color: rgba(248, 113, 113, 0.3);
-}
-
-html.dark .ata-um-avatar.is-developer {
-  background: rgba(99, 102, 241, 0.2);
-  color: #a5b4fc;
-  border-color: rgba(129, 140, 248, 0.36);
-}
-
-#tools-user-management-view .ata-um-item-main {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-  flex: 1 1 auto;
-}
-
-#tools-user-management-view .ata-um-item-top {
-  display: flex;
-  align-items: center;
+/* 4-Column Role Filter Grid matching BRIMP Users */
+.ata-um-role-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px;
-  flex-wrap: wrap;
+  width: 100%;
 }
 
-#tools-user-management-view .ata-um-item-name {
-  font-size: 0.83rem;
-  font-weight: 700;
-  color: var(--text-heading, var(--text-primary));
-  line-height: 1.25;
-}
-
-#tools-user-management-view .ata-um-item-code {
-  padding: 0;
-  border-radius: 0;
-  background: transparent;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 0.72rem;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  color: var(--text-muted);
-}
-
-html.dark #tools-user-management-view .ata-um-item-code {
-  background: transparent;
-  color: #94a3b8;
-}
-
-.ata-um-role-tag {
-  font-size: 0.62rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  padding: 1px 5px;
-  border-radius: 4px;
-  line-height: 1.35;
-}
-
-.ata-um-role-tag.is-officer {
-  background: rgba(16, 185, 129, 0.1);
-  color: #047857;
-}
-
-.ata-um-role-tag.is-admin {
-  background: rgba(220, 38, 38, 0.1);
-  color: #b91c1c;
-}
-
-.ata-um-role-tag.is-developer {
-  background: rgba(79, 70, 229, 0.12);
-  color: #4338ca;
-}
-
-html.dark .ata-um-role-tag.is-officer {
-  background: rgba(16, 185, 129, 0.18);
-  color: #6ee7b7;
-}
-
-html.dark .ata-um-role-tag.is-admin {
-  background: rgba(239, 68, 68, 0.18);
-  color: #fca5a5;
-}
-
-html.dark .ata-um-role-tag.is-developer {
-  background: rgba(99, 102, 241, 0.22);
-  color: #a5b4fc;
-}
-
-.ata-um-you-tag {
-  font-size: 0.62rem;
-  font-weight: 700;
-  color: var(--accent-emerald-deep, #065f46);
-  letter-spacing: 0.02em;
-}
-
-html.dark .ata-um-you-tag {
-  color: #6ee7b7;
-}
-
-#tools-user-management-view .ata-um-item-meta {
-  font-size: 0.71rem;
-  color: var(--text-muted);
-  line-height: 1.35;
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
-}
-
-#tools-user-management-view .ata-um-item-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  flex-shrink: 0;
-}
-
-.ata-um-row-action-btn {
+.ata-um-role-tab {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 4px;
-  min-height: 34px;
-  height: 34px;
-  padding: 0 10px;
+  min-height: 32px;
+  padding: 6px 6px;
+  border: 1px solid var(--border-hairline);
   border-radius: 8px;
-  border: 1px solid var(--border-hairline, rgba(148, 163, 184, 0.32));
-  background: var(--bg-page);
-  color: var(--text-secondary);
+  background: var(--bg-subtle);
+  color: var(--text-muted);
   font-family: inherit;
-  font-size: 0.72rem;
-  font-weight: 600;
+  font-size: 0.69rem;
+  font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
-  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
 }
 
-.ata-um-row-action-btn svg {
-  width: 13px;
-  height: 13px;
+.ata-um-role-tab:hover {
+  border-color: var(--accent-emerald);
+  color: var(--text-primary);
+}
+
+.ata-um-role-tab.is-active {
+  background: var(--accent-emerald);
+  border-color: var(--accent-emerald);
+  color: #ffffff;
+}
+
+html.dark .ata-um-role-tab.is-active {
+  background: var(--accent-emerald);
+  border-color: var(--accent-emerald);
+  color: #ffffff;
+}
+
+.ata-um-tab-num {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.66rem;
+  font-weight: 700;
+  opacity: 0.82;
+}
+
+.ata-um-role-tab.is-active .ata-um-tab-num {
+  opacity: 1;
+}
+
+/* BRIMP-Style User Cards Grid */
+#tools-user-management-view .ata-um-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  overflow: visible;
+}
+
+html.dark #tools-user-management-view .ata-um-list {
+  background: transparent;
+}
+
+#tools-user-management-view .ata-um-empty {
+  grid-column: 1 / -1;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  padding: 32px 16px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+#tools-user-management-view .ata-um-empty svg {
+  width: 22px;
+  height: 22px;
+  color: var(--text-muted);
+}
+
+#tools-user-management-view .ata-um-empty p {
+  margin: 0;
+}
+
+#tools-user-management-view .ata-um-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: stretch;
+  gap: 0;
+  padding: 0;
+  border-radius: 14px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  box-shadow: 0 1px 2px rgba(6, 78, 59, 0.04);
+  overflow: hidden;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+#tools-user-management-view .ata-um-item:hover {
+  border-color: var(--accent-emerald);
+  box-shadow: 0 4px 12px -6px rgba(5, 150, 105, 0.22);
+}
+
+#tools-user-management-view .ata-um-item.is-self-row {
+  border-color: var(--accent-emerald-border);
+}
+
+/* Header strip matching BRIMP Staff Management nexus-header */
+.ata-um-nexus-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  background: linear-gradient(to right, rgba(16, 185, 129, 0.08), transparent, rgba(14, 165, 233, 0.08));
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.ata-um-nexus-header-label {
+  font-size: 11px;
+  font-weight: 700;
+  font-family: var(--font-mono);
+  letter-spacing: 0.02em;
+  color: var(--accent-emerald);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ata-um-nexus-header-label.is-admin {
+  color: #dc2626;
+}
+
+.ata-um-nexus-header-label.is-developer {
+  color: #4338ca;
+}
+
+html.dark .ata-um-nexus-header-label.is-admin {
+  color: #f87171;
+}
+
+html.dark .ata-um-nexus-header-label.is-developer {
+  color: #a5b4fc;
+}
+
+.ata-um-nexus-header-val {
+  font-size: 10.5px;
+  font-weight: 700;
+  font-family: var(--font-mono);
+  color: var(--text-muted);
+  white-space: nowrap;
   flex-shrink: 0;
 }
 
-.ata-um-row-action-btn.is-edit:hover,
-.ata-um-row-action-btn.is-edit:focus-visible {
-  border-color: var(--accent-emerald, #059669);
-  background: var(--accent-emerald-soft, #ecfdf5);
-  color: var(--accent-emerald-deep, #065f46);
-  outline: none;
+/* Body key: value rows matching BRIMP Staff Management */
+.ata-um-nexus-body {
+  padding: 8px 12px;
+  flex: 1 1 auto;
 }
 
-.ata-um-row-action-btn.is-delete {
-  width: 34px;
-  min-width: 34px;
-  padding: 0;
+.ata-um-nexus-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 12px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--border-hairline);
+  line-height: 1.4;
 }
 
-.ata-um-row-action-btn.is-delete:hover,
-.ata-um-row-action-btn.is-delete:focus-visible {
-  border-color: rgba(220, 38, 38, 0.45);
-  background: rgba(220, 38, 38, 0.08);
+.ata-um-nexus-row:last-child {
+  border-bottom: none;
+  padding-bottom: 2px;
+}
+
+.ata-um-nexus-key {
+  width: 96px;
+  color: var(--text-muted);
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.ata-um-nexus-key.is-accent {
+  color: var(--accent-emerald);
+}
+
+.ata-um-nexus-val {
+  flex: 1 1 auto;
+  color: var(--text-primary);
+  font-weight: 600;
+  min-width: 0;
+  word-break: break-word;
+}
+
+.ata-um-nexus-val.is-accent {
+  color: var(--accent-emerald);
+}
+
+.ata-um-uid-val {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent-emerald);
+}
+
+.ata-um-uid-val.is-admin {
   color: #dc2626;
+}
+
+.ata-um-uid-val.is-developer {
+  color: #4338ca;
+}
+
+html.dark .ata-um-uid-val.is-admin {
+  color: #f87171;
+}
+
+html.dark .ata-um-uid-val.is-developer {
+  color: #a5b4fc;
+}
+
+.ata-um-nexus-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.ata-um-nexus-link:hover {
+  color: var(--accent-emerald);
+  text-decoration: underline;
+}
+
+/* Footer actions matching BRIMP Staff Management nexus-footer */
+.ata-um-nexus-footer {
+  display: flex;
+  border-top: 1px solid var(--border-hairline);
+  background: var(--bg-subtle);
+}
+
+.ata-um-footer-btn {
+  flex: 1 1 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 9px 8px;
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.ata-um-footer-btn + .ata-um-footer-btn {
+  border-left: 1px solid var(--border-hairline);
+}
+
+.ata-um-footer-btn svg {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+}
+
+.ata-um-footer-btn.is-edit {
+  color: #0284c7;
+}
+
+html.dark .ata-um-footer-btn.is-edit {
+  color: #38bdf8;
+}
+
+.ata-um-footer-btn.is-edit:hover,
+.ata-um-footer-btn.is-edit:focus-visible {
+  background: rgba(14, 165, 233, 0.08);
   outline: none;
 }
 
-html.dark .ata-um-row-action-btn {
-  border-color: rgba(148, 163, 184, 0.22);
-  background: rgba(30, 41, 59, 0.65);
-  color: #cbd5e1;
+.ata-um-footer-btn.is-delete {
+  color: #dc2626;
 }
 
-html.dark .ata-um-row-action-btn.is-edit:hover,
-html.dark .ata-um-row-action-btn.is-edit:focus-visible {
-  border-color: rgba(52, 211, 153, 0.5);
-  background: rgba(16, 185, 129, 0.16);
-  color: #6ee7b7;
+html.dark .ata-um-footer-btn.is-delete {
+  color: #f87171;
 }
 
-html.dark .ata-um-row-action-btn.is-delete:hover,
-html.dark .ata-um-row-action-btn.is-delete:focus-visible {
-  border-color: rgba(248, 113, 113, 0.45);
-  background: rgba(239, 68, 68, 0.16);
-  color: #fca5a5;
+.ata-um-footer-btn.is-delete:hover,
+.ata-um-footer-btn.is-delete:focus-visible {
+  background: var(--error-bg);
+  outline: none;
 }
 
-.ata-um-row-btn {
-  min-height: 32px;
-  height: 32px;
-  padding: 0 10px;
-  font-size: 0.71rem;
-  border-radius: 7px;
+.ata-um-footer-btn.is-confirm-delete {
+  background: #dc2626;
+  color: #ffffff;
+}
+
+.ata-um-footer-btn.is-confirm-delete:hover,
+.ata-um-footer-btn.is-confirm-delete:focus-visible {
+  background: #b91c1c;
+  outline: none;
+}
+
+.ata-um-footer-btn.is-cancel {
+  color: var(--text-secondary);
+}
+
+.ata-um-footer-btn.is-cancel:hover,
+.ata-um-footer-btn.is-cancel:focus-visible {
+  background: rgba(148, 163, 184, 0.12);
+  outline: none;
 }
 
 .container:has(#tools-user-management-view:not(.hidden)) {
-  max-width: min(100%, 920px);
+  max-width: min(100%, 1040px);
 }
 
 .tools-page:has(#tools-user-management-view:not(.hidden)) {
@@ -21750,6 +21749,84 @@ html.dark .ata-um-row-action-btn.is-delete:focus-visible {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px 12px;
+}
+
+#ata-um-modal .ata-um-field-full {
+  grid-column: 1 / -1;
+}
+
+.ata-um-uid-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.ata-um-uid-row .ata-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.ata-um-uid-lookup-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 11px;
+  border: 1.5px solid var(--accent-emerald-border);
+  background: var(--accent-emerald-soft);
+  color: var(--accent-emerald);
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: border-color 140ms ease, background-color 140ms ease, opacity 140ms ease;
+}
+
+.ata-um-uid-lookup-btn svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.ata-um-uid-lookup-btn:hover:not(:disabled),
+.ata-um-uid-lookup-btn:focus-visible {
+  border-color: var(--accent-emerald);
+  outline: none;
+}
+
+.ata-um-uid-lookup-btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.ata-um-uid-note {
+  margin: 0;
+  font-size: 0.72rem;
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--text-muted);
+}
+
+.ata-um-uid-note.is-ok {
+  color: var(--accent-emerald);
+  font-weight: 600;
+}
+
+.ata-um-uid-note.is-error {
+  color: #dc2626;
+  font-weight: 600;
+}
+
+html.dark .ata-um-uid-note.is-error {
+  color: #f87171;
+}
+
+.ata-um-uid-note.is-loading {
+  color: var(--text-secondary);
 }
 
 #ata-um-modal .ata-field {
@@ -21870,36 +21947,21 @@ html.dark #ata-um-modal .tools-modal-footer {
 }
 
 @media (max-width: 640px) {
-  #tools-user-management-view .ata-um-shell-card {
-    padding: 10px;
-    border-radius: 12px;
+  #tools-user-management-view .ata-um-list {
+    grid-template-columns: 1fr;
+  }
+
+  #tools-user-management-view .ata-um-toolbar {
+    padding: 11px;
   }
 
   .ata-um-role-tab {
-    padding: 0 8px;
-    font-size: 0.72rem;
+    padding: 6px 4px;
+    font-size: 0.66rem;
+    gap: 3px;
   }
 
   #tools-user-management-view .ata-um-item {
-    padding: 9px 10px;
-    gap: 9px;
-  }
-
-  .ata-um-avatar {
-    width: 32px;
-    height: 32px;
-    min-width: 32px;
-    border-radius: 9px;
-    font-size: 0.7rem;
-  }
-
-  .ata-um-row-action-btn.is-edit span {
-    display: none;
-  }
-
-  .ata-um-row-action-btn.is-edit {
-    width: 34px;
-    min-width: 34px;
     padding: 0;
   }
 

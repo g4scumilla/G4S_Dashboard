@@ -537,7 +537,7 @@ function isPrivilegedStaffRole(role) {
 function getStaffRoleLabel(role) {
   const r = normalizeStaffRole(role);
   if (r === 'developer') return 'Developer';
-  if (r === 'admin') return 'HR Admin';
+  if (r === 'admin') return 'Admin';
   return 'Patrol Officer';
 }
 
@@ -1577,11 +1577,11 @@ function syncUserManageRoleFields(rawRole) {
   const normRole = normalizeStaffRole(rawRole);
   const isStaffAdmin = isPrivilegedStaffRole(normRole);
   if (ataEls.umCodeLabel) {
-    ataEls.umCodeLabel.textContent = isStaffAdmin ? 'Username' : 'Clock Number (CL#)';
+    ataEls.umCodeLabel.textContent = 'UID';
   }
   if (ataEls.umCode) {
     ataEls.umCode.inputMode = isStaffAdmin ? 'text' : 'numeric';
-    ataEls.umCode.placeholder = normRole === 'developer' ? 'e.g. dev2' : isStaffAdmin ? 'e.g. admin' : 'e.g. 98450';
+    ataEls.umCode.placeholder = normRole === 'developer' ? 'e.g. dev2 or Clock No.' : isStaffAdmin ? 'e.g. admin or Clock No.' : 'e.g. 98450';
     ataEls.umCode.classList.toggle('tools-input-locked', Boolean(ataEls.umCode.readOnly));
   }
   if (ataEls.umZoneField) {
@@ -1604,9 +1604,9 @@ function syncUserManageRoleFields(rawRole) {
     const curRank = String(ataEls.umRank.value || '').trim();
     const defaultRanks = new Set(['', 'Patrol Officer', 'Admin', 'HR Admin', 'Attendance Admin', 'Developer']);
     if (defaultRanks.has(curRank)) {
-      ataEls.umRank.value = normRole === 'developer' ? 'Developer' : normRole === 'admin' ? 'HR Admin' : 'Patrol Officer';
+      ataEls.umRank.value = normRole === 'developer' ? 'Developer' : normRole === 'admin' ? 'Admin' : 'Patrol Officer';
     }
-    ataEls.umRank.placeholder = normRole === 'developer' ? 'e.g. Developer' : isStaffAdmin ? 'e.g. HR Admin' : 'e.g. Patrol Officer';
+    ataEls.umRank.placeholder = normRole === 'developer' ? 'e.g. Developer' : isStaffAdmin ? 'e.g. Admin' : 'e.g. Patrol Officer';
   }
 }
 
@@ -1988,146 +1988,177 @@ function renderUsersDirectoryList() {
 
   if (ataEls.umCountBadge) {
     const total = ataState.usersDirectory.length;
-    if (q || roleFilter !== 'all') {
-      ataEls.umCountBadge.textContent = `${filtered.length} of ${total}`;
-    } else {
-      ataEls.umCountBadge.textContent = `${total} ${total === 1 ? 'account' : 'accounts'}`;
-    }
+    ataEls.umCountBadge.textContent = `${filtered.length} / ${total} Users`;
   }
 
   if (filtered.length === 0) {
     const empty = document.createElement('div');
     empty.className = 'ata-um-empty';
+    const emptyIcon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    emptyIcon.setAttribute('viewBox', '0 0 24 24');
+    emptyIcon.setAttribute('fill', 'none');
+    emptyIcon.setAttribute('stroke', 'currentColor');
+    emptyIcon.setAttribute('stroke-width', '1.8');
+    emptyIcon.setAttribute('aria-hidden', 'true');
+    emptyIcon.innerHTML =
+      '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path>';
+    const emptyText = document.createElement('p');
     if (q) {
-      empty.textContent = `No users matching "${ataState.userSearch}".`;
+      emptyText.textContent = `No users matching "${ataState.userSearch}".`;
     } else if (roleFilter === 'developer') {
-      empty.textContent = 'No developers found. Tap "+ Add User" to add a Developer.';
+      emptyText.textContent = 'No developers found. Tap "Add User" to add a Developer.';
     } else if (roleFilter === 'admin') {
-      empty.textContent = 'No HR admins found. Tap "+ Add User" to add an HR Admin.';
+      emptyText.textContent = 'No admins found. Tap "Add User" to add an Admin.';
     } else if (roleFilter === 'officer') {
-      empty.textContent = 'No patrol officers yet. Tap "+ Add User" to create one.';
+      emptyText.textContent = 'No patrol officers yet. Tap "Add User" to create one.';
     } else {
-      empty.textContent = 'No users added yet. Tap "+ Add User" to create an account.';
+      emptyText.textContent = 'No users added yet. Tap "Add User" to create an account.';
     }
+    empty.append(emptyIcon, emptyText);
     ataEls.umList.appendChild(empty);
     return;
   }
 
   const activeKey = ataState.activeUser?.usernameKey || '';
 
+  const buildFieldRow = (label, valueNode, opts = {}) => {
+    const row = document.createElement('div');
+    row.className = 'ata-um-nexus-row';
+    const keyEl = document.createElement('span');
+    keyEl.className = `ata-um-nexus-key${opts.accentKey ? ' is-accent' : ''}`;
+    keyEl.textContent = label;
+    const valEl = document.createElement('span');
+    valEl.className = `ata-um-nexus-val${opts.accentVal ? ' is-accent' : ''}`;
+    valEl.append(': ', valueNode);
+    row.append(keyEl, valEl);
+    return row;
+  };
+
   filtered.forEach((user) => {
     const role = normalizeStaffRole(user.role);
     const isDev = role === 'developer';
     const isAdmin = role === 'admin';
     const isStaffAdmin = isPrivilegedStaffRole(role);
+    const roleClass = isDev ? 'is-developer' : isAdmin ? 'is-admin' : 'is-officer';
+    const baseRoleLabel = isDev ? 'Developer' : isAdmin ? 'Admin' : 'Patrol Officer';
     const isSelf = normalizeUsernameKey(user.personnelCode) === activeKey;
-
-    const item = document.createElement('div');
-    item.className = `ata-um-item${isDev ? ' is-developer-row is-admin-row' : isAdmin ? ' is-admin-row' : ''}${isSelf ? ' is-self-row' : ''}`;
-    item.setAttribute('role', 'listitem');
-
-    const avatar = document.createElement('div');
-    avatar.className = `ata-um-avatar ${isDev ? 'is-developer' : isAdmin ? 'is-admin' : 'is-officer'}`;
-    avatar.setAttribute('aria-hidden', 'true');
-    avatar.textContent = getUserInitials(user.fullName, user.personnelCode);
-
-    const main = document.createElement('div');
-    main.className = 'ata-um-item-main';
-
-    const top = document.createElement('div');
-    top.className = 'ata-um-item-top';
-
-    const nameEl = document.createElement('strong');
-    nameEl.className = 'ata-um-item-name';
-    nameEl.textContent = user.fullName || user.personnelCode;
-
-    const codeEl = document.createElement('span');
-    codeEl.className = 'ata-um-item-code';
-    codeEl.textContent = isStaffAdmin ? `@${user.personnelCode}` : `CL# ${user.personnelCode}`;
-
-    const roleTag = document.createElement('span');
-    roleTag.className = `ata-um-role-tag ${isDev ? 'is-developer' : isAdmin ? 'is-admin' : 'is-officer'}`;
-    roleTag.textContent = isDev ? 'Developer' : isAdmin ? 'HR Admin' : 'Officer';
-
-    top.append(nameEl, codeEl, roleTag);
-
-    if (isSelf) {
-      const youTag = document.createElement('span');
-      youTag.className = 'ata-um-you-tag';
-      youTag.textContent = 'You';
-      top.appendChild(youTag);
-    }
-
-    const meta = document.createElement('div');
-    meta.className = 'ata-um-item-meta';
-    meta.textContent = (isStaffAdmin
-      ? [
-          user.designation || getStaffRoleLabel(role),
-          user.branchUnit || 'Cumilla Branch',
-          user.phone,
-          user.email
-        ]
-      : [
-          user.designation || 'Patrol Officer',
-          resolveAtaOfficerZone(user.dutyPost),
-          user.branchUnit || 'Cumilla Branch',
-          user.phone
-        ]
-    )
-      .filter(Boolean)
-      .join(' · ');
-
-    main.append(top, meta);
-
-    const actions = document.createElement('div');
-    actions.className = 'ata-um-item-actions';
-
     const isProtected = user.id === 'admin' || user.id === 'developer' || isSelf;
 
-    if (!isProtected && ataState.confirmDeleteUserId === user.id) {
+    const card = document.createElement('div');
+    card.className = `ata-um-item ${roleClass}${isSelf ? ' is-self-row' : ''}`;
+    card.setAttribute('role', 'listitem');
+
+    // Header strip matching BRIMP Staff Management nexus-header
+    const header = document.createElement('div');
+    header.className = 'ata-um-nexus-header';
+
+    const headerLabel = document.createElement('span');
+    headerLabel.className = `ata-um-nexus-header-label ${roleClass}`;
+    headerLabel.textContent = user.designation || baseRoleLabel;
+    header.appendChild(headerLabel);
+
+    const headerRole = document.createElement('span');
+    headerRole.className = 'ata-um-nexus-header-val';
+    headerRole.textContent = isSelf ? `${baseRoleLabel} · You` : baseRoleLabel;
+    header.appendChild(headerRole);
+
+    card.appendChild(header);
+
+    // Body rows matching BRIMP Staff Management field: value
+    const body = document.createElement('div');
+    body.className = 'ata-um-nexus-body';
+
+    body.appendChild(buildFieldRow('Name', document.createTextNode(user.fullName || user.personnelCode)));
+
+    const uidSpan = document.createElement('span');
+    uidSpan.className = `ata-um-uid-val ${roleClass}`;
+    uidSpan.textContent = user.personnelCode || user.id;
+    body.appendChild(buildFieldRow('UID', uidSpan));
+
+    body.appendChild(buildFieldRow('Designation', document.createTextNode(user.designation || baseRoleLabel)));
+
+    const rawPhone = String(user.phone || '').trim();
+    const cleanPhone = rawPhone.replace(/[^\d+]/g, '');
+    if (cleanPhone.length >= 6) {
+      const telLink = document.createElement('a');
+      telLink.href = `tel:${cleanPhone}`;
+      telLink.className = 'ata-um-nexus-link';
+      telLink.textContent = rawPhone;
+      body.appendChild(buildFieldRow('Phone', telLink));
+    } else {
+      body.appendChild(buildFieldRow('Phone', document.createTextNode(rawPhone || 'N/A')));
+    }
+
+    if (!isStaffAdmin) {
+      const zoneText = resolveAtaOfficerZone(user.dutyPost);
+      if (zoneText) {
+        body.appendChild(buildFieldRow('Zone', document.createTextNode(zoneText)));
+      }
+    }
+
+    const branchText = String(user.branchUnit || 'Cumilla Branch').trim();
+    if (branchText) {
+      body.appendChild(buildFieldRow('Branch', document.createTextNode(branchText)));
+    }
+
+    if (isStaffAdmin && user.email) {
+      const mailLink = document.createElement('a');
+      mailLink.href = `mailto:${user.email}`;
+      mailLink.className = 'ata-um-nexus-link';
+      mailLink.textContent = user.email;
+      body.appendChild(buildFieldRow('Email', mailLink));
+    }
+
+    card.appendChild(body);
+
+    // Footer bar matching BRIMP Staff Management nexus-footer
+    const footer = document.createElement('div');
+    const isConfirming = !isProtected && ataState.confirmDeleteUserId === user.id;
+    footer.className = 'ata-um-nexus-footer';
+
+    if (isConfirming) {
       const confirmBtn = document.createElement('button');
       confirmBtn.type = 'button';
-      confirmBtn.className = 'btn btn-danger btn-compact ata-um-row-btn';
-      confirmBtn.textContent = 'Remove';
+      confirmBtn.className = 'ata-um-footer-btn is-confirm-delete';
+      confirmBtn.textContent = 'Confirm Delete';
       confirmBtn.addEventListener('click', () => handleDeleteUser(user));
 
       const cancelBtn = document.createElement('button');
       cancelBtn.type = 'button';
-      cancelBtn.className = 'btn btn-secondary btn-compact ata-um-row-btn';
+      cancelBtn.className = 'ata-um-footer-btn is-cancel';
       cancelBtn.textContent = 'Cancel';
       cancelBtn.addEventListener('click', () => {
         ataState.confirmDeleteUserId = '';
         renderUsersDirectoryList();
       });
-      actions.append(confirmBtn, cancelBtn);
+      footer.append(confirmBtn, cancelBtn);
     } else {
       const editBtn = document.createElement('button');
       editBtn.type = 'button';
-      editBtn.className = 'ata-um-row-action-btn is-edit';
+      editBtn.className = 'ata-um-footer-btn is-edit';
       editBtn.setAttribute('aria-label', `Edit ${user.fullName || user.personnelCode}`);
       editBtn.innerHTML =
         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4 12.5-12.5Z"></path></svg><span>Edit</span>';
       editBtn.addEventListener('click', () => startEditingUser(user));
-      actions.appendChild(editBtn);
+      footer.appendChild(editBtn);
 
       if (!isProtected) {
         const delBtn = document.createElement('button');
         delBtn.type = 'button';
-        delBtn.className = 'ata-um-row-action-btn is-delete';
-        delBtn.setAttribute('aria-label', `Remove ${user.fullName || user.personnelCode}`);
-        delBtn.setAttribute('title', 'Remove user');
+        delBtn.className = 'ata-um-footer-btn is-delete';
+        delBtn.setAttribute('aria-label', `Delete ${user.fullName || user.personnelCode}`);
         delBtn.innerHTML =
-          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path></svg>';
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path></svg><span>Delete</span>';
         delBtn.addEventListener('click', () => {
           ataState.confirmDeleteUserId = user.id;
           renderUsersDirectoryList();
         });
-        actions.appendChild(delBtn);
+        footer.appendChild(delBtn);
       }
     }
 
-    item.append(avatar, main, actions);
-    ataEls.umList.appendChild(item);
+    card.appendChild(footer);
+    ataEls.umList.appendChild(card);
   });
 }
 
@@ -2226,10 +2257,167 @@ function resetUserManageForm() {
   if (ataEls.umUnit) ataEls.umUnit.value = 'Cumilla Branch';
   if (ataEls.umPhone) ataEls.umPhone.value = '';
   if (ataEls.umFormTitle) ataEls.umFormTitle.textContent = 'Add User';
-  if (ataEls.umFormSub) ataEls.umFormSub.textContent = 'Create a Developer, HR Admin, or Officer synced with Firebase.';
+  if (ataEls.umFormSub) ataEls.umFormSub.textContent = 'Create a Developer, Admin, or Officer synced with Firebase.';
   if (ataEls.umSubmitLbl) ataEls.umSubmitLbl.textContent = 'Add User';
+  setUmUidNote('', 'Enter Clock No. and tap Lookup to auto-fill from GuardsMaster, or type a username manually.');
   syncUserManageRoleFields(activeFormRole);
   closeUserManageModal();
+}
+
+const UM_DEFAULT_UID_HINT = 'Enter Clock No. and tap Lookup to auto-fill from GuardsMaster, or type a username manually.';
+
+function setUmUidNote(type, text) {
+  if (!ataEls.umUidNote) return;
+  ataEls.umUidNote.textContent = text || UM_DEFAULT_UID_HINT;
+  ataEls.umUidNote.classList.remove('is-ok', 'is-error', 'is-loading');
+  if (type === 'ok') ataEls.umUidNote.classList.add('is-ok');
+  else if (type === 'error') ataEls.umUidNote.classList.add('is-error');
+  else if (type === 'loading') ataEls.umUidNote.classList.add('is-loading');
+}
+
+async function lookupUmGuardsMasterByUid() {
+  const rawUid = String(ataEls.umCode?.value || '').trim();
+  if (!rawUid) {
+    setUmUidNote('error', 'Enter a UID (Clock No.) first.');
+    if (ataEls.umCode && !ataEls.umCode.readOnly) ataEls.umCode.focus();
+    return;
+  }
+  const getUrlFn = ataState.portalRef?.getConfiguredUrl;
+  const apiUrl = typeof getUrlFn === 'function' ? String(getUrlFn() || '').trim() : '';
+  if (!apiUrl) {
+    setUmUidNote('error', 'GuardsMaster connection URL is not configured.');
+    return;
+  }
+
+  if (ataEls.umUidLookupBtn) ataEls.umUidLookupBtn.disabled = true;
+  if (ataEls.umUidLookupLbl) ataEls.umUidLookupLbl.textContent = 'Checking...';
+  setUmUidNote('loading', 'Checking GuardsMaster...');
+
+  try {
+    const sep = apiUrl.includes('?') ? '&' : '?';
+    const res = await fetch(
+      `${apiUrl}${sep}action=guardinfo&clock=${encodeURIComponent(rawUid)}&_ts=${Date.now()}`,
+      { method: 'GET', cache: 'no-store' }
+    );
+    const data = await res.json();
+    if (!data || !data.ok || !data.found) {
+      setUmUidNote(
+        'error',
+        data?.message || 'No GuardsMaster record found for this UID — enter details manually.'
+      );
+      return;
+    }
+
+    const rawMap = data.rawMap && typeof data.rawMap === 'object' ? data.rawMap : {};
+    const fields = Array.isArray(data.fields) ? data.fields : [];
+    const pick = (keys) => {
+      for (const k of keys) {
+        for (const [rk, rv] of Object.entries(rawMap)) {
+          if (rk.trim().toLowerCase() === k && String(rv ?? '').trim()) {
+            return String(rv).trim();
+          }
+        }
+        const hit = fields.find(
+          (f) => String(f?.key || '').trim().toLowerCase() === k && String(f?.value ?? '').trim()
+        );
+        if (hit) return String(hit.value).trim();
+      }
+      return '';
+    };
+    const pickByTest = (tester) => {
+      for (const [k, v] of Object.entries(rawMap)) {
+        const s = String(v ?? '').trim();
+        if (s && tester(k.toLowerCase())) return s;
+      }
+      for (const f of fields) {
+        const k = String(f?.key || '').toLowerCase();
+        const s = String(f?.value ?? '').trim();
+        if (s && tester(k)) return s;
+      }
+      return '';
+    };
+
+    const pfRec = data.pfLookup?.record;
+    const foundClock = String(data.clock || pick(['clock number', 'clock no', 'clock']) || rawUid).trim();
+    const foundName =
+      pick(['employee name', 'guard name', 'name', '[user input] name']) ||
+      String(pfRec?.name ?? '').trim() ||
+      pickByTest(
+        (k) =>
+          k.includes('name') &&
+          !k.includes('father') &&
+          !k.includes('mother') &&
+          !k.includes('bank') &&
+          !k.includes('site') &&
+          !k.includes('branch') &&
+          !k.includes('client')
+      );
+    const foundDesig =
+      pick(['designation / rank', 'designation', 'rank', 'post', '[user input] rank']) ||
+      String(pfRec?.rank ?? '').trim() ||
+      pickByTest((k) => k.includes('designation') || k.includes('rank'));
+    const foundPhone =
+      pick(['mobile no', 'mobile', 'phone', 'phone no', 'contact no', 'contact', '[user input] mobile']) ||
+      pickByTest((k) => k.includes('mobile') || k.includes('phone') || k.includes('contact'));
+    const foundBranch =
+      pick(['branch', 'branch / unit', 'unit', 'region', 'location']) ||
+      pickByTest((k) => k.includes('branch') && !k.includes('bank'));
+    const foundEmail =
+      pick(['email', 'e-mail', 'email address', 'mail']) ||
+      pickByTest((k) => k.includes('email') || k.includes('e-mail'));
+    const foundZoneRaw =
+      pick(['zone', 'patrol zone', 'duty post', 'sector']) ||
+      pickByTest((k) => k.includes('zone'));
+
+    let filledCount = 0;
+    if (ataEls.umCode && !ataEls.umCode.readOnly && foundClock) {
+      ataEls.umCode.value = foundClock;
+    }
+    if (ataEls.umName && foundName) {
+      ataEls.umName.value = foundName.toUpperCase();
+      filledCount += 1;
+    }
+    if (ataEls.umRank && foundDesig) {
+      ataEls.umRank.value = foundDesig;
+      filledCount += 1;
+    }
+    if (ataEls.umPhone && foundPhone) {
+      ataEls.umPhone.value = foundPhone;
+      filledCount += 1;
+    }
+    if (ataEls.umUnit && foundBranch) {
+      ataEls.umUnit.value = foundBranch;
+      filledCount += 1;
+    }
+    const activeRole = normalizeStaffRole(ataEls.umRole?.value);
+    if (isPrivilegedStaffRole(activeRole) && ataEls.umEmail && foundEmail) {
+      ataEls.umEmail.value = foundEmail.toLowerCase();
+      filledCount += 1;
+    }
+    if (!isPrivilegedStaffRole(activeRole) && ataEls.umPost && foundZoneRaw) {
+      const zKey = normalizeAtaZoneKey(foundZoneRaw);
+      const matchOpt = Array.from(ataEls.umPost.options || []).find(
+        (opt) => normalizeAtaZoneKey(opt.value) === zKey
+      );
+      if (matchOpt) {
+        ataEls.umPost.value = matchOpt.value;
+        filledCount += 1;
+      }
+    }
+
+    const srcLabel = data.source ? String(data.source) : 'GuardsMaster';
+    setUmUidNote(
+      'ok',
+      filledCount > 0
+        ? `Loaded ${filledCount} field${filledCount > 1 ? 's' : ''} from ${srcLabel}.`
+        : `Matched UID in ${srcLabel}.`
+    );
+  } catch (_) {
+    setUmUidNote('error', 'Network error while checking GuardsMaster.');
+  } finally {
+    if (ataEls.umUidLookupBtn) ataEls.umUidLookupBtn.disabled = false;
+    if (ataEls.umUidLookupLbl) ataEls.umUidLookupLbl.textContent = 'Lookup';
+  }
 }
 
 function revealUserManageForm({ focusTarget } = {}) {
@@ -2294,10 +2482,9 @@ function startEditingUser(user) {
   if (ataEls.umUnit) ataEls.umUnit.value = user.branchUnit || 'Cumilla Branch';
   if (ataEls.umPhone) ataEls.umPhone.value = user.phone || '';
   if (ataEls.umFormTitle) {
-    ataEls.umFormTitle.textContent = isStaffAdmin
-      ? `Edit ${getStaffRoleLabel(editRole)} · @${user.personnelCode || user.id}`
-      : `Edit Officer · CL# ${user.personnelCode || user.id}`;
+    ataEls.umFormTitle.textContent = `Edit ${getStaffRoleLabel(editRole)} · UID ${user.personnelCode || user.id}`;
   }
+  setUmUidNote('', 'Tap Lookup to refresh Name, Designation, Phone & Branch from GuardsMaster.');
   if (ataEls.umFormSub) ataEls.umFormSub.textContent = 'Update details or leave PIN blank to keep current.';
   if (ataEls.umSubmitLbl) ataEls.umSubmitLbl.textContent = 'Save Changes';
   revealUserManageForm({ focusTarget: ataEls.umName });
@@ -2324,11 +2511,7 @@ async function handleUserManageSubmit(event) {
   const phone = String(ataEls.umPhone?.value || '').trim();
 
   if (code.length < 2 || fullName.length < 2) {
-    showUmFormAlert(
-      isStaffAdmin
-        ? 'Username and Full Name are required (at least 2 characters).'
-        : 'Clock Number (CL#) and Full Name are required (at least 2 characters).'
-    );
+    showUmFormAlert('UID and Full Name are required (at least 2 characters).');
     return;
   }
 
@@ -5959,6 +6142,9 @@ export function initAttendanceAdminModule(portalRef) {
   ataEls.umEditId = $('ata-um-edit-id');
   ataEls.umCodeLabel = $('ata-um-code-label');
   ataEls.umCode = $('ata-um-code');
+  ataEls.umUidLookupBtn = $('ata-um-uid-lookup-btn');
+  ataEls.umUidLookupLbl = $('ata-um-uid-lookup-lbl');
+  ataEls.umUidNote = $('ata-um-uid-note');
   ataEls.umName = $('ata-um-name');
   ataEls.umRole = $('ata-um-role');
   ataEls.umPin = $('ata-um-pin');
@@ -7154,6 +7340,17 @@ export function initAttendanceAdminModule(portalRef) {
   }
   if (ataEls.umForm) {
     ataEls.umForm.addEventListener('submit', handleUserManageSubmit);
+  }
+  if (ataEls.umUidLookupBtn) {
+    ataEls.umUidLookupBtn.addEventListener('click', lookupUmGuardsMasterByUid);
+  }
+  if (ataEls.umCode) {
+    ataEls.umCode.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !ataEls.umCode.readOnly) {
+        e.preventDefault();
+        lookupUmGuardsMasterByUid();
+      }
+    });
   }
   if (ataEls.umRole) {
     ataEls.umRole.addEventListener('change', () => {

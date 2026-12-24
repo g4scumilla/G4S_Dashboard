@@ -792,6 +792,7 @@ function init() {
   initAttendanceAdminModule({
     state,
     callAppsScript,
+    getConfiguredUrl,
     navigate: navigateToHash,
     get isAndroidApp() {
       return appEnvState.isApp || detectAndroidAppContext().isApp;
@@ -5349,7 +5350,7 @@ function getSignedInAccountSummary() {
   }
   if (admin && admin.username) {
     const admName = String(admin.displayName || admin.username).trim();
-    const admRoleLabel = admin.role === 'developer' ? 'Developer' : 'HR Admin';
+    const admRoleLabel = admin.role === 'developer' ? 'Developer' : 'Admin';
     parts.push(`${admName} (${admRoleLabel})`);
   }
   return parts.join(' & ') || '--';

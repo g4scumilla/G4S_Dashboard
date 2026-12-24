@@ -1089,9 +1089,9 @@ export function initMasterlogsModule(portalRef) {
           actor: `${res.user?.displayName || res.user?.username || rawUser} (${res.user?.username || rawUser})`,
           actorRole: 'admin',
           target: 'Masterlogs',
-          details: 'HR Admin credentials cannot access Developer-only Masterlogs.'
+          details: 'Admin credentials cannot access Developer-only Masterlogs.'
         });
-        showMlogBanner('Developer access required. HR Admin accounts cannot open Masterlogs.', true);
+        showMlogBanner('Developer access required. Admin accounts cannot open Masterlogs.', true);
         return;
       }
 
