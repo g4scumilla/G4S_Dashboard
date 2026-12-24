@@ -2371,6 +2371,16 @@ const ADMIN_TASK_REGISTRY_ = [
     }
   },
   {
+    id: 'sync_guard_master_split',
+    title: 'Sync GuardMaster Active / Inactive Tabs',
+    description: 'Rebuilds GuardMaster Active (latest Wage Summary + newer clocks) and GuardMaster Inactive (everyone else for records & resignations) from GuardsMaster.',
+    risk: 'write',
+    category: 'regular',
+    run: function () {
+      return syncGuardMasterActiveInactiveTabs_();
+    }
+  },
+  {
     id: 'list_tabs',
     title: 'Inspect Workbook Tabs',
     description: 'Lists every tab name, row count, column count & headers (read-only).',
@@ -4204,12 +4214,22 @@ function buildGuardsMasterTab_(payload) {
   SpreadsheetApp.flush();
   nrRemoveUserSavedGuardsMatchingMaster_(ss);
 
+  let activeInactiveSplit = null;
+  if (!(payload && payload._skipSplitSync)) {
+    try {
+      activeInactiveSplit = syncGuardMasterActiveInactiveTabs_(ss);
+    } catch (splitErr) {
+      activeInactiveSplit = { ok: false, error: String((splitErr && splitErr.message) || splitErr) };
+    }
+  }
+
   return {
     ok: true,
     tabName: TAB_NAME,
     sheetId: targetSheet.getSheetId(),
     totalColumns: colCount,
     summary: stats,
+    activeInactiveSplit: activeInactiveSplit,
     updatedAt: Utilities.formatDate(new Date(), ATT_CONFIG.TIMEZONE, 'dd-MMM-yyyy, hh:mm:ss a')
   };
 }
@@ -4653,6 +4673,7 @@ function extractBankAccountsFromSheet_(payload) {
     try {
       const syncPayload = {
         skipSaveSourceId: true,
+        _skipSplitSync: true,
         cumillaOnly: cumillaOnly,
         preferNewClock: Boolean(payload && payload.preferNewClock),
         uploadedFileName: sourceName,
@@ -5136,6 +5157,15 @@ function extractBankAccountsFromSheet_(payload) {
     }
   }
 
+  let activeInactiveSplit = null;
+  if (!(payload && payload._skipSplitSync)) {
+    try {
+      activeInactiveSplit = syncGuardMasterActiveInactiveTabs_(targetSs);
+    } catch (splitErr) {
+      activeInactiveSplit = { ok: false, error: String((splitErr && splitErr.message) || splitErr) };
+    }
+  }
+
   return {
     ok: true,
     sourceMode: uploadedBankTabs ? 'file_upload' : 'google_sheet',
@@ -5154,8 +5184,416 @@ function extractBankAccountsFromSheet_(payload) {
     newGuardsAdded: missingGuardsSync ? missingGuardsSync.newGuardsAdded : 0,
     missingGuardsSync: missingGuardsSync,
     employmentStatusSummary: employmentStatusSummary,
+    activeInactiveSplit: activeInactiveSplit,
     conflictsSample: conflicts,
     unmatchedClocksSample: Object.keys(unmatchedMap).slice(0, 15)
+  };
+}
+
+// ============================================================================
+// GUARDMASTER ACTIVE / INACTIVE SPLIT TABS (AUTO-SYNCED FROM GUARDSMASTER)
+// ============================================================================
+
+const GUARD_MASTER_ACTIVE_TAB_ = 'GuardMaster Active';
+const GUARD_MASTER_INACTIVE_TAB_ = 'GuardMaster Inactive';
+
+function parseNumericClockValue_(clockStr) {
+  const clk = normalizeClockInput_(clockStr);
+  if (!/^\d+$/.test(clk)) return NaN;
+  const stripped = clk.replace(/^0+/, '') || '0';
+  if (stripped.length < 1 || stripped.length > 7) return NaN;
+  return Number(stripped);
+}
+
+function compareGuardRowsByClock_(a, b, clockIdx) {
+  const ca = normalizeClockInput_(a[clockIdx]);
+  const cb = normalizeClockInput_(b[clockIdx]);
+  const na = parseNumericClockValue_(ca);
+  const nb = parseNumericClockValue_(cb);
+  const aNum = isFinite(na);
+  const bNum = isFinite(nb);
+  if (aNum && bNum && na !== nb) return na - nb;
+  if (aNum && !bNum) return -1;
+  if (!aNum && bNum) return 1;
+  return ca.localeCompare(cb);
+}
+
+function readLatestWageClockIndex_(ss) {
+  const out = {
+    hasValidWages: false,
+    monthLabel: '',
+    clockSet: {},
+    strippedSet: {},
+    maxNumericClock: 0,
+    clockCount: 0
+  };
+  const wageSheet = ss ? ss.getSheetByName(typeof WAGES_CONFIG_ !== 'undefined' ? WAGES_CONFIG_.TAB_NAME : 'Wages') : null;
+  if (!wageSheet || wageSheet.getLastRow() < 2 || wageSheet.getLastColumn() < 2) {
+    return out;
+  }
+  const lastRow = wageSheet.getLastRow();
+  const lastCol = wageSheet.getLastColumn();
+  const headers = wageSheet.getRange(1, 1, 1, lastCol).getDisplayValues()[0];
+  let clockCol = -1;
+  let monthCol = -1;
+  for (let c = 0; c < headers.length; c++) {
+    const hk = normalizeHeaderKey_(headers[c]);
+    if (clockCol === -1 && (hk === 'clock number' || hk === 'clock no' || hk === 'clock' || hk === 'emp id' || hk === 'employee id' || hk === 'id')) {
+      clockCol = c;
+    }
+    if (monthCol === -1 && (hk === 'month' || hk === 'wage month' || hk === 'salary month' || hk === 'period')) {
+      monthCol = c;
+    }
+  }
+  if (clockCol === -1) return out;
+
+  const data = wageSheet.getRange(2, 1, lastRow - 1, lastCol).getDisplayValues();
+  for (let r = 0; r < data.length; r++) {
+    const clk = normalizeClockInput_(data[r][clockCol]);
+    if (!clk) continue;
+    if (!out.monthLabel && monthCol !== -1) {
+      const m = String(data[r][monthCol] || '').trim();
+      if (m) out.monthLabel = m;
+    }
+    if (!out.clockSet[clk]) {
+      out.clockSet[clk] = true;
+      out.clockCount++;
+    }
+    if (/^\d+$/.test(clk)) {
+      const stripped = clk.replace(/^0+/, '') || '0';
+      out.strippedSet[stripped] = true;
+      const num = parseNumericClockValue_(clk);
+      if (isFinite(num) && num > out.maxNumericClock) {
+        out.maxNumericClock = num;
+      }
+    }
+  }
+  out.hasValidWages = out.clockCount >= 20;
+  return out;
+}
+
+function writeGuardMasterSplitSheet_(ss, tabName, bannerText, bannerBg, accentHex, headers, headerBgs, colWidths, textColSet, rows, slIdx, clockIdx, statusIdx, pfStatusIdx) {
+  let sh = ss.getSheetByName(tabName);
+  if (!sh) {
+    sh = ss.insertSheet(tabName);
+  }
+  try {
+    const existingFilter = sh.getFilter();
+    if (existingFilter) existingFilter.remove();
+  } catch (_) {}
+
+  const colCount = Math.max(headers.length, 1);
+  if (sh.getMaxColumns() < colCount) {
+    sh.insertColumnsAfter(sh.getMaxColumns(), colCount - sh.getMaxColumns());
+  }
+  const neededRows = Math.max(rows.length + 2, 3);
+  if (sh.getMaxRows() < neededRows) {
+    sh.insertRowsAfter(sh.getMaxRows(), neededRows - sh.getMaxRows());
+  }
+  sh.clear();
+
+  // Row 1: Summary banner
+  sh.getRange(1, 1, 1, colCount).merge()
+    .setValue(bannerText)
+    .setBackground(bannerBg)
+    .setFontColor('#f8fafc')
+    .setFontWeight('bold')
+    .setFontSize(11)
+    .setHorizontalAlignment('left')
+    .setVerticalAlignment('center');
+  sh.setRowHeight(1, 30);
+
+  // Row 2: Headers copied from GuardsMaster
+  sh.getRange(2, 1, 1, colCount)
+    .setValues([headers])
+    .setBackgrounds([headerBgs])
+    .setFontColor('#ffffff')
+    .setFontWeight('bold')
+    .setFontSize(9.5)
+    .setHorizontalAlignment('center')
+    .setVerticalAlignment('center')
+    .setWrap(true);
+  sh.setRowHeight(2, 28);
+
+  if (rows.length > 0) {
+    // Renumber SL cleanly in the split tab without touching GuardsMaster
+    const preparedRows = rows.map(function (r, idx) {
+      const copy = r.slice();
+      while (copy.length < colCount) copy.push('');
+      if (slIdx >= 0) copy[slIdx] = idx + 1;
+      return copy;
+    });
+
+    // Protect Clock Number, Phone, NID, Bank A/C, etc. from numeric coercion
+    Object.keys(textColSet).forEach(function (idxStr) {
+      const colOneBased = Number(idxStr) + 1;
+      if (colOneBased >= 1 && colOneBased <= colCount) {
+        sh.getRange(3, colOneBased, preparedRows.length, 1).setNumberFormat('@');
+      }
+    });
+
+    const dataRange = sh.getRange(3, 1, preparedRows.length, colCount);
+    dataRange.setValues(preparedRows)
+      .setFontSize(9.5)
+      .setVerticalAlignment('middle')
+      .setBorder(true, true, true, true, true, true, '#cbd5e1', SpreadsheetApp.BorderStyle.SOLID);
+
+    const bgMatrix = preparedRows.map(function (_, idx) {
+      return new Array(colCount).fill(idx % 2 === 1 ? '#f8fafc' : '#ffffff');
+    });
+    dataRange.setBackgrounds(bgMatrix);
+
+    if (slIdx >= 0) sh.getRange(3, slIdx + 1, preparedRows.length, 1).setHorizontalAlignment('center');
+    if (clockIdx >= 0) sh.getRange(3, clockIdx + 1, preparedRows.length, 1).setHorizontalAlignment('center');
+
+    if (pfStatusIdx >= 0) {
+      const pfBgs = preparedRows.map(function (r) {
+        const v = String(r[pfStatusIdx] || '').toLowerCase();
+        if (v.indexOf('activated') !== -1 || v.indexOf('active') !== -1) return ['#ecfdf5'];
+        if (v.indexOf('submitted') !== -1 || v.indexOf('pending') !== -1) return ['#fef3c7'];
+        return ['#f1f5f9'];
+      });
+      sh.getRange(3, pfStatusIdx + 1, preparedRows.length, 1)
+        .setBackgrounds(pfBgs)
+        .setFontWeight('bold')
+        .setHorizontalAlignment('center');
+    }
+
+    if (statusIdx >= 0) {
+      const stBgs = [];
+      const stColors = [];
+      for (let i = 0; i < preparedRows.length; i++) {
+        const sv = String(preparedRows[i][statusIdx] || '').toLowerCase();
+        if (sv.indexOf('active (new)') !== -1) {
+          stBgs.push(['#eff6ff']);
+          stColors.push(['#1d4ed8']);
+        } else if (sv.indexOf('active') === 0) {
+          stBgs.push(['#ecfdf5']);
+          stColors.push(['#065f46']);
+        } else if (sv.indexOf('inactive') !== -1 || sv.indexOf('resign') !== -1) {
+          stBgs.push(['#fef2f2']);
+          stColors.push(['#991b1b']);
+        } else {
+          stBgs.push(['#fef9c3']);
+          stColors.push(['#854d0e']);
+        }
+      }
+      sh.getRange(3, statusIdx + 1, preparedRows.length, 1)
+        .setBackgrounds(stBgs)
+        .setFontColors(stColors)
+        .setFontWeight('bold')
+        .setHorizontalAlignment('center');
+    }
+  }
+
+  // Trim extra columns/rows beyond current data to keep tabs fast & tidy
+  if (sh.getMaxColumns() > colCount) {
+    try { sh.deleteColumns(colCount + 1, sh.getMaxColumns() - colCount); } catch (_) {}
+  }
+
+  sh.setFrozenRows(2);
+  if (colCount >= 3) sh.setFrozenColumns(3);
+  try {
+    sh.getRange(2, 1, Math.max(rows.length + 1, 1), colCount).createFilter();
+  } catch (_) {}
+  try {
+    sh.setTabColor(accentHex);
+  } catch (_) {}
+  for (let c = 0; c < colWidths.length && c < colCount; c++) {
+    try { sh.setColumnWidth(c + 1, colWidths[c]); } catch (_) {}
+  }
+}
+
+/**
+ * Rebuilds "GuardMaster Active" and "GuardMaster Inactive" from "GuardsMaster".
+ * Keeps GuardsMaster untouched as the single source of truth so all website tools stay intact.
+ * Active = present in latest Wage Summary OR numeric Clock No > highest Wage Summary clock.
+ * Inactive = everyone else (kept cleanly for records and resignation processing).
+ */
+function syncGuardMasterActiveInactiveTabs_(ssOpt) {
+  const ss = ssOpt || getPfSpreadsheet_();
+  const gmSheet = ss ? ss.getSheetByName('GuardsMaster') : null;
+  if (!gmSheet || gmSheet.getLastRow() < 2 || gmSheet.getLastColumn() < 2) {
+    return {
+      ok: false,
+      message: 'GuardsMaster tab was not found or is empty.'
+    };
+  }
+
+  const lastRow = gmSheet.getLastRow();
+  const lastCol = gmSheet.getLastColumn();
+  const hdrInfo = getGuardsMasterHeaderIndexMap_(gmSheet);
+  const hMap = hdrInfo.map;
+  const slIdx = (hMap['sl'] || 1) - 1;
+  const clockIdx = (hMap['clock number'] || hMap['clock no'] || hMap['clock'] || 2) - 1;
+  const pfStatusIdx = (hMap['pf status'] || 0) - 1;
+
+  // Ensure Employment Status column exists on GuardsMaster
+  const statusColInfo = ensureEmploymentStatusColumn_(gmSheet);
+  const statusIdx = statusColInfo.colNum - 1;
+  const totalCols = Math.max(lastCol, statusColInfo.colNum);
+
+  const headers = gmSheet.getRange(2, 1, 1, totalCols).getDisplayValues()[0];
+  const headerBgs = gmSheet.getRange(2, 1, 1, totalCols).getBackgrounds()[0].map(function (c) {
+    return c && c !== '#ffffff' ? c : '#334155';
+  });
+  const colWidths = [];
+  const textColSet = {};
+  for (let c = 0; c < totalCols; c++) {
+    let w = 130;
+    try { w = Math.max(gmSheet.getColumnWidth(c + 1), 60); } catch (_) {}
+    colWidths.push(w);
+    const hk = normalizeHeaderKey_(headers[c]);
+    if (
+      c === clockIdx ||
+      /(phone|mobile|contact|nid|national|birth|bank.*account|a\/c|account\s*no|passport|license|clock|tin|bin|ref.*phone|emergency.*phone)/.test(hk)
+    ) {
+      textColSet[c] = true;
+    }
+  }
+
+  const dataRowCount = Math.max(lastRow - 2, 0);
+  const masterVals = dataRowCount > 0
+    ? gmSheet.getRange(3, 1, dataRowCount, totalCols).getDisplayValues()
+    : [];
+
+  const wageInfo = readLatestWageClockIndex_(ss);
+  let hasExistingStatusMarks = false;
+  if (!wageInfo.hasValidWages) {
+    for (let i = 0; i < masterVals.length; i++) {
+      const sv = String(masterVals[i][statusIdx] || '').trim().toLowerCase();
+      if (sv === 'active' || sv.indexOf('active (') === 0 || sv.indexOf('inactive') === 0) {
+        hasExistingStatusMarks = true;
+        break;
+      }
+    }
+  }
+
+  const activeRows = [];
+  const inactiveRows = [];
+  const gmStatusesOut = [];
+  const gmStatusBgs = [];
+  const gmStatusColors = [];
+
+  let mode = 'pending_wage_summary';
+  let activeInWage = 0;
+  let activeNewerClock = 0;
+  let inactiveCount = 0;
+
+  if (wageInfo.hasValidWages) {
+    mode = 'wages_tab';
+    for (let i = 0; i < masterVals.length; i++) {
+      const row = masterVals[i].slice();
+      while (row.length < totalCols) row.push('');
+      const clk = normalizeClockInput_(row[clockIdx]);
+      if (!clk) {
+        gmStatusesOut.push(['']);
+        gmStatusBgs.push([i % 2 === 1 ? '#f8fafc' : '#ffffff']);
+        gmStatusColors.push(['#334155']);
+        continue;
+      }
+      const stripped = /^\d+$/.test(clk) ? (clk.replace(/^0+/, '') || '0') : '';
+      const clkNum = parseNumericClockValue_(clk);
+      const inWage = Boolean(wageInfo.clockSet[clk] || (stripped && wageInfo.strippedSet[stripped]));
+
+      if (inWage) {
+        row[statusIdx] = 'Active';
+        activeRows.push(row);
+        gmStatusesOut.push(['Active']);
+        gmStatusBgs.push(['#ecfdf5']);
+        gmStatusColors.push(['#065f46']);
+        activeInWage++;
+      } else if (isFinite(clkNum) && wageInfo.maxNumericClock > 0 && clkNum > wageInfo.maxNumericClock) {
+        row[statusIdx] = 'Active (New)';
+        activeRows.push(row);
+        gmStatusesOut.push(['Active (New)']);
+        gmStatusBgs.push(['#eff6ff']);
+        gmStatusColors.push(['#1d4ed8']);
+        activeNewerClock++;
+      } else {
+        row[statusIdx] = 'Inactive (Resigned / Missing)';
+        inactiveRows.push(row);
+        gmStatusesOut.push(['Inactive (Resigned / Missing)']);
+        gmStatusBgs.push(['#fef2f2']);
+        gmStatusColors.push(['#991b1b']);
+        inactiveCount++;
+      }
+    }
+
+    if (dataRowCount > 0) {
+      gmSheet.getRange(3, statusIdx + 1, dataRowCount, 1)
+        .setNumberFormat('@')
+        .setValues(gmStatusesOut)
+        .setBackgrounds(gmStatusBgs)
+        .setFontColors(gmStatusColors)
+        .setFontWeight('bold')
+        .setHorizontalAlignment('center');
+    }
+  } else if (hasExistingStatusMarks) {
+    mode = 'employment_status';
+    for (let i = 0; i < masterVals.length; i++) {
+      const row = masterVals[i].slice();
+      while (row.length < totalCols) row.push('');
+      const clk = normalizeClockInput_(row[clockIdx]);
+      if (!clk) continue;
+      const sv = String(row[statusIdx] || '').trim().toLowerCase();
+      if (sv === 'active' || sv.indexOf('active (') === 0) {
+        if (sv.indexOf('new') !== -1) activeNewerClock++;
+        else activeInWage++;
+        activeRows.push(row);
+      } else {
+        inactiveCount++;
+        inactiveRows.push(row);
+      }
+    }
+  } else {
+    mode = 'pending_wage_summary';
+    for (let i = 0; i < masterVals.length; i++) {
+      const row = masterVals[i].slice();
+      while (row.length < totalCols) row.push('');
+      const clk = normalizeClockInput_(row[clockIdx]);
+      if (!clk) continue;
+      if (!String(row[statusIdx] || '').trim()) {
+        row[statusIdx] = 'Pending Wage Summary';
+      }
+      activeRows.push(row);
+      activeInWage++;
+    }
+  }
+
+  activeRows.sort(function (a, b) { return compareGuardRowsByClock_(a, b, clockIdx); });
+  inactiveRows.sort(function (a, b) { return compareGuardRowsByClock_(a, b, clockIdx); });
+
+  const nowStr = Utilities.formatDate(new Date(), ATT_CONFIG.TIMEZONE, 'dd-MMM-yyyy, hh:mm a');
+  const wageNote = wageInfo.hasValidWages
+    ? ((wageInfo.monthLabel ? wageInfo.monthLabel + ' · ' : '') + 'Max Wage Clock: ' + wageInfo.maxNumericClock)
+    : (mode === 'employment_status' ? 'Using GuardsMaster Employment Status' : 'Waiting for latest Wage Summary email');
+
+  const activeBanner =
+    'G4S Cumilla — ' + GUARD_MASTER_ACTIVE_TAB_ + ' (' + activeRows.length + ' guards' +
+    (mode === 'wages_tab' ? (': ' + activeInWage + ' Wage Summary + ' + activeNewerClock + ' New Clocks') : '') +
+    ') | ' + wageNote + ' | Synced: ' + nowStr;
+  const inactiveBanner =
+    'G4S Cumilla — ' + GUARD_MASTER_INACTIVE_TAB_ + ' (' + inactiveRows.length + ' guards — for Records & Resign Processing) | ' +
+    wageNote + ' | Synced: ' + nowStr;
+
+  writeGuardMasterSplitSheet_(ss, GUARD_MASTER_ACTIVE_TAB_, activeBanner, '#064e3b', '#059669', headers, headerBgs, colWidths, textColSet, activeRows, slIdx, clockIdx, statusIdx, pfStatusIdx);
+  writeGuardMasterSplitSheet_(ss, GUARD_MASTER_INACTIVE_TAB_, inactiveBanner, '#7f1d1d', '#dc2626', headers, headerBgs, colWidths, textColSet, inactiveRows, slIdx, clockIdx, statusIdx, pfStatusIdx);
+
+  SpreadsheetApp.flush();
+
+  return {
+    ok: true,
+    mode: mode,
+    activeTab: GUARD_MASTER_ACTIVE_TAB_,
+    inactiveTab: GUARD_MASTER_INACTIVE_TAB_,
+    activeCount: activeRows.length,
+    inactiveCount: inactiveRows.length,
+    activeInWage: activeInWage,
+    activeNewerClock: activeNewerClock,
+    wageMonth: wageInfo.monthLabel,
+    maxWageClock: wageInfo.maxNumericClock,
+    syncedAt: nowStr
   };
 }
 
@@ -6611,6 +7049,7 @@ function processEmailGuardsSync_(options) {
               msgSucceeded = true;
             }
           } else {
+            const shouldSyncWagesTab = isWageSummaryFile || /\b(wage|wages|salary|payroll)\b|বেতন|মজুরি/i.test(subject + ' ' + conv.fileName);
             const bkRes = extractBankAccountsFromSheet_({
               uploadedSheets: conv.sheets,
               uploadedFileName: conv.fileName,
@@ -6620,7 +7059,8 @@ function processEmailGuardsSync_(options) {
               cumillaOnly: false,
               preferNewClock: isRehireFile,
               overwriteExisting: false,
-              markWageSummaryStatus: isWageSummaryFile
+              markWageSummaryStatus: isWageSummaryFile,
+              _skipSplitSync: shouldSyncWagesTab
             });
             if (!bkRes || bkRes.ok === false) {
               item.error = (bkRes && bkRes.message) || 'Bank & missing guards sync failed.';
@@ -6647,7 +7087,6 @@ function processEmailGuardsSync_(options) {
                 ? ' | Status: ' + st.activeInWage + ' Active, ' + st.activeNewerClock + ' Active (New > ' + st.lastWageClock + '), ' + st.inactiveResignedMissing + ' Inactive.'
                 : '';
               let wageTabText = '';
-              const shouldSyncWagesTab = isWageSummaryFile || /\b(wage|wages|salary|payroll)\b|বেতন|মজুরি/i.test(subject + ' ' + conv.fileName);
               if (shouldSyncWagesTab && typeof wagesImportTabs_ === 'function') {
                 try {
                   const wageRes = wagesImportTabs_(conv.sheets, {
@@ -6664,12 +7103,24 @@ function processEmailGuardsSync_(options) {
                   report.errors.push(conv.fileName + ' (Wages tab): ' + String((wageErr && wageErr.message) || wageErr));
                 }
               }
+              let splitText = '';
+              if (shouldSyncWagesTab) {
+                try {
+                  const splitRes = syncGuardMasterActiveInactiveTabs_();
+                  if (splitRes && splitRes.ok) {
+                    item.result.activeInactiveSplit = splitRes;
+                    splitText = ' | Split tabs: ' + splitRes.activeCount + ' Active, ' + splitRes.inactiveCount + ' Inactive';
+                  }
+                } catch (splitErr) {
+                  report.errors.push(conv.fileName + ' (Active/Inactive tabs): ' + String((splitErr && splitErr.message) || splitErr));
+                }
+              }
               item.summaryText =
                 'Type 2 done: ' + item.result.newGuardsAdded + ' new guards added, ' +
                 item.result.detailsFilledOnExisting + ' missing details filled, ' +
                 item.result.updatedAccountCount + ' bank A/C updated (' +
                 item.result.totalWithAccountNow + ' filled, ' +
-                item.result.stillMissingAccount + ' missing)' + statusText + wageTabText;
+                item.result.stillMissingAccount + ' missing)' + statusText + wageTabText + splitText;
               msgSucceeded = true;
             }
           }
@@ -8828,6 +9279,10 @@ function handleUpsertGuardsMaster_(payload) {
 
     nrRemoveUserSavedGuardsMatchingMaster_(ss);
 
+    try {
+      syncGuardMasterActiveInactiveTabs_(ss);
+    } catch (_) {}
+
     return {
       ok: true,
       added: addedCount,
@@ -10095,6 +10550,13 @@ function importLatestWageEmailsToSheet(options) {
     };
     wagesSaveLastImport_(lastInfo);
 
+    let activeInactiveSplit = null;
+    if (processedEmails > 0) {
+      try {
+        activeInactiveSplit = syncGuardMasterActiveInactiveTabs_();
+      } catch (_) {}
+    }
+
     const message = processedEmails > 0
       ? ('Imported ' + importedRows + ' new and updated ' + updatedRows + ' wage record(s) from ' + processedEmails + ' email(s).')
       : ('No new wage mails found from your authorized Guard Info senders' + (skippedUnauthorized > 0 ? ' (' + skippedUnauthorized + ' from other senders skipped).' : '.'));
@@ -10109,6 +10571,7 @@ function importLatestWageEmailsToSheet(options) {
       monthsTouched: Object.keys(monthsTouched).sort().reverse(),
       totalRecords: totalRecords,
       lastImport: lastInfo,
+      activeInactiveSplit: activeInactiveSplit,
       message: message
     };
   } finally {
