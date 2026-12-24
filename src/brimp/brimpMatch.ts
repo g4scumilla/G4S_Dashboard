@@ -131,13 +131,13 @@ export function getBanglaBalanceSummary(balance?: number): {
   const bal = Number(balance || 0);
   if (bal > 0) {
     return {
-      text: `অফিসের নিকট আপনার পাওনা: ${formatBanglaTaka(bal)} টাকা।`,
+      text: `আপনার পাওনা: ${formatBanglaTaka(bal)} টাকা।`,
       tone: 'receivable',
     };
   }
   if (bal < 0) {
     return {
-      text: `আপনার নিকট অফিসের পাওনা: ${formatBanglaTaka(bal)} টাকা।`,
+      text: `আপনার দেনা: ${formatBanglaTaka(bal)} টাকা।`,
       tone: 'payable',
     };
   }
