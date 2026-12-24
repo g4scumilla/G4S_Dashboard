@@ -21578,6 +21578,106 @@ html.dark .ata-um-uid-val.is-developer {
   text-decoration: underline;
 }
 
+.ata-um-pin-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  vertical-align: middle;
+}
+
+.ata-um-pin-val {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+  color: var(--text-primary);
+}
+
+.ata-um-pin-val.is-revealed {
+  color: var(--accent-emerald);
+  letter-spacing: 0.02em;
+}
+
+.ata-um-pin-val.is-missing {
+  font-family: inherit;
+  font-weight: 500;
+  font-style: italic;
+  letter-spacing: 0;
+  color: var(--text-muted);
+}
+
+.ata-um-pin-eye-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--border-hairline);
+  border-radius: 6px;
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: color 140ms ease, border-color 140ms ease, background-color 140ms ease;
+}
+
+.ata-um-pin-eye-btn svg {
+  width: 13px;
+  height: 13px;
+}
+
+.ata-um-pin-eye-btn:hover,
+.ata-um-pin-eye-btn.is-revealed {
+  color: var(--accent-emerald);
+  border-color: var(--accent-emerald);
+  background: var(--accent-emerald-soft);
+}
+
+.ata-um-current-pin-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 5px;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.ata-um-current-pin-lbl {
+  font-weight: 600;
+}
+
+.ata-um-current-pin-val {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.ata-um-current-pin-val.is-missing {
+  font-family: inherit;
+  font-weight: 500;
+  font-style: italic;
+  color: var(--text-muted);
+}
+
+.ata-um-current-pin-toggle {
+  margin-left: auto;
+  padding: 2px 8px;
+  border: 1px solid var(--border-hairline);
+  border-radius: 6px;
+  background: var(--bg-subtle);
+  color: var(--accent-emerald);
+  font-size: 0.68rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ata-um-current-pin-toggle:hover {
+  border-color: var(--accent-emerald);
+  background: var(--accent-emerald-soft);
+}
+
 /* Footer actions matching BRIMP Staff Management nexus-footer */
 .ata-um-nexus-footer {
   display: flex;

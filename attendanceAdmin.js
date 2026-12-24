@@ -65,6 +65,9 @@ const ataState = {
   userSearch: '',
   userRoleFilter: 'all', // 'all' | 'officer' | 'admin' | 'developer'
   editingUserId: '',
+  editingCurrentPin: '',
+  editingCurrentPinVisible: false,
+  revealedPinUserIds: new Set(),
   confirmDeleteUserId: '',
   notificationsHistory: [],
   notificationsLoading: false,
@@ -2092,6 +2095,48 @@ function renderUsersDirectoryList() {
 
     body.appendChild(buildFieldRow('Branch', document.createTextNode('Cumilla')));
 
+    if (isDeveloperLoggedIn()) {
+      const savedCode = String(user.loginCode || '').trim();
+      const pinLabel = isStaffAdmin ? 'Password' : 'PIN';
+      const isRevealed = ataState.revealedPinUserIds.has(user.id);
+      const pinWrap = document.createElement('span');
+      pinWrap.className = 'ata-um-pin-wrap';
+
+      const pinVal = document.createElement('span');
+      pinVal.className = `ata-um-pin-val${savedCode ? '' : ' is-missing'}${isRevealed && savedCode ? ' is-revealed' : ''}`;
+      if (!savedCode) {
+        pinVal.textContent = 'Not saved';
+      } else if (isRevealed) {
+        pinVal.textContent = savedCode;
+      } else {
+        pinVal.textContent = '•'.repeat(Math.min(Math.max(savedCode.length, 4), 10));
+      }
+      pinWrap.appendChild(pinVal);
+
+      if (savedCode) {
+        const eyeBtn = document.createElement('button');
+        eyeBtn.type = 'button';
+        eyeBtn.className = `ata-um-pin-eye-btn${isRevealed ? ' is-revealed' : ''}`;
+        eyeBtn.setAttribute('aria-pressed', isRevealed ? 'true' : 'false');
+        eyeBtn.setAttribute('aria-label', isRevealed ? `Hide ${pinLabel}` : `Show ${pinLabel}`);
+        eyeBtn.setAttribute('title', isRevealed ? `Hide ${pinLabel}` : `Show ${pinLabel}`);
+        eyeBtn.innerHTML = isRevealed
+          ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"></path><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>'
+          : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"></path><circle cx="12" cy="12" r="3"></circle></svg>';
+        eyeBtn.addEventListener('click', () => {
+          if (ataState.revealedPinUserIds.has(user.id)) {
+            ataState.revealedPinUserIds.delete(user.id);
+          } else {
+            ataState.revealedPinUserIds.add(user.id);
+          }
+          renderUsersDirectoryList();
+        });
+        pinWrap.appendChild(eyeBtn);
+      }
+
+      body.appendChild(buildFieldRow(pinLabel, pinWrap));
+    }
+
     card.appendChild(body);
 
     // Footer bar matching BRIMP Staff Management nexus-footer
@@ -2170,6 +2215,40 @@ function setUmPinVisible(visible) {
   }
 }
 
+function syncUmCurrentPinRow(user = null) {
+  const row = ataEls.umCurrentPinRow;
+  if (!row) return;
+  if (!user || !isDeveloperLoggedIn()) {
+    ataState.editingCurrentPin = '';
+    ataState.editingCurrentPinVisible = false;
+    row.classList.add('hidden');
+    if (ataEls.umCurrentPinVal) ataEls.umCurrentPinVal.textContent = '--';
+    return;
+  }
+  const savedCode = String(user.loginCode || '').trim();
+  const isStaffAdmin = isPrivilegedStaffRole(user.role);
+  const label = isStaffAdmin ? 'Current Password' : 'Current PIN';
+  ataState.editingCurrentPin = savedCode;
+  if (ataEls.umCurrentPinLbl) ataEls.umCurrentPinLbl.textContent = `${label}:`;
+  if (ataEls.umCurrentPinVal) {
+    if (!savedCode) {
+      ataEls.umCurrentPinVal.textContent = 'Not saved (enter new above to save)';
+      ataEls.umCurrentPinVal.classList.add('is-missing');
+    } else {
+      ataEls.umCurrentPinVal.classList.remove('is-missing');
+      ataEls.umCurrentPinVal.textContent = ataState.editingCurrentPinVisible
+        ? savedCode
+        : '•'.repeat(Math.min(Math.max(savedCode.length, 4), 10));
+    }
+  }
+  if (ataEls.umCurrentPinToggle) {
+    ataEls.umCurrentPinToggle.classList.toggle('hidden', !savedCode);
+    ataEls.umCurrentPinToggle.textContent = ataState.editingCurrentPinVisible ? 'Hide' : 'Show';
+    ataEls.umCurrentPinToggle.setAttribute('aria-pressed', ataState.editingCurrentPinVisible ? 'true' : 'false');
+  }
+  row.classList.remove('hidden');
+}
+
 function syncUmModalViewport() {
   const modalEl = ataEls.umModal;
   if (!modalEl) return;
@@ -2236,6 +2315,7 @@ function resetUserManageForm() {
   }
   const activeFormRole = normalizeStaffRole(ataEls.umRole?.value);
   if (ataEls.umPin) ataEls.umPin.value = '';
+  syncUmCurrentPinRow(null);
   if (ataEls.umRank) ataEls.umRank.value = getStaffRoleLabel(activeFormRole);
   if (ataEls.umPost) ataEls.umPost.value = '';
   if (ataEls.umUnit) ataEls.umUnit.value = 'Cumilla';
@@ -2449,6 +2529,8 @@ function startEditingUser(user) {
     ataEls.umPin.placeholder = isStaffAdmin ? 'Leave blank to keep current password' : 'Leave blank to keep current PIN';
   }
   if (ataEls.umPinHint) ataEls.umPinHint.textContent = '(leave blank to keep current)';
+  ataState.editingCurrentPinVisible = false;
+  syncUmCurrentPinRow(user);
   if (ataEls.umRank) ataEls.umRank.value = user.designation || getStaffRoleLabel(editRole);
   if (ataEls.umPost) ataEls.umPost.value = resolveAtaOfficerZone(user.dutyPost);
   if (ataEls.umUnit) ataEls.umUnit.value = 'Cumilla';
@@ -6094,6 +6176,10 @@ export function initAttendanceAdminModule(portalRef) {
   ataEls.umPin = $('ata-um-pin');
   ataEls.umPinToggle = $('ata-um-pin-toggle');
   ataEls.umPinHint = $('ata-um-pin-hint');
+  ataEls.umCurrentPinRow = $('ata-um-current-pin-row');
+  ataEls.umCurrentPinLbl = $('ata-um-current-pin-lbl');
+  ataEls.umCurrentPinVal = $('ata-um-current-pin-val');
+  ataEls.umCurrentPinToggle = $('ata-um-current-pin-toggle');
   ataEls.umRank = $('ata-um-rank');
   ataEls.umZoneField = $('ata-um-zone-field');
   ataEls.umPost = $('ata-um-post');
@@ -7250,6 +7336,13 @@ export function initAttendanceAdminModule(portalRef) {
   if (ataEls.umPinToggle && ataEls.umPin) {
     ataEls.umPinToggle.addEventListener('click', () => {
       setUmPinVisible(ataEls.umPin.type === 'password');
+    });
+  }
+  if (ataEls.umCurrentPinToggle) {
+    ataEls.umCurrentPinToggle.addEventListener('click', () => {
+      ataState.editingCurrentPinVisible = !ataState.editingCurrentPinVisible;
+      const editingUser = ataState.usersDirectory.find((u) => u.id === ataState.editingUserId);
+      syncUmCurrentPinRow(editingUser || { role: ataEls.umRole?.value, loginCode: ataState.editingCurrentPin });
     });
   }
   if (ataEls.umRoleTabs) {
