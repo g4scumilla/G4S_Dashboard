@@ -5290,17 +5290,39 @@ function writeGuardMasterSplitSheet_(ss, tabName, bannerText, bannerBg, accentHe
   if (sh.getMaxRows() < neededRows) {
     sh.insertRowsAfter(sh.getMaxRows(), neededRows - sh.getMaxRows());
   }
+  try { sh.setFrozenColumns(0); } catch (_) {}
+  try { sh.setFrozenRows(0); } catch (_) {}
+  try { sh.getRange(1, 1, 1, Math.max(sh.getMaxColumns(), 1)).breakApart(); } catch (_) {}
   sh.clear();
 
-  // Row 1: Summary banner
-  sh.getRange(1, 1, 1, colCount).merge()
-    .setValue(bannerText)
-    .setBackground(bannerBg)
-    .setFontColor('#f8fafc')
-    .setFontWeight('bold')
-    .setFontSize(11)
-    .setHorizontalAlignment('left')
-    .setVerticalAlignment('center');
+  // Row 1: Split banner across A1:C1 and D1:lastCol so freezing columns 1-3 never cuts a merged cell
+  if (colCount >= 4) {
+    sh.getRange(1, 1, 1, 3).merge()
+      .setValue(tabName)
+      .setBackground(bannerBg)
+      .setFontColor('#ffffff')
+      .setFontWeight('bold')
+      .setFontSize(11)
+      .setHorizontalAlignment('center')
+      .setVerticalAlignment('center');
+    sh.getRange(1, 4, 1, colCount - 3).merge()
+      .setValue(bannerText)
+      .setBackground(bannerBg)
+      .setFontColor('#f8fafc')
+      .setFontWeight('bold')
+      .setFontSize(10.5)
+      .setHorizontalAlignment('left')
+      .setVerticalAlignment('center');
+  } else {
+    sh.getRange(1, 1, 1, colCount).merge()
+      .setValue(bannerText)
+      .setBackground(bannerBg)
+      .setFontColor('#f8fafc')
+      .setFontWeight('bold')
+      .setFontSize(11)
+      .setHorizontalAlignment('left')
+      .setVerticalAlignment('center');
+  }
   sh.setRowHeight(1, 30);
 
   // Row 2: Headers copied from GuardsMaster
@@ -5392,7 +5414,7 @@ function writeGuardMasterSplitSheet_(ss, tabName, bannerText, bannerBg, accentHe
   }
 
   sh.setFrozenRows(2);
-  if (colCount >= 3) sh.setFrozenColumns(3);
+  if (colCount >= 4) sh.setFrozenColumns(3);
   try {
     sh.getRange(2, 1, Math.max(rows.length + 1, 1), colCount).createFilter();
   } catch (_) {}
