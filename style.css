@@ -870,8 +870,10 @@ html.dark .tools-page-header {
 
 .tools-menu-grid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 @media (min-width: 600px) {
@@ -886,6 +888,10 @@ html.dark .tools-page-header {
   align-items: center;
   gap: 10px;
   min-height: 54px;
+  min-width: 0;
+  max-width: 100%;
+  width: 100%;
+  box-sizing: border-box;
   padding: 8px 11px;
   border-radius: 12px;
   border: 1.5px solid var(--border-strong);
@@ -17721,9 +17727,19 @@ html {
 .tools-page,
 .tools-subview,
 .tools-subview > *,
+.tools-hub-view,
+.tools-section-group,
+.tools-section-header,
 .tools-page-header,
 .tools-menu-header,
+.tools-menu-filter-tabs,
 .tools-menu-grid,
+.tools-menu-grid > *,
+.tools-menu-card,
+.tools-card-heading-group,
+.tools-card-title-row,
+.tools-card-title,
+.tools-card-sub,
 .tools-feature-grid,
 .tools-directory-list,
 .tools-hp-panel,
@@ -23567,15 +23583,32 @@ html.dark .tools-imprest-bn-banner.is-payable .tools-imprest-bn-text {
 }
 
 #tools-admin-section .tools-card-heading-group,
-#tools-developer-section .tools-card-heading-group {
+#tools-developer-section .tools-card-heading-group,
+#tools-brimp-section .tools-card-heading-group {
   min-width: 0;
+  max-width: 100%;
+  flex: 1 1 0%;
+  overflow: hidden;
+}
+
+#tools-admin-section .tools-card-title,
+#tools-developer-section .tools-card-title,
+#tools-brimp-section .tools-card-title {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 #tools-admin-section .tools-card-sub,
-#tools-developer-section .tools-card-sub {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+#tools-developer-section .tools-card-sub,
+#tools-brimp-section .tools-card-sub {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 /* Dedicated Developer Controls Section Accent */
@@ -30847,10 +30880,36 @@ html.dark .wages-bank-summary {
     padding-right: max(9px, calc(9px + env(safe-area-inset-right, 0px)));
   }
 
-  /* Keep tool subviews and headers strictly inside mobile viewport */
+  /* Keep tool subviews, Tools Hub cards, and headers strictly inside mobile viewport */
   .tools-feature-grid {
     grid-template-columns: minmax(0, 1fr);
     gap: 8px;
+  }
+
+  #tools-menu-view .tools-section-kicker {
+    min-width: 0;
+    max-width: 100%;
+    white-space: normal;
+    line-height: 1.25;
+  }
+
+  #tools-menu-view .tools-menu-card {
+    padding: 8px 10px;
+    gap: 9px;
+  }
+
+  #tools-menu-view .tools-card-title {
+    font-size: 0.84rem;
+    line-height: 1.22;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  #tools-menu-view .tools-card-sub {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    word-break: break-word;
   }
 
   .tools-page-header,
