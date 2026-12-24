@@ -207,13 +207,12 @@ service cloud.firestore {
     }
 
     function isValidBrimpStaff(data) {
-      return data.keys().hasAll(['id', 'name', 'desig', 'phone', 'email', 'balance', 'updatedAtMs']) &&
-             data.keys().hasOnly(['id', 'name', 'desig', 'phone', 'email', 'clockUsername', 'balance', 'updatedAtMs']) &&
+      return data.keys().hasAll(['id', 'name', 'desig', 'phone', 'balance', 'updatedAtMs']) &&
+             data.keys().hasOnly(['id', 'name', 'desig', 'phone', 'clockUsername', 'balance', 'updatedAtMs']) &&
              isValidId(data.id) &&
              data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
              data.desig is string && data.desig.size() <= 100 &&
              data.phone is string && data.phone.size() <= 50 &&
-             data.email is string && data.email.size() <= 150 &&
              isOptString(data, 'clockUsername', 80) &&
              data.balance is number && data.balance >= -1000000000 && data.balance <= 1000000000 &&
              data.updatedAtMs is int && data.updatedAtMs >= 1700000000000 && data.updatedAtMs <= 4102444800000;

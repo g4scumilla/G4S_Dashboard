@@ -2405,7 +2405,6 @@ export interface BrimpStaffDoc {
   name: string;
   desig: string;
   phone: string;
-  email: string;
   clockUsername?: string;
   balance: number;
   updatedAtMs: number;
@@ -2493,7 +2492,6 @@ export async function saveBrimpStaffToFirestore(
     name: String(input.name || 'Unnamed Staff').trim().slice(0, 120) || 'Unnamed Staff',
     desig: String(input.desig || '').trim().slice(0, 100),
     phone: String(input.phone || '').trim().slice(0, 50),
-    email: String(input.email || '').trim().slice(0, 150),
     clockUsername,
     balance: clampBrimpNumber(input.balance, -1000000000, 1000000000),
     updatedAtMs: clampBrimpTimestamp(Date.now())
@@ -2538,7 +2536,6 @@ export function subscribeToBrimpStaffInFirestore(
           name: String(d.name || ''),
           desig: String(d.desig || ''),
           phone: String(d.phone || ''),
-          email: String(d.email || ''),
           clockUsername: String(d.clockUsername || ''),
           balance: Number(d.balance || 0)
         };

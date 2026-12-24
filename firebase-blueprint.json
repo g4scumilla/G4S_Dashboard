@@ -134,12 +134,11 @@
         "name": { "type": "string", "minLength": 1, "maxLength": 120 },
         "desig": { "type": "string", "maxLength": 100 },
         "phone": { "type": "string", "maxLength": 50 },
-        "email": { "type": "string", "maxLength": 150 },
         "clockUsername": { "type": "string", "maxLength": 80 },
         "balance": { "type": "number" },
         "updatedAtMs": { "type": "integer" }
       },
-      "required": ["id", "name", "desig", "phone", "email", "balance", "updatedAtMs"]
+      "required": ["id", "name", "desig", "phone", "balance", "updatedAtMs"]
     },
     "BrimpLog": {
       "title": "BRIMP Transaction Log",

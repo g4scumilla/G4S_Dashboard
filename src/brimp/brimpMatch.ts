@@ -2,7 +2,6 @@ export interface BrimpMatchStaffLike {
   name?: string;
   desig?: string;
   phone?: string;
-  email?: string;
   clockUsername?: string;
   balance?: number;
 }
@@ -37,7 +36,7 @@ export function normalizeClockOrUsername(raw?: string): string {
  * 1. If a BRIMP staff member has `clockUsername` set, it MUST match the logged-in
  *    user's clock number or username. If it does not match, that staff record is
  *    never matched via phone, email, name, or ID fallbacks.
- * 2. Fallback matching (Staff ID, Phone, Email, Exact Name) applies only to BRIMP
+ * 2. Fallback matching (Staff ID, Phone, Exact Name) applies only to BRIMP
  *    staff profiles whose `clockUsername` is left blank.
  */
 export function findMatchedBrimpStaff<T extends BrimpMatchStaffLike>(
@@ -54,7 +53,6 @@ export function findMatchedBrimpStaff<T extends BrimpMatchStaffLike>(
     )
   );
   const targetPhone = normalizePhoneTail(user.phone);
-  const targetEmail = String(user.email || '').trim().toLowerCase();
   const targetName = String(user.displayName || '').trim().toLowerCase();
 
   const entries = Object.entries(staffMap);
@@ -88,13 +86,6 @@ export function findMatchedBrimpStaff<T extends BrimpMatchStaffLike>(
       return sp.length >= 7 && sp === targetPhone;
     });
     if (byPhone) return byPhone;
-  }
-
-  if (targetEmail) {
-    const byEmail = unlinkedEntries.find(
-      ([, s]) => String(s?.email || '').trim().toLowerCase() === targetEmail
-    );
-    if (byEmail) return byEmail;
   }
 
   if (targetName) {

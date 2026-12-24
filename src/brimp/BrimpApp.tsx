@@ -154,7 +154,6 @@ function extractBrimpBackupFromJson(root: unknown): ParsedBrimpImport | null {
       name: String(s.name || 'Unnamed Staff').trim().slice(0, 120) || 'Unnamed Staff',
       desig: String(s.desig || s.designation || '').trim().slice(0, 100),
       phone: String(s.phone || s.mobile || '').trim().slice(0, 50),
-      email: String(s.email || '').trim().slice(0, 150),
       clockUsername: String(s.clockUsername || s.clock || s.clockNo || s.username || '')
         .trim()
         .slice(0, 80),
@@ -214,7 +213,6 @@ export interface StaffMember {
   name: string;
   desig: string;
   phone: string;
-  email: string;
   clockUsername?: string;
   balance: number;
 }
@@ -443,7 +441,6 @@ export default function App({
   const [newStaffName, setNewStaffName] = useState('');
   const [newStaffDes, setNewStaffDes] = useState('');
   const [newStaffPhone, setNewStaffPhone] = useState('');
-  const [newStaffEmail, setNewStaffEmail] = useState('');
   const [newStaffClockUsername, setNewStaffClockUsername] = useState('');
   const [newStaffLookupLoading, setNewStaffLookupLoading] = useState(false);
   const [newStaffLookupNote, setNewStaffLookupNote] = useState<{
@@ -456,7 +453,6 @@ export default function App({
   const [editStaffName, setEditStaffName] = useState('');
   const [editStaffDes, setEditStaffDes] = useState('');
   const [editStaffPhone, setEditStaffPhone] = useState('');
-  const [editStaffEmail, setEditStaffEmail] = useState('');
   const [editStaffClockUsername, setEditStaffClockUsername] = useState('');
   const [editStaffLookupLoading, setEditStaffLookupLoading] = useState(false);
   const [editStaffLookupNote, setEditStaffLookupNote] = useState<{
@@ -816,7 +812,7 @@ export default function App({
 
   // Enqueue or Execute Firestore Mutation
   const mutateVault = useCallback(
-    async (mutation: Omit<OfflineMutation, 'id' | 'ts'>) => {
+    async (mutation: Omit<OfflineMutation, 'id' | 'ts'>): Promise<boolean> => {
       const item: OfflineMutation = {
         ...mutation,
         id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
@@ -827,7 +823,7 @@ export default function App({
         try {
           await executeMutation(item);
           setFirebaseConnected(true);
-          return;
+          return true;
         } catch (err) {
           console.warn('Direct Firestore write failed, queueing offline:', err);
           setFirebaseConnected(false);
@@ -839,6 +835,7 @@ export default function App({
         saveJson(LS_QUEUE, next);
         return next;
       });
+      return false;
     },
     [isLoggedIn, isOnline, executeMutation]
   );
@@ -1477,9 +1474,6 @@ export default function App({
         const foundPhone =
           pick(['mobile no', 'mobile', 'phone', 'phone no', 'contact no', 'contact', '[user input] mobile']) ||
           pickByTest((k) => k.includes('mobile') || k.includes('phone') || k.includes('contact'));
-        const foundEmail =
-          pick(['email', 'email address', 'e-mail', 'mail', 'portal email']) ||
-          pickByTest((k) => k.includes('email') || k === 'mail' || k.includes('e-mail'));
 
         const cleanOrKeep = (val: string, prev: string) => {
           if (val) return val;
@@ -1491,16 +1485,14 @@ export default function App({
           setNewStaffName((prev) => cleanOrKeep(foundName, prev));
           setNewStaffDes((prev) => cleanOrKeep(foundDesig, prev));
           setNewStaffPhone((prev) => cleanOrKeep(foundPhone, prev));
-          setNewStaffEmail((prev) => cleanOrKeep(foundEmail, prev));
         } else {
           setEditStaffClockUsername(foundClock);
           setEditStaffName((prev) => cleanOrKeep(foundName, prev));
           setEditStaffDes((prev) => cleanOrKeep(foundDesig, prev));
           setEditStaffPhone((prev) => cleanOrKeep(foundPhone, prev));
-          setEditStaffEmail((prev) => cleanOrKeep(foundEmail, prev));
         }
 
-        const filledCount = [foundName, foundDesig, foundPhone, foundEmail].filter(Boolean).length;
+        const filledCount = [foundName, foundDesig, foundPhone].filter(Boolean).length;
         const srcLabel = data.source ? String(data.source) : 'GuardsMaster';
         setNote({
           type: 'ok',
@@ -1532,10 +1524,9 @@ export default function App({
 
     const newKey = `staff_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
     const newMember: StaffMember = {
-      name: newStaffName.trim(),
-      desig: newStaffDes.trim() || 'Personnel',
-      phone: newStaffPhone.trim() || 'N/A',
-      email: newStaffEmail.trim() || 'N/A',
+      name: newStaffName.trim().slice(0, 120),
+      desig: (newStaffDes.trim() || 'Personnel').slice(0, 100),
+      phone: (newStaffPhone.trim() || 'N/A').slice(0, 50),
       clockUsername: newStaffClockUsername.trim().slice(0, 80),
       balance: 0,
     };
@@ -1548,16 +1539,18 @@ export default function App({
     setNewStaffName('');
     setNewStaffDes('');
     setNewStaffPhone('');
-    setNewStaffEmail('');
     setNewStaffClockUsername('');
     setNewStaffLookupNote(null);
 
-    await mutateVault({
+    const synced = await mutateVault({
       kind: 'set_staff',
       targetId: newKey,
       payload: newMember,
     });
-    showToast('Personnel registered.', 'success');
+    showToast(
+      synced ? 'Personnel saved to Firebase.' : 'Saved offline — will sync to Firebase when online.',
+      synced ? 'success' : 'info'
+    );
   };
 
   const openEditStaffModal = (id: string) => {
@@ -1567,7 +1560,6 @@ export default function App({
     setEditStaffName(u.name);
     setEditStaffDes(u.desig);
     setEditStaffPhone(u.phone);
-    setEditStaffEmail(u.email);
     setEditStaffClockUsername(u.clockUsername || '');
     setEditStaffLookupNote(null);
   };
@@ -1581,11 +1573,9 @@ export default function App({
     const existing = staffData[editingStaffId];
     if (!existing) return;
     const mergedMember: StaffMember = {
-      ...existing,
-      name: editStaffName.trim(),
-      desig: editStaffDes.trim() || 'Personnel',
-      phone: editStaffPhone.trim() || 'N/A',
-      email: editStaffEmail.trim() || 'N/A',
+      name: editStaffName.trim().slice(0, 120),
+      desig: (editStaffDes.trim() || 'Personnel').slice(0, 100),
+      phone: (editStaffPhone.trim() || 'N/A').slice(0, 50),
       clockUsername: editStaffClockUsername.trim().slice(0, 80),
       balance: Number(existing.balance || 0),
     };
@@ -1598,12 +1588,15 @@ export default function App({
     const targetId = editingStaffId;
     setEditingStaffId(null);
 
-    await mutateVault({
+    const synced = await mutateVault({
       kind: 'set_staff',
       targetId,
       payload: mergedMember,
     });
-    showToast('Personnel profile updated.', 'success');
+    showToast(
+      synced ? 'Profile saved to Firebase.' : 'Updated offline — will sync to Firebase when online.',
+      synced ? 'success' : 'info'
+    );
   };
 
   const handleDeleteStaff = (sid: string) => {
@@ -2078,7 +2071,6 @@ export default function App({
           { label: 'Beneficiary', value: s?.name || memoData.name || '-', bold: true },
           { label: 'Designation', value: s?.desig || '-' },
           { label: 'Contact No.', value: s?.phone || '-' },
-          { label: 'Email Address', value: s?.email || '-' },
           {
             label: 'Current Balance',
             sublabel: balNote,
@@ -2549,7 +2541,7 @@ export default function App({
       if (usersBalanceFilter === 'neg' && !(u.balance < 0)) return false;
       if (usersBalanceFilter === 'zero' && u.balance !== 0) return false;
       if (!q) return true;
-      return `${u.name} ${u.clockUsername || ''} ${u.desig} ${u.phone} ${u.email}`
+      return `${u.name} ${u.clockUsername || ''} ${u.desig} ${u.phone}`
         .toLowerCase()
         .includes(q);
     });
@@ -2559,7 +2551,7 @@ export default function App({
     const q = staffMgmtSearch.trim().toLowerCase();
     if (!q) return allStaffDirectory;
     return allStaffDirectory.filter(({ u }) =>
-      `${u.name} ${u.clockUsername || ''} ${u.desig} ${u.phone} ${u.email}`
+      `${u.name} ${u.clockUsername || ''} ${u.desig} ${u.phone}`
         .toLowerCase()
         .includes(q)
     );
@@ -4440,7 +4432,7 @@ export default function App({
                           </span>
                         </div>
                       </div>
-                      {(u.clockUsername || u.phone || u.email) && (
+                      {(u.clockUsername || (u.phone && u.phone !== 'N/A')) && (
                         <div className="mt-2 pt-2 border-t border-[var(--border-color)] flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-[var(--text-secondary)]">
                           {u.clockUsername && (
                             <span className="inline-flex items-center gap-1 font-mono font-semibold text-[var(--accent)]">
@@ -4458,12 +4450,6 @@ export default function App({
                               ) : (
                                 u.phone
                               )}
-                            </span>
-                          )}
-                          {u.email && u.email !== 'N/A' && (
-                            <span className="inline-flex items-center gap-1 truncate">
-                              <i className="fa-solid fa-envelope text-[9.5px] text-[var(--accent)]"></i>
-                              {u.email}
                             </span>
                           )}
                         </div>
@@ -4932,16 +4918,6 @@ export default function App({
                     className="form-input"
                   />
                 </div>
-                <div className="form-group">
-                  <input
-                    id="u-email"
-                    type="email"
-                    placeholder="Email Address"
-                    value={newStaffEmail}
-                    onChange={(e) => setNewStaffEmail(e.target.value)}
-                    className="form-input"
-                  />
-                </div>
                 <button onClick={handleSaveUser} className="btn-action mt-2">
                   Register Personnel
                 </button>
@@ -4978,10 +4954,6 @@ export default function App({
                         <div className="nexus-row">
                           <span className="nexus-key">Phone</span>
                           <span className="nexus-val">: {u.phone}</span>
-                        </div>
-                        <div className="nexus-row">
-                          <span className="nexus-key">Email</span>
-                          <span className="nexus-val">: {u.email}</span>
                         </div>
                         <div className="nexus-row">
                           <span className="nexus-key !text-[var(--accent)]">
@@ -6036,7 +6008,7 @@ export default function App({
                     </p>
                   ) : (
                     <p className="text-[10.5px] text-[var(--text-secondary)] mt-1">
-                      Tap Lookup to pull Name, Designation, Phone &amp; Email from GuardsMaster, or enter a username manually.
+                      Tap Lookup to pull Name, Designation &amp; Phone from GuardsMaster, or enter a username manually.
                     </p>
                   )}
                 </div>
@@ -6060,27 +6032,15 @@ export default function App({
                     className="form-input"
                   />
                 </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="form-group">
-                    <label className="form-label">Phone</label>
-                    <input
-                      id="edit-u-phone"
-                      type="tel"
-                      value={editStaffPhone}
-                      onChange={(e) => setEditStaffPhone(e.target.value)}
-                      className="form-input"
-                    />
-                  </div>
-                  <div className="form-group">
-                    <label className="form-label">Email</label>
-                    <input
-                      id="edit-u-email"
-                      type="email"
-                      value={editStaffEmail}
-                      onChange={(e) => setEditStaffEmail(e.target.value)}
-                      className="form-input"
-                    />
-                  </div>
+                <div className="form-group">
+                  <label className="form-label">Phone</label>
+                  <input
+                    id="edit-u-phone"
+                    type="tel"
+                    value={editStaffPhone}
+                    onChange={(e) => setEditStaffPhone(e.target.value)}
+                    className="form-input"
+                  />
                 </div>
                 <div className="flex gap-2 mt-6">
                   <button
@@ -6277,14 +6237,6 @@ export default function App({
                                   </span>
                                   <span className="nexus-val !text-slate-800">
                                     {staffData[currentMemoData.id].phone}
-                                  </span>
-                                </div>
-                                <div className="nexus-row !border-slate-100">
-                                  <span className="nexus-key !text-slate-500">
-                                    Email Address
-                                  </span>
-                                  <span className="nexus-val !text-slate-800">
-                                    {staffData[currentMemoData.id].email}
                                   </span>
                                 </div>
                                 <div className="nexus-row !bg-slate-50 items-center mt-2">
