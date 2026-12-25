@@ -88,7 +88,14 @@ body {
   font-size: 14.5px;
   line-height: 1.42;
   color: var(--text-primary);
-  background: linear-gradient(180deg, #dff6ec 0%, #eff9f4 240px, #f8fafc 100%);
+  background-color: #f8fafc;
+  background-image:
+    url('/assets/app_icon_watermark.png'),
+    linear-gradient(180deg, #dff6ec 0%, #eff9f4 240px, #f8fafc 100%);
+  background-repeat: no-repeat, no-repeat;
+  background-position: center 54%, 0 0;
+  background-size: min(68vw, 340px) auto, 100% 100%;
+  background-attachment: fixed, scroll;
   -webkit-font-smoothing: antialiased;
   overflow-x: clip;
   transition: background-color 200ms ease, color 200ms ease;
@@ -99,7 +106,10 @@ body[data-auth="guest"] {
 }
 
 html.dark body {
-  background: linear-gradient(180deg, #07120e 0%, #0b1411 260px, #0a110f 100%);
+  background-color: #0a110f;
+  background-image:
+    url('/assets/app_icon_watermark.png'),
+    linear-gradient(180deg, #07120e 0%, #0b1411 260px, #0a110f 100%);
 }
 
 .hidden {
@@ -607,6 +617,11 @@ body[data-stage="tools"] .portal-grid {
   width: 100%;
   max-width: 860px;
   margin: 0 auto;
+  background-image: url('/assets/app_icon_watermark.png');
+  background-repeat: no-repeat;
+  background-position: center 54%;
+  background-size: min(68vw, 340px) auto;
+  background-attachment: fixed;
 }
 
 .tools-page-header {
@@ -3874,6 +3889,7 @@ html.dark .idcard-field-hint.is-present {
   html.dark,
   body {
     background: #ffffff !important;
+    background-image: none !important;
     color: #000000 !important;
     min-height: auto;
     padding-bottom: 0 !important;
@@ -3881,7 +3897,8 @@ html.dark .idcard-field-hint.is-present {
 
   .container,
   .main-shell,
-  .tools-page {
+  .tools-page,
+  .pf-portal-shell {
     max-width: none !important;
     width: 100% !important;
     padding: 0 !important;
@@ -3889,6 +3906,7 @@ html.dark .idcard-field-hint.is-present {
     border: none !important;
     box-shadow: none !important;
     background: #ffffff !important;
+    background-image: none !important;
     overflow: visible !important;
   }
 
@@ -4592,6 +4610,11 @@ html.dark .about-dev-quote {
   display: flex;
   flex-direction: column;
   gap: 9px;
+  background-image: url('/assets/app_icon_watermark.png');
+  background-repeat: no-repeat;
+  background-position: center 54%;
+  background-size: min(68vw, 340px) auto;
+  background-attachment: fixed;
 }
 
 .pf-portal-shell .lookup-inner-card,
@@ -12684,12 +12707,22 @@ html.dark .ata-email-token-remove:hover {
 .tools-page:has(#tools-attendance-view:not(.hidden) #att-user-gate:not(.hidden)),
 .tools-page:has(#tools-attendance-admin-view:not(.hidden) #ata-admin-gate:not(.hidden)) {
   flex: 1 1 auto;
-  background: radial-gradient(circle at 50% 0%, #e7f9ef 0%, #f3fbf7 48%, #ebf7f1 100%);
+  background-color: #ebf7f1;
+  background-image:
+    url('/assets/app_icon_watermark.png'),
+    radial-gradient(circle at 50% 0%, #e7f9ef 0%, #f3fbf7 48%, #ebf7f1 100%);
+  background-repeat: no-repeat, no-repeat;
+  background-position: center 54%, 0 0;
+  background-size: min(68vw, 340px) auto, 100% 100%;
+  background-attachment: fixed, scroll;
 }
 
 html.dark .tools-page:has(#tools-attendance-view:not(.hidden) #att-user-gate:not(.hidden)),
 html.dark .tools-page:has(#tools-attendance-admin-view:not(.hidden) #ata-admin-gate:not(.hidden)) {
-  background: radial-gradient(circle at 50% 0%, rgba(6, 78, 59, 0.34) 0%, #0b141a 60%, #091116 100%);
+  background-color: #091116;
+  background-image:
+    url('/assets/app_icon_watermark.png'),
+    radial-gradient(circle at 50% 0%, rgba(6, 78, 59, 0.34) 0%, #0b141a 60%, #091116 100%);
 }
 
 #tools-attendance-view:has(#att-user-gate:not(.hidden)),
@@ -13654,12 +13687,18 @@ html.dark .ata-menu-active-title {
   body[data-auth="guest"]:has(#tools-attendance-view:not(.hidden) #att-user-gate:not(.hidden)),
   body[data-auth="guest"]:has(#tools-attendance-admin-view:not(.hidden) #ata-admin-gate:not(.hidden)) {
     padding-bottom: 0;
-    background: var(--bg-surface, #ffffff);
+    background-color: var(--bg-surface, #ffffff);
+    background-image: url('/assets/app_icon_watermark.png');
+    background-repeat: no-repeat;
+    background-position: center 54%;
+    background-size: min(68vw, 340px) auto;
+    background-attachment: fixed;
   }
 
   html.dark body[data-auth="guest"]:has(#tools-attendance-view:not(.hidden) #att-user-gate:not(.hidden)),
   html.dark body[data-auth="guest"]:has(#tools-attendance-admin-view:not(.hidden) #ata-admin-gate:not(.hidden)) {
-    background: #101c22;
+    background-color: #101c22;
+    background-image: url('/assets/app_icon_watermark.png');
   }
 
   main.container.main-shell:has(#tools-attendance-view:not(.hidden) #att-user-gate:not(.hidden)),
@@ -13681,12 +13720,18 @@ html.dark .ata-menu-active-title {
     border: 0;
     border-radius: 0;
     box-shadow: none;
-    background: var(--bg-surface, #ffffff);
+    background-color: var(--bg-surface, #ffffff);
+    background-image: url('/assets/app_icon_watermark.png');
+    background-repeat: no-repeat;
+    background-position: center 54%;
+    background-size: min(68vw, 340px) auto;
+    background-attachment: fixed;
   }
 
   html.dark .tools-page:has(#tools-attendance-view:not(.hidden) #att-user-gate:not(.hidden)),
   html.dark .tools-page:has(#tools-attendance-admin-view:not(.hidden) #ata-admin-gate:not(.hidden)) {
-    background: #101c22;
+    background-color: #101c22;
+    background-image: url('/assets/app_icon_watermark.png');
   }
 
   .tools-page.card-accent-top:has(#tools-attendance-view:not(.hidden) #att-user-gate:not(.hidden))::before,
@@ -13735,6 +13780,7 @@ html.dark .ata-menu-active-title {
     border: 0;
     border-radius: 0;
     box-shadow: none;
+    background: transparent;
     overflow: hidden;
   }
 
@@ -13747,7 +13793,7 @@ html.dark .ata-menu-active-title {
   html.dark #ata-admin-gate.ata-admin-gate-card {
     border: 0;
     box-shadow: none;
-    background: #101c22;
+    background: transparent;
   }
 
   #att-user-gate .ata-gate-inner,
