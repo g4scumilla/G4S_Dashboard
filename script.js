@@ -1218,6 +1218,10 @@ function init() {
       const newInput = document.getElementById('tools-pin-new');
       const confirmInput = document.getElementById('tools-pin-confirm');
       const saveBtn = document.getElementById('tools-pin-save-btn');
+      if (!isDeveloperLoggedIn()) {
+        updateToolsPinFeedback('PIN can only be changed by Developer in User Management.', true);
+        return;
+      }
       const isOfficerMode = isOfficerLoggedIn() && !isAttendanceAdminLoggedIn();
       const newPin = (newInput?.value || '').trim();
       const confirmPin = (confirmInput?.value || '').trim();
@@ -5714,8 +5718,10 @@ function resetToolsPinForm() {
 function setToolsProfilePanel(mode, { focusInput = false, scroll = false } = {}) {
   const officerOn = isOfficerLoggedIn();
   const adminOn = isAttendanceAdminLoggedIn();
+  const devOn = isDeveloperLoggedIn();
   const anyOn = officerOn || adminOn;
-  toolsProfilePanelMode = anyOn && (mode === 'edit' || mode === 'pin') ? mode : 'none';
+  const allowPinMode = devOn;
+  toolsProfilePanelMode = anyOn && (mode === 'edit' || (mode === 'pin' && allowPinMode)) ? mode : 'none';
   const showEdit = toolsProfilePanelMode === 'edit';
   const showPin = toolsProfilePanelMode === 'pin';
 
@@ -5809,7 +5815,7 @@ function setToolsProfilePanel(mode, { focusInput = false, scroll = false } = {})
   }
 
   if (pinBtn) {
-    pinBtn.classList.toggle('hidden', !anyOn);
+    pinBtn.classList.toggle('hidden', !devOn);
     pinBtn.classList.toggle('is-open', showPin);
     pinBtn.setAttribute('aria-expanded', showPin ? 'true' : 'false');
     pinBtn.setAttribute('aria-label', t(showPin ? 'tools.profile.closeEditBtn' : 'tools.profile.pinBtn'));
@@ -5829,7 +5835,13 @@ function setToolsProfilePanel(mode, { focusInput = false, scroll = false } = {})
       typeof window.matchMedia === 'function' &&
       window.matchMedia('(pointer: coarse)').matches;
     if (focusInput && (!isMobileTouch || showPin)) {
-      const targetId = showPin ? 'tools-pin-new' : officerOn ? 'att-prof-name' : 'tools-ap-name';
+      const targetId = showPin
+        ? 'tools-pin-new'
+        : officerOn
+          ? 'att-prof-post'
+          : devOn
+            ? 'tools-ap-name'
+            : 'tools-ap-post';
       const targetInput = document.getElementById(targetId);
       if (targetInput) {
         setTimeout(() => {
@@ -5935,7 +5947,8 @@ async function refreshToolsProfileView({ skipCloudFetch = false } = {}) {
       summaryRank.textContent = primary.designation || (isOffPrimary ? 'Patrol Officer' : adminRoleShort);
     }
     if (summaryZoneChip) {
-      summaryZoneChip.classList.toggle('hidden', !isOffPrimary || !String(primary.dutyPost || '').trim());
+      const hasZone = Boolean(String(primary.dutyPost || '').trim());
+      summaryZoneChip.classList.toggle('hidden', isDevAdmin || !hasZone);
     }
     if (summaryZone) {
       summaryZone.textContent = primary.dutyPost || '--';

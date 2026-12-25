@@ -1586,7 +1586,8 @@
                       <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0Z"></path>
                       <circle cx="12" cy="10" r="3"></circle>
                     </svg>
-                    <span class="att-detail-label" data-i18n="att.user.zoneLabel">Zone:</span>
+                    <span class="att-detail-label" data-i18n="att.user.zoneLabel">Zone</span>
+                    <span class="att-detail-colon" aria-hidden="true">:</span>
                     <strong id="att-user-zone-display" class="att-detail-val">--</strong>
                   </div>
                   <div class="att-profile-detail-row">
@@ -1594,7 +1595,8 @@
                       <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"></path>
                       <path d="m9 12 2 2 4-4"></path>
                     </svg>
-                    <span class="att-detail-label" data-i18n="att.user.rankLabel">Rank:</span>
+                    <span class="att-detail-label" data-i18n="att.user.rankLabel">Rank</span>
+                    <span class="att-detail-colon" aria-hidden="true">:</span>
                     <strong id="att-user-rank-display" class="att-detail-val">--</strong>
                   </div>
                   <div class="att-profile-detail-row">
@@ -1604,7 +1606,8 @@
                       <path d="M19 21V11l-6-4"></path>
                       <path d="M9 9v.01M9 13v.01M9 17v.01"></path>
                     </svg>
-                    <span class="att-detail-label" data-i18n="att.user.branchLabel">Branch:</span>
+                    <span class="att-detail-label" data-i18n="att.user.branchLabel">Branch</span>
+                    <span class="att-detail-colon" aria-hidden="true">:</span>
                     <strong id="att-user-branch-display" class="att-detail-val">Cumilla Branch</strong>
                   </div>
                 </div>
@@ -4407,7 +4410,7 @@
                     </span>
                     <div class="ata-card-head-copy">
                       <h3 class="ata-card-title" data-i18n="tools.profile.officerHeading">Edit Profile</h3>
-                      <p class="ata-card-meta" data-i18n="tools.profile.officerSub">Clock Number is locked; update your profile details below.</p>
+                      <p class="ata-card-meta" data-i18n="tools.profile.officerSub">Only Zone and Mobile No. can be updated; other details are locked.</p>
                     </div>
                   </div>
                   <button type="button" class="tools-profile-modal-close-btn" data-close-profile-modal aria-label="Close" title="Close">
@@ -4438,7 +4441,7 @@
                           </svg>
                           <span>Full Name</span>
                         </span>
-                        <input id="att-prof-name" type="text" class="ata-input" placeholder="Officer full name" autocomplete="name" autocapitalize="words" enterkeyhint="next" required />
+                        <input id="att-prof-name" type="text" class="ata-input tools-input-locked" placeholder="Officer full name" readonly disabled aria-readonly="true" />
                       </label>
                       <label class="ata-field">
                         <span class="ata-field-lbl">
@@ -4448,7 +4451,7 @@
                           </svg>
                           <span>Rank / Designation</span>
                         </span>
-                        <input id="att-prof-rank" type="text" class="ata-input" placeholder="e.g. Patrol Officer" autocomplete="organization-title" autocapitalize="words" enterkeyhint="next" />
+                        <input id="att-prof-rank" type="text" class="ata-input tools-input-locked" placeholder="e.g. Patrol Officer" readonly disabled aria-readonly="true" />
                       </label>
                       <label class="ata-field">
                         <span class="ata-field-lbl">
@@ -4475,14 +4478,14 @@
                           </svg>
                           <span>Branch</span>
                         </span>
-                        <input id="att-prof-unit" type="text" class="ata-input tools-input-locked" placeholder="Cumilla" value="Cumilla" readonly autocomplete="organization" autocapitalize="words" enterkeyhint="next" />
+                        <input id="att-prof-unit" type="text" class="ata-input tools-input-locked" placeholder="Cumilla" value="Cumilla" readonly disabled aria-readonly="true" />
                       </label>
                       <label class="ata-field">
                         <span class="ata-field-lbl">
                           <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path>
                           </svg>
-                          <span>Phone Number</span>
+                          <span>Mobile No.</span>
                         </span>
                         <input id="att-prof-phone" type="tel" inputmode="tel" autocomplete="tel" enterkeyhint="done" class="ata-input" placeholder="01XXXXXXXXX" />
                       </label>
@@ -4502,7 +4505,7 @@
               </section>
             </div>
 
-            <!-- Admin Profile Edit Wrapper (Unified UI, No Zone, Role fixed to Admin) -->
+            <!-- Admin Profile Edit Wrapper (Zone & Mobile No. editable for Admin; Role fixed) -->
             <div id="tools-admin-profile-wrap" class="hidden">
               <section class="ata-card ata-settings-card tools-modal-section" aria-label="Admin Profile Settings">
                 <div class="ata-card-head ata-settings-card-head tools-modal-head">
@@ -4515,7 +4518,7 @@
                     </span>
                     <div class="ata-card-head-copy">
                       <h3 class="ata-card-title" data-i18n="tools.profile.adminHeading">Admin Profile</h3>
-                      <p class="ata-card-meta" data-i18n="tools.profile.adminSub">Update your Admin profile details below.</p>
+                      <p id="tools-ap-sub" class="ata-card-meta" data-i18n="tools.profile.adminSub">Only Zone and Mobile No. can be updated; other details are locked.</p>
                     </div>
                   </div>
                   <button type="button" class="tools-profile-modal-close-btn" data-close-profile-modal aria-label="Close" title="Close">
@@ -4556,7 +4559,7 @@
                           </svg>
                           <span>Full Name</span>
                         </span>
-                        <input id="tools-ap-name" type="text" class="ata-input" placeholder="Full Name" autocomplete="name" autocapitalize="words" enterkeyhint="next" required />
+                        <input id="tools-ap-name" type="text" class="ata-input tools-input-locked" placeholder="Full Name" readonly disabled aria-readonly="true" />
                       </label>
                       <label class="ata-field">
                         <span class="ata-field-lbl">
@@ -4566,7 +4569,23 @@
                           </svg>
                           <span>Designation / Rank</span>
                         </span>
-                        <input id="tools-ap-rank" type="text" class="ata-input" placeholder="e.g. Admin" autocomplete="organization-title" autocapitalize="words" enterkeyhint="next" />
+                        <input id="tools-ap-rank" type="text" class="ata-input tools-input-locked" placeholder="e.g. Admin" readonly disabled aria-readonly="true" />
+                      </label>
+                      <label id="tools-ap-post-field" class="ata-field">
+                        <span class="ata-field-lbl">
+                          <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"></path>
+                            <circle cx="12" cy="10" r="3"></circle>
+                          </svg>
+                          <span>Zone / Duty Post (Optional)</span>
+                        </span>
+                        <select id="tools-ap-post" class="ata-input ata-select">
+                          <option value="">— None / Skip —</option>
+                          <option value="Lima -3">Lima -3</option>
+                          <option value="Lima -4">Lima -4</option>
+                          <option value="Lima -5">Lima -5</option>
+                          <option value="Lima -6">Lima -6</option>
+                        </select>
                       </label>
                       <label class="ata-field">
                         <span class="ata-field-lbl">
@@ -4577,14 +4596,14 @@
                           </svg>
                           <span>Branch</span>
                         </span>
-                        <input id="tools-ap-unit" type="text" class="ata-input tools-input-locked" placeholder="Cumilla" value="Cumilla" readonly autocomplete="organization" autocapitalize="words" enterkeyhint="next" />
+                        <input id="tools-ap-unit" type="text" class="ata-input tools-input-locked" placeholder="Cumilla" value="Cumilla" readonly disabled aria-readonly="true" />
                       </label>
                       <label class="ata-field">
                         <span class="ata-field-lbl">
                           <svg class="ata-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path>
                           </svg>
-                          <span>Phone Number</span>
+                          <span>Mobile No.</span>
                         </span>
                         <input id="tools-ap-phone" type="tel" inputmode="tel" autocomplete="tel" enterkeyhint="done" class="ata-input" maxlength="50" placeholder="01XXXXXXXXX" />
                       </label>

@@ -1261,64 +1261,7 @@ function populateProfileForm() {
 
 export async function changeOfficerPin(newPinRaw, confirmPinRaw) {
   hideAttBanner();
-  if (!isOfficerLoggedIn()) {
-    return { ok: false, message: 'Please log in first.' };
-  }
-  const newPin = String(newPinRaw || '').trim();
-  const confirmPin = String(confirmPinRaw || '').trim();
-  if (!/^\d+$/.test(newPin) || newPin.length < 4) {
-    return { ok: false, message: 'PIN must be at least 4 numeric digits (0–9 only).' };
-  }
-  if (newPin !== confirmPin) {
-    return { ok: false, message: 'PIN entries do not match. Please enter the same digits twice.' };
-  }
-  const p = attState.profile || {};
-  const code = String(p.personnelCode || attState.activeUser?.personnelCode || '').trim();
-  if (!code) {
-    return { ok: false, message: 'Clock Number not found for this session.' };
-  }
-  const userKey = normalizeUserKey(code);
-  const pinHash = await hashPasscode(userKey, newPin);
-  upsertLocalUserDirectoryEntry(
-    { ...p, personnelCode: code, role: attState.activeUser?.role || 'officer' },
-    { loginCode: newPin, pinHash }
-  );
-  const existingId = String(attState.activeUser?.userId || p.id || sanitizeKey(code)).trim();
-  const resolvedZone = resolveOfficerZoneOption(p.dutyPost);
-  const savedCloud = await saveUserProfileToFirestore({
-    id: existingId,
-    personnelCode: code,
-    fullName: String(p.fullName || attState.activeUser?.fullName || code).trim().slice(0, 150),
-    designation: String(p.designation || 'Patrol Officer').trim().slice(0, 100),
-    dutyPost: String(resolvedZone || '').trim().slice(0, 100),
-    branchUnit: 'Cumilla',
-    phone: String(p.phone || '').trim().slice(0, 50),
-    loginCode: newPin.slice(0, 50),
-    pinHash: String(pinHash || '').slice(0, 128),
-    role: attState.activeUser?.role || 'officer'
-  });
-  window.g4sRecordMasterlog?.({
-    category: 'attendance',
-    module: 'Officer Profile',
-    action: 'Change Officer PIN',
-    status: savedCloud ? 'success' : 'warning',
-    actor: `${p.fullName || code} (#${code})`,
-    actorRole: attState.activeUser?.role || 'officer',
-    target: code,
-    details: `Officer numeric PIN updated${savedCloud ? '' : ' [local pending sync]'}.`,
-    meta: { clockNumber: code }
-  });
-  if (savedCloud) {
-    try {
-      window.dispatchEvent(new CustomEvent('g4s:officer-profile-synced', { detail: { profile: { ...attState.profile } } }));
-    } catch (_) {
-      // Ignore dispatch error
-    }
-    showAttBanner('PIN updated and synced to server.');
-    return { ok: true, message: 'PIN updated and synced to server.' };
-  }
-  showAttBanner('Could not sync PIN to server right now. Please check your connection and try again.', true);
-  return { ok: false, message: 'Could not sync PIN to server right now. Please check your connection and try again.' };
+  return { ok: false, message: 'PIN can only be changed by Developer in User Management.' };
 }
 
 let officerProfileUnsubscribe = null;
@@ -2675,22 +2618,16 @@ async function handleProfileSave(event) {
     return;
   }
 
+  // Users can only update Zone & Mobile No. — preserve identity and PIN fields strictly
   const code = String(attState.profile.personnelCode || attState.activeUser?.personnelCode || '').trim();
-  const fullName = (attEls.profName?.value || '').trim().toUpperCase();
-  const designation = (attEls.profRank?.value || '').trim() || 'Patrol Officer';
+  const fullName = String(attState.profile.fullName || attState.activeUser?.fullName || code).trim().toUpperCase();
+  const designation = String(attState.profile.designation || 'Patrol Officer').trim() || 'Patrol Officer';
   const dutyPost = (attEls.profPost?.value || '').trim();
-  const branchUnit = 'Cumilla';
+  const branchUnit = String(attState.profile.branchUnit || 'Cumilla').trim() || 'Cumilla';
   const phone = (attEls.profPhone?.value || '').trim();
-  const newPin = (attEls.profPin?.value || '').trim();
 
-  if (code.length < 2 || fullName.length < 2) {
+  if (code.length < 2) {
     showAttBanner(t('att.err.profileFields'), true);
-    return;
-  }
-
-  if (newPin && (!/^\d+$/.test(newPin) || newPin.length < 4)) {
-    showAttBanner('New PIN must be at least 4 numeric digits (0–9 only).', true);
-    if (attEls.profPin) attEls.profPin.focus();
     return;
   }
 
@@ -2734,13 +2671,12 @@ async function handleProfileSave(event) {
   attState.editProfileOpen = false;
   saveLocalStore();
 
-  const pinHash = newPin ? await hashPasscode(normalizeUserKey(code), newPin) : '';
   upsertLocalUserDirectoryEntry(
     { ...attState.profile, role: attState.activeUser?.role || 'officer' },
-    newPin ? { loginCode: newPin, pinHash } : {}
+    {}
   );
 
-  // Save all user profile details directly to Firebase Firestore
+  // Save only profile details to Firestore (merge preserves loginCode & pinHash untouched)
   const savedCloud = await saveUserProfileToFirestore({
     id: attState.profile.id,
     personnelCode: attState.profile.personnelCode,
@@ -2749,7 +2685,6 @@ async function handleProfileSave(event) {
     dutyPost: attState.profile.dutyPost,
     branchUnit: attState.profile.branchUnit,
     phone: attState.profile.phone,
-    ...(newPin ? { loginCode: newPin.slice(0, 50), pinHash } : {}),
     role: attState.activeUser?.role || 'officer'
   });
 
@@ -2762,7 +2697,7 @@ async function handleProfileSave(event) {
     actor: `${attState.profile.fullName} (#${attState.profile.personnelCode})`,
     actorRole: attState.activeUser?.role || 'officer',
     target: attState.profile.dutyPost ? `${attState.profile.personnelCode} · ${attState.profile.dutyPost}` : attState.profile.personnelCode,
-    details: `Updated officer profile (${attState.profile.fullName}, ${attState.profile.designation}${attState.profile.dutyPost ? `, Zone: ${attState.profile.dutyPost}` : ''}${newPin ? ', PIN updated' : ''})${savedCloud ? '' : ' [cloud sync failed]'}.`,
+    details: `Updated officer contact/zone (${attState.profile.dutyPost ? `Zone: ${attState.profile.dutyPost}` : 'No Zone'}${attState.profile.phone ? `, Mobile: ${attState.profile.phone}` : ''})${savedCloud ? '' : ' [cloud sync failed]'}.`,
     meta: { clockNumber: attState.profile.personnelCode, ...(attState.profile.dutyPost ? { zone: attState.profile.dutyPost } : {}) }
   });
   renderAllViews();

@@ -728,14 +728,14 @@ export async function authenticateAdminUser(rawUser, pin) {
     const resolvedCloud = cloudUser || (usernameKey !== rawUser ? await getUserProfileFromFirestore(usernameKey) : null);
     if (resolvedCloud && resolvedCloud.personnelCode) {
       const resolvedRole = normalizeStaffRole(resolvedCloud.role);
-      const isStaffAdmin = isPrivilegedStaffRole(resolvedRole);
+      const isDevRole = resolvedRole === 'developer';
       found = {
         id: resolvedCloud.id || sanitizeKey(resolvedCloud.personnelCode),
         usernameKey: normalizeUsernameKey(resolvedCloud.personnelCode),
         username: resolvedCloud.personnelCode,
         displayName: resolvedCloud.fullName || resolvedCloud.personnelCode,
         designation: resolvedCloud.designation || found?.designation || getStaffRoleLabel(resolvedRole),
-        dutyPost: isStaffAdmin ? '' : resolveAtaOfficerZone(resolvedCloud.dutyPost ?? found?.dutyPost ?? ''),
+        dutyPost: isDevRole ? '' : resolveAtaOfficerZone(resolvedCloud.dutyPost ?? found?.dutyPost ?? ''),
         branchUnit: 'Cumilla',
         phone: resolvedCloud.phone ?? found?.phone ?? '',
         pinHash: resolvedCloud.pinHash || found?.pinHash || '',
@@ -1586,7 +1586,7 @@ function syncUserManageRoleFields(rawRole) {
     ataEls.umCode.classList.toggle('tools-input-locked', Boolean(ataEls.umCode.readOnly));
   }
   if (ataEls.umZoneField) {
-    ataEls.umZoneField.classList.toggle('hidden', isStaffAdmin);
+    ataEls.umZoneField.classList.toggle('hidden', normRole === 'developer');
   }
   if (ataEls.umPin) {
     ataEls.umPin.inputMode = isStaffAdmin ? 'text' : 'numeric';
@@ -1612,13 +1612,13 @@ function mapLocalEntryToDirectoryItem(u) {
   const code = String(u.username || u.personnelCode || u.usernameKey || '').trim();
   const id = sanitizeKey(u.id || code);
   const role = normalizeStaffRole(u.role);
-  const isStaffAdmin = isPrivilegedStaffRole(role);
+  const isDevRole = role === 'developer';
   return {
     id,
     personnelCode: code,
     fullName: String(u.displayName || u.fullName || code).trim(),
     designation: String(u.designation || getStaffRoleLabel(role)).trim(),
-    dutyPost: isStaffAdmin ? '' : resolveAtaOfficerZone(u.dutyPost),
+    dutyPost: isDevRole ? '' : resolveAtaOfficerZone(u.dutyPost),
     branchUnit: 'Cumilla',
     phone: String(u.phone || '').trim(),
     pinHash: u.pinHash || '',
@@ -1646,7 +1646,7 @@ function syncDirectoryItemToLocal(item) {
   });
   const prev = matchingIndexes.length > 0 ? users[matchingIndexes[0]] : {};
   const role = normalizeStaffRole(item.role);
-  const isStaffAdmin = isPrivilegedStaffRole(role);
+  const isDevRole = role === 'developer';
   const next = {
     ...prev,
     id: canonicalId,
@@ -1654,7 +1654,7 @@ function syncDirectoryItemToLocal(item) {
     username: item.personnelCode,
     displayName: item.fullName,
     designation: item.designation || prev.designation || getStaffRoleLabel(role),
-    dutyPost: isStaffAdmin ? '' : resolveAtaOfficerZone(item.dutyPost !== undefined ? item.dutyPost : prev.dutyPost),
+    dutyPost: isDevRole ? '' : resolveAtaOfficerZone(item.dutyPost !== undefined ? item.dutyPost : prev.dutyPost),
     branchUnit: 'Cumilla',
     phone: item.phone ?? prev.phone ?? '',
     role,
@@ -1674,13 +1674,14 @@ function applySyncedAdminSelfProfile(cloud) {
   if (cloudKey !== ataState.activeUser.usernameKey) return;
 
   const syncedRole = normalizeStaffRole(cloud.role || ataState.activeUser.role);
+  const syncedZone = syncedRole === 'developer' ? '' : resolveAtaOfficerZone(cloud.dutyPost);
   const syncedData = {
     code: cloud.personnelCode,
     name: cloud.fullName || ataState.activeUser.displayName || cloud.personnelCode,
     role: syncedRole,
     roleLabel: getStaffRoleLabel(syncedRole),
     rank: cloud.designation || getStaffRoleLabel(syncedRole),
-    post: '',
+    post: syncedZone,
     unit: 'Cumilla',
     phone: cloud.phone || ''
   };
@@ -1704,7 +1705,7 @@ function applySyncedAdminSelfProfile(cloud) {
     personnelCode: cloud.personnelCode,
     fullName: syncedData.name,
     designation: syncedData.rank,
-    dutyPost: '',
+    dutyPost: syncedZone,
     branchUnit: 'Cumilla',
     phone: syncedData.phone,
     pinHash: cloud.pinHash || '',
@@ -1745,7 +1746,7 @@ function reconcileCloudUsersDirectory(cloudUsers) {
       if (!key) return;
       const prev = prevByKey.get(key) || {};
       const role = normalizeStaffRole(cu.role);
-      const isStaffAdmin = isPrivilegedStaffRole(role);
+      const isDevRole = role === 'developer';
       canonicalByKey.set(key, {
         ...prev,
         ...cu,
@@ -1753,7 +1754,7 @@ function reconcileCloudUsersDirectory(cloudUsers) {
         personnelCode: code,
         fullName: String(cu.fullName || prev.fullName || code).trim(),
         designation: String(cu.designation || prev.designation || getStaffRoleLabel(role)).trim(),
-        dutyPost: isStaffAdmin ? '' : resolveAtaOfficerZone(cu.dutyPost !== undefined ? cu.dutyPost : prev.dutyPost),
+        dutyPost: isDevRole ? '' : resolveAtaOfficerZone(cu.dutyPost !== undefined ? cu.dutyPost : prev.dutyPost),
         branchUnit: 'Cumilla',
         phone: String(cu.phone ?? prev.phone ?? '').trim(),
         role,
@@ -2086,7 +2087,7 @@ function renderUsersDirectoryList() {
       body.appendChild(buildFieldRow('Phone', document.createTextNode(rawPhone || 'N/A')));
     }
 
-    if (!isStaffAdmin) {
+    if (!isDev) {
       const zoneText = resolveAtaOfficerZone(user.dutyPost);
       if (zoneText) {
         body.appendChild(buildFieldRow('Zone', document.createTextNode(zoneText)));
@@ -2447,7 +2448,7 @@ async function lookupUmGuardsMasterByUid() {
       ataEls.umUnit.value = 'Cumilla';
     }
     const activeRole = normalizeStaffRole(ataEls.umRole?.value);
-    if (!isPrivilegedStaffRole(activeRole) && ataEls.umPost && foundZoneRaw) {
+    if (activeRole !== 'developer' && ataEls.umPost && foundZoneRaw) {
       const zKey = normalizeAtaZoneKey(foundZoneRaw);
       const matchOpt = Array.from(ataEls.umPost.options || []).find(
         (opt) => normalizeAtaZoneKey(opt.value) === zKey
@@ -2559,7 +2560,7 @@ async function handleUserManageSubmit(event) {
   const isStaffAdmin = isPrivilegedStaffRole(finalRole);
   const pin = String(ataEls.umPin?.value || '').trim();
   const designation = String(ataEls.umRank?.value || '').trim() || getStaffRoleLabel(finalRole);
-  const dutyPost = isStaffAdmin ? '' : resolveAtaOfficerZone(ataEls.umPost?.value);
+  const dutyPost = finalRole === 'developer' ? '' : resolveAtaOfficerZone(ataEls.umPost?.value);
   const branchUnit = 'Cumilla';
   const phone = String(ataEls.umPhone?.value || '').trim();
 
@@ -2568,7 +2569,7 @@ async function handleUserManageSubmit(event) {
     return;
   }
 
-  const finalDutyPost = isStaffAdmin ? '' : dutyPost;
+  const finalDutyPost = finalRole === 'developer' ? '' : dutyPost;
   const userKey = normalizeUsernameKey(code);
   const existing = ataState.usersDirectory.find(
     (u) => u.id === targetId || normalizeUsernameKey(u.personnelCode) === userKey
@@ -2737,11 +2738,32 @@ async function handleDeleteUser(user) {
 
 function applyAdminFieldsToTarget(fields, data) {
   if (!fields) return;
+  const isDevRole = normalizeStaffRole(data?.role || ataState.activeUser?.role) === 'developer';
   if (fields.code) fields.code.value = data.code;
   if (fields.role) fields.role.value = data.roleLabel || getStaffRoleLabel(ataState.activeUser?.role);
-  if (fields.name) fields.name.value = data.name;
-  if (fields.rank) fields.rank.value = data.rank;
-  if (fields.post) fields.post.value = data.post;
+  if (fields.name) {
+    fields.name.value = data.name;
+    fields.name.readOnly = !isDevRole;
+    fields.name.disabled = !isDevRole;
+    fields.name.setAttribute('aria-readonly', isDevRole ? 'false' : 'true');
+    fields.name.classList.toggle('tools-input-locked', !isDevRole);
+  }
+  if (fields.rank) {
+    fields.rank.value = data.rank;
+    fields.rank.readOnly = !isDevRole;
+    fields.rank.disabled = !isDevRole;
+    fields.rank.setAttribute('aria-readonly', isDevRole ? 'false' : 'true');
+    fields.rank.classList.toggle('tools-input-locked', !isDevRole);
+  }
+  if (fields.post) fields.post.value = isDevRole ? '' : resolveAtaOfficerZone(data.post);
+  const postWrap = document.getElementById('tools-ap-post-field');
+  if (postWrap) postWrap.classList.toggle('hidden', isDevRole);
+  const subEl = document.getElementById('tools-ap-sub');
+  if (subEl) {
+    subEl.textContent = isDevRole
+      ? 'Update your Developer profile details below.'
+      : (t('tools.profile.adminSub') || 'Only Zone and Mobile No. can be updated; other details are locked.');
+  }
   if (fields.unit) fields.unit.value = data.unit;
   if (fields.phone) fields.phone.value = data.phone;
   if (fields.pin) fields.pin.value = '';
@@ -2775,7 +2797,7 @@ async function populateAdminProfileForm() {
     roleLabel: currentRoleLabel,
     name: localMatch?.displayName || ataState.activeUser.displayName || '',
     rank: localMatch?.designation || currentRoleLabel,
-    post: '',
+    post: currentRole === 'developer' ? '' : resolveAtaOfficerZone(localMatch?.dutyPost),
     unit: 'Cumilla',
     phone: localMatch?.phone || ''
   };
@@ -2786,13 +2808,14 @@ async function populateAdminProfileForm() {
     if (cloud && cloud.personnelCode) {
       const cloudRole = normalizeStaffRole(cloud.role || currentRole);
       const cloudRoleLabel = getStaffRoleLabel(cloudRole);
+      const cloudZone = cloudRole === 'developer' ? '' : resolveAtaOfficerZone(cloud.dutyPost ?? localMatch?.dutyPost);
       const cloudData = {
         code: cloud.personnelCode,
         role: cloudRole,
         roleLabel: cloudRoleLabel,
         name: cloud.fullName || initialData.name,
         rank: cloud.designation || cloudRoleLabel,
-        post: '',
+        post: cloudZone,
         unit: 'Cumilla',
         phone: cloud.phone || ''
       };
@@ -2802,7 +2825,7 @@ async function populateAdminProfileForm() {
         personnelCode: cloud.personnelCode,
         fullName: cloud.fullName || ataState.activeUser.displayName,
         designation: cloud.designation || cloudRoleLabel,
-        dutyPost: '',
+        dutyPost: cloudZone,
         branchUnit: 'Cumilla',
         phone: cloud.phone || '',
         pinHash: cloud.pinHash || localMatch?.pinHash || '',
@@ -2825,13 +2848,16 @@ export async function refreshAdminToolsProfileView({ skipCloudFetch = false } = 
   const localMatch = loadUsersDirectory().find((u) => u.usernameKey === userKey);
   const activeRole = normalizeStaffRole(ataState.activeUser?.role || localMatch?.role);
   const roleLabel = getStaffRoleLabel(activeRole);
+  const activeZone = activeRole === 'developer'
+    ? ''
+    : resolveAtaOfficerZone(ataEls.toolsApPost?.value ?? localMatch?.dutyPost);
   return {
     username: ataState.activeUser?.username || userKey || '',
     role: activeRole,
     roleLabel,
     fullName: ataEls.toolsApName?.value || localMatch?.displayName || ataState.activeUser?.displayName || roleLabel,
     designation: ataEls.toolsApRank?.value || localMatch?.designation || roleLabel,
-    dutyPost: '',
+    dutyPost: activeZone,
     branchUnit: 'Cumilla',
     phone: ataEls.toolsApPhone?.value || localMatch?.phone || ''
   };
@@ -2841,6 +2867,9 @@ export async function changeAdminPin(newPinRaw, confirmPinRaw) {
   hideAtaBanner();
   if (!ataState.activeUser) {
     return { ok: false, message: 'Please log in first.' };
+  }
+  if (!isDeveloperLoggedIn()) {
+    return { ok: false, message: 'PIN / Password can only be changed by Developer in User Management.' };
   }
   const newPin = String(newPinRaw || '').trim();
   const confirmPin = String(confirmPinRaw || '').trim();
@@ -2859,6 +2888,7 @@ export async function changeAdminPin(newPinRaw, confirmPinRaw) {
   const pinHash = await hashPasscode(userKey, newPin);
   const fullName = existing?.displayName || ataState.activeUser.displayName || code;
   const designation = existing?.designation || roleLabel;
+  const existingZone = activeRole === 'developer' ? '' : resolveAtaOfficerZone(existing?.dutyPost);
   const branchUnit = 'Cumilla';
   const phone = existing?.phone || '';
 
@@ -2868,7 +2898,7 @@ export async function changeAdminPin(newPinRaw, confirmPinRaw) {
       personnelCode: code,
       fullName,
       designation,
-      dutyPost: '',
+      dutyPost: existingZone,
       branchUnit,
       phone,
       loginCode: newPin,
@@ -2882,7 +2912,7 @@ export async function changeAdminPin(newPinRaw, confirmPinRaw) {
     personnelCode: code,
     fullName,
     designation,
-    dutyPost: '',
+    dutyPost: existingZone,
     branchUnit,
     phone,
     pinHash,
@@ -2919,14 +2949,21 @@ async function handleAdminProfileSubmit(event) {
   const userKey = normalizeUsernameKey(code);
   const existing = loadUsersDirectory().find((u) => u.usernameKey === userKey);
   const activeRole = normalizeStaffRole(ataState.activeUser.role || existing?.role);
+  const isDevRole = activeRole === 'developer';
   const roleLabel = getStaffRoleLabel(activeRole);
-  const fullName = String(fields.name?.value || '').trim().toUpperCase();
-  const designation = String(fields.rank?.value || '').trim() || roleLabel;
+  // Admin can only edit Zone & Mobile No.; identity & PIN stay locked
+  const fullName = isDevRole
+    ? String(fields.name?.value || '').trim().toUpperCase()
+    : String(existing?.displayName || ataState.activeUser.displayName || code).trim().toUpperCase();
+  const designation = isDevRole
+    ? (String(fields.rank?.value || '').trim() || roleLabel)
+    : (String(existing?.designation || roleLabel).trim() || roleLabel);
+  const dutyPost = isDevRole ? '' : resolveAtaOfficerZone(fields.post?.value);
   const branchUnit = 'Cumilla';
   const phone = String(fields.phone?.value || '').trim();
-  const newPin = String(fields.pin?.value || '').trim();
+  const newPin = isDevRole ? String(fields.pin?.value || '').trim() : '';
 
-  if (fullName.length < 2) {
+  if (isDevRole && fullName.length < 2) {
     showAtaBanner('Full Name must be at least 2 characters.', true);
     if (fields.name) fields.name.focus();
     return;
@@ -2950,11 +2987,11 @@ async function handleAdminProfileSubmit(event) {
         personnelCode: code,
         fullName,
         designation,
-        dutyPost: '',
+        dutyPost,
         branchUnit,
         phone,
-        ...(loginCode ? { loginCode } : {}),
-        ...(pinHash ? { pinHash } : {}),
+        ...(isDevRole && loginCode ? { loginCode } : {}),
+        ...(isDevRole && pinHash ? { pinHash } : {}),
         role: activeRole
       },
       { allowRoleOverride: true }
@@ -2966,7 +3003,7 @@ async function handleAdminProfileSubmit(event) {
       personnelCode: code,
       fullName,
       designation,
-      dutyPost: '',
+      dutyPost,
       branchUnit,
       phone,
       pinHash,
@@ -2990,7 +3027,7 @@ async function handleAdminProfileSubmit(event) {
       roleLabel,
       name: fullName,
       rank: designation,
-      post: '',
+      post: dutyPost,
       unit: branchUnit,
       phone
     };
