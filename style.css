@@ -12995,7 +12995,23 @@ html.dark .ata-gate-card-v2 .ata-gate-copy .ata-card-meta {
   align-items: stretch;
   gap: 14px;
   width: 100%;
+  padding: 18px 16px;
+  border: 1px solid #d5e6dc;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #fafdfb 0%, #f4faf7 100%);
+  box-shadow:
+    0 4px 14px rgba(6, 78, 59, 0.045),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  box-sizing: border-box;
   text-align: left;
+}
+
+html.dark .ata-gate-form {
+  border-color: rgba(52, 211, 153, 0.18);
+  background: linear-gradient(180deg, rgba(16, 32, 36, 0.72) 0%, rgba(12, 24, 29, 0.85) 100%);
+  box-shadow:
+    0 6px 18px rgba(0, 0, 0, 0.25),
+    inset 0 1px 0 rgba(255, 255, 255, 0.03);
 }
 
 .ata-gate-form .ata-field {
@@ -13810,6 +13826,8 @@ html.dark .ata-menu-active-title {
   #ata-admin-gate .ata-gate-form {
     gap: 14px;
     width: 100%;
+    padding: 16px 14px;
+    border-radius: 16px;
   }
 
   #att-user-gate .ata-gate-form .ata-field,
@@ -13954,6 +13972,8 @@ html.dark .ata-menu-active-title {
   #att-user-gate .ata-gate-form,
   #ata-admin-gate .ata-gate-form {
     gap: 8px;
+    padding: 12px;
+    border-radius: 14px;
   }
 
   #att-user-gate .ata-gate-footer,
@@ -18547,6 +18567,8 @@ html {
   #att-user-gate .ata-gate-form,
   #ata-admin-gate .ata-gate-form {
     gap: 9px;
+    padding: 14px;
+    border-radius: 16px;
   }
 
   #att-user-gate .ata-gate-footer,
