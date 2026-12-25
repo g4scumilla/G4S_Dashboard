@@ -860,7 +860,7 @@ function getMasterEntries() {
 }
 
 function getNominalRollSearchEntries() {
-  const master = getMasterEntries();
+  const master = getMasterEntries().filter((g) => g && !g.isInactive);
   const masterSets = getMasterClockLookupSets();
   const extras = (nrState.userSavedGuards || []).filter(
     (g) => g && g.clock && !isClockInMasterSets(masterSets, g.clock)
@@ -871,7 +871,7 @@ function getNominalRollSearchEntries() {
 function updateMasterStatus() {
   const el = nrState.els.masterStatus;
   if (!el) return;
-  const count = getMasterEntries().length;
+  const count = getMasterEntries().filter((g) => g && !g.isInactive).length;
   if (count > 0) {
     el.textContent = tr('nr.masterReady', '{count} Master Clocks ready', { count });
     el.classList.remove('is-loading');

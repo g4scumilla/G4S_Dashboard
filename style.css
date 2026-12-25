@@ -29275,9 +29275,28 @@ html.dark .tools-icon-clearance {
 
 .cc-sug-name {
   min-width: 0;
+  flex: 1 1 auto;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.cc-sug-inactive-tag {
+  margin-left: auto;
+  flex-shrink: 0;
+  font-size: 0.62rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #fef2f2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+}
+
+html.dark .cc-sug-inactive-tag {
+  background: rgba(127, 29, 29, 0.45);
+  color: #fca5a5;
+  border-color: rgba(248, 113, 113, 0.4);
 }
 
 .cc-rank-combo {

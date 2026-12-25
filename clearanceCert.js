@@ -360,6 +360,12 @@ function updateSuggestions() {
     nameSpan.textContent = [item.name, item.rank].filter(Boolean).join(' · ') || item.clock;
 
     btn.append(clockSpan, nameSpan);
+    if (item && item.isInactive) {
+      const inactiveTag = document.createElement('span');
+      inactiveTag.className = 'cc-sug-inactive-tag';
+      inactiveTag.textContent = tr('apps.inactiveTag', 'Inactive');
+      btn.appendChild(inactiveTag);
+    }
     btn.addEventListener('mousedown', (ev) => ev.preventDefault());
     btn.addEventListener('click', () => {
       ccState.draft.clock = cleanVal(item.clock);

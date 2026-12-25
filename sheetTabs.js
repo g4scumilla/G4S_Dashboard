@@ -33,32 +33,8 @@ const DEFAULT_SHEET_CATALOG = [
     headerBg: '#0f172a',
     keepVisible: false,
     autoSynced: false,
-    modules: 'Master Directory, Guard Info, ID Card, PF, Recruitment Bill, Nominal Roll',
-    description: 'Master guard directory (EN/BN info, NID, phone, bank & PF status). Hidden behind the empty "home" tab.'
-  },
-  {
-    key: 'active',
-    shortName: 'Active',
-    legacyNames: ['GuardMaster Active'],
-    category: 'core',
-    tabColor: '#16a34a',
-    headerBg: '#064e3b',
-    keepVisible: false,
-    autoSynced: true,
-    modules: 'Active Guard Directory, Payroll Sync',
-    description: 'Auto-synced list of active guards (latest Wage Summary + newer clocks).'
-  },
-  {
-    key: 'inactive',
-    shortName: 'Inactive',
-    legacyNames: ['GuardMaster Inactive'],
-    category: 'core',
-    tabColor: '#dc2626',
-    headerBg: '#7f1d1d',
-    keepVisible: false,
-    autoSynced: true,
-    modules: 'PF Eligibility Block, Resignation Records',
-    description: 'Auto-synced list of inactive or resigned guards for records and PF blocking.'
+    modules: 'Master Directory, Guard Info, ID Card, PF, Recruitment Bill, Nominal Roll, Resign, Clearance',
+    description: 'Single master guard directory (EN/BN info, NID, phone, bank, PF & Active/Inactive Employment Status). Hidden behind "home".'
   },
   {
     key: 'att',

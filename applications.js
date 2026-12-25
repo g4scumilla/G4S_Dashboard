@@ -1738,6 +1738,10 @@ function showRankMenu(kind, { showAll = false } = {}) {
   if (toggle) toggle.setAttribute('aria-expanded', 'true');
 }
 
+function isResignLetterMode(mode) {
+  return mode === 'regular' || mode === 'advance' || mode === 'missing';
+}
+
 function updateSuggestions() {
   const input = appRegState.els.clock;
   const listEl = appRegState.els.suggestions;
@@ -1750,9 +1754,11 @@ function updateSuggestions() {
     return;
   }
 
+  const allowInactive = isResignLetterMode(appRegState.mode);
   const stripped = stripLeadingZeros(q);
   const matches = [];
   for (const item of dir) {
+    if (!allowInactive && item && item.isInactive) continue;
     const c = cleanVal(item.clock).toLowerCase();
     const n = cleanVal(item.name).toLowerCase();
     if (c.startsWith(q) || (stripped && stripLeadingZeros(c).startsWith(stripped)) || n.includes(q)) {
@@ -1782,6 +1788,12 @@ function updateSuggestions() {
     nameSpan.textContent = [item.name, item.rank].filter(Boolean).join(' · ') || item.clock;
 
     btn.append(clockSpan, nameSpan);
+    if (item && item.isInactive) {
+      const inactiveTag = document.createElement('span');
+      inactiveTag.className = 'cc-sug-inactive-tag';
+      inactiveTag.textContent = tr('apps.inactiveTag', 'Inactive');
+      btn.appendChild(inactiveTag);
+    }
     btn.addEventListener('mousedown', (ev) => ev.preventDefault());
     btn.addEventListener('click', () => {
       appRegState.draft.clock = cleanVal(item.clock);

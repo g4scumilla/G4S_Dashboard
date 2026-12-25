@@ -1451,6 +1451,7 @@ async function loadSheetReferenceData() {
               rank: rank,
               rankBangla: formatRankToBangla(rank),
               joiningDateBangla: joiningDateBangla,
+              isInactive: Boolean(item?.isInactive),
               clockLower: clock.toLowerCase(),
               nameLower: name.toLowerCase()
             };
@@ -1610,6 +1611,7 @@ function updateClockSuggestions() {
   const nameMatches = [];
 
   for (const item of state.directory) {
+    if (item && item.isInactive) continue;
     if (item.clockLower.startsWith(query)) {
       prefixMatches.push(item);
     } else if (item.clockLower.includes(query)) {

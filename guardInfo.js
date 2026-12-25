@@ -286,6 +286,7 @@ function updateSuggestions() {
   const stripped = stripLeadingZeros(q);
   const matches = [];
   for (const item of dir) {
+    if (item && item.isInactive) continue;
     const c = cleanVal(item.clock).toLowerCase();
     const n = cleanVal(item.name).toLowerCase();
     if (c.startsWith(q) || (stripped && stripLeadingZeros(c).startsWith(stripped)) || n.includes(q)) {

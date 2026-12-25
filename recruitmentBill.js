@@ -315,7 +315,8 @@ function normalizeMasterEntries(rawList) {
       bankName,
       accountNumber,
       postingZone: String(item?.postingZone || '').trim(),
-      phone: String(item?.phone || '').trim()
+      phone: String(item?.phone || '').trim(),
+      isInactive: Boolean(item?.isInactive)
     });
   });
   return out;
@@ -344,7 +345,8 @@ function updateMasterStatus() {
     return;
   }
   if (entries.length > 0) {
-    el.textContent = tr('rb.masterReady', '{count} Guards ready', { count: entries.length });
+    const activeCount = entries.filter((e) => e && !e.isInactive).length;
+    el.textContent = tr('rb.masterReady', '{count} Guards ready', { count: activeCount });
     el.classList.remove('is-loading');
   } else {
     el.textContent = tr('rb.masterEmpty', 'Tap Refresh to load GuardsMaster');
@@ -678,7 +680,7 @@ function renderSuggestions(query) {
   const matches = [];
   for (let i = 0; i < entries.length && matches.length < 12; i++) {
     const item = entries[i];
-    if (!item) continue;
+    if (!item || item.isInactive) continue;
     if (
       item.clockLower.includes(q) ||
       item.nameLower.includes(q) ||

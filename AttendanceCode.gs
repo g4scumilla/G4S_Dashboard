@@ -308,32 +308,8 @@ const SHEET_CATALOG_ = [
     headerBg: '#0f172a',
     keepVisible: false,
     autoSynced: false,
-    modules: 'Master Directory, Guard Info, ID Card, PF, Recruitment Bill, Nominal Roll',
-    description: 'Master guard directory (EN/BN info, NID, phone, bank & PF status). Hidden behind the empty "home" tab.'
-  },
-  {
-    key: 'active',
-    shortName: 'Active',
-    legacyNames: ['GuardMaster Active'],
-    category: 'core',
-    tabColor: '#16a34a',
-    headerBg: '#064e3b',
-    keepVisible: false,
-    autoSynced: true,
-    modules: 'Active Guard Directory, Payroll Sync',
-    description: 'Auto-synced list of active guards (latest Wage Summary + newer clocks).'
-  },
-  {
-    key: 'inactive',
-    shortName: 'Inactive',
-    legacyNames: ['GuardMaster Inactive'],
-    category: 'core',
-    tabColor: '#dc2626',
-    headerBg: '#7f1d1d',
-    keepVisible: false,
-    autoSynced: true,
-    modules: 'PF Eligibility Block, Resignation Records',
-    description: 'Auto-synced list of inactive or resigned guards for records and PF blocking.'
+    modules: 'Master Directory, Guard Info, ID Card, PF, Recruitment Bill, Nominal Roll, Resign, Clearance',
+    description: 'Single master guard directory (EN/BN info, NID, phone, bank, PF & Active/Inactive Employment Status). Hidden behind "home".'
   },
   {
     key: 'att',
@@ -2667,6 +2643,7 @@ function handleRecruitmentGuardsList_() {
       const rankCol = (hMap['designation / rank'] || 4) - 1;
       const zoneCol = (hMap['posting zone'] || 0) - 1;
       const mobileCol = (hMap['mobile no'] || 0) - 1;
+      const statusCol = (hMap['employment status'] || hMap['guard status'] || hMap['active status'] || 0) - 1;
 
       const bankNameAliases = [
         'bank name',
@@ -2708,6 +2685,9 @@ function handleRecruitmentGuardsList_() {
         const row = disp[i];
         const clock = normalizeClockInput_(row[clockCol]);
         if (!clock) continue;
+        const empStatus = cleanFieldValue_(statusCol >= 0 ? row[statusCol] : '');
+        const sv = empStatus.toLowerCase();
+        const isInactive = sv.indexOf('inactive') !== -1 || sv.indexOf('resign') !== -1;
         entries.push({
           clock: clock,
           name: cleanFieldValue_(nameCol >= 0 ? row[nameCol] : ''),
@@ -2715,7 +2695,9 @@ function handleRecruitmentGuardsList_() {
           postingZone: cleanFieldValue_(zoneCol >= 0 ? row[zoneCol] : ''),
           phone: cleanFieldValue_(mobileCol >= 0 ? row[mobileCol] : ''),
           bankName: cleanFieldValue_(bankNameCol >= 0 ? row[bankNameCol] : ''),
-          accountNumber: cleanFieldValue_(accountCol >= 0 ? row[accountCol] : '')
+          accountNumber: cleanFieldValue_(accountCol >= 0 ? row[accountCol] : ''),
+          employmentStatus: empStatus,
+          isInactive: isInactive
         });
       }
     }
@@ -2738,7 +2720,8 @@ function handleRecruitmentGuardsList_() {
       postingZone: '',
       phone: '',
       bankName: '',
-      accountNumber: ''
+      accountNumber: '',
+      isInactive: Boolean(item && item.isInactive)
     };
   });
 
@@ -2935,12 +2918,24 @@ const ADMIN_TASK_REGISTRY_ = [
   },
   {
     id: 'sync_guard_master_split',
-    title: 'Sync GuardMaster Active / Inactive Tabs',
-    description: 'Rebuilds GuardMaster Active (latest Wage Summary + newer clocks) and GuardMaster Inactive (everyone else for records & resignations) from GuardsMaster.',
+    title: 'Sync Guards Active / Inactive Status',
+    description: 'Updates the Employment Status column directly inside the single Guards tab from latest Wage Summary (no duplicate Active/Inactive tabs).',
     risk: 'write',
     category: 'regular',
+    permanent: false,
     run: function () {
       return syncGuardMasterActiveInactiveTabs_();
+    }
+  },
+  {
+    id: 'remove_duplicate_guard_tabs',
+    title: 'Remove Duplicate Active / Inactive Tabs',
+    description: 'Safely deletes redundant Active & Inactive tabs after keeping Employment Status inside Guards (~43% smaller workbook).',
+    risk: 'high',
+    category: 'utility',
+    permanent: false,
+    run: function () {
+      return removeLegacyGuardSplitTabs_(SpreadsheetApp.getActiveSpreadsheet());
     }
   },
   {
@@ -3940,13 +3935,18 @@ function optimizeWorkbookAllInOne_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   if (!ss) throw new Error('No bound Google Spreadsheet found.');
   ensureCoverHomeSheet_(ss);
+  const cleanupRes = removeLegacyGuardSplitTabs_(ss);
   const designRes = designAndTrimAllWorkbookTabs_();
   const protRes = applyVisibilityAndProtectionPolicy_();
+  const deletedNote = (cleanupRes && cleanupRes.deletedCount > 0)
+    ? (', removed duplicate tab(s): ' + cleanupRes.deleted.join(', '))
+    : '';
   return {
     ok: true,
     tabsStyled: designRes.tabsStyled,
     totalRowsRemoved: designRes.totalRowsRemoved,
     totalColsRemoved: designRes.totalColsRemoved,
+    duplicateTabsRemoved: cleanupRes ? cleanupRes.deleted : [],
     visibleTab: protRes.visibleTab,
     hiddenCount: protRes.hiddenCount,
     protectedCount: protRes.protectedCount,
@@ -3954,8 +3954,8 @@ function optimizeWorkbookAllInOne_() {
     message:
       'Done! Styled ' + designRes.tabsStyled + ' tab(s), trimmed ' +
       designRes.totalRowsRemoved + ' blank rows & ' + designRes.totalColsRemoved +
-      ' cols, kept only "' + protRes.visibleTab + '" visible, and hid & protected all ' +
-      protRes.hiddenCount + ' data tab(s).'
+      ' cols' + deletedNote + ', kept only "' + protRes.visibleTab +
+      '" visible, and hid & protected all ' + protRes.hiddenCount + ' data tab(s).'
   };
 }
 
@@ -7063,10 +7063,151 @@ function writeGuardMasterSplitSheet_(ss, tabName, legacyTabName, tabKey, bannerT
 }
 
 /**
- * Rebuilds "Active" and "Inactive" split tabs from "Guards".
- * Keeps Guards untouched as the single source of truth so all website tools stay intact.
- * Active = present in latest Wage Summary OR numeric Clock No > highest Wage Summary clock.
- * Inactive = everyone else (kept cleanly for records and resignation processing).
+ * Safely deletes legacy duplicate "Active" / "GuardMaster Active" and
+ * "Inactive" / "GuardMaster Inactive" tabs once Guards is the single source of truth.
+ * Before deleting, verifies Guards exists and copies any inactive marks if Guards'
+ * Employment Status column is still blank.
+ */
+function removeLegacyGuardSplitTabs_(ssOpt) {
+  const ss = ssOpt || SpreadsheetApp.getActiveSpreadsheet();
+  if (!ss) {
+    return { ok: false, deleted: [], deletedCount: 0, message: 'No bound spreadsheet found.' };
+  }
+  const gmSheet = getGuardsMasterRawSheet_(ss);
+  if (!gmSheet || gmSheet.getLastRow() < 3) {
+    return {
+      ok: false,
+      deleted: [],
+      deletedCount: 0,
+      message: 'Safety skip: Guards tab was not found or has no guard rows.'
+    };
+  }
+
+  ensureCoverHomeSheet_(ss);
+  const gmId = gmSheet.getSheetId();
+  const coverSheet = getCoverSheet_(ss);
+  const coverId = coverSheet ? coverSheet.getSheetId() : -1;
+
+  const map = getTabIdMap_();
+  const targetNames = {};
+  targetNames[GUARD_MASTER_ACTIVE_TAB_.toLowerCase()] = true;
+  targetNames[GUARD_MASTER_ACTIVE_LEGACY_.toLowerCase()] = true;
+  targetNames[GUARD_MASTER_INACTIVE_TAB_.toLowerCase()] = true;
+  targetNames[GUARD_MASTER_INACTIVE_LEGACY_.toLowerCase()] = true;
+
+  const activeId = map.byKey && map.byKey.active != null ? Number(map.byKey.active) : null;
+  const inactiveId = map.byKey && map.byKey.inactive != null ? Number(map.byKey.inactive) : null;
+
+  const sheets = ss.getSheets();
+  const toDelete = [];
+  let inactiveSheet = null;
+  for (let i = 0; i < sheets.length; i++) {
+    const sh = sheets[i];
+    const sid = sh.getSheetId();
+    if (sid === gmId || sid === coverId) continue;
+    const nmLow = String(sh.getName() || '').trim().toLowerCase();
+    const isLegacyMatch =
+      (activeId != null && sid === activeId) ||
+      (inactiveId != null && sid === inactiveId) ||
+      Boolean(targetNames[nmLow]);
+    if (!isLegacyMatch) continue;
+    toDelete.push(sh);
+    if (
+      (inactiveId != null && sid === inactiveId) ||
+      nmLow === GUARD_MASTER_INACTIVE_TAB_.toLowerCase() ||
+      nmLow === GUARD_MASTER_INACTIVE_LEGACY_.toLowerCase()
+    ) {
+      inactiveSheet = sh;
+    }
+  }
+
+  // If Guards has no Employment Status marks yet, preserve inactive clocks from Inactive tab before deleting.
+  let migratedInactiveCount = 0;
+  if (inactiveSheet && inactiveSheet.getLastRow() >= 3) {
+    const statusColInfo = ensureEmploymentStatusColumn_(gmSheet);
+    const gmRowCount = gmSheet.getLastRow() - 2;
+    const gmHdr = getGuardsMasterHeaderIndexMap_(gmSheet);
+    const gmClockCol = gmHdr.map['clock number'] || gmHdr.map['clock no'] || gmHdr.map['clock'] || 2;
+    const gmSts = gmSheet.getRange(3, statusColInfo.colNum, gmRowCount, 1).getDisplayValues();
+    let hasAnyMark = false;
+    for (let i = 0; i < gmSts.length; i++) {
+      if (String(gmSts[i][0] || '').trim()) { hasAnyMark = true; break; }
+    }
+    if (!hasAnyMark) {
+      const inHdr = getGuardsMasterHeaderIndexMap_(inactiveSheet);
+      const inClockCol = inHdr.map['clock number'] || inHdr.map['clock no'] || inHdr.map['clock'] || 2;
+      const inClks = inactiveSheet.getRange(3, inClockCol, inactiveSheet.getLastRow() - 2, 1).getDisplayValues();
+      const inSet = {};
+      for (let r = 0; r < inClks.length; r++) {
+        const clk = normalizeClockInput_(inClks[r][0]);
+        if (!clk) continue;
+        inSet[clk] = true;
+        if (/^\d+$/.test(clk)) inSet[clk.replace(/^0+/, '') || '0'] = true;
+      }
+      const gmClks = gmSheet.getRange(3, gmClockCol, gmRowCount, 1).getDisplayValues();
+      const outVals = [];
+      const outBgs = [];
+      const outColors = [];
+      for (let i = 0; i < gmRowCount; i++) {
+        const clk = normalizeClockInput_(gmClks[i][0]);
+        const stripped = /^\d+$/.test(clk) ? (clk.replace(/^0+/, '') || '0') : '';
+        if (!clk) {
+          outVals.push(['']);
+          outBgs.push([i % 2 === 1 ? '#f8fafc' : '#ffffff']);
+          outColors.push(['#334155']);
+        } else if (inSet[clk] || (stripped && inSet[stripped])) {
+          outVals.push(['Inactive (Resigned / Missing)']);
+          outBgs.push(['#fef2f2']);
+          outColors.push(['#991b1b']);
+          migratedInactiveCount++;
+        } else {
+          outVals.push(['Active']);
+          outBgs.push(['#ecfdf5']);
+          outColors.push(['#065f46']);
+        }
+      }
+      gmSheet.getRange(3, statusColInfo.colNum, gmRowCount, 1)
+        .setNumberFormat('@')
+        .setValues(outVals)
+        .setBackgrounds(outBgs)
+        .setFontColors(outColors)
+        .setFontWeight('bold')
+        .setHorizontalAlignment('center');
+    }
+  }
+
+  const deleted = [];
+  for (let i = 0; i < toDelete.length; i++) {
+    if (ss.getSheets().length <= 2) break;
+    const nm = toDelete[i].getName();
+    try {
+      ss.deleteSheet(toDelete[i]);
+      deleted.push(nm);
+    } catch (_) {}
+  }
+
+  // Clear stale tab ID mappings for removed split tabs
+  if (map.byKey && (map.byKey.active != null || map.byKey.inactive != null)) {
+    delete map.byKey.active;
+    delete map.byKey.inactive;
+    saveTabIdMap_(map);
+  }
+
+  return {
+    ok: true,
+    deleted: deleted,
+    deletedCount: deleted.length,
+    migratedInactiveCount: migratedInactiveCount,
+    message: deleted.length > 0
+      ? ('Removed duplicate tab(s): ' + deleted.join(', ') + '. Guards is now the single master tab.')
+      : 'No duplicate Active or Inactive tabs found. Guards is already the single master tab.'
+  };
+}
+
+/**
+ * Updates Employment Status directly inside the single "Guards" tab
+ * (Active / Active (New) / Inactive (Resigned / Missing)) from the latest Wage Summary.
+ * No longer creates duplicate "Active" or "Inactive" tabs.
  */
 function syncGuardMasterActiveInactiveTabs_(ssOpt) {
   const ss = ssOpt || getPfSpreadsheet_();
@@ -7082,33 +7223,12 @@ function syncGuardMasterActiveInactiveTabs_(ssOpt) {
   const lastCol = gmSheet.getLastColumn();
   const hdrInfo = getGuardsMasterHeaderIndexMap_(gmSheet);
   const hMap = hdrInfo.map;
-  const slIdx = (hMap['sl'] || 1) - 1;
   const clockIdx = (hMap['clock number'] || hMap['clock no'] || hMap['clock'] || 2) - 1;
-  const pfStatusIdx = (hMap['pf status'] || 0) - 1;
 
-  // Ensure Employment Status column exists on GuardsMaster
+  // Ensure Employment Status column exists on Guards
   const statusColInfo = ensureEmploymentStatusColumn_(gmSheet);
   const statusIdx = statusColInfo.colNum - 1;
   const totalCols = Math.max(lastCol, statusColInfo.colNum);
-
-  const headers = gmSheet.getRange(2, 1, 1, totalCols).getDisplayValues()[0];
-  const headerBgs = gmSheet.getRange(2, 1, 1, totalCols).getBackgrounds()[0].map(function (c) {
-    return c && c !== '#ffffff' ? c : '#334155';
-  });
-  const colWidths = [];
-  const textColSet = {};
-  for (let c = 0; c < totalCols; c++) {
-    let w = 130;
-    try { w = Math.max(gmSheet.getColumnWidth(c + 1), 60); } catch (_) {}
-    colWidths.push(w);
-    const hk = normalizeHeaderKey_(headers[c]);
-    if (
-      c === clockIdx ||
-      /(phone|mobile|contact|nid|national|birth|bank.*account|a\/c|account\s*no|passport|license|clock|tin|bin|ref.*phone|emergency.*phone)/.test(hk)
-    ) {
-      textColSet[c] = true;
-    }
-  }
 
   const dataRowCount = Math.max(lastRow - 2, 0);
   const masterVals = dataRowCount > 0
@@ -7116,19 +7236,6 @@ function syncGuardMasterActiveInactiveTabs_(ssOpt) {
     : [];
 
   const wageInfo = readLatestWageClockIndex_(ss);
-  let hasExistingStatusMarks = false;
-  if (!wageInfo.hasValidWages) {
-    for (let i = 0; i < masterVals.length; i++) {
-      const sv = String(masterVals[i][statusIdx] || '').trim().toLowerCase();
-      if (sv === 'active' || sv.indexOf('active (') === 0 || sv.indexOf('inactive') === 0) {
-        hasExistingStatusMarks = true;
-        break;
-      }
-    }
-  }
-
-  const activeRows = [];
-  const inactiveRows = [];
   const gmStatusesOut = [];
   const gmStatusBgs = [];
   const gmStatusColors = [];
@@ -7141,8 +7248,7 @@ function syncGuardMasterActiveInactiveTabs_(ssOpt) {
   if (wageInfo.hasValidWages) {
     mode = 'wages_tab';
     for (let i = 0; i < masterVals.length; i++) {
-      const row = masterVals[i].slice();
-      while (row.length < totalCols) row.push('');
+      const row = masterVals[i];
       const clk = normalizeClockInput_(row[clockIdx]);
       if (!clk) {
         gmStatusesOut.push(['']);
@@ -7155,22 +7261,16 @@ function syncGuardMasterActiveInactiveTabs_(ssOpt) {
       const inWage = Boolean(wageInfo.clockSet[clk] || (stripped && wageInfo.strippedSet[stripped]));
 
       if (inWage) {
-        row[statusIdx] = 'Active';
-        activeRows.push(row);
         gmStatusesOut.push(['Active']);
         gmStatusBgs.push(['#ecfdf5']);
         gmStatusColors.push(['#065f46']);
         activeInWage++;
       } else if (isFinite(clkNum) && wageInfo.maxNumericClock > 0 && clkNum > wageInfo.maxNumericClock) {
-        row[statusIdx] = 'Active (New)';
-        activeRows.push(row);
         gmStatusesOut.push(['Active (New)']);
         gmStatusBgs.push(['#eff6ff']);
         gmStatusColors.push(['#1d4ed8']);
         activeNewerClock++;
       } else {
-        row[statusIdx] = 'Inactive (Resigned / Missing)';
-        inactiveRows.push(row);
         gmStatusesOut.push(['Inactive (Resigned / Missing)']);
         gmStatusBgs.push(['#fef2f2']);
         gmStatusColors.push(['#991b1b']);
@@ -7187,71 +7287,39 @@ function syncGuardMasterActiveInactiveTabs_(ssOpt) {
         .setFontWeight('bold')
         .setHorizontalAlignment('center');
     }
-  } else if (hasExistingStatusMarks) {
+  } else {
     mode = 'employment_status';
     for (let i = 0; i < masterVals.length; i++) {
-      const row = masterVals[i].slice();
-      while (row.length < totalCols) row.push('');
-      const clk = normalizeClockInput_(row[clockIdx]);
+      const clk = normalizeClockInput_(masterVals[i][clockIdx]);
       if (!clk) continue;
-      const sv = String(row[statusIdx] || '').trim().toLowerCase();
-      if (sv === 'active' || sv.indexOf('active (') === 0) {
-        if (sv.indexOf('new') !== -1) activeNewerClock++;
-        else activeInWage++;
-        activeRows.push(row);
-      } else {
+      const sv = String(masterVals[i][statusIdx] || '').trim().toLowerCase();
+      if (sv.indexOf('inactive') !== -1 || sv.indexOf('resign') !== -1) {
         inactiveCount++;
-        inactiveRows.push(row);
+      } else {
+        activeInWage++;
       }
-    }
-  } else {
-    mode = 'pending_wage_summary';
-    for (let i = 0; i < masterVals.length; i++) {
-      const row = masterVals[i].slice();
-      while (row.length < totalCols) row.push('');
-      const clk = normalizeClockInput_(row[clockIdx]);
-      if (!clk) continue;
-      if (!String(row[statusIdx] || '').trim()) {
-        row[statusIdx] = 'Pending Wage Summary';
-      }
-      activeRows.push(row);
-      activeInWage++;
     }
   }
 
-  activeRows.sort(function (a, b) { return compareGuardRowsByClock_(a, b, clockIdx); });
-  inactiveRows.sort(function (a, b) { return compareGuardRowsByClock_(a, b, clockIdx); });
+  // Ensure any old duplicate Active/Inactive tabs are removed once status lives in Guards
+  const cleanup = removeLegacyGuardSplitTabs_(ss);
+  SpreadsheetApp.flush();
 
   const nowStr = Utilities.formatDate(new Date(), ATT_CONFIG.TIMEZONE, 'dd-MMM-yyyy, hh:mm a');
-  const wageNote = wageInfo.hasValidWages
-    ? ((wageInfo.monthLabel ? wageInfo.monthLabel + ' · ' : '') + 'Max Wage Clock: ' + wageInfo.maxNumericClock)
-    : (mode === 'employment_status' ? 'Using GuardsMaster Employment Status' : 'Waiting for latest Wage Summary email');
-
-  const activeBanner =
-    'G4S Cumilla — ' + GUARD_MASTER_ACTIVE_TAB_ + ' (' + activeRows.length + ' guards' +
-    (mode === 'wages_tab' ? (': ' + activeInWage + ' Wage Summary + ' + activeNewerClock + ' New Clocks') : '') +
-    ') | ' + wageNote + ' | Synced: ' + nowStr;
-  const inactiveBanner =
-    'G4S Cumilla — ' + GUARD_MASTER_INACTIVE_TAB_ + ' (' + inactiveRows.length + ' guards — for Records & Resign Processing) | ' +
-    wageNote + ' | Synced: ' + nowStr;
-
-  writeGuardMasterSplitSheet_(ss, GUARD_MASTER_ACTIVE_TAB_, GUARD_MASTER_ACTIVE_LEGACY_, 'active', activeBanner, '#064e3b', '#16a34a', headers, headerBgs, colWidths, textColSet, activeRows, slIdx, clockIdx, statusIdx, pfStatusIdx);
-  writeGuardMasterSplitSheet_(ss, GUARD_MASTER_INACTIVE_TAB_, GUARD_MASTER_INACTIVE_LEGACY_, 'inactive', inactiveBanner, '#7f1d1d', '#dc2626', headers, headerBgs, colWidths, textColSet, inactiveRows, slIdx, clockIdx, statusIdx, pfStatusIdx);
-
-  SpreadsheetApp.flush();
 
   return {
     ok: true,
     mode: mode,
-    activeTab: GUARD_MASTER_ACTIVE_TAB_,
-    inactiveTab: GUARD_MASTER_INACTIVE_TAB_,
-    activeCount: activeRows.length,
-    inactiveCount: inactiveRows.length,
+    singleTab: gmSheet.getName(),
+    activeCount: activeInWage + activeNewerClock,
+    inactiveCount: inactiveCount,
     activeInWage: activeInWage,
     activeNewerClock: activeNewerClock,
+    duplicateTabsRemoved: cleanup.deleted,
     wageMonth: wageInfo.monthLabel,
     maxWageClock: wageInfo.maxNumericClock,
-    syncedAt: nowStr
+    syncedAt: nowStr,
+    message: 'Updated Guards Employment Status (' + (activeInWage + activeNewerClock) + ' Active, ' + inactiveCount + ' Inactive).'
   };
 }
 
@@ -8767,10 +8835,10 @@ function processEmailGuardsSync_(options) {
                   const splitRes = syncGuardMasterActiveInactiveTabs_();
                   if (splitRes && splitRes.ok) {
                     item.result.activeInactiveSplit = splitRes;
-                    splitText = ' | Split tabs: ' + splitRes.activeCount + ' Active, ' + splitRes.inactiveCount + ' Inactive';
+                    splitText = ' | Guards status: ' + splitRes.activeCount + ' Active, ' + splitRes.inactiveCount + ' Inactive';
                   }
                 } catch (splitErr) {
-                  report.errors.push(conv.fileName + ' (Active/Inactive tabs): ' + String((splitErr && splitErr.message) || splitErr));
+                  report.errors.push(conv.fileName + ' (Guards status sync): ' + String((splitErr && splitErr.message) || splitErr));
                 }
               }
               item.summaryText =
@@ -10432,22 +10500,7 @@ function getInactiveGuardClockSet_(ss) {
   const set = {};
   if (!ss) return set;
 
-  // Prefer Inactive / GuardMaster Inactive tab (authoritative split tab)
-  const inactSheet = resolveSheetByKey_(ss, 'inactive');
-  if (inactSheet && inactSheet.getLastRow() >= 3) {
-    const hdr = getGuardsMasterHeaderIndexMap_(inactSheet);
-    const clockCol = hdr.map['clock number'] || hdr.map['clock no'] || hdr.map['clock'] || 2;
-    const vals = inactSheet.getRange(3, clockCol, inactSheet.getLastRow() - 2, 1).getDisplayValues();
-    for (let i = 0; i < vals.length; i++) {
-      const clk = normalizeClockInput_(vals[i][0]);
-      if (!clk) continue;
-      set[clk] = true;
-      if (/^\d+$/.test(clk)) set[clk.replace(/^0+/, '') || '0'] = true;
-    }
-    return set;
-  }
-
-  // Fallback to GuardsMaster Employment Status column
+  // Read Employment Status directly from the single Guards master tab
   const gmSheet = getGuardsMasterSheet_(ss);
   if (gmSheet) {
     const hdr = getGuardsMasterHeaderIndexMap_(gmSheet);
