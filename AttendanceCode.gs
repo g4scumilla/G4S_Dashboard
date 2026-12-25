@@ -66,6 +66,12 @@ function doGet(e) {
       } catch (_) {
         pfEndDate = '';
       }
+      let sheetQuota = null;
+      try {
+        sheetQuota = getSheetQuotaSummary_(ss);
+      } catch (_) {
+        sheetQuota = null;
+      }
       return attJsonResponse_({
         ok: true,
         service: 'G4S Cumilla Patrol Officers Attendance, Admin & PF API',
@@ -76,6 +82,7 @@ function doGet(e) {
         serviceEndDate: pfEndDate,
         spreadsheetName: ss ? ss.getName() : 'Active Spreadsheet',
         remainingMailQuota: getSafeRemainingMailQuota_(),
+        sheetQuota: sheetQuota,
         serverTime: Utilities.formatDate(new Date(), ATT_CONFIG.TIMEZONE, 'dd-MMM-yyyy, hh:mm:ss a')
       });
     }
@@ -85,6 +92,9 @@ function doGet(e) {
     }
     if (action === 'drivestorage') {
       return attJsonResponse_(getDriveStorageSummary_());
+    }
+    if (action === 'sheetquota') {
+      return attJsonResponse_(getSheetQuotaSummary_());
     }
     if (action === 'lookup') {
       return jsonResponse_(handleLookup_(params.clock));
@@ -173,6 +183,9 @@ function doPost(e) {
     }
     if (action === 'drivestorage') {
       return attJsonResponse_(getDriveStorageSummary_());
+    }
+    if (action === 'sheetquota') {
+      return attJsonResponse_(getSheetQuotaSummary_());
     }
     if (action === 'lookup') {
       return jsonResponse_(handleLookup_(payload.clock));
@@ -2355,6 +2368,55 @@ function getDriveStorageSummary_() {
     usedPct: usedPct,
     unlimited: isUnlimited,
     folderName: folderName
+  };
+}
+
+function getSheetQuotaSummary_(ssOpt) {
+  const ss = ssOpt || SpreadsheetApp.getActiveSpreadsheet();
+  if (!ss) {
+    return { ok: false, message: 'Active spreadsheet not available.' };
+  }
+  const SHEETS_CELL_LIMIT = 10000000;
+  const sheets = ss.getSheets();
+  let totalGridCells = 0;
+  let visibleCount = 0;
+  let hiddenCount = 0;
+  let topTabName = '';
+  let topTabCells = 0;
+
+  for (let i = 0; i < sheets.length; i++) {
+    const sh = sheets[i];
+    const maxR = Math.max(0, Number(sh.getMaxRows()) || 0);
+    const maxC = Math.max(0, Number(sh.getMaxColumns()) || 0);
+    const cells = maxR * maxC;
+    totalGridCells += cells;
+    if (sh.isSheetHidden()) {
+      hiddenCount += 1;
+    } else {
+      visibleCount += 1;
+    }
+    if (cells > topTabCells) {
+      topTabCells = cells;
+      topTabName = sh.getName();
+    }
+  }
+
+  const freeCells = Math.max(0, SHEETS_CELL_LIMIT - totalGridCells);
+  const usedPct = Math.max(0, Math.min(100, Number(((totalGridCells / SHEETS_CELL_LIMIT) * 100).toFixed(2))));
+
+  return {
+    ok: true,
+    spreadsheetName: ss.getName(),
+    tabCount: sheets.length,
+    visibleCount: visibleCount,
+    hiddenCount: hiddenCount,
+    totalCells: totalGridCells,
+    totalGridCells: totalGridCells,
+    freeCells: freeCells,
+    limitCells: SHEETS_CELL_LIMIT,
+    usedPct: usedPct,
+    topTabName: topTabName,
+    topTabCells: topTabCells
   };
 }
 

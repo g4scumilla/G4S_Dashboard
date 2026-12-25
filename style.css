@@ -27276,6 +27276,18 @@ html.dark .ata-mail-icon {
   color: #c4b5fd;
 }
 
+#tools-backup-view .ata-sheet-quota-box {
+  grid-column: 1 / -1;
+}
+
+.ata-sheet-icon {
+  color: #059669;
+}
+
+html.dark .ata-sheet-icon {
+  color: #34d399;
+}
+
 /* 5 Selectable Deletion Layers inside Old Data Cleanup */
 #tools-backup-view .ata-cleanup-layers-wrap {
   display: grid;

@@ -2981,7 +2981,7 @@
                   </span>
                   <span class="ata-backup-menu-copy">
                     <strong class="ata-backup-menu-title" data-i18n="backup.quota.title">Storage &amp; Quota</strong>
-                    <span class="ata-backup-menu-sub" data-i18n="backup.quota.sub">Free-tier usage across Firestore &amp; Google Drive.</span>
+                    <span class="ata-backup-menu-sub" data-i18n="backup.quota.sub">Free-tier usage across Firestore, Drive, Mail &amp; Sheets.</span>
                   </span>
                   <svg class="ata-backup-menu-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
                 </a>
@@ -3029,7 +3029,7 @@
                     </span>
                     <div class="ata-backup-head-copy">
                       <h3 class="ata-card-title" data-i18n="backup.quota.title">Storage &amp; Quota</h3>
-                      <p class="ata-card-meta" data-i18n="backup.quota.sub">Free-tier usage across Firestore &amp; Google Drive.</p>
+                      <p class="ata-card-meta" data-i18n="backup.quota.sub">Free-tier usage across Firestore, Drive, Mail &amp; Sheets.</p>
                     </div>
                   </div>
                 </div>
@@ -3180,6 +3180,43 @@
                     </div>
 
                     <p id="ata-mail-status" class="ata-drive-status" data-mail-status data-i18n="backup.mail.hint">Live from MailApp (free Gmail: 100/day, resets daily).</p>
+                  </div>
+
+                  <!-- Google Sheets Cell Capacity (10M limit) -->
+                  <div id="ata-sheet-quota-box" class="ata-drive-quota-box ata-sheet-quota-box" data-sheet-quota-box aria-label="Google Sheets Capacity">
+                    <div class="ata-drive-quota-head">
+                      <div class="ata-drive-quota-title-wrap">
+                        <svg class="ata-drive-icon ata-sheet-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+                        <span class="ata-drive-quota-title" data-i18n="backup.sheet.title">Google Sheets Capacity</span>
+                      </div>
+                      <div class="ata-drive-quota-actions">
+                        <span id="ata-sheet-pct" class="ata-drive-pct-badge" data-sheet-pct>--% used</span>
+                        <button type="button" id="ata-sheet-refresh-btn" class="btn btn-secondary btn-compact ata-touch-btn ata-backup-icon-btn" data-sheet-refresh-btn title="Check Google Sheets cell usage" aria-label="Check Google Sheets cell usage">
+                          <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+                        </button>
+                      </div>
+                    </div>
+
+                    <div class="ata-drive-bar-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="ata-sheet-progressbar" data-sheet-progressbar>
+                      <div id="ata-sheet-bar-fill" class="ata-drive-bar-fill" data-sheet-bar-fill></div>
+                    </div>
+
+                    <div class="ata-drive-stats-row">
+                      <div class="ata-drive-stat">
+                        <span class="ata-drive-stat-lbl" data-i18n="backup.sheet.used">Used</span>
+                        <strong id="ata-sheet-used" class="ata-drive-stat-val" data-sheet-used>--</strong>
+                      </div>
+                      <div class="ata-drive-stat is-free">
+                        <span class="ata-drive-stat-lbl" data-i18n="backup.sheet.free">Free</span>
+                        <strong id="ata-sheet-free" class="ata-drive-stat-val" data-sheet-free>--</strong>
+                      </div>
+                      <div class="ata-drive-stat">
+                        <span class="ata-drive-stat-lbl" data-i18n="backup.sheet.limit">Limit</span>
+                        <strong id="ata-sheet-limit" class="ata-drive-stat-val" data-sheet-limit>10M</strong>
+                      </div>
+                    </div>
+
+                    <p id="ata-sheet-status" class="ata-drive-status" data-sheet-status data-i18n="backup.sheet.hint">Total grid cells across all tabs (Google Sheets limit: 10M cells).</p>
                   </div>
                 </div>
               </section>

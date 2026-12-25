@@ -1473,6 +1473,9 @@ async function refreshMailQuota() {
     const res = await fetch(`${scriptUrl}${sep}action=health`, { method: 'GET', cache: 'no-store' });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
+    if (data && data.sheetQuota) {
+      applySheetQuotaSummary(data.sheetQuota);
+    }
     if (!applyMailQuotaSummary(data)) {
       boxes.forEach((box) => {
         const statusEl = box.querySelector('[data-mail-status]');
@@ -1483,6 +1486,158 @@ async function refreshMailQuota() {
     const msg = `Mail quota check failed (${err?.message || 'network error'}).`;
     boxes.forEach((box) => {
       const statusEl = box.querySelector('[data-mail-status]');
+      if (statusEl) statusEl.textContent = msg;
+    });
+  } finally {
+    btns.forEach((btn) => {
+      btn.disabled = false;
+      btn.classList.remove('is-spinning');
+    });
+  }
+}
+
+function getSheetQuotaBoxes() {
+  return Array.from(document.querySelectorAll('[data-sheet-quota-box]'));
+}
+
+function formatSheetCellsShort(num) {
+  const n = Math.max(0, Number(num) || 0);
+  if (n >= 1000000) {
+    const m = n / 1000000;
+    return m >= 10 ? `${m.toFixed(0)}M` : `${m.toFixed(2).replace(/\.00$/, '')}M`;
+  }
+  return n.toLocaleString('en-US');
+}
+
+function applySheetQuotaSummary(sq) {
+  if (!sq || typeof sq !== 'object') return false;
+  const rawTotal = sq.totalCells !== undefined ? sq.totalCells : sq.totalGridCells;
+  const totalCells = Number(rawTotal);
+  const limitCells = Math.max(1, Number(sq.limitCells) || 10000000);
+  if (rawTotal === null || rawTotal === undefined || !Number.isFinite(totalCells) || totalCells < 0) {
+    return false;
+  }
+  const freeCells = sq.freeCells !== undefined && Number.isFinite(Number(sq.freeCells))
+    ? Math.max(0, Number(sq.freeCells))
+    : Math.max(0, limitCells - totalCells);
+  const usedPct = Math.max(0, Math.min(100, (totalCells / limitCells) * 100));
+  const usedPctText = usedPct > 0 && usedPct < 0.1
+    ? '<0.1%'
+    : (usedPct < 10 ? `${usedPct.toFixed(2)}%` : `${usedPct.toFixed(0)}%`);
+  const usedLbl = String(t('backup.drive.used') || 'used').toLowerCase();
+  const timeLabel = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const tabCount = Number(sq.tabCount || 0);
+  const visCount = Number(sq.visibleCount || 0);
+  const hidCount = Number(sq.hiddenCount || 0);
+  const tabsSummary = tabCount > 0
+    ? `${tabCount} tabs (${visCount} visible, ${hidCount} hidden)`
+    : 'Workbook';
+  const topNote = sq.topTabName && Number(sq.topTabCells) > 0
+    ? ` · Largest: ${sq.topTabName} (${formatSheetCellsShort(sq.topTabCells)})`
+    : '';
+  const statusText = `${tabsSummary} · ${totalCells.toLocaleString('en-US')} / 10,000,000 cells${topNote} • ${timeLabel}`;
+
+  getSheetQuotaBoxes().forEach((box) => {
+    const usedEl = box.querySelector('[data-sheet-used]');
+    const freeEl = box.querySelector('[data-sheet-free]');
+    const limitEl = box.querySelector('[data-sheet-limit]');
+    const pctEl = box.querySelector('[data-sheet-pct]');
+    const fillEl = box.querySelector('[data-sheet-bar-fill]');
+    const barEl = box.querySelector('[data-sheet-progressbar]');
+    const statusEl = box.querySelector('[data-sheet-status]');
+
+    if (usedEl) usedEl.textContent = formatSheetCellsShort(totalCells);
+    if (freeEl) freeEl.textContent = formatSheetCellsShort(freeCells);
+    if (limitEl) limitEl.textContent = formatSheetCellsShort(limitCells);
+    if (pctEl) {
+      pctEl.textContent = `${usedPctText} ${usedLbl}`;
+      pctEl.classList.toggle('is-warn', usedPct >= 75 && usedPct < 90);
+      pctEl.classList.toggle('is-danger', usedPct >= 90);
+    }
+    if (fillEl) {
+      const visualPct = usedPct > 0 ? Math.max(1.5, usedPct) : 0;
+      fillEl.style.setProperty('--drive-pct', `${visualPct}%`);
+      fillEl.classList.toggle('is-warn', usedPct >= 75 && usedPct < 90);
+      fillEl.classList.toggle('is-danger', usedPct >= 90);
+    }
+    if (barEl) {
+      barEl.setAttribute('aria-valuenow', String(Math.round(usedPct)));
+    }
+    if (statusEl) {
+      statusEl.textContent = statusText;
+      statusEl.dataset.loadedOnce = '1';
+    }
+  });
+  return true;
+}
+
+async function refreshSheetQuota() {
+  if (!isAttendanceAdminLoggedIn()) return;
+  const boxes = getSheetQuotaBoxes();
+  if (!boxes.length) return;
+  const scriptUrl = getAttScriptUrl();
+  if (!scriptUrl) {
+    boxes.forEach((box) => {
+      const statusEl = box.querySelector('[data-sheet-status]');
+      if (statusEl) statusEl.textContent = 'Apps Script URL is not configured.';
+    });
+    return;
+  }
+  const btns = Array.from(document.querySelectorAll('[data-sheet-refresh-btn]'));
+  btns.forEach((btn) => {
+    btn.disabled = true;
+    btn.classList.add('is-spinning');
+  });
+  boxes.forEach((box) => {
+    const statusEl = box.querySelector('[data-sheet-status]');
+    if (statusEl && !statusEl.dataset.loadedOnce) {
+      statusEl.textContent = 'Checking live Google Sheets cell usage...';
+    }
+  });
+
+  try {
+    const sep = scriptUrl.includes('?') ? '&' : '?';
+    const res = await fetch(`${scriptUrl}${sep}action=sheetquota`, { method: 'GET', cache: 'no-store' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    if (data && data.ok !== false && applySheetQuotaSummary(data)) {
+      return;
+    }
+
+    // Fallback before GitHub auto-sync adds action=sheetquota: use saved Script Runner key if present
+    let savedKey = '';
+    try { savedKey = localStorage.getItem('g4s_script_runner_key_v1') || ''; } catch (_) {}
+    if (data && data.code === 'UNKNOWN_ACTION' && savedKey) {
+      const fbResp = await fetch(scriptUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'runadmintask',
+          taskId: 'sheet_tabs_inspect',
+          runnerKey: savedKey
+        })
+      });
+      if (fbResp.ok) {
+        const fbJson = await fbResp.json();
+        const inner = fbJson && fbJson.result;
+        if (fbJson && fbJson.ok && inner && applySheetQuotaSummary(inner)) {
+          return;
+        }
+      }
+    }
+
+    boxes.forEach((box) => {
+      const statusEl = box.querySelector('[data-sheet-status]');
+      if (statusEl) {
+        statusEl.textContent = data?.code === 'UNKNOWN_ACTION'
+          ? 'Push latest AttendanceCode.gs to GitHub (auto-sync) to enable live Sheet quota.'
+          : (data?.message || 'Sheet quota unavailable from Apps Script.');
+      }
+    });
+  } catch (err) {
+    const msg = `Sheet quota check failed (${err?.message || 'network error'}).`;
+    boxes.forEach((box) => {
+      const statusEl = box.querySelector('[data-sheet-status]');
       if (statusEl) statusEl.textContent = msg;
     });
   } finally {
@@ -6184,6 +6339,15 @@ export function initAttendanceAdminModule(portalRef) {
   ataEls.mailFree = $('ata-mail-free');
   ataEls.mailLimit = $('ata-mail-limit');
   ataEls.mailStatus = $('ata-mail-status');
+  ataEls.sheetQuotaBox = $('ata-sheet-quota-box');
+  ataEls.sheetRefreshBtn = $('ata-sheet-refresh-btn');
+  ataEls.sheetProgressbar = $('ata-sheet-progressbar');
+  ataEls.sheetBarFill = $('ata-sheet-bar-fill');
+  ataEls.sheetPct = $('ata-sheet-pct');
+  ataEls.sheetUsed = $('ata-sheet-used');
+  ataEls.sheetFree = $('ata-sheet-free');
+  ataEls.sheetLimit = $('ata-sheet-limit');
+  ataEls.sheetStatus = $('ata-sheet-status');
 
   // Admin User Management elements
   ataEls.umRoleTabs = $('ata-um-role-tabs');
@@ -6623,6 +6787,7 @@ export function initAttendanceAdminModule(portalRef) {
       refreshFirestoreQuotaUi(false);
       refreshDriveStorageQuota();
       refreshMailQuota();
+      refreshSheetQuota();
     } else if (panel === 'export') {
       refreshBackupCloudCounts();
       refreshFirestoreQuotaUi(false);
@@ -6981,6 +7146,12 @@ export function initAttendanceAdminModule(portalRef) {
   document.querySelectorAll('[data-mail-refresh-btn]').forEach((btn) => {
     btn.addEventListener('click', () => {
       refreshMailQuota();
+    });
+  });
+
+  document.querySelectorAll('[data-sheet-refresh-btn]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      refreshSheetQuota();
     });
   });
 
