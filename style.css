@@ -27201,11 +27201,88 @@ html.dark #ata-backup-header-icon.is-cleanup {
   color: #fca5a5;
 }
 
-/* Full-width compact Daily Mail Quota meter inside Storage & Quota and Set Email */
-#tools-backup-view .ata-mail-quota-box {
+/* Quota group layout (Daily Quota vs Permanent Quota) */
+#tools-backup-view .ata-quota-groups {
+  display: grid;
+  gap: 12px;
+}
+
+#tools-backup-view .ata-quota-group {
+  display: grid;
+  gap: 8px;
+}
+
+#tools-backup-view .ata-quota-group + .ata-quota-group {
+  padding-top: 10px;
+  border-top: 1px dashed var(--border-hairline, rgba(148, 163, 184, 0.3));
+}
+
+html.dark #tools-backup-view .ata-quota-group + .ata-quota-group {
+  border-top-color: rgba(148, 163, 184, 0.18);
+}
+
+#tools-backup-view .ata-quota-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+#tools-backup-view .ata-quota-group-title-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+#tools-backup-view .ata-quota-group-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #0284c7;
+}
+
+#tools-backup-view .ata-quota-group-dot.is-permanent {
+  background: #059669;
+}
+
+#tools-backup-view .ata-quota-group-title {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-primary);
+}
+
+#tools-backup-view .ata-quota-group-badge {
+  font-size: 0.63rem;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(2, 132, 199, 0.11);
+  color: #0369a1;
+}
+
+#tools-backup-view .ata-quota-group-badge.is-permanent {
+  background: rgba(5, 150, 105, 0.11);
+  color: #047857;
+}
+
+html.dark #tools-backup-view .ata-quota-group-badge {
+  background: rgba(56, 189, 248, 0.15);
+  color: #7dd3fc;
+}
+
+html.dark #tools-backup-view .ata-quota-group-badge.is-permanent {
+  background: rgba(52, 211, 153, 0.15);
+  color: #6ee7b7;
+}
+
+#tools-backup-view .ata-quota-span-full {
   grid-column: 1 / -1;
 }
 
+/* Compact Daily Mail Quota meter inside Set Email */
 #ata-email-mail-quota-box {
   margin-bottom: 10px;
   gap: 6px;
@@ -27276,20 +27353,12 @@ html.dark .ata-mail-icon {
   color: #c4b5fd;
 }
 
-#tools-backup-view .ata-sheet-quota-box {
-  grid-column: 1 / -1;
-}
-
 .ata-sheet-icon {
   color: #059669;
 }
 
 html.dark .ata-sheet-icon {
   color: #34d399;
-}
-
-#tools-backup-view .ata-runtime-quota-box {
-  grid-column: 1 / -1;
 }
 
 .ata-runtime-icon {
