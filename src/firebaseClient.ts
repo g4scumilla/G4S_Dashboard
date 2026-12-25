@@ -1162,10 +1162,10 @@ function sanitizeMasterlogPayload(input: Partial<MasterlogEntry>): MasterlogEntr
     createdAtMs,
     dateKey,
     category,
-    module: clipMasterlogStr(input.module, 80) || 'Portal',
+    module: clipMasterlogStr(input.module, 80) || 'Dashboard',
     action: clipMasterlogStr(input.action, 120) || 'Event',
     status,
-    actor: clipMasterlogStr(input.actor, 140) || 'Guest / Portal User',
+    actor: clipMasterlogStr(input.actor, 140) || 'Guest / Dashboard User',
     actorRole
   };
 

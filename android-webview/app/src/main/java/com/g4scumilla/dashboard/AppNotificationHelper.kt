@@ -121,8 +121,8 @@ object AppNotificationHelper {
             return false
         }
 
-        val cleanTitle = title.trim().ifEmpty { "G4S Cumilla Portal Update" }
-        val cleanMessage = message.trim().ifEmpty { "Tap to open the G4S Cumilla Portal app." }
+        val cleanTitle = title.trim().ifEmpty { "G4S Cumilla Dashboard Update" }
+        val cleanMessage = message.trim().ifEmpty { "Tap to open the G4S Cumilla Dashboard app." }
 
         val tapIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP

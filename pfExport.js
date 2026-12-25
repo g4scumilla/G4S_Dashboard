@@ -422,7 +422,7 @@ function computeFittedWidths(headers, rows) {
 async function buildPfExcelWithExcelJs({ data, headers, rows, month }) {
   const ExcelJS = await loadPfExcelJs();
   const wb = new ExcelJS.Workbook();
-  wb.creator = 'G4S Cumilla Portal';
+  wb.creator = 'G4S Cumilla Dashboard';
   wb.created = new Date();
 
   const colCount = headers.length;

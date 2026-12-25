@@ -18,7 +18,7 @@ const GI_GROUP_META = {
   bank: { titleKey: 'gi.group.bank', fallback: 'Bank Account' },
   bn: { titleKey: 'gi.group.bn', fallback: 'Bangla Information' },
   userInput: { titleKey: 'gi.group.userInput', fallback: 'ID Card User Inputs' },
-  portal: { titleKey: 'gi.group.portal', fallback: 'Portal Account' },
+  portal: { titleKey: 'gi.group.portal', fallback: 'Dashboard Account' },
   extra: { titleKey: 'gi.group.extra', fallback: 'Additional Records' }
 };
 
@@ -520,7 +520,7 @@ function enrichWithLocalAdminData(result, clock) {
 
   if (portalUser) {
     result.portalUser = portalUser;
-    if (!result.sources.includes('Portal User')) result.sources.push('Portal User');
+    if (!result.sources.includes('Dashboard User')) result.sources.push('Dashboard User');
     const existingKeys = new Set(result.fields.map((f) => f.key));
     const pushIfNew = (group, label, value, key) => {
       if (!value) return;
@@ -536,7 +536,7 @@ function enrichWithLocalAdminData(result, clock) {
     pushIfNew('core', 'Designation / Rank', portalUser.designation || '', 'designation / rank');
     pushIfNew('personal', 'Mobile No', portalUser.phone || '', 'mobile no');
     pushIfNew('ops', 'Posting Zone', portalUser.dutyPost || '', 'posting zone');
-    pushIfNew('portal', 'Portal Role', portalUser.role === 'admin' ? 'Admin' : 'Patrol Officer', 'portal role');
+    pushIfNew('portal', 'Dashboard Role', portalUser.role === 'admin' ? 'Admin' : 'Patrol Officer', 'portal role');
     pushIfNew('portal', 'Branch', portalUser.branchUnit || 'Cumilla', 'portal unit');
     if (!result.found) result.found = true;
   }

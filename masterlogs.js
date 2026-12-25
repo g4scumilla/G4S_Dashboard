@@ -28,7 +28,7 @@ const PAGE_SIZE = 60;
 const G4S_LOGO_SRC = './assets/aistudio/images__1__44af763e.png';
 
 const CATEGORY_META = {
-  pf_portal: { labelEn: 'PF Portal', labelBn: 'পিএফ পোর্টাল', tone: 'emerald' },
+  pf_portal: { labelEn: 'PF Dashboard', labelBn: 'পিএফ ড্যাশবোর্ড', tone: 'emerald' },
   id_card: { labelEn: 'ID Card & NID', labelBn: 'আইডি কার্ড ও এনআইডি', tone: 'indigo' },
   attendance: { labelEn: 'Officer Attendance', labelBn: 'অফিসার হাজিরা', tone: 'blue' },
   attendance_admin: { labelEn: 'Attendance Admin', labelBn: 'হাজিরা অ্যাডমিন', tone: 'teal' },
@@ -124,7 +124,7 @@ function detectActorContext() {
     // Ignore storage read errors
   }
   return {
-    actor: 'Portal Visitor',
+    actor: 'Dashboard Visitor',
     actorRole: 'user'
   };
 }
@@ -704,7 +704,7 @@ function renderLogsTable() {
           </td>
           <td data-label="Actor">
             <div class="mlog-actor-cell">
-              <strong>${escapeHtml(item.actor || 'Portal User')}</strong>
+              <strong>${escapeHtml(item.actor || 'Dashboard User')}</strong>
               <span class="mlog-role-tag">${escapeHtml(roleLabel)}</span>
             </div>
           </td>

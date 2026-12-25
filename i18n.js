@@ -1,11 +1,11 @@
 /**
- * Complete Bilingual Dictionary (English & বাংলা) for G4S Cumilla PF Portal
+ * Complete Bilingual Dictionary (English & বাংলা) for G4S Cumilla Dashboard
  */
 
 export const STORAGE_LANG_KEY = 'g4s_pf_portal_lang';
 
 const EN = {
-  'doc.title': 'G4S Cumilla Branch — Operations & Tools Portal',
+  'doc.title': 'G4S Cumilla Branch — Operations & Tools Dashboard',
   'brand.title': 'G4S Cumilla Branch',
   'brand.sub': '44/A, Judge Court Road, Cumilla -3500',
 
@@ -27,7 +27,7 @@ const EN = {
 
   'notice.badge': 'Notice',
   'notice.text':
-    'Attendance Portal is now live on the Home screen. \u00a0\u2022\u00a0 Open Provident Fund, ID Card Application & Official Forms in the Tools menu. \u00a0\u2022\u00a0 Branch Training module is live.',
+    'Attendance Dashboard is now live on the Home screen. \u00a0\u2022\u00a0 Open Provident Fund, ID Card Application & Official Forms in the Tools menu. \u00a0\u2022\u00a0 Branch Training module is live.',
 
   'update.flag': 'Update',
   'update.title': 'Update available',
@@ -98,7 +98,7 @@ const EN = {
   'idcard.guideToggle': 'Steps',
 
   'tools.pf.title': 'Provident Fund',
-  'tools.pf.flag': 'PF Portal',
+  'tools.pf.flag': 'PF Dashboard',
   'tools.pf.sub': 'Clock lookup, eligibility check & PF inclusion.',
   'tools.pf.btn': 'Open PF',
 
@@ -194,10 +194,10 @@ const EN = {
   'tools.pushNotif.sub': 'App alerts & branch notices.',
   'tools.pushNotif.pageSub': 'Cumilla Branch · App Updates & Branch Alerts',
 
-  'tools.attPortal.title': 'Attendance Portal',
+  'tools.attPortal.title': 'Attendance Dashboard',
   'tools.attPortal.flag': 'New',
   'tools.attPortal.sub': 'Patrol officers check-in, live duties, reports & admin supervision.',
-  'tools.attPortal.btn': 'Open Portal',
+  'tools.attPortal.btn': 'Open Dashboard',
 
   'tools.att.title': "Officer's Attendance",
   'tools.att.flag': 'User Duty',
@@ -479,7 +479,7 @@ const EN = {
   'att.err.postRequired': 'Please enter your Zone.',
   'att.err.locationDenied': 'Location permission is required to capture your current GPS position. Please allow location access and try again.',
   'att.err.locationDeniedSettings': 'Location permission is blocked in Android settings. Tap Open App Settings and allow Location access.',
-  'att.err.locationDeniedApkUpdate': 'Please allow Location permission in Android App Settings (Apps → G4S Cumilla Portal → Permissions → Location), or update to the latest APK.',
+  'att.err.locationDeniedApkUpdate': 'Please allow Location permission in Android App Settings (Apps → G4S Cumilla Dashboard → Permissions → Location), or update to the latest APK.',
   'att.err.locationDisabled': 'Phone Location (GPS) is turned off. Please turn on Location and try again.',
   'att.err.openSettingsBtn': 'Open App Settings',
   'att.err.openLocationBtn': 'Turn On Location',
@@ -1082,12 +1082,12 @@ const EN = {
   'aside.ruleCopy': 'Counted to end of current month.',
   'aside.updateUrl': 'Update Web App URL',
 
-  'info.bannerLabel': 'Branch Portal Info',
-  'info.closeAria': 'Close portal info',
-  'info.tabPortal': 'Portal',
+  'info.bannerLabel': 'Branch Dashboard Info',
+  'info.closeAria': 'Close dashboard info',
+  'info.tabPortal': 'Dashboard',
   'info.tabTools': 'Tools',
-  'info.heading': 'G4S Cumilla PF Portal',
-  'info.role': 'PF Inclusion, Attendance Portal & ID Card System',
+  'info.heading': 'G4S Cumilla PF Dashboard',
+  'info.role': 'PF Inclusion, Attendance Dashboard & ID Card System',
   'info.location': 'G4S Secure Solutions · Cumilla Branch',
   'info.portalBox':
     'Built for G4S Cumilla Branch personnel to verify Clock Numbers, check service length up to month-end, and submit Provident Fund inclusion records accurately.',
@@ -1098,14 +1098,14 @@ const EN = {
   'info.statSheetTitle': 'Live Sheet',
   'info.statSheetSub': 'Cloud Record',
   'info.toolsBox':
-    'Includes the new Attendance Portal (Patrol Officers & Admin), smart Bangla NID ID Card forms, and upcoming Branch Training tools.',
+    'Includes the new Attendance Dashboard (Patrol Officers & Admin), smart Bangla NID ID Card forms, and upcoming Branch Training tools.',
   'info.statIdTitle': '2 per Page',
   'info.statIdSub': 'ID Card Form',
   'info.statScanTitle': 'Smart Scan',
   'info.statScanSub': 'NID Auto-Fill',
   'info.statFormTitle': 'Official Form',
   'info.statFormSub': 'Ready to Print',
-  'info.stackLine': 'PF Lookup · Attendance Portal · Smart NID Scan · Easy Print',
+  'info.stackLine': 'PF Lookup · Attendance Dashboard · Smart NID Scan · Easy Print',
   'info.qLookup': 'PF Lookup',
   'info.qIdCard': 'ID Card Form',
   'info.qPdfForm': 'PF PDF Form',
@@ -1114,7 +1114,7 @@ const EN = {
   'info.qTraining': 'Branch Training',
   'info.qDev': 'Abdullahil Kuafi',
   'info.closeBtn': 'Close',
-  'info.foot': 'G4S Cumilla Branch · Operations & Tools Portal',
+  'info.foot': 'G4S Cumilla Branch · Operations & Tools Dashboard',
 
   'tools.masterlogs.title': 'Masterlogs',
   'tools.masterlogs.flag': 'Admin Only',
@@ -1123,7 +1123,7 @@ const EN = {
 
   'tools.limitations.title': 'Limitations',
   'tools.limitations.sub': 'Free-tier quotas & service limits.',
-  'tools.limitations.viewSub': 'All service quotas, storage caps & free-tier limits for this portal.',
+  'tools.limitations.viewSub': 'All service quotas, storage caps & free-tier limits for this dashboard.',
 
   'tools.backup.title': 'Backup & Restore',
   'tools.backup.sub': 'JSON backup & old data cleanup.',
@@ -1508,7 +1508,7 @@ const EN = {
   'gi.group.bank': 'Bank Account',
   'gi.group.bn': 'Bangla Information',
   'gi.group.userInput': 'ID Card User Inputs',
-  'gi.group.portal': 'Portal Account',
+  'gi.group.portal': 'Dashboard Account',
   'gi.group.extra': 'Additional Records',
   'gi.group.attendance': 'Recent Attendance Logs',
   'srun.gateTitle': 'Developer Access Required',
@@ -1652,7 +1652,7 @@ const EN = {
   'lim.copyBtn': 'Copy Summary',
   'lim.copied': 'Limitations summary copied to clipboard.',
   'lim.copyFail': 'Could not copy automatically. Please select and copy manually.',
-  'lim.overview.desc': 'Complete reference of quotas, rate limits, storage caps, and operational restrictions across every free service powering this portal and Android APK. Do not enable paid billing on any service without explicit approval.',
+  'lim.overview.desc': 'Complete reference of quotas, rate limits, storage caps, and operational restrictions across every free service powering this dashboard and Android APK. Do not enable paid billing on any service without explicit approval.',
   'lim.meta.googleLbl': 'Google Account (Sheets, Drive & Script)',
   'lim.meta.repoLbl': 'Source & APK Releases',
   'lim.meta.hostLbl': 'Frontend Hosting',
@@ -1773,7 +1773,7 @@ const EN = {
   'mlog.signOut': 'Sign Out',
   'mlog.gate.badge': 'G4S CUMILLA · DEVELOPER ACCESS ONLY',
   'mlog.gate.title': 'Masterlogs Developer Login',
-  'mlog.gate.sub': 'Sign in with your Developer credentials to view every activity and system record across the portal.',
+  'mlog.gate.sub': 'Sign in with your Developer credentials to view every activity and system record across the dashboard.',
   'mlog.gate.userLbl': 'Developer Username',
   'mlog.gate.pinLbl': 'Developer Password',
   'mlog.gate.submit': 'Log In to Masterlogs',
@@ -1811,7 +1811,7 @@ const EN = {
 };
 
 const BN = {
-  'doc.title': 'জি৪এস কুমিল্লা ব্রাঞ্চ — অপারেশনস ও টুলস পোর্টাল',
+  'doc.title': 'জি৪এস কুমিল্লা ব্রাঞ্চ — অপারেশনস ও টুলস ড্যাশবোর্ড',
   'brand.title': 'জি৪এস কুমিল্লা ব্রাঞ্চ',
   'brand.sub': '৪৪/এ, জজ কোর্ট রোড, কুমিল্লা -৩৫০০',
 
@@ -1833,7 +1833,7 @@ const BN = {
 
   'notice.badge': 'নোটিশ',
   'notice.text':
-    'হোম স্ক্রিনে হাজিরা পোর্টাল চালু হয়েছে। \u00a0\u2022\u00a0 টুলস মেনু থেকে প্রভিডেন্ট ফান্ড, আইডি কার্ড আবেদন ও অফিশিয়াল ফর্ম পাওয়া যাবে। \u00a0\u2022\u00a0 ব্রাঞ্চ প্রশিক্ষণ মডিউল চালু রয়েছে।',
+    'হোম স্ক্রিনে হাজিরা ড্যাশবোর্ড চালু হয়েছে। \u00a0\u2022\u00a0 টুলস মেনু থেকে প্রভিডেন্ট ফান্ড, আইডি কার্ড আবেদন ও অফিশিয়াল ফর্ম পাওয়া যাবে। \u00a0\u2022\u00a0 ব্রাঞ্চ প্রশিক্ষণ মডিউল চালু রয়েছে।',
 
   'update.flag': 'আপডেট',
   'update.title': 'আপডেট উপলব্ধ',
@@ -1904,7 +1904,7 @@ const BN = {
   'idcard.guideToggle': 'ধাপসমূহ',
 
   'tools.pf.title': 'প্রভিডেন্ট ফান্ড',
-  'tools.pf.flag': 'পিএফ পোর্টাল',
+  'tools.pf.flag': 'পিএফ ড্যাশবোর্ড',
   'tools.pf.sub': 'ক্লক নম্বর যাচাই, যোগ্যতা ও পিএফ আবেদন।',
   'tools.pf.btn': 'পিএফ খুলুন',
 
@@ -2000,10 +2000,10 @@ const BN = {
   'tools.pushNotif.sub': 'অ্যাপ অ্যালার্ট ও ব্রাঞ্চ নোটিশ।',
   'tools.pushNotif.pageSub': 'কুমিল্লা ব্রাঞ্চ · অ্যাপ আপডেট ও ব্রাঞ্চ সতর্কবার্তা',
 
-  'tools.attPortal.title': 'হাজিরা পোর্টাল',
+  'tools.attPortal.title': 'হাজিরা ড্যাশবোর্ড',
   'tools.attPortal.flag': 'নতুন',
   'tools.attPortal.sub': 'টহল কর্মকর্তাদের হাজিরা, লাইভ ডিউটি, রিপোর্ট ও অ্যাডমিন তদারকি।',
-  'tools.attPortal.btn': 'পোর্টাল খুলুন',
+  'tools.attPortal.btn': 'ড্যাশবোর্ড খুলুন',
 
   'tools.att.title': 'অফিসার্স হাজিরা',
   'tools.att.flag': 'ইউজার ডিউটি',
@@ -2285,7 +2285,7 @@ const BN = {
   'att.err.postRequired': 'দয়া করে আপনার জোন লিখুন।',
   'att.err.locationDenied': 'বর্তমান অবস্থান সংরক্ষণের জন্য লোকেশন অনুমতি প্রয়োজন। অনুগ্রহ করে লোকেশন চালু করে আবার চেষ্টা করুন।',
   'att.err.locationDeniedSettings': 'অ্যান্ড্রয়েড সেটিংসে লোকেশন অনুমতি বন্ধ রয়েছে। Open App Settings-এ ট্যাপ করে Location অনুমতি চালু করুন।',
-  'att.err.locationDeniedApkUpdate': 'অনুগ্রহ করে ফোনের Settings → Apps → G4S Cumilla Portal → Permissions থেকে Location চালু করুন অথবা নতুন APK আপডেট করুন।',
+  'att.err.locationDeniedApkUpdate': 'অনুগ্রহ করে ফোনের Settings → Apps → G4S Cumilla Dashboard → Permissions থেকে Location চালু করুন অথবা নতুন APK আপডেট করুন।',
   'att.err.locationDisabled': 'ফোনের Location (GPS) বন্ধ আছে। অনুগ্রহ করে Location চালু করে আবার চেষ্টা করুন।',
   'att.err.openSettingsBtn': 'অ্যাপ সেটিংস খুলুন',
   'att.err.openLocationBtn': 'লোকেশন চালু করুন',
@@ -2886,12 +2886,12 @@ const BN = {
   'aside.ruleCopy': 'চলতি মাসের শেষ দিন পর্যন্ত হিসাব হয়।',
   'aside.updateUrl': 'সংযুক্ত ওয়েব অ্যাপ URL পরিবর্তন',
 
-  'info.bannerLabel': 'ব্রাঞ্চ পোর্টাল তথ্য',
-  'info.closeAria': 'পোর্টাল তথ্য বন্ধ করুন',
-  'info.tabPortal': 'পোর্টাল',
+  'info.bannerLabel': 'ব্রাঞ্চ ড্যাশবোর্ড তথ্য',
+  'info.closeAria': 'ড্যাশবোর্ড তথ্য বন্ধ করুন',
+  'info.tabPortal': 'ড্যাশবোর্ড',
   'info.tabTools': 'টুলস',
-  'info.heading': 'জি৪এস কুমিল্লা পিএফ পোর্টাল',
-  'info.role': 'পিএফ অন্তর্ভুক্তি, হাজিরা পোর্টাল ও আইডি কার্ড সিস্টেম',
+  'info.heading': 'জি৪এস কুমিল্লা পিএফ ড্যাশবোর্ড',
+  'info.role': 'পিএফ অন্তর্ভুক্তি, হাজিরা ড্যাশবোর্ড ও আইডি কার্ড সিস্টেম',
   'info.location': 'জি৪এস সিকিউর সলিউশনস · কুমিল্লা ব্রাঞ্চ',
   'info.portalBox':
     'জি৪এস কুমিল্লা ব্রাঞ্চের কর্মীদের ক্লক নম্বর যাচাই, মাসশেষ পর্যন্ত চাকরিকাল গণনা এবং প্রভিডেন্ট ফান্ড অন্তর্ভুক্তির তথ্য নির্ভুলভাবে জমা দেওয়ার জন্য নির্মিত।',
@@ -2902,14 +2902,14 @@ const BN = {
   'info.statSheetTitle': 'লাইভ শিট',
   'info.statSheetSub': 'ক্লাউড রেকর্ড',
   'info.toolsBox':
-    'নতুন হাজিরা পোর্টাল (টহল ও অ্যাডমিন), স্মার্ট বাংলা এনআইডি আইডি কার্ড ফর্ম এবং আসন্ন ব্রাঞ্চ প্রশিক্ষণ টুলস অন্তর্ভুক্ত রয়েছে।',
+    'নতুন হাজিরা ড্যাশবোর্ড (টহল ও অ্যাডমিন), স্মার্ট বাংলা এনআইডি আইডি কার্ড ফর্ম এবং আসন্ন ব্রাঞ্চ প্রশিক্ষণ টুলস অন্তর্ভুক্ত রয়েছে।',
   'info.statIdTitle': '২টি / পাতা',
   'info.statIdSub': 'আইডি কার্ড ফর্ম',
   'info.statScanTitle': 'স্মার্ট স্ক্যান',
   'info.statScanSub': 'এনআইডি অটো-ফিল',
   'info.statFormTitle': 'অফিসিয়াল ফর্ম',
   'info.statFormSub': 'প্রিন্টের জন্য প্রস্তুত',
-  'info.stackLine': 'পিএফ খোঁজ · হাজিরা পোর্টাল · স্মার্ট এনআইডি স্ক্যান · সহজ প্রিন্ট',
+  'info.stackLine': 'পিএফ খোঁজ · হাজিরা ড্যাশবোর্ড · স্মার্ট এনআইডি স্ক্যান · সহজ প্রিন্ট',
   'info.qLookup': 'পিএফ খোঁজ',
   'info.qIdCard': 'আইডি কার্ড ফর্ম',
   'info.qPdfForm': 'পিএফ পিডিএফ ফর্ম',
@@ -2918,7 +2918,7 @@ const BN = {
   'info.qTraining': 'ব্রাঞ্চ প্রশিক্ষণ',
   'info.qDev': 'আবদুল্লাহিল কুয়াফি',
   'info.closeBtn': 'বন্ধ করুন',
-  'info.foot': 'জি৪এস কুমিল্লা ব্রাঞ্চ · অপারেশনস ও টুলস পোর্টাল',
+  'info.foot': 'জি৪এস কুমিল্লা ব্রাঞ্চ · অপারেশনস ও টুলস ড্যাশবোর্ড',
 
   'tools.masterlogs.title': 'মাস্টারলগস',
   'tools.masterlogs.flag': 'শুধু অ্যাডমিন',
@@ -2927,7 +2927,7 @@ const BN = {
 
   'tools.limitations.title': 'সীমাবদ্ধতা (Limitations)',
   'tools.limitations.sub': 'ফ্রি-টিয়ার কোটা ও সেবার সীমা।',
-  'tools.limitations.viewSub': 'এই পোর্টালের সকল ফ্রি-টিয়ার কোটা, স্টোরেজ ও ব্যবহারের সীমাবদ্ধতা।',
+  'tools.limitations.viewSub': 'এই ড্যাশবোর্ডের সকল ফ্রি-টিয়ার কোটা, স্টোরেজ ও ব্যবহারের সীমাবদ্ধতা।',
 
   'tools.backup.title': 'ব্যাকআপ ও রিস্টোর',
   'tools.backup.sub': 'JSON ব্যাকআপ ও পুরনো ডেটা ডিলিট।',
@@ -3312,7 +3312,7 @@ const BN = {
   'gi.group.bank': 'ব্যাংক অ্যাকাউন্ট',
   'gi.group.bn': 'বাংলা তথ্য',
   'gi.group.userInput': 'আইডি কার্ড ইউজার ইনপুট',
-  'gi.group.portal': 'পোর্টাল অ্যাকাউন্ট',
+  'gi.group.portal': 'ড্যাশবোর্ড অ্যাকাউন্ট',
   'gi.group.extra': 'অতিরিক্ত তথ্য',
   'gi.group.attendance': 'সাম্প্রতিক ডিউটি লগ',
   'srun.gateTitle': 'ডেভেলপার লগইন প্রয়োজন',
@@ -3456,7 +3456,7 @@ const BN = {
   'lim.copyBtn': 'সারসংক্ষেপ কপি',
   'lim.copied': 'সীমাবদ্ধতার সারসংক্ষেপ কপি করা হয়েছে।',
   'lim.copyFail': 'স্বয়ংক্রিয়ভাবে কপি করা যায়নি। ম্যানুয়ালি নির্বাচন করে কপি করুন।',
-  'lim.overview.desc': 'এই পোর্টাল ও অ্যান্ড্রয়েড অ্যাপ পরিচালনাকারী প্রতিটি ফ্রি সার্ভিসের কোটা, রেট লিমিট, স্টোরেজ সীমা ও ব্যবহারিক বিধিনিষেধের পূর্ণ তালিকা। অনুমতি ছাড়া কোনো সার্ভিসে পেইড বিলিং চালু করবেন না।',
+  'lim.overview.desc': 'এই ড্যাশবোর্ড ও অ্যান্ড্রয়েড অ্যাপ পরিচালনাকারী প্রতিটি ফ্রি সার্ভিসের কোটা, রেট লিমিট, স্টোরেজ সীমা ও ব্যবহারিক বিধিনিষেধের পূর্ণ তালিকা। অনুমতি ছাড়া কোনো সার্ভিসে পেইড বিলিং চালু করবেন না।',
   'lim.meta.googleLbl': 'গুগল অ্যাকাউন্ট (Sheets, Drive ও Script)',
   'lim.meta.repoLbl': 'সোর্স কোড ও APK রিলিজ',
   'lim.meta.hostLbl': 'ফ্রন্টএন্ড হোস্টিং',
@@ -3577,7 +3577,7 @@ const BN = {
   'mlog.signOut': 'সাইন আউট',
   'mlog.gate.badge': 'জি৪এস কুমিল্লা · শুধুমাত্র ডেভেলপার প্রবেশাধিকার',
   'mlog.gate.title': 'মাস্টারলগস ডেভেলপার লগইন',
-  'mlog.gate.sub': 'পোর্টালের সকল কার্যক্রম ও সিস্টেম রেকর্ড দেখতে আপনার ডেভেলপার তথ্য দিয়ে লগইন করুন।',
+  'mlog.gate.sub': 'ড্যাশবোর্ডের সকল কার্যক্রম ও সিস্টেম রেকর্ড দেখতে আপনার ডেভেলপার তথ্য দিয়ে লগইন করুন।',
   'mlog.gate.userLbl': 'ডেভেলপার ইউজারনেম',
   'mlog.gate.pinLbl': 'ডেভেলপার পাসওয়ার্ড',
   'mlog.gate.submit': 'মাস্টারলগসে লগইন করুন',

@@ -4352,7 +4352,7 @@ export default function App({
                     Imprest Account Not Linked Yet
                   </h3>
                   <p className="text-xs text-[var(--text-secondary)] leading-relaxed max-w-sm mx-auto">
-                    No matching petty cash ledger was found for your portal login. Ask the Developer to add your matching UID shown below inside BRIMP Staff Management.
+                    No matching petty cash ledger was found for your dashboard login. Ask the Developer to add your matching UID shown below inside BRIMP Staff Management.
                   </p>
                   <div className="p-3 rounded-2xl bg-[var(--bg-main)] border border-[var(--border-color)] text-left text-xs space-y-1 max-w-xs mx-auto">
                     <p>
@@ -4402,7 +4402,7 @@ export default function App({
                 Sign In to View Imprest
               </h2>
               <p className="text-xs font-medium text-[var(--text-secondary)] mt-1.5 leading-relaxed">
-                Use your portal login to access BRIMP (Developer) or view your personal imprest balance (Officers).
+                Use your dashboard login to access BRIMP (Developer) or view your personal imprest balance (Officers).
               </p>
             </div>
           </div>
@@ -6039,7 +6039,7 @@ export default function App({
                     <h4>Database Sync</h4>
                     <p>
                       {firebaseConnected && isOnline
-                        ? `Connected to portal Firestore · @${devUser?.username || 'developer'}`
+                        ? `Connected to dashboard Firestore · @${devUser?.username || 'developer'}`
                         : 'Offline cache active · Auto-syncs when online'}
                     </p>
                   </div>
@@ -6269,7 +6269,7 @@ export default function App({
                 <div className="form-group">
                   <label className="form-label inline-flex items-center gap-1.5">
                     <i className="fa-solid fa-link text-[var(--accent)] text-[10px]"></i>
-                    <span>UID (GuardsMaster Lookup / Portal Link)</span>
+                    <span>UID (GuardsMaster Lookup / Dashboard Link)</span>
                   </label>
                   <div className="flex gap-2 items-stretch">
                     <input
@@ -7619,7 +7619,7 @@ export default function App({
                   </button>
                 </div>
                 <div className="form-group">
-                  <label className="form-label">UID (GuardsMaster Lookup / Portal Link)</label>
+                  <label className="form-label">UID (GuardsMaster Lookup / Dashboard Link)</label>
                   <div className="flex gap-2 items-stretch">
                     <input
                       id="edit-u-clock-username"

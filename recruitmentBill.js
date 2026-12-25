@@ -926,7 +926,7 @@ function getLogoExt(dataUrl) {
 async function buildRecruitmentExcelWithExcelJs() {
   const ExcelJS = await loadExcelJs();
   const wb = new ExcelJS.Workbook();
-  wb.creator = 'G4S Cumilla Portal';
+  wb.creator = 'G4S Cumilla Dashboard';
   wb.created = new Date();
 
   const tabName = sanitizeSheetTabName(rbState.sheetTabName);

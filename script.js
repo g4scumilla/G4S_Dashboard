@@ -5980,7 +5980,7 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
         return;
       }
       if (!suppressGuestNotice) {
-        showAttendanceLoginNotice('Please log in first to access the portal.');
+        showAttendanceLoginNotice('Please log in first to access the dashboard.');
       }
     }
   } else if (
@@ -6507,7 +6507,7 @@ async function handleSaveEndpoint(event) {
     syncEndpointVisibility();
     recordMasterlog({
       category: 'system',
-      module: 'Portal Endpoint',
+      module: 'Dashboard Endpoint',
       action: 'Update Apps Script Endpoint',
       status: 'success',
       target: 'PF Backend URL',
@@ -6516,7 +6516,7 @@ async function handleSaveEndpoint(event) {
   } catch (err) {
     recordMasterlog({
       category: 'system',
-      module: 'Portal Endpoint',
+      module: 'Dashboard Endpoint',
       action: 'Apps Script Endpoint Update Failed',
       status: 'error',
       details: err && err.message ? err.message : 'Endpoint validation error.'
@@ -8499,7 +8499,7 @@ function initLimitationsView() {
 
     copyBtn.addEventListener('click', async () => {
       const lines = [
-        'G4S Cumilla Portal — Free-Tier Limitations Summary',
+        'G4S Cumilla Dashboard — Free-Tier Limitations Summary',
         'Google Account: nothingistruehereinourselves@gmail.com',
         'Frontend: Vercel Hobby (g4scumilla.vercel.app)',
         'App & APK Releases: Managed Cloud Releases',

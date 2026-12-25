@@ -3112,7 +3112,7 @@ function applyNotificationTemplate(kind) {
     if (ataEls.notifActionType) ataEls.notifActionType.value = 'apk_update';
     if (ataEls.notifMessage) {
       ataEls.notifMessage.value =
-        'A new update of G4S Cumilla Portal app is available. Tap to download and install the latest version.';
+        'A new update of G4S Cumilla Dashboard app is available. Tap to download and install the latest version.';
     }
   } else if (kind === 'duty') {
     if (ataEls.notifTitle) ataEls.notifTitle.value = 'Duty Check-In Reminder';
@@ -3154,7 +3154,7 @@ function formatNotifTimestamp(item) {
 
 function formatNotifActionLabel(item) {
   if (item?.actionType === 'apk_update') return 'Tap Action: Download & Install APK';
-  if (item?.actionType === 'route') return `Tap Action: Open ${item.actionTarget || 'Portal'}`;
+  if (item?.actionType === 'route') return `Tap Action: Open ${item.actionTarget || 'Dashboard'}`;
   return 'Tap Action: Open App';
 }
 

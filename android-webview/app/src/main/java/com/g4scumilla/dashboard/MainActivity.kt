@@ -669,7 +669,7 @@ class MainActivity : AppCompatActivity() {
                         setMimeType(mimeType)
                         addRequestHeader("User-Agent", userAgent)
                         setTitle(fileName)
-                        setDescription("Downloading from G4S Cumilla Portal")
+                        setDescription("Downloading from G4S Cumilla Dashboard")
                         setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                         setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
                     }
@@ -1822,7 +1822,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         val subtitleView = TextView(this).apply {
-            text = "Starting Portal..."
+            text = "Starting Dashboard..."
             textSize = 12.5f
             setTextColor(Color.parseColor("#64748B"))
             gravity = Gravity.CENTER
@@ -1930,7 +1930,7 @@ class MainActivity : AppCompatActivity() {
                 }
                 isEnabled = false
                 text = "Connecting..."
-                offlineSubtitleView.text = "Reconnecting to G4S Cumilla Branch Portal..."
+                offlineSubtitleView.text = "Reconnecting to G4S Cumilla Branch Dashboard..."
                 mainFrameLoadFailed = false
                 val currentUrl = webView.url.orEmpty()
                 if (currentUrl.isBlank() ||
@@ -2377,7 +2377,7 @@ class MainActivity : AppCompatActivity() {
         runCatching {
             val info = buildBiometricPromptInfo(
                 title = "Unlock G4S Cumilla",
-                subtitle = "Verify your fingerprint to open the portal",
+                subtitle = "Verify your fingerprint to open the dashboard",
                 allowDeviceCredential = isBiometricAllowCredential()
             )
             suppressNextBackgroundLock = true

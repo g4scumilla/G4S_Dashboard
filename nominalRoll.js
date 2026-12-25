@@ -2600,7 +2600,7 @@ function nrColIndexToLetter(colIdx1Based) {
 async function buildExcelWithExcelJs() {
   const ExcelJS = await loadExcelJs();
   const wb = new ExcelJS.Workbook();
-  wb.creator = 'G4S Cumilla Portal';
+  wb.creator = 'G4S Cumilla Dashboard';
   wb.created = new Date();
 
   const activeCols = getActiveColumnDefs();

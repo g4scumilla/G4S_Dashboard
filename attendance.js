@@ -3274,7 +3274,7 @@ export function initAttendanceModule(portalRef) {
     if (attEls.gateAdminForm) attEls.gateAdminForm.classList.toggle('hidden', !isAdmin);
     if (attEls.gateBadgeText) {
       attEls.gateBadgeText.textContent = isAdmin
-        ? 'G4S CUMILLA · ADMIN PORTAL'
+        ? 'G4S CUMILLA · ADMIN DASHBOARD'
         : 'G4S CUMILLA BRANCH';
     }
     if (attEls.gateTitle) {
