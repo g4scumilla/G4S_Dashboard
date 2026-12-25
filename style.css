@@ -13635,10 +13635,47 @@ html.dark .ata-menu-active-title {
    Placed after base .ata-admin-gate-card rules so responsive overrides win.
    ============================================================================ */
 @media (max-width: 640px) {
+  body[data-auth="guest"]:has(#tools-attendance-view:not(.hidden) #att-user-gate:not(.hidden)),
+  body[data-auth="guest"]:has(#tools-attendance-admin-view:not(.hidden) #ata-admin-gate:not(.hidden)) {
+    padding-bottom: 0;
+    background: var(--bg-surface, #ffffff);
+  }
+
+  html.dark body[data-auth="guest"]:has(#tools-attendance-view:not(.hidden) #att-user-gate:not(.hidden)),
+  html.dark body[data-auth="guest"]:has(#tools-attendance-admin-view:not(.hidden) #ata-admin-gate:not(.hidden)) {
+    background: #101c22;
+  }
+
+  main.container.main-shell:has(#tools-attendance-view:not(.hidden) #att-user-gate:not(.hidden)),
+  main.container.main-shell:has(#tools-attendance-admin-view:not(.hidden) #ata-admin-gate:not(.hidden)) {
+    max-width: 100%;
+    padding: 0;
+  }
+
   .tools-page:has(#tools-attendance-view:not(.hidden)),
   .tools-page:has(#tools-attendance-admin-view:not(.hidden)) {
     padding: 8px;
     min-height: 0;
+  }
+
+  .tools-page:has(#tools-attendance-view:not(.hidden):has(#att-user-gate:not(.hidden))),
+  .tools-page:has(#tools-attendance-admin-view:not(.hidden):has(#ata-admin-gate:not(.hidden))) {
+    flex: 1 1 auto;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: var(--bg-surface, #ffffff);
+  }
+
+  html.dark .tools-page:has(#tools-attendance-view:not(.hidden):has(#att-user-gate:not(.hidden))),
+  html.dark .tools-page:has(#tools-attendance-admin-view:not(.hidden):has(#ata-admin-gate:not(.hidden))) {
+    background: #101c22;
+  }
+
+  .tools-page.card-accent-top:has(#tools-attendance-view:not(.hidden):has(#att-user-gate:not(.hidden)))::before,
+  .tools-page.card-accent-top:has(#tools-attendance-admin-view:not(.hidden):has(#ata-admin-gate:not(.hidden)))::before {
+    display: none;
   }
 
   #tools-attendance-view .att-shell,
@@ -13646,10 +13683,24 @@ html.dark .ata-menu-active-title {
     gap: 8px;
   }
 
+  #tools-attendance-view:has(#att-user-gate:not(.hidden)) .att-shell,
+  #tools-attendance-admin-view:has(#ata-admin-gate:not(.hidden)) .ata-shell {
+    gap: 0;
+  }
+
   #tools-attendance-view .att-welcome-header,
   #tools-attendance-admin-view .ata-header {
     padding: 0 0 7px;
     gap: 6px;
+  }
+
+  #tools-attendance-admin-view:has(#ata-admin-gate:not(.hidden)) .ata-header {
+    padding: 10px 14px 8px;
+  }
+
+  #tools-attendance-view:has(#att-user-gate:not(.hidden)) .att-banner,
+  #tools-attendance-admin-view:has(#ata-admin-gate:not(.hidden)) .ata-banner {
+    margin: 10px 14px 0;
   }
 
   #tools-attendance-admin-view .ata-header-actions {
@@ -13659,19 +13710,35 @@ html.dark .ata-menu-active-title {
   #att-user-gate.ata-admin-gate-card,
   #ata-admin-gate.ata-admin-gate-card {
     flex: 1 1 auto;
-    margin: 0 auto;
-    padding: 26px 20px 20px;
-    min-height: 0;
+    width: 100%;
     max-width: 100%;
+    margin: 0;
+    padding: 26px 20px 24px;
+    min-height: 0;
     justify-content: center;
-    border-radius: 22px;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
     overflow: hidden;
+  }
+
+  body[data-auth="guest"] #att-user-gate.ata-admin-gate-card,
+  body[data-auth="guest"] #ata-admin-gate.ata-admin-gate-card {
+    padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  }
+
+  html.dark #att-user-gate.ata-admin-gate-card,
+  html.dark #ata-admin-gate.ata-admin-gate-card {
+    border: 0;
+    box-shadow: none;
+    background: #101c22;
   }
 
   #att-user-gate .ata-gate-inner,
   #ata-admin-gate .ata-gate-inner {
-    max-width: 100%;
+    max-width: 420px;
     width: 100%;
+    margin: 0 auto;
   }
 
   .att-gate-admin-corner-btn {
@@ -13850,9 +13917,11 @@ html.dark .ata-menu-active-title {
 /* Compact spacing only when Android soft keyboard is open / very short viewport */
 @media (max-width: 640px) and (max-height: 540px) {
   #att-user-gate.ata-admin-gate-card,
-  #ata-admin-gate.ata-admin-gate-card {
+  #ata-admin-gate.ata-admin-gate-card,
+  body[data-auth="guest"] #att-user-gate.ata-admin-gate-card,
+  body[data-auth="guest"] #ata-admin-gate.ata-admin-gate-card {
     justify-content: flex-start;
-    padding: 14px 14px 12px;
+    padding: 14px 18px calc(16px + env(safe-area-inset-bottom, 0px));
   }
 
   #att-user-gate .ata-gate-logo-frame,
