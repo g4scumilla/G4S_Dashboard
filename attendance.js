@@ -3278,7 +3278,7 @@ export function initAttendanceModule(portalRef) {
         : 'G4S CUMILLA BRANCH';
     }
     if (attEls.gateTitle) {
-      attEls.gateTitle.textContent = isAdmin ? 'Branch Admin Login' : 'Branch Login';
+      attEls.gateTitle.textContent = isAdmin ? 'Branch Admin Login' : "Branch Officer's Login";
     }
     if (attEls.gateSub) {
       attEls.gateSub.textContent = isAdmin
