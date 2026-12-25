@@ -2981,7 +2981,7 @@
                   </span>
                   <span class="ata-backup-menu-copy">
                     <strong class="ata-backup-menu-title" data-i18n="backup.quota.title">Storage &amp; Quota</strong>
-                    <span class="ata-backup-menu-sub" data-i18n="backup.quota.sub">Free-tier usage across Firestore, Drive, Mail &amp; Sheets.</span>
+                    <span class="ata-backup-menu-sub" data-i18n="backup.quota.sub">Free-tier usage across Firestore, Drive, Mail, Sheets &amp; Runtime.</span>
                   </span>
                   <svg class="ata-backup-menu-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
                 </a>
@@ -3029,7 +3029,7 @@
                     </span>
                     <div class="ata-backup-head-copy">
                       <h3 class="ata-card-title" data-i18n="backup.quota.title">Storage &amp; Quota</h3>
-                      <p class="ata-card-meta" data-i18n="backup.quota.sub">Free-tier usage across Firestore, Drive, Mail &amp; Sheets.</p>
+                      <p class="ata-card-meta" data-i18n="backup.quota.sub">Free-tier usage across Firestore, Drive, Mail, Sheets &amp; Runtime.</p>
                     </div>
                   </div>
                 </div>
@@ -3217,6 +3217,43 @@
                     </div>
 
                     <p id="ata-sheet-status" class="ata-drive-status" data-sheet-status data-i18n="backup.sheet.hint">Total grid cells across all tabs (Google Sheets limit: 10M cells).</p>
+                  </div>
+
+                  <!-- Apps Script Daily Runtime Quota (90 min/day trigger limit) -->
+                  <div id="ata-runtime-quota-box" class="ata-drive-quota-box ata-runtime-quota-box" data-runtime-quota-box aria-label="Apps Script Runtime Quota">
+                    <div class="ata-drive-quota-head">
+                      <div class="ata-drive-quota-title-wrap">
+                        <svg class="ata-drive-icon ata-runtime-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
+                        <span class="ata-drive-quota-title" data-i18n="backup.runtime.title">Apps Script Runtime</span>
+                      </div>
+                      <div class="ata-drive-quota-actions">
+                        <span id="ata-runtime-pct" class="ata-drive-pct-badge" data-runtime-pct>--% used</span>
+                        <button type="button" id="ata-runtime-refresh-btn" class="btn btn-secondary btn-compact ata-touch-btn ata-backup-icon-btn" data-runtime-refresh-btn title="Check daily Apps Script runtime" aria-label="Check daily Apps Script runtime">
+                          <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+                        </button>
+                      </div>
+                    </div>
+
+                    <div class="ata-drive-bar-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="ata-runtime-progressbar" data-runtime-progressbar>
+                      <div id="ata-runtime-bar-fill" class="ata-drive-bar-fill" data-runtime-bar-fill></div>
+                    </div>
+
+                    <div class="ata-drive-stats-row">
+                      <div class="ata-drive-stat">
+                        <span class="ata-drive-stat-lbl" data-i18n="backup.runtime.used">Used</span>
+                        <strong id="ata-runtime-used" class="ata-drive-stat-val" data-runtime-used>--</strong>
+                      </div>
+                      <div class="ata-drive-stat is-free">
+                        <span class="ata-drive-stat-lbl" data-i18n="backup.runtime.left">Left</span>
+                        <strong id="ata-runtime-free" class="ata-drive-stat-val" data-runtime-free>--</strong>
+                      </div>
+                      <div class="ata-drive-stat">
+                        <span class="ata-drive-stat-lbl" data-i18n="backup.runtime.limit">Limit</span>
+                        <strong id="ata-runtime-limit" class="ata-drive-stat-val" data-runtime-limit>90m</strong>
+                      </div>
+                    </div>
+
+                    <p id="ata-runtime-status" class="ata-drive-status" data-runtime-status data-i18n="backup.runtime.hint">Tracked triggers &amp; admin runs today (free Gmail: 90 min/day, 6 min/run).</p>
                   </div>
                 </div>
               </section>

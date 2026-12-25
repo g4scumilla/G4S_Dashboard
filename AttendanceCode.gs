@@ -72,6 +72,12 @@ function doGet(e) {
       } catch (_) {
         sheetQuota = null;
       }
+      let runtimeQuota = null;
+      try {
+        runtimeQuota = getRuntimeQuotaSummary_();
+      } catch (_) {
+        runtimeQuota = null;
+      }
       return attJsonResponse_({
         ok: true,
         service: 'G4S Cumilla Patrol Officers Attendance, Admin & PF API',
@@ -83,6 +89,7 @@ function doGet(e) {
         spreadsheetName: ss ? ss.getName() : 'Active Spreadsheet',
         remainingMailQuota: getSafeRemainingMailQuota_(),
         sheetQuota: sheetQuota,
+        runtimeQuota: runtimeQuota,
         serverTime: Utilities.formatDate(new Date(), ATT_CONFIG.TIMEZONE, 'dd-MMM-yyyy, hh:mm:ss a')
       });
     }
@@ -95,6 +102,9 @@ function doGet(e) {
     }
     if (action === 'sheetquota') {
       return attJsonResponse_(getSheetQuotaSummary_());
+    }
+    if (action === 'runtimequota') {
+      return attJsonResponse_(getRuntimeQuotaSummary_());
     }
     if (action === 'lookup') {
       return jsonResponse_(handleLookup_(params.clock));
@@ -186,6 +196,9 @@ function doPost(e) {
     }
     if (action === 'sheetquota') {
       return attJsonResponse_(getSheetQuotaSummary_());
+    }
+    if (action === 'runtimequota') {
+      return attJsonResponse_(getRuntimeQuotaSummary_());
     }
     if (action === 'lookup') {
       return jsonResponse_(handleLookup_(payload.clock));
@@ -2420,6 +2433,99 @@ function getSheetQuotaSummary_(ssOpt) {
   };
 }
 
+const RUNTIME_QUOTA_PROP_ = 'ATT_RUNTIME_USAGE_V1';
+const RUNTIME_DAILY_LIMIT_MS_ = 90 * 60 * 1000; // 90 min/day free Gmail trigger runtime
+const RUNTIME_SINGLE_MAX_MS_ = 6 * 60 * 1000;   // 6 min max per execution
+
+function getRuntimeTodayKey_() {
+  return Utilities.formatDate(new Date(), ATT_CONFIG.TIMEZONE, 'yyyy-MM-dd');
+}
+
+function readRuntimeState_(props) {
+  const today = getRuntimeTodayKey_();
+  const base = {
+    day: today,
+    triggerMs: 0,
+    triggerRuns: 0,
+    taskMs: 0,
+    taskRuns: 0,
+    maxRunMs: 0,
+    lastRunAt: '',
+    lastLabel: ''
+  };
+  try {
+    const raw = (props || PropertiesService.getScriptProperties()).getProperty(RUNTIME_QUOTA_PROP_);
+    if (!raw) return base;
+    const parsed = JSON.parse(raw);
+    if (!parsed || parsed.day !== today) return base;
+    return {
+      day: today,
+      triggerMs: Math.max(0, Number(parsed.triggerMs) || 0),
+      triggerRuns: Math.max(0, Number(parsed.triggerRuns) || 0),
+      taskMs: Math.max(0, Number(parsed.taskMs) || 0),
+      taskRuns: Math.max(0, Number(parsed.taskRuns) || 0),
+      maxRunMs: Math.max(0, Number(parsed.maxRunMs) || 0),
+      lastRunAt: String(parsed.lastRunAt || ''),
+      lastLabel: String(parsed.lastLabel || '')
+    };
+  } catch (_) {
+    return base;
+  }
+}
+
+function recordScriptRuntime_(kind, durationMs, label) {
+  try {
+    const ms = Math.max(0, Math.round(Number(durationMs) || 0));
+    const props = PropertiesService.getScriptProperties();
+    const st = readRuntimeState_(props);
+    if (kind === 'trigger') {
+      st.triggerMs += ms;
+      st.triggerRuns += 1;
+    } else {
+      st.taskMs += ms;
+      st.taskRuns += 1;
+    }
+    if (ms > st.maxRunMs) st.maxRunMs = ms;
+    st.lastRunAt = Utilities.formatDate(new Date(), ATT_CONFIG.TIMEZONE, 'hh:mm a');
+    st.lastLabel = String(label || kind || 'run').slice(0, 60);
+    props.setProperty(RUNTIME_QUOTA_PROP_, JSON.stringify(st));
+  } catch (_) {
+    // Never break actual app task execution if telemetry write fails
+  }
+}
+
+function getRuntimeQuotaSummary_() {
+  const st = readRuntimeState_();
+  const totalMs = st.triggerMs + st.taskMs;
+  const freeMs = Math.max(0, RUNTIME_DAILY_LIMIT_MS_ - totalMs);
+  const usedPct = Math.max(0, Math.min(100, Number(((totalMs / RUNTIME_DAILY_LIMIT_MS_) * 100).toFixed(2))));
+  let triggerCount = 0;
+  try {
+    triggerCount = (ScriptApp.getProjectTriggers() || []).length;
+  } catch (_) {
+    triggerCount = 0;
+  }
+  return {
+    ok: true,
+    day: st.day,
+    usedMs: totalMs,
+    freeMs: freeMs,
+    limitMs: RUNTIME_DAILY_LIMIT_MS_,
+    maxSingleRunMs: RUNTIME_SINGLE_MAX_MS_,
+    triggerMs: st.triggerMs,
+    triggerRuns: st.triggerRuns,
+    taskMs: st.taskMs,
+    taskRuns: st.taskRuns,
+    totalRuns: st.triggerRuns + st.taskRuns,
+    maxRunMs: st.maxRunMs,
+    installedTriggers: triggerCount,
+    lastRunAt: st.lastRunAt,
+    lastLabel: st.lastLabel,
+    usedPct: usedPct,
+    note: 'Tracks timed triggers & admin/Sheet Tabs runs today (free Gmail cap: 90 min/day, 6 min/run).'
+  };
+}
+
 function handlePreviewOldData_(payload) {
   const cutoff = resolveRetentionCutoff_(payload);
   const tabs = getOrCreateSheets_();
@@ -3217,7 +3323,12 @@ function handleRunAdminTask_(payload) {
   }
 
   const startedAt = new Date();
-  const result = matched.run(payload || {});
+  let result;
+  try {
+    result = matched.run(payload || {});
+  } finally {
+    recordScriptRuntime_('task', Date.now() - startedAt.getTime(), matched.id);
+  }
   return {
     ok: true,
     taskId: matched.id,
@@ -8965,7 +9076,12 @@ function processEmailGuardsSync_(options) {
  * Top-level Apps Script time-driven trigger entry point (do not rename).
  */
 function runScheduledEmailGuardsSync() {
-  return processEmailGuardsSync_({ previewOnly: false, triggeredBy: 'schedule' });
+  const startedMs = Date.now();
+  try {
+    return processEmailGuardsSync_({ previewOnly: false, triggeredBy: 'schedule' });
+  } finally {
+    recordScriptRuntime_('trigger', Date.now() - startedMs, 'email_sync');
+  }
 }
 
 function handleIdCardLookup_(rawClock) {
@@ -13075,6 +13191,8 @@ function wagesLooksLikeWageData_(subject, grids) {
 
 function importLatestWageEmailsToSheet(options) {
   const opts = options || {};
+  const wageStartMs = Date.now();
+  const wageRunKind = (opts && opts.manual) ? 'task' : 'trigger';
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(20000)) {
     return {
@@ -13202,6 +13320,7 @@ function importLatestWageEmailsToSheet(options) {
       message: message
     };
   } finally {
+    recordScriptRuntime_(wageRunKind, Date.now() - wageStartMs, 'wages_mail_sync');
     try { lock.releaseLock(); } catch (_) {}
   }
 }

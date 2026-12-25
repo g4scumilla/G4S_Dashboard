@@ -1476,6 +1476,9 @@ async function refreshMailQuota() {
     if (data && data.sheetQuota) {
       applySheetQuotaSummary(data.sheetQuota);
     }
+    if (data && data.runtimeQuota) {
+      applyRuntimeQuotaSummary(data.runtimeQuota);
+    }
     if (!applyMailQuotaSummary(data)) {
       boxes.forEach((box) => {
         const statusEl = box.querySelector('[data-mail-status]');
@@ -1638,6 +1641,128 @@ async function refreshSheetQuota() {
     const msg = `Sheet quota check failed (${err?.message || 'network error'}).`;
     boxes.forEach((box) => {
       const statusEl = box.querySelector('[data-sheet-status]');
+      if (statusEl) statusEl.textContent = msg;
+    });
+  } finally {
+    btns.forEach((btn) => {
+      btn.disabled = false;
+      btn.classList.remove('is-spinning');
+    });
+  }
+}
+
+function getRuntimeQuotaBoxes() {
+  return Array.from(document.querySelectorAll('[data-runtime-quota-box]'));
+}
+
+function formatRuntimeDuration(rawMs) {
+  const ms = Math.max(0, Number(rawMs) || 0);
+  const totalSec = Math.round(ms / 1000);
+  if (totalSec < 60) return `${totalSec}s`;
+  const mins = Math.floor(totalSec / 60);
+  const secs = totalSec % 60;
+  return secs === 0 ? `${mins}m` : `${mins}m ${secs}s`;
+}
+
+function applyRuntimeQuotaSummary(rq) {
+  if (!rq || typeof rq !== 'object') return false;
+  const usedMs = Math.max(0, Number(rq.usedMs) || 0);
+  const limitMs = Math.max(1, Number(rq.limitMs) || 90 * 60 * 1000);
+  const freeMs = rq.freeMs !== undefined && Number.isFinite(Number(rq.freeMs))
+    ? Math.max(0, Number(rq.freeMs))
+    : Math.max(0, limitMs - usedMs);
+  const usedPct = Math.max(0, Math.min(100, (usedMs / limitMs) * 100));
+  const usedLbl = String(t('backup.drive.used') || 'used').toLowerCase();
+  const timeLabel = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const trigRuns = Number(rq.triggerRuns || 0);
+  const taskRuns = Number(rq.taskRuns || 0);
+  const totalRuns = Number(rq.totalRuns !== undefined ? rq.totalRuns : trigRuns + taskRuns);
+  const maxRunMs = Math.max(0, Number(rq.maxRunMs) || 0);
+  const installedTriggers = Number(rq.installedTriggers || 0);
+
+  const parts = [`${totalRuns} run${totalRuns === 1 ? '' : 's'} today (${trigRuns} auto, ${taskRuns} manual)`];
+  if (maxRunMs > 0) parts.push(`Peak: ${formatRuntimeDuration(maxRunMs)} / 6m`);
+  parts.push(`${installedTriggers} active trigger${installedTriggers === 1 ? '' : 's'}`);
+  if (rq.lastRunAt) parts.push(`Last: ${rq.lastRunAt}`);
+  const statusText = `${parts.join(' · ')} • ${timeLabel}`;
+
+  getRuntimeQuotaBoxes().forEach((box) => {
+    const usedEl = box.querySelector('[data-runtime-used]');
+    const freeEl = box.querySelector('[data-runtime-free]');
+    const limitEl = box.querySelector('[data-runtime-limit]');
+    const pctEl = box.querySelector('[data-runtime-pct]');
+    const fillEl = box.querySelector('[data-runtime-bar-fill]');
+    const barEl = box.querySelector('[data-runtime-progressbar]');
+    const statusEl = box.querySelector('[data-runtime-status]');
+
+    if (usedEl) usedEl.textContent = formatRuntimeDuration(usedMs);
+    if (freeEl) freeEl.textContent = formatRuntimeDuration(freeMs);
+    if (limitEl) limitEl.textContent = formatRuntimeDuration(limitMs);
+    if (pctEl) {
+      pctEl.textContent = `${usedPct.toFixed(2)}% ${usedLbl}`;
+      pctEl.classList.toggle('is-warn', usedPct >= 75 && usedPct < 90);
+      pctEl.classList.toggle('is-danger', usedPct >= 90);
+    }
+    if (fillEl) {
+      const visualPct = usedPct > 0 ? Math.max(1.5, usedPct) : 0;
+      fillEl.style.setProperty('--drive-pct', `${visualPct}%`);
+      fillEl.classList.toggle('is-warn', usedPct >= 75 && usedPct < 90);
+      fillEl.classList.toggle('is-danger', usedPct >= 90);
+    }
+    if (barEl) {
+      barEl.setAttribute('aria-valuenow', String(Math.round(usedPct)));
+    }
+    if (statusEl) {
+      statusEl.textContent = statusText;
+      statusEl.dataset.loadedOnce = '1';
+    }
+  });
+  return true;
+}
+
+async function refreshRuntimeQuota() {
+  if (!isAttendanceAdminLoggedIn()) return;
+  const boxes = getRuntimeQuotaBoxes();
+  if (!boxes.length) return;
+  const scriptUrl = getAttScriptUrl();
+  if (!scriptUrl) {
+    boxes.forEach((box) => {
+      const statusEl = box.querySelector('[data-runtime-status]');
+      if (statusEl) statusEl.textContent = 'Apps Script URL is not configured.';
+    });
+    return;
+  }
+  const btns = Array.from(document.querySelectorAll('[data-runtime-refresh-btn]'));
+  btns.forEach((btn) => {
+    btn.disabled = true;
+    btn.classList.add('is-spinning');
+  });
+  boxes.forEach((box) => {
+    const statusEl = box.querySelector('[data-runtime-status]');
+    if (statusEl && !statusEl.dataset.loadedOnce) {
+      statusEl.textContent = 'Checking today\'s Apps Script runtime...';
+    }
+  });
+  try {
+    const sep = scriptUrl.includes('?') ? '&' : '?';
+    const res = await fetch(`${scriptUrl}${sep}action=runtimequota`, { method: 'GET', cache: 'no-store' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    if (data && data.ok !== false && applyRuntimeQuotaSummary(data)) {
+      return;
+    }
+    boxes.forEach((box) => {
+      const statusEl = box.querySelector('[data-runtime-status]');
+      if (statusEl) {
+        statusEl.textContent = data?.code === 'UNKNOWN_ACTION'
+          ? 'Push latest AttendanceCode.gs to GitHub (auto-sync) to enable live Runtime quota.'
+          : (data?.message || 'Runtime quota unavailable from Apps Script.');
+      }
+    });
+  } catch (err) {
+    const msg = `Runtime quota check failed (${err?.message || 'network error'}).`;
+    boxes.forEach((box) => {
+      const statusEl = box.querySelector('[data-runtime-status]');
       if (statusEl) statusEl.textContent = msg;
     });
   } finally {
@@ -6348,6 +6473,15 @@ export function initAttendanceAdminModule(portalRef) {
   ataEls.sheetFree = $('ata-sheet-free');
   ataEls.sheetLimit = $('ata-sheet-limit');
   ataEls.sheetStatus = $('ata-sheet-status');
+  ataEls.runtimeQuotaBox = $('ata-runtime-quota-box');
+  ataEls.runtimeRefreshBtn = $('ata-runtime-refresh-btn');
+  ataEls.runtimeProgressbar = $('ata-runtime-progressbar');
+  ataEls.runtimeBarFill = $('ata-runtime-bar-fill');
+  ataEls.runtimePct = $('ata-runtime-pct');
+  ataEls.runtimeUsed = $('ata-runtime-used');
+  ataEls.runtimeFree = $('ata-runtime-free');
+  ataEls.runtimeLimit = $('ata-runtime-limit');
+  ataEls.runtimeStatus = $('ata-runtime-status');
 
   // Admin User Management elements
   ataEls.umRoleTabs = $('ata-um-role-tabs');
@@ -6789,6 +6923,7 @@ export function initAttendanceAdminModule(portalRef) {
       refreshDriveStorageQuota();
       refreshMailQuota();
       refreshSheetQuota();
+      refreshRuntimeQuota();
     } else if (panel === 'export') {
       refreshBackupCloudCounts();
       refreshFirestoreQuotaUi(false);
@@ -7153,6 +7288,12 @@ export function initAttendanceAdminModule(portalRef) {
   document.querySelectorAll('[data-sheet-refresh-btn]').forEach((btn) => {
     btn.addEventListener('click', () => {
       refreshSheetQuota();
+    });
+  });
+
+  document.querySelectorAll('[data-runtime-refresh-btn]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      refreshRuntimeQuota();
     });
   });
 

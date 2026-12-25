@@ -27288,6 +27288,18 @@ html.dark .ata-sheet-icon {
   color: #34d399;
 }
 
+#tools-backup-view .ata-runtime-quota-box {
+  grid-column: 1 / -1;
+}
+
+.ata-runtime-icon {
+  color: #d97706;
+}
+
+html.dark .ata-runtime-icon {
+  color: #fbbf24;
+}
+
 /* 5 Selectable Deletion Layers inside Old Data Cleanup */
 #tools-backup-view .ata-cleanup-layers-wrap {
   display: grid;
