@@ -27,7 +27,7 @@ const EN = {
 
   'notice.badge': 'Notice',
   'notice.text':
-    'Attendance Dashboard is now live on the Home screen. \u00a0\u2022\u00a0 Open Provident Fund, ID Card Application & Official Forms in the Tools menu. \u00a0\u2022\u00a0 Branch Training module is live.',
+    'Branch Officer\'s Login is live on Home — sign in with your Clock Number & PIN for Attendance. \u00a0\u2022\u00a0 Open Provident Fund, ID Card, Nominal Roll, Wages & Applications in Tools. \u00a0\u2022\u00a0 Branch Training & Official Forms are ready for use.',
 
   'update.flag': 'Update',
   'update.title': 'Update available',
@@ -1833,7 +1833,7 @@ const BN = {
 
   'notice.badge': 'নোটিশ',
   'notice.text':
-    'হোম স্ক্রিনে হাজিরা ড্যাশবোর্ড চালু হয়েছে। \u00a0\u2022\u00a0 টুলস মেনু থেকে প্রভিডেন্ট ফান্ড, আইডি কার্ড আবেদন ও অফিশিয়াল ফর্ম পাওয়া যাবে। \u00a0\u2022\u00a0 ব্রাঞ্চ প্রশিক্ষণ মডিউল চালু রয়েছে।',
+    'হোম স্ক্রিনে ব্রাঞ্চ অফিসার লগইন চালু হয়েছে — হাজিরার জন্য ক্লক নম্বর ও পিন দিয়ে লগইন করুন। \u00a0\u2022\u00a0 টুলস মেনু থেকে প্রভিডেন্ট ফান্ড, আইডি কার্ড, নমিনাল রোল, বেতন ও আবেদনসমূহ ব্যবহার করুন। \u00a0\u2022\u00a0 ব্রাঞ্চ প্রশিক্ষণ ও অফিশিয়াল ফর্ম এখন সক্রিয় রয়েছে।',
 
   'update.flag': 'আপডেট',
   'update.title': 'আপডেট উপলব্ধ',
