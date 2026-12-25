@@ -12742,6 +12742,63 @@ html.dark .ata-admin-gate-card::before {
   margin: 0 auto;
 }
 
+.att-gate-admin-corner-btn {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 2;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: rgba(100, 116, 139, 0.55);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: color 0.18s ease, background-color 0.18s ease, transform 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.att-gate-admin-corner-btn svg {
+  width: 17px;
+  height: 17px;
+  display: block;
+}
+
+.att-gate-admin-corner-btn:hover,
+.att-gate-admin-corner-btn:focus-visible {
+  color: #059669;
+  background: rgba(5, 150, 105, 0.08);
+  outline: none;
+}
+
+.att-gate-admin-corner-btn:active {
+  transform: scale(0.94);
+}
+
+.att-gate-admin-corner-btn.is-active {
+  color: #059669;
+  background: rgba(5, 150, 105, 0.12);
+}
+
+html.dark .att-gate-admin-corner-btn {
+  color: rgba(148, 163, 184, 0.5);
+}
+
+html.dark .att-gate-admin-corner-btn:hover,
+html.dark .att-gate-admin-corner-btn:focus-visible {
+  color: #34d399;
+  background: rgba(52, 211, 153, 0.12);
+}
+
+html.dark .att-gate-admin-corner-btn.is-active {
+  color: #34d399;
+  background: rgba(52, 211, 153, 0.16);
+}
+
 .ata-gate-logo-frame {
   width: 74px;
   height: 74px;
@@ -13604,6 +13661,19 @@ html.dark .ata-menu-active-title {
   #ata-admin-gate .ata-gate-inner {
     max-width: 100%;
     width: 100%;
+  }
+
+  .att-gate-admin-corner-btn {
+    top: 10px;
+    right: 10px;
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+  }
+
+  .att-gate-admin-corner-btn svg {
+    width: 16px;
+    height: 16px;
   }
 
   #att-user-gate .ata-gate-logo-frame,

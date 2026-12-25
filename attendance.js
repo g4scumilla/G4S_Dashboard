@@ -3272,6 +3272,18 @@ export function initAttendanceModule(portalRef) {
     const isAdmin = mode === 'admin';
     if (attEls.gateLoginForm) attEls.gateLoginForm.classList.toggle('hidden', isAdmin);
     if (attEls.gateAdminForm) attEls.gateAdminForm.classList.toggle('hidden', !isAdmin);
+    if (attEls.switchToAdminBtn) {
+      attEls.switchToAdminBtn.classList.toggle('is-active', isAdmin);
+      attEls.switchToAdminBtn.setAttribute('aria-pressed', isAdmin ? 'true' : 'false');
+      attEls.switchToAdminBtn.setAttribute(
+        'aria-label',
+        isAdmin ? 'Back to Officer Login' : 'Admin Login'
+      );
+      attEls.switchToAdminBtn.setAttribute(
+        'title',
+        isAdmin ? 'Back to Officer Login' : 'Admin Login'
+      );
+    }
     if (attEls.gateBadgeText) {
       attEls.gateBadgeText.textContent = isAdmin
         ? 'G4S CUMILLA · ADMIN DASHBOARD'
@@ -3296,7 +3308,12 @@ export function initAttendanceModule(portalRef) {
   };
 
   if (attEls.switchToAdminBtn) {
-    attEls.switchToAdminBtn.addEventListener('click', () => switchLoginMode('admin'));
+    attEls.switchToAdminBtn.addEventListener('click', () => {
+      const currentlyAdmin = Boolean(
+        attEls.gateAdminForm && !attEls.gateAdminForm.classList.contains('hidden')
+      );
+      switchLoginMode(currentlyAdmin ? 'officer' : 'admin');
+    });
   }
   if (attEls.switchToOfficerBtn) {
     attEls.switchToOfficerBtn.addEventListener('click', () => switchLoginMode('officer'));
