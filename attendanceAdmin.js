@@ -6571,7 +6571,8 @@ export function initAttendanceAdminModule(portalRef) {
     if (valEl) valEl.textContent = valText;
     if (freeEl) freeEl.textContent = `Free: ${freeText}`;
     if (pctEl) {
-      pctEl.textContent = `${safePct < 1 && safePct > 0 ? safePct.toFixed(2) : safePct.toFixed(1)}%`;
+      const usedLbl = String(t('backup.drive.used') || 'used').toLowerCase();
+      pctEl.textContent = `${safePct.toFixed(2)}% ${usedLbl}`;
       pctEl.classList.toggle('is-warn', safePct >= 75 && safePct < 90);
       pctEl.classList.toggle('is-danger', safePct >= 90);
     }
