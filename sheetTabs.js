@@ -539,44 +539,34 @@ function renderTabList() {
     const colorDot = document.createElement('span');
     colorDot.className = 'stabs-color-dot';
     colorDot.style.backgroundColor = item.tabColor || item.expectedTabColor || '#64748b';
-    colorDot.title = `Tab Color: ${item.tabColor || item.expectedTabColor}`;
+    colorDot.title = item.legacyNames && item.legacyNames.length > 0
+      ? `${item.name} (${tr('stabs.was', 'was')}: ${item.legacyNames.join(', ')})`
+      : item.name;
 
     const nameBlock = document.createElement('div');
     nameBlock.className = 'stabs-name-block';
 
-    const nameLine = document.createElement('div');
-    nameLine.className = 'stabs-name-line';
-
     const title = document.createElement('strong');
     title.className = 'stabs-item-name';
     title.textContent = item.name;
-    nameLine.appendChild(title);
-
-    if (item.shortName && item.shortName !== item.name && item.key !== 'nr_client') {
-      const roleHint = document.createElement('span');
-      roleHint.className = 'stabs-legacy-name';
-      roleHint.textContent = `(${tr('stabs.roleWord', 'role')}: ${item.shortName})`;
-      nameLine.appendChild(roleHint);
-    } else if (item.legacyNames && item.legacyNames.length > 0) {
-      const legacy = document.createElement('span');
-      legacy.className = 'stabs-legacy-name';
-      legacy.textContent = `${tr('stabs.was', 'was')}: ${item.legacyNames.join(', ')}`;
-      nameLine.appendChild(legacy);
+    if (item.legacyNames && item.legacyNames.length > 0) {
+      title.title = `${tr('stabs.was', 'was')}: ${item.legacyNames.join(', ')}`;
     }
 
-    const catTextParts = [getCategoryLabel(item.category)];
-    if (item.isCover) catTextParts.push(tr('stabs.coverTag', 'Cover Tab'));
-    if (item.autoSynced) catTextParts.push(tr('stabs.autoSyncedTag', 'Auto-Synced'));
+    const metaParts = [getCategoryLabel(item.category)];
     if (item.live) {
-      catTextParts.push(`${item.rows}r×${item.cols}c`);
+      metaParts.push(`${formatNum(item.rows)} ${tr('stabs.rowsWord', 'rows')}`);
+      metaParts.push(`${formatNum(item.cols)} ${tr('stabs.colsLower', 'cols')}`);
     }
+    if (item.isCover) metaParts.push(tr('stabs.coverTag', 'Cover'));
+    if (item.autoSynced) metaParts.push(tr('stabs.autoSyncedTag', 'Auto'));
 
-    const catLabel = document.createElement('span');
-    catLabel.className = 'stabs-cat-label';
-    catLabel.textContent = catTextParts.join(' · ');
+    const metaLine = document.createElement('span');
+    metaLine.className = 'stabs-cat-label';
+    metaLine.textContent = metaParts.join(' · ');
 
-    nameBlock.appendChild(nameLine);
-    nameBlock.appendChild(catLabel);
+    nameBlock.appendChild(title);
+    nameBlock.appendChild(metaLine);
 
     titleWrap.appendChild(colorDot);
     titleWrap.appendChild(nameBlock);
@@ -585,55 +575,31 @@ function renderTabList() {
     statusCol.className = 'stabs-status-col';
 
     const visLabel = item.live
-      ? (item.hidden ? tr('stabs.hidden', 'Hidden') : tr('stabs.visible', 'Visible'))
-      : (item.keepVisible ? tr('stabs.visibleTarget', 'Visible Only') : tr('stabs.hiddenTarget', 'Auto-Hide'));
+      ? (item.hidden ? tr('stabs.hidden', 'Hidden') : tr('stabs.visible', 'Shown'))
+      : (item.keepVisible ? tr('stabs.visibleTarget', 'Shown') : tr('stabs.hiddenTarget', 'Hidden'));
     const protLabel = item.isCover
-      ? tr('stabs.freeEdit', 'Free Cover')
+      ? tr('stabs.freeEdit', 'Cover')
       : (item.live
           ? (item.protected
-              ? (item.warningOnly ? tr('stabs.warnLocked', 'Warning Lock') : tr('stabs.locked', 'Protected'))
-              : tr('stabs.unlocked', 'Unlocked'))
-          : tr('stabs.warnLocked', 'Warning Lock'));
+              ? tr('stabs.locked', 'Locked')
+              : tr('stabs.unlocked', 'Open'))
+          : tr('stabs.locked', 'Locked'));
 
     const statusLine = document.createElement('span');
     statusLine.className = `stabs-state-line ${item.hidden ? 'is-hidden' : 'is-visible'}`;
-    statusLine.textContent = `${visLabel} · ${protLabel}`;
+    statusLine.textContent = item.isCover ? visLabel : `${visLabel} · ${protLabel}`;
     statusCol.appendChild(statusLine);
 
     head.appendChild(titleWrap);
     head.appendChild(statusCol);
     card.appendChild(head);
 
-    const desc = document.createElement('p');
-    desc.className = 'stabs-item-desc';
-    desc.textContent = item.description || '';
-    card.appendChild(desc);
-
-    const metaRow = document.createElement('div');
-    metaRow.className = 'stabs-item-meta';
-
-    const modSpan = document.createElement('span');
-    modSpan.className = 'stabs-modules';
-    modSpan.textContent = `${tr('stabs.usedIn', 'Modules')}: ${item.modules}`;
-    metaRow.appendChild(modSpan);
-
-    if (item.live) {
-      const dimSpan = document.createElement('span');
-      dimSpan.className = 'stabs-dims';
-      dimSpan.textContent = `${formatNum(item.maxRows)}×${item.maxCols} (${formatNum(item.totalCells)} cells)`;
-      metaRow.appendChild(dimSpan);
-    }
-
-    card.appendChild(metaRow);
-
-    if (item.live && item.headers && item.headers.length > 0) {
-      const hdrLine = document.createElement('p');
-      hdrLine.className = 'stabs-headers-line';
-      const maxShow = 8;
-      const shown = item.headers.slice(0, maxShow).join(' · ');
-      const extra = item.headers.length > maxShow ? ` · +${item.headers.length - maxShow}` : '';
-      hdrLine.textContent = `${tr('stabs.colsWord', 'Columns')}: ${shown}${extra}`;
-      card.appendChild(hdrLine);
+    if (item.description) {
+      const desc = document.createElement('p');
+      desc.className = 'stabs-item-desc';
+      desc.textContent = item.description;
+      desc.title = item.description;
+      card.appendChild(desc);
     }
 
     // Card Actions: Preview & Edit Data + Custom Rename Tab
@@ -643,7 +609,7 @@ function renderTabList() {
     const previewBtn = document.createElement('button');
     previewBtn.type = 'button';
     previewBtn.className = 'btn btn-primary btn-compact stabs-card-btn';
-    previewBtn.textContent = tr('stabs.btnPreviewEdit', 'Preview & Edit Data');
+    previewBtn.textContent = tr('stabs.btnPreviewEdit', 'Open');
     previewBtn.addEventListener('click', () => handleOpenTabEditorFromCard(item));
 
     const renameBtn = document.createElement('button');

@@ -3916,7 +3916,7 @@
                 <div class="ata-header-copy">
                   <span class="menu-mod-eyebrow" data-i18n="menuHeader.eyebrow.sheetTabs">Developer · Workbook</span>
                   <h2 class="ata-header-title" data-i18n="tools.sheetTabs.title">Sheet Tabs</h2>
-                  <p class="ata-header-sub" data-i18n="tools.sheetTabs.viewSub">Empty "home" tab only visible · All data tabs hidden, custom-named &amp; editable in-app.</p>
+                  <p class="ata-header-sub" data-i18n="tools.sheetTabs.viewSub">View, edit, and rename your sheet tabs.</p>
                 </div>
               </div>
             </header>
@@ -3942,8 +3942,8 @@
             <div id="stabs-auth-content" class="stabs-stack">
               <section class="ata-card stabs-card stabs-status-bar">
                 <div class="stabs-status-left">
-                  <span id="stabs-mode-pill" class="stabs-mode-pill" data-i18n="stabs.pillBlueprint">Blueprint (Offline)</span>
-                  <span class="stabs-policy-note" data-i18n="stabs.policyNote">Only empty "home" stays visible · All real tabs hidden &amp; warning-locked</span>
+                  <span id="stabs-mode-pill" class="stabs-mode-pill" data-i18n="stabs.pillBlueprint">Offline</span>
+                  <span class="stabs-policy-note" data-i18n="stabs.policyNote">Only "home" is visible in Google Sheets.</span>
                 </div>
                 <button type="button" id="stabs-inspect-btn" class="btn btn-secondary btn-compact srun-mini-btn" data-i18n="stabs.btnInspect">Refresh</button>
               </section>
@@ -3963,34 +3963,34 @@
               <div id="stabs-dir-section" class="stabs-stack">
                 <section class="stabs-kpi-grid" aria-label="Workbook Overview">
                   <div class="ata-card stabs-kpi-card">
-                    <span class="stabs-kpi-lbl" data-i18n="stabs.kpiTabs">Workbook Tabs</span>
+                    <span class="stabs-kpi-lbl" data-i18n="stabs.kpiTabs">Tabs</span>
                     <strong id="stabs-kpi-tabs-val" class="stabs-kpi-val">12+</strong>
-                    <span id="stabs-kpi-tabs-meta" class="stabs-kpi-meta" data-i18n="stabs.blueprintMode">Blueprint</span>
+                    <span id="stabs-kpi-tabs-meta" class="stabs-kpi-meta" data-i18n="stabs.blueprintMode">Offline</span>
                   </div>
                   <div class="ata-card stabs-kpi-card">
-                    <span class="stabs-kpi-lbl" data-i18n="stabs.kpiCells">Used Grid Cells</span>
+                    <span class="stabs-kpi-lbl" data-i18n="stabs.kpiCells">Cells</span>
                     <strong id="stabs-kpi-cells-val" class="stabs-kpi-val">--</strong>
                     <span id="stabs-kpi-cells-meta" class="stabs-kpi-meta" data-i18n="stabs.tapLive">Tap Refresh</span>
                   </div>
                   <div class="ata-card stabs-kpi-card">
-                    <span class="stabs-kpi-lbl" data-i18n="stabs.kpiVis">Visible / Hidden</span>
+                    <span class="stabs-kpi-lbl" data-i18n="stabs.kpiVis">Shown / Hidden</span>
                     <strong id="stabs-kpi-vis-val" class="stabs-kpi-val">1 / 11</strong>
-                    <span id="stabs-kpi-vis-meta" class="stabs-kpi-meta" data-i18n="stabs.visMeta">home only / Hidden</span>
+                    <span id="stabs-kpi-vis-meta" class="stabs-kpi-meta" data-i18n="stabs.visMeta">home only</span>
                   </div>
                   <div class="ata-card stabs-kpi-card">
-                    <span class="stabs-kpi-lbl" data-i18n="stabs.kpiProt">Protection</span>
+                    <span class="stabs-kpi-lbl" data-i18n="stabs.kpiProt">Locked</span>
                     <strong id="stabs-kpi-prot-val" class="stabs-kpi-val">--</strong>
-                    <span id="stabs-kpi-prot-meta" class="stabs-kpi-meta" data-i18n="stabs.warnLock">Edit Warning</span>
+                    <span id="stabs-kpi-prot-meta" class="stabs-kpi-meta" data-i18n="stabs.warnLock">Warning</span>
                   </div>
                 </section>
 
                 <section class="ata-card stabs-card" aria-label="Sheet Tab Directory">
                   <div class="stabs-dir-head">
-                    <span class="stabs-section-title" data-i18n="stabs.dirTitle">Tab Directory, Rename &amp; Data Editor</span>
+                    <span class="stabs-section-title" data-i18n="stabs.dirTitle">All Tabs</span>
                     <span id="stabs-filter-count" class="stabs-count-badge">12/12</span>
                   </div>
                   <div class="stabs-controls-row">
-                    <input type="search" id="stabs-search" class="pfexp-input stabs-search-input" autocomplete="off" data-i18n-placeholder="stabs.searchPh" placeholder="Filter by tab name, legacy name, or module..." />
+                    <input type="search" id="stabs-search" class="pfexp-input stabs-search-input" autocomplete="off" data-i18n-placeholder="stabs.searchPh" placeholder="Search tabs..." />
                     <div class="stabs-filter-row" role="group" aria-label="Filter tabs">
                       <button type="button" class="stabs-filter-btn is-active" data-stabs-filter="all" data-i18n="stabs.catAll">All</button>
                       <button type="button" class="stabs-filter-btn" data-stabs-filter="core" data-i18n="stabs.catCore">Core</button>
@@ -4027,7 +4027,7 @@
                 <div id="stabs-ed-notice" class="stabs-ed-notice hidden" role="note"></div>
 
                 <div class="stabs-ed-search-bar">
-                  <input type="search" id="stabs-ed-search" class="pfexp-input stabs-search-input" autocomplete="off" data-i18n-placeholder="stabs.edSearchPh" placeholder="Search inside this tab (clock, name, phone, value)..." />
+                  <input type="search" id="stabs-ed-search" class="pfexp-input stabs-search-input" autocomplete="off" data-i18n-placeholder="stabs.edSearchPh" placeholder="Search rows..." />
                   <button type="button" id="stabs-ed-search-btn" class="btn btn-secondary btn-compact srun-mini-btn" data-i18n="stabs.edFind">Find</button>
                   <button type="button" id="stabs-ed-clear-btn" class="btn btn-secondary btn-compact srun-mini-btn hidden" data-i18n="stabs.edClear">Clear</button>
                   <div class="stabs-view-toggle" role="group" aria-label="View mode">
@@ -4080,7 +4080,7 @@
                   <button type="button" id="stabs-rename-x" class="stabs-modal-close" aria-label="Close">×</button>
                 </div>
                 <div class="stabs-modal-body">
-                  <p id="stabs-rename-sub" class="stabs-section-sub" data-i18n="stabs.renSub">Choose any name you want. Tracked by permanent sheetId so formulas and app modules keep working.</p>
+                  <p id="stabs-rename-sub" class="stabs-section-sub" data-i18n="stabs.renSub">Rename anytime — formulas and app links stay connected.</p>
                   <div class="stabs-field-label-row">
                     <label class="stabs-field-lbl" for="stabs-rename-input" data-i18n="stabs.renLabel">New Tab Name</label>
                     <span id="stabs-rename-counter" class="stabs-char-counter">0 / 99</span>
