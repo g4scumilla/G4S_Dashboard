@@ -3826,23 +3826,24 @@
             </section>
 
             <div id="stabs-auth-content" class="stabs-stack">
-              <section class="ata-card stabs-card">
+              <section class="ata-card stabs-card stabs-status-bar">
+                <div class="stabs-status-left">
+                  <span id="stabs-mode-pill" class="stabs-mode-pill" data-i18n="stabs.pillBlueprint">Blueprint (Offline)</span>
+                  <span class="stabs-policy-note" data-i18n="stabs.policyNote">Only empty "home" stays visible · All real tabs hidden &amp; warning-locked</span>
+                </div>
+                <button type="button" id="stabs-inspect-btn" class="btn btn-secondary btn-compact srun-mini-btn" data-i18n="stabs.btnInspect">Refresh</button>
+              </section>
+
+              <section id="stabs-key-card" class="ata-card stabs-card hidden" aria-label="Connect Workbook">
                 <div class="srun-key-head">
                   <span class="srun-key-lbl" data-i18n="srun.keyLabel">Runner Key (SCRIPT_RUNNER_KEY)</span>
-                  <span id="stabs-mode-pill" class="stabs-mode-pill" data-i18n="stabs.pillBlueprint">Blueprint (Offline)</span>
                 </div>
                 <div class="srun-key-row">
                   <input type="password" id="stabs-key-input" class="pfexp-input srun-key-input" autocomplete="off" placeholder="Enter your Apps Script Runner Key" />
                   <button type="button" id="stabs-key-toggle" class="btn btn-secondary btn-compact srun-mini-btn" data-i18n="srun.show">Show</button>
-                  <button type="button" id="stabs-inspect-btn" class="btn btn-secondary btn-compact srun-mini-btn" data-i18n="stabs.btnInspect">Load Live Stats</button>
+                  <button type="button" id="stabs-key-save-btn" class="btn btn-primary btn-compact srun-mini-btn" data-i18n="stabs.keyUnlockBtn">Unlock</button>
                 </div>
-                <div class="srun-key-foot">
-                  <label class="pfexp-checkbox-wrap" for="stabs-remember-key">
-                    <input type="checkbox" id="stabs-remember-key" />
-                    <span data-i18n="srun.rememberKey">Save key on this device</span>
-                  </label>
-                  <span class="stabs-policy-note" data-i18n="stabs.policyNote">Only empty "home" stays visible · All real tabs hidden &amp; warning-locked</span>
-                </div>
+                <p class="stabs-field-hint" data-i18n="stabs.keyUnlockHint">Needed once on a new device to load and edit your hidden sheet tabs.</p>
               </section>
 
               <div id="stabs-dir-section" class="stabs-stack">
@@ -3855,7 +3856,7 @@
                   <div class="ata-card stabs-kpi-card">
                     <span class="stabs-kpi-lbl" data-i18n="stabs.kpiCells">Used Grid Cells</span>
                     <strong id="stabs-kpi-cells-val" class="stabs-kpi-val">--</strong>
-                    <span id="stabs-kpi-cells-meta" class="stabs-kpi-meta" data-i18n="stabs.tapLive">Tap Load Live Stats</span>
+                    <span id="stabs-kpi-cells-meta" class="stabs-kpi-meta" data-i18n="stabs.tapLive">Tap Refresh</span>
                   </div>
                   <div class="ata-card stabs-kpi-card">
                     <span class="stabs-kpi-lbl" data-i18n="stabs.kpiVis">Visible / Hidden</span>
@@ -3866,21 +3867,6 @@
                     <span class="stabs-kpi-lbl" data-i18n="stabs.kpiProt">Protection</span>
                     <strong id="stabs-kpi-prot-val" class="stabs-kpi-val">--</strong>
                     <span id="stabs-kpi-prot-meta" class="stabs-kpi-meta" data-i18n="stabs.warnLock">Edit Warning</span>
-                  </div>
-                </section>
-
-                <section class="ata-card stabs-card" aria-label="Workbook Actions">
-                  <div class="stabs-actions-head">
-                    <div>
-                      <h3 class="stabs-section-title" data-i18n="stabs.actionsTitle">One-Tap Workbook Maintenance</h3>
-                      <p class="stabs-section-sub" data-i18n="stabs.actionsSub">Keeps only empty "home" visible, hides all data tabs behind it, beautifies &amp; trims blank cells (keeps your custom tab names), and sets edit-warning lock.</p>
-                    </div>
-                  </div>
-                  <div class="stabs-actions-bar">
-                    <button type="button" id="stabs-optimize-btn" class="btn btn-primary btn-compact stabs-hero-btn" data-i18n="stabs.btnOptimize">Optimize All</button>
-                    <button type="button" id="stabs-protect-btn" class="btn btn-secondary btn-compact srun-mini-btn" data-i18n="stabs.btnProtect">Show "home" &amp; Hide All</button>
-                    <button type="button" id="stabs-design-btn" class="btn btn-secondary btn-compact srun-mini-btn" data-i18n="stabs.btnDesign">Design &amp; Trim</button>
-                    <button type="button" id="stabs-rename-btn" class="btn btn-secondary btn-compact srun-mini-btn" data-i18n="stabs.btnRename">Apply Short Names</button>
                   </div>
                 </section>
 
@@ -3957,14 +3943,6 @@
                     <button type="button" id="stabs-ed-next" class="btn btn-secondary btn-compact srun-mini-btn" data-i18n="stabs.edNext">Next</button>
                   </div>
                 </div>
-              </section>
-
-              <section id="stabs-result-card" class="ata-card srun-card hidden">
-                <div class="srun-result-head">
-                  <span id="stabs-result-meta" class="srun-result-meta">--</span>
-                  <button type="button" id="stabs-copy-result-btn" class="btn btn-secondary btn-compact srun-mini-btn" data-i18n="srun.copy">Copy</button>
-                </div>
-                <pre id="stabs-result-pre" class="srun-result-pre"></pre>
               </section>
             </div>
 

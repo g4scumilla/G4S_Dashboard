@@ -204,7 +204,6 @@ const state = {
   query: '',
   liveSummary: null,
   runningTaskId: '',
-  lastResult: null,
   loadedOnce: false,
   editor: {
     open: false,
@@ -256,25 +255,22 @@ function loadSavedKey() {
   }
 }
 
-function syncKeyFromStorage() {
-  const val = loadSavedKey();
-  if (state.els.keyInput && val && !state.els.keyInput.value.trim()) {
-    state.els.keyInput.value = val;
-    if (state.els.rememberKey) state.els.rememberKey.checked = true;
-  }
+function saveKeyToStorage(val) {
+  const clean = String(val || '').trim();
+  if (!clean) return;
+  try {
+    localStorage.setItem(SCRIPT_RUNNER_KEY_STORAGE, clean);
+  } catch (_) {}
 }
 
-function saveKeyIfChecked() {
-  const input = state.els.keyInput;
-  const remember = state.els.rememberKey;
-  if (!input || !remember) return;
-  try {
-    if (remember.checked && input.value.trim()) {
-      localStorage.setItem(SCRIPT_RUNNER_KEY_STORAGE, input.value.trim());
-    } else if (!remember.checked) {
-      localStorage.removeItem(SCRIPT_RUNNER_KEY_STORAGE);
-    }
-  } catch (_) {}
+function syncKeyCardVisibility() {
+  const saved = loadSavedKey();
+  if (state.els.keyInput && saved && !state.els.keyInput.value.trim()) {
+    state.els.keyInput.value = saved;
+  }
+  if (state.els.keyCard) {
+    state.els.keyCard.classList.toggle('hidden', Boolean(saved));
+  }
 }
 
 function syncGate() {
@@ -301,13 +297,19 @@ function showBanner(kind, message) {
 }
 
 function getRunnerKeyOrPrompt() {
-  const runnerKey = String(state.els.keyInput?.value || '').trim();
+  const typed = String(state.els.keyInput?.value || '').trim();
+  const saved = loadSavedKey();
+  const runnerKey = typed || saved;
   if (!runnerKey) {
-    showBanner('error', tr('srun.enterKey', 'Enter your SCRIPT_RUNNER_KEY first to run tasks safely.'));
+    if (state.els.keyCard) state.els.keyCard.classList.remove('hidden');
+    showBanner('error', tr('srun.enterKey', 'Enter your SCRIPT_RUNNER_KEY first to load & edit tabs.'));
     state.els.keyInput?.focus();
     return '';
   }
-  saveKeyIfChecked();
+  if (typed && typed !== saved) {
+    saveKeyToStorage(typed);
+  }
+  if (state.els.keyCard) state.els.keyCard.classList.add('hidden');
   return runnerKey;
 }
 
@@ -332,22 +334,12 @@ async function callAdminTaskApi(taskId, extraPayload = {}) {
 function setBusyState(taskId) {
   state.runningTaskId = taskId || '';
   const busy = Boolean(state.runningTaskId);
-  const btns = [
-    { el: state.els.optimizeBtn, id: 'sheet_tabs_optimize_all', labelKey: 'stabs.btnOptimize', def: 'Optimize All' },
-    { el: state.els.protectBtn, id: 'sheet_tabs_protect_hide', labelKey: 'stabs.btnProtect', def: 'Show "home" & Hide All' },
-    { el: state.els.designBtn, id: 'sheet_tabs_design_trim', labelKey: 'stabs.btnDesign', def: 'Design & Trim' },
-    { el: state.els.renameBtn, id: 'sheet_tabs_rename', labelKey: 'stabs.btnRename', def: 'Apply Short Names' },
-    { el: state.els.inspectBtn, id: 'sheet_tabs_inspect', labelKey: 'stabs.btnInspect', def: 'Load Live Stats' }
-  ];
-  btns.forEach((b) => {
-    if (!b.el) return;
-    b.el.disabled = busy;
-    if (state.runningTaskId === b.id) {
-      b.el.textContent = tr('stabs.running', 'Running...');
-    } else {
-      b.el.textContent = tr(b.labelKey, b.def);
-    }
-  });
+  if (state.els.inspectBtn) {
+    state.els.inspectBtn.disabled = busy;
+    state.els.inspectBtn.textContent = state.runningTaskId === 'sheet_tabs_inspect'
+      ? tr('stabs.running', 'Running...')
+      : tr('stabs.btnInspect', 'Refresh');
+  }
 }
 
 function renderSummary() {
@@ -1242,65 +1234,46 @@ async function submitDeleteRows() {
   }
 }
 
-function renderResult() {
-  const card = state.els.resultCard;
-  const meta = state.els.resultMeta;
-  const pre = state.els.resultPre;
-  if (!card || !meta || !pre) return;
-  if (!state.lastResult) {
-    card.classList.add('hidden');
-    return;
-  }
-  card.classList.remove('hidden');
-  const { ok, title, timestamp, body } = state.lastResult;
-  meta.textContent = `${ok ? 'OK' : 'ERROR'} · ${title} · ${timestamp}`;
-  meta.classList.toggle('is-ok', Boolean(ok));
-  meta.classList.toggle('is-err', !ok);
-  pre.textContent = typeof body === 'string' ? body : JSON.stringify(body, null, 2);
-}
-
-async function runSheetTabTask(taskId, label) {
+async function loadLiveStats(options = {}) {
+  const silent = Boolean(options && options.silent);
   if (!syncGate() || state.runningTaskId) return;
   const runnerKey = getRunnerKeyOrPrompt();
   if (!runnerKey) return;
 
-  setBusyState(taskId);
-  showBanner('info', `${tr('stabs.running', 'Running...')} ${label}`);
+  setBusyState('sheet_tabs_inspect');
+  if (!silent) {
+    showBanner('info', tr('stabs.loadingLive', 'Loading live workbook tabs...'));
+  }
 
   try {
-    const payload = await callAdminTaskApi(taskId);
+    const payload = await callAdminTaskApi('sheet_tabs_inspect');
     const inner = payload && payload.result;
-    const innerOk = Boolean(payload && payload.ok && (!inner || inner.ok !== false));
+    const innerOk = Boolean(payload && payload.ok && inner && inner.ok !== false && Array.isArray(inner.tabs));
 
-    state.lastResult = {
-      ok: innerOk,
-      title: label,
-      timestamp: new Date().toLocaleTimeString('en-GB'),
-      body: payload
-    };
-    renderResult();
-
-    if (innerOk && inner) {
-      if (taskId === 'sheet_tabs_inspect' && Array.isArray(inner.tabs)) {
-        state.liveSummary = inner;
-      } else if (inner.summary && Array.isArray(inner.summary.tabs)) {
-        state.liveSummary = inner.summary;
-      }
+    if (innerOk) {
+      state.liveSummary = inner;
       renderSummary();
       renderTabList();
       if (state.editor.open && state.editor.sheetId != null) {
-        const updatedMeta = (state.liveSummary?.tabs || []).find((t) => t.sheetId === state.editor.sheetId);
+        const updatedMeta = (state.liveSummary.tabs || []).find((t) => t.sheetId === state.editor.sheetId);
         if (updatedMeta) {
           state.editor.tabMeta = updatedMeta;
           loadTabPreviewData();
         }
       }
-      showBanner('success', String(inner.message || tr('stabs.doneMsg', 'Completed cleanly.')));
+      if (silent) {
+        showBanner('', '');
+      } else {
+        showBanner('success', tr('stabs.doneMsg', 'Live tabs refreshed.'));
+      }
     } else {
       const code = String((payload && payload.code) || (inner && inner.code) || '');
+      if (code === 'INVALID_RUNNER_KEY' || code === 'UNAUTHORIZED') {
+        if (state.els.keyCard) state.els.keyCard.classList.remove('hidden');
+      }
       const msg = code === 'TASK_NOT_FOUND'
-        ? tr('stabs.redeployHint', 'Push your updated AttendanceCode.gs and wait for sync, then tap Load Live Stats again.')
-        : String((inner && inner.message) || (payload && payload.message) || tr('srun.runFailed', 'Task failed.'));
+        ? tr('stabs.redeployHint', 'Push your updated AttendanceCode.gs and wait for sync, then tap Refresh again.')
+        : String((inner && inner.message) || (payload && payload.message) || tr('srun.runFailed', 'Failed to load tabs.'));
       showBanner('error', msg);
     }
   } catch (err) {
@@ -1312,20 +1285,18 @@ async function runSheetTabTask(taskId, label) {
 
 export function openSheetTabsView() {
   if (!syncGate()) return;
-  syncKeyFromStorage();
+  syncKeyCardVisibility();
   renderSummary();
   renderTabList();
-  renderResult();
-  if (!state.loadedOnce && state.els.keyInput && state.els.keyInput.value.trim()) {
+  if (!state.loadedOnce && loadSavedKey()) {
     state.loadedOnce = true;
-    runSheetTabTask('sheet_tabs_inspect', tr('stabs.btnInspect', 'Load Live Stats'));
+    loadLiveStats({ silent: true });
   }
 }
 
 export function refreshSheetTabsLanguage() {
   renderSummary();
   renderTabList();
-  renderResult();
   if (state.editor.open) renderEditorView();
   setBusyState(state.runningTaskId);
 }
@@ -1338,14 +1309,11 @@ export function initSheetTabsModule(deps = {}) {
     banner: $('stabs-banner'),
     bannerText: $('stabs-banner-text'),
     modePill: $('stabs-mode-pill'),
+    keyCard: $('stabs-key-card'),
     keyInput: $('stabs-key-input'),
     keyToggle: $('stabs-key-toggle'),
-    rememberKey: $('stabs-remember-key'),
+    keySaveBtn: $('stabs-key-save-btn'),
     dirSection: $('stabs-dir-section'),
-    optimizeBtn: $('stabs-optimize-btn'),
-    renameBtn: $('stabs-rename-btn'),
-    designBtn: $('stabs-design-btn'),
-    protectBtn: $('stabs-protect-btn'),
     inspectBtn: $('stabs-inspect-btn'),
     kpiTabsVal: $('stabs-kpi-tabs-val'),
     kpiTabsMeta: $('stabs-kpi-tabs-meta'),
@@ -1359,10 +1327,6 @@ export function initSheetTabsModule(deps = {}) {
     filterCount: $('stabs-filter-count'),
     list: $('stabs-list'),
     empty: $('stabs-empty'),
-    resultCard: $('stabs-result-card'),
-    resultMeta: $('stabs-result-meta'),
-    resultPre: $('stabs-result-pre'),
-    copyResultBtn: $('stabs-copy-result-btn'),
     // Editor panel
     editorPanel: $('stabs-editor-panel'),
     edClose: $('stabs-ed-close'),
@@ -1409,7 +1373,7 @@ export function initSheetTabsModule(deps = {}) {
     delPreview: $('stabs-del-preview')
   };
 
-  syncKeyFromStorage();
+  syncKeyCardVisibility();
 
   if (state.els.keyToggle && state.els.keyInput) {
     state.els.keyToggle.addEventListener('click', () => {
@@ -1419,37 +1383,35 @@ export function initSheetTabsModule(deps = {}) {
     });
   }
 
-  if (state.els.rememberKey) {
-    state.els.rememberKey.addEventListener('change', saveKeyIfChecked);
+  const handleUnlockWithKey = () => {
+    const val = String(state.els.keyInput?.value || '').trim();
+    if (!val) {
+      showBanner('error', tr('srun.enterKey', 'Enter your SCRIPT_RUNNER_KEY first.'));
+      state.els.keyInput?.focus();
+      return;
+    }
+    saveKeyToStorage(val);
+    syncKeyCardVisibility();
+    state.loadedOnce = true;
+    loadLiveStats();
+  };
+
+  if (state.els.keySaveBtn) {
+    state.els.keySaveBtn.addEventListener('click', handleUnlockWithKey);
   }
   if (state.els.keyInput) {
-    state.els.keyInput.addEventListener('input', saveKeyIfChecked);
+    state.els.keyInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        handleUnlockWithKey();
+      }
+    });
   }
 
-  if (state.els.optimizeBtn) {
-    state.els.optimizeBtn.addEventListener('click', () => {
-      runSheetTabTask('sheet_tabs_optimize_all', tr('stabs.btnOptimize', 'Optimize All'));
-    });
-  }
-  if (state.els.renameBtn) {
-    state.els.renameBtn.addEventListener('click', () => {
-      runSheetTabTask('sheet_tabs_rename', tr('stabs.btnRename', 'Apply Short Names'));
-    });
-  }
-  if (state.els.designBtn) {
-    state.els.designBtn.addEventListener('click', () => {
-      runSheetTabTask('sheet_tabs_design_trim', tr('stabs.btnDesign', 'Design & Trim'));
-    });
-  }
-  if (state.els.protectBtn) {
-    state.els.protectBtn.addEventListener('click', () => {
-      runSheetTabTask('sheet_tabs_protect_hide', tr('stabs.btnProtect', 'Show "home" & Hide All'));
-    });
-  }
   if (state.els.inspectBtn) {
     state.els.inspectBtn.addEventListener('click', () => {
       state.loadedOnce = true;
-      runSheetTabTask('sheet_tabs_inspect', tr('stabs.btnInspect', 'Load Live Stats'));
+      loadLiveStats();
     });
   }
 
@@ -1467,17 +1429,6 @@ export function initSheetTabsModule(deps = {}) {
     state.els.searchInput.addEventListener('input', () => {
       state.query = state.els.searchInput.value || '';
       renderTabList();
-    });
-  }
-
-  if (state.els.copyResultBtn && state.els.resultPre) {
-    state.els.copyResultBtn.addEventListener('click', async () => {
-      try {
-        await navigator.clipboard.writeText(state.els.resultPre.textContent || '');
-        showBanner('success', tr('srun.copied', 'Result copied.'));
-      } catch (_) {
-        showBanner('error', tr('srun.copyFailed', 'Could not copy result.'));
-      }
     });
   }
 

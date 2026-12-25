@@ -8187,6 +8187,23 @@ html.dark .stabs-state-tag.is-unlocked {
   font-size: 0.72rem;
 }
 
+.stabs-status-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.stabs-status-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 200px;
+}
+
 /* ----- Sheet Data Preview & Editor Panel ----- */
 .stabs-editor-panel {
   padding: 12px;

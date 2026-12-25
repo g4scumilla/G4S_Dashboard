@@ -3015,7 +3015,7 @@ const ADMIN_TASK_REGISTRY_ = [
     description: 'Ensures empty "home" visible tab, beautifies & trims unused cells (preserving custom tab names), hides all real tabs & sets warning locks.',
     risk: 'write',
     category: 'sheet_tabs',
-    permanent: true,
+    permanent: false,
     run: function () {
       return optimizeWorkbookAllInOne_();
     }
