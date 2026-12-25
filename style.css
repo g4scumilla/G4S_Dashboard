@@ -12681,14 +12681,14 @@ html.dark .ata-email-token-remove:hover {
   display: none;
 }
 
-.tools-page:has(#tools-attendance-view:not(.hidden):has(#att-user-gate:not(.hidden))),
-.tools-page:has(#tools-attendance-admin-view:not(.hidden):has(#ata-admin-gate:not(.hidden))) {
+.tools-page:has(#tools-attendance-view:not(.hidden) #att-user-gate:not(.hidden)),
+.tools-page:has(#tools-attendance-admin-view:not(.hidden) #ata-admin-gate:not(.hidden)) {
   flex: 1 1 auto;
   background: radial-gradient(circle at 50% 0%, #e7f9ef 0%, #f3fbf7 48%, #ebf7f1 100%);
 }
 
-html.dark .tools-page:has(#tools-attendance-view:not(.hidden):has(#att-user-gate:not(.hidden))),
-html.dark .tools-page:has(#tools-attendance-admin-view:not(.hidden):has(#ata-admin-gate:not(.hidden))) {
+html.dark .tools-page:has(#tools-attendance-view:not(.hidden) #att-user-gate:not(.hidden)),
+html.dark .tools-page:has(#tools-attendance-admin-view:not(.hidden) #ata-admin-gate:not(.hidden)) {
   background: radial-gradient(circle at 50% 0%, rgba(6, 78, 59, 0.34) 0%, #0b141a 60%, #091116 100%);
 }
 
@@ -13658,8 +13658,8 @@ html.dark .ata-menu-active-title {
     min-height: 0;
   }
 
-  .tools-page:has(#tools-attendance-view:not(.hidden):has(#att-user-gate:not(.hidden))),
-  .tools-page:has(#tools-attendance-admin-view:not(.hidden):has(#ata-admin-gate:not(.hidden))) {
+  .tools-page:has(#tools-attendance-view:not(.hidden) #att-user-gate:not(.hidden)),
+  .tools-page:has(#tools-attendance-admin-view:not(.hidden) #ata-admin-gate:not(.hidden)) {
     flex: 1 1 auto;
     padding: 0;
     border: 0;
@@ -13668,13 +13668,13 @@ html.dark .ata-menu-active-title {
     background: var(--bg-surface, #ffffff);
   }
 
-  html.dark .tools-page:has(#tools-attendance-view:not(.hidden):has(#att-user-gate:not(.hidden))),
-  html.dark .tools-page:has(#tools-attendance-admin-view:not(.hidden):has(#ata-admin-gate:not(.hidden))) {
+  html.dark .tools-page:has(#tools-attendance-view:not(.hidden) #att-user-gate:not(.hidden)),
+  html.dark .tools-page:has(#tools-attendance-admin-view:not(.hidden) #ata-admin-gate:not(.hidden)) {
     background: #101c22;
   }
 
-  .tools-page.card-accent-top:has(#tools-attendance-view:not(.hidden):has(#att-user-gate:not(.hidden)))::before,
-  .tools-page.card-accent-top:has(#tools-attendance-admin-view:not(.hidden):has(#ata-admin-gate:not(.hidden)))::before {
+  .tools-page.card-accent-top:has(#tools-attendance-view:not(.hidden) #att-user-gate:not(.hidden))::before,
+  .tools-page.card-accent-top:has(#tools-attendance-admin-view:not(.hidden) #ata-admin-gate:not(.hidden))::before {
     display: none;
   }
 
