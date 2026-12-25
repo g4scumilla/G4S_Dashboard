@@ -6718,6 +6718,19 @@ function resolveClientEligibility(data, rec) {
     };
   }
 
+  if (data.eligibilityStatus === 'PF_PENDING' || data.isPfPending) {
+    const batchText = data.pendingBatchDate ? ` (Batch: ${data.pendingBatchDate})` : '';
+    return {
+      canSubmit: false,
+      isPfMember: false,
+      bannerClass: 'status-warning',
+      message:
+        data.eligibilityMessage ||
+        t('elig.pfPending', { batch: batchText }) ||
+        `PF Pending — Waiting for HO approval${batchText}.`
+    };
+  }
+
   if (data.eligibilityStatus === 'DUPLICATE' || data.alreadySubmitted) {
     const slText = data.existingSl ? ' (SL ' + data.existingSl + ')' : '';
     return {
@@ -6725,6 +6738,30 @@ function resolveClientEligibility(data, rec) {
       isPfMember: false,
       bannerClass: 'status-warning',
       message: t('elig.duplicate', { clock: rec.clock, sl: slText })
+    };
+  }
+
+  if (data.eligibilityStatus === 'INACTIVE_GUARD' || data.isInactive) {
+    return {
+      canSubmit: false,
+      isPfMember: false,
+      bannerClass: 'status-error',
+      message:
+        data.eligibilityMessage ||
+        t('elig.inactiveGuard') ||
+        'PF applications are currently blocked for Inactive guards. Contact branch admin if this status needs review.'
+    };
+  }
+
+  if (data.eligibilityStatus === 'PORTAL_CLOSED' || data.portalOpen === false) {
+    return {
+      canSubmit: false,
+      isPfMember: false,
+      bannerClass: 'status-warning',
+      message:
+        data.eligibilityMessage ||
+        t('elig.portalClosed') ||
+        'PF applications are currently closed. Please check back when the next monthly cycle opens.'
     };
   }
 
@@ -6800,8 +6837,11 @@ async function handleConfirmSave() {
         meta: { clockNumber: state.currentClock, note: (data && data.code) || '' }
       });
       const blockingCodes = [
+        'PF_PENDING',
         'DUPLICATE',
         'ALREADY_PF_MEMBER',
+        'INACTIVE_GUARD',
+        'PORTAL_CLOSED',
         'MISSING_JOINING_DATE',
         'NOT_ELIGIBLE_SERVICE_LENGTH'
       ];
@@ -6814,7 +6854,7 @@ async function handleConfirmSave() {
             bannerClass:
               data.code === 'ALREADY_PF_MEMBER'
                 ? 'status-info'
-                : data.code === 'NOT_ELIGIBLE_SERVICE_LENGTH'
+                : data.code === 'NOT_ELIGIBLE_SERVICE_LENGTH' || data.code === 'INACTIVE_GUARD'
                   ? 'status-error'
                   : 'status-warning',
             message: message

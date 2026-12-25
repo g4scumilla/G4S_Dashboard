@@ -6844,6 +6844,211 @@ html.dark .pfexp-stat {
   border-color: rgba(148, 163, 184, 0.25);
 }
 
+/* PF Management — Cycle & Pending HO Approvals */
+.pfm-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pfm-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.pfm-sub {
+  margin: 2px 0 0;
+  font-size: 0.78rem;
+  line-height: 1.38;
+  color: #64748b;
+}
+
+.pfm-status-badge {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.pfm-status-badge.is-open {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.pfm-status-badge.is-closed {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.pfm-status-badge.is-pending {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.pfm-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  align-items: end;
+}
+
+.pfm-toggle-wrap {
+  min-height: 38px;
+}
+
+.pfm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.pfm-confirm-box {
+  margin-top: 4px;
+  padding: 12px;
+  border-radius: 12px;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pfm-confirm-text {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.pfm-confirm-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+}
+
+.pfm-confirm-btns {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.pfm-batches {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pfm-batch-card {
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 12px;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pfm-batch-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pfm-batch-title {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.pfm-batch-meta {
+  font-size: 0.74rem;
+  color: #64748b;
+  margin-top: 2px;
+}
+
+.pfm-batch-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.pfm-members-wrap {
+  border-top: 1px solid #e2e8f0;
+  padding-top: 8px;
+  max-height: 260px;
+  overflow: auto;
+}
+
+.pfm-member-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.75rem;
+}
+
+.pfm-member-table th,
+.pfm-member-table td {
+  padding: 5px 6px;
+  border-bottom: 1px solid #f1f5f9;
+  text-align: left;
+}
+
+.pfm-member-table th {
+  font-weight: 700;
+  color: #475569;
+  background: #f8fafc;
+  position: sticky;
+  top: 0;
+}
+
+.pfm-member-row-held {
+  opacity: 0.68;
+}
+
+.pfm-approved-summary {
+  padding-top: 6px;
+  border-top: 1px dashed #cbd5e1;
+  font-size: 0.76rem;
+  color: #475569;
+}
+
+html.dark .pfm-sub,
+html.dark .pfm-batch-meta,
+html.dark .pfm-approved-summary {
+  color: #94a3b8;
+}
+
+html.dark .pfm-confirm-box,
+html.dark .pfm-batch-card {
+  background: rgba(15, 23, 42, 0.72);
+  border-color: rgba(148, 163, 184, 0.25);
+}
+
+html.dark .pfm-confirm-text,
+html.dark .pfm-batch-title {
+  color: #f1f5f9;
+}
+
+html.dark .pfm-member-table th {
+  background: rgba(30, 41, 59, 0.9);
+  color: #cbd5e1;
+}
+
+html.dark .pfm-member-table td {
+  border-bottom-color: rgba(148, 163, 184, 0.14);
+}
+
 html.dark .pfexp-stat-lbl,
 html.dark .pfexp-preview-hint,
 html.dark .pfexp-updated-meta,

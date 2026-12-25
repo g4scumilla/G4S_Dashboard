@@ -10,6 +10,12 @@ const PF_EXPORT_CACHE_KEY = 'g4s_pf_list_export_cache_v1';
 
 const state = {
   data: null,
+  manager: null,
+  managerLoading: false,
+  managerBusy: false,
+  expandedBatches: {},
+  confirmingBatch: '',
+  holdSelections: {},
   loading: false,
   exporting: false,
   deps: {
@@ -902,6 +908,426 @@ async function handleExportPdf() {
   }
 }
 
+async function postPfManagerAction(body) {
+  const resp = await fetch(PF_EXPORT_SCRIPT_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(body)
+  });
+  if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+  const payload = await resp.json();
+  if (!payload || !payload.ok) {
+    throw new Error((payload && payload.message) || 'Request failed.');
+  }
+  return payload;
+}
+
+function computeClientNextMonth(effectiveIso) {
+  const m = String(effectiveIso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const base = m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : new Date(2027, 0, 1);
+  const cutoff = new Date(base.getFullYear(), base.getMonth() + 1, 0);
+  const eff = new Date(base.getFullYear(), base.getMonth() + 1, 1);
+  const fmt = (d) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  return { cutoffIso: fmt(cutoff), effectiveIso: fmt(eff) };
+}
+
+function renderManagerState() {
+  const mgr = state.manager;
+  const cycle = (mgr && mgr.cycle) || null;
+  if (state.els.portalBadge) {
+    const isOpen = cycle ? Boolean(cycle.portalOpen) : true;
+    state.els.portalBadge.textContent = isOpen
+      ? tr('pfm.badgeOpen', 'Open')
+      : tr('pfm.badgeClosed', 'Closed');
+    state.els.portalBadge.classList.toggle('is-open', isOpen);
+    state.els.portalBadge.classList.toggle('is-closed', !isOpen);
+  }
+  if (cycle) {
+    if (state.els.cutoffInput && document.activeElement !== state.els.cutoffInput) {
+      state.els.cutoffInput.value = cycle.cutoffDateIso || '2027-01-31';
+    }
+    if (state.els.effectiveInput && document.activeElement !== state.els.effectiveInput) {
+      state.els.effectiveInput.value = cycle.effectiveDateIso || '2027-02-01';
+    }
+    if (state.els.openCheckbox) {
+      state.els.openCheckbox.checked = Boolean(cycle.portalOpen);
+    }
+    if (state.els.cycleMeta) {
+      const archived = cycle.lastArchivedBatch ? ` · Last archived: ${cycle.lastArchivedBatch}` : '';
+      const updated = cycle.updatedAt ? ` · Saved: ${cycle.updatedAt}` : '';
+      state.els.cycleMeta.textContent =
+        `Cutoff: ${cycle.cutoffDateLabel} → Effective: ${cycle.effectiveDateLabel} · Current List: ${mgr.listSubmittedCount ?? 0} guard(s)${archived}${updated}`;
+    }
+  }
+
+  const busy = state.managerBusy || state.managerLoading;
+  if (state.els.saveCycleBtn) state.els.saveCycleBtn.disabled = busy;
+  if (state.els.startNextBtn) state.els.startNextBtn.disabled = busy;
+  if (state.els.mgrRefreshBtn) state.els.mgrRefreshBtn.disabled = busy;
+  if (state.els.archiveConfirmBtn) state.els.archiveConfirmBtn.disabled = busy;
+
+  renderPendingBatches();
+}
+
+function renderPendingBatches() {
+  const container = state.els.batchesContainer;
+  const approvedEl = state.els.approvedSummary;
+  if (!container) return;
+  const mgr = state.manager;
+  if (!mgr) {
+    container.innerHTML = '';
+    const p = document.createElement('p');
+    p.className = 'pfexp-empty-note';
+    p.textContent = state.managerLoading
+      ? tr('pfexp.loading', 'Loading from server...')
+      : tr('pfm.mgrEmptyHint', 'Tap Refresh to load pending HO approval batches.');
+    container.appendChild(p);
+    if (approvedEl) approvedEl.classList.add('hidden');
+    return;
+  }
+
+  const pendingBatches = Array.isArray(mgr.pendingBatches) ? mgr.pendingBatches : [];
+  const approvedBatches = Array.isArray(mgr.approvedBatches) ? mgr.approvedBatches : [];
+  container.innerHTML = '';
+
+  if (pendingBatches.length === 0) {
+    const empty = document.createElement('p');
+    empty.className = 'pfexp-empty-note';
+    empty.textContent = tr(
+      'pfm.noPending',
+      'No pending HO approval batches yet. Use "Archive List & Start Next Month" above when you send a list to HO.'
+    );
+    container.appendChild(empty);
+  } else {
+    pendingBatches.forEach((batch) => {
+      const card = document.createElement('div');
+      card.className = 'pfm-batch-card';
+      const batchKey = String(batch.batchDate || 'Unknown');
+      const members = Array.isArray(batch.members) ? batch.members : [];
+      if (!state.holdSelections[batchKey]) {
+        state.holdSelections[batchKey] = {};
+        members.forEach((m) => {
+          if (String(m.status || '').toLowerCase() === 'held') {
+            state.holdSelections[batchKey][m.clock] = true;
+          }
+        });
+      }
+      const holdMap = state.holdSelections[batchKey];
+      const approvableCount = members.filter((m) => {
+        const st = String(m.status || '').toLowerCase();
+        return (st === 'pending' || st === 'held') && !holdMap[m.clock];
+      }).length;
+      const heldCountSelected = members.filter((m) => {
+        const st = String(m.status || '').toLowerCase();
+        return (st === 'pending' || st === 'held') && holdMap[m.clock];
+      }).length;
+
+      const head = document.createElement('div');
+      head.className = 'pfm-batch-head';
+
+      const info = document.createElement('div');
+      const title = document.createElement('h4');
+      title.className = 'pfm-batch-title';
+      title.textContent = `Batch ${batchKey}`;
+      const meta = document.createElement('div');
+      meta.className = 'pfm-batch-meta';
+      meta.textContent = `${batch.pendingCount} Pending` +
+        (batch.heldCount > 0 ? ` · ${batch.heldCount} Held` : '') +
+        (batch.approvedCount > 0 ? ` · ${batch.approvedCount} Approved` : '') +
+        (batch.cutoffDate ? ` · Cutoff ${batch.cutoffDate}` : '');
+      info.appendChild(title);
+      info.appendChild(meta);
+
+      const actions = document.createElement('div');
+      actions.className = 'pfm-batch-actions';
+
+      const toggleBtn = document.createElement('button');
+      toggleBtn.type = 'button';
+      toggleBtn.className = 'btn btn-secondary btn-compact ata-touch-btn';
+      const isExpanded = Boolean(state.expandedBatches[batchKey]);
+      toggleBtn.textContent = isExpanded ? tr('pfm.hideList', 'Hide List') : `${tr('pfm.viewList', 'View List')} (${members.length})`;
+      toggleBtn.addEventListener('click', () => {
+        state.expandedBatches[batchKey] = !isExpanded;
+        renderPendingBatches();
+      });
+
+      const approveBtn = document.createElement('button');
+      approveBtn.type = 'button';
+      approveBtn.className = 'btn btn-primary btn-compact ata-touch-btn';
+      approveBtn.disabled = state.managerBusy || approvableCount === 0;
+      approveBtn.textContent = `${tr('pfm.approveBtn', 'Confirm HO Approval')} (${approvableCount})`;
+      approveBtn.addEventListener('click', () => {
+        state.confirmingBatch = batchKey;
+        renderPendingBatches();
+      });
+
+      actions.appendChild(toggleBtn);
+      actions.appendChild(approveBtn);
+      head.appendChild(info);
+      head.appendChild(actions);
+      card.appendChild(head);
+
+      if (state.confirmingBatch === batchKey) {
+        const cbox = document.createElement('div');
+        cbox.className = 'pfm-confirm-box';
+        const ctext = document.createElement('p');
+        ctext.className = 'pfm-confirm-text';
+        ctext.textContent =
+          `Approve ${approvableCount} guard(s) in Batch ${batchKey}? ` +
+          (heldCountSelected > 0 ? `(${heldCountSelected} unchecked guard(s) will stay Held.) ` : '') +
+          'This updates PFactivated, GuardsMaster, and Active/Inactive tabs.';
+        const cbtns = document.createElement('div');
+        cbtns.className = 'pfm-confirm-btns';
+
+        const cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button';
+        cancelBtn.className = 'btn btn-secondary btn-compact ata-touch-btn';
+        cancelBtn.textContent = tr('pfm.cancelBtn', 'Cancel');
+        cancelBtn.addEventListener('click', () => {
+          state.confirmingBatch = '';
+          renderPendingBatches();
+        });
+
+        const goBtn = document.createElement('button');
+        goBtn.type = 'button';
+        goBtn.className = 'btn btn-primary btn-compact ata-touch-btn';
+        goBtn.disabled = state.managerBusy;
+        goBtn.textContent = tr('pfm.confirmApproveNow', 'Yes, Approve Now');
+        goBtn.addEventListener('click', () => {
+          handleConfirmApproveBatch(batchKey);
+        });
+
+        cbtns.appendChild(cancelBtn);
+        cbtns.appendChild(goBtn);
+        cbox.appendChild(ctext);
+        cbox.appendChild(cbtns);
+        card.appendChild(cbox);
+      }
+
+      if (isExpanded) {
+        const wrap = document.createElement('div');
+        wrap.className = 'pfm-members-wrap';
+        const table = document.createElement('table');
+        table.className = 'pfm-member-table';
+        const thead = document.createElement('thead');
+        thead.innerHTML = '<tr><th>Approve</th><th>SL</th><th>Clock</th><th>Name</th><th>Rank</th><th>Status</th></tr>';
+        table.appendChild(thead);
+
+        const tbody = document.createElement('tbody');
+        members.forEach((m) => {
+          const rowEl = document.createElement('tr');
+          const stLow = String(m.status || '').toLowerCase();
+          const isApproved = stLow === 'approved';
+          if (!isApproved && holdMap[m.clock]) rowEl.classList.add('pfm-member-row-held');
+
+          const tdCheck = document.createElement('td');
+          const cb = document.createElement('input');
+          cb.type = 'checkbox';
+          cb.checked = isApproved ? true : !holdMap[m.clock];
+          cb.disabled = isApproved || state.managerBusy;
+          cb.addEventListener('change', () => {
+            if (cb.checked) delete holdMap[m.clock];
+            else holdMap[m.clock] = true;
+            renderPendingBatches();
+          });
+          tdCheck.appendChild(cb);
+
+          const tdSl = document.createElement('td');
+          tdSl.textContent = m.sl || '';
+          const tdClk = document.createElement('td');
+          tdClk.textContent = m.clock || '';
+          const tdName = document.createElement('td');
+          tdName.textContent = m.name || '';
+          const tdRank = document.createElement('td');
+          tdRank.textContent = m.rank || '';
+          const tdStatus = document.createElement('td');
+          tdStatus.textContent = (!isApproved && holdMap[m.clock]) ? 'Held' : (m.status || 'Pending');
+
+          rowEl.appendChild(tdCheck);
+          rowEl.appendChild(tdSl);
+          rowEl.appendChild(tdClk);
+          rowEl.appendChild(tdName);
+          rowEl.appendChild(tdRank);
+          rowEl.appendChild(tdStatus);
+          tbody.appendChild(rowEl);
+        });
+        table.appendChild(tbody);
+        wrap.appendChild(table);
+        card.appendChild(wrap);
+      }
+
+      container.appendChild(card);
+    });
+  }
+
+  if (approvedEl) {
+    if (approvedBatches.length > 0) {
+      approvedEl.textContent =
+        `${tr('pfm.approvedHistory', 'Approved Batches')}: ` +
+        approvedBatches
+          .slice(0, 6)
+          .map((b) => `${b.batchDate} (${b.approvedCount})`)
+          .join(' · ');
+      approvedEl.classList.remove('hidden');
+    } else {
+      approvedEl.classList.add('hidden');
+    }
+  }
+}
+
+async function fetchPfManagerState({ silent = false } = {}) {
+  if (state.managerLoading) return;
+  state.managerLoading = true;
+  renderManagerState();
+  try {
+    const url = `${PF_EXPORT_SCRIPT_URL}?action=pfmanagerstate&_=${Date.now()}`;
+    const resp = await fetch(url, { method: 'GET', cache: 'no-store' });
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const payload = await resp.json();
+    if (!payload || !payload.ok) {
+      throw new Error((payload && payload.message) || 'Could not load PF Management state.');
+    }
+    state.manager = payload;
+    state.holdSelections = {};
+    renderManagerState();
+  } catch (err) {
+    if (!silent) {
+      const msg = String((err && err.message) || err || '');
+      showBanner(
+        'error',
+        /UNKNOWN_ACTION/i.test(msg)
+          ? tr('pfexp.deployHint', 'Wait for the backend update to finish deploying, then tap Refresh.')
+          : msg
+      );
+    }
+    renderManagerState();
+  } finally {
+    state.managerLoading = false;
+    renderManagerState();
+  }
+}
+
+async function handleSavePfCycle() {
+  if (state.managerBusy) return;
+  const cutoffDateIso = String(state.els.cutoffInput?.value || '').trim();
+  const effectiveDateIso = String(state.els.effectiveInput?.value || '').trim();
+  const portalOpen = Boolean(state.els.openCheckbox?.checked);
+  if (!cutoffDateIso || !effectiveDateIso) {
+    showBanner('error', 'Select both Cutoff Date and Effective Date.');
+    return;
+  }
+  state.managerBusy = true;
+  renderManagerState();
+  showBanner('info', 'Saving PF cycle settings...');
+  try {
+    const res = await postPfManagerAction({
+      action: 'pfcyclesave',
+      cutoffDateIso,
+      effectiveDateIso,
+      portalOpen
+    });
+    state.manager = res;
+    renderManagerState();
+    showBanner('success', res.message || 'PF cycle settings saved.');
+  } catch (err) {
+    showBanner('error', String((err && err.message) || err || 'Could not save PF cycle.'));
+  } finally {
+    state.managerBusy = false;
+    renderManagerState();
+  }
+}
+
+function openArchiveConfirmBox() {
+  const mgr = state.manager;
+  const cycle = (mgr && mgr.cycle) || {
+    cutoffDateIso: '2027-01-31',
+    effectiveDateIso: '2027-02-01',
+    effectiveDateLabel: '01-Feb-2027'
+  };
+  const count = (mgr && mgr.listSubmittedCount) ?? (state.data && state.data.submittedCount) ?? 0;
+  const isFirstArchive = !(mgr && mgr.hasArchivedBatches);
+
+  if (state.els.closingBatchInput) {
+    state.els.closingBatchInput.value = isFirstArchive ? '01-Jan-2027' : cycle.effectiveDateLabel;
+  }
+  if (isFirstArchive) {
+    if (state.els.nextCutoffInput) state.els.nextCutoffInput.value = '2027-01-31';
+    if (state.els.nextEffectiveInput) state.els.nextEffectiveInput.value = '2027-02-01';
+  } else {
+    const nextDates = computeClientNextMonth(cycle.effectiveDateIso);
+    if (state.els.nextCutoffInput) state.els.nextCutoffInput.value = nextDates.cutoffIso;
+    if (state.els.nextEffectiveInput) state.els.nextEffectiveInput.value = nextDates.effectiveIso;
+  }
+  if (state.els.archiveConfirmText) {
+    state.els.archiveConfirmText.textContent =
+      `This moves all ${count} current List row(s) into PF_Batches as "PF Pending", clears List Column B (keeping formulas intact), and opens the next cycle.`;
+  }
+  if (state.els.archiveConfirmBox) state.els.archiveConfirmBox.classList.remove('hidden');
+}
+
+async function handleConfirmArchiveAndNext() {
+  if (state.managerBusy) return;
+  const closingBatchLabel = String(state.els.closingBatchInput?.value || '').trim();
+  const nextCutoffDateIso = String(state.els.nextCutoffInput?.value || '').trim();
+  const nextEffectiveDateIso = String(state.els.nextEffectiveInput?.value || '').trim();
+  if (!closingBatchLabel || !nextCutoffDateIso || !nextEffectiveDateIso) {
+    showBanner('error', 'Fill Closing Batch Label, New Cutoff Date, and New Effective Date.');
+    return;
+  }
+  state.managerBusy = true;
+  renderManagerState();
+  showBanner('info', 'Archiving current List as PF Pending & opening next cycle...');
+  try {
+    const res = await postPfManagerAction({
+      action: 'pfarchiveandnext',
+      closingBatchLabel,
+      nextCutoffDateIso,
+      nextEffectiveDateIso,
+      openPortal: true
+    });
+    state.manager = res;
+    state.holdSelections = {};
+    if (state.els.archiveConfirmBox) state.els.archiveConfirmBox.classList.add('hidden');
+    if (state.els.cutoffInput) state.els.cutoffInput.value = res.cycle.cutoffDateIso;
+    if (state.els.effectiveInput) state.els.effectiveInput.value = res.cycle.effectiveDateIso;
+    renderManagerState();
+    await fetchLivePfList({ silentIfCached: true });
+    showBanner('success', res.message || 'Archived batch and started next PF cycle.');
+  } catch (err) {
+    showBanner('error', String((err && err.message) || err || 'Could not archive List tab.'));
+  } finally {
+    state.managerBusy = false;
+    renderManagerState();
+  }
+}
+
+async function handleConfirmApproveBatch(batchDate) {
+  if (state.managerBusy) return;
+  const holdMap = state.holdSelections[batchDate] || {};
+  const holdClocks = Object.keys(holdMap).filter((c) => holdMap[c]);
+  state.managerBusy = true;
+  renderManagerState();
+  showBanner('info', `Approving Batch ${batchDate}...`);
+  try {
+    const res = await postPfManagerAction({
+      action: 'pfapprovebatch',
+      batchDate,
+      holdClocks
+    });
+    state.manager = res;
+    state.confirmingBatch = '';
+    state.holdSelections = {};
+    renderManagerState();
+    showBanner('success', res.message || `Approved Batch ${batchDate}.`);
+  } catch (err) {
+    showBanner('error', String((err && err.message) || err || 'Could not approve batch.'));
+  } finally {
+    state.managerBusy = false;
+    renderManagerState();
+  }
+}
+
 export function initPfExportModule(deps) {
   if (deps) {
     state.deps = { ...state.deps, ...deps };
@@ -924,7 +1350,25 @@ export function initPfExportModule(deps) {
     statSource: $('pfexp-stat-source'),
     updatedMeta: $('pfexp-updated-meta'),
     tableWrap: $('pfexp-table-wrap'),
-    emptyNote: $('pfexp-empty-note')
+    emptyNote: $('pfexp-empty-note'),
+    // PF Management cycle & approvals
+    portalBadge: $('pfm-portal-badge'),
+    cutoffInput: $('pfm-cutoff-input'),
+    effectiveInput: $('pfm-effective-input'),
+    openCheckbox: $('pfm-open-checkbox'),
+    saveCycleBtn: $('pfm-save-cycle-btn'),
+    startNextBtn: $('pfm-start-next-btn'),
+    archiveConfirmBox: $('pfm-archive-confirm'),
+    archiveConfirmText: $('pfm-archive-confirm-text'),
+    closingBatchInput: $('pfm-closing-batch-input'),
+    nextCutoffInput: $('pfm-next-cutoff-input'),
+    nextEffectiveInput: $('pfm-next-effective-input'),
+    archiveCancelBtn: $('pfm-archive-cancel-btn'),
+    archiveConfirmBtn: $('pfm-archive-confirm-btn'),
+    cycleMeta: $('pfm-cycle-meta'),
+    mgrRefreshBtn: $('pfm-mgr-refresh-btn'),
+    batchesContainer: $('pfm-batches-container'),
+    approvedSummary: $('pfm-approved-summary')
   };
 
   if (state.els.monthInput && !state.els.monthInput.value) {
@@ -954,17 +1398,49 @@ export function initPfExportModule(deps) {
     state.els.refreshBtn.addEventListener('click', () => {
       if (!syncGateState()) return;
       fetchLivePfList({ silentIfCached: false });
+      fetchPfManagerState({ silent: true });
     });
   }
   if (state.els.excelBtn) state.els.excelBtn.addEventListener('click', handleExportExcel);
   if (state.els.csvBtn) state.els.csvBtn.addEventListener('click', handleExportCsv);
   if (state.els.pdfBtn) state.els.pdfBtn.addEventListener('click', handleExportPdf);
 
+  if (state.els.saveCycleBtn) {
+    state.els.saveCycleBtn.addEventListener('click', () => {
+      if (!syncGateState()) return;
+      handleSavePfCycle();
+    });
+  }
+  if (state.els.startNextBtn) {
+    state.els.startNextBtn.addEventListener('click', () => {
+      if (!syncGateState()) return;
+      openArchiveConfirmBox();
+    });
+  }
+  if (state.els.archiveCancelBtn) {
+    state.els.archiveCancelBtn.addEventListener('click', () => {
+      if (state.els.archiveConfirmBox) state.els.archiveConfirmBox.classList.add('hidden');
+    });
+  }
+  if (state.els.archiveConfirmBtn) {
+    state.els.archiveConfirmBtn.addEventListener('click', () => {
+      if (!syncGateState()) return;
+      handleConfirmArchiveAndNext();
+    });
+  }
+  if (state.els.mgrRefreshBtn) {
+    state.els.mgrRefreshBtn.addEventListener('click', () => {
+      if (!syncGateState()) return;
+      fetchPfManagerState({ silent: false });
+    });
+  }
+
   window.addEventListener('g4s:open-pf-export', () => {
     openPfExportView();
   });
 
   updateButtonsDisabled();
+  renderManagerState();
 }
 
 export function openPfExportView() {
@@ -984,8 +1460,10 @@ export function openPfExportView() {
     renderData();
     fetchLivePfList({ silentIfCached: false });
   }
+  fetchPfManagerState({ silent: true });
 }
 
 export function refreshPfExportLanguage() {
   renderData();
+  renderManagerState();
 }

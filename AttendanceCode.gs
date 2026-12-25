@@ -91,6 +91,9 @@ function doGet(e) {
       const incEmpty = String(params.includeEmpty || '').toLowerCase() === 'true' || params.includeEmpty === '1';
       return attJsonResponse_(handleExportPfList_({ includeEmpty: incEmpty }));
     }
+    if (action === 'pfmanagerstate') {
+      return attJsonResponse_(handleGetPfManagerState_());
+    }
     if (action === 'pfdirectory') {
       return attJsonResponse_(handleGetPfDirectory_());
     }
@@ -178,6 +181,21 @@ function doPost(e) {
     if (action === 'pfexportlist') {
       const incEmpty = Boolean(payload.includeEmpty);
       return attJsonResponse_(handleExportPfList_({ includeEmpty: incEmpty }));
+    }
+    if (action === 'pfmanagerstate') {
+      return attJsonResponse_(handleGetPfManagerState_());
+    }
+    if (action === 'pfcyclesave') {
+      return attJsonResponse_(handleSavePfCycle_(payload));
+    }
+    if (action === 'pfarchiveandnext') {
+      return attJsonResponse_(handleArchiveAndStartNextPfCycle_(payload));
+    }
+    if (action === 'pfapprovebatch') {
+      return attJsonResponse_(handleApprovePfBatch_(payload));
+    }
+    if (action === 'pfupdatebatchrowstatus') {
+      return attJsonResponse_(handleUpdatePfBatchRowStatus_(payload));
     }
     if (action === 'pfdirectory') {
       return attJsonResponse_(handleGetPfDirectory_());
@@ -1981,10 +1999,14 @@ const CONFIG = {
   SOURCE_SHEET_NAME: 'Data',
   PF_ACTIVATED_SHEET_NAME: 'PFactivated',
   DEST_SHEET_NAME: 'List',
+  BATCHES_SHEET_NAME: 'PF_Batches',
   LOG_SHEET_NAME: '_SubmissionLogs',
   DEST_START_ROW: 4,
   DEST_END_ROW: 150,
-  EFFECTIVE_DATE_LABEL: '01-Jan-2027',
+  EFFECTIVE_DATE_LABEL: '01-Feb-2027',
+  CYCLE_CUTOFF_ISO: '2027-01-31',
+  CYCLE_EFFECTIVE_ISO: '2027-02-01',
+  CYCLE_PROP_KEY: 'PF_CYCLE_CONFIG_V1',
   MIN_SERVICE_YEARS: 1,
   TIMEZONE: 'Asia/Dhaka'
 };
@@ -2016,8 +2038,12 @@ function getPfSpreadsheet_() {
 
 function handleGetPfDirectory_() {
   const ss = getPfSpreadsheet_();
+  const cycle = getPfCycleConfig_();
   const endOfMonth = getEndOfCurrentMonth_();
   const serviceEndDate = formatDisplayDate_(endOfMonth);
+  const effectiveDate = getPfEffectiveDateLabel_();
+  const pendingMap = getPfPendingClockMap_(ss);
+  const inactiveSet = getInactiveGuardClockSet_(ss);
   const entries = [];
 
   const gmSheet = getGuardsMasterSheet_(ss);
@@ -2029,23 +2055,31 @@ function handleGetPfDirectory_() {
     for (let i = 0; i < disp.length; i++) {
       const clock = normalizeClockInput_(disp[i][0]);
       if (!clock) continue;
+      const stripped = /^\d+$/.test(clock) ? (clock.replace(/^0+/, '') || '0') : '';
       const name = cleanFieldValue_(disp[i][1]);
       const rank = cleanFieldValue_(disp[i][2]);
       const jDateObj = parseSheetDate_(raw[i][3], disp[i][3]);
       const joiningDate = jDateObj ? formatDisplayDate_(jDateObj) : String(disp[i][3] || '').trim();
       const pfActivated = String(disp[i][6] || '').trim().toLowerCase() === 'yes';
+      const pendingBatch = pendingMap[clock] || (stripped && pendingMap[stripped]) || '';
+      const isInactive = Boolean(inactiveSet[clock] || (stripped && inactiveSet[stripped]));
       entries.push({
         clock: clock,
         name: name,
         rank: rank,
         joiningDate: joiningDate,
-        pfActivated: pfActivated
+        pfActivated: pfActivated,
+        pfPending: Boolean(pendingBatch),
+        pendingBatchDate: pendingBatch || '',
+        isInactive: isInactive
       });
     }
     return {
       ok: true,
       source: 'GuardsMaster',
       serviceEndDate: serviceEndDate,
+      effectiveDate: effectiveDate,
+      portalOpen: cycle.portalOpen,
       entries: entries
     };
   }
@@ -2280,6 +2314,7 @@ function handleExportPfList_(options) {
     serviceEndDate = '';
   }
 
+  const cycle = getPfCycleConfig_();
   return {
     ok: true,
     spreadsheetName: ss.getName(),
@@ -2292,6 +2327,8 @@ function handleExportPfList_(options) {
     totalSlots: totalSlots,
     includeEmpty: includeEmpty,
     serviceEndDate: serviceEndDate,
+    effectiveDate: getPfEffectiveDateLabel_(),
+    cycle: cycle,
     exportedAt: Utilities.formatDate(now, CONFIG.TIMEZONE, 'dd-MMM-yyyy, hh:mm:ss a'),
     exportedIso: now.toISOString()
   };
@@ -8018,11 +8055,16 @@ function handleLookup_(rawClock) {
 
   const status = evaluateEligibility_(ss, employee);
   const endOfMonth = getEndOfCurrentMonth_();
+  const cycle = getPfCycleConfig_();
 
   return {
     ok: true,
     clock: employee.clock,
     isPfMember: status.isPfMember,
+    isPfPending: Boolean(status.isPfPending),
+    pendingBatchDate: status.pendingBatchDate || '',
+    isInactive: Boolean(status.isInactive),
+    portalOpen: Boolean(cycle.portalOpen),
     alreadySubmitted: status.alreadySubmitted,
     existingSl: status.existingSl,
     existingRow: status.existingRow,
@@ -8030,6 +8072,7 @@ function handleLookup_(rawClock) {
     eligibilityStatus: status.code,
     eligibilityMessage: status.message,
     serviceEndDate: formatDisplayDate_(endOfMonth),
+    effectiveDate: getPfEffectiveDateLabel_(),
     record: {
       clock: employee.clock,
       name: employee.name,
@@ -8148,10 +8191,13 @@ function handleSubmit_(rawClock) {
 
 /**
  * Evaluates all PF eligibility rules on the server:
- * 1. Already active in PFactivated tab
- * 2. Already submitted in List tab
- * 3. Missing Joining Date
- * 4. Service length less than 1 year
+ * 1. Already active in PFactivated / GuardsMaster
+ * 2. Pending HO approval in PF_Batches
+ * 3. Already submitted in current open List tab
+ * 4. Inactive / resigned guard (blocked for the time being)
+ * 5. Portal closed by Admin
+ * 6. Missing Joining Date
+ * 7. Service length (Joining Date -> Cycle Cutoff Date) less than 1 year
  */
 function evaluateEligibility_(ss, employee) {
   const pfMemberMatch = findInPfActivated_(ss, employee.clock);
@@ -8159,11 +8205,31 @@ function evaluateEligibility_(ss, employee) {
     return {
       canSubmit: false,
       isPfMember: true,
+      isPfPending: false,
+      isInactive: false,
       alreadySubmitted: false,
       existingSl: null,
       existingRow: null,
+      pendingBatchDate: '',
       code: 'ALREADY_PF_MEMBER',
       message: 'This employee (Clock Number "' + employee.clock + '") is already a Provident Fund member.'
+    };
+  }
+
+  const pendingMatch = findPendingBatchRecord_(ss, employee.clock);
+  if (pendingMatch) {
+    const batchLabel = pendingMatch.batchDate ? (' (Batch: ' + pendingMatch.batchDate + ')') : '';
+    return {
+      canSubmit: false,
+      isPfMember: false,
+      isPfPending: true,
+      isInactive: false,
+      alreadySubmitted: true,
+      existingSl: pendingMatch.sl || null,
+      existingRow: pendingMatch.row || null,
+      pendingBatchDate: pendingMatch.batchDate || '',
+      code: 'PF_PENDING',
+      message: 'PF Pending — Your application is submitted and waiting for HO approval' + batchLabel + '.'
     };
   }
 
@@ -8172,11 +8238,48 @@ function evaluateEligibility_(ss, employee) {
     return {
       canSubmit: false,
       isPfMember: false,
+      isPfPending: false,
+      isInactive: false,
       alreadySubmitted: true,
       existingSl: existingSlot.sl,
       existingRow: existingSlot.row,
+      pendingBatchDate: '',
       code: 'DUPLICATE',
-      message: 'Clock Number "' + employee.clock + '" has already been submitted (SL ' + existingSlot.sl + ').'
+      message: 'Clock Number "' + employee.clock + '" has already been submitted in the current cycle (SL ' + existingSlot.sl + ').'
+    };
+  }
+
+  const inactiveSet = getInactiveGuardClockSet_(ss);
+  const normClk = normalizeClockInput_(employee.clock);
+  const strippedClk = /^\d+$/.test(normClk) ? (normClk.replace(/^0+/, '') || '0') : '';
+  if (inactiveSet[normClk] || (strippedClk && inactiveSet[strippedClk])) {
+    return {
+      canSubmit: false,
+      isPfMember: false,
+      isPfPending: false,
+      isInactive: true,
+      alreadySubmitted: false,
+      existingSl: null,
+      existingRow: null,
+      pendingBatchDate: '',
+      code: 'INACTIVE_GUARD',
+      message: 'PF applications are currently blocked for Inactive guards. Contact branch admin if this status needs review.'
+    };
+  }
+
+  const cycle = getPfCycleConfig_();
+  if (!cycle.portalOpen) {
+    return {
+      canSubmit: false,
+      isPfMember: false,
+      isPfPending: false,
+      isInactive: false,
+      alreadySubmitted: false,
+      existingSl: null,
+      existingRow: null,
+      pendingBatchDate: '',
+      code: 'PORTAL_CLOSED',
+      message: 'PF applications are currently closed. Please check back when the next monthly cycle opens.'
     };
   }
 
@@ -8184,9 +8287,12 @@ function evaluateEligibility_(ss, employee) {
     return {
       canSubmit: false,
       isPfMember: false,
+      isPfPending: false,
+      isInactive: false,
       alreadySubmitted: false,
       existingSl: null,
       existingRow: null,
+      pendingBatchDate: '',
       code: 'MISSING_JOINING_DATE',
       message: 'Available information shown only. Joining date was not found, so submission is disabled.'
     };
@@ -8196,23 +8302,29 @@ function evaluateEligibility_(ss, employee) {
     return {
       canSubmit: false,
       isPfMember: false,
+      isPfPending: false,
+      isInactive: false,
       alreadySubmitted: false,
       existingSl: null,
       existingRow: null,
+      pendingBatchDate: '',
       code: 'NOT_ELIGIBLE_SERVICE_LENGTH',
       message:
         'Your service length is ' +
         employee.serviceLength +
-        ' (less than 1 year). You are not yet eligible for Provident Fund inclusion.'
+        ' (less than 1 year as of ' + formatDisplayDate_(getEndOfCurrentMonth_()) + '). You are not yet eligible for Provident Fund inclusion.'
     };
   }
 
   return {
     canSubmit: true,
     isPfMember: false,
+    isPfPending: false,
+    isInactive: false,
     alreadySubmitted: false,
     existingSl: null,
     existingRow: null,
+    pendingBatchDate: '',
     code: 'ELIGIBLE',
     message: ''
   };
@@ -8330,7 +8442,7 @@ function findEmployeeByClock_(ss, clock) {
     const displayClock = String(disp[matchedIdx][0] || '').trim();
     const name = cleanFieldValue_(disp[matchedIdx][1]);
     const rank = cleanFieldValue_(disp[matchedIdx][2]);
-    const effectiveDate = (name !== '' && rank !== '') ? CONFIG.EFFECTIVE_DATE_LABEL : '';
+    const effectiveDate = (name !== '' && rank !== '') ? getPfEffectiveDateLabel_() : '';
     const joiningDateObj = parseSheetDate_(raw[matchedIdx][3], disp[matchedIdx][3]);
     const joiningDate = joiningDateObj ? formatDisplayDate_(joiningDateObj) : '';
     const endOfMonth = getEndOfCurrentMonth_();
@@ -8388,7 +8500,7 @@ function findEmployeeByClock_(ss, clock) {
   const displayClock = String(displayValues[matchedRowIndex][0] || '').trim();
   const name = cleanFieldValue_(displayValues[matchedRowIndex][1]);
   const rank = cleanFieldValue_(displayValues[matchedRowIndex][2]);
-  const effectiveDate = (name !== '' && rank !== '') ? CONFIG.EFFECTIVE_DATE_LABEL : '';
+  const effectiveDate = (name !== '' && rank !== '') ? getPfEffectiveDateLabel_() : '';
 
   let joiningDateObj = parseSheetDate_(rawValues[matchedRowIndex][3], displayValues[matchedRowIndex][3]);
   if (!joiningDateObj) {
@@ -8530,7 +8642,67 @@ function parseSheetDate_(rawVal, displayVal) {
   return null;
 }
 
+function parseIsoDateLocal_(isoStr) {
+  const m = String(isoStr || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return null;
+  const y = parseInt(m[1], 10);
+  const mo = parseInt(m[2], 10);
+  const d = parseInt(m[3], 10);
+  const dt = new Date(y, mo - 1, d);
+  if (isNaN(dt.getTime()) || dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== d) {
+    return null;
+  }
+  return dt;
+}
+
+function formatIsoDate_(dateObj) {
+  const y = dateObj.getFullYear();
+  const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+  const d = String(dateObj.getDate()).padStart(2, '0');
+  return y + '-' + m + '-' + d;
+}
+
+function computeNextMonthCycle_(currentEffectiveIso) {
+  const base = parseIsoDateLocal_(currentEffectiveIso) || new Date(2027, 0, 1);
+  // Cutoff = end of currentEffectiveIso's month; next Effective = 1st of the following month
+  const cutoff = new Date(base.getFullYear(), base.getMonth() + 1, 0);
+  const effective = new Date(base.getFullYear(), base.getMonth() + 1, 1);
+  return {
+    cutoffDateIso: formatIsoDate_(cutoff),
+    effectiveDateIso: formatIsoDate_(effective)
+  };
+}
+
+function getPfCycleConfig_() {
+  let saved = {};
+  try {
+    const raw = PropertiesService.getScriptProperties().getProperty(CONFIG.CYCLE_PROP_KEY);
+    if (raw) saved = JSON.parse(raw) || {};
+  } catch (_) {}
+  const cutoffIso = parseIsoDateLocal_(saved.cutoffDateIso) ? saved.cutoffDateIso : CONFIG.CYCLE_CUTOFF_ISO;
+  const effectiveIso = parseIsoDateLocal_(saved.effectiveDateIso) ? saved.effectiveDateIso : CONFIG.CYCLE_EFFECTIVE_ISO;
+  const portalOpen = saved.portalOpen === undefined ? true : Boolean(saved.portalOpen);
+  const cutoffObj = parseIsoDateLocal_(cutoffIso);
+  const effectiveObj = parseIsoDateLocal_(effectiveIso);
+  return {
+    cutoffDateIso: cutoffIso,
+    cutoffDateLabel: cutoffObj ? formatDisplayDate_(cutoffObj) : '31-Jan-2027',
+    effectiveDateIso: effectiveIso,
+    effectiveDateLabel: effectiveObj ? formatDisplayDate_(effectiveObj) : CONFIG.EFFECTIVE_DATE_LABEL,
+    portalOpen: portalOpen,
+    updatedAt: String(saved.updatedAt || ''),
+    lastArchivedBatch: String(saved.lastArchivedBatch || '')
+  };
+}
+
+function getPfEffectiveDateLabel_() {
+  return getPfCycleConfig_().effectiveDateLabel || CONFIG.EFFECTIVE_DATE_LABEL;
+}
+
 function getEndOfCurrentMonth_() {
+  const cycle = getPfCycleConfig_();
+  const cutoffObj = parseIsoDateLocal_(cycle.cutoffDateIso);
+  if (cutoffObj) return cutoffObj;
   const todayStr = Utilities.formatDate(new Date(), CONFIG.TIMEZONE, 'yyyy-MM-dd');
   const parts = todayStr.split('-');
   const year = parseInt(parts[0], 10);
@@ -8540,6 +8712,670 @@ function getEndOfCurrentMonth_() {
 
 function formatDisplayDate_(dateObj) {
   return Utilities.formatDate(dateObj, Session.getScriptTimeZone(), 'dd-MMM-yyyy');
+}
+
+function getOrCreatePfBatchesSheet_(ss) {
+  let sh = ss.getSheetByName(CONFIG.BATCHES_SHEET_NAME);
+  if (!sh) {
+    sh = ss.insertSheet(CONFIG.BATCHES_SHEET_NAME);
+    const headers = [
+      'Batch Effective Date',
+      'SL',
+      'Clock Number',
+      'Employee Name',
+      'Rank',
+      'Joining Date',
+      'Cutoff Date',
+      'Submitted At',
+      'Submission ID',
+      'Status',
+      'Decision Date'
+    ];
+    sh.getRange(1, 1, 1, headers.length)
+      .setValues([headers])
+      .setBackground('#0f172a')
+      .setFontColor('#ffffff')
+      .setFontWeight('bold')
+      .setHorizontalAlignment('center')
+      .setVerticalAlignment('center');
+    sh.setRowHeight(1, 28);
+    sh.setFrozenRows(1);
+    const widths = [145, 55, 105, 200, 150, 110, 110, 165, 150, 105, 120];
+    for (let c = 0; c < widths.length; c++) {
+      sh.setColumnWidth(c + 1, widths[c]);
+    }
+    try { sh.setTabColor('#d97706'); } catch (_) {}
+  }
+  return sh;
+}
+
+function getPfPendingClockMap_(ss) {
+  const map = {};
+  if (!ss) return map;
+  const sh = ss.getSheetByName(CONFIG.BATCHES_SHEET_NAME);
+  if (!sh || sh.getLastRow() < 2) return map;
+  const rows = sh.getRange(2, 1, sh.getLastRow() - 1, 10).getDisplayValues();
+  for (let i = 0; i < rows.length; i++) {
+    const status = String(rows[i][9] || '').trim().toLowerCase();
+    if (status !== 'pending') continue;
+    const batchDate = String(rows[i][0] || '').trim();
+    const clk = normalizeClockInput_(rows[i][2]);
+    if (!clk) continue;
+    map[clk] = batchDate;
+    if (/^\d+$/.test(clk)) {
+      const stripped = clk.replace(/^0+/, '') || '0';
+      if (!map[stripped]) map[stripped] = batchDate;
+    }
+  }
+  return map;
+}
+
+function findPendingBatchRecord_(ss, clock) {
+  if (!ss) return null;
+  const sh = ss.getSheetByName(CONFIG.BATCHES_SHEET_NAME);
+  if (!sh || sh.getLastRow() < 2) return null;
+  const normTarget = normalizeClockInput_(clock);
+  if (!normTarget) return null;
+  const strippedTarget = /^\d+$/.test(normTarget) ? (normTarget.replace(/^0+/, '') || '0') : '';
+  const rows = sh.getRange(2, 1, sh.getLastRow() - 1, 10).getDisplayValues();
+  let fallback = null;
+  for (let i = rows.length - 1; i >= 0; i--) {
+    const status = String(rows[i][9] || '').trim().toLowerCase();
+    if (status !== 'pending') continue;
+    const rowClk = normalizeClockInput_(rows[i][2]);
+    if (!rowClk) continue;
+    if (rowClk === normTarget) {
+      return {
+        row: 2 + i,
+        batchDate: String(rows[i][0] || '').trim(),
+        sl: String(rows[i][1] || '').trim(),
+        clock: rowClk,
+        status: 'Pending'
+      };
+    }
+    if (!fallback && strippedTarget && /^\d+$/.test(rowClk) && (rowClk.replace(/^0+/, '') || '0') === strippedTarget) {
+      fallback = {
+        row: 2 + i,
+        batchDate: String(rows[i][0] || '').trim(),
+        sl: String(rows[i][1] || '').trim(),
+        clock: rowClk,
+        status: 'Pending'
+      };
+    }
+  }
+  return fallback;
+}
+
+function getInactiveGuardClockSet_(ss) {
+  const set = {};
+  if (!ss) return set;
+
+  // Prefer GuardMaster Inactive tab (authoritative split tab)
+  const inactName = typeof GUARD_MASTER_INACTIVE_TAB_ !== 'undefined' ? GUARD_MASTER_INACTIVE_TAB_ : 'GuardMaster Inactive';
+  const inactSheet = ss.getSheetByName(inactName);
+  if (inactSheet && inactSheet.getLastRow() >= 3) {
+    const hdr = getGuardsMasterHeaderIndexMap_(inactSheet);
+    const clockCol = hdr.map['clock number'] || hdr.map['clock no'] || hdr.map['clock'] || 2;
+    const vals = inactSheet.getRange(3, clockCol, inactSheet.getLastRow() - 2, 1).getDisplayValues();
+    for (let i = 0; i < vals.length; i++) {
+      const clk = normalizeClockInput_(vals[i][0]);
+      if (!clk) continue;
+      set[clk] = true;
+      if (/^\d+$/.test(clk)) set[clk.replace(/^0+/, '') || '0'] = true;
+    }
+    return set;
+  }
+
+  // Fallback to GuardsMaster Employment Status column
+  const gmSheet = getGuardsMasterSheet_(ss);
+  if (gmSheet) {
+    const hdr = getGuardsMasterHeaderIndexMap_(gmSheet);
+    const clockCol = hdr.map['clock number'] || hdr.map['clock no'] || hdr.map['clock'] || 2;
+    const statusCol = hdr.map['employment status'] || hdr.map['guard status'] || hdr.map['active status'] || 0;
+    if (statusCol >= 1 && gmSheet.getLastRow() >= 3) {
+      const rowCount = gmSheet.getLastRow() - 2;
+      const clks = gmSheet.getRange(3, clockCol, rowCount, 1).getDisplayValues();
+      const sts = gmSheet.getRange(3, statusCol, rowCount, 1).getDisplayValues();
+      for (let i = 0; i < rowCount; i++) {
+        const sv = String(sts[i][0] || '').trim().toLowerCase();
+        if (sv.indexOf('inactive') !== -1 || sv.indexOf('resign') !== -1) {
+          const clk = normalizeClockInput_(clks[i][0]);
+          if (!clk) continue;
+          set[clk] = true;
+          if (/^\d+$/.test(clk)) set[clk.replace(/^0+/, '') || '0'] = true;
+        }
+      }
+    }
+  }
+  return set;
+}
+
+function handleGetPfManagerState_() {
+  const ss = getPfSpreadsheet_();
+  const cycle = getPfCycleConfig_();
+  const destSheet = ss.getSheetByName(CONFIG.DEST_SHEET_NAME);
+  let listSubmittedCount = 0;
+  if (destSheet) {
+    const numRows = CONFIG.DEST_END_ROW - CONFIG.DEST_START_ROW + 1;
+    const colB = destSheet.getRange(CONFIG.DEST_START_ROW, 2, numRows, 1).getDisplayValues();
+    for (let i = 0; i < colB.length; i++) {
+      if (normalizeClockInput_(colB[i][0])) listSubmittedCount++;
+    }
+  }
+
+  const batchMap = {};
+  const batchOrder = [];
+  let pendingTotal = 0;
+  let heldTotal = 0;
+  let approvedTotal = 0;
+
+  const sh = ss.getSheetByName(CONFIG.BATCHES_SHEET_NAME);
+  if (sh && sh.getLastRow() >= 2) {
+    const rows = sh.getRange(2, 1, sh.getLastRow() - 1, 11).getDisplayValues();
+    for (let i = 0; i < rows.length; i++) {
+      const batchDate = String(rows[i][0] || '').trim() || 'Unknown';
+      const statusRaw = String(rows[i][9] || '').trim() || 'Pending';
+      const statusLow = statusRaw.toLowerCase();
+      if (statusLow === 'pending') pendingTotal++;
+      else if (statusLow === 'held') heldTotal++;
+      else if (statusLow === 'approved') approvedTotal++;
+
+      if (!batchMap[batchDate]) {
+        batchMap[batchDate] = {
+          batchDate: batchDate,
+          pendingCount: 0,
+          heldCount: 0,
+          approvedCount: 0,
+          totalCount: 0,
+          cutoffDate: String(rows[i][6] || '').trim(),
+          decisionDate: '',
+          members: []
+        };
+        batchOrder.push(batchDate);
+      }
+      const b = batchMap[batchDate];
+      b.totalCount++;
+      if (statusLow === 'pending') b.pendingCount++;
+      else if (statusLow === 'held') b.heldCount++;
+      else if (statusLow === 'approved') b.approvedCount++;
+      if (rows[i][10]) b.decisionDate = String(rows[i][10]).trim();
+      b.members.push({
+        row: 2 + i,
+        sl: String(rows[i][1] || '').trim(),
+        clock: normalizeClockInput_(rows[i][2]),
+        name: String(rows[i][3] || '').trim(),
+        rank: String(rows[i][4] || '').trim(),
+        joiningDate: String(rows[i][5] || '').trim(),
+        submittedAt: String(rows[i][7] || '').trim(),
+        submissionId: String(rows[i][8] || '').trim(),
+        status: statusRaw,
+        decisionDate: String(rows[i][10] || '').trim()
+      });
+    }
+  }
+
+  const allBatches = batchOrder.map(function (k) { return batchMap[k]; }).reverse();
+  const pendingBatches = allBatches.filter(function (b) { return b.pendingCount > 0 || b.heldCount > 0; });
+  const approvedBatches = allBatches.filter(function (b) { return b.approvedCount > 0 && b.pendingCount === 0 && b.heldCount === 0; });
+
+  return {
+    ok: true,
+    cycle: cycle,
+    listSubmittedCount: listSubmittedCount,
+    totalSlots: CONFIG.DEST_END_ROW - CONFIG.DEST_START_ROW + 1,
+    hasArchivedBatches: batchOrder.length > 0,
+    pendingTotal: pendingTotal,
+    heldTotal: heldTotal,
+    approvedTotal: approvedTotal,
+    pendingBatches: pendingBatches,
+    approvedBatches: approvedBatches,
+    fetchedAt: Utilities.formatDate(new Date(), CONFIG.TIMEZONE, 'dd-MMM-yyyy, hh:mm:ss a')
+  };
+}
+
+function handleSavePfCycle_(payload) {
+  const opts = payload || {};
+  const current = getPfCycleConfig_();
+  const nextCutoffIso = opts.cutoffDateIso ? String(opts.cutoffDateIso).trim() : current.cutoffDateIso;
+  const nextEffectiveIso = opts.effectiveDateIso ? String(opts.effectiveDateIso).trim() : current.effectiveDateIso;
+  if (!parseIsoDateLocal_(nextCutoffIso)) {
+    return { ok: false, code: 'INVALID_DATE', message: 'Invalid Cutoff Date. Use YYYY-MM-DD format.' };
+  }
+  if (!parseIsoDateLocal_(nextEffectiveIso)) {
+    return { ok: false, code: 'INVALID_DATE', message: 'Invalid Effective Date. Use YYYY-MM-DD format.' };
+  }
+  const portalOpen = opts.portalOpen === undefined ? current.portalOpen : Boolean(opts.portalOpen);
+  const nowStr = Utilities.formatDate(new Date(), CONFIG.TIMEZONE, 'dd-MMM-yyyy, hh:mm a');
+
+  PropertiesService.getScriptProperties().setProperty(
+    CONFIG.CYCLE_PROP_KEY,
+    JSON.stringify({
+      cutoffDateIso: nextCutoffIso,
+      effectiveDateIso: nextEffectiveIso,
+      portalOpen: portalOpen,
+      updatedAt: nowStr,
+      lastArchivedBatch: current.lastArchivedBatch
+    })
+  );
+
+  const stateRes = handleGetPfManagerState_();
+  stateRes.message = 'PF cycle updated: Cutoff ' + stateRes.cycle.cutoffDateLabel + ', Effective ' + stateRes.cycle.effectiveDateLabel + ' (' + (portalOpen ? 'Open' : 'Closed') + ').';
+  return stateRes;
+}
+
+function handleArchiveAndStartNextPfCycle_(payload) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const opts = payload || {};
+    const ss = getPfSpreadsheet_();
+    const destSheet = ss.getSheetByName(CONFIG.DEST_SHEET_NAME);
+    if (!destSheet) {
+      return { ok: false, code: 'NOT_FOUND', message: 'List tab was not found.' };
+    }
+
+    const current = getPfCycleConfig_();
+    const closingLabel = String(opts.closingBatchLabel || '').trim() || current.effectiveDateLabel;
+    const batchSh = getOrCreatePfBatchesSheet_(ss);
+
+    // Build lookup of latest Submission ID & timestamp from _SubmissionLogs
+    const logMetaByClock = {};
+    const logSheet = ss.getSheetByName(CONFIG.LOG_SHEET_NAME);
+    if (logSheet && logSheet.getLastRow() >= 2) {
+      const logRows = logSheet.getRange(2, 1, logSheet.getLastRow() - 1, 7).getDisplayValues();
+      for (let i = 0; i < logRows.length; i++) {
+        const clk = normalizeClockInput_(logRows[i][1]);
+        if (!clk) continue;
+        logMetaByClock[clk] = {
+          submissionId: String(logRows[i][0] || '').trim(),
+          submittedAt: String(logRows[i][6] || logRows[i][5] || '').trim()
+        };
+      }
+    }
+
+    // Build existing (batchDate|clock) set so re-running never duplicates
+    const existingKeys = {};
+    if (batchSh.getLastRow() >= 2) {
+      const exRows = batchSh.getRange(2, 1, batchSh.getLastRow() - 1, 3).getDisplayValues();
+      for (let i = 0; i < exRows.length; i++) {
+        const k = String(exRows[i][0] || '').trim().toLowerCase() + '|' + normalizeClockInput_(exRows[i][2]);
+        existingKeys[k] = true;
+      }
+    }
+
+    // Read List tab rows (DEST_START_ROW..DEST_END_ROW)
+    const numRows = CONFIG.DEST_END_ROW - CONFIG.DEST_START_ROW + 1;
+    const lastCol = Math.min(Math.max(destSheet.getLastColumn(), 6), 12);
+    const listHdr = destSheet.getRange(Math.max(1, CONFIG.DEST_START_ROW - 1), 1, 1, lastCol).getDisplayValues()[0];
+    let nameCol = 2; // C
+    let rankCol = 3; // D
+    let joinCol = 4; // E
+    for (let c = 0; c < listHdr.length; c++) {
+      const hk = normalizeHeaderKey_(listHdr[c]);
+      if (hk.indexOf('name') !== -1) nameCol = c;
+      else if (hk.indexOf('rank') !== -1 || hk.indexOf('designation') !== -1) rankCol = c;
+      else if (hk.indexOf('join') !== -1) joinCol = c;
+    }
+
+    const listDisp = destSheet.getRange(CONFIG.DEST_START_ROW, 1, numRows, lastCol).getDisplayValues();
+    const toAppend = [];
+    const closingLow = closingLabel.toLowerCase();
+    for (let i = 0; i < listDisp.length; i++) {
+      const clk = normalizeClockInput_(listDisp[i][1]);
+      if (!clk) continue;
+      const dedupeKey = closingLow + '|' + clk;
+      if (existingKeys[dedupeKey]) continue;
+      const emp = findEmployeeByClock_(ss, clk);
+      const sl = String(listDisp[i][0] || (i + 1)).trim();
+      const name = cleanFieldValue_(listDisp[i][nameCol]) || (emp ? emp.name : '');
+      const rank = cleanFieldValue_(listDisp[i][rankCol]) || (emp ? emp.rank : '');
+      const joinDate = cleanFieldValue_(listDisp[i][joinCol]) || (emp ? emp.joiningDate : '');
+      const logMeta = logMetaByClock[clk] || { submissionId: '', submittedAt: '' };
+      toAppend.push([
+        closingLabel,
+        sl,
+        clk,
+        name,
+        rank,
+        joinDate,
+        String(opts.closingCutoffLabel || '').trim(),
+        logMeta.submittedAt,
+        logMeta.submissionId,
+        'Pending',
+        ''
+      ]);
+      existingKeys[dedupeKey] = true;
+    }
+
+    if (toAppend.length === 0 && opts.allowEmpty !== true) {
+      return {
+        ok: false,
+        code: 'EMPTY_LIST',
+        message: 'No submitted rows found in the List tab to archive.'
+      };
+    }
+
+    if (toAppend.length > 0) {
+      const startRow = batchSh.getLastRow() + 1;
+      batchSh.getRange(startRow, 3, toAppend.length, 1).setNumberFormat('@');
+      batchSh.getRange(startRow, 1, toAppend.length, 11).setValues(toAppend)
+        .setFontSize(9.5)
+        .setVerticalAlignment('middle');
+      batchSh.getRange(startRow, 10, toAppend.length, 1)
+        .setBackground('#fef3c7')
+        .setFontColor('#92400e')
+        .setFontWeight('bold')
+        .setHorizontalAlignment('center');
+      batchSh.getRange(startRow, 2, toAppend.length, 2).setHorizontalAlignment('center');
+    }
+
+    // Clear ONLY Column B (Clock) inside List so formulas in Columns C:G remain 100% intact
+    destSheet.getRange(CONFIG.DEST_START_ROW, 2, numRows, 1).clearContent();
+
+    // Update cycle dates: explicit values from UI if provided, else keep/advance cleanly
+    const nextCutoffIso = parseIsoDateLocal_(opts.nextCutoffDateIso)
+      ? String(opts.nextCutoffDateIso).trim()
+      : (opts.autoAdvance ? computeNextMonthCycle_(current.effectiveDateIso).cutoffDateIso : current.cutoffDateIso);
+    const nextEffectiveIso = parseIsoDateLocal_(opts.nextEffectiveDateIso)
+      ? String(opts.nextEffectiveDateIso).trim()
+      : (opts.autoAdvance ? computeNextMonthCycle_(current.effectiveDateIso).effectiveDateIso : current.effectiveDateIso);
+    const nextOpen = opts.openPortal === undefined ? true : Boolean(opts.openPortal);
+    const nowStr = Utilities.formatDate(new Date(), CONFIG.TIMEZONE, 'dd-MMM-yyyy, hh:mm a');
+
+    PropertiesService.getScriptProperties().setProperty(
+      CONFIG.CYCLE_PROP_KEY,
+      JSON.stringify({
+        cutoffDateIso: nextCutoffIso,
+        effectiveDateIso: nextEffectiveIso,
+        portalOpen: nextOpen,
+        updatedAt: nowStr,
+        lastArchivedBatch: closingLabel
+      })
+    );
+
+    SpreadsheetApp.flush();
+
+    const stateRes = handleGetPfManagerState_();
+    stateRes.archivedCount = toAppend.length;
+    stateRes.closingBatchLabel = closingLabel;
+    stateRes.message = 'Archived ' + toAppend.length + ' guard(s) as PF Pending (Batch ' + closingLabel + '). List tab cleared and active cycle set to Cutoff ' + stateRes.cycle.cutoffDateLabel + ' → Effective ' + stateRes.cycle.effectiveDateLabel + '.';
+    return stateRes;
+  } finally {
+    try { lock.releaseLock(); } catch (_) {}
+  }
+}
+
+function appendApprovedToPfActivated_(ss, approvedEntries) {
+  if (!approvedEntries || approvedEntries.length === 0) return { added: 0, skipped: 0 };
+  let pfSheet = ss.getSheetByName(CONFIG.PF_ACTIVATED_SHEET_NAME);
+  if (!pfSheet) {
+    pfSheet = ss.insertSheet(CONFIG.PF_ACTIVATED_SHEET_NAME);
+    pfSheet.getRange(3, 1, 1, 4).setValues([['SL', 'Clock Number', 'Name', 'Rank']]).setFontWeight('bold');
+  }
+  const lastRow = Math.max(pfSheet.getLastRow(), 3);
+  const lastCol = Math.min(Math.max(pfSheet.getLastColumn(), 4), 10);
+  const sampleRows = Math.min(lastRow, 10);
+  const sample = pfSheet.getRange(1, 1, sampleRows, lastCol).getDisplayValues();
+  let clockCol = 2; // 1-based Col B default
+  let slCol = 1;
+  let nameCol = 3;
+  let rankCol = 4;
+  let startRow = 4;
+
+  for (let r = 0; r < sample.length; r++) {
+    let found = false;
+    for (let c = 0; c < sample[r].length; c++) {
+      const lbl = String(sample[r][c] || '').trim().toLowerCase();
+      if (lbl === 'clock' || lbl === 'clock number' || lbl === 'employee numbers') {
+        clockCol = c + 1;
+        startRow = r + 2;
+        found = true;
+      } else if (lbl === 'sl' || lbl === 'sl.') {
+        slCol = c + 1;
+      } else if (lbl.indexOf('name') !== -1) {
+        nameCol = c + 1;
+      } else if (lbl.indexOf('rank') !== -1 || lbl.indexOf('designation') !== -1) {
+        rankCol = c + 1;
+      }
+    }
+    if (found) break;
+  }
+
+  const existingSet = {};
+  let maxSl = 0;
+  let insertRow = startRow;
+  if (pfSheet.getLastRow() >= startRow) {
+    const existingCount = pfSheet.getLastRow() - startRow + 1;
+    const scanCols = Math.max(slCol, clockCol);
+    const existing = pfSheet.getRange(startRow, 1, existingCount, scanCols).getDisplayValues();
+    for (let i = 0; i < existing.length; i++) {
+      const slNum = parseInt(String(existing[i][slCol - 1] || '').trim(), 10);
+      if (!isNaN(slNum) && slNum > maxSl) maxSl = slNum;
+      const clk = normalizeClockInput_(existing[i][clockCol - 1]);
+      if (clk) {
+        existingSet[clk] = true;
+        if (/^\d+$/.test(clk)) existingSet[clk.replace(/^0+/, '') || '0'] = true;
+        insertRow = startRow + i + 1;
+      }
+    }
+  }
+
+  const writeCols = Math.max(lastCol, slCol, clockCol, nameCol, rankCol);
+  const newRows = [];
+  let skipped = 0;
+  for (let i = 0; i < approvedEntries.length; i++) {
+    const e = approvedEntries[i];
+    const clk = normalizeClockInput_(e.clock);
+    if (!clk) continue;
+    const stripped = /^\d+$/.test(clk) ? (clk.replace(/^0+/, '') || '0') : '';
+    if (existingSet[clk] || (stripped && existingSet[stripped])) {
+      skipped++;
+      continue;
+    }
+    const row = new Array(writeCols).fill('');
+    if (slCol >= 1 && slCol <= writeCols) row[slCol - 1] = ++maxSl;
+    if (clockCol >= 1 && clockCol <= writeCols) row[clockCol - 1] = clk;
+    if (nameCol >= 1 && nameCol <= writeCols) row[nameCol - 1] = e.name || '';
+    if (rankCol >= 1 && rankCol <= writeCols) row[rankCol - 1] = e.rank || '';
+    newRows.push(row);
+    existingSet[clk] = true;
+    if (stripped) existingSet[stripped] = true;
+  }
+
+  if (newRows.length > 0) {
+    if (pfSheet.getMaxRows() < insertRow + newRows.length - 1) {
+      pfSheet.insertRowsAfter(pfSheet.getMaxRows(), (insertRow + newRows.length - 1) - pfSheet.getMaxRows());
+    }
+    pfSheet.getRange(insertRow, clockCol, newRows.length, 1).setNumberFormat('@');
+    pfSheet.getRange(insertRow, 1, newRows.length, writeCols).setValues(newRows);
+  }
+  return { added: newRows.length, skipped: skipped };
+}
+
+function markApprovedInGuardsMaster_(ss, clockSet, strippedSet) {
+  const gmSheet = getGuardsMasterSheet_(ss);
+  if (!gmSheet || gmSheet.getLastRow() < 3) return 0;
+  const rowCount = gmSheet.getLastRow() - 2;
+  const clks = gmSheet.getRange(3, 2, rowCount, 1).getDisplayValues(); // Col B
+  const pfRange = gmSheet.getRange(3, 7, rowCount, 2); // Col G (PF Status), Col H (PF Activated)
+  const pfVals = pfRange.getDisplayValues();
+  const pfBgs = pfRange.getBackgrounds();
+  let updated = 0;
+
+  for (let i = 0; i < rowCount; i++) {
+    const clk = normalizeClockInput_(clks[i][0]);
+    if (!clk) continue;
+    const stripped = /^\d+$/.test(clk) ? (clk.replace(/^0+/, '') || '0') : '';
+    if (clockSet[clk] || (stripped && strippedSet[stripped])) {
+      pfVals[i][0] = 'PF Activated';
+      pfVals[i][1] = 'Yes';
+      pfBgs[i][0] = '#d1fae5';
+      updated++;
+    }
+  }
+  if (updated > 0) {
+    pfRange.setValues(pfVals);
+    gmSheet.getRange(3, 7, rowCount, 1).setBackgrounds(pfBgs.map(function (r) { return [r[0]]; }));
+  }
+  return updated;
+}
+
+function handleApprovePfBatch_(payload) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const opts = payload || {};
+    const batchDate = String(opts.batchDate || '').trim();
+    if (!batchDate) {
+      return { ok: false, code: 'MISSING_BATCH', message: 'Select a pending batch to approve.' };
+    }
+    const holdArr = Array.isArray(opts.holdClocks) ? opts.holdClocks : [];
+    const holdSet = {};
+    for (let h = 0; h < holdArr.length; h++) {
+      const c = normalizeClockInput_(holdArr[h]);
+      if (c) holdSet[c] = true;
+    }
+
+    const ss = getPfSpreadsheet_();
+    const sh = ss.getSheetByName(CONFIG.BATCHES_SHEET_NAME);
+    if (!sh || sh.getLastRow() < 2) {
+      return { ok: false, code: 'NO_BATCHES', message: 'No pending PF batches found.' };
+    }
+
+    const rowCount = sh.getLastRow() - 1;
+    const data = sh.getRange(2, 1, rowCount, 11).getDisplayValues();
+    const decisionDate = Utilities.formatDate(new Date(), CONFIG.TIMEZONE, 'dd-MMM-yyyy');
+    const approvedEntries = [];
+    const clockSet = {};
+    const strippedSet = {};
+    let heldCount = 0;
+    let changed = false;
+
+    const statusOut = [];
+    const statusBgs = [];
+    const statusColors = [];
+    const decisionOut = [];
+
+    for (let i = 0; i < rowCount; i++) {
+      const rowBatch = String(data[i][0] || '').trim();
+      const rowStatus = String(data[i][9] || '').trim() || 'Pending';
+      const rowLow = rowStatus.toLowerCase();
+      const clk = normalizeClockInput_(data[i][2]);
+      let nextStatus = rowStatus;
+      let nextDecision = String(data[i][10] || '').trim();
+
+      if (rowBatch === batchDate && (rowLow === 'pending' || rowLow === 'held')) {
+        if (holdSet[clk]) {
+          nextStatus = 'Held';
+          nextDecision = decisionDate;
+          heldCount++;
+          changed = true;
+        } else {
+          nextStatus = 'Approved';
+          nextDecision = decisionDate;
+          approvedEntries.push({
+            clock: clk,
+            name: String(data[i][3] || '').trim(),
+            rank: String(data[i][4] || '').trim()
+          });
+          clockSet[clk] = true;
+          if (/^\d+$/.test(clk)) strippedSet[clk.replace(/^0+/, '') || '0'] = true;
+          changed = true;
+        }
+      }
+
+      statusOut.push([nextStatus]);
+      decisionOut.push([nextDecision]);
+      const nLow = nextStatus.toLowerCase();
+      if (nLow === 'approved') {
+        statusBgs.push(['#d1fae5']);
+        statusColors.push(['#065f46']);
+      } else if (nLow === 'held') {
+        statusBgs.push(['#fee2e2']);
+        statusColors.push(['#991b1b']);
+      } else {
+        statusBgs.push(['#fef3c7']);
+        statusColors.push(['#92400e']);
+      }
+    }
+
+    if (!changed || approvedEntries.length === 0) {
+      if (heldCount === 0) {
+        return { ok: false, code: 'NOTHING_TO_APPROVE', message: 'No pending guards found in Batch ' + batchDate + '.' };
+      }
+    }
+
+    sh.getRange(2, 10, rowCount, 1)
+      .setValues(statusOut)
+      .setBackgrounds(statusBgs)
+      .setFontColors(statusColors)
+      .setFontWeight('bold')
+      .setHorizontalAlignment('center');
+    sh.getRange(2, 11, rowCount, 1).setValues(decisionOut);
+
+    const pfAddRes = appendApprovedToPfActivated_(ss, approvedEntries);
+    const gmUpdated = markApprovedInGuardsMaster_(ss, clockSet, strippedSet);
+    SpreadsheetApp.flush();
+
+    try { syncGuardMasterActiveInactiveTabs_(ss); } catch (_) {}
+
+    const stateRes = handleGetPfManagerState_();
+    stateRes.approvedCount = approvedEntries.length;
+    stateRes.heldCount = heldCount;
+    stateRes.pfActivatedAdded = pfAddRes.added;
+    stateRes.guardsMasterUpdated = gmUpdated;
+    stateRes.message =
+      'Approved ' + approvedEntries.length + ' guard(s) in Batch ' + batchDate +
+      ' (PFactivated +' + pfAddRes.added + ', GuardsMaster updated: ' + gmUpdated +
+      (heldCount > 0 ? ', Held: ' + heldCount : '') + ').';
+    return stateRes;
+  } finally {
+    try { lock.releaseLock(); } catch (_) {}
+  }
+}
+
+function handleUpdatePfBatchRowStatus_(payload) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const opts = payload || {};
+    const batchDate = String(opts.batchDate || '').trim();
+    const clock = normalizeClockInput_(opts.clock);
+    const targetStatus = String(opts.status || '').trim();
+    if (!batchDate || !clock || (targetStatus !== 'Pending' && targetStatus !== 'Held')) {
+      return { ok: false, code: 'INVALID_INPUT', message: 'Invalid batch row update.' };
+    }
+    const ss = getPfSpreadsheet_();
+    const sh = ss.getSheetByName(CONFIG.BATCHES_SHEET_NAME);
+    if (!sh || sh.getLastRow() < 2) {
+      return { ok: false, code: 'NO_BATCHES', message: 'PF_Batches tab is empty.' };
+    }
+    const rowCount = sh.getLastRow() - 1;
+    const rows = sh.getRange(2, 1, rowCount, 10).getDisplayValues();
+    let updated = false;
+    for (let i = 0; i < rowCount; i++) {
+      if (String(rows[i][0] || '').trim() === batchDate && normalizeClockInput_(rows[i][2]) === clock) {
+        const curLow = String(rows[i][9] || '').toLowerCase();
+        if (curLow === 'approved') continue;
+        const cell = sh.getRange(2 + i, 10);
+        cell.setValue(targetStatus)
+          .setBackground(targetStatus === 'Held' ? '#fee2e2' : '#fef3c7')
+          .setFontColor(targetStatus === 'Held' ? '#991b1b' : '#92400e')
+          .setFontWeight('bold')
+          .setHorizontalAlignment('center');
+        updated = true;
+        break;
+      }
+    }
+    if (!updated) {
+      return { ok: false, code: 'NOT_FOUND', message: 'Matching pending/held row not found.' };
+    }
+    const stateRes = handleGetPfManagerState_();
+    stateRes.message = 'Updated ' + clock + ' to ' + targetStatus + '.';
+    return stateRes;
+  } finally {
+    try { lock.releaseLock(); } catch (_) {}
+  }
 }
 
 function calculateDatedifParts_(startDate, endDate) {
