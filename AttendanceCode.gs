@@ -24,8 +24,10 @@ const ATT_CONFIG = {
   MAIL_RETENTION_DAYS: 60,
   PHOTO_FOLDER_ID: '1LyP990yFRv4xwMRomUtl0WebfUMxD95T',
   SHEETS: {
-    ATTENDANCE: 'Attendance',
-    MAIL_LOGS: 'MailLogs'
+    ATTENDANCE: 'Att',
+    ATTENDANCE_LEGACY: 'Attendance',
+    MAIL_LOGS: 'Mail',
+    MAIL_LOGS_LEGACY: 'MailLogs'
   },
   ATTENDANCE_HEADERS: [
     'ID', 'Personnel ID', 'Personnel Code', 'Officer Name', 'Duty Post',
@@ -284,16 +286,261 @@ function authorizeSheetsAndMail() {
   );
 }
 
+const SHEET_CATALOG_ = [
+  {
+    key: 'guards',
+    shortName: 'Guards',
+    legacyNames: ['GuardsMaster'],
+    category: 'core',
+    tabColor: '#0f172a',
+    headerBg: '#0f172a',
+    keepVisible: true,
+    modules: 'Master Directory, Guard Info, ID Card, PF, Recruitment Bill, Nominal Roll',
+    description: 'Master guard directory (EN/BN info, NID, phone, bank & PF status). Kept as the only visible tab.'
+  },
+  {
+    key: 'active',
+    shortName: 'Active',
+    legacyNames: ['GuardMaster Active'],
+    category: 'core',
+    tabColor: '#16a34a',
+    headerBg: '#064e3b',
+    keepVisible: false,
+    modules: 'Active Guard Directory, Payroll Sync',
+    description: 'Auto-synced list of active guards (latest Wage Summary + newer clocks).'
+  },
+  {
+    key: 'inactive',
+    shortName: 'Inactive',
+    legacyNames: ['GuardMaster Inactive'],
+    category: 'core',
+    tabColor: '#dc2626',
+    headerBg: '#7f1d1d',
+    keepVisible: false,
+    modules: 'PF Eligibility Block, Resignation Records',
+    description: 'Auto-synced list of inactive or resigned guards for records and PF blocking.'
+  },
+  {
+    key: 'att',
+    shortName: 'Att',
+    legacyNames: ['Attendance'],
+    category: 'ops',
+    tabColor: '#059669',
+    headerBg: '#064e3b',
+    keepVisible: false,
+    modules: 'Patrol Attendance, Check-In/Out, GPS & Selfies',
+    description: 'Daily officer duty check-in/out records, GPS coordinates, and selfie URLs.'
+  },
+  {
+    key: 'mail',
+    shortName: 'Mail',
+    legacyNames: ['MailLogs'],
+    category: 'ops',
+    tabColor: '#0284c7',
+    headerBg: '#0369a1',
+    keepVisible: false,
+    modules: 'Attendance Email Reports Audit',
+    description: 'Log of sent PDF/DOC/CSV attendance report emails (60-day retention).'
+  },
+  {
+    key: 'wages',
+    shortName: 'Wages',
+    legacyNames: [],
+    category: 'ops',
+    tabColor: '#d97706',
+    headerBg: '#92400e',
+    keepVisible: false,
+    modules: 'Monthly Wages Lookup, Active Split Sync',
+    description: 'Latest month salary summary imported from forwarded Wage Summary emails.'
+  },
+  {
+    key: 'iddata',
+    shortName: 'IDData',
+    legacyNames: ['ID_User_Data'],
+    category: 'ops',
+    tabColor: '#0d9488',
+    headerBg: '#0f766e',
+    keepVisible: false,
+    modules: 'ID Card Generator, Guard Info Merge',
+    description: 'Saved user-entered ID card edits (Bangla name, phone, blood, NID, address).'
+  },
+  {
+    key: 'nrguards',
+    shortName: 'NRGuards',
+    legacyNames: ['User Saved Guards'],
+    category: 'nr',
+    tabColor: '#0891b2',
+    headerBg: '#155e75',
+    keepVisible: false,
+    modules: 'Nominal Roll Custom Guards',
+    description: 'Extra guards added from Nominal Roll that are not yet in Guards master.'
+  },
+  {
+    key: 'pfdata',
+    shortName: 'PFData',
+    legacyNames: ['Data'],
+    category: 'pf',
+    tabColor: '#334155',
+    headerBg: '#1e293b',
+    keepVisible: false,
+    modules: 'PF Directory Fallback',
+    description: 'Legacy/fallback PF employee source sheet.'
+  },
+  {
+    key: 'pfactive',
+    shortName: 'PFActive',
+    legacyNames: ['PFactivated'],
+    category: 'pf',
+    tabColor: '#9333ea',
+    headerBg: '#6b21a8',
+    keepVisible: false,
+    modules: 'PF Portal, Active PF Verification',
+    description: 'Guards with activated Provident Fund accounts.'
+  },
+  {
+    key: 'pflist',
+    shortName: 'PFList',
+    legacyNames: ['List'],
+    category: 'pf',
+    tabColor: '#15803d',
+    headerBg: '#14532d',
+    keepVisible: false,
+    modules: 'PF Submission Form, PF Export',
+    description: 'Active PF inclusion staging list (SL 1..147) with formula columns.'
+  },
+  {
+    key: 'pfbatch',
+    shortName: 'PFBatch',
+    legacyNames: ['PF_Batches'],
+    category: 'pf',
+    tabColor: '#b45309',
+    headerBg: '#78350f',
+    keepVisible: false,
+    modules: 'PF Batch Archive & HO Approval',
+    description: 'Archived PF cycles awaiting HO approval or marked Approved/Held.'
+  },
+  {
+    key: 'pflogs',
+    shortName: 'PFLogs',
+    legacyNames: ['_SubmissionLogs'],
+    category: 'pf',
+    tabColor: '#475569',
+    headerBg: '#334155',
+    keepVisible: false,
+    modules: 'PF Submission Receipts Audit',
+    description: 'Timestamped submission receipt audit log for PF applications.'
+  }
+];
+
+const WORKBOOK_PROTECT_HIDE_PROP_ = 'WORKBOOK_LOCK_HIDE_MODE_V1';
+
+function isWorkbookProtectHideModeEnabled_() {
+  try {
+    return PropertiesService.getScriptProperties().getProperty(WORKBOOK_PROTECT_HIDE_PROP_) === '1';
+  } catch (_) {
+    return false;
+  }
+}
+
+function getCatalogEntryByKey_(key) {
+  for (let i = 0; i < SHEET_CATALOG_.length; i++) {
+    if (SHEET_CATALOG_[i].key === key) return SHEET_CATALOG_[i];
+  }
+  return null;
+}
+
+function getCatalogEntryForSheetName_(name) {
+  const raw = String(name || '').trim();
+  if (!raw) return null;
+  for (let i = 0; i < SHEET_CATALOG_.length; i++) {
+    const c = SHEET_CATALOG_[i];
+    if (c.shortName === raw) return c;
+    if (c.legacyNames && c.legacyNames.indexOf(raw) !== -1) return c;
+  }
+  if (raw.indexOf('NR-') === 0 || raw.indexOf('NR - ') === 0) {
+    const clientSlug = raw.indexOf('NR - ') === 0 ? raw.slice(5).trim() : raw.slice(3).trim();
+    return {
+      key: 'nr_client',
+      shortName: ('NR-' + clientSlug).slice(0, 99),
+      legacyNames: ['NR - ' + clientSlug],
+      category: 'nr',
+      tabColor: '#7c3aed',
+      headerBg: '#0f172a',
+      keepVisible: false,
+      modules: 'Nominal Roll Client Storage, PDF/Excel Export',
+      description: 'Saved Nominal Roll roster for client "' + clientSlug + '".'
+    };
+  }
+  return null;
+}
+
+function resolveSheetByAliases_(ss, primaryName, legacyNames) {
+  if (!ss) return null;
+  let sh = primaryName ? ss.getSheetByName(primaryName) : null;
+  if (sh) return sh;
+  const alts = Array.isArray(legacyNames) ? legacyNames : (legacyNames ? [legacyNames] : []);
+  for (let i = 0; i < alts.length; i++) {
+    sh = ss.getSheetByName(alts[i]);
+    if (sh) return sh;
+  }
+  return null;
+}
+
+function resolveSheetByKey_(ss, key) {
+  const entry = getCatalogEntryByKey_(key);
+  if (!entry) return null;
+  return resolveSheetByAliases_(ss, entry.shortName, entry.legacyNames);
+}
+
+function resolveTabNameForCreate_(ss, primaryName, legacyNames) {
+  const existing = resolveSheetByAliases_(ss, primaryName, legacyNames);
+  return existing ? existing.getName() : primaryName;
+}
+
+function ensureSheetGridCapacity_(sheet, minRows, minCols) {
+  if (!sheet) return;
+  const needRows = Math.max(1, Math.round(Number(minRows) || 1));
+  const needCols = Math.max(1, Math.round(Number(minCols) || 1));
+  const curMaxRows = sheet.getMaxRows();
+  if (curMaxRows < needRows) {
+    sheet.insertRowsAfter(curMaxRows, needRows - curMaxRows);
+  }
+  const curMaxCols = sheet.getMaxColumns();
+  if (curMaxCols < needCols) {
+    sheet.insertColumnsAfter(curMaxCols, needCols - curMaxCols);
+  }
+}
+
+function applyManagedSheetAutoState_(sheet, key) {
+  if (!sheet) return;
+  const entry = getCatalogEntryForSheetName_(sheet.getName()) || getCatalogEntryByKey_(key);
+  if (entry && entry.tabColor) {
+    try { sheet.setTabColor(entry.tabColor); } catch (_) {}
+  }
+  if (isWorkbookProtectHideModeEnabled_()) {
+    try { applyWarningProtectionToSheet_(sheet); } catch (_) {}
+    const keepVis = entry ? Boolean(entry.keepVisible) : false;
+    if (!keepVis) {
+      try {
+        const ss = sheet.getParent();
+        if (ss && ss.getSheets().length > 1) {
+          sheet.hideSheet();
+        }
+      } catch (_) {}
+    }
+  }
+}
+
 function getOrCreateSheets_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   if (!ss) {
     throw new Error('No bound Google Spreadsheet found. Open Apps Script from inside your Google Sheet (Extensions -> Apps Script).');
   }
 
-  const attendance = ensureTab_(ss, ATT_CONFIG.SHEETS.ATTENDANCE, ATT_CONFIG.ATTENDANCE_HEADERS);
+  const attendance = ensureTab_(ss, ATT_CONFIG.SHEETS.ATTENDANCE, ATT_CONFIG.ATTENDANCE_HEADERS, [ATT_CONFIG.SHEETS.ATTENDANCE_LEGACY]);
   ensureAttendancePhotoHeaders_(attendance);
 
-  const mailLogs = ensureTab_(ss, ATT_CONFIG.SHEETS.MAIL_LOGS, ATT_CONFIG.MAIL_LOG_HEADERS);
+  const mailLogs = ensureTab_(ss, ATT_CONFIG.SHEETS.MAIL_LOGS, ATT_CONFIG.MAIL_LOG_HEADERS, [ATT_CONFIG.SHEETS.MAIL_LOGS_LEGACY]);
   ensureMailLogSchema_(mailLogs);
 
   trimExtraColumns_(attendance, ATT_CONFIG.ATTENDANCE_HEADERS.length);
@@ -323,29 +570,33 @@ function ensureMailLogSchema_(sheet) {
 
 function trimExtraColumns_(sheet, expectedCols) {
   if (!sheet) return 0;
+  const minCols = Math.max(1, expectedCols, sheet.getFrozenColumns() + 1);
   const maxCols = sheet.getMaxColumns();
-  if (maxCols > expectedCols) {
-    const count = maxCols - expectedCols;
-    sheet.deleteColumns(expectedCols + 1, count);
+  if (maxCols > minCols) {
+    const count = maxCols - minCols;
+    sheet.deleteColumns(minCols + 1, count);
     return count;
   }
   return 0;
 }
 
-function ensureTab_(ss, name, headers) {
-  let sheet = ss.getSheetByName(name);
+function ensureTab_(ss, name, headers, legacyNames) {
+  let sheet = resolveSheetByAliases_(ss, name, legacyNames);
   let shouldFormat = false;
+  const isMail = name === ATT_CONFIG.SHEETS.MAIL_LOGS || name === ATT_CONFIG.SHEETS.MAIL_LOGS_LEGACY;
   if (!sheet) {
     sheet = ss.insertSheet(name);
+    ensureSheetGridCapacity_(sheet, 2, headers.length);
     sheet.appendRow(headers);
     shouldFormat = true;
   } else if (sheet.getLastRow() === 0) {
+    ensureSheetGridCapacity_(sheet, 2, headers.length);
     sheet.appendRow(headers);
     shouldFormat = true;
   }
   if (shouldFormat) {
-    const type = name === ATT_CONFIG.SHEETS.MAIL_LOGS ? 'mailLogs' : 'attendance';
-    formatSheetBeautifully_(sheet, type);
+    formatSheetBeautifully_(sheet, isMail ? 'mailLogs' : 'attendance');
+    applyManagedSheetAutoState_(sheet, isMail ? 'mail' : 'att');
   }
   return sheet;
 }
@@ -356,14 +607,20 @@ function formatSheetBeautifully_(sheet, type) {
   const headers = isMail ? ATT_CONFIG.MAIL_LOG_HEADERS : ATT_CONFIG.ATTENDANCE_HEADERS;
   const widths = isMail ? ATT_CONFIG.MAIL_LOG_COL_WIDTHS : ATT_CONFIG.ATTENDANCE_COL_WIDTHS;
   const colCount = headers.length;
+  const headerColor = isMail ? '#0369a1' : '#064e3b';
+  const borderColor = isMail ? '#0284c7' : '#047857';
+  const tabHex = isMail ? '#0284c7' : '#059669';
   const lastRow = Math.max(sheet.getLastRow(), 1);
+  ensureSheetGridCapacity_(sheet, Math.max(lastRow, 2), colCount);
+
+  try { sheet.setTabColor(tabHex); } catch (_) {}
 
   // Clean headers & freeze top row
   sheet.setFrozenRows(1);
   const headerRange = sheet.getRange(1, 1, 1, colCount);
   headerRange
     .setValues([headers])
-    .setBackground('#064e3b')
+    .setBackground(headerColor)
     .setFontColor('#ffffff')
     .setFontFamily('Arial')
     .setFontSize(10)
@@ -371,7 +628,7 @@ function formatSheetBeautifully_(sheet, type) {
     .setHorizontalAlignment('center')
     .setVerticalAlignment('middle')
     .setWrapStrategy(SpreadsheetApp.WrapStrategy.WRAP)
-    .setBorder(true, true, true, true, true, true, '#047857', SpreadsheetApp.BorderStyle.SOLID);
+    .setBorder(true, true, true, true, true, true, borderColor, SpreadsheetApp.BorderStyle.SOLID);
   sheet.setRowHeight(1, 34);
 
   // Tailored column widths
@@ -388,7 +645,7 @@ function formatSheetBeautifully_(sheet, type) {
   const bandRange = sheet.getRange(1, 1, bandingRows, colCount);
   const banding = bandRange.applyRowBanding(SpreadsheetApp.BandingTheme.LIGHT_GREY, true, false);
   banding
-    .setHeaderRowColor('#064e3b')
+    .setHeaderRowColor(headerColor)
     .setFirstRowColor('#ffffff')
     .setSecondRowColor('#f8fafc');
 
@@ -655,6 +912,7 @@ function handleCheckIn_(payload) {
       ? saveAttendancePhoto_(payload.photoBase64, sanitizeKey_(code) + '_' + dateKey + '_IN.jpg', dateKey)
       : '';
     const newRow = tabs.attendance.getLastRow() + 1;
+    ensureSheetGridCapacity_(tabs.attendance, newRow, ATT_CONFIG.ATTENDANCE_HEADERS.length);
     tabs.attendance.getRange(newRow, 3).setNumberFormat('@');
     tabs.attendance.getRange(newRow, 6, 1, 2).setNumberFormat('@');
     tabs.attendance.getRange(newRow, 9, 1, 2).setNumberFormat('@');
@@ -875,6 +1133,7 @@ function handleUpsertRecord_(payload) {
     ];
 
     const writeRow = targetRow === -1 ? (tabs.attendance.getLastRow() + 1) : targetRow;
+    ensureSheetGridCapacity_(tabs.attendance, writeRow, rowValues.length);
     tabs.attendance.getRange(writeRow, 3).setNumberFormat('@');
     tabs.attendance.getRange(writeRow, 6, 1, 2).setNumberFormat('@');
     tabs.attendance.getRange(writeRow, 9, 1, 2).setNumberFormat('@');
@@ -1996,11 +2255,16 @@ function cleanupOldAttendanceAndDriveByMonths(months) {
 
 const CONFIG = {
   SPREADSHEET_ID: '1FhK4ToZEr7UXfFcK4k-vszPcmw01ix3yuAzCL0s25ns',
-  SOURCE_SHEET_NAME: 'Data',
-  PF_ACTIVATED_SHEET_NAME: 'PFactivated',
-  DEST_SHEET_NAME: 'List',
-  BATCHES_SHEET_NAME: 'PF_Batches',
-  LOG_SHEET_NAME: '_SubmissionLogs',
+  SOURCE_SHEET_NAME: 'PFData',
+  SOURCE_SHEET_LEGACY: 'Data',
+  PF_ACTIVATED_SHEET_NAME: 'PFActive',
+  PF_ACTIVATED_SHEET_LEGACY: 'PFactivated',
+  DEST_SHEET_NAME: 'PFList',
+  DEST_SHEET_LEGACY: 'List',
+  BATCHES_SHEET_NAME: 'PFBatch',
+  BATCHES_SHEET_LEGACY: 'PF_Batches',
+  LOG_SHEET_NAME: 'PFLogs',
+  LOG_SHEET_LEGACY: '_SubmissionLogs',
   DEST_START_ROW: 4,
   DEST_END_ROW: 150,
   EFFECTIVE_DATE_LABEL: '01-Feb-2027',
@@ -2013,18 +2277,42 @@ const CONFIG = {
 
 function getGuardsMasterSheet_(ss) {
   if (!ss) return null;
-  const sh = ss.getSheetByName('GuardsMaster');
+  const sh = resolveSheetByAliases_(ss, 'Guards', ['GuardsMaster']);
   if (!sh || sh.getLastRow() < 3 || sh.getLastColumn() < 8) return null;
   return sh;
 }
 
+function getGuardsMasterRawSheet_(ss) {
+  return resolveSheetByAliases_(ss, 'Guards', ['GuardsMaster']);
+}
+
+function getPfSourceDataSheet_(ss) {
+  return resolveSheetByAliases_(ss, CONFIG.SOURCE_SHEET_NAME, [CONFIG.SOURCE_SHEET_LEGACY]);
+}
+
+function getPfActivatedSheet_(ss) {
+  return resolveSheetByAliases_(ss, CONFIG.PF_ACTIVATED_SHEET_NAME, [CONFIG.PF_ACTIVATED_SHEET_LEGACY]);
+}
+
+function getPfListSheet_(ss) {
+  return resolveSheetByAliases_(ss, CONFIG.DEST_SHEET_NAME, [CONFIG.DEST_SHEET_LEGACY]);
+}
+
+function getPfBatchesSheetExisting_(ss) {
+  return resolveSheetByAliases_(ss, CONFIG.BATCHES_SHEET_NAME, [CONFIG.BATCHES_SHEET_LEGACY]);
+}
+
+function getPfLogsSheetExisting_(ss) {
+  return resolveSheetByAliases_(ss, CONFIG.LOG_SHEET_NAME, [CONFIG.LOG_SHEET_LEGACY]);
+}
+
 function hasMergedPfTabs_(ss) {
   if (!ss) return false;
-  if (!ss.getSheetByName(CONFIG.DEST_SHEET_NAME)) return false;
+  if (!getPfListSheet_(ss)) return false;
   if (getGuardsMasterSheet_(ss)) return true;
   return Boolean(
-    ss.getSheetByName(CONFIG.SOURCE_SHEET_NAME) &&
-    ss.getSheetByName(CONFIG.PF_ACTIVATED_SHEET_NAME)
+    getPfSourceDataSheet_(ss) &&
+    getPfActivatedSheet_(ss)
   );
 }
 
@@ -2084,9 +2372,9 @@ function handleGetPfDirectory_() {
     };
   }
 
-  // Fallback to Data + PFactivated if GuardsMaster has not been built yet
+  // Fallback to PFData/Data + PFActive/PFactivated if Guards has not been built yet
   const pfSet = {};
-  const pfSheet = ss.getSheetByName(CONFIG.PF_ACTIVATED_SHEET_NAME);
+  const pfSheet = getPfActivatedSheet_(ss);
   if (pfSheet && pfSheet.getLastRow() >= 4) {
     const pfVals = pfSheet.getRange(4, 2, pfSheet.getLastRow() - 3, 1).getDisplayValues();
     for (let i = 0; i < pfVals.length; i++) {
@@ -2094,7 +2382,7 @@ function handleGetPfDirectory_() {
       if (pc) pfSet[pc] = true;
     }
   }
-  const dataSheet = ss.getSheetByName(CONFIG.SOURCE_SHEET_NAME);
+  const dataSheet = getPfSourceDataSheet_(ss);
   if (dataSheet && dataSheet.getLastRow() >= 2) {
     const lastRow = Math.min(dataSheet.getLastRow(), 280);
     const pRange = dataSheet.getRange(2, 2, lastRow - 1, 4);
@@ -2228,7 +2516,7 @@ function handleExportPfList_(options) {
   const opts = options || {};
   const includeEmpty = Boolean(opts.includeEmpty);
   const ss = getPfSpreadsheet_();
-  const destSheet = ss.getSheetByName(CONFIG.DEST_SHEET_NAME);
+  const destSheet = getPfListSheet_(ss);
   if (!destSheet) {
     return {
       ok: false,
@@ -2239,7 +2527,7 @@ function handleExportPfList_(options) {
 
   const lastRow = Math.max(destSheet.getLastRow(), CONFIG.DEST_START_ROW - 1);
   const lastCol = Math.max(destSheet.getLastColumn(), 2);
-  const readEndRow = Math.min(Math.max(lastRow, CONFIG.DEST_START_ROW), CONFIG.DEST_END_ROW);
+  const readEndRow = Math.min(Math.max(lastRow, CONFIG.DEST_START_ROW), CONFIG.DEST_END_ROW, destSheet.getMaxRows());
   const readCols = Math.min(lastCol, 20);
 
   const allDisplay = destSheet.getRange(1, 1, readEndRow, readCols).getDisplayValues();
@@ -2318,7 +2606,7 @@ function handleExportPfList_(options) {
   return {
     ok: true,
     spreadsheetName: ss.getName(),
-    sheetName: CONFIG.DEST_SHEET_NAME,
+    sheetName: destSheet.getName(),
     pfSource: hasMergedPfTabs_(SpreadsheetApp.getActiveSpreadsheet()) ? 'merged_workbook' : 'separate_pf_sheet',
     titleText: titleLines.join(' | '),
     headers: headers,
@@ -2426,6 +2714,61 @@ const ADMIN_TASK_REGISTRY_ = [
     permanent: false,
     run: function () {
       return listWorkbookTabsSummary_();
+    }
+  },
+  {
+    id: 'sheet_tabs_inspect',
+    title: 'Inspect Sheet Tabs & Capacity',
+    description: 'Returns live tab details: short/legacy names, colors, visibility, warning locks, rows, columns & 10M cell usage.',
+    risk: 'safe',
+    category: 'sheet_tabs',
+    permanent: true,
+    run: function () {
+      return listWorkbookTabsSummary_();
+    }
+  },
+  {
+    id: 'sheet_tabs_rename',
+    title: 'Rename Tabs to Short Names',
+    description: 'Renames legacy tabs to short words (Guards, Active, Inactive, Att, Mail, IDData, NRGuards, NR-*, PFData, PFActive, PFList, PFBatch, PFLogs) safely without breaking formulas.',
+    risk: 'write',
+    category: 'sheet_tabs',
+    permanent: true,
+    run: function () {
+      return renameWorkbookTabsToShort_();
+    }
+  },
+  {
+    id: 'sheet_tabs_design_trim',
+    title: 'Beautify & Trim Unused Cells',
+    description: 'Applies colorful tab & header themes across every tab and removes blank trailing rows/columns (auto-expands again when new data is added).',
+    risk: 'write',
+    category: 'sheet_tabs',
+    permanent: true,
+    run: function () {
+      return designAndTrimAllWorkbookTabs_();
+    }
+  },
+  {
+    id: 'sheet_tabs_protect_hide',
+    title: 'Hide All Except Guards & Protect',
+    description: 'Keeps only Guards visible, hides all other tabs, and applies edit-warning protection across every tab.',
+    risk: 'write',
+    category: 'sheet_tabs',
+    permanent: true,
+    run: function () {
+      return applyVisibilityAndProtectionPolicy_();
+    }
+  },
+  {
+    id: 'sheet_tabs_optimize_all',
+    title: 'Optimize All (Rename + Design + Trim + Hide + Protect)',
+    description: 'Runs full optimization in one pass: short names, colorful design, trim blank grid, keep only Guards visible & protect all tabs.',
+    risk: 'write',
+    category: 'sheet_tabs',
+    permanent: true,
+    run: function () {
+      return optimizeWorkbookAllInOne_();
     }
   },
   {
@@ -2600,32 +2943,122 @@ function handleRunAdminTask_(payload) {
   };
 }
 
+function inspectSheetProtectionStatus_(sh) {
+  let protections = [];
+  try {
+    protections = sh.getProtections(SpreadsheetApp.ProtectionType.SHEET) || [];
+  } catch (_) {
+    protections = [];
+  }
+  const hasProtection = protections.length > 0;
+  let warningOnly = false;
+  for (let i = 0; i < protections.length; i++) {
+    try {
+      if (protections[i].isWarningOnly()) {
+        warningOnly = true;
+        break;
+      }
+    } catch (_) {}
+  }
+  return {
+    protected: hasProtection,
+    warningOnly: warningOnly,
+    protectionCount: protections.length
+  };
+}
+
+function getSmartHeaderPreviewForTab_(sh, key, lastRow, lastCol) {
+  if (!sh || lastRow < 1 || lastCol < 1) return [];
+  let headerRow = 1;
+  if (key === 'guards' || key === 'active' || key === 'inactive' || key === 'iddata') {
+    headerRow = lastRow >= 2 ? 2 : 1;
+  } else if (key === 'pflist' || key === 'pfactive') {
+    headerRow = lastRow >= 3 ? 3 : 1;
+  } else if (key === 'nr_client') {
+    headerRow = lastRow >= 5 ? 5 : 1;
+  }
+  try {
+    return sh.getRange(headerRow, 1, 1, Math.min(lastCol, 18))
+      .getDisplayValues()[0]
+      .map(function (v) { return String(v || '').trim(); })
+      .filter(Boolean);
+  } catch (_) {
+    return [];
+  }
+}
+
 function listWorkbookTabsSummary_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   if (!ss) {
     throw new Error('No bound Google Spreadsheet found.');
   }
+
+  let totalGridCells = 0;
+  let visibleCount = 0;
+  let hiddenCount = 0;
+  let protectedCount = 0;
+  let renamedReadyCount = 0;
+
   const tabs = ss.getSheets().map(function (sh) {
+    const name = sh.getName();
     const lastRow = sh.getLastRow();
     const lastCol = sh.getLastColumn();
+    const maxRows = sh.getMaxRows();
+    const maxCols = sh.getMaxColumns();
+    const totalCells = maxRows * maxCols;
+    const usedCells = Math.max(lastRow, 1) * Math.max(lastCol, 1);
+    const excessCells = Math.max(0, totalCells - usedCells);
+    const hidden = sh.isSheetHidden();
+    const prot = inspectSheetProtectionStatus_(sh);
+    const cat = getCatalogEntryForSheetName_(name);
+    let tabColor = '';
+    try { tabColor = sh.getTabColor() || ''; } catch (_) {}
+
     let sampleHeaders = [];
     if (lastRow > 0 && lastCol > 0) {
       sampleHeaders = sh.getRange(1, 1, 1, Math.min(lastCol, 15))
         .getDisplayValues()[0]
         .map(function (v) { return String(v || '').trim(); });
     }
+    const smartHeaders = getSmartHeaderPreviewForTab_(sh, cat ? cat.key : '', lastRow, lastCol);
+
+    totalGridCells += totalCells;
+    if (hidden) hiddenCount++; else visibleCount++;
+    if (prot.protected) protectedCount++;
+    if (cat && name === cat.shortName) renamedReadyCount++;
+
     return {
-      name: sh.getName(),
+      name: name,
+      shortName: cat ? cat.shortName : name,
+      legacyNames: cat ? cat.legacyNames : [],
+      key: cat ? cat.key : 'other',
+      category: cat ? cat.category : 'other',
+      keepVisible: cat ? Boolean(cat.keepVisible) : false,
+      expectedTabColor: cat ? cat.tabColor : '#64748b',
+      expectedHeaderBg: cat ? cat.headerBg : '#0f172a',
+      modules: cat ? cat.modules : 'Custom / Workbook Tab',
+      description: cat ? cat.description : 'Additional spreadsheet tab inside the workbook.',
+      tabColor: tabColor,
       sheetId: sh.getSheetId(),
-      hidden: sh.isSheetHidden(),
+      hidden: hidden,
+      protected: prot.protected,
+      warningOnly: prot.warningOnly,
+      protectionCount: prot.protectionCount,
       rows: lastRow,
       cols: lastCol,
+      maxRows: maxRows,
+      maxCols: maxCols,
+      totalCells: totalCells,
+      usedCells: usedCells,
+      excessCells: excessCells,
+      isShortName: cat ? (name === cat.shortName) : true,
+      headers: smartHeaders,
       row1Preview: sampleHeaders
     };
   });
 
   let listFormulaCheck = null;
-  const listSh = ss.getSheetByName(CONFIG.DEST_SHEET_NAME);
+  const listSh = getPfListSheet_(ss);
   if (listSh && listSh.getLastRow() >= 1 && listSh.getLastColumn() >= 1) {
     const lr = listSh.getLastRow();
     const lc = listSh.getLastColumn();
@@ -2649,15 +3082,15 @@ function listWorkbookTabsSummary_() {
         const colLetter = String.fromCharCode(65 + c);
         const cellAddr = colLetter + (r + 1);
         if (r === 3) sampleRow4[cellAddr] = f;
-        if (/(^|[^A-Za-z0-9_])'?Data'?!/.test(f)) {
+        if (/(^|[^A-Za-z0-9_])'?(?:Data|PFData)'?!/.test(f)) {
           refsData++;
           if (sampleDataFormulas.length < 7) sampleDataFormulas.push(cellAddr + ': ' + f);
         }
-        if (/(^|[^A-Za-z0-9_])'?PFactivated'?!/.test(f)) {
+        if (/(^|[^A-Za-z0-9_])'?(?:PFactivated|PFActive)'?!/.test(f)) {
           refsPfActivated++;
           if (samplePfFormulas.length < 7) samplePfFormulas.push(cellAddr + ': ' + f);
         }
-        if (/(^|[^A-Za-z0-9_])'?GuardsMaster'?!/.test(f)) {
+        if (/(^|[^A-Za-z0-9_])'?(?:GuardsMaster|Guards)'?!/.test(f)) {
           refsGuardsMaster++;
         }
       }
@@ -2678,10 +3111,453 @@ function listWorkbookTabsSummary_() {
   }
 
   return {
+    ok: true,
     spreadsheetName: ss.getName(),
     tabCount: tabs.length,
+    visibleCount: visibleCount,
+    hiddenCount: hiddenCount,
+    protectedCount: protectedCount,
+    renamedReadyCount: renamedReadyCount,
+    totalGridCells: totalGridCells,
+    cellLimit: 10000000,
+    usedPct: Math.round((totalGridCells / 10000000) * 10000) / 100,
+    protectHideModeEnabled: isWorkbookProtectHideModeEnabled_(),
     tabs: tabs,
+    catalog: SHEET_CATALOG_,
     listFormulaCheck: listFormulaCheck
+  };
+}
+
+function getLastNonEmptyRowAndCol_(sh, capRows, capCols) {
+  const lr = Math.min(sh.getLastRow(), capRows || sh.getMaxRows());
+  const lc = Math.min(sh.getLastColumn(), capCols || sh.getMaxColumns());
+  if (lr < 1 || lc < 1) return { rows: 1, cols: 1 };
+  const disp = sh.getRange(1, 1, lr, lc).getDisplayValues();
+  const forms = sh.getRange(1, 1, lr, lc).getFormulas();
+  let lastDataRow = 1;
+  let lastDataCol = 1;
+  for (let r = lr - 1; r >= 0; r--) {
+    let rowHasVal = false;
+    for (let c = 0; c < lc; c++) {
+      if (String(disp[r][c] || '').trim() !== '' || String(forms[r][c] || '').trim() !== '') {
+        rowHasVal = true;
+        if (c + 1 > lastDataCol) lastDataCol = c + 1;
+      }
+    }
+    if (rowHasVal && r + 1 > lastDataRow) {
+      lastDataRow = r + 1;
+      break;
+    }
+  }
+  for (let r = 0; r < lastDataRow; r++) {
+    for (let c = lc - 1; c >= lastDataCol; c--) {
+      if (String(disp[r][c] || '').trim() !== '' || String(forms[r][c] || '').trim() !== '') {
+        if (c + 1 > lastDataCol) lastDataCol = c + 1;
+        break;
+      }
+    }
+  }
+  return { rows: lastDataRow, cols: lastDataCol };
+}
+
+function trimSheetUnusedGrid_(sh, opts) {
+  if (!sh) return { rowsRemoved: 0, colsRemoved: 0 };
+  const o = opts || {};
+  const name = sh.getName();
+  const cat = getCatalogEntryForSheetName_(name);
+  const key = cat ? cat.key : '';
+  const detected = getLastNonEmptyRowAndCol_(sh);
+
+  let minKeepRows = Math.max(detected.rows, o.minRows || 1, sh.getFrozenRows() + 1, 2);
+  let minKeepCols = Math.max(detected.cols, o.minCols || 1, sh.getFrozenColumns() + 1, 1);
+
+  // Preserve PFList / List formula staging rows (1..150) so array/slot formulas are never truncated
+  if (key === 'pflist') {
+    minKeepRows = Math.max(minKeepRows, CONFIG.DEST_END_ROW);
+  }
+  if (key === 'att') {
+    minKeepCols = Math.max(minKeepCols, ATT_CONFIG.ATTENDANCE_HEADERS.length);
+  } else if (key === 'mail') {
+    minKeepCols = Math.max(minKeepCols, ATT_CONFIG.MAIL_LOG_HEADERS.length);
+  }
+
+  let rowsRemoved = 0;
+  let colsRemoved = 0;
+  const maxRows = sh.getMaxRows();
+  if (maxRows > minKeepRows) {
+    try {
+      const delR = maxRows - minKeepRows;
+      sh.deleteRows(minKeepRows + 1, delR);
+      rowsRemoved = delR;
+    } catch (_) {}
+  }
+  const maxCols = sh.getMaxColumns();
+  if (maxCols > minKeepCols) {
+    try {
+      const delC = maxCols - minKeepCols;
+      sh.deleteColumns(minKeepCols + 1, delC);
+      colsRemoved = delC;
+    } catch (_) {}
+  }
+  return { rowsRemoved: rowsRemoved, colsRemoved: colsRemoved };
+}
+
+function applyWarningProtectionToSheet_(sh) {
+  if (!sh) return false;
+  let protections = [];
+  try {
+    protections = sh.getProtections(SpreadsheetApp.ProtectionType.SHEET) || [];
+  } catch (_) {
+    protections = [];
+  }
+  if (protections.length > 1) {
+    for (let i = 1; i < protections.length; i++) {
+      try { protections[i].remove(); } catch (_) {}
+    }
+  }
+  let prot = protections[0] || null;
+  if (!prot) {
+    prot = sh.protect();
+  }
+  prot.setWarningOnly(true);
+  try {
+    prot.setDescription('G4S Cumilla Managed Sheet — Edit carefully (App synced).');
+  } catch (_) {}
+  return true;
+}
+
+function styleGenericManagedSheet_(sh, headerRowNum, headerBg, tabColor, stripeEvenBg, borderHex) {
+  if (!sh) return;
+  try { if (tabColor) sh.setTabColor(tabColor); } catch (_) {}
+  const lastRow = sh.getLastRow();
+  const lastCol = sh.getLastColumn();
+  if (lastRow < 1 || lastCol < 1) return;
+
+  const hRow = Math.min(Math.max(headerRowNum || 1, 1), lastRow);
+  try { sh.setFrozenRows(hRow); } catch (_) {}
+
+  const hdrRange = sh.getRange(hRow, 1, 1, lastCol);
+  hdrRange
+    .setBackground(headerBg || '#0f172a')
+    .setFontColor('#ffffff')
+    .setFontWeight('bold')
+    .setHorizontalAlignment('center')
+    .setVerticalAlignment('middle')
+    .setWrap(true)
+    .setBorder(true, true, true, true, true, true, borderHex || headerBg || '#334155', SpreadsheetApp.BorderStyle.SOLID);
+  try { sh.setRowHeight(hRow, 28); } catch (_) {}
+
+  if (lastRow > hRow) {
+    const dataRows = lastRow - hRow;
+    const dataRange = sh.getRange(hRow + 1, 1, dataRows, lastCol);
+    dataRange
+      .setVerticalAlignment('middle')
+      .setBorder(true, true, true, true, true, true, '#cbd5e1', SpreadsheetApp.BorderStyle.SOLID);
+    const bgs = [];
+    for (let i = 0; i < dataRows; i++) {
+      const c = (i % 2 === 1) ? (stripeEvenBg || '#f8fafc') : '#ffffff';
+      bgs.push(new Array(lastCol).fill(c));
+    }
+    dataRange.setBackgrounds(bgs);
+  }
+}
+
+function applyColorfulDesignToSheet_(sh) {
+  if (!sh) return;
+  const name = sh.getName();
+  const cat = getCatalogEntryForSheetName_(name);
+  const key = cat ? cat.key : 'other';
+  const tabColor = (cat && cat.tabColor) || '#475569';
+  const headerBg = (cat && cat.headerBg) || '#0f172a';
+
+  try { sh.setTabColor(tabColor); } catch (_) {}
+
+  if (key === 'att') {
+    formatSheetBeautifully_(sh, 'attendance');
+    return;
+  }
+  if (key === 'mail') {
+    formatSheetBeautifully_(sh, 'mailLogs');
+    return;
+  }
+  if (key === 'guards') {
+    // Preserve custom Guards column header colors, PF Status highlights & Bank highlights; polish row 1 + header borders
+    if (sh.getLastRow() >= 2 && sh.getLastColumn() >= 1) {
+      const lc = sh.getLastColumn();
+      try { sh.setRowHeight(1, 30); sh.setRowHeight(2, 28); } catch (_) {}
+      try {
+        sh.getRange(2, 1, 1, lc).setBorder(true, true, true, true, true, true, '#334155', SpreadsheetApp.BorderStyle.SOLID);
+      } catch (_) {}
+    }
+    return;
+  }
+  if (key === 'active' || key === 'inactive') {
+    // Preserves semantic status colors & custom split styling; tab color already applied
+    return;
+  }
+  if (key === 'nr_client') {
+    // Preserves strict printable client Nominal Roll layout; tab color applied
+    return;
+  }
+  if (key === 'iddata') {
+    try {
+      if (sh.getLastRow() >= 2 && sh.getLastColumn() >= 2) {
+        sh.getRange(1, 1, 1, Math.min(2, sh.getLastColumn())).setBackground('#0f766e');
+        if (sh.getLastColumn() > 2) {
+          sh.getRange(1, 3, 1, sh.getLastColumn() - 2).setBackground('#115e59').setFontColor('#ccfbf1');
+        }
+        sh.getRange(2, 1, 1, 2).setBackground('#0d9488');
+        if (sh.getLastColumn() > 2) {
+          sh.getRange(2, 3, 1, sh.getLastColumn() - 2).setBackground('#b45309');
+        }
+      }
+    } catch (_) {}
+    return;
+  }
+  if (key === 'nrguards') {
+    styleGenericManagedSheet_(sh, 1, '#155e75', '#0891b2', '#ecfeff', '#0891b2');
+    return;
+  }
+  if (key === 'wages') {
+    styleGenericManagedSheet_(sh, 1, '#92400e', '#d97706', '#fffbeb', '#b45309');
+    if (sh.getLastColumn() >= 1) {
+      try {
+        for (let c = 1; c <= sh.getLastColumn(); c++) {
+          sh.autoResizeColumn(c);
+          const curW = sh.getColumnWidth(c);
+          if (curW < 95) sh.setColumnWidth(c, 95);
+          if (curW > 240) sh.setColumnWidth(c, 240);
+        }
+      } catch (_) {}
+    }
+    return;
+  }
+  if (key === 'pflogs') {
+    styleGenericManagedSheet_(sh, 1, '#334155', '#475569', '#f8fafc', '#475569');
+    return;
+  }
+  if (key === 'pfbatch') {
+    // Style header & keep semantic Pending/Held/Approved status cell badges intact
+    if (sh.getLastRow() >= 1 && sh.getLastColumn() >= 1) {
+      sh.setFrozenRows(1);
+      sh.getRange(1, 1, 1, sh.getLastColumn())
+        .setBackground('#78350f')
+        .setFontColor('#ffffff')
+        .setFontWeight('bold')
+        .setHorizontalAlignment('center')
+        .setVerticalAlignment('middle');
+      sh.setRowHeight(1, 28);
+      if (sh.getLastRow() >= 2) {
+        sh.getRange(2, 1, sh.getLastRow() - 1, sh.getLastColumn())
+          .setBorder(true, true, true, true, true, true, '#cbd5e1', SpreadsheetApp.BorderStyle.SOLID);
+      }
+    }
+    return;
+  }
+  if (key === 'pflist' || key === 'pfactive' || key === 'pfdata') {
+    // Non-destructive polish ONLY (never overwrite formulas or custom title rows)
+    const lr = sh.getLastRow();
+    const lc = sh.getLastColumn();
+    if (lr >= 1 && lc >= 1) {
+      const hRow = (key === 'pflist' || key === 'pfactive') ? (lr >= 3 ? 3 : 1) : 1;
+      try {
+        sh.getRange(hRow, 1, 1, lc)
+          .setBackground(headerBg)
+          .setFontColor('#ffffff')
+          .setFontWeight('bold')
+          .setVerticalAlignment('middle')
+          .setBorder(true, true, true, true, true, true, tabColor, SpreadsheetApp.BorderStyle.SOLID);
+        if (key === 'pflist' && lr >= 1 && lc >= 1) {
+          sh.getRange(1, 1, 1, lc).setBackground('#ecfdf5').setFontColor('#065f46').setFontWeight('bold');
+        }
+        const styleEndRow = key === 'pfdata' ? Math.min(lr, 285) : lr;
+        if (styleEndRow > hRow) {
+          sh.getRange(hRow + 1, 1, styleEndRow - hRow, lc)
+            .setBorder(true, true, true, true, true, true, '#cbd5e1', SpreadsheetApp.BorderStyle.SOLID);
+        }
+      } catch (_) {}
+    }
+    return;
+  }
+
+  // Fallback for any other custom tab
+  styleGenericManagedSheet_(sh, 1, headerBg, tabColor, '#f8fafc', '#334155');
+}
+
+function renameWorkbookTabsToShort_() {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    if (!ss) throw new Error('No bound Google Spreadsheet found.');
+
+    const renamed = [];
+    const skipped = [];
+    const sheets = ss.getSheets();
+
+    for (let i = 0; i < sheets.length; i++) {
+      const sh = sheets[i];
+      const curName = sh.getName();
+      let targetName = '';
+
+      if (curName.indexOf('NR - ') === 0) {
+        const clientPart = curName.slice(5).trim();
+        targetName = ('NR-' + clientPart).slice(0, 99);
+      } else {
+        const cat = getCatalogEntryForSheetName_(curName);
+        if (cat && cat.shortName) {
+          targetName = cat.shortName;
+        }
+      }
+
+      if (!targetName || curName === targetName) continue;
+
+      const collision = ss.getSheetByName(targetName);
+      if (collision && collision.getSheetId() !== sh.getSheetId()) {
+        skipped.push({ from: curName, to: targetName, reason: 'Target tab name already exists' });
+        continue;
+      }
+      sh.setName(targetName);
+      renamed.push({ from: curName, to: targetName });
+    }
+
+    SpreadsheetApp.flush();
+    return {
+      ok: true,
+      renamedCount: renamed.length,
+      skippedCount: skipped.length,
+      renamed: renamed,
+      skipped: skipped,
+      summary: listWorkbookTabsSummary_(),
+      message: renamed.length > 0
+        ? ('Renamed ' + renamed.length + ' tab(s) to short names cleanly.')
+        : 'All standard tabs already use short names.'
+    };
+  } finally {
+    try { lock.releaseLock(); } catch (_) {}
+  }
+}
+
+function designAndTrimAllWorkbookTabs_() {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(25000);
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    if (!ss) throw new Error('No bound Google Spreadsheet found.');
+
+    const sheets = ss.getSheets();
+    let totalRowsRemoved = 0;
+    let totalColsRemoved = 0;
+    const details = [];
+
+    for (let i = 0; i < sheets.length; i++) {
+      const sh = sheets[i];
+      applyColorfulDesignToSheet_(sh);
+      const trimRes = trimSheetUnusedGrid_(sh);
+      totalRowsRemoved += trimRes.rowsRemoved;
+      totalColsRemoved += trimRes.colsRemoved;
+      details.push({
+        name: sh.getName(),
+        rowsRemoved: trimRes.rowsRemoved,
+        colsRemoved: trimRes.colsRemoved,
+        maxRows: sh.getMaxRows(),
+        maxCols: sh.getMaxColumns()
+      });
+    }
+
+    SpreadsheetApp.flush();
+    const summary = listWorkbookTabsSummary_();
+    return {
+      ok: true,
+      tabsStyled: sheets.length,
+      totalRowsRemoved: totalRowsRemoved,
+      totalColsRemoved: totalColsRemoved,
+      details: details,
+      summary: summary,
+      message: 'Beautified ' + sheets.length + ' tab(s) and trimmed ' + totalRowsRemoved + ' blank row(s) & ' + totalColsRemoved + ' blank column(s).'
+    };
+  } finally {
+    try { lock.releaseLock(); } catch (_) {}
+  }
+}
+
+function applyVisibilityAndProtectionPolicy_() {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    if (!ss) throw new Error('No bound Google Spreadsheet found.');
+
+    PropertiesService.getScriptProperties().setProperty(WORKBOOK_PROTECT_HIDE_PROP_, '1');
+
+    const sheets = ss.getSheets();
+    let guardsSh = getGuardsMasterRawSheet_(ss);
+    if (!guardsSh && sheets.length > 0) {
+      guardsSh = sheets[0];
+    }
+
+    // Ensure Guards tab stays visible & positioned first BEFORE hiding all other tabs
+    if (guardsSh) {
+      try { guardsSh.showSheet(); } catch (_) {}
+      try {
+        ss.setActiveSheet(guardsSh);
+        ss.moveActiveSheet(1);
+      } catch (_) {}
+    }
+
+    let hiddenCount = 0;
+    let protectedCount = 0;
+    const guardsId = guardsSh ? guardsSh.getSheetId() : -1;
+
+    for (let i = 0; i < sheets.length; i++) {
+      const sh = sheets[i];
+      if (applyWarningProtectionToSheet_(sh)) {
+        protectedCount++;
+      }
+      if (sh.getSheetId() !== guardsId) {
+        try {
+          sh.hideSheet();
+          hiddenCount++;
+        } catch (_) {}
+      } else {
+        try { sh.showSheet(); } catch (_) {}
+      }
+    }
+
+    SpreadsheetApp.flush();
+    const summary = listWorkbookTabsSummary_();
+    return {
+      ok: true,
+      visibleTab: guardsSh ? guardsSh.getName() : '',
+      hiddenCount: hiddenCount,
+      protectedCount: protectedCount,
+      summary: summary,
+      message: 'Kept "' + (guardsSh ? guardsSh.getName() : 'Guards') + '" visible, hid ' + hiddenCount + ' other tab(s), and enabled edit-warning protection on ' + protectedCount + ' tab(s).'
+    };
+  } finally {
+    try { lock.releaseLock(); } catch (_) {}
+  }
+}
+
+function optimizeWorkbookAllInOne_() {
+  const renameRes = renameWorkbookTabsToShort_();
+  const designRes = designAndTrimAllWorkbookTabs_();
+  const protRes = applyVisibilityAndProtectionPolicy_();
+  return {
+    ok: true,
+    renamedCount: renameRes.renamedCount,
+    tabsStyled: designRes.tabsStyled,
+    totalRowsRemoved: designRes.totalRowsRemoved,
+    totalColsRemoved: designRes.totalColsRemoved,
+    visibleTab: protRes.visibleTab,
+    hiddenCount: protRes.hiddenCount,
+    protectedCount: protRes.protectedCount,
+    summary: protRes.summary,
+    message:
+      'Done! Renamed ' + renameRes.renamedCount + ' tab(s), styled ' + designRes.tabsStyled +
+      ' tab(s), trimmed ' + designRes.totalRowsRemoved + ' blank rows & ' + designRes.totalColsRemoved +
+      ' cols, kept only "' + protRes.visibleTab + '" visible, hid ' + protRes.hiddenCount +
+      ' tab(s) & protected ' + protRes.protectedCount + ' tab(s).'
   };
 }
 
@@ -2797,7 +3673,8 @@ const EXTRA_GUARD_FIELDS_ = [
   { header: 'স্থায়ী ঠিকানা', aliases: ['স্থায়ী ঠিকানা', 'স্থায়ী ঠিকানা'], group: 'bn', width: 220, align: 'left' }
 ];
 
-const ID_USER_DATA_SHEET_NAME_ = 'ID_User_Data';
+const ID_USER_DATA_SHEET_NAME_ = 'IDData';
+const ID_USER_DATA_SHEET_LEGACY_ = 'ID_User_Data';
 
 const USER_INPUT_IDCARD_FIELDS_ = [
   { key: 'name', header: '[User Input] ID Card Name', tabHeader: 'ID Card Name', width: 175, align: 'left' },
@@ -2878,7 +3755,7 @@ function buildGuardsMasterTab_(payload) {
     throw new Error('No bound Google Spreadsheet found.');
   }
 
-  const TAB_NAME = 'GuardsMaster';
+  const TAB_NAME = resolveTabNameForCreate_(ss, 'Guards', ['GuardsMaster']);
   const endOfMonth = getEndOfCurrentMonth_();
   const map = {}; // key: normalized clock -> merged record
   const order = []; // preserves natural order (Data first, then extras)
@@ -2907,8 +3784,8 @@ function buildGuardsMasterTab_(payload) {
     return map[clock];
   }
 
-  // 0) Snapshot existing GuardsMaster base/PF/Extra/[User Input]/Bank/custom state so data is preserved across rebuilds
-  const prevMasterSheet = ss.getSheetByName(TAB_NAME);
+  // 0) Snapshot existing Guards/GuardsMaster base/PF/Extra/[User Input]/Bank/custom state so data is preserved across rebuilds
+  const prevMasterSheet = getGuardsMasterRawSheet_(ss);
   const prevMasterByClock = {};
   const prevMasterOrder = [];
   const knownHeaderKeys = {};
@@ -3032,8 +3909,8 @@ function buildGuardsMasterTab_(payload) {
     }
   }
 
-  // 1) Master "Data" tab — primary table B2:E{<=280}, stops at "Grand Total"
-  const dataSheet = ss.getSheetByName(CONFIG.SOURCE_SHEET_NAME);
+  // 1) Master "PFData" / "Data" tab — primary table B2:E{<=280}, stops at "Grand Total"
+  const dataSheet = getPfSourceDataSheet_(ss);
   const fallbackJoiningMap = {};
   if (dataSheet) {
     const maxDataRow = dataSheet.getLastRow();
@@ -3130,8 +4007,8 @@ function buildGuardsMasterTab_(payload) {
     } catch (_) {}
   }
 
-  // 2) "PFactivated" tab (auto-detect Clock column & Name/Rank columns if present)
-  const pfSheet = ss.getSheetByName(CONFIG.PF_ACTIVATED_SHEET_NAME);
+  // 2) "PFActive" / "PFactivated" tab (auto-detect Clock column & Name/Rank columns if present)
+  const pfSheet = getPfActivatedSheet_(ss);
   if (pfSheet && pfSheet.getLastRow() >= 1) {
     const lastRow = pfSheet.getLastRow();
     const lastCol = Math.min(Math.max(pfSheet.getLastColumn(), 2), 10);
@@ -3190,8 +4067,8 @@ function buildGuardsMasterTab_(payload) {
     }
   }
 
-  // 3) "List" tab (SL 1..147, rows 4..150)
-  const listSheet = ss.getSheetByName(CONFIG.DEST_SHEET_NAME);
+  // 3) "PFList" / "List" tab (SL 1..147, rows 4..150)
+  const listSheet = getPfListSheet_(ss);
   if (listSheet && listSheet.getLastRow() >= CONFIG.DEST_START_ROW) {
     const readCols = Math.min(Math.max(listSheet.getLastColumn(), 4), 7);
     const numRows = Math.min(listSheet.getLastRow(), CONFIG.DEST_END_ROW) - CONFIG.DEST_START_ROW + 1;
@@ -3210,8 +4087,8 @@ function buildGuardsMasterTab_(payload) {
     }
   }
 
-  // 4) "_SubmissionLogs" tab (track source when guard appears in submission logs)
-  const logSheet = ss.getSheetByName(CONFIG.LOG_SHEET_NAME);
+  // 4) "PFLogs" / "_SubmissionLogs" tab (track source when guard appears in submission logs)
+  const logSheet = getPfLogsSheetExisting_(ss);
   if (logSheet && logSheet.getLastRow() >= 2) {
     const logCols = Math.min(Math.max(logSheet.getLastColumn(), 7), 7);
     const logVals = logSheet.getRange(2, 1, logSheet.getLastRow() - 1, logCols).getDisplayValues();
@@ -3942,8 +4819,8 @@ function buildGuardsMasterTab_(payload) {
     }
   }
 
-  // 6) "Attendance" tab (track Attendance source for guards present in GuardsMaster)
-  const attSheet = ss.getSheetByName(ATT_CONFIG.SHEETS.ATTENDANCE);
+  // 6) "Att" / "Attendance" tab (track Attendance source for guards present in Guards)
+  const attSheet = resolveSheetByKey_(ss, 'att');
   if (attSheet && attSheet.getLastRow() >= 2) {
     const attVals = attSheet.getRange(2, 1, attSheet.getLastRow() - 1, 6).getDisplayValues();
     for (let i = 0; i < attVals.length; i++) {
@@ -4098,8 +4975,8 @@ function buildGuardsMasterTab_(payload) {
     statusBgColors.push([statusBg]);
   }
 
-  // Create or cleanly refresh "GuardsMaster" tab ONLY
-  let targetSheet = ss.getSheetByName(TAB_NAME);
+  // Create or cleanly refresh "Guards" (or "GuardsMaster") tab ONLY
+  let targetSheet = getGuardsMasterRawSheet_(ss);
   if (!targetSheet) {
     targetSheet = ss.insertSheet(TAB_NAME);
   } else {
@@ -4111,6 +4988,7 @@ function buildGuardsMasterTab_(payload) {
   }
 
   const colCount = headers.length;
+  ensureSheetGridCapacity_(targetSheet, Math.max(outRows.length + 3, 4), colCount);
   // Row 1: Split cleanly at the Col 3 freeze boundary so A:C can stay frozen on scroll
   targetSheet.getRange(1, 1, 1, Math.min(3, colCount)).merge()
     .setValue('Guards Master Directory')
@@ -4248,6 +5126,8 @@ function buildGuardsMasterTab_(payload) {
     targetSheet.setColumnWidth(c + 1, widths[c]);
   }
 
+  trimSheetUnusedGrid_(targetSheet, { minRows: Math.max(outRows.length + 2, 3), minCols: colCount });
+  applyManagedSheetAutoState_(targetSheet, 'guards');
   SpreadsheetApp.flush();
   nrRemoveUserSavedGuardsMatchingMaster_(ss);
 
@@ -5231,8 +6111,10 @@ function extractBankAccountsFromSheet_(payload) {
 // GUARDMASTER ACTIVE / INACTIVE SPLIT TABS (AUTO-SYNCED FROM GUARDSMASTER)
 // ============================================================================
 
-const GUARD_MASTER_ACTIVE_TAB_ = 'GuardMaster Active';
-const GUARD_MASTER_INACTIVE_TAB_ = 'GuardMaster Inactive';
+const GUARD_MASTER_ACTIVE_TAB_ = 'Active';
+const GUARD_MASTER_ACTIVE_LEGACY_ = 'GuardMaster Active';
+const GUARD_MASTER_INACTIVE_TAB_ = 'Inactive';
+const GUARD_MASTER_INACTIVE_LEGACY_ = 'GuardMaster Inactive';
 
 function parseNumericClockValue_(clockStr) {
   const clk = normalizeClockInput_(clockStr);
@@ -5264,7 +6146,7 @@ function readLatestWageClockIndex_(ss) {
     maxNumericClock: 0,
     clockCount: 0
   };
-  const wageSheet = ss ? ss.getSheetByName(typeof WAGES_CONFIG_ !== 'undefined' ? WAGES_CONFIG_.TAB_NAME : 'Wages') : null;
+  const wageSheet = ss ? resolveSheetByKey_(ss, 'wages') : null;
   if (!wageSheet || wageSheet.getLastRow() < 2 || wageSheet.getLastColumn() < 2) {
     return out;
   }
@@ -5309,11 +6191,12 @@ function readLatestWageClockIndex_(ss) {
   return out;
 }
 
-function writeGuardMasterSplitSheet_(ss, tabName, bannerText, bannerBg, accentHex, headers, headerBgs, colWidths, textColSet, rows, slIdx, clockIdx, statusIdx, pfStatusIdx) {
-  let sh = ss.getSheetByName(tabName);
+function writeGuardMasterSplitSheet_(ss, tabName, legacyTabName, tabKey, bannerText, bannerBg, accentHex, headers, headerBgs, colWidths, textColSet, rows, slIdx, clockIdx, statusIdx, pfStatusIdx) {
+  let sh = resolveSheetByAliases_(ss, tabName, legacyTabName ? [legacyTabName] : []);
   if (!sh) {
     sh = ss.insertSheet(tabName);
   }
+  const displayTabTitle = sh.getName();
   try {
     const existingFilter = sh.getFilter();
     if (existingFilter) existingFilter.remove();
@@ -5335,7 +6218,7 @@ function writeGuardMasterSplitSheet_(ss, tabName, bannerText, bannerBg, accentHe
   // Row 1: Split banner across A1:C1 and D1:lastCol so freezing columns 1-3 never cuts a merged cell
   if (colCount >= 4) {
     sh.getRange(1, 1, 1, 3).merge()
-      .setValue(tabName)
+      .setValue(displayTabTitle)
       .setBackground(bannerBg)
       .setFontColor('#ffffff')
       .setFontWeight('bold')
@@ -5446,10 +6329,6 @@ function writeGuardMasterSplitSheet_(ss, tabName, bannerText, bannerBg, accentHe
   }
 
   // Trim extra columns/rows beyond current data to keep tabs fast & tidy
-  if (sh.getMaxColumns() > colCount) {
-    try { sh.deleteColumns(colCount + 1, sh.getMaxColumns() - colCount); } catch (_) {}
-  }
-
   sh.setFrozenRows(2);
   if (colCount >= 4) sh.setFrozenColumns(3);
   try {
@@ -5461,21 +6340,23 @@ function writeGuardMasterSplitSheet_(ss, tabName, bannerText, bannerBg, accentHe
   for (let c = 0; c < colWidths.length && c < colCount; c++) {
     try { sh.setColumnWidth(c + 1, colWidths[c]); } catch (_) {}
   }
+  trimSheetUnusedGrid_(sh, { minRows: Math.max(rows.length + 2, 3), minCols: colCount });
+  applyManagedSheetAutoState_(sh, tabKey);
 }
 
 /**
- * Rebuilds "GuardMaster Active" and "GuardMaster Inactive" from "GuardsMaster".
- * Keeps GuardsMaster untouched as the single source of truth so all website tools stay intact.
+ * Rebuilds "Active" and "Inactive" split tabs from "Guards".
+ * Keeps Guards untouched as the single source of truth so all website tools stay intact.
  * Active = present in latest Wage Summary OR numeric Clock No > highest Wage Summary clock.
  * Inactive = everyone else (kept cleanly for records and resignation processing).
  */
 function syncGuardMasterActiveInactiveTabs_(ssOpt) {
   const ss = ssOpt || getPfSpreadsheet_();
-  const gmSheet = ss ? ss.getSheetByName('GuardsMaster') : null;
+  const gmSheet = ss ? getGuardsMasterRawSheet_(ss) : null;
   if (!gmSheet || gmSheet.getLastRow() < 2 || gmSheet.getLastColumn() < 2) {
     return {
       ok: false,
-      message: 'GuardsMaster tab was not found or is empty.'
+      message: 'Guards tab was not found or is empty.'
     };
   }
 
@@ -5636,8 +6517,8 @@ function syncGuardMasterActiveInactiveTabs_(ssOpt) {
     'G4S Cumilla — ' + GUARD_MASTER_INACTIVE_TAB_ + ' (' + inactiveRows.length + ' guards — for Records & Resign Processing) | ' +
     wageNote + ' | Synced: ' + nowStr;
 
-  writeGuardMasterSplitSheet_(ss, GUARD_MASTER_ACTIVE_TAB_, activeBanner, '#064e3b', '#059669', headers, headerBgs, colWidths, textColSet, activeRows, slIdx, clockIdx, statusIdx, pfStatusIdx);
-  writeGuardMasterSplitSheet_(ss, GUARD_MASTER_INACTIVE_TAB_, inactiveBanner, '#7f1d1d', '#dc2626', headers, headerBgs, colWidths, textColSet, inactiveRows, slIdx, clockIdx, statusIdx, pfStatusIdx);
+  writeGuardMasterSplitSheet_(ss, GUARD_MASTER_ACTIVE_TAB_, GUARD_MASTER_ACTIVE_LEGACY_, 'active', activeBanner, '#064e3b', '#16a34a', headers, headerBgs, colWidths, textColSet, activeRows, slIdx, clockIdx, statusIdx, pfStatusIdx);
+  writeGuardMasterSplitSheet_(ss, GUARD_MASTER_INACTIVE_TAB_, GUARD_MASTER_INACTIVE_LEGACY_, 'inactive', inactiveBanner, '#7f1d1d', '#dc2626', headers, headerBgs, colWidths, textColSet, inactiveRows, slIdx, clockIdx, statusIdx, pfStatusIdx);
 
   SpreadsheetApp.flush();
 
@@ -7636,12 +8517,13 @@ function handleGuardInfoLookup_(rawClock) {
 }
 
 function getOrCreateIdUserDataSheet_(ss) {
-  let sh = ss.getSheetByName(ID_USER_DATA_SHEET_NAME_);
+  let sh = resolveSheetByAliases_(ss, ID_USER_DATA_SHEET_NAME_, [ID_USER_DATA_SHEET_LEGACY_]);
   if (sh) return sh;
 
   sh = ss.insertSheet(ID_USER_DATA_SHEET_NAME_);
   const headers = ['SL', 'Clock Number'].concat(USER_INPUT_IDCARD_FIELDS_.map(function (f) { return f.tabHeader; }));
   const colCount = headers.length;
+  ensureSheetGridCapacity_(sh, 3, colCount);
 
   sh.getRange(1, 1, 1, Math.min(2, colCount)).merge()
     .setValue('ID User Data')
@@ -7682,8 +8564,13 @@ function getOrCreateIdUserDataSheet_(ss) {
   sh.setFrozenRows(2);
   sh.setFrozenColumns(2);
   try {
+    sh.setTabColor('#0d9488');
+  } catch (_) {}
+  try {
     sh.getRange(2, 1, 1, colCount).createFilter();
   } catch (_) {}
+  trimSheetUnusedGrid_(sh, { minRows: 3, minCols: colCount });
+  applyManagedSheetAutoState_(sh, 'iddata');
   SpreadsheetApp.flush();
   return sh;
 }
@@ -7716,7 +8603,7 @@ function getIdUserDataHeaderInfo_(sh) {
 function readIdUserDataByClock_(ss) {
   const out = { byExact: {}, byStripped: {} };
   if (!ss) return out;
-  const sh = ss.getSheetByName(ID_USER_DATA_SHEET_NAME_);
+  const sh = resolveSheetByAliases_(ss, ID_USER_DATA_SHEET_NAME_, [ID_USER_DATA_SHEET_LEGACY_]);
   if (!sh || sh.getLastRow() < 3) return out;
 
   const info = getIdUserDataHeaderInfo_(sh);
@@ -7835,6 +8722,7 @@ function upsertIdUserDataEntries_(ss, entries, options) {
     } else {
       maxSl++;
       lastRow = Math.max(lastRow, 2) + 1;
+      ensureSheetGridCapacity_(sh, lastRow, totalCols);
       const newRow = new Array(totalCols).fill('');
       newRow[slCol - 1] = maxSl;
       newRow[clockCol - 1] = clk;
@@ -7903,9 +8791,11 @@ function upsertIdUserDataEntries_(ss, entries, options) {
     } catch (_) {}
   }
 
+  trimSheetUnusedGrid_(sh, { minRows: Math.max(lastRow, 3), minCols: totalCols });
+  applyManagedSheetAutoState_(sh, 'iddata');
   SpreadsheetApp.flush();
   return {
-    tabName: ID_USER_DATA_SHEET_NAME_,
+    tabName: sh.getName(),
     updatedCount: updatedCount,
     createdCount: createdCount,
     savedClocks: savedClocks,
@@ -7981,8 +8871,8 @@ function handleSaveIdCardInput_(payload) {
 
   try {
     const ss = getPfSpreadsheet_();
-    // If ID_User_Data tab doesn't exist yet, create it and migrate any legacy [User Input] rows from GuardsMaster first
-    if (!ss.getSheetByName(ID_USER_DATA_SHEET_NAME_)) {
+    // If IDData tab doesn't exist yet, create it and migrate any legacy [User Input] rows from Guards first
+    if (!resolveSheetByAliases_(ss, ID_USER_DATA_SHEET_NAME_, [ID_USER_DATA_SHEET_LEGACY_])) {
       getOrCreateIdUserDataSheet_(ss);
       const gmSheet = getGuardsMasterSheet_(ss);
       if (gmSheet && gmSheet.getLastRow() >= 3) {
@@ -8120,7 +9010,7 @@ function handleSubmit_(rawClock) {
       };
     }
 
-    const destSheet = ss.getSheetByName(CONFIG.DEST_SHEET_NAME);
+    const destSheet = getPfListSheet_(ss);
     if (!destSheet) {
       return {
         ok: false,
@@ -8357,7 +9247,7 @@ function findInPfActivated_(ss, clock) {
     return fallbackHit;
   }
 
-  const pfSheet = ss.getSheetByName(CONFIG.PF_ACTIVATED_SHEET_NAME);
+  const pfSheet = getPfActivatedSheet_(ss);
   if (!pfSheet) {
     return null;
   }
@@ -8461,9 +9351,9 @@ function findEmployeeByClock_(ss, clock) {
     };
   }
 
-  const dataSheet = ss.getSheetByName(CONFIG.SOURCE_SHEET_NAME);
+  const dataSheet = getPfSourceDataSheet_(ss);
   if (!dataSheet) {
-    throw new Error('Neither "GuardsMaster" nor "' + CONFIG.SOURCE_SHEET_NAME + '" tab was found.');
+    throw new Error('Neither "Guards" nor "' + CONFIG.SOURCE_SHEET_NAME + '" tab was found.');
   }
 
   const lastRow = Math.min(dataSheet.getLastRow(), 280);
@@ -8544,11 +9434,13 @@ function findFallbackJoiningDate_(dataSheet, clock) {
 }
 
 function findExistingSubmissionInList_(ss, clock) {
-  const destSheet = ss.getSheetByName(CONFIG.DEST_SHEET_NAME);
+  const destSheet = getPfListSheet_(ss);
   if (!destSheet) {
     return null;
   }
-  const numRows = CONFIG.DEST_END_ROW - CONFIG.DEST_START_ROW + 1;
+  const endRow = Math.min(CONFIG.DEST_END_ROW, destSheet.getMaxRows());
+  if (endRow < CONFIG.DEST_START_ROW) return null;
+  const numRows = endRow - CONFIG.DEST_START_ROW + 1;
   const slAndClock = destSheet.getRange(CONFIG.DEST_START_ROW, 1, numRows, 2).getDisplayValues();
 
   for (let i = 0; i < slAndClock.length; i++) {
@@ -8565,6 +9457,7 @@ function findExistingSubmissionInList_(ss, clock) {
 }
 
 function findFirstEmptySlotInList_(destSheet) {
+  ensureSheetGridCapacity_(destSheet, CONFIG.DEST_END_ROW, 2);
   const numRows = CONFIG.DEST_END_ROW - CONFIG.DEST_START_ROW + 1;
   const slAndClock = destSheet.getRange(CONFIG.DEST_START_ROW, 1, numRows, 2).getDisplayValues();
 
@@ -8582,9 +9475,10 @@ function findFirstEmptySlotInList_(destSheet) {
 }
 
 function appendSubmissionLog_(ss, entry) {
-  let logSheet = ss.getSheetByName(CONFIG.LOG_SHEET_NAME);
+  let logSheet = getPfLogsSheetExisting_(ss);
   if (!logSheet) {
-    logSheet = ss.insertSheet(CONFIG.LOG_SHEET_NAME);
+    logSheet = ss.insertSheet(resolveTabNameForCreate_(ss, CONFIG.LOG_SHEET_NAME, [CONFIG.LOG_SHEET_LEGACY]));
+    ensureSheetGridCapacity_(logSheet, 2, 7);
     logSheet.appendRow([
       'Submission ID',
       'Clock Number',
@@ -8594,11 +9488,16 @@ function appendSubmissionLog_(ss, entry) {
       'Server Timestamp (ISO)',
       'Server Timestamp (Local)'
     ]);
-    logSheet.getRange(1, 1, 1, 7).setFontWeight('bold');
-    logSheet.hideSheet();
+    logSheet.getRange(1, 1, 1, 7)
+      .setBackground('#334155')
+      .setFontColor('#ffffff')
+      .setFontWeight('bold');
+    try { logSheet.setTabColor('#475569'); } catch (_) {}
+    try { logSheet.hideSheet(); } catch (_) {}
   }
 
-  const nextRow = logSheet.getLastRow() + 1;
+  const nextRow = Math.max(logSheet.getLastRow(), 1) + 1;
+  ensureSheetGridCapacity_(logSheet, nextRow, 7);
   logSheet.getRange(nextRow, 1).setValue(entry.submissionId);
   logSheet.getRange(nextRow, 2).setNumberFormat('@').setValue(String(entry.clock));
   logSheet.getRange(nextRow, 3).setValue(entry.name);
@@ -8606,6 +9505,8 @@ function appendSubmissionLog_(ss, entry) {
   logSheet.getRange(nextRow, 5).setValue(entry.rowNumber);
   logSheet.getRange(nextRow, 6).setValue(entry.submittedAtIso);
   logSheet.getRange(nextRow, 7).setValue(entry.submittedAtDisplay);
+  trimSheetUnusedGrid_(logSheet, { minRows: nextRow, minCols: 7 });
+  applyManagedSheetAutoState_(logSheet, 'pflogs');
 }
 
 function normalizeClockInput_(rawClock) {
@@ -8715,9 +9616,9 @@ function formatDisplayDate_(dateObj) {
 }
 
 function getOrCreatePfBatchesSheet_(ss) {
-  let sh = ss.getSheetByName(CONFIG.BATCHES_SHEET_NAME);
+  let sh = getPfBatchesSheetExisting_(ss);
   if (!sh) {
-    sh = ss.insertSheet(CONFIG.BATCHES_SHEET_NAME);
+    sh = ss.insertSheet(resolveTabNameForCreate_(ss, CONFIG.BATCHES_SHEET_NAME, [CONFIG.BATCHES_SHEET_LEGACY]));
     const headers = [
       'Batch Effective Date',
       'SL',
@@ -8731,9 +9632,10 @@ function getOrCreatePfBatchesSheet_(ss) {
       'Status',
       'Decision Date'
     ];
+    ensureSheetGridCapacity_(sh, 2, headers.length);
     sh.getRange(1, 1, 1, headers.length)
       .setValues([headers])
-      .setBackground('#0f172a')
+      .setBackground('#78350f')
       .setFontColor('#ffffff')
       .setFontWeight('bold')
       .setHorizontalAlignment('center')
@@ -8744,7 +9646,9 @@ function getOrCreatePfBatchesSheet_(ss) {
     for (let c = 0; c < widths.length; c++) {
       sh.setColumnWidth(c + 1, widths[c]);
     }
-    try { sh.setTabColor('#d97706'); } catch (_) {}
+    try { sh.setTabColor('#b45309'); } catch (_) {}
+    trimSheetUnusedGrid_(sh, { minRows: 2, minCols: headers.length });
+    applyManagedSheetAutoState_(sh, 'pfbatch');
   }
   return sh;
 }
@@ -8752,7 +9656,7 @@ function getOrCreatePfBatchesSheet_(ss) {
 function getPfPendingClockMap_(ss) {
   const map = {};
   if (!ss) return map;
-  const sh = ss.getSheetByName(CONFIG.BATCHES_SHEET_NAME);
+  const sh = getPfBatchesSheetExisting_(ss);
   if (!sh || sh.getLastRow() < 2) return map;
   const rows = sh.getRange(2, 1, sh.getLastRow() - 1, 10).getDisplayValues();
   for (let i = 0; i < rows.length; i++) {
@@ -8772,7 +9676,7 @@ function getPfPendingClockMap_(ss) {
 
 function findPendingBatchRecord_(ss, clock) {
   if (!ss) return null;
-  const sh = ss.getSheetByName(CONFIG.BATCHES_SHEET_NAME);
+  const sh = getPfBatchesSheetExisting_(ss);
   if (!sh || sh.getLastRow() < 2) return null;
   const normTarget = normalizeClockInput_(clock);
   if (!normTarget) return null;
@@ -8810,9 +9714,8 @@ function getInactiveGuardClockSet_(ss) {
   const set = {};
   if (!ss) return set;
 
-  // Prefer GuardMaster Inactive tab (authoritative split tab)
-  const inactName = typeof GUARD_MASTER_INACTIVE_TAB_ !== 'undefined' ? GUARD_MASTER_INACTIVE_TAB_ : 'GuardMaster Inactive';
-  const inactSheet = ss.getSheetByName(inactName);
+  // Prefer Inactive / GuardMaster Inactive tab (authoritative split tab)
+  const inactSheet = resolveSheetByKey_(ss, 'inactive');
   if (inactSheet && inactSheet.getLastRow() >= 3) {
     const hdr = getGuardsMasterHeaderIndexMap_(inactSheet);
     const clockCol = hdr.map['clock number'] || hdr.map['clock no'] || hdr.map['clock'] || 2;
@@ -8853,13 +9756,16 @@ function getInactiveGuardClockSet_(ss) {
 function handleGetPfManagerState_() {
   const ss = getPfSpreadsheet_();
   const cycle = getPfCycleConfig_();
-  const destSheet = ss.getSheetByName(CONFIG.DEST_SHEET_NAME);
+  const destSheet = getPfListSheet_(ss);
   let listSubmittedCount = 0;
   if (destSheet) {
-    const numRows = CONFIG.DEST_END_ROW - CONFIG.DEST_START_ROW + 1;
-    const colB = destSheet.getRange(CONFIG.DEST_START_ROW, 2, numRows, 1).getDisplayValues();
-    for (let i = 0; i < colB.length; i++) {
-      if (normalizeClockInput_(colB[i][0])) listSubmittedCount++;
+    const endRow = Math.min(CONFIG.DEST_END_ROW, destSheet.getMaxRows());
+    if (endRow >= CONFIG.DEST_START_ROW) {
+      const numRows = endRow - CONFIG.DEST_START_ROW + 1;
+      const colB = destSheet.getRange(CONFIG.DEST_START_ROW, 2, numRows, 1).getDisplayValues();
+      for (let i = 0; i < colB.length; i++) {
+        if (normalizeClockInput_(colB[i][0])) listSubmittedCount++;
+      }
     }
   }
 
@@ -8869,7 +9775,7 @@ function handleGetPfManagerState_() {
   let heldTotal = 0;
   let approvedTotal = 0;
 
-  const sh = ss.getSheetByName(CONFIG.BATCHES_SHEET_NAME);
+  const sh = getPfBatchesSheetExisting_(ss);
   if (sh && sh.getLastRow() >= 2) {
     const rows = sh.getRange(2, 1, sh.getLastRow() - 1, 11).getDisplayValues();
     for (let i = 0; i < rows.length; i++) {
@@ -8969,18 +9875,18 @@ function handleArchiveAndStartNextPfCycle_(payload) {
   try {
     const opts = payload || {};
     const ss = getPfSpreadsheet_();
-    const destSheet = ss.getSheetByName(CONFIG.DEST_SHEET_NAME);
+    const destSheet = getPfListSheet_(ss);
     if (!destSheet) {
-      return { ok: false, code: 'NOT_FOUND', message: 'List tab was not found.' };
+      return { ok: false, code: 'NOT_FOUND', message: 'PFList/List tab was not found.' };
     }
 
     const current = getPfCycleConfig_();
     const closingLabel = String(opts.closingBatchLabel || '').trim() || current.effectiveDateLabel;
     const batchSh = getOrCreatePfBatchesSheet_(ss);
 
-    // Build lookup of latest Submission ID & timestamp from _SubmissionLogs
+    // Build lookup of latest Submission ID & timestamp from PFLogs/_SubmissionLogs
     const logMetaByClock = {};
-    const logSheet = ss.getSheetByName(CONFIG.LOG_SHEET_NAME);
+    const logSheet = getPfLogsSheetExisting_(ss);
     if (logSheet && logSheet.getLastRow() >= 2) {
       const logRows = logSheet.getRange(2, 1, logSheet.getLastRow() - 1, 7).getDisplayValues();
       for (let i = 0; i < logRows.length; i++) {
@@ -9056,7 +9962,8 @@ function handleArchiveAndStartNextPfCycle_(payload) {
     }
 
     if (toAppend.length > 0) {
-      const startRow = batchSh.getLastRow() + 1;
+      const startRow = Math.max(batchSh.getLastRow(), 1) + 1;
+      ensureSheetGridCapacity_(batchSh, startRow + toAppend.length - 1, 11);
       batchSh.getRange(startRow, 3, toAppend.length, 1).setNumberFormat('@');
       batchSh.getRange(startRow, 1, toAppend.length, 11).setValues(toAppend)
         .setFontSize(9.5)
@@ -9067,6 +9974,8 @@ function handleArchiveAndStartNextPfCycle_(payload) {
         .setFontWeight('bold')
         .setHorizontalAlignment('center');
       batchSh.getRange(startRow, 2, toAppend.length, 2).setHorizontalAlignment('center');
+      trimSheetUnusedGrid_(batchSh, { minRows: startRow + toAppend.length - 1, minCols: 11 });
+      applyManagedSheetAutoState_(batchSh, 'pfbatch');
     }
 
     // Clear ONLY Column B (Clock) inside List so formulas in Columns C:G remain 100% intact
@@ -9107,10 +10016,15 @@ function handleArchiveAndStartNextPfCycle_(payload) {
 
 function appendApprovedToPfActivated_(ss, approvedEntries) {
   if (!approvedEntries || approvedEntries.length === 0) return { added: 0, skipped: 0 };
-  let pfSheet = ss.getSheetByName(CONFIG.PF_ACTIVATED_SHEET_NAME);
+  let pfSheet = getPfActivatedSheet_(ss);
   if (!pfSheet) {
-    pfSheet = ss.insertSheet(CONFIG.PF_ACTIVATED_SHEET_NAME);
-    pfSheet.getRange(3, 1, 1, 4).setValues([['SL', 'Clock Number', 'Name', 'Rank']]).setFontWeight('bold');
+    pfSheet = ss.insertSheet(resolveTabNameForCreate_(ss, CONFIG.PF_ACTIVATED_SHEET_NAME, [CONFIG.PF_ACTIVATED_SHEET_LEGACY]));
+    ensureSheetGridCapacity_(pfSheet, 4, 4);
+    pfSheet.getRange(3, 1, 1, 4).setValues([['SL', 'Clock Number', 'Name', 'Rank']])
+      .setBackground('#6b21a8')
+      .setFontColor('#ffffff')
+      .setFontWeight('bold');
+    try { pfSheet.setTabColor('#9333ea'); } catch (_) {}
   }
   const lastRow = Math.max(pfSheet.getLastRow(), 3);
   const lastCol = Math.min(Math.max(pfSheet.getLastColumn(), 4), 10);
@@ -9183,11 +10097,11 @@ function appendApprovedToPfActivated_(ss, approvedEntries) {
   }
 
   if (newRows.length > 0) {
-    if (pfSheet.getMaxRows() < insertRow + newRows.length - 1) {
-      pfSheet.insertRowsAfter(pfSheet.getMaxRows(), (insertRow + newRows.length - 1) - pfSheet.getMaxRows());
-    }
+    ensureSheetGridCapacity_(pfSheet, insertRow + newRows.length - 1, writeCols);
     pfSheet.getRange(insertRow, clockCol, newRows.length, 1).setNumberFormat('@');
     pfSheet.getRange(insertRow, 1, newRows.length, writeCols).setValues(newRows);
+    trimSheetUnusedGrid_(pfSheet, { minRows: insertRow + newRows.length - 1, minCols: writeCols });
+    applyManagedSheetAutoState_(pfSheet, 'pfactive');
   }
   return { added: newRows.length, skipped: skipped };
 }
@@ -9237,7 +10151,7 @@ function handleApprovePfBatch_(payload) {
     }
 
     const ss = getPfSpreadsheet_();
-    const sh = ss.getSheetByName(CONFIG.BATCHES_SHEET_NAME);
+    const sh = getPfBatchesSheetExisting_(ss);
     if (!sh || sh.getLastRow() < 2) {
       return { ok: false, code: 'NO_BATCHES', message: 'No pending PF batches found.' };
     }
@@ -9346,7 +10260,7 @@ function handleUpdatePfBatchRowStatus_(payload) {
       return { ok: false, code: 'INVALID_INPUT', message: 'Invalid batch row update.' };
     }
     const ss = getPfSpreadsheet_();
-    const sh = ss.getSheetByName(CONFIG.BATCHES_SHEET_NAME);
+    const sh = getPfBatchesSheetExisting_(ss);
     if (!sh || sh.getLastRow() < 2) {
       return { ok: false, code: 'NO_BATCHES', message: 'PF_Batches tab is empty.' };
     }
@@ -9443,7 +10357,8 @@ function jsonResponse_(obj) {
  *   Grid trimmed strictly to (5 + max(1, N) + 1) rows x 6 cols (1 extra each).
  * ========================================================================== */
 
-const NR_SHEET_PREFIX_ = 'NR - ';
+const NR_SHEET_PREFIX_ = 'NR-';
+const NR_SHEET_PREFIX_LEGACY_ = 'NR - ';
 const NR_MAX_NAME_LEN_ = 90;
 const NR_HEADER_ROWS_ = 5;
 const NR_DATA_COLS_ = 5;
@@ -9478,7 +10393,26 @@ function nrSheetNameForClient_(clientName) {
 }
 
 function nrIsNominalRollSheetName_(name) {
-  return String(name || '').indexOf(NR_SHEET_PREFIX_) === 0;
+  const s = String(name || '');
+  return s.indexOf(NR_SHEET_PREFIX_) === 0 || s.indexOf(NR_SHEET_PREFIX_LEGACY_) === 0;
+}
+
+function nrExtractClientFromSheetName_(name) {
+  const s = String(name || '');
+  if (s.indexOf(NR_SHEET_PREFIX_LEGACY_) === 0) return s.slice(NR_SHEET_PREFIX_LEGACY_.length).trim();
+  if (s.indexOf(NR_SHEET_PREFIX_) === 0) return s.slice(NR_SHEET_PREFIX_.length).trim();
+  return s.trim();
+}
+
+function resolveNrSheet_(ss, targetName) {
+  if (!ss || !targetName) return null;
+  let sh = ss.getSheetByName(targetName);
+  if (sh) return sh;
+  const slug = nrExtractClientFromSheetName_(targetName);
+  if (!slug) return null;
+  const alt1 = (NR_SHEET_PREFIX_ + slug).slice(0, 99);
+  const alt2 = (NR_SHEET_PREFIX_LEGACY_ + slug).slice(0, 99);
+  return ss.getSheetByName(alt1) || ss.getSheetByName(alt2);
 }
 
 function nrFormatDisplayDate_(raw) {
@@ -9530,7 +10464,7 @@ function handleNominalRollList_() {
     const name = sh.getName();
     if (!nrIsNominalRollSheetName_(name)) continue;
 
-    let clientName = name.slice(NR_SHEET_PREFIX_.length).trim();
+    let clientName = nrExtractClientFromSheetName_(name);
     let updateDate = '';
     let rowCount = 0;
 
@@ -9714,12 +10648,12 @@ function handleNominalRollGet_(payload) {
   }
 
   const ss = getPfSpreadsheet_();
-  const sh = ss.getSheetByName(targetName);
+  const sh = resolveNrSheet_(ss, targetName);
   if (!sh) {
     return { ok: false, code: 'NOT_FOUND', message: 'Saved Nominal Roll not found for this client.' };
   }
 
-  const fallbackClient = targetName.slice(NR_SHEET_PREFIX_.length).trim();
+  const fallbackClient = nrExtractClientFromSheetName_(sh.getName());
   let clientName = fallbackClient;
   let clientAddress = '';
   let updateDate = '';
@@ -9870,7 +10804,7 @@ function handleNominalRollSave_(payload) {
 
   try {
     const ss = getPfSpreadsheet_();
-    let sheet = ss.getSheetByName(sheetName);
+    let sheet = resolveNrSheet_(ss, sheetName);
     const created = !sheet;
     if (!sheet) {
       sheet = ss.insertSheet(sheetName);
@@ -9987,11 +10921,13 @@ function handleNominalRollSave_(payload) {
     // Cleanly keep the 1 extra row & 1 extra column completely blank and compact
     sheet.setRowHeight(targetRows, 20);
     sheet.getRange(5, 1, 1, dataCols).createFilter();
+    try { sheet.setTabColor('#7c3aed'); } catch (_) {}
+    applyManagedSheetAutoState_(sheet, 'nr_client');
 
     return {
       ok: true,
       created: created,
-      sheetName: sheetName,
+      sheetName: sheet.getName(),
       clientName: clientName,
       updateDate: updateDateDisplay,
       columnCount: dataCols,
@@ -10019,18 +10955,19 @@ function handleNominalRollDelete_(payload) {
 
   try {
     const ss = getPfSpreadsheet_();
-    const sh = ss.getSheetByName(targetName);
+    const sh = resolveNrSheet_(ss, targetName);
     if (!sh) {
       return { ok: false, code: 'NOT_FOUND', message: 'Saved Nominal Roll tab not found.' };
     }
     if (ss.getSheets().length <= 1) {
       return { ok: false, code: 'LAST_SHEET', message: 'Cannot delete the only tab in the spreadsheet.' };
     }
+    const deletedName = sh.getName();
     ss.deleteSheet(sh);
     return {
       ok: true,
-      deletedSheet: targetName,
-      message: 'Deleted saved Nominal Roll: ' + targetName.slice(NR_SHEET_PREFIX_.length).trim()
+      deletedSheet: deletedName,
+      message: 'Deleted saved Nominal Roll: ' + nrExtractClientFromSheetName_(deletedName)
     };
   } finally {
     try { lock.releaseLock(); } catch (_) {}
@@ -10061,13 +10998,13 @@ function handleUpsertGuardsMaster_(payload) {
 
   try {
     const ss = getPfSpreadsheet_();
-    let gmSheet = ss.getSheetByName('GuardsMaster');
+    let gmSheet = getGuardsMasterRawSheet_(ss);
     if (!gmSheet || gmSheet.getLastRow() < 2) {
       buildGuardsMasterTab_({});
-      gmSheet = ss.getSheetByName('GuardsMaster');
+      gmSheet = getGuardsMasterRawSheet_(ss);
     }
     if (!gmSheet) {
-      return { ok: false, code: 'GM_MISSING', message: 'GuardsMaster tab could not be found.' };
+      return { ok: false, code: 'GM_MISSING', message: 'Guards tab could not be found.' };
     }
 
     const info = getGuardsMasterHeaderIndexMap_(gmSheet);
@@ -10123,9 +11060,7 @@ function handleUpsertGuardsMaster_(payload) {
         rowVals[rankCol - 1] = e.rank;
         if (sourcesCol) rowVals[sourcesCol - 1] = 'Nominal Roll';
 
-        if (gmSheet.getMaxRows() < nextRow) {
-          gmSheet.insertRowAfter(gmSheet.getMaxRows());
-        }
+        ensureSheetGridCapacity_(gmSheet, nextRow, totalCols);
         gmSheet.getRange(nextRow, clockCol).setNumberFormat('@');
         gmSheet.getRange(nextRow, 1, 1, totalCols).setValues([rowVals]);
         rowByClock[e.clock] = nextRow;
@@ -10135,6 +11070,8 @@ function handleUpsertGuardsMaster_(payload) {
       }
     }
 
+    trimSheetUnusedGrid_(gmSheet, { minRows: Math.max(nextRow - 1, 3), minCols: totalCols });
+    applyManagedSheetAutoState_(gmSheet, 'guards');
     nrRemoveUserSavedGuardsMatchingMaster_(ss);
 
     try {
@@ -10172,13 +11109,15 @@ function handleNominalRollUpdateMeta_(payload) {
 
   try {
     const ss = getPfSpreadsheet_();
-    const sh = ss.getSheetByName(oldSheetName);
+    const sh = resolveNrSheet_(ss, oldSheetName);
     if (!sh) {
       return { ok: false, code: 'NOT_FOUND', message: 'Saved Nominal Roll tab not found.' };
     }
 
-    if (newSheetName !== oldSheetName) {
-      if (ss.getSheetByName(newSheetName)) {
+    const actualOldName = sh.getName();
+    if (newSheetName !== actualOldName) {
+      const collision = resolveNrSheet_(ss, newSheetName);
+      if (collision && collision.getSheetId() !== sh.getSheetId()) {
         return { ok: false, code: 'NAME_EXISTS', message: 'Another client with this name already exists.' };
       }
       sh.setName(newSheetName);
@@ -10206,7 +11145,8 @@ function handleNominalRollUpdateMeta_(payload) {
  * NOMINAL ROLL — USER SAVED GUARDS (Nominal Roll Only)
  * ========================================================= */
 
-const NR_USER_GUARDS_TAB_ = 'User Saved Guards';
+const NR_USER_GUARDS_TAB_ = 'NRGuards';
+const NR_USER_GUARDS_LEGACY_ = 'User Saved Guards';
 
 function nrClockVariants_(rawClock) {
   const cleaned = nrStripLeadingQuote_(normalizeClockInput_(rawClock)).trim();
@@ -10236,7 +11176,7 @@ function nrGetMasterClockSets_(ss) {
     return { exact: exact, stripped: stripped };
   }
 
-  const dataSheet = ss.getSheetByName(CONFIG.SOURCE_SHEET_NAME);
+  const dataSheet = getPfSourceDataSheet_(ss);
   if (dataSheet && dataSheet.getLastRow() >= 2) {
     const lastRow = Math.min(dataSheet.getLastRow(), 280);
     const vals = dataSheet.getRange(2, 2, lastRow - 1, 3).getDisplayValues();
@@ -10261,7 +11201,7 @@ function nrMasterContainsClock_(masterSets, rawClock) {
 }
 
 function nrReadUserSavedGuards_(ss) {
-  const sh = ss.getSheetByName(NR_USER_GUARDS_TAB_);
+  const sh = resolveSheetByAliases_(ss, NR_USER_GUARDS_TAB_, [NR_USER_GUARDS_LEGACY_]);
   if (!sh || sh.getLastRow() < 2) return [];
   const lastRow = sh.getLastRow();
   const vals = sh.getRange(2, 1, lastRow - 1, 4).getDisplayValues();
@@ -10305,7 +11245,7 @@ function nrTrimExactSheetToSize_(sheet, targetRows, targetCols) {
 }
 
 function nrWriteUserSavedGuards_(ss, list) {
-  let sh = ss.getSheetByName(NR_USER_GUARDS_TAB_);
+  let sh = resolveSheetByAliases_(ss, NR_USER_GUARDS_TAB_, [NR_USER_GUARDS_LEGACY_]);
   const items = Array.isArray(list) ? list : [];
 
   if (!sh) {
@@ -10324,7 +11264,7 @@ function nrWriteUserSavedGuards_(ss, list) {
     .setFontSize(10.5)
     .setFontWeight('bold')
     .setFontColor('#ffffff')
-    .setBackground('#0f172a')
+    .setBackground('#155e75')
     .setHorizontalAlignment('left')
     .setVerticalAlignment('middle');
   sh.setRowHeight(1, 24);
@@ -10359,11 +11299,13 @@ function nrWriteUserSavedGuards_(ss, list) {
   sh.setColumnWidth(3, 180);
   sh.setColumnWidth(4, 165);
   sh.setColumnWidth(5, 28); // Strictly 1 extra compact blank column
+  try { sh.setTabColor('#0891b2'); } catch (_) {}
+  applyManagedSheetAutoState_(sh, 'nrguards');
   return sh;
 }
 
 function nrRemoveUserSavedGuardsMatchingMaster_(ss) {
-  const sh = ss.getSheetByName(NR_USER_GUARDS_TAB_);
+  const sh = resolveSheetByAliases_(ss, NR_USER_GUARDS_TAB_, [NR_USER_GUARDS_LEGACY_]);
   if (!sh || sh.getLastRow() < 2) return 0;
 
   const masterSets = nrGetMasterClockSets_(ss);
@@ -10387,7 +11329,7 @@ function nrRemoveUserSavedGuardsMatchingMaster_(ss) {
 
 function handleNrUserGuardsList_() {
   const ss = getPfSpreadsheet_();
-  const sh = ss.getSheetByName(NR_USER_GUARDS_TAB_);
+  const sh = resolveSheetByAliases_(ss, NR_USER_GUARDS_TAB_, [NR_USER_GUARDS_LEGACY_]);
   if (!sh) {
     return { ok: true, guards: [], removedCount: 0 };
   }
@@ -10462,7 +11404,7 @@ function handleNrUserGuardsSave_(payload) {
     }
 
     if (nrMasterContainsClock_(masterSets, v.clock)) {
-      if (ss.getSheetByName(NR_USER_GUARDS_TAB_)) {
+      if (resolveSheetByAliases_(ss, NR_USER_GUARDS_TAB_, [NR_USER_GUARDS_LEGACY_])) {
         nrWriteUserSavedGuards_(ss, nextList);
       }
       return {
@@ -10609,16 +11551,30 @@ function getOrCreateWagesSheet_() {
   if (!ss) {
     throw new Error('No bound Google Spreadsheet found. Open Apps Script from inside your Google Sheet.');
   }
-  let sheet = ss.getSheetByName(WAGES_CONFIG_.TAB_NAME);
+  let sheet = resolveSheetByAliases_(ss, WAGES_CONFIG_.TAB_NAME, ['Wages']);
   if (!sheet) {
     sheet = ss.insertSheet(WAGES_CONFIG_.TAB_NAME);
-    sheet.getRange(1, 1, 1, WAGES_CONFIG_.BASE_HEADERS.length).setValues([WAGES_CONFIG_.BASE_HEADERS]);
+    ensureSheetGridCapacity_(sheet, 2, WAGES_CONFIG_.BASE_HEADERS.length);
+    sheet.getRange(1, 1, 1, WAGES_CONFIG_.BASE_HEADERS.length)
+      .setValues([WAGES_CONFIG_.BASE_HEADERS])
+      .setBackground('#92400e')
+      .setFontColor('#ffffff')
+      .setFontWeight('bold');
     sheet.setFrozenRows(1);
-    sheet.getRange(1, 1, 1, WAGES_CONFIG_.BASE_HEADERS.length).setFontWeight('bold');
+    try { sheet.setTabColor('#d97706'); } catch (_) {}
+    trimSheetUnusedGrid_(sheet, { minRows: 2, minCols: WAGES_CONFIG_.BASE_HEADERS.length });
+    applyManagedSheetAutoState_(sheet, 'wages');
   } else if (sheet.getLastRow() === 0 || sheet.getLastColumn() === 0) {
-    sheet.getRange(1, 1, 1, WAGES_CONFIG_.BASE_HEADERS.length).setValues([WAGES_CONFIG_.BASE_HEADERS]);
+    ensureSheetGridCapacity_(sheet, 2, WAGES_CONFIG_.BASE_HEADERS.length);
+    sheet.getRange(1, 1, 1, WAGES_CONFIG_.BASE_HEADERS.length)
+      .setValues([WAGES_CONFIG_.BASE_HEADERS])
+      .setBackground('#92400e')
+      .setFontColor('#ffffff')
+      .setFontWeight('bold');
     sheet.setFrozenRows(1);
-    sheet.getRange(1, 1, 1, WAGES_CONFIG_.BASE_HEADERS.length).setFontWeight('bold');
+    try { sheet.setTabColor('#d97706'); } catch (_) {}
+    trimSheetUnusedGrid_(sheet, { minRows: 2, minCols: WAGES_CONFIG_.BASE_HEADERS.length });
+    applyManagedSheetAutoState_(sheet, 'wages');
   }
   return sheet;
 }
@@ -11233,13 +12189,20 @@ function wagesUpsertGridsIntoSheet_(grids, meta) {
   }
 
   // Write fresh sheet when a newer month replaces old data (removes ALL previous month rows)
+  ensureSheetGridCapacity_(sheet, Math.max(rows.length + 1, 2), headers.length);
   sheet.clearContents();
-  sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
-  sheet.getRange(1, 1, 1, headers.length).setFontWeight('bold');
+  sheet.getRange(1, 1, 1, headers.length)
+    .setValues([headers])
+    .setBackground('#92400e')
+    .setFontColor('#ffffff')
+    .setFontWeight('bold');
   sheet.setFrozenRows(1);
   if (rows.length > 0) {
     sheet.getRange(2, 1, rows.length, headers.length).setValues(rows);
   }
+  applyColorfulDesignToSheet_(sheet);
+  trimSheetUnusedGrid_(sheet, { minRows: Math.max(rows.length + 1, 2), minCols: headers.length });
+  applyManagedSheetAutoState_(sheet, 'wages');
 
   return {
     importedRows: importedRows,

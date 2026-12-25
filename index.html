@@ -1051,6 +1051,26 @@
                 </span>
               </a>
 
+              <!-- Dev Menu 5b: Sheet Tabs -->
+              <a href="#tools-sheet-tabs" id="tools-sheet-tabs-link" class="tools-menu-card" data-search-keywords="sheet tabs google spreadsheet short names colors trim rows columns protect lock hide visibility developer শিট ট্যাব রং লক হাইড ডেভেলপার">
+                <div class="tools-card-icon-wrap tools-icon-sheet-tabs" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+                    <line x1="3" y1="9" x2="21" y2="9"></line>
+                    <line x1="9" y1="21" x2="9" y2="9"></line>
+                  </svg>
+                </div>
+                <div class="tools-card-heading-group">
+                  <div class="tools-card-title-row">
+                    <h3 class="tools-card-title" data-i18n="tools.sheetTabs.title">Sheet Tabs</h3>
+                  </div>
+                  <p class="tools-card-sub" data-i18n="tools.sheetTabs.sub">Short names, colors, trim &amp; protection.</p>
+                </div>
+                <span class="tools-chevron-tile" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg>
+                </span>
+              </a>
+
               <!-- Dev Menu 6: Limitations -->
               <a href="#tools-limitations" id="tools-limitations-link" class="tools-menu-card" data-search-keywords="limitations limits quota free tier vercel firebase firestore google sheet drive apps script release apk nid scan developer সীমাবদ্ধতা কোটা লিমিট ফ্রি ডেভেলপার">
                 <div class="tools-card-icon-wrap tools-icon-limitations" aria-hidden="true">
@@ -3759,6 +3779,135 @@
                   <button type="button" id="srun-copy-result-btn" class="btn btn-secondary btn-compact srun-mini-btn" data-i18n="srun.copy">Copy</button>
                 </div>
                 <pre id="srun-result-pre" class="srun-result-pre"></pre>
+              </section>
+            </div>
+          </div>
+        </div>
+
+        <!-- Standalone Developer Sheet Tabs Architecture & Protection Subview -->
+        <div id="tools-sheet-tabs-view" class="tools-subview hidden ata-nonprint" aria-label="Sheet Tabs">
+          <div class="ata-shell">
+            <header class="ata-header menu-mod-header">
+              <div class="ata-header-left">
+                <a href="#tools" id="stabs-back-btn" class="ata-back-btn" data-i18n-aria-label="tools.backToMenuAria" aria-label="Back to Menu">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+                </a>
+                <div class="menu-mod-icon tools-icon-sheet-tabs" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+                    <line x1="3" y1="9" x2="21" y2="9"></line>
+                    <line x1="9" y1="21" x2="9" y2="9"></line>
+                  </svg>
+                </div>
+                <div class="ata-header-copy">
+                  <span class="menu-mod-eyebrow" data-i18n="menuHeader.eyebrow.sheetTabs">Developer · Workbook</span>
+                  <h2 class="ata-header-title" data-i18n="tools.sheetTabs.title">Sheet Tabs</h2>
+                  <p class="ata-header-sub" data-i18n="tools.sheetTabs.viewSub">Short tab names, colors, dynamic row/col trimming &amp; edit protection.</p>
+                </div>
+              </div>
+            </header>
+
+            <div id="stabs-banner" class="ata-banner hidden" role="status" aria-live="polite">
+              <span id="stabs-banner-text"></span>
+            </div>
+
+            <section id="stabs-gate" class="ata-card ata-settings-card ata-nonprint hidden" aria-label="Developer Access Required">
+              <div class="ata-gate-inner">
+                <div class="ata-gate-copy">
+                  <h3 class="ata-card-title" data-i18n="srun.gateTitle">Developer Access Required</h3>
+                  <p class="ata-card-meta" data-i18n="stabs.gateSub">Sign in with a Developer account to manage Sheet Tabs &amp; protection.</p>
+                </div>
+                <div class="att-gate-mode-switch">
+                  <a href="#tools-attendance-admin-settings" class="btn btn-primary btn-compact ata-touch-btn">
+                    <span data-i18n="srun.gateBtn">Open Developer Sign In</span>
+                  </a>
+                </div>
+              </div>
+            </section>
+
+            <div id="stabs-auth-content" class="stabs-stack">
+              <section class="ata-card stabs-card">
+                <div class="srun-key-head">
+                  <span class="srun-key-lbl" data-i18n="srun.keyLabel">Runner Key (SCRIPT_RUNNER_KEY)</span>
+                  <span id="stabs-mode-pill" class="stabs-mode-pill" data-i18n="stabs.pillBlueprint">Blueprint (Offline)</span>
+                </div>
+                <div class="srun-key-row">
+                  <input type="password" id="stabs-key-input" class="pfexp-input srun-key-input" autocomplete="off" placeholder="Enter your Apps Script Runner Key" />
+                  <button type="button" id="stabs-key-toggle" class="btn btn-secondary btn-compact srun-mini-btn" data-i18n="srun.show">Show</button>
+                  <button type="button" id="stabs-inspect-btn" class="btn btn-secondary btn-compact srun-mini-btn" data-i18n="stabs.btnInspect">Load Live Stats</button>
+                </div>
+                <div class="srun-key-foot">
+                  <label class="pfexp-checkbox-wrap" for="stabs-remember-key">
+                    <input type="checkbox" id="stabs-remember-key" />
+                    <span data-i18n="srun.rememberKey">Save key on this device</span>
+                  </label>
+                  <span class="stabs-policy-note" data-i18n="stabs.policyNote">Only Guards stays visible · All tabs warning-locked</span>
+                </div>
+              </section>
+
+              <section class="stabs-kpi-grid" aria-label="Workbook Overview">
+                <div class="ata-card stabs-kpi-card">
+                  <span class="stabs-kpi-lbl" data-i18n="stabs.kpiTabs">Workbook Tabs</span>
+                  <strong id="stabs-kpi-tabs-val" class="stabs-kpi-val">14+</strong>
+                  <span id="stabs-kpi-tabs-meta" class="stabs-kpi-meta" data-i18n="stabs.blueprintMode">Blueprint</span>
+                </div>
+                <div class="ata-card stabs-kpi-card">
+                  <span class="stabs-kpi-lbl" data-i18n="stabs.kpiCells">Used Grid Cells</span>
+                  <strong id="stabs-kpi-cells-val" class="stabs-kpi-val">--</strong>
+                  <span id="stabs-kpi-cells-meta" class="stabs-kpi-meta" data-i18n="stabs.tapLive">Tap Load Live Stats</span>
+                </div>
+                <div class="ata-card stabs-kpi-card">
+                  <span class="stabs-kpi-lbl" data-i18n="stabs.kpiVis">Visible / Hidden</span>
+                  <strong id="stabs-kpi-vis-val" class="stabs-kpi-val">1 / 13</strong>
+                  <span id="stabs-kpi-vis-meta" class="stabs-kpi-meta" data-i18n="stabs.visMeta">Guards only / Hidden</span>
+                </div>
+                <div class="ata-card stabs-kpi-card">
+                  <span class="stabs-kpi-lbl" data-i18n="stabs.kpiProt">Protection</span>
+                  <strong id="stabs-kpi-prot-val" class="stabs-kpi-val">--</strong>
+                  <span id="stabs-kpi-prot-meta" class="stabs-kpi-meta" data-i18n="stabs.warnLock">Edit Warning</span>
+                </div>
+              </section>
+
+              <section class="ata-card stabs-card" aria-label="Workbook Actions">
+                <div class="stabs-actions-head">
+                  <div>
+                    <h3 class="stabs-section-title" data-i18n="stabs.actionsTitle">One-Tap Workbook Maintenance</h3>
+                    <p class="stabs-section-sub" data-i18n="stabs.actionsSub">Renames tabs safely, adds colorful styling, removes unused blank rows/cols (auto-expands on write), keeps only Guards visible, and sets edit-warning lock on all tabs.</p>
+                  </div>
+                </div>
+                <div class="stabs-actions-bar">
+                  <button type="button" id="stabs-optimize-btn" class="btn btn-primary btn-compact stabs-hero-btn" data-i18n="stabs.btnOptimize">Optimize All</button>
+                  <button type="button" id="stabs-rename-btn" class="btn btn-secondary btn-compact srun-mini-btn" data-i18n="stabs.btnRename">Rename Short</button>
+                  <button type="button" id="stabs-design-btn" class="btn btn-secondary btn-compact srun-mini-btn" data-i18n="stabs.btnDesign">Design &amp; Trim</button>
+                  <button type="button" id="stabs-protect-btn" class="btn btn-secondary btn-compact srun-mini-btn" data-i18n="stabs.btnProtect">Hide &amp; Protect</button>
+                </div>
+              </section>
+
+              <section class="ata-card stabs-card" aria-label="Sheet Tab Directory">
+                <div class="stabs-dir-head">
+                  <span class="stabs-section-title" data-i18n="stabs.dirTitle">Tab Directory &amp; Schema</span>
+                  <span id="stabs-filter-count" class="stabs-count-badge">14/14</span>
+                </div>
+                <div class="stabs-controls-row">
+                  <input type="search" id="stabs-search" class="pfexp-input stabs-search-input" autocomplete="off" data-i18n-placeholder="stabs.searchPh" placeholder="Filter by tab name, legacy name, or module..." />
+                  <div class="stabs-filter-row" role="group" aria-label="Filter tabs">
+                    <button type="button" class="stabs-filter-btn is-active" data-stabs-filter="all" data-i18n="stabs.catAll">All</button>
+                    <button type="button" class="stabs-filter-btn" data-stabs-filter="core" data-i18n="stabs.catCore">Core</button>
+                    <button type="button" class="stabs-filter-btn" data-stabs-filter="ops" data-i18n="stabs.catOps">Ops</button>
+                    <button type="button" class="stabs-filter-btn" data-stabs-filter="nr" data-i18n="stabs.catNr">NR</button>
+                    <button type="button" class="stabs-filter-btn" data-stabs-filter="pf" data-i18n="stabs.catPf">PF</button>
+                  </div>
+                </div>
+                <p id="stabs-empty" class="pfexp-empty-note hidden" data-i18n="stabs.empty">No matching tabs found.</p>
+                <div id="stabs-list" class="stabs-list"></div>
+              </section>
+
+              <section id="stabs-result-card" class="ata-card srun-card hidden">
+                <div class="srun-result-head">
+                  <span id="stabs-result-meta" class="srun-result-meta">--</span>
+                  <button type="button" id="stabs-copy-result-btn" class="btn btn-secondary btn-compact srun-mini-btn" data-i18n="srun.copy">Copy</button>
+                </div>
+                <pre id="stabs-result-pre" class="srun-result-pre"></pre>
               </section>
             </div>
           </div>

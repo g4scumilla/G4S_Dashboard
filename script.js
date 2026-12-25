@@ -66,6 +66,10 @@ import {
   refreshScriptRunnerLanguage
 } from './scriptRunner.js';
 import {
+  initSheetTabsModule,
+  refreshSheetTabsLanguage
+} from './sheetTabs.js';
+import {
   initGuardInfoModule,
   refreshGuardInfoLanguage
 } from './guardInfo.js';
@@ -473,6 +477,9 @@ const els = {
   toolsScriptRunnerLink: document.getElementById('tools-script-runner-link'),
   toolsScriptRunnerView: document.getElementById('tools-script-runner-view'),
   toolsScriptRunnerBackBtn: document.getElementById('srun-back-btn'),
+  toolsSheetTabsLink: document.getElementById('tools-sheet-tabs-link'),
+  toolsSheetTabsView: document.getElementById('tools-sheet-tabs-view'),
+  toolsSheetTabsBackBtn: document.getElementById('stabs-back-btn'),
   toolsGuardInfoLink: document.getElementById('tools-guard-info-link'),
   toolsGuardInfoView: document.getElementById('tools-guard-info-view'),
   toolsGuardInfoBackBtn: document.getElementById('gi-back-btn'),
@@ -837,6 +844,10 @@ function init() {
   });
   initScriptRunnerModule({
     isAdminLoggedIn: isDeveloperLoggedIn,
+    t
+  });
+  initSheetTabsModule({
+    isDeveloperLoggedIn,
     t
   });
   initGuardInfoModule({
@@ -1474,23 +1485,34 @@ async function loadSheetReferenceData() {
     }
   }
 
-  const dataUrl =
-    'https://docs.google.com/spreadsheets/d/' +
-    SPREADSHEET_ID +
-    '/gviz/tq?tqx=out:json&headers=0&sheet=' +
-    encodeURIComponent('Data') +
-    '&range=B2:E500';
-
-  const pfUrl =
-    'https://docs.google.com/spreadsheets/d/' +
-    SPREADSHEET_ID +
-    '/gviz/tq?tqx=out:json&headers=0&sheet=' +
-    encodeURIComponent('PFactivated') +
-    '&range=B4:B1000';
+  const fetchFirstGvizSheet = async (sheetCandidates, rangeStr) => {
+    for (const sheetName of sheetCandidates) {
+      const url =
+        'https://docs.google.com/spreadsheets/d/' +
+        SPREADSHEET_ID +
+        '/gviz/tq?tqx=out:json&headers=0&sheet=' +
+        encodeURIComponent(sheetName) +
+        '&range=' +
+        rangeStr;
+      try {
+        const rows = await fetchGvizRows(url);
+        if (Array.isArray(rows) && rows.length > 0) {
+          return rows;
+        }
+      } catch (_) {
+        // Try next alias
+      }
+    }
+    return [];
+  };
 
   const [dirResult, pfResult] = await Promise.allSettled([
-    fetchGvizRows(dataUrl),
-    fetchGvizRows(pfUrl)
+    (async () => {
+      const dataRows = await fetchFirstGvizSheet(['PFData', 'Data'], 'B2:E500');
+      if (dataRows.length > 0) return dataRows;
+      return fetchFirstGvizSheet(['Guards', 'GuardsMaster'], 'B3:E1000');
+    })(),
+    fetchFirstGvizSheet(['PFActive', 'PFactivated'], 'B4:B1000')
   ]);
 
   if (dirResult.status === 'fulfilled') {
@@ -2054,6 +2076,22 @@ function initToolsMenu() {
 
   if (els.toolsScriptRunnerBackBtn) {
     els.toolsScriptRunnerBackBtn.addEventListener('click', (event) => {
+      event.preventDefault();
+      navigateToHash('#tools');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  if (els.toolsSheetTabsLink) {
+    els.toolsSheetTabsLink.addEventListener('click', (event) => {
+      event.preventDefault();
+      navigateToHash('#tools-sheet-tabs');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  if (els.toolsSheetTabsBackBtn) {
+    els.toolsSheetTabsBackBtn.addEventListener('click', (event) => {
       event.preventDefault();
       navigateToHash('#tools');
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -4796,6 +4834,7 @@ function applyLanguage(lang) {
   refreshRecruitmentBillLanguage();
   refreshNominalRollLanguage();
   refreshScriptRunnerLanguage();
+  refreshSheetTabsLanguage();
   refreshTrainingLanguage();
   refreshMasterlogsLanguage();
   refreshGuardInfoLanguage();
@@ -4919,6 +4958,7 @@ function canGoBackInPortal() {
     isFinanceRouteHash(hash) ||
     isBrimpRouteHash(hash) ||
     hash === '#tools-script-runner' ||
+    hash === '#tools-sheet-tabs' ||
     hash === '#tools-guard-info' ||
     hash === '#tools-wages' ||
     isBackupRouteHash(hash) ||
@@ -5196,6 +5236,7 @@ function handleNavBack() {
     (isBrimpRouteHash(hash) &&
       (!isDeveloperLoggedIn() || (hash === '#tools-brimp' && !brimpOpenedFromMenu))) ||
     hash === '#tools-script-runner' ||
+    hash === '#tools-sheet-tabs' ||
     hash === '#tools-guard-info' ||
     hash === '#tools-wages' ||
     hash === '#tools-backup' ||
@@ -5306,6 +5347,7 @@ function syncMobileBottomNav(hash) {
     isFinanceRouteHash(normalized) ||
     isBrimpRouteHash(normalized) ||
     normalized === '#tools-script-runner' ||
+    normalized === '#tools-sheet-tabs' ||
     normalized === '#tools-guard-info' ||
     normalized === '#tools-wages' ||
     isBackupRouteHash(normalized) ||
@@ -5639,6 +5681,9 @@ function syncAppAuthChrome(anyLoggedIn) {
   }
   if (els.toolsScriptRunnerLink) {
     els.toolsScriptRunnerLink.classList.toggle('hidden', nonDev);
+  }
+  if (els.toolsSheetTabsLink) {
+    els.toolsSheetTabsLink.classList.toggle('hidden', nonDev);
   }
   document.querySelectorAll('.rb-import-bank-link').forEach((el) => {
     el.classList.toggle('hidden', nonDev);
@@ -6013,6 +6058,7 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
       hash === '#tools-clearance-cert' ||
       isFinanceRouteHash(hash) ||
       hash === '#tools-script-runner' ||
+      hash === '#tools-sheet-tabs' ||
       hash === '#tools-guard-info' ||
       isBackupRouteHash(hash))
   ) {
@@ -6045,6 +6091,7 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
       hash === '#tools-masterlogs' ||
       hash === '#tools-limitations' ||
       hash === '#tools-script-runner' ||
+      hash === '#tools-sheet-tabs' ||
       isBackupRouteHash(hash))
   ) {
     try {
@@ -6084,6 +6131,7 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
     isFinanceRouteHash(hash) ||
     isBrimpRouteHash(hash) ||
     hash === '#tools-script-runner' ||
+    hash === '#tools-sheet-tabs' ||
     hash === '#tools-guard-info' ||
     hash === '#tools-wages' ||
     isBackupRouteHash(hash) ||
@@ -6133,6 +6181,7 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
       isFinanceRouteHash(hash) ||
       isBrimpRouteHash(hash) ||
       hash === '#tools-script-runner' ||
+      hash === '#tools-sheet-tabs' ||
       hash === '#tools-guard-info' ||
       hash === '#tools-wages' ||
       isBackupRouteHash(hash) ||
@@ -6164,6 +6213,7 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
   hideElement(els.toolsFinanceView);
   hideElement(els.toolsBrimpView);
   hideElement(els.toolsScriptRunnerView);
+  hideElement(els.toolsSheetTabsView);
   hideElement(els.toolsGuardInfoView);
   hideElement(els.toolsWagesView);
   hideElement(els.toolsIdCardView);
@@ -6301,6 +6351,11 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
     window.dispatchEvent(new CustomEvent('g4s:open-script-runner'));
     activeViewEl = els.toolsScriptRunnerView;
     activeRouteKey = `script-runner:${adminOn ? 'in' : 'guest'}`;
+  } else if (hash === '#tools-sheet-tabs') {
+    showElement(els.toolsSheetTabsView);
+    window.dispatchEvent(new CustomEvent('g4s:open-sheet-tabs'));
+    activeViewEl = els.toolsSheetTabsView;
+    activeRouteKey = `sheet-tabs:${devOn ? 'dev' : 'guest'}`;
   } else if (hash === '#tools-guard-info') {
     showElement(els.toolsGuardInfoView);
     window.dispatchEvent(new CustomEvent('g4s:open-guard-info'));
