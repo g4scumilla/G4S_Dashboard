@@ -12683,6 +12683,7 @@ html.dark .ata-email-token-remove:hover {
 
 .tools-page:has(#tools-attendance-view:not(.hidden):has(#att-user-gate:not(.hidden))),
 .tools-page:has(#tools-attendance-admin-view:not(.hidden):has(#ata-admin-gate:not(.hidden))) {
+  flex: 1 1 auto;
   background: radial-gradient(circle at 50% 0%, #e7f9ef 0%, #f3fbf7 48%, #ebf7f1 100%);
 }
 
@@ -12691,12 +12692,21 @@ html.dark .tools-page:has(#tools-attendance-admin-view:not(.hidden):has(#ata-adm
   background: radial-gradient(circle at 50% 0%, rgba(6, 78, 59, 0.34) 0%, #0b141a 60%, #091116 100%);
 }
 
+#tools-attendance-view:has(#att-user-gate:not(.hidden)),
+#tools-attendance-view:has(#att-user-gate:not(.hidden)) .att-shell,
+#tools-attendance-admin-view:has(#ata-admin-gate:not(.hidden)),
+#tools-attendance-admin-view:has(#ata-admin-gate:not(.hidden)) .ata-shell {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+}
+
 .ata-admin-gate-card {
   position: relative;
   overflow: hidden;
   width: 100%;
   max-width: 460px;
-  margin: 14px auto 22px;
+  margin: auto;
   padding: 32px 26px 22px;
   min-height: 0;
   display: flex;
@@ -13648,11 +13658,12 @@ html.dark .ata-menu-active-title {
 
   #att-user-gate.ata-admin-gate-card,
   #ata-admin-gate.ata-admin-gate-card {
-    margin: 2px auto 6px;
-    padding: 20px 16px 14px;
+    flex: 1 1 auto;
+    margin: 0 auto;
+    padding: 26px 20px 20px;
     min-height: 0;
     max-width: 100%;
-    justify-content: flex-start;
+    justify-content: center;
     border-radius: 22px;
     overflow: hidden;
   }
@@ -13664,119 +13675,120 @@ html.dark .ata-menu-active-title {
   }
 
   .att-gate-admin-corner-btn {
-    top: 10px;
-    right: 10px;
-    width: 32px;
-    height: 32px;
-    border-radius: 9px;
+    top: 12px;
+    right: 12px;
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
   }
 
   .att-gate-admin-corner-btn svg {
-    width: 16px;
-    height: 16px;
+    width: 17px;
+    height: 17px;
   }
 
   #att-user-gate .ata-gate-logo-frame,
   #ata-admin-gate .ata-gate-logo-frame {
-    width: 58px;
-    height: 58px;
-    padding: 6px;
-    margin: 0 auto 10px;
-    border-radius: 16px;
+    width: 68px;
+    height: 68px;
+    padding: 7px;
+    margin: 0 auto 14px;
+    border-radius: 18px;
     box-shadow:
-      0 0 0 4px rgba(16, 185, 129, 0.12),
-      0 6px 14px rgba(5, 150, 105, 0.12);
+      0 0 0 5px rgba(16, 185, 129, 0.12),
+      0 8px 18px rgba(5, 150, 105, 0.12);
   }
 
   #att-user-gate .ata-gate-badge,
   #ata-admin-gate .ata-gate-badge {
-    padding: 4px 10px;
-    margin-bottom: 9px;
-    font-size: 0.65rem;
+    padding: 5px 12px;
+    margin-bottom: 12px;
+    font-size: 0.7rem;
   }
 
   #att-user-gate .ata-gate-icon,
   #ata-admin-gate .ata-gate-icon {
-    width: 44px;
-    height: 44px;
-    margin: 0 auto 10px;
-    border-radius: 12px;
+    width: 48px;
+    height: 48px;
+    margin: 0 auto 12px;
+    border-radius: 14px;
   }
 
   #att-user-gate .ata-gate-icon svg,
   #ata-admin-gate .ata-gate-icon svg {
-    width: 22px;
-    height: 22px;
+    width: 24px;
+    height: 24px;
   }
 
   #att-user-gate .ata-gate-copy,
   #ata-admin-gate .ata-gate-copy {
-    margin-bottom: 14px;
+    margin-bottom: 20px;
   }
 
   #att-user-gate .ata-gate-copy .ata-card-title,
   #ata-admin-gate .ata-gate-copy .ata-card-title {
-    font-size: 1.18rem;
+    font-size: 1.32rem;
     line-height: 1.25;
-    margin-bottom: 4px;
+    margin-bottom: 6px;
   }
 
   #att-user-gate .ata-gate-copy .ata-card-meta,
   #ata-admin-gate .ata-gate-copy .ata-card-meta {
-    font-size: 0.8rem;
-    line-height: 1.38;
+    font-size: 0.85rem;
+    line-height: 1.42;
     margin: 0 auto;
   }
 
   #att-user-gate .ata-gate-form,
   #ata-admin-gate .ata-gate-form {
-    gap: 10px;
+    gap: 14px;
     width: 100%;
   }
 
   #att-user-gate .ata-gate-form .ata-field,
   #ata-admin-gate .ata-gate-form .ata-field {
     max-width: 100%;
-    gap: 4px;
+    gap: 5px;
   }
 
   #att-user-gate .ata-gate-form .ata-field-lbl,
   #ata-admin-gate .ata-gate-form .ata-field-lbl {
-    font-size: 0.78rem;
+    font-size: 0.84rem;
   }
 
   #att-user-gate .ata-gate-form .ata-input,
   #ata-admin-gate .ata-gate-form .ata-input {
     max-width: 100%;
-    min-height: 45px;
-    padding: 10px 12px;
+    min-height: 48px;
+    padding: 11px 14px;
     font-size: 16px;
-    border-radius: 12px;
+    border-radius: 13px;
     box-sizing: border-box;
   }
 
   #att-user-gate .ata-gate-form .ata-input.ata-input-with-icon,
   #ata-admin-gate .ata-gate-form .ata-input.ata-input-with-icon {
-    padding-left: 40px;
+    padding-left: 42px;
   }
 
   #att-user-gate .ata-gate-form .ata-input.ata-input-with-eye,
   #ata-admin-gate .ata-gate-form .ata-input.ata-input-with-eye {
-    padding-right: 46px;
+    padding-right: 48px;
   }
 
   #att-user-gate .ata-gate-form-actions,
   #ata-admin-gate .ata-gate-form-actions {
     max-width: 100%;
-    margin-top: 2px;
-    gap: 8px;
+    margin-top: 4px;
+    gap: 10px;
   }
 
   #att-user-gate .ata-gate-form-actions .btn,
   #ata-admin-gate .ata-gate-form-actions .btn {
     width: 100%;
-    min-height: 46px;
-    border-radius: 12px;
+    min-height: 48px;
+    border-radius: 13px;
+    font-size: 0.94rem;
     justify-content: center;
   }
 
@@ -13796,7 +13808,7 @@ html.dark .ata-menu-active-title {
   #att-user-gate .att-gate-mode-switch .btn,
   #ata-admin-gate .att-gate-mode-switch .btn {
     width: 100%;
-    min-height: 44px;
+    min-height: 45px;
     border-radius: 12px;
     justify-content: center;
   }
@@ -13815,9 +13827,9 @@ html.dark .ata-menu-active-title {
 
   #att-user-gate .ata-gate-footer,
   #ata-admin-gate .ata-gate-footer {
-    margin-top: 14px;
-    padding-top: 10px;
-    font-size: 0.74rem;
+    margin-top: 22px;
+    padding-top: 14px;
+    font-size: 0.78rem;
   }
 
   /* Auth modal mobile fit */
@@ -13835,17 +13847,18 @@ html.dark .ata-menu-active-title {
   }
 }
 
-/* Extra compact spacing for shorter Android viewports or when keyboard is up */
-@media (max-width: 640px) and (max-height: 700px) {
+/* Compact spacing only when Android soft keyboard is open / very short viewport */
+@media (max-width: 640px) and (max-height: 540px) {
   #att-user-gate.ata-admin-gate-card,
   #ata-admin-gate.ata-admin-gate-card {
-    padding: 15px 14px 12px;
+    justify-content: flex-start;
+    padding: 14px 14px 12px;
   }
 
   #att-user-gate .ata-gate-logo-frame,
   #ata-admin-gate .ata-gate-logo-frame {
-    width: 48px;
-    height: 48px;
+    width: 46px;
+    height: 46px;
     padding: 5px;
     margin-bottom: 8px;
     border-radius: 13px;
