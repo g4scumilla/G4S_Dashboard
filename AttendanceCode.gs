@@ -2928,28 +2928,6 @@ const ADMIN_TASK_REGISTRY_ = [
     }
   },
   {
-    id: 'remove_duplicate_guard_tabs',
-    title: 'Remove Duplicate Active / Inactive Tabs',
-    description: 'Safely deletes redundant Active & Inactive tabs after keeping Employment Status inside Guards (~43% smaller workbook).',
-    risk: 'high',
-    category: 'utility',
-    permanent: false,
-    run: function () {
-      return removeLegacyGuardSplitTabs_(SpreadsheetApp.getActiveSpreadsheet());
-    }
-  },
-  {
-    id: 'list_tabs',
-    title: 'Inspect Workbook Tabs',
-    description: 'Lists every tab name, row count, column count & headers (read-only).',
-    risk: 'safe',
-    category: 'utility',
-    permanent: false,
-    run: function () {
-      return listWorkbookTabsSummary_();
-    }
-  },
-  {
     id: 'sheet_tabs_inspect',
     title: 'Inspect Sheet Tabs & Capacity',
     description: 'Returns live tab details: custom/short names, colors, visibility, warning locks, rows, columns & 10M cell usage.',
@@ -2961,17 +2939,6 @@ const ADMIN_TASK_REGISTRY_ = [
     }
   },
   {
-    id: 'sheet_tabs_rename',
-    title: 'Apply Short Default Names',
-    description: 'Resets managed data tabs to standard short names (keeps your empty "home" tab intact).',
-    risk: 'write',
-    category: 'sheet_tabs',
-    permanent: true,
-    run: function () {
-      return renameWorkbookTabsToShort_();
-    }
-  },
-  {
     id: 'sheet_tabs_custom_rename',
     title: 'Rename Any Tab (Custom)',
     description: 'Renames any tab to your chosen custom name while preserving its permanent sheetId & all app functions.',
@@ -2980,39 +2947,6 @@ const ADMIN_TASK_REGISTRY_ = [
     permanent: true,
     run: function (payload) {
       return renameSingleWorkbookTab_(payload);
-    }
-  },
-  {
-    id: 'sheet_tabs_design_trim',
-    title: 'Beautify & Trim Unused Cells',
-    description: 'Applies colorful tab & header themes across every tab and removes blank trailing rows/columns (auto-expands again when new data is added).',
-    risk: 'write',
-    category: 'sheet_tabs',
-    permanent: true,
-    run: function () {
-      return designAndTrimAllWorkbookTabs_();
-    }
-  },
-  {
-    id: 'sheet_tabs_protect_hide',
-    title: 'Show Only "home" & Hide/Protect Data Tabs',
-    description: 'Creates/keeps only the empty "home" tab visible, hides ALL 13+ data tabs (including Guards), and sets edit-warning lock on data tabs.',
-    risk: 'write',
-    category: 'sheet_tabs',
-    permanent: true,
-    run: function () {
-      return applyVisibilityAndProtectionPolicy_();
-    }
-  },
-  {
-    id: 'sheet_tabs_optimize_all',
-    title: 'Optimize All (Keep Custom Names + Design + Trim + Hide Behind "home")',
-    description: 'Ensures empty "home" visible tab, beautifies & trims unused cells (preserving custom tab names), hides all real tabs & sets warning locks.',
-    risk: 'write',
-    category: 'sheet_tabs',
-    permanent: false,
-    run: function () {
-      return optimizeWorkbookAllInOne_();
     }
   },
   {

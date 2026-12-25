@@ -3891,7 +3891,7 @@
               </div>
 
               <!-- In-App Sheet Data Preview & Editor -->
-              <section id="stabs-editor-panel" class="ata-card stabs-card hidden" aria-label="Sheet Data Preview and Editor">
+              <section id="stabs-editor-panel" class="ata-card stabs-card stabs-editor-panel hidden" aria-label="Sheet Data Preview and Editor">
                 <div class="stabs-ed-top">
                   <div class="stabs-ed-title-wrap">
                     <button type="button" id="stabs-ed-close" class="btn btn-secondary btn-compact stabs-ed-back-btn">
@@ -3916,6 +3916,10 @@
                   <input type="search" id="stabs-ed-search" class="pfexp-input stabs-search-input" autocomplete="off" data-i18n-placeholder="stabs.edSearchPh" placeholder="Search inside this tab (clock, name, phone, value)..." />
                   <button type="button" id="stabs-ed-search-btn" class="btn btn-secondary btn-compact srun-mini-btn" data-i18n="stabs.edFind">Find</button>
                   <button type="button" id="stabs-ed-clear-btn" class="btn btn-secondary btn-compact srun-mini-btn hidden" data-i18n="stabs.edClear">Clear</button>
+                  <div class="stabs-view-toggle" role="group" aria-label="View mode">
+                    <button type="button" id="stabs-view-cards-btn" class="stabs-view-btn" data-stabs-view="cards" data-i18n="stabs.viewCards">Cards</button>
+                    <button type="button" id="stabs-view-table-btn" class="stabs-view-btn" data-stabs-view="table" data-i18n="stabs.viewTable">Table</button>
+                  </div>
                 </div>
 
                 <div id="stabs-ed-bulk-bar" class="stabs-ed-bulk-bar hidden">
@@ -3928,6 +3932,8 @@
 
                 <div id="stabs-ed-loading" class="stabs-ed-loading hidden" data-i18n="stabs.edLoading">Loading tab rows...</div>
                 <p id="stabs-ed-empty" class="pfexp-empty-note hidden" data-i18n="stabs.edEmpty">No rows found in this tab.</p>
+
+                <div id="stabs-ed-cards-wrap" class="stabs-ed-cards-wrap hidden"></div>
 
                 <div id="stabs-ed-table-wrap" class="stabs-ed-table-wrap hidden">
                   <table id="stabs-ed-table" class="stabs-ed-table">
@@ -3950,18 +3956,33 @@
             <div id="stabs-rename-modal" class="stabs-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="stabs-rename-modal-title">
               <div class="stabs-modal-card">
                 <div class="stabs-modal-head">
-                  <h3 id="stabs-rename-modal-title" class="stabs-section-title" data-i18n="stabs.renTitle">Rename Tab</h3>
+                  <div class="stabs-modal-title-group">
+                    <span id="stabs-rename-swatch" class="stabs-color-dot" aria-hidden="true"></span>
+                    <div>
+                      <h3 id="stabs-rename-modal-title" class="stabs-section-title" data-i18n="stabs.renTitle">Rename Tab</h3>
+                      <p id="stabs-rename-current" class="stabs-modal-sub">--</p>
+                    </div>
+                  </div>
                   <button type="button" id="stabs-rename-x" class="stabs-modal-close" aria-label="Close">×</button>
                 </div>
-                <p id="stabs-rename-sub" class="stabs-section-sub" data-i18n="stabs.renSub">Choose any name you want. Tracked by permanent sheetId so formulas and app modules keep working.</p>
                 <div class="stabs-modal-body">
-                  <label class="stabs-field-lbl" for="stabs-rename-input" data-i18n="stabs.renLabel">New Tab Name</label>
-                  <input type="text" id="stabs-rename-input" class="pfexp-input" maxlength="99" autocomplete="off" />
+                  <p id="stabs-rename-sub" class="stabs-section-sub" data-i18n="stabs.renSub">Choose any name you want. Tracked by permanent sheetId so formulas and app modules keep working.</p>
+                  <div class="stabs-field-label-row">
+                    <label class="stabs-field-lbl" for="stabs-rename-input" data-i18n="stabs.renLabel">New Tab Name</label>
+                    <span id="stabs-rename-counter" class="stabs-char-counter">0 / 99</span>
+                  </div>
+                  <div class="stabs-input-with-clear">
+                    <input type="text" id="stabs-rename-input" class="pfexp-input stabs-rename-input" maxlength="99" autocomplete="off" />
+                    <button type="button" id="stabs-rename-clear" class="stabs-inline-clear hidden" aria-label="Clear">×</button>
+                  </div>
+                  <div id="stabs-rename-chips" class="stabs-quick-chips hidden"></div>
+                  <p id="stabs-rename-preview" class="stabs-rename-preview hidden"></p>
+                  <div id="stabs-rename-err" class="stabs-modal-err hidden" role="alert"></div>
                   <p id="stabs-rename-hint" class="stabs-field-hint" data-i18n="stabs.renHint">Cannot contain : \ / ? * [ ]</p>
                 </div>
                 <div class="stabs-modal-foot">
-                  <button type="button" id="stabs-rename-cancel" class="btn btn-secondary btn-compact srun-mini-btn" data-i18n="stabs.cancel">Cancel</button>
-                  <button type="button" id="stabs-rename-save" class="btn btn-primary btn-compact srun-mini-btn" data-i18n="stabs.renSave">Save Name</button>
+                  <button type="button" id="stabs-rename-cancel" class="btn btn-secondary btn-compact stabs-modal-btn" data-i18n="stabs.cancel">Cancel</button>
+                  <button type="button" id="stabs-rename-save" class="btn btn-primary btn-compact stabs-modal-btn" data-i18n="stabs.renSave">Save Name</button>
                 </div>
               </div>
             </div>
@@ -3970,16 +3991,25 @@
             <div id="stabs-row-modal" class="stabs-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="stabs-row-modal-title">
               <div class="stabs-modal-card stabs-modal-wide">
                 <div class="stabs-modal-head">
-                  <div>
+                  <div class="stabs-modal-title-copy">
                     <h3 id="stabs-row-modal-title" class="stabs-section-title">--</h3>
-                    <p id="stabs-row-modal-sub" class="stabs-section-sub"></p>
+                    <p id="stabs-row-modal-sub" class="stabs-modal-sub"></p>
                   </div>
                   <button type="button" id="stabs-row-x" class="stabs-modal-close" aria-label="Close">×</button>
                 </div>
-                <div id="stabs-row-fields" class="stabs-row-fields"></div>
+                <div id="stabs-row-filter-bar" class="stabs-row-filter-bar hidden">
+                  <input type="search" id="stabs-row-filter" class="pfexp-input stabs-row-filter-input" autocomplete="off" data-i18n-placeholder="stabs.edColFilterPh" placeholder="Find column (name, phone, status, bank)..." />
+                  <button type="button" id="stabs-row-changed-toggle" class="stabs-filter-chip hidden" data-i18n="stabs.edChangedOnly">Changed only</button>
+                  <span id="stabs-row-col-count" class="stabs-count-badge">0/0</span>
+                </div>
+                <div class="stabs-modal-body stabs-row-modal-body">
+                  <div id="stabs-row-fields" class="stabs-row-fields"></div>
+                  <p id="stabs-row-filter-empty" class="pfexp-empty-note hidden" data-i18n="stabs.edNoColMatch">No matching columns found.</p>
+                </div>
+                <div id="stabs-row-err" class="stabs-modal-err stabs-modal-err-foot hidden" role="alert"></div>
                 <div class="stabs-modal-foot">
-                  <button type="button" id="stabs-row-cancel" class="btn btn-secondary btn-compact srun-mini-btn" data-i18n="stabs.cancel">Cancel</button>
-                  <button type="button" id="stabs-row-save" class="btn btn-primary btn-compact srun-mini-btn" data-i18n="stabs.saveRow">Save Changes</button>
+                  <button type="button" id="stabs-row-cancel" class="btn btn-secondary btn-compact stabs-modal-btn" data-i18n="stabs.cancel">Cancel</button>
+                  <button type="button" id="stabs-row-save" class="btn btn-primary btn-compact stabs-modal-btn" data-i18n="stabs.saveRow">Save Changes</button>
                 </div>
               </div>
             </div>
@@ -3991,11 +4021,14 @@
                   <h3 id="stabs-del-modal-title" class="stabs-section-title" data-i18n="stabs.delTitle">Confirm Delete</h3>
                   <button type="button" id="stabs-del-x" class="stabs-modal-close" aria-label="Close">×</button>
                 </div>
-                <p id="stabs-del-msg" class="stabs-section-sub"></p>
-                <div id="stabs-del-preview" class="stabs-del-preview"></div>
+                <div class="stabs-modal-body">
+                  <p id="stabs-del-msg" class="stabs-section-sub"></p>
+                  <div id="stabs-del-preview" class="stabs-del-preview"></div>
+                  <div id="stabs-del-err" class="stabs-modal-err hidden" role="alert"></div>
+                </div>
                 <div class="stabs-modal-foot">
-                  <button type="button" id="stabs-del-cancel" class="btn btn-secondary btn-compact srun-mini-btn" data-i18n="stabs.cancel">Cancel</button>
-                  <button type="button" id="stabs-del-confirm" class="btn btn-compact stabs-danger-btn" data-i18n="stabs.delConfirm">Yes, Delete</button>
+                  <button type="button" id="stabs-del-cancel" class="btn btn-secondary btn-compact stabs-modal-btn" data-i18n="stabs.cancel">Cancel</button>
+                  <button type="button" id="stabs-del-confirm" class="btn btn-compact stabs-danger-btn stabs-modal-btn" data-i18n="stabs.delConfirm">Yes, Delete</button>
                 </div>
               </div>
             </div>

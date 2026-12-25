@@ -8757,6 +8757,569 @@ html.dark .stabs-del-preview {
   border-color: rgba(148, 163, 184, 0.25);
 }
 
+/* ----- User-Friendly Mobile Sheet Tabs Edit & Rename Enhancements ----- */
+.stabs-card-btn {
+  min-height: 36px;
+  font-size: 0.76rem;
+  flex: 1 1 auto;
+}
+
+.stabs-view-toggle {
+  display: inline-flex;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  overflow: hidden;
+  background: #f8fafc;
+  flex-shrink: 0;
+}
+
+.stabs-view-btn {
+  border: 0;
+  background: transparent;
+  color: #475569;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0 11px;
+  min-height: 34px;
+  cursor: pointer;
+}
+
+.stabs-view-btn + .stabs-view-btn {
+  border-left: 1px solid #cbd5e1;
+}
+
+.stabs-view-btn.is-active {
+  background: #0284c7;
+  color: #ffffff;
+}
+
+.stabs-ed-cards-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.stabs-row-card {
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  background: #ffffff;
+  overflow: hidden;
+}
+
+.stabs-row-card.is-selected {
+  border-color: #ef4444;
+  box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.25);
+}
+
+.stabs-row-card.is-protected-row {
+  background: #f8fafc;
+  border-color: #94a3b8;
+}
+
+.stabs-row-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  background: #f1f5f9;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.stabs-row-card-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.stabs-row-card-num {
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: #0f172a;
+  font-variant-numeric: tabular-nums;
+}
+
+.stabs-row-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.stabs-card-act-btn {
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 6px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.stabs-card-act-btn.is-edit {
+  border-color: #0284c7;
+  color: #0369a1;
+  background: #f0f9ff;
+}
+
+.stabs-card-act-btn.is-danger {
+  border-color: #fca5a5;
+  color: #b91c1c;
+  background: #fef2f2;
+}
+
+.stabs-row-card-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding: 8px 10px;
+}
+
+@media (max-width: 420px) {
+  .stabs-row-card-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.stabs-row-kv {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  text-align: left;
+  padding: 6px 8px;
+  border-radius: 7px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  cursor: pointer;
+  min-width: 0;
+}
+
+.stabs-row-kv:active {
+  background: #e0f2fe;
+  border-color: #7dd3fc;
+}
+
+.stabs-row-kv.has-formula {
+  border-color: #ddd6fe;
+  background: #faf5ff;
+}
+
+.stabs-row-kv-lbl {
+  font-size: 0.64rem;
+  font-weight: 700;
+  color: #64748b;
+  display: flex;
+  align-items: center;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stabs-row-kv-val {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #0f172a;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stabs-row-kv-val.is-empty {
+  color: #94a3b8;
+  font-weight: 400;
+}
+
+.stabs-row-card-more {
+  width: 100%;
+  border: 0;
+  border-top: 1px dashed #cbd5e1;
+  background: #f8fafc;
+  color: #0369a1;
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 7px 10px;
+  cursor: pointer;
+  text-align: center;
+}
+
+/* Modal scrolling & layout fixes for Android keyboards */
+.stabs-modal-card {
+  max-height: 92dvh;
+}
+
+.stabs-modal-title-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.stabs-modal-title-copy {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.stabs-modal-sub {
+  margin: 2px 0 0;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: #64748b;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stabs-modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.stabs-row-filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-bottom: 1px solid #e2e8f0;
+  background: #f8fafc;
+  flex-shrink: 0;
+}
+
+.stabs-row-filter-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 36px;
+  font-size: 0.8rem;
+}
+
+.stabs-filter-chip {
+  flex-shrink: 0;
+  min-height: 32px;
+  padding: 0 9px;
+  border-radius: 6px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font-size: 0.7rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.stabs-filter-chip.is-active {
+  background: #0284c7;
+  border-color: #0284c7;
+  color: #ffffff;
+}
+
+.stabs-field-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.stabs-char-counter {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #64748b;
+  font-variant-numeric: tabular-nums;
+}
+
+.stabs-char-counter.is-warn {
+  color: #d97706;
+}
+
+.stabs-input-with-clear {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.stabs-rename-input {
+  width: 100%;
+  min-height: 42px;
+  font-size: 0.92rem;
+  padding-right: 36px;
+}
+
+.stabs-inline-clear {
+  position: absolute;
+  right: 6px;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  border: 0;
+  background: rgba(148, 163, 184, 0.22);
+  color: #334155;
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.stabs-quick-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.stabs-quick-chip {
+  min-height: 30px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #334155;
+  font-size: 0.7rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.stabs-quick-chip.is-active {
+  background: #0284c7;
+  border-color: #0284c7;
+  color: #ffffff;
+}
+
+.stabs-rename-preview {
+  margin: 0;
+  padding: 7px 10px;
+  border-radius: 7px;
+  background: #f0f9ff;
+  border: 1px solid #bae6fd;
+  color: #0369a1;
+  font-size: 0.74rem;
+  font-weight: 700;
+  word-break: break-word;
+}
+
+.stabs-modal-err {
+  padding: 8px 10px;
+  border-radius: 7px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #b91c1c;
+  font-size: 0.74rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.stabs-modal-err-foot {
+  margin: 0 14px 8px;
+  flex-shrink: 0;
+}
+
+.stabs-row-field {
+  padding: 8px 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #f8fafc;
+}
+
+.stabs-row-field.is-modified {
+  border-color: #0284c7;
+  background: #f0f9ff;
+}
+
+.stabs-row-field.is-formula {
+  border-color: #ddd6fe;
+  background: #faf5ff;
+}
+
+.stabs-row-field-tags {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.stabs-field-reset {
+  border: 0;
+  background: transparent;
+  color: #0369a1;
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 2px 4px;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.stabs-row-input {
+  min-height: 38px;
+  font-size: 0.86rem;
+}
+
+.stabs-row-textarea {
+  min-height: 60px;
+  resize: vertical;
+  padding-top: 8px;
+  padding-bottom: 8px;
+  line-height: 1.35;
+}
+
+.stabs-modal-btn {
+  min-height: 38px;
+  padding: 0 14px;
+  font-size: 0.78rem;
+}
+
+.stabs-modal-close {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+}
+
+.stabs-cell-btn {
+  min-height: 28px;
+  padding: 2px 9px;
+}
+
+.stabs-row-chk {
+  width: 18px;
+  height: 18px;
+}
+
+/* Dark theme for new mobile card view & enhanced modals */
+html.dark .stabs-view-toggle {
+  background: rgba(15, 23, 42, 0.75);
+  border-color: rgba(148, 163, 184, 0.32);
+}
+
+html.dark .stabs-view-btn {
+  color: #cbd5e1;
+}
+
+html.dark .stabs-view-btn + .stabs-view-btn {
+  border-left-color: rgba(148, 163, 184, 0.32);
+}
+
+html.dark .stabs-view-btn.is-active {
+  background: #0284c7;
+  color: #ffffff;
+}
+
+html.dark .stabs-row-card {
+  background: #0f172a;
+  border-color: rgba(148, 163, 184, 0.28);
+}
+
+html.dark .stabs-row-card.is-protected-row {
+  background: #1e293b;
+}
+
+html.dark .stabs-row-card-head {
+  background: #1e293b;
+  border-bottom-color: rgba(148, 163, 184, 0.22);
+}
+
+html.dark .stabs-row-card-num,
+html.dark .stabs-row-kv-val {
+  color: #f1f5f9;
+}
+
+html.dark .stabs-row-kv {
+  background: rgba(30, 41, 59, 0.7);
+  border-color: rgba(148, 163, 184, 0.22);
+}
+
+html.dark .stabs-row-kv.has-formula {
+  background: rgba(139, 92, 246, 0.14);
+  border-color: rgba(167, 139, 250, 0.32);
+}
+
+html.dark .stabs-row-kv-lbl,
+html.dark .stabs-modal-sub,
+html.dark .stabs-char-counter {
+  color: #94a3b8;
+}
+
+html.dark .stabs-row-card-more {
+  background: rgba(15, 23, 42, 0.7);
+  border-top-color: rgba(148, 163, 184, 0.28);
+  color: #7dd3fc;
+}
+
+html.dark .stabs-card-act-btn {
+  background: #0f172a;
+  border-color: rgba(148, 163, 184, 0.32);
+  color: #e2e8f0;
+}
+
+html.dark .stabs-card-act-btn.is-edit {
+  background: rgba(2, 132, 199, 0.18);
+  border-color: rgba(56, 189, 248, 0.45);
+  color: #7dd3fc;
+}
+
+html.dark .stabs-card-act-btn.is-danger {
+  background: rgba(239, 68, 68, 0.16);
+  border-color: rgba(248, 113, 113, 0.45);
+  color: #fca5a5;
+}
+
+html.dark .stabs-row-filter-bar {
+  background: #1e293b;
+  border-bottom-color: rgba(148, 163, 184, 0.22);
+}
+
+html.dark .stabs-filter-chip,
+html.dark .stabs-quick-chip {
+  background: #0f172a;
+  border-color: rgba(148, 163, 184, 0.32);
+  color: #cbd5e1;
+}
+
+html.dark .stabs-filter-chip.is-active,
+html.dark .stabs-quick-chip.is-active {
+  background: #0284c7;
+  border-color: #0284c7;
+  color: #ffffff;
+}
+
+html.dark .stabs-inline-clear {
+  background: rgba(148, 163, 184, 0.25);
+  color: #e2e8f0;
+}
+
+html.dark .stabs-rename-preview {
+  background: rgba(14, 165, 233, 0.15);
+  border-color: rgba(56, 189, 248, 0.38);
+  color: #bae6fd;
+}
+
+html.dark .stabs-modal-err {
+  background: rgba(239, 68, 68, 0.16);
+  border-color: rgba(248, 113, 113, 0.38);
+  color: #fecaca;
+}
+
+html.dark .stabs-row-field {
+  background: rgba(30, 41, 59, 0.55);
+  border-color: rgba(148, 163, 184, 0.22);
+}
+
+html.dark .stabs-row-field.is-modified {
+  background: rgba(2, 132, 199, 0.14);
+  border-color: rgba(56, 189, 248, 0.5);
+}
+
+html.dark .stabs-row-field.is-formula {
+  background: rgba(139, 92, 246, 0.14);
+  border-color: rgba(167, 139, 250, 0.35);
+}
+
+html.dark .stabs-field-reset {
+  color: #7dd3fc;
+}
+
 /* ===== Admin Script Runner ===== */
 .srun-stack {
   display: flex;
