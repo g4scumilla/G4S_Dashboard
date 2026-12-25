@@ -3415,8 +3415,8 @@
 
         <!-- Standalone Admin PF Management (Cycles, Approvals & Export) Subview -->
         <div id="tools-pf-export-view" class="tools-subview hidden ata-nonprint" aria-label="PF Management">
-          <div class="ata-shell">
-            <header class="ata-header menu-mod-header">
+          <div class="ata-shell pfm-shell">
+            <header class="ata-header menu-mod-header pfm-header">
               <div class="ata-header-left">
                 <a href="#tools" id="pfexp-back-btn" class="ata-back-btn" data-i18n-aria-label="tools.backToMenuAria" aria-label="Back to Menu">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
@@ -3432,7 +3432,7 @@
                 <div class="ata-header-copy">
                   <span class="menu-mod-eyebrow" data-i18n="menuHeader.eyebrow.pfExport">Admin · PF Control</span>
                   <h2 class="ata-header-title" data-i18n="tools.pfExport.title">PF Management</h2>
-                  <p class="ata-header-sub" data-i18n="tools.pfExport.viewSub">Manage monthly PF cycles, HO pending approvals, and HR exports (Excel, CSV, PDF).</p>
+                  <p class="ata-header-sub" data-i18n="tools.pfExport.viewSub">Monthly PF cycles, HO approvals &amp; HR exports.</p>
                 </div>
               </div>
             </header>
@@ -3441,7 +3441,7 @@
               <span id="pfexp-banner-text"></span>
             </div>
 
-            <section id="pfexp-gate" class="ata-card ata-settings-card ata-nonprint hidden" aria-label="Admin Login Required">
+            <section id="pfexp-gate" class="ata-card pfexp-card ata-nonprint hidden" aria-label="Admin Login Required">
               <div class="ata-gate-inner">
                 <div class="ata-gate-copy">
                   <h3 class="ata-card-title" data-i18n="pfexp.gateTitle">Admin Login Required</h3>
@@ -3456,24 +3456,24 @@
             </section>
 
             <div id="pfexp-auth-content" class="pfexp-stack">
-              <!-- Card 1: Active PF Cycle -->
+              <!-- Section 1: Active PF Cycle -->
               <section class="ata-card pfexp-card pfm-card" aria-label="Active PF Cycle">
                 <div class="pfm-card-head">
-                  <div>
-                    <h3 class="ata-card-title" data-i18n="pfm.cycleTitle">1. Active PF Cycle</h3>
-                    <p class="pfm-sub" data-i18n="pfm.cycleSub">Eligibility checks Joining Date to Cutoff Date (1+ year). Inactive guards are blocked automatically.</p>
+                  <div class="pfm-card-copy">
+                    <h3 class="ata-card-title" data-i18n="pfm.cycleTitle">Active PF Cycle</h3>
+                    <p class="pfm-sub" data-i18n="pfm.cycleSub">1+ year service to cutoff · Inactive guards auto-blocked.</p>
                   </div>
                   <span id="pfm-portal-badge" class="pfm-status-badge is-open">Open</span>
                 </div>
 
                 <div class="pfm-grid">
-                  <label class="pfexp-field" for="pfm-cutoff-input">
-                    <span class="pfexp-field-lbl" data-i18n="pfm.cutoffLabel">Service Cutoff Date</span>
-                    <input type="date" id="pfm-cutoff-input" class="pfexp-input" />
+                  <label class="pfm-field" for="pfm-cutoff-input">
+                    <span class="pfexp-field-lbl" data-i18n="pfm.cutoffLabel">Cutoff Date</span>
+                    <input type="date" id="pfm-cutoff-input" class="pfexp-input pfm-tabular" />
                   </label>
-                  <label class="pfexp-field" for="pfm-effective-input">
+                  <label class="pfm-field" for="pfm-effective-input">
                     <span class="pfexp-field-lbl" data-i18n="pfm.effectiveLabel">Effective Date</span>
-                    <input type="date" id="pfm-effective-input" class="pfexp-input" />
+                    <input type="date" id="pfm-effective-input" class="pfexp-input pfm-tabular" />
                   </label>
                   <label class="pfexp-checkbox-wrap pfm-toggle-wrap" for="pfm-open-checkbox">
                     <input type="checkbox" id="pfm-open-checkbox" checked />
@@ -3482,11 +3482,11 @@
                 </div>
 
                 <div class="pfm-actions">
-                  <button type="button" id="pfm-save-cycle-btn" class="btn btn-secondary btn-compact ata-touch-btn">
-                    <span data-i18n="pfm.saveCycleBtn">Save Cycle Settings</span>
+                  <button type="button" id="pfm-save-cycle-btn" class="btn btn-secondary btn-compact ata-touch-btn pfm-btn">
+                    <span data-i18n="pfm.saveCycleBtn">Save Cycle</span>
                   </button>
-                  <button type="button" id="pfm-start-next-btn" class="btn btn-primary btn-compact ata-touch-btn">
-                    <span data-i18n="pfm.archiveNextBtn">Archive List &amp; Start Next Month</span>
+                  <button type="button" id="pfm-start-next-btn" class="btn btn-primary btn-compact ata-touch-btn pfm-btn">
+                    <span data-i18n="pfm.archiveNextBtn">Archive &amp; Next Month</span>
                   </button>
                 </div>
 
@@ -3494,58 +3494,59 @@
                 <div id="pfm-archive-confirm" class="pfm-confirm-box hidden" role="region" aria-label="Confirm Archive Cycle">
                   <p id="pfm-archive-confirm-text" class="pfm-confirm-text"></p>
                   <div class="pfm-confirm-grid">
-                    <label class="pfexp-field" for="pfm-closing-batch-input">
-                      <span class="pfexp-field-lbl" data-i18n="pfm.closingBatchLabel">Closing Batch Effective Date</span>
-                      <input type="text" id="pfm-closing-batch-input" class="pfexp-input" maxlength="24" placeholder="01-Jan-2027" />
+                    <label class="pfm-field" for="pfm-closing-batch-input">
+                      <span class="pfexp-field-lbl" data-i18n="pfm.closingBatchLabel">Closing Batch Date</span>
+                      <input type="text" id="pfm-closing-batch-input" class="pfexp-input pfm-tabular" maxlength="24" placeholder="01-Jan-2027" />
                     </label>
-                    <label class="pfexp-field" for="pfm-next-cutoff-input">
+                    <label class="pfm-field" for="pfm-next-cutoff-input">
                       <span class="pfexp-field-lbl" data-i18n="pfm.nextCutoffLabel">New Cutoff Date</span>
-                      <input type="date" id="pfm-next-cutoff-input" class="pfexp-input" />
+                      <input type="date" id="pfm-next-cutoff-input" class="pfexp-input pfm-tabular" />
                     </label>
-                    <label class="pfexp-field" for="pfm-next-effective-input">
+                    <label class="pfm-field" for="pfm-next-effective-input">
                       <span class="pfexp-field-lbl" data-i18n="pfm.nextEffectiveLabel">New Effective Date</span>
-                      <input type="date" id="pfm-next-effective-input" class="pfexp-input" />
+                      <input type="date" id="pfm-next-effective-input" class="pfexp-input pfm-tabular" />
                     </label>
                   </div>
                   <div class="pfm-confirm-btns">
-                    <button type="button" id="pfm-archive-cancel-btn" class="btn btn-secondary btn-compact ata-touch-btn" data-i18n="pfm.cancelBtn">Cancel</button>
-                    <button type="button" id="pfm-archive-confirm-btn" class="btn btn-primary btn-compact ata-touch-btn" data-i18n="pfm.confirmArchiveBtn">Confirm Archive &amp; Open Cycle</button>
+                    <button type="button" id="pfm-archive-cancel-btn" class="btn btn-secondary btn-compact ata-touch-btn pfm-btn" data-i18n="pfm.cancelBtn">Cancel</button>
+                    <button type="button" id="pfm-archive-confirm-btn" class="btn btn-primary btn-compact ata-touch-btn pfm-btn" data-i18n="pfm.confirmArchiveBtn">Confirm &amp; Open Next</button>
                   </div>
                 </div>
-                <p id="pfm-cycle-meta" class="pfexp-updated-meta"></p>
+                <p id="pfm-cycle-meta" class="pfexp-updated-meta pfm-tabular"></p>
               </section>
 
-              <!-- Card 2: Pending HO Approvals -->
+              <!-- Section 2: Pending HO Approvals -->
               <section class="ata-card pfexp-card pfm-card" aria-label="Pending HO Approvals">
                 <div class="pfm-card-head">
-                  <div>
-                    <h3 class="ata-card-title" data-i18n="pfm.pendingTitle">2. Pending HO Approvals</h3>
-                    <p class="pfm-sub" data-i18n="pfm.pendingSub">Guards in pending batches see PF Pending on the web portal until you confirm HO approval in one click.</p>
+                  <div class="pfm-card-copy">
+                    <h3 class="ata-card-title" data-i18n="pfm.pendingTitle">Pending HO Approvals</h3>
+                    <p class="pfm-sub" data-i18n="pfm.pendingSub">Marked PF Pending until one-click HO confirmation.</p>
                   </div>
-                  <button type="button" id="pfm-mgr-refresh-btn" class="btn btn-secondary btn-compact ata-touch-btn">
+                  <button type="button" id="pfm-mgr-refresh-btn" class="btn btn-secondary btn-compact ata-touch-btn pfm-icon-btn">
+                    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
                     <span data-i18n="pfm.refreshMgrBtn">Refresh</span>
                   </button>
                 </div>
                 <div id="pfm-batches-container" class="pfm-batches">
                   <p class="pfexp-empty-note" data-i18n="pfexp.loading">Loading from server...</p>
                 </div>
-                <div id="pfm-approved-summary" class="pfm-approved-summary hidden"></div>
+                <div id="pfm-approved-summary" class="pfm-approved-summary pfm-tabular hidden"></div>
               </section>
 
-              <!-- Card 3: Current List Export -->
-              <section class="ata-card pfexp-card">
+              <!-- Section 3: List Export & Live Preview (unified single-elevation section) -->
+              <section class="ata-card pfexp-card" aria-label="List Export and Preview">
                 <div class="pfexp-stats-grid" aria-label="PF List Summary">
                   <div class="pfexp-stat">
                     <span class="pfexp-stat-lbl" data-i18n="pfexp.statSubmitted">Submitted</span>
-                    <strong id="pfexp-stat-submitted" class="pfexp-stat-val">--</strong>
+                    <strong id="pfexp-stat-submitted" class="pfexp-stat-val pfm-tabular">--</strong>
                   </div>
                   <div class="pfexp-stat">
                     <span class="pfexp-stat-lbl" data-i18n="pfexp.statSlots">Total Slots</span>
-                    <strong id="pfexp-stat-slots" class="pfexp-stat-val">--</strong>
+                    <strong id="pfexp-stat-slots" class="pfexp-stat-val pfm-tabular">--</strong>
                   </div>
                   <div class="pfexp-stat">
                     <span class="pfexp-stat-lbl" data-i18n="pfexp.statMonth">Report Month</span>
-                    <strong id="pfexp-stat-month" class="pfexp-stat-val">--</strong>
+                    <strong id="pfexp-stat-month" class="pfexp-stat-val pfm-tabular">--</strong>
                   </div>
                   <div class="pfexp-stat">
                     <span class="pfexp-stat-lbl" data-i18n="pfexp.statSource">Source</span>
@@ -3558,38 +3559,41 @@
                     <span class="pfexp-field-lbl" data-i18n="pfexp.monthLabel">Report Month Label</span>
                     <input type="text" id="pfexp-month-input" class="pfexp-input" maxlength="40" placeholder="December 2026" />
                   </label>
-                  <label class="pfexp-checkbox-wrap" for="pfexp-include-empty">
-                    <input type="checkbox" id="pfexp-include-empty" />
-                    <span data-i18n="pfexp.includeEmpty">Include empty slots (SL 1–147)</span>
-                  </label>
-                  <button type="button" id="pfexp-refresh-btn" class="btn btn-secondary btn-compact ata-touch-btn pfexp-refresh-btn">
-                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
-                    <span data-i18n="pfexp.refreshBtn">Refresh Live</span>
-                  </button>
+                  <div class="pfexp-controls-end">
+                    <label class="pfexp-checkbox-wrap" for="pfexp-include-empty">
+                      <input type="checkbox" id="pfexp-include-empty" />
+                      <span data-i18n="pfexp.includeEmpty">Include empty slots (SL 1–147)</span>
+                    </label>
+                    <button type="button" id="pfexp-refresh-btn" class="btn btn-secondary btn-compact ata-touch-btn pfexp-refresh-btn">
+                      <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+                      <span data-i18n="pfexp.refreshBtn">Refresh Live</span>
+                    </button>
+                  </div>
                 </div>
 
                 <div class="pfexp-export-bar" role="group" aria-label="Export Formats">
                   <button type="button" id="pfexp-excel-btn" class="btn btn-primary btn-compact ata-touch-btn pfexp-export-btn" disabled>
-                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="m9 13 6 6"/><path d="m15 13-6 6"/></svg>
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="m9 13 6 6"/><path d="m15 13-6 6"/></svg>
                     <span data-i18n="pfexp.btnExcel">Excel (.xlsx)</span>
                   </button>
                   <button type="button" id="pfexp-csv-btn" class="btn btn-secondary btn-compact ata-touch-btn pfexp-export-btn" disabled>
-                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                     <span data-i18n="pfexp.btnCsv">CSV (.csv)</span>
                   </button>
                   <button type="button" id="pfexp-pdf-btn" class="btn btn-secondary btn-compact ata-touch-btn pfexp-export-btn" disabled>
-                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M8 13h8"/><path d="M8 17h5"/></svg>
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M8 13h8"/><path d="M8 17h5"/></svg>
                     <span data-i18n="pfexp.btnPdf">PDF (.pdf)</span>
                   </button>
                 </div>
 
-                <p id="pfexp-updated-meta" class="pfexp-updated-meta"></p>
-              </section>
+                <div class="pfexp-divider" role="separator"></div>
 
-              <section class="ata-card pfexp-card">
                 <div class="pfexp-preview-head">
-                  <h3 class="ata-card-title" data-i18n="pfexp.previewTitle">Live List Tab Preview</h3>
-                  <span class="pfexp-preview-hint" data-i18n="pfexp.previewHint">Exact rows that will be exported to HR</span>
+                  <div class="pfexp-preview-copy">
+                    <h3 class="ata-card-title" data-i18n="pfexp.previewTitle">Live List Tab Preview</h3>
+                    <span class="pfexp-preview-hint" data-i18n="pfexp.previewHint">Exact rows that will be exported to HR</span>
+                  </div>
+                  <p id="pfexp-updated-meta" class="pfexp-updated-meta pfm-tabular"></p>
                 </div>
                 <p id="pfexp-empty-note" class="pfexp-empty-note">Loading from server...</p>
                 <div id="pfexp-table-wrap" class="pfexp-table-wrap" role="region" aria-label="PF List Preview Table"></div>

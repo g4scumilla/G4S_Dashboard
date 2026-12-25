@@ -954,10 +954,10 @@ function renderManagerState() {
       state.els.openCheckbox.checked = Boolean(cycle.portalOpen);
     }
     if (state.els.cycleMeta) {
-      const archived = cycle.lastArchivedBatch ? ` · Last archived: ${cycle.lastArchivedBatch}` : '';
-      const updated = cycle.updatedAt ? ` · Saved: ${cycle.updatedAt}` : '';
+      const archived = cycle.lastArchivedBatch ? ` · Last: ${cycle.lastArchivedBatch}` : '';
+      const updated = cycle.updatedAt ? ` · ${cycle.updatedAt}` : '';
       state.els.cycleMeta.textContent =
-        `Cutoff: ${cycle.cutoffDateLabel} → Effective: ${cycle.effectiveDateLabel} · Current List: ${mgr.listSubmittedCount ?? 0} guard(s)${archived}${updated}`;
+        `${cycle.cutoffDateLabel} → ${cycle.effectiveDateLabel} · List: ${mgr.listSubmittedCount ?? 0}${archived}${updated}`;
     }
   }
 
@@ -996,7 +996,7 @@ function renderPendingBatches() {
     empty.className = 'pfexp-empty-note';
     empty.textContent = tr(
       'pfm.noPending',
-      'No pending HO approval batches yet. Use "Archive List & Start Next Month" above when you send a list to HO.'
+      'No pending batches. Archive the list above when sent to HO.'
     );
     container.appendChild(empty);
   } else {
@@ -1046,7 +1046,7 @@ function renderPendingBatches() {
       toggleBtn.type = 'button';
       toggleBtn.className = 'btn btn-secondary btn-compact ata-touch-btn';
       const isExpanded = Boolean(state.expandedBatches[batchKey]);
-      toggleBtn.textContent = isExpanded ? tr('pfm.hideList', 'Hide List') : `${tr('pfm.viewList', 'View List')} (${members.length})`;
+      toggleBtn.textContent = isExpanded ? tr('pfm.hideList', 'Hide') : `${tr('pfm.viewList', 'View')} (${members.length})`;
       toggleBtn.addEventListener('click', () => {
         state.expandedBatches[batchKey] = !isExpanded;
         renderPendingBatches();
@@ -1056,7 +1056,7 @@ function renderPendingBatches() {
       approveBtn.type = 'button';
       approveBtn.className = 'btn btn-primary btn-compact ata-touch-btn';
       approveBtn.disabled = state.managerBusy || approvableCount === 0;
-      approveBtn.textContent = `${tr('pfm.approveBtn', 'Confirm HO Approval')} (${approvableCount})`;
+      approveBtn.textContent = `${tr('pfm.approveBtn', 'Approve Batch')} (${approvableCount})`;
       approveBtn.addEventListener('click', () => {
         state.confirmingBatch = batchKey;
         renderPendingBatches();
