@@ -288,15 +288,28 @@ function authorizeSheetsAndMail() {
 
 const SHEET_CATALOG_ = [
   {
+    key: 'cover',
+    shortName: 'home',
+    legacyNames: [],
+    category: 'core',
+    tabColor: '#94a3b8',
+    headerBg: '#334155',
+    keepVisible: true,
+    autoSynced: false,
+    modules: 'Visible Cover Tab (Google Sheets / Drive)',
+    description: 'Empty visible cover tab so ALL real data tabs stay hidden. Renaming or editing it in Sheets affects nothing.'
+  },
+  {
     key: 'guards',
     shortName: 'Guards',
     legacyNames: ['GuardsMaster'],
     category: 'core',
     tabColor: '#0f172a',
     headerBg: '#0f172a',
-    keepVisible: true,
+    keepVisible: false,
+    autoSynced: false,
     modules: 'Master Directory, Guard Info, ID Card, PF, Recruitment Bill, Nominal Roll',
-    description: 'Master guard directory (EN/BN info, NID, phone, bank & PF status). Kept as the only visible tab.'
+    description: 'Master guard directory (EN/BN info, NID, phone, bank & PF status). Hidden behind the empty "home" tab.'
   },
   {
     key: 'active',
@@ -306,6 +319,7 @@ const SHEET_CATALOG_ = [
     tabColor: '#16a34a',
     headerBg: '#064e3b',
     keepVisible: false,
+    autoSynced: true,
     modules: 'Active Guard Directory, Payroll Sync',
     description: 'Auto-synced list of active guards (latest Wage Summary + newer clocks).'
   },
@@ -317,6 +331,7 @@ const SHEET_CATALOG_ = [
     tabColor: '#dc2626',
     headerBg: '#7f1d1d',
     keepVisible: false,
+    autoSynced: true,
     modules: 'PF Eligibility Block, Resignation Records',
     description: 'Auto-synced list of inactive or resigned guards for records and PF blocking.'
   },
@@ -328,6 +343,7 @@ const SHEET_CATALOG_ = [
     tabColor: '#059669',
     headerBg: '#064e3b',
     keepVisible: false,
+    autoSynced: false,
     modules: 'Patrol Attendance, Check-In/Out, GPS & Selfies',
     description: 'Daily officer duty check-in/out records, GPS coordinates, and selfie URLs.'
   },
@@ -339,6 +355,7 @@ const SHEET_CATALOG_ = [
     tabColor: '#0284c7',
     headerBg: '#0369a1',
     keepVisible: false,
+    autoSynced: false,
     modules: 'Attendance Email Reports Audit',
     description: 'Log of sent PDF/DOC/CSV attendance report emails (60-day retention).'
   },
@@ -350,6 +367,7 @@ const SHEET_CATALOG_ = [
     tabColor: '#d97706',
     headerBg: '#92400e',
     keepVisible: false,
+    autoSynced: false,
     modules: 'Monthly Wages Lookup, Active Split Sync',
     description: 'Latest month salary summary imported from forwarded Wage Summary emails.'
   },
@@ -361,6 +379,7 @@ const SHEET_CATALOG_ = [
     tabColor: '#0d9488',
     headerBg: '#0f766e',
     keepVisible: false,
+    autoSynced: false,
     modules: 'ID Card Generator, Guard Info Merge',
     description: 'Saved user-entered ID card edits (Bangla name, phone, blood, NID, address).'
   },
@@ -372,6 +391,7 @@ const SHEET_CATALOG_ = [
     tabColor: '#0891b2',
     headerBg: '#155e75',
     keepVisible: false,
+    autoSynced: false,
     modules: 'Nominal Roll Custom Guards',
     description: 'Extra guards added from Nominal Roll that are not yet in Guards master.'
   },
@@ -383,6 +403,7 @@ const SHEET_CATALOG_ = [
     tabColor: '#334155',
     headerBg: '#1e293b',
     keepVisible: false,
+    autoSynced: false,
     modules: 'PF Directory Fallback',
     description: 'Legacy/fallback PF employee source sheet.'
   },
@@ -394,6 +415,7 @@ const SHEET_CATALOG_ = [
     tabColor: '#9333ea',
     headerBg: '#6b21a8',
     keepVisible: false,
+    autoSynced: false,
     modules: 'PF Portal, Active PF Verification',
     description: 'Guards with activated Provident Fund accounts.'
   },
@@ -405,6 +427,7 @@ const SHEET_CATALOG_ = [
     tabColor: '#15803d',
     headerBg: '#14532d',
     keepVisible: false,
+    autoSynced: false,
     modules: 'PF Submission Form, PF Export',
     description: 'Active PF inclusion staging list (SL 1..147) with formula columns.'
   },
@@ -416,6 +439,7 @@ const SHEET_CATALOG_ = [
     tabColor: '#b45309',
     headerBg: '#78350f',
     keepVisible: false,
+    autoSynced: false,
     modules: 'PF Batch Archive & HO Approval',
     description: 'Archived PF cycles awaiting HO approval or marked Approved/Held.'
   },
@@ -427,12 +451,16 @@ const SHEET_CATALOG_ = [
     tabColor: '#475569',
     headerBg: '#334155',
     keepVisible: false,
+    autoSynced: false,
     modules: 'PF Submission Receipts Audit',
     description: 'Timestamped submission receipt audit log for PF applications.'
   }
 ];
 
 const WORKBOOK_PROTECT_HIDE_PROP_ = 'WORKBOOK_LOCK_HIDE_MODE_V1';
+const COVER_TAB_DEFAULT_NAME_ = 'home';
+const COVER_SHEET_ID_PROP_ = 'COVER_SHEET_ID_V1';
+const TAB_ID_MAP_PROP_ = 'WORKBOOK_TAB_ID_MAP_V1';
 
 function isWorkbookProtectHideModeEnabled_() {
   try {
@@ -440,6 +468,131 @@ function isWorkbookProtectHideModeEnabled_() {
   } catch (_) {
     return false;
   }
+}
+
+function getTabIdMap_() {
+  const out = { byKey: {}, nrClientIds: {}, coverSheetId: null };
+  try {
+    const props = PropertiesService.getScriptProperties();
+    const raw = props.getProperty(TAB_ID_MAP_PROP_);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        if (parsed.byKey && typeof parsed.byKey === 'object') out.byKey = parsed.byKey;
+        if (parsed.nrClientIds && typeof parsed.nrClientIds === 'object') out.nrClientIds = parsed.nrClientIds;
+        if (parsed.coverSheetId != null && isFinite(Number(parsed.coverSheetId))) {
+          out.coverSheetId = Number(parsed.coverSheetId);
+        }
+      }
+    }
+    const coverProp = props.getProperty(COVER_SHEET_ID_PROP_);
+    if (coverProp != null && coverProp !== '' && isFinite(Number(coverProp))) {
+      out.coverSheetId = Number(coverProp);
+    }
+  } catch (_) {}
+  return out;
+}
+
+function saveTabIdMap_(map) {
+  try {
+    const clean = {
+      byKey: (map && map.byKey) || {},
+      nrClientIds: (map && map.nrClientIds) || {},
+      coverSheetId: (map && map.coverSheetId != null) ? Number(map.coverSheetId) : null
+    };
+    const props = PropertiesService.getScriptProperties();
+    props.setProperty(TAB_ID_MAP_PROP_, JSON.stringify(clean));
+    if (clean.coverSheetId != null && isFinite(clean.coverSheetId)) {
+      props.setProperty(COVER_SHEET_ID_PROP_, String(clean.coverSheetId));
+    }
+  } catch (_) {}
+}
+
+function findSheetById_(ss, sheetId) {
+  if (!ss || sheetId == null || sheetId === '') return null;
+  const target = Number(sheetId);
+  if (!isFinite(target)) return null;
+  const sheets = ss.getSheets();
+  for (let i = 0; i < sheets.length; i++) {
+    if (sheets[i].getSheetId() === target) return sheets[i];
+  }
+  return null;
+}
+
+function registerSheetIdForKey_(key, sheet) {
+  if (!key || !sheet) return;
+  try {
+    const map = getTabIdMap_();
+    const sid = sheet.getSheetId();
+    let changed = false;
+    if (key === 'cover') {
+      if (map.coverSheetId !== sid) {
+        map.coverSheetId = sid;
+        changed = true;
+      }
+    }
+    if (Number(map.byKey[key]) !== sid) {
+      map.byKey[key] = sid;
+      changed = true;
+    }
+    if (changed) saveTabIdMap_(map);
+  } catch (_) {}
+}
+
+function registerNrClientSheetId_(sheet, clientName) {
+  if (!sheet || !clientName) return;
+  try {
+    const map = getTabIdMap_();
+    const sidKey = String(sheet.getSheetId());
+    if (map.nrClientIds[sidKey] !== clientName) {
+      map.nrClientIds[sidKey] = clientName;
+      saveTabIdMap_(map);
+    }
+  } catch (_) {}
+}
+
+function getCoverSheet_(ss) {
+  if (!ss) return null;
+  const map = getTabIdMap_();
+  if (map.coverSheetId != null) {
+    const byId = findSheetById_(ss, map.coverSheetId);
+    if (byId) return byId;
+  }
+  const byHome = ss.getSheetByName(COVER_TAB_DEFAULT_NAME_) || ss.getSheetByName('Home');
+  if (byHome) {
+    const catByName = getCatalogEntryForSheetName_(byHome.getName());
+    if (!catByName || catByName.key === 'cover') {
+      registerSheetIdForKey_('cover', byHome);
+      return byHome;
+    }
+  }
+  return null;
+}
+
+function ensureCoverHomeSheet_(ss) {
+  if (!ss) return null;
+  let cover = getCoverSheet_(ss);
+  if (!cover) {
+    let targetName = COVER_TAB_DEFAULT_NAME_;
+    if (ss.getSheetByName(targetName)) {
+      targetName = 'home_cover';
+    }
+    cover = ss.insertSheet(targetName, 0);
+    try { cover.setTabColor('#94a3b8'); } catch (_) {}
+    trimSheetUnusedGrid_(cover, { minRows: 2, minCols: 2 });
+  }
+  registerSheetIdForKey_('cover', cover);
+  return cover;
+}
+
+function isCoverSheet_(sh) {
+  if (!sh) return false;
+  const map = getTabIdMap_();
+  if (map.coverSheetId != null && sh.getSheetId() === Number(map.coverSheetId)) {
+    return true;
+  }
+  const nm = String(sh.getName() || '').trim().toLowerCase();
+  return nm === COVER_TAB_DEFAULT_NAME_ && map.coverSheetId == null;
 }
 
 function getCatalogEntryByKey_(key) {
@@ -454,6 +607,10 @@ function getCatalogEntryForSheetName_(name) {
   if (!raw) return null;
   for (let i = 0; i < SHEET_CATALOG_.length; i++) {
     const c = SHEET_CATALOG_[i];
+    if (c.key === 'cover') {
+      if (raw.toLowerCase() === c.shortName.toLowerCase()) return c;
+      continue;
+    }
     if (c.shortName === raw) return c;
     if (c.legacyNames && c.legacyNames.indexOf(raw) !== -1) return c;
   }
@@ -467,6 +624,7 @@ function getCatalogEntryForSheetName_(name) {
       tabColor: '#7c3aed',
       headerBg: '#0f172a',
       keepVisible: false,
+      autoSynced: false,
       modules: 'Nominal Roll Client Storage, PDF/Excel Export',
       description: 'Saved Nominal Roll roster for client "' + clientSlug + '".'
     };
@@ -474,26 +632,97 @@ function getCatalogEntryForSheetName_(name) {
   return null;
 }
 
-function resolveSheetByAliases_(ss, primaryName, legacyNames) {
-  if (!ss) return null;
-  let sh = primaryName ? ss.getSheetByName(primaryName) : null;
-  if (sh) return sh;
-  const alts = Array.isArray(legacyNames) ? legacyNames : (legacyNames ? [legacyNames] : []);
-  for (let i = 0; i < alts.length; i++) {
-    sh = ss.getSheetByName(alts[i]);
-    if (sh) return sh;
+function getCatalogEntryForSheet_(sh) {
+  if (!sh) return null;
+  const sid = sh.getSheetId();
+  const map = getTabIdMap_();
+
+  if (map.coverSheetId != null && sid === Number(map.coverSheetId)) {
+    return getCatalogEntryByKey_('cover');
+  }
+
+  const byKeyEntries = Object.keys(map.byKey || {});
+  for (let i = 0; i < byKeyEntries.length; i++) {
+    const k = byKeyEntries[i];
+    if (Number(map.byKey[k]) === sid) {
+      const entry = getCatalogEntryByKey_(k);
+      if (entry) return entry;
+    }
+  }
+
+  const nrClient = map.nrClientIds && map.nrClientIds[String(sid)];
+  if (nrClient) {
+    return {
+      key: 'nr_client',
+      shortName: sh.getName(),
+      legacyNames: ['NR-' + nrClient, 'NR - ' + nrClient],
+      category: 'nr',
+      tabColor: '#7c3aed',
+      headerBg: '#0f172a',
+      keepVisible: false,
+      autoSynced: false,
+      modules: 'Nominal Roll Client Storage, PDF/Excel Export',
+      description: 'Saved Nominal Roll roster for client "' + nrClient + '".'
+    };
+  }
+
+  const byName = getCatalogEntryForSheetName_(sh.getName());
+  if (byName) {
+    if (byName.key === 'nr_client') {
+      registerNrClientSheetId_(sh, nrExtractClientFromSheetName_(sh.getName()));
+    } else if (byName.key !== 'cover') {
+      registerSheetIdForKey_(byName.key, sh);
+    }
+    return byName;
   }
   return null;
+}
+
+function resolveSheetByAliases_(ss, primaryName, legacyNames, optionalKey) {
+  if (!ss) return null;
+  const inferredCat = optionalKey ? getCatalogEntryByKey_(optionalKey) : getCatalogEntryForSheetName_(primaryName);
+  const key = optionalKey || (inferredCat ? inferredCat.key : '');
+  const map = getTabIdMap_();
+
+  if (key && key !== 'nr_client' && map.byKey && map.byKey[key] != null) {
+    const byId = findSheetById_(ss, map.byKey[key]);
+    if (byId) return byId;
+  }
+
+  let sh = primaryName ? ss.getSheetByName(primaryName) : null;
+  if (!sh) {
+    const alts = Array.isArray(legacyNames) ? legacyNames : (legacyNames ? [legacyNames] : []);
+    for (let i = 0; i < alts.length; i++) {
+      sh = ss.getSheetByName(alts[i]);
+      if (sh) break;
+    }
+  }
+  if (!sh && inferredCat) {
+    if (inferredCat.shortName && inferredCat.shortName !== primaryName) {
+      sh = ss.getSheetByName(inferredCat.shortName);
+    }
+    if (!sh && Array.isArray(inferredCat.legacyNames)) {
+      for (let j = 0; j < inferredCat.legacyNames.length; j++) {
+        sh = ss.getSheetByName(inferredCat.legacyNames[j]);
+        if (sh) break;
+      }
+    }
+  }
+  if (sh && key && key !== 'nr_client') {
+    registerSheetIdForKey_(key, sh);
+  }
+  return sh;
 }
 
 function resolveSheetByKey_(ss, key) {
   const entry = getCatalogEntryByKey_(key);
   if (!entry) return null;
-  return resolveSheetByAliases_(ss, entry.shortName, entry.legacyNames);
+  if (key === 'cover') return getCoverSheet_(ss);
+  return resolveSheetByAliases_(ss, entry.shortName, entry.legacyNames, key);
 }
 
-function resolveTabNameForCreate_(ss, primaryName, legacyNames) {
-  const existing = resolveSheetByAliases_(ss, primaryName, legacyNames);
+function resolveTabNameForCreate_(ss, primaryName, legacyNames, optionalKey) {
+  const existing = resolveSheetByAliases_(ss, primaryName, legacyNames, optionalKey);
   return existing ? existing.getName() : primaryName;
 }
 
@@ -513,18 +742,27 @@ function ensureSheetGridCapacity_(sheet, minRows, minCols) {
 
 function applyManagedSheetAutoState_(sheet, key) {
   if (!sheet) return;
-  const entry = getCatalogEntryForSheetName_(sheet.getName()) || getCatalogEntryByKey_(key);
+  const entry = getCatalogEntryForSheet_(sheet) || getCatalogEntryByKey_(key);
+  const resolvedKey = entry ? entry.key : key;
+  if (resolvedKey && resolvedKey !== 'nr_client' && resolvedKey !== 'cover') {
+    registerSheetIdForKey_(resolvedKey, sheet);
+  }
   if (entry && entry.tabColor) {
     try { sheet.setTabColor(entry.tabColor); } catch (_) {}
   }
+  const isCover = resolvedKey === 'cover' || isCoverSheet_(sheet);
   if (isWorkbookProtectHideModeEnabled_()) {
-    try { applyWarningProtectionToSheet_(sheet); } catch (_) {}
-    const keepVis = entry ? Boolean(entry.keepVisible) : false;
-    if (!keepVis) {
+    if (isCover) {
+      try { sheet.showSheet(); } catch (_) {}
+    } else {
+      try { applyWarningProtectionToSheet_(sheet); } catch (_) {}
       try {
         const ss = sheet.getParent();
-        if (ss && ss.getSheets().length > 1) {
-          sheet.hideSheet();
+        if (ss) {
+          ensureCoverHomeSheet_(ss);
+          if (ss.getSheets().length > 1) {
+            sheet.hideSheet();
+          }
         }
       } catch (_) {}
     }
@@ -2277,33 +2515,33 @@ const CONFIG = {
 
 function getGuardsMasterSheet_(ss) {
   if (!ss) return null;
-  const sh = resolveSheetByAliases_(ss, 'Guards', ['GuardsMaster']);
+  const sh = resolveSheetByAliases_(ss, 'Guards', ['GuardsMaster'], 'guards');
   if (!sh || sh.getLastRow() < 3 || sh.getLastColumn() < 8) return null;
   return sh;
 }
 
 function getGuardsMasterRawSheet_(ss) {
-  return resolveSheetByAliases_(ss, 'Guards', ['GuardsMaster']);
+  return resolveSheetByAliases_(ss, 'Guards', ['GuardsMaster'], 'guards');
 }
 
 function getPfSourceDataSheet_(ss) {
-  return resolveSheetByAliases_(ss, CONFIG.SOURCE_SHEET_NAME, [CONFIG.SOURCE_SHEET_LEGACY]);
+  return resolveSheetByAliases_(ss, CONFIG.SOURCE_SHEET_NAME, [CONFIG.SOURCE_SHEET_LEGACY], 'pfdata');
 }
 
 function getPfActivatedSheet_(ss) {
-  return resolveSheetByAliases_(ss, CONFIG.PF_ACTIVATED_SHEET_NAME, [CONFIG.PF_ACTIVATED_SHEET_LEGACY]);
+  return resolveSheetByAliases_(ss, CONFIG.PF_ACTIVATED_SHEET_NAME, [CONFIG.PF_ACTIVATED_SHEET_LEGACY], 'pfactive');
 }
 
 function getPfListSheet_(ss) {
-  return resolveSheetByAliases_(ss, CONFIG.DEST_SHEET_NAME, [CONFIG.DEST_SHEET_LEGACY]);
+  return resolveSheetByAliases_(ss, CONFIG.DEST_SHEET_NAME, [CONFIG.DEST_SHEET_LEGACY], 'pflist');
 }
 
 function getPfBatchesSheetExisting_(ss) {
-  return resolveSheetByAliases_(ss, CONFIG.BATCHES_SHEET_NAME, [CONFIG.BATCHES_SHEET_LEGACY]);
+  return resolveSheetByAliases_(ss, CONFIG.BATCHES_SHEET_NAME, [CONFIG.BATCHES_SHEET_LEGACY], 'pfbatch');
 }
 
 function getPfLogsSheetExisting_(ss) {
-  return resolveSheetByAliases_(ss, CONFIG.LOG_SHEET_NAME, [CONFIG.LOG_SHEET_LEGACY]);
+  return resolveSheetByAliases_(ss, CONFIG.LOG_SHEET_NAME, [CONFIG.LOG_SHEET_LEGACY], 'pflogs');
 }
 
 function hasMergedPfTabs_(ss) {
@@ -2719,7 +2957,7 @@ const ADMIN_TASK_REGISTRY_ = [
   {
     id: 'sheet_tabs_inspect',
     title: 'Inspect Sheet Tabs & Capacity',
-    description: 'Returns live tab details: short/legacy names, colors, visibility, warning locks, rows, columns & 10M cell usage.',
+    description: 'Returns live tab details: custom/short names, colors, visibility, warning locks, rows, columns & 10M cell usage.',
     risk: 'safe',
     category: 'sheet_tabs',
     permanent: true,
@@ -2729,13 +2967,24 @@ const ADMIN_TASK_REGISTRY_ = [
   },
   {
     id: 'sheet_tabs_rename',
-    title: 'Rename Tabs to Short Names',
-    description: 'Renames legacy tabs to short words (Guards, Active, Inactive, Att, Mail, IDData, NRGuards, NR-*, PFData, PFActive, PFList, PFBatch, PFLogs) safely without breaking formulas.',
+    title: 'Apply Short Default Names',
+    description: 'Resets managed data tabs to standard short names (keeps your empty "home" tab intact).',
     risk: 'write',
     category: 'sheet_tabs',
     permanent: true,
     run: function () {
       return renameWorkbookTabsToShort_();
+    }
+  },
+  {
+    id: 'sheet_tabs_custom_rename',
+    title: 'Rename Any Tab (Custom)',
+    description: 'Renames any tab to your chosen custom name while preserving its permanent sheetId & all app functions.',
+    risk: 'write',
+    category: 'sheet_tabs',
+    permanent: true,
+    run: function (payload) {
+      return renameSingleWorkbookTab_(payload);
     }
   },
   {
@@ -2751,8 +3000,8 @@ const ADMIN_TASK_REGISTRY_ = [
   },
   {
     id: 'sheet_tabs_protect_hide',
-    title: 'Hide All Except Guards & Protect',
-    description: 'Keeps only Guards visible, hides all other tabs, and applies edit-warning protection across every tab.',
+    title: 'Show Only "home" & Hide/Protect Data Tabs',
+    description: 'Creates/keeps only the empty "home" tab visible, hides ALL 13+ data tabs (including Guards), and sets edit-warning lock on data tabs.',
     risk: 'write',
     category: 'sheet_tabs',
     permanent: true,
@@ -2762,13 +3011,57 @@ const ADMIN_TASK_REGISTRY_ = [
   },
   {
     id: 'sheet_tabs_optimize_all',
-    title: 'Optimize All (Rename + Design + Trim + Hide + Protect)',
-    description: 'Runs full optimization in one pass: short names, colorful design, trim blank grid, keep only Guards visible & protect all tabs.',
+    title: 'Optimize All (Keep Custom Names + Design + Trim + Hide Behind "home")',
+    description: 'Ensures empty "home" visible tab, beautifies & trims unused cells (preserving custom tab names), hides all real tabs & sets warning locks.',
     risk: 'write',
     category: 'sheet_tabs',
     permanent: true,
     run: function () {
       return optimizeWorkbookAllInOne_();
+    }
+  },
+  {
+    id: 'sheet_tabs_preview',
+    title: 'Preview Sheet Tab Data',
+    description: 'Reads searchable, paginated rows, headers & formula indicators from any tab inside the app.',
+    risk: 'safe',
+    category: 'sheet_tabs',
+    permanent: true,
+    run: function (payload) {
+      return previewSheetTabData_(payload);
+    }
+  },
+  {
+    id: 'sheet_tabs_update_cells',
+    title: 'Edit Sheet Row Cells',
+    description: 'Updates one or more cells on a row inside a hidden/protected tab with formula safety checks.',
+    risk: 'write',
+    category: 'sheet_tabs',
+    permanent: true,
+    run: function (payload) {
+      return updateSheetTabRowCells_(payload);
+    }
+  },
+  {
+    id: 'sheet_tabs_add_row',
+    title: 'Add Row to Sheet Tab',
+    description: 'Appends a new row cleanly to the selected tab and auto-expands grid capacity.',
+    risk: 'write',
+    category: 'sheet_tabs',
+    permanent: true,
+    run: function (payload) {
+      return addSheetTabRow_(payload);
+    }
+  },
+  {
+    id: 'sheet_tabs_delete_rows',
+    title: 'Delete Selected Rows from Sheet Tab',
+    description: 'Deletes specific data rows safely (protecting header/title rows) and trims extra blank rows.',
+    risk: 'write',
+    category: 'sheet_tabs',
+    permanent: true,
+    run: function (payload) {
+      return deleteSheetTabRows_(payload);
     }
   },
   {
@@ -2967,18 +3260,37 @@ function inspectSheetProtectionStatus_(sh) {
   };
 }
 
-function getSmartHeaderPreviewForTab_(sh, key, lastRow, lastCol) {
-  if (!sh || lastRow < 1 || lastCol < 1) return [];
-  let headerRow = 1;
+function getHeaderRowNumberForKey_(key, lastRow) {
+  if (key === 'cover') return 0;
   if (key === 'guards' || key === 'active' || key === 'inactive' || key === 'iddata') {
-    headerRow = lastRow >= 2 ? 2 : 1;
-  } else if (key === 'pflist' || key === 'pfactive') {
-    headerRow = lastRow >= 3 ? 3 : 1;
-  } else if (key === 'nr_client') {
-    headerRow = lastRow >= 5 ? 5 : 1;
+    return lastRow >= 2 ? 2 : 1;
   }
+  if (key === 'pflist' || key === 'pfactive') {
+    return lastRow >= 3 ? 3 : 1;
+  }
+  if (key === 'nr_client') {
+    return lastRow >= 5 ? 5 : 1;
+  }
+  return lastRow >= 1 ? 1 : 0;
+}
+
+function colIndexToLetter_(colNum) {
+  let n = Math.max(1, Math.round(Number(colNum) || 1));
+  let s = '';
+  while (n > 0) {
+    const rem = (n - 1) % 26;
+    s = String.fromCharCode(65 + rem) + s;
+    n = Math.floor((n - 1) / 26);
+  }
+  return s;
+}
+
+function getSmartHeaderPreviewForTab_(sh, key, lastRow, lastCol) {
+  if (!sh || lastRow < 1 || lastCol < 1 || key === 'cover') return [];
+  const headerRow = getHeaderRowNumberForKey_(key, lastRow);
+  if (headerRow < 1) return [];
   try {
-    return sh.getRange(headerRow, 1, 1, Math.min(lastCol, 18))
+    return sh.getRange(headerRow, 1, 1, Math.min(lastCol, 24))
       .getDisplayValues()[0]
       .map(function (v) { return String(v || '').trim(); })
       .filter(Boolean);
@@ -2998,9 +3310,12 @@ function listWorkbookTabsSummary_() {
   let hiddenCount = 0;
   let protectedCount = 0;
   let renamedReadyCount = 0;
+  const coverSh = getCoverSheet_(ss);
+  const coverId = coverSh ? coverSh.getSheetId() : null;
 
   const tabs = ss.getSheets().map(function (sh) {
     const name = sh.getName();
+    const sid = sh.getSheetId();
     const lastRow = sh.getLastRow();
     const lastCol = sh.getLastColumn();
     const maxRows = sh.getMaxRows();
@@ -3010,7 +3325,10 @@ function listWorkbookTabsSummary_() {
     const excessCells = Math.max(0, totalCells - usedCells);
     const hidden = sh.isSheetHidden();
     const prot = inspectSheetProtectionStatus_(sh);
-    const cat = getCatalogEntryForSheetName_(name);
+    const cat = getCatalogEntryForSheet_(sh);
+    const key = (coverId != null && sid === coverId) ? 'cover' : (cat ? cat.key : 'other');
+    const isCover = key === 'cover';
+    const headerRow = getHeaderRowNumberForKey_(key, lastRow);
     let tabColor = '';
     try { tabColor = sh.getTabColor() || ''; } catch (_) {}
 
@@ -3020,7 +3338,7 @@ function listWorkbookTabsSummary_() {
         .getDisplayValues()[0]
         .map(function (v) { return String(v || '').trim(); });
     }
-    const smartHeaders = getSmartHeaderPreviewForTab_(sh, cat ? cat.key : '', lastRow, lastCol);
+    const smartHeaders = getSmartHeaderPreviewForTab_(sh, key, lastRow, lastCol);
 
     totalGridCells += totalCells;
     if (hidden) hiddenCount++; else visibleCount++;
@@ -3031,15 +3349,18 @@ function listWorkbookTabsSummary_() {
       name: name,
       shortName: cat ? cat.shortName : name,
       legacyNames: cat ? cat.legacyNames : [],
-      key: cat ? cat.key : 'other',
+      key: key,
+      isCover: isCover,
+      autoSynced: Boolean(cat && cat.autoSynced),
+      headerRow: headerRow,
       category: cat ? cat.category : 'other',
-      keepVisible: cat ? Boolean(cat.keepVisible) : false,
+      keepVisible: isCover,
       expectedTabColor: cat ? cat.tabColor : '#64748b',
       expectedHeaderBg: cat ? cat.headerBg : '#0f172a',
       modules: cat ? cat.modules : 'Custom / Workbook Tab',
       description: cat ? cat.description : 'Additional spreadsheet tab inside the workbook.',
       tabColor: tabColor,
-      sheetId: sh.getSheetId(),
+      sheetId: sid,
       hidden: hidden,
       protected: prot.protected,
       warningOnly: prot.warningOnly,
@@ -3059,6 +3380,10 @@ function listWorkbookTabsSummary_() {
 
   let listFormulaCheck = null;
   const listSh = getPfListSheet_(ss);
+  const guardsSh = getGuardsMasterRawSheet_(ss);
+  const guardsNameEscaped = guardsSh
+    ? guardsSh.getName().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    : 'Guards';
   if (listSh && listSh.getLastRow() >= 1 && listSh.getLastColumn() >= 1) {
     const lr = listSh.getLastRow();
     const lc = listSh.getLastColumn();
@@ -3073,14 +3398,14 @@ function listWorkbookTabsSummary_() {
     const headersRow3 = lr >= 3
       ? listSh.getRange(3, 1, 1, lc).getDisplayValues()[0].map(function (v) { return String(v || '').trim(); })
       : [];
+    const guardsRegex = new RegExp("(^|[^A-Za-z0-9_])'?(?:GuardsMaster|Guards|" + guardsNameEscaped + ")'?!");
 
     for (let r = 0; r < lr; r++) {
       for (let c = 0; c < lc; c++) {
         const f = String(formulas[r][c] || '').trim();
         if (!f) continue;
         totalFormulas++;
-        const colLetter = String.fromCharCode(65 + c);
-        const cellAddr = colLetter + (r + 1);
+        const cellAddr = colIndexToLetter_(c + 1) + (r + 1);
         if (r === 3) sampleRow4[cellAddr] = f;
         if (/(^|[^A-Za-z0-9_])'?(?:Data|PFData)'?!/.test(f)) {
           refsData++;
@@ -3090,7 +3415,7 @@ function listWorkbookTabsSummary_() {
           refsPfActivated++;
           if (samplePfFormulas.length < 7) samplePfFormulas.push(cellAddr + ': ' + f);
         }
-        if (/(^|[^A-Za-z0-9_])'?(?:GuardsMaster|Guards)'?!/.test(f)) {
+        if (guardsRegex.test(f)) {
           refsGuardsMaster++;
         }
       }
@@ -3113,6 +3438,8 @@ function listWorkbookTabsSummary_() {
   return {
     ok: true,
     spreadsheetName: ss.getName(),
+    coverSheetName: coverSh ? coverSh.getName() : COVER_TAB_DEFAULT_NAME_,
+    coverSheetId: coverId,
     tabCount: tabs.length,
     visibleCount: visibleCount,
     hiddenCount: hiddenCount,
@@ -3163,19 +3490,19 @@ function getLastNonEmptyRowAndCol_(sh, capRows, capCols) {
 function trimSheetUnusedGrid_(sh, opts) {
   if (!sh) return { rowsRemoved: 0, colsRemoved: 0 };
   const o = opts || {};
-  const name = sh.getName();
-  const cat = getCatalogEntryForSheetName_(name);
+  const cat = getCatalogEntryForSheet_(sh);
   const key = cat ? cat.key : '';
   const detected = getLastNonEmptyRowAndCol_(sh);
 
   let minKeepRows = Math.max(detected.rows, o.minRows || 1, sh.getFrozenRows() + 1, 2);
   let minKeepCols = Math.max(detected.cols, o.minCols || 1, sh.getFrozenColumns() + 1, 1);
 
-  // Preserve PFList / List formula staging rows (1..150) so array/slot formulas are never truncated
-  if (key === 'pflist') {
+  if (key === 'cover') {
+    minKeepCols = Math.max(minKeepCols, 2);
+  } else if (key === 'pflist') {
+    // Preserve PFList / List formula staging rows (1..150) so array/slot formulas are never truncated
     minKeepRows = Math.max(minKeepRows, CONFIG.DEST_END_ROW);
-  }
-  if (key === 'att') {
+  } else if (key === 'att') {
     minKeepCols = Math.max(minKeepCols, ATT_CONFIG.ATTENDANCE_HEADERS.length);
   } else if (key === 'mail') {
     minKeepCols = Math.max(minKeepCols, ATT_CONFIG.MAIL_LOG_HEADERS.length);
@@ -3264,14 +3591,17 @@ function styleGenericManagedSheet_(sh, headerRowNum, headerBg, tabColor, stripeE
 
 function applyColorfulDesignToSheet_(sh) {
   if (!sh) return;
-  const name = sh.getName();
-  const cat = getCatalogEntryForSheetName_(name);
+  const cat = getCatalogEntryForSheet_(sh);
   const key = cat ? cat.key : 'other';
   const tabColor = (cat && cat.tabColor) || '#475569';
   const headerBg = (cat && cat.headerBg) || '#0f172a';
 
   try { sh.setTabColor(tabColor); } catch (_) {}
 
+  if (key === 'cover') {
+    // Keep empty visible cover tab completely untouched so user notes/renames work freely
+    return;
+  }
   if (key === 'att') {
     formatSheetBeautifully_(sh, 'attendance');
     return;
@@ -3281,7 +3611,6 @@ function applyColorfulDesignToSheet_(sh) {
     return;
   }
   if (key === 'guards') {
-    // Preserve custom Guards column header colors, PF Status highlights & Bank highlights; polish row 1 + header borders
     if (sh.getLastRow() >= 2 && sh.getLastColumn() >= 1) {
       const lc = sh.getLastColumn();
       try { sh.setRowHeight(1, 30); sh.setRowHeight(2, 28); } catch (_) {}
@@ -3292,11 +3621,9 @@ function applyColorfulDesignToSheet_(sh) {
     return;
   }
   if (key === 'active' || key === 'inactive') {
-    // Preserves semantic status colors & custom split styling; tab color already applied
     return;
   }
   if (key === 'nr_client') {
-    // Preserves strict printable client Nominal Roll layout; tab color applied
     return;
   }
   if (key === 'iddata') {
@@ -3337,7 +3664,6 @@ function applyColorfulDesignToSheet_(sh) {
     return;
   }
   if (key === 'pfbatch') {
-    // Style header & keep semantic Pending/Held/Approved status cell badges intact
     if (sh.getLastRow() >= 1 && sh.getLastColumn() >= 1) {
       sh.setFrozenRows(1);
       sh.getRange(1, 1, 1, sh.getLastColumn())
@@ -3355,7 +3681,6 @@ function applyColorfulDesignToSheet_(sh) {
     return;
   }
   if (key === 'pflist' || key === 'pfactive' || key === 'pfdata') {
-    // Non-destructive polish ONLY (never overwrite formulas or custom title rows)
     const lr = sh.getLastRow();
     const lc = sh.getLastColumn();
     if (lr >= 1 && lc >= 1) {
@@ -3380,7 +3705,6 @@ function applyColorfulDesignToSheet_(sh) {
     return;
   }
 
-  // Fallback for any other custom tab
   styleGenericManagedSheet_(sh, 1, headerBg, tabColor, '#f8fafc', '#334155');
 }
 
@@ -3398,14 +3722,15 @@ function renameWorkbookTabsToShort_() {
     for (let i = 0; i < sheets.length; i++) {
       const sh = sheets[i];
       const curName = sh.getName();
-      let targetName = '';
+      if (isCoverSheet_(sh)) continue;
 
+      let targetName = '';
       if (curName.indexOf('NR - ') === 0) {
         const clientPart = curName.slice(5).trim();
         targetName = ('NR-' + clientPart).slice(0, 99);
       } else {
-        const cat = getCatalogEntryForSheetName_(curName);
-        if (cat && cat.shortName) {
+        const cat = getCatalogEntryForSheet_(sh);
+        if (cat && cat.shortName && cat.key !== 'nr_client' && cat.key !== 'cover') {
           targetName = cat.shortName;
         }
       }
@@ -3430,8 +3755,78 @@ function renameWorkbookTabsToShort_() {
       skipped: skipped,
       summary: listWorkbookTabsSummary_(),
       message: renamed.length > 0
-        ? ('Renamed ' + renamed.length + ' tab(s) to short names cleanly.')
+        ? ('Renamed ' + renamed.length + ' tab(s) to short default names.')
         : 'All standard tabs already use short names.'
+    };
+  } finally {
+    try { lock.releaseLock(); } catch (_) {}
+  }
+}
+
+function renameSingleWorkbookTab_(payload) {
+  const rawId = payload && payload.sheetId;
+  const rawCurrentName = String((payload && payload.currentName) || '').trim();
+  const rawNewName = String((payload && payload.newName) || '')
+    .replace(/[\r\n\t]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (!rawNewName) {
+    return { ok: false, code: 'NAME_REQUIRED', message: 'Enter a new tab name.' };
+  }
+  if (/[:\\/?*\[\]]/.test(rawNewName)) {
+    return { ok: false, code: 'INVALID_CHARS', message: 'Tab names cannot contain : \\ / ? * [ ]' };
+  }
+  const cleanNewName = rawNewName.slice(0, 99);
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    if (!ss) throw new Error('No bound Google Spreadsheet found.');
+
+    let sh = rawId != null && rawId !== '' ? findSheetById_(ss, rawId) : null;
+    if (!sh && rawCurrentName) {
+      sh = ss.getSheetByName(rawCurrentName);
+    }
+    if (!sh) {
+      return { ok: false, code: 'NOT_FOUND', message: 'Tab not found in spreadsheet.' };
+    }
+
+    const oldName = sh.getName();
+    const cat = getCatalogEntryForSheet_(sh);
+    if (cat) {
+      if (cat.key === 'cover') registerSheetIdForKey_('cover', sh);
+      else if (cat.key === 'nr_client') registerNrClientSheetId_(sh, nrExtractClientFromSheetName_(oldName));
+      else registerSheetIdForKey_(cat.key, sh);
+    }
+
+    if (oldName === cleanNewName) {
+      return {
+        ok: true,
+        sheetId: sh.getSheetId(),
+        oldName: oldName,
+        newName: cleanNewName,
+        summary: listWorkbookTabsSummary_(),
+        message: 'Tab is already named "' + cleanNewName + '".'
+      };
+    }
+
+    const collision = ss.getSheetByName(cleanNewName);
+    if (collision && collision.getSheetId() !== sh.getSheetId()) {
+      return { ok: false, code: 'NAME_EXISTS', message: 'Another tab is already named "' + cleanNewName + '".' };
+    }
+
+    sh.setName(cleanNewName);
+    SpreadsheetApp.flush();
+
+    return {
+      ok: true,
+      sheetId: sh.getSheetId(),
+      oldName: oldName,
+      newName: cleanNewName,
+      summary: listWorkbookTabsSummary_(),
+      message: 'Renamed "' + oldName + '" → "' + cleanNewName + '" (sheetId locked, all app links preserved).'
     };
   } finally {
     try { lock.releaseLock(); } catch (_) {}
@@ -3490,49 +3885,51 @@ function applyVisibilityAndProtectionPolicy_() {
 
     PropertiesService.getScriptProperties().setProperty(WORKBOOK_PROTECT_HIDE_PROP_, '1');
 
-    const sheets = ss.getSheets();
-    let guardsSh = getGuardsMasterRawSheet_(ss);
-    if (!guardsSh && sheets.length > 0) {
-      guardsSh = sheets[0];
-    }
-
-    // Ensure Guards tab stays visible & positioned first BEFORE hiding all other tabs
-    if (guardsSh) {
-      try { guardsSh.showSheet(); } catch (_) {}
+    // Ensure empty cover tab ("home") exists, is visible, positioned #1, and unlocked
+    const coverSh = ensureCoverHomeSheet_(ss);
+    const coverId = coverSh ? coverSh.getSheetId() : -1;
+    if (coverSh) {
+      try { coverSh.showSheet(); } catch (_) {}
       try {
-        ss.setActiveSheet(guardsSh);
+        ss.setActiveSheet(coverSh);
         ss.moveActiveSheet(1);
+      } catch (_) {}
+      try {
+        const coverProts = coverSh.getProtections(SpreadsheetApp.ProtectionType.SHEET) || [];
+        for (let p = 0; p < coverProts.length; p++) {
+          try { coverProts[p].remove(); } catch (_) {}
+        }
       } catch (_) {}
     }
 
+    const sheets = ss.getSheets();
     let hiddenCount = 0;
     let protectedCount = 0;
-    const guardsId = guardsSh ? guardsSh.getSheetId() : -1;
 
     for (let i = 0; i < sheets.length; i++) {
       const sh = sheets[i];
+      if (sh.getSheetId() === coverId) {
+        try { sh.showSheet(); } catch (_) {}
+        continue;
+      }
       if (applyWarningProtectionToSheet_(sh)) {
         protectedCount++;
       }
-      if (sh.getSheetId() !== guardsId) {
-        try {
-          sh.hideSheet();
-          hiddenCount++;
-        } catch (_) {}
-      } else {
-        try { sh.showSheet(); } catch (_) {}
-      }
+      try {
+        sh.hideSheet();
+        hiddenCount++;
+      } catch (_) {}
     }
 
     SpreadsheetApp.flush();
     const summary = listWorkbookTabsSummary_();
     return {
       ok: true,
-      visibleTab: guardsSh ? guardsSh.getName() : '',
+      visibleTab: coverSh ? coverSh.getName() : COVER_TAB_DEFAULT_NAME_,
       hiddenCount: hiddenCount,
       protectedCount: protectedCount,
       summary: summary,
-      message: 'Kept "' + (guardsSh ? guardsSh.getName() : 'Guards') + '" visible, hid ' + hiddenCount + ' other tab(s), and enabled edit-warning protection on ' + protectedCount + ' tab(s).'
+      message: 'Only empty "' + (coverSh ? coverSh.getName() : 'home') + '" tab is visible; hid all ' + hiddenCount + ' data tab(s) & warning-locked ' + protectedCount + ' tab(s).'
     };
   } finally {
     try { lock.releaseLock(); } catch (_) {}
@@ -3540,12 +3937,13 @@ function applyVisibilityAndProtectionPolicy_() {
 }
 
 function optimizeWorkbookAllInOne_() {
-  const renameRes = renameWorkbookTabsToShort_();
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (!ss) throw new Error('No bound Google Spreadsheet found.');
+  ensureCoverHomeSheet_(ss);
   const designRes = designAndTrimAllWorkbookTabs_();
   const protRes = applyVisibilityAndProtectionPolicy_();
   return {
     ok: true,
-    renamedCount: renameRes.renamedCount,
     tabsStyled: designRes.tabsStyled,
     totalRowsRemoved: designRes.totalRowsRemoved,
     totalColsRemoved: designRes.totalColsRemoved,
@@ -3554,11 +3952,331 @@ function optimizeWorkbookAllInOne_() {
     protectedCount: protRes.protectedCount,
     summary: protRes.summary,
     message:
-      'Done! Renamed ' + renameRes.renamedCount + ' tab(s), styled ' + designRes.tabsStyled +
-      ' tab(s), trimmed ' + designRes.totalRowsRemoved + ' blank rows & ' + designRes.totalColsRemoved +
-      ' cols, kept only "' + protRes.visibleTab + '" visible, hid ' + protRes.hiddenCount +
-      ' tab(s) & protected ' + protRes.protectedCount + ' tab(s).'
+      'Done! Styled ' + designRes.tabsStyled + ' tab(s), trimmed ' +
+      designRes.totalRowsRemoved + ' blank rows & ' + designRes.totalColsRemoved +
+      ' cols, kept only "' + protRes.visibleTab + '" visible, and hid & protected all ' +
+      protRes.hiddenCount + ' data tab(s).'
   };
+}
+
+function sanitizeSheetCellInput_(rawVal, allowFormula) {
+  if (rawVal == null) return { ok: true, value: '' };
+  const str = String(rawVal).replace(/[\r\n\t]+/g, ' ');
+  const trimmed = str.trim();
+  if (!trimmed) return { ok: true, value: '' };
+  if (trimmed.charAt(0) === '=') {
+    if (!allowFormula) {
+      return {
+        ok: false,
+        code: 'FORMULA_NOT_ALLOWED',
+        message: 'Formula editing is locked by default. Enable formula overwrite if you intentionally want to write a formula.'
+      };
+    }
+    return { ok: true, value: trimmed };
+  }
+  return { ok: true, value: str, forceText: /^[+\-@]/.test(trimmed) };
+}
+
+function previewSheetTabData_(payload) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (!ss) throw new Error('No bound Google Spreadsheet found.');
+
+  const sh = findSheetById_(ss, payload && payload.sheetId) ||
+    (payload && payload.sheetName ? ss.getSheetByName(String(payload.sheetName).trim()) : null);
+  if (!sh) {
+    return { ok: false, code: 'NOT_FOUND', message: 'Selected tab was not found.' };
+  }
+
+  const cat = getCatalogEntryForSheet_(sh);
+  const key = cat ? cat.key : (isCoverSheet_(sh) ? 'cover' : 'other');
+  const lastRow = sh.getLastRow();
+  const lastCol = sh.getLastColumn();
+  const maxRows = sh.getMaxRows();
+  const maxCols = sh.getMaxColumns();
+  const headerRow = getHeaderRowNumberForKey_(key, lastRow);
+  const search = String((payload && payload.search) || '').trim().toLowerCase();
+  const offset = Math.max(0, Math.round(Number(payload && payload.offset) || 0));
+  const limit = Math.min(80, Math.max(10, Math.round(Number(payload && payload.limit) || 40)));
+
+  const readCols = Math.min(Math.max(lastCol, 1), 60);
+  const readRows = lastRow;
+
+  const columns = [];
+  let headerVals = [];
+  if (headerRow >= 1 && readRows >= headerRow && readCols >= 1) {
+    headerVals = sh.getRange(headerRow, 1, 1, readCols).getDisplayValues()[0];
+  }
+  for (let c = 0; c < readCols; c++) {
+    const lbl = String((headerVals && headerVals[c]) || '').trim();
+    columns.push({
+      col: c + 1,
+      colLetter: colIndexToLetter_(c + 1),
+      label: lbl || ('Col ' + colIndexToLetter_(c + 1))
+    });
+  }
+
+  const allDataRows = [];
+  if (readRows >= 1 && readCols >= 1) {
+    const disp = sh.getRange(1, 1, readRows, readCols).getDisplayValues();
+    const forms = sh.getRange(1, 1, readRows, readCols).getFormulas();
+    for (let r = 0; r < readRows; r++) {
+      const rowNum = r + 1;
+      const isProtectedRow = headerRow > 0 && rowNum <= headerRow;
+      if (isProtectedRow && search) continue;
+
+      if (search) {
+        let matched = false;
+        for (let c = 0; c < readCols; c++) {
+          if (String(disp[r][c] || '').toLowerCase().indexOf(search) !== -1) {
+            matched = true;
+            break;
+          }
+        }
+        if (!matched) continue;
+      }
+
+      const cells = new Array(readCols);
+      for (let c = 0; c < readCols; c++) {
+        cells[c] = {
+          col: c + 1,
+          colLetter: columns[c].colLetter,
+          value: String(disp[r][c] == null ? '' : disp[r][c]),
+          formula: String(forms[r][c] || '').trim()
+        };
+      }
+      allDataRows.push({
+        rowNum: rowNum,
+        isHeaderOrTitle: isProtectedRow,
+        cells: cells
+      });
+    }
+  }
+
+  const totalMatched = allDataRows.length;
+  const safeOffset = offset >= totalMatched ? 0 : offset;
+  const pagedRows = allDataRows.slice(safeOffset, safeOffset + limit);
+
+  return {
+    ok: true,
+    sheetId: sh.getSheetId(),
+    sheetName: sh.getName(),
+    key: key,
+    isCover: key === 'cover',
+    autoSynced: Boolean(cat && cat.autoSynced),
+    headerRow: headerRow,
+    protectedHeaderRows: headerRow,
+    lastRow: lastRow,
+    lastCol: lastCol,
+    maxRows: maxRows,
+    maxCols: maxCols,
+    columns: columns,
+    totalRows: totalMatched,
+    offset: safeOffset,
+    limit: limit,
+    rows: pagedRows
+  };
+}
+
+function updateSheetTabRowCells_(payload) {
+  const rowNum = Math.round(Number(payload && payload.rowNum) || 0);
+  const updates = Array.isArray(payload && payload.updates) ? payload.updates : [];
+  if (rowNum < 1) {
+    return { ok: false, code: 'INVALID_ROW', message: 'Invalid row number.' };
+  }
+  if (updates.length === 0) {
+    return { ok: false, code: 'NO_UPDATES', message: 'No cell changes to save.' };
+  }
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    if (!ss) throw new Error('No bound Google Spreadsheet found.');
+    const sh = findSheetById_(ss, payload && payload.sheetId);
+    if (!sh) {
+      return { ok: false, code: 'NOT_FOUND', message: 'Selected tab was not found.' };
+    }
+
+    let maxCol = 1;
+    const prepared = [];
+    for (let i = 0; i < updates.length; i++) {
+      const u = updates[i] || {};
+      const col = Math.round(Number(u.col) || 0);
+      if (col < 1 || col > 80) {
+        return { ok: false, code: 'INVALID_COL', message: 'Column out of range: ' + col };
+      }
+      if (col > maxCol) maxCol = col;
+      const allowFormula = Boolean(u.forceFormulaOverwrite);
+      const parsedVal = sanitizeSheetCellInput_(u.value, allowFormula);
+      if (!parsedVal.ok) return parsedVal;
+      prepared.push({
+        col: col,
+        value: parsedVal.value,
+        forceText: Boolean(parsedVal.forceText),
+        forceFormulaOverwrite: allowFormula
+      });
+    }
+
+    ensureSheetGridCapacity_(sh, rowNum, maxCol);
+
+    for (let i = 0; i < prepared.length; i++) {
+      const item = prepared[i];
+      const cell = sh.getRange(rowNum, item.col);
+      const existingFormula = String(cell.getFormula() || '').trim();
+      if (existingFormula && !item.forceFormulaOverwrite) {
+        return {
+          ok: false,
+          code: 'FORMULA_PROTECTED',
+          message: 'Cell ' + colIndexToLetter_(item.col) + rowNum + ' contains a formula. Unlock the formula checkbox to overwrite it.'
+        };
+      }
+      if (item.forceText) {
+        cell.setNumberFormat('@');
+      }
+      cell.setValue(item.value);
+    }
+
+    SpreadsheetApp.flush();
+    return {
+      ok: true,
+      sheetId: sh.getSheetId(),
+      sheetName: sh.getName(),
+      rowNum: rowNum,
+      updatedCount: prepared.length,
+      summary: listWorkbookTabsSummary_(),
+      message: 'Saved ' + prepared.length + ' cell change(s) on Row ' + rowNum + ' of "' + sh.getName() + '".'
+    };
+  } finally {
+    try { lock.releaseLock(); } catch (_) {}
+  }
+}
+
+function addSheetTabRow_(payload) {
+  const values = Array.isArray(payload && payload.values) ? payload.values : [];
+  if (values.length === 0) {
+    return { ok: false, code: 'EMPTY_ROW', message: 'Provide at least one column value to add a row.' };
+  }
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    if (!ss) throw new Error('No bound Google Spreadsheet found.');
+    const sh = findSheetById_(ss, payload && payload.sheetId);
+    if (!sh) {
+      return { ok: false, code: 'NOT_FOUND', message: 'Selected tab was not found.' };
+    }
+
+    const cat = getCatalogEntryForSheet_(sh);
+    const key = cat ? cat.key : (isCoverSheet_(sh) ? 'cover' : 'other');
+    const colCount = Math.min(Math.max(values.length, sh.getLastColumn(), 1), 80);
+    const headerRow = getHeaderRowNumberForKey_(key, sh.getLastRow());
+    const targetRow = Math.max(sh.getLastRow(), headerRow) + 1;
+
+    const rowOut = new Array(colCount);
+    const textCols = [];
+    for (let c = 0; c < colCount; c++) {
+      const parsed = sanitizeSheetCellInput_(c < values.length ? values[c] : '', Boolean(payload && payload.allowFormula));
+      if (!parsed.ok) return parsed;
+      rowOut[c] = parsed.value;
+      if (parsed.forceText) textCols.push(c + 1);
+    }
+
+    ensureSheetGridCapacity_(sh, targetRow, colCount);
+    for (let t = 0; t < textCols.length; t++) {
+      sh.getRange(targetRow, textCols[t]).setNumberFormat('@');
+    }
+    sh.getRange(targetRow, 1, 1, colCount).setValues([rowOut]);
+
+    try {
+      sh.getRange(targetRow, 1, 1, colCount)
+        .setVerticalAlignment('middle')
+        .setBorder(true, true, true, true, true, true, '#cbd5e1', SpreadsheetApp.BorderStyle.SOLID);
+    } catch (_) {}
+
+    SpreadsheetApp.flush();
+    return {
+      ok: true,
+      sheetId: sh.getSheetId(),
+      sheetName: sh.getName(),
+      addedRowNum: targetRow,
+      summary: listWorkbookTabsSummary_(),
+      message: 'Added Row ' + targetRow + ' to "' + sh.getName() + '".'
+    };
+  } finally {
+    try { lock.releaseLock(); } catch (_) {}
+  }
+}
+
+function deleteSheetTabRows_(payload) {
+  const rawRows = Array.isArray(payload && payload.rowNums) ? payload.rowNums : [];
+  if (rawRows.length === 0) {
+    return { ok: false, code: 'NO_ROWS', message: 'Select at least one row to delete.' };
+  }
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    if (!ss) throw new Error('No bound Google Spreadsheet found.');
+    const sh = findSheetById_(ss, payload && payload.sheetId);
+    if (!sh) {
+      return { ok: false, code: 'NOT_FOUND', message: 'Selected tab was not found.' };
+    }
+
+    const cat = getCatalogEntryForSheet_(sh);
+    const key = cat ? cat.key : (isCoverSheet_(sh) ? 'cover' : 'other');
+    const lastRow = sh.getLastRow();
+    const headerRow = getHeaderRowNumberForKey_(key, lastRow);
+
+    const uniqueMap = {};
+    const validRows = [];
+    for (let i = 0; i < rawRows.length; i++) {
+      const rn = Math.round(Number(rawRows[i]) || 0);
+      if (rn < 1 || uniqueMap[rn]) continue;
+      if (headerRow > 0 && rn <= headerRow) {
+        return {
+          ok: false,
+          code: 'PROTECTED_HEADER_ROW',
+          message: 'Row ' + rn + ' is part of the header/title rows (1..' + headerRow + ') and cannot be deleted.'
+        };
+      }
+      uniqueMap[rn] = true;
+      validRows.push(rn);
+    }
+
+    if (validRows.length === 0) {
+      return { ok: false, code: 'NO_VALID_ROWS', message: 'No valid data rows to delete.' };
+    }
+
+    // Delete from bottom upwards so earlier row indices stay intact
+    validRows.sort(function (a, b) { return b - a; });
+    let deletedCount = 0;
+    for (let i = 0; i < validRows.length; i++) {
+      const rn = validRows[i];
+      if (rn > sh.getMaxRows()) continue;
+      if (sh.getMaxRows() <= 1) {
+        sh.getRange(1, 1, 1, Math.max(sh.getMaxColumns(), 1)).clearContent();
+      } else {
+        sh.deleteRow(rn);
+      }
+      deletedCount++;
+    }
+
+    trimSheetUnusedGrid_(sh);
+    SpreadsheetApp.flush();
+
+    return {
+      ok: true,
+      sheetId: sh.getSheetId(),
+      sheetName: sh.getName(),
+      deletedCount: deletedCount,
+      summary: listWorkbookTabsSummary_(),
+      message: 'Deleted ' + deletedCount + ' row(s) from "' + sh.getName() + '".'
+    };
+  } finally {
+    try { lock.releaseLock(); } catch (_) {}
+  }
 }
 
 function extractSpreadsheetId_(raw) {
@@ -10404,15 +11122,42 @@ function nrExtractClientFromSheetName_(name) {
   return s.trim();
 }
 
+function nrIsRegisteredClientSheet_(sh) {
+  if (!sh) return false;
+  if (nrIsNominalRollSheetName_(sh.getName())) return true;
+  const map = getTabIdMap_();
+  return Boolean(map.nrClientIds && map.nrClientIds[String(sh.getSheetId())]);
+}
+
 function resolveNrSheet_(ss, targetName) {
   if (!ss || !targetName) return null;
   let sh = ss.getSheetByName(targetName);
-  if (sh) return sh;
+  if (sh) {
+    if (nrIsNominalRollSheetName_(sh.getName())) {
+      registerNrClientSheetId_(sh, nrExtractClientFromSheetName_(sh.getName()));
+    }
+    return sh;
+  }
   const slug = nrExtractClientFromSheetName_(targetName);
   if (!slug) return null;
   const alt1 = (NR_SHEET_PREFIX_ + slug).slice(0, 99);
   const alt2 = (NR_SHEET_PREFIX_LEGACY_ + slug).slice(0, 99);
-  return ss.getSheetByName(alt1) || ss.getSheetByName(alt2);
+  sh = ss.getSheetByName(alt1) || ss.getSheetByName(alt2);
+  if (sh) {
+    registerNrClientSheetId_(sh, slug);
+    return sh;
+  }
+  const map = getTabIdMap_();
+  const nrMap = map.nrClientIds || {};
+  const ids = Object.keys(nrMap);
+  const slugLower = slug.toLowerCase();
+  for (let i = 0; i < ids.length; i++) {
+    if (String(nrMap[ids[i]] || '').trim().toLowerCase() === slugLower) {
+      const byId = findSheetById_(ss, ids[i]);
+      if (byId) return byId;
+    }
+  }
+  return null;
 }
 
 function nrFormatDisplayDate_(raw) {
@@ -10462,9 +11207,13 @@ function handleNominalRollList_() {
   for (let i = 0; i < sheets.length; i++) {
     const sh = sheets[i];
     const name = sh.getName();
-    if (!nrIsNominalRollSheetName_(name)) continue;
+    if (!nrIsRegisteredClientSheet_(sh)) continue;
 
     let clientName = nrExtractClientFromSheetName_(name);
+    const map = getTabIdMap_();
+    if (map.nrClientIds && map.nrClientIds[String(sh.getSheetId())]) {
+      clientName = map.nrClientIds[String(sh.getSheetId())];
+    }
     let updateDate = '';
     let rowCount = 0;
 
@@ -10643,13 +11392,13 @@ function handleNominalRollGet_(payload) {
   const rawClient = nrSanitizeClientName_((payload && payload.clientName) || '');
   const targetName = rawSheet || (rawClient ? nrSheetNameForClient_(rawClient) : '');
 
-  if (!targetName || !nrIsNominalRollSheetName_(targetName)) {
+  if (!targetName) {
     return { ok: false, code: 'INVALID_CLIENT', message: 'Invalid Nominal Roll client tab.' };
   }
 
   const ss = getPfSpreadsheet_();
   const sh = resolveNrSheet_(ss, targetName);
-  if (!sh) {
+  if (!sh || !nrIsRegisteredClientSheet_(sh)) {
     return { ok: false, code: 'NOT_FOUND', message: 'Saved Nominal Roll not found for this client.' };
   }
 
@@ -10922,6 +11671,7 @@ function handleNominalRollSave_(payload) {
     sheet.setRowHeight(targetRows, 20);
     sheet.getRange(5, 1, 1, dataCols).createFilter();
     try { sheet.setTabColor('#7c3aed'); } catch (_) {}
+    registerNrClientSheetId_(sheet, clientName);
     applyManagedSheetAutoState_(sheet, 'nr_client');
 
     return {
@@ -10946,8 +11696,8 @@ function handleNominalRollDelete_(payload) {
   const rawClient = nrSanitizeClientName_((payload && payload.clientName) || '');
   const targetName = rawSheet || (rawClient ? nrSheetNameForClient_(rawClient) : '');
 
-  if (!targetName || !nrIsNominalRollSheetName_(targetName)) {
-    return { ok: false, code: 'FORBIDDEN_TAB', message: 'Only saved Nominal Roll tabs (NR - ...) can be deleted.' };
+  if (!targetName) {
+    return { ok: false, code: 'FORBIDDEN_TAB', message: 'Only saved Nominal Roll tabs can be deleted.' };
   }
 
   const lock = LockService.getScriptLock();
@@ -10958,6 +11708,9 @@ function handleNominalRollDelete_(payload) {
     const sh = resolveNrSheet_(ss, targetName);
     if (!sh) {
       return { ok: false, code: 'NOT_FOUND', message: 'Saved Nominal Roll tab not found.' };
+    }
+    if (!nrIsRegisteredClientSheet_(sh)) {
+      return { ok: false, code: 'FORBIDDEN_TAB', message: 'Only saved Nominal Roll tabs can be deleted.' };
     }
     if (ss.getSheets().length <= 1) {
       return { ok: false, code: 'LAST_SHEET', message: 'Cannot delete the only tab in the spreadsheet.' };
@@ -11092,7 +11845,7 @@ function handleUpsertGuardsMaster_(payload) {
 
 function handleNominalRollUpdateMeta_(payload) {
   const oldSheetName = String((payload && payload.sheetName) || '').trim();
-  if (!oldSheetName || !nrIsNominalRollSheetName_(oldSheetName)) {
+  if (!oldSheetName) {
     return { ok: false, code: 'FORBIDDEN_TAB', message: 'Invalid Nominal Roll client tab.' };
   }
 
@@ -11113,15 +11866,19 @@ function handleNominalRollUpdateMeta_(payload) {
     if (!sh) {
       return { ok: false, code: 'NOT_FOUND', message: 'Saved Nominal Roll tab not found.' };
     }
+    if (!nrIsRegisteredClientSheet_(sh)) {
+      return { ok: false, code: 'FORBIDDEN_TAB', message: 'Invalid Nominal Roll client tab.' };
+    }
 
     const actualOldName = sh.getName();
-    if (newSheetName !== actualOldName) {
+    if (nrIsNominalRollSheetName_(actualOldName) && newSheetName !== actualOldName) {
       const collision = resolveNrSheet_(ss, newSheetName);
       if (collision && collision.getSheetId() !== sh.getSheetId()) {
         return { ok: false, code: 'NAME_EXISTS', message: 'Another client with this name already exists.' };
       }
       sh.setName(newSheetName);
     }
+    registerNrClientSheetId_(sh, newClientName);
 
     sh.getRange('A1').setValue('Client Name: ' + nrSafeCellText_(newClientName));
     sh.getRange('A2').setValue('Client Address: ' + (newClientAddress || '—'));

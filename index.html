@@ -1052,7 +1052,7 @@
               </a>
 
               <!-- Dev Menu 5b: Sheet Tabs -->
-              <a href="#tools-sheet-tabs" id="tools-sheet-tabs-link" class="tools-menu-card" data-search-keywords="sheet tabs google spreadsheet short names colors trim rows columns protect lock hide visibility developer শিট ট্যাব রং লক হাইড ডেভেলপার">
+              <a href="#tools-sheet-tabs" id="tools-sheet-tabs-link" class="tools-menu-card" data-search-keywords="sheet tabs google spreadsheet custom names preview edit delete rows home cover tab colors trim protect lock hide visibility developer শিট ট্যাব প্রিভিউ এডিট ডিলিট রং লক হাইড ডেভেলপার">
                 <div class="tools-card-icon-wrap tools-icon-sheet-tabs" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <rect x="3" y="3" width="18" height="18" rx="2"></rect>
@@ -1064,7 +1064,7 @@
                   <div class="tools-card-title-row">
                     <h3 class="tools-card-title" data-i18n="tools.sheetTabs.title">Sheet Tabs</h3>
                   </div>
-                  <p class="tools-card-sub" data-i18n="tools.sheetTabs.sub">Short names, colors, trim &amp; protection.</p>
+                  <p class="tools-card-sub" data-i18n="tools.sheetTabs.sub">Tab control, custom names &amp; in-app data editor.</p>
                 </div>
                 <span class="tools-chevron-tile" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg>
@@ -3802,7 +3802,7 @@
                 <div class="ata-header-copy">
                   <span class="menu-mod-eyebrow" data-i18n="menuHeader.eyebrow.sheetTabs">Developer · Workbook</span>
                   <h2 class="ata-header-title" data-i18n="tools.sheetTabs.title">Sheet Tabs</h2>
-                  <p class="ata-header-sub" data-i18n="tools.sheetTabs.viewSub">Short tab names, colors, dynamic row/col trimming &amp; edit protection.</p>
+                  <p class="ata-header-sub" data-i18n="tools.sheetTabs.viewSub">Empty "home" tab only visible · All data tabs hidden, custom-named &amp; editable in-app.</p>
                 </div>
               </div>
             </header>
@@ -3841,65 +3841,122 @@
                     <input type="checkbox" id="stabs-remember-key" />
                     <span data-i18n="srun.rememberKey">Save key on this device</span>
                   </label>
-                  <span class="stabs-policy-note" data-i18n="stabs.policyNote">Only Guards stays visible · All tabs warning-locked</span>
+                  <span class="stabs-policy-note" data-i18n="stabs.policyNote">Only empty "home" stays visible · All real tabs hidden &amp; warning-locked</span>
                 </div>
               </section>
 
-              <section class="stabs-kpi-grid" aria-label="Workbook Overview">
-                <div class="ata-card stabs-kpi-card">
-                  <span class="stabs-kpi-lbl" data-i18n="stabs.kpiTabs">Workbook Tabs</span>
-                  <strong id="stabs-kpi-tabs-val" class="stabs-kpi-val">14+</strong>
-                  <span id="stabs-kpi-tabs-meta" class="stabs-kpi-meta" data-i18n="stabs.blueprintMode">Blueprint</span>
-                </div>
-                <div class="ata-card stabs-kpi-card">
-                  <span class="stabs-kpi-lbl" data-i18n="stabs.kpiCells">Used Grid Cells</span>
-                  <strong id="stabs-kpi-cells-val" class="stabs-kpi-val">--</strong>
-                  <span id="stabs-kpi-cells-meta" class="stabs-kpi-meta" data-i18n="stabs.tapLive">Tap Load Live Stats</span>
-                </div>
-                <div class="ata-card stabs-kpi-card">
-                  <span class="stabs-kpi-lbl" data-i18n="stabs.kpiVis">Visible / Hidden</span>
-                  <strong id="stabs-kpi-vis-val" class="stabs-kpi-val">1 / 13</strong>
-                  <span id="stabs-kpi-vis-meta" class="stabs-kpi-meta" data-i18n="stabs.visMeta">Guards only / Hidden</span>
-                </div>
-                <div class="ata-card stabs-kpi-card">
-                  <span class="stabs-kpi-lbl" data-i18n="stabs.kpiProt">Protection</span>
-                  <strong id="stabs-kpi-prot-val" class="stabs-kpi-val">--</strong>
-                  <span id="stabs-kpi-prot-meta" class="stabs-kpi-meta" data-i18n="stabs.warnLock">Edit Warning</span>
-                </div>
-              </section>
+              <div id="stabs-dir-section" class="stabs-stack">
+                <section class="stabs-kpi-grid" aria-label="Workbook Overview">
+                  <div class="ata-card stabs-kpi-card">
+                    <span class="stabs-kpi-lbl" data-i18n="stabs.kpiTabs">Workbook Tabs</span>
+                    <strong id="stabs-kpi-tabs-val" class="stabs-kpi-val">14+</strong>
+                    <span id="stabs-kpi-tabs-meta" class="stabs-kpi-meta" data-i18n="stabs.blueprintMode">Blueprint</span>
+                  </div>
+                  <div class="ata-card stabs-kpi-card">
+                    <span class="stabs-kpi-lbl" data-i18n="stabs.kpiCells">Used Grid Cells</span>
+                    <strong id="stabs-kpi-cells-val" class="stabs-kpi-val">--</strong>
+                    <span id="stabs-kpi-cells-meta" class="stabs-kpi-meta" data-i18n="stabs.tapLive">Tap Load Live Stats</span>
+                  </div>
+                  <div class="ata-card stabs-kpi-card">
+                    <span class="stabs-kpi-lbl" data-i18n="stabs.kpiVis">Visible / Hidden</span>
+                    <strong id="stabs-kpi-vis-val" class="stabs-kpi-val">1 / 13</strong>
+                    <span id="stabs-kpi-vis-meta" class="stabs-kpi-meta" data-i18n="stabs.visMeta">home only / Hidden</span>
+                  </div>
+                  <div class="ata-card stabs-kpi-card">
+                    <span class="stabs-kpi-lbl" data-i18n="stabs.kpiProt">Protection</span>
+                    <strong id="stabs-kpi-prot-val" class="stabs-kpi-val">--</strong>
+                    <span id="stabs-kpi-prot-meta" class="stabs-kpi-meta" data-i18n="stabs.warnLock">Edit Warning</span>
+                  </div>
+                </section>
 
-              <section class="ata-card stabs-card" aria-label="Workbook Actions">
-                <div class="stabs-actions-head">
-                  <div>
-                    <h3 class="stabs-section-title" data-i18n="stabs.actionsTitle">One-Tap Workbook Maintenance</h3>
-                    <p class="stabs-section-sub" data-i18n="stabs.actionsSub">Renames tabs safely, adds colorful styling, removes unused blank rows/cols (auto-expands on write), keeps only Guards visible, and sets edit-warning lock on all tabs.</p>
+                <section class="ata-card stabs-card" aria-label="Workbook Actions">
+                  <div class="stabs-actions-head">
+                    <div>
+                      <h3 class="stabs-section-title" data-i18n="stabs.actionsTitle">One-Tap Workbook Maintenance</h3>
+                      <p class="stabs-section-sub" data-i18n="stabs.actionsSub">Keeps only empty "home" visible, hides all data tabs behind it, beautifies &amp; trims blank cells (keeps your custom tab names), and sets edit-warning lock.</p>
+                    </div>
+                  </div>
+                  <div class="stabs-actions-bar">
+                    <button type="button" id="stabs-optimize-btn" class="btn btn-primary btn-compact stabs-hero-btn" data-i18n="stabs.btnOptimize">Optimize All</button>
+                    <button type="button" id="stabs-protect-btn" class="btn btn-secondary btn-compact srun-mini-btn" data-i18n="stabs.btnProtect">Show "home" &amp; Hide All</button>
+                    <button type="button" id="stabs-design-btn" class="btn btn-secondary btn-compact srun-mini-btn" data-i18n="stabs.btnDesign">Design &amp; Trim</button>
+                    <button type="button" id="stabs-rename-btn" class="btn btn-secondary btn-compact srun-mini-btn" data-i18n="stabs.btnRename">Apply Short Names</button>
+                  </div>
+                </section>
+
+                <section class="ata-card stabs-card" aria-label="Sheet Tab Directory">
+                  <div class="stabs-dir-head">
+                    <span class="stabs-section-title" data-i18n="stabs.dirTitle">Tab Directory, Rename &amp; Data Editor</span>
+                    <span id="stabs-filter-count" class="stabs-count-badge">14/14</span>
+                  </div>
+                  <div class="stabs-controls-row">
+                    <input type="search" id="stabs-search" class="pfexp-input stabs-search-input" autocomplete="off" data-i18n-placeholder="stabs.searchPh" placeholder="Filter by tab name, legacy name, or module..." />
+                    <div class="stabs-filter-row" role="group" aria-label="Filter tabs">
+                      <button type="button" class="stabs-filter-btn is-active" data-stabs-filter="all" data-i18n="stabs.catAll">All</button>
+                      <button type="button" class="stabs-filter-btn" data-stabs-filter="core" data-i18n="stabs.catCore">Core</button>
+                      <button type="button" class="stabs-filter-btn" data-stabs-filter="ops" data-i18n="stabs.catOps">Ops</button>
+                      <button type="button" class="stabs-filter-btn" data-stabs-filter="nr" data-i18n="stabs.catNr">NR</button>
+                      <button type="button" class="stabs-filter-btn" data-stabs-filter="pf" data-i18n="stabs.catPf">PF</button>
+                    </div>
+                  </div>
+                  <p id="stabs-empty" class="pfexp-empty-note hidden" data-i18n="stabs.empty">No matching tabs found.</p>
+                  <div id="stabs-list" class="stabs-list"></div>
+                </section>
+              </div>
+
+              <!-- In-App Sheet Data Preview & Editor -->
+              <section id="stabs-editor-panel" class="ata-card stabs-card hidden" aria-label="Sheet Data Preview and Editor">
+                <div class="stabs-ed-top">
+                  <div class="stabs-ed-title-wrap">
+                    <button type="button" id="stabs-ed-close" class="btn btn-secondary btn-compact stabs-ed-back-btn">
+                      <span data-i18n="stabs.edBack">← All Tabs</span>
+                    </button>
+                    <span id="stabs-ed-swatch" class="stabs-color-dot" aria-hidden="true"></span>
+                    <div class="stabs-ed-heading-copy">
+                      <h3 id="stabs-ed-title" class="stabs-section-title">--</h3>
+                      <p id="stabs-ed-meta" class="stabs-ed-meta">--</p>
+                    </div>
+                  </div>
+                  <div class="stabs-ed-top-actions">
+                    <button type="button" id="stabs-ed-rename-btn" class="btn btn-secondary btn-compact srun-mini-btn" data-i18n="stabs.btnCustomRename">Rename Tab</button>
+                    <button type="button" id="stabs-ed-refresh-btn" class="btn btn-secondary btn-compact srun-mini-btn" data-i18n="stabs.edRefresh">Refresh</button>
+                    <button type="button" id="stabs-ed-add-btn" class="btn btn-primary btn-compact srun-mini-btn" data-i18n="stabs.edAddRow">+ Add Row</button>
                   </div>
                 </div>
-                <div class="stabs-actions-bar">
-                  <button type="button" id="stabs-optimize-btn" class="btn btn-primary btn-compact stabs-hero-btn" data-i18n="stabs.btnOptimize">Optimize All</button>
-                  <button type="button" id="stabs-rename-btn" class="btn btn-secondary btn-compact srun-mini-btn" data-i18n="stabs.btnRename">Rename Short</button>
-                  <button type="button" id="stabs-design-btn" class="btn btn-secondary btn-compact srun-mini-btn" data-i18n="stabs.btnDesign">Design &amp; Trim</button>
-                  <button type="button" id="stabs-protect-btn" class="btn btn-secondary btn-compact srun-mini-btn" data-i18n="stabs.btnProtect">Hide &amp; Protect</button>
-                </div>
-              </section>
 
-              <section class="ata-card stabs-card" aria-label="Sheet Tab Directory">
-                <div class="stabs-dir-head">
-                  <span class="stabs-section-title" data-i18n="stabs.dirTitle">Tab Directory &amp; Schema</span>
-                  <span id="stabs-filter-count" class="stabs-count-badge">14/14</span>
+                <div id="stabs-ed-notice" class="stabs-ed-notice hidden" role="note"></div>
+
+                <div class="stabs-ed-search-bar">
+                  <input type="search" id="stabs-ed-search" class="pfexp-input stabs-search-input" autocomplete="off" data-i18n-placeholder="stabs.edSearchPh" placeholder="Search inside this tab (clock, name, phone, value)..." />
+                  <button type="button" id="stabs-ed-search-btn" class="btn btn-secondary btn-compact srun-mini-btn" data-i18n="stabs.edFind">Find</button>
+                  <button type="button" id="stabs-ed-clear-btn" class="btn btn-secondary btn-compact srun-mini-btn hidden" data-i18n="stabs.edClear">Clear</button>
                 </div>
-                <div class="stabs-controls-row">
-                  <input type="search" id="stabs-search" class="pfexp-input stabs-search-input" autocomplete="off" data-i18n-placeholder="stabs.searchPh" placeholder="Filter by tab name, legacy name, or module..." />
-                  <div class="stabs-filter-row" role="group" aria-label="Filter tabs">
-                    <button type="button" class="stabs-filter-btn is-active" data-stabs-filter="all" data-i18n="stabs.catAll">All</button>
-                    <button type="button" class="stabs-filter-btn" data-stabs-filter="core" data-i18n="stabs.catCore">Core</button>
-                    <button type="button" class="stabs-filter-btn" data-stabs-filter="ops" data-i18n="stabs.catOps">Ops</button>
-                    <button type="button" class="stabs-filter-btn" data-stabs-filter="nr" data-i18n="stabs.catNr">NR</button>
-                    <button type="button" class="stabs-filter-btn" data-stabs-filter="pf" data-i18n="stabs.catPf">PF</button>
+
+                <div id="stabs-ed-bulk-bar" class="stabs-ed-bulk-bar hidden">
+                  <span id="stabs-ed-bulk-count" class="stabs-ed-bulk-count">0 selected</span>
+                  <div class="stabs-ed-bulk-actions">
+                    <button type="button" id="stabs-ed-bulk-clear" class="btn btn-secondary btn-compact srun-mini-btn" data-i18n="stabs.edClearSel">Clear Selection</button>
+                    <button type="button" id="stabs-ed-bulk-del" class="btn btn-compact stabs-danger-btn" data-i18n="stabs.edDelSelected">Delete Selected</button>
                   </div>
                 </div>
-                <p id="stabs-empty" class="pfexp-empty-note hidden" data-i18n="stabs.empty">No matching tabs found.</p>
-                <div id="stabs-list" class="stabs-list"></div>
+
+                <div id="stabs-ed-loading" class="stabs-ed-loading hidden" data-i18n="stabs.edLoading">Loading tab rows...</div>
+                <p id="stabs-ed-empty" class="pfexp-empty-note hidden" data-i18n="stabs.edEmpty">No rows found in this tab.</p>
+
+                <div id="stabs-ed-table-wrap" class="stabs-ed-table-wrap hidden">
+                  <table id="stabs-ed-table" class="stabs-ed-table">
+                    <thead id="stabs-ed-thead"></thead>
+                    <tbody id="stabs-ed-tbody"></tbody>
+                  </table>
+                </div>
+
+                <div class="stabs-ed-pager">
+                  <span id="stabs-ed-page-info" class="stabs-ed-page-info">--</span>
+                  <div class="stabs-ed-pager-btns">
+                    <button type="button" id="stabs-ed-prev" class="btn btn-secondary btn-compact srun-mini-btn" data-i18n="stabs.edPrev">Prev</button>
+                    <button type="button" id="stabs-ed-next" class="btn btn-secondary btn-compact srun-mini-btn" data-i18n="stabs.edNext">Next</button>
+                  </div>
+                </div>
               </section>
 
               <section id="stabs-result-card" class="ata-card srun-card hidden">
@@ -3909,6 +3966,60 @@
                 </div>
                 <pre id="stabs-result-pre" class="srun-result-pre"></pre>
               </section>
+            </div>
+
+            <!-- Modal 1: Rename Tab -->
+            <div id="stabs-rename-modal" class="stabs-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="stabs-rename-modal-title">
+              <div class="stabs-modal-card">
+                <div class="stabs-modal-head">
+                  <h3 id="stabs-rename-modal-title" class="stabs-section-title" data-i18n="stabs.renTitle">Rename Tab</h3>
+                  <button type="button" id="stabs-rename-x" class="stabs-modal-close" aria-label="Close">×</button>
+                </div>
+                <p id="stabs-rename-sub" class="stabs-section-sub" data-i18n="stabs.renSub">Choose any name you want. Tracked by permanent sheetId so formulas and app modules keep working.</p>
+                <div class="stabs-modal-body">
+                  <label class="stabs-field-lbl" for="stabs-rename-input" data-i18n="stabs.renLabel">New Tab Name</label>
+                  <input type="text" id="stabs-rename-input" class="pfexp-input" maxlength="99" autocomplete="off" />
+                  <p id="stabs-rename-hint" class="stabs-field-hint" data-i18n="stabs.renHint">Cannot contain : \ / ? * [ ]</p>
+                </div>
+                <div class="stabs-modal-foot">
+                  <button type="button" id="stabs-rename-cancel" class="btn btn-secondary btn-compact srun-mini-btn" data-i18n="stabs.cancel">Cancel</button>
+                  <button type="button" id="stabs-rename-save" class="btn btn-primary btn-compact srun-mini-btn" data-i18n="stabs.renSave">Save Name</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Modal 2: Add / Edit Row -->
+            <div id="stabs-row-modal" class="stabs-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="stabs-row-modal-title">
+              <div class="stabs-modal-card stabs-modal-wide">
+                <div class="stabs-modal-head">
+                  <div>
+                    <h3 id="stabs-row-modal-title" class="stabs-section-title">--</h3>
+                    <p id="stabs-row-modal-sub" class="stabs-section-sub"></p>
+                  </div>
+                  <button type="button" id="stabs-row-x" class="stabs-modal-close" aria-label="Close">×</button>
+                </div>
+                <div id="stabs-row-fields" class="stabs-row-fields"></div>
+                <div class="stabs-modal-foot">
+                  <button type="button" id="stabs-row-cancel" class="btn btn-secondary btn-compact srun-mini-btn" data-i18n="stabs.cancel">Cancel</button>
+                  <button type="button" id="stabs-row-save" class="btn btn-primary btn-compact srun-mini-btn" data-i18n="stabs.saveRow">Save Changes</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Modal 3: Confirm Delete Rows -->
+            <div id="stabs-delete-modal" class="stabs-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="stabs-del-modal-title">
+              <div class="stabs-modal-card">
+                <div class="stabs-modal-head">
+                  <h3 id="stabs-del-modal-title" class="stabs-section-title" data-i18n="stabs.delTitle">Confirm Delete</h3>
+                  <button type="button" id="stabs-del-x" class="stabs-modal-close" aria-label="Close">×</button>
+                </div>
+                <p id="stabs-del-msg" class="stabs-section-sub"></p>
+                <div id="stabs-del-preview" class="stabs-del-preview"></div>
+                <div class="stabs-modal-foot">
+                  <button type="button" id="stabs-del-cancel" class="btn btn-secondary btn-compact srun-mini-btn" data-i18n="stabs.cancel">Cancel</button>
+                  <button type="button" id="stabs-del-confirm" class="btn btn-compact stabs-danger-btn" data-i18n="stabs.delConfirm">Yes, Delete</button>
+                </div>
+              </div>
             </div>
           </div>
         </div>
