@@ -625,6 +625,8 @@ function renderA4Sheet() {
           <span class="mc-doc-sign-fill">${escapeHtml(officerDesig)}</span>
         </div>
       </div>
+
+      <div class="mc-doc-footnote">(1) Price inclusive of VAT and VAT (if any).</div>
     </div>
   `;
 
