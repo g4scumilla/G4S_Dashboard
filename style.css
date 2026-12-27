@@ -34504,6 +34504,88 @@ html.dark .dl-hero-banner {
   letter-spacing: 0.05em;
 }
 
+.dl-card-main {
+  text-decoration: none;
+  color: inherit;
+  min-width: 0;
+  flex: 1;
+}
+
+.dl-card-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.dl-card-wa-btn {
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #e7f9ee;
+  border: 1px solid #86efac;
+  color: #16a34a;
+  text-decoration: none;
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.dl-card-wa-btn:hover,
+.dl-card-wa-btn:focus-visible {
+  background: #25d366;
+  border-color: #25d366;
+  color: #ffffff;
+  transform: translateY(-1px);
+}
+
+.dl-card-wa-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
+html.dark .dl-card-wa-btn {
+  background: rgba(37, 211, 102, 0.16);
+  border-color: rgba(134, 239, 172, 0.35);
+  color: #4ade80;
+}
+
+html.dark .dl-card-wa-btn:hover,
+html.dark .dl-card-wa-btn:focus-visible {
+  background: #25d366;
+  border-color: #25d366;
+  color: #052e16;
+}
+
+.pdfu-btn-wa-sm {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-size: 0.79rem;
+  font-weight: 600;
+  text-decoration: none;
+  background: #e7f9ee;
+  border: 1px solid #86efac;
+  color: #15803d;
+}
+
+.pdfu-btn-wa-sm svg {
+  width: 15px;
+  height: 15px;
+}
+
+html.dark .pdfu-btn-wa-sm {
+  background: rgba(37, 211, 102, 0.16);
+  border-color: rgba(134, 239, 172, 0.35);
+  color: #4ade80;
+}
+
 .dl-card-action {
   flex: 0 0 auto;
   width: 36px;
@@ -34512,6 +34594,7 @@ html.dark .dl-hero-banner {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  text-decoration: none;
 }
 
 .dl-card-action svg {
