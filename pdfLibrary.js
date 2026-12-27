@@ -130,15 +130,180 @@ function printPdfInHiddenFrame(inlineUrl) {
 
 let globalPdfHandlersBound = false;
 let activePreviewModal = null;
+let pdfJsPromise = null;
+let activePreviewRenderId = 0;
+let activePdfDoc = null;
+let activePreviewState = {
+  inlineUrl: '',
+  zoom: 1,
+  pageCount: 0
+};
+
+async function loadPdfJs() {
+  if (!pdfJsPromise) {
+    pdfJsPromise = (async () => {
+      const [pdfjsLib, workerMod] = await Promise.all([
+        import('pdfjs-dist'),
+        import('pdfjs-dist/build/pdf.worker.min.mjs?url')
+      ]);
+      const workerUrl = workerMod && workerMod.default ? workerMod.default : '';
+      if (workerUrl && pdfjsLib.GlobalWorkerOptions) {
+        pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl;
+      }
+      return pdfjsLib;
+    })().catch((err) => {
+      pdfJsPromise = null;
+      throw err;
+    });
+  }
+  return pdfJsPromise;
+}
+
+function updatePreviewZoomUI(modal) {
+  if (!modal) return;
+  const pctEl = modal.querySelector('#dl-preview-zoom-pct');
+  const outBtn = modal.querySelector('[data-dl-zoom="out"]');
+  const inBtn = modal.querySelector('[data-dl-zoom="in"]');
+  if (pctEl) pctEl.textContent = `${Math.round(activePreviewState.zoom * 100)}%`;
+  if (outBtn) outBtn.disabled = activePreviewState.zoom <= 0.75;
+  if (inBtn) inBtn.disabled = activePreviewState.zoom >= 2;
+}
+
+async function renderActivePdfPages(modal, renderId) {
+  if (!modal || !activePdfDoc) return;
+  const pagesEl = modal.querySelector('#dl-preview-pages');
+  const loading = modal.querySelector('#dl-preview-loading');
+  const errorEl = modal.querySelector('#dl-preview-error');
+  const toolbar = modal.querySelector('#dl-preview-toolbar');
+  const pageInfo = modal.querySelector('#dl-preview-page-info');
+  const scrollWrap = modal.querySelector('#dl-preview-scroll');
+
+  if (!pagesEl || !scrollWrap) return;
+
+  pagesEl.innerHTML = '';
+  if (errorEl) errorEl.classList.add('hidden');
+  if (loading) loading.classList.remove('hidden');
+
+  const totalPages = activePdfDoc.numPages || 0;
+  activePreviewState.pageCount = totalPages;
+  if (pageInfo) {
+    pageInfo.textContent = totalPages === 1 ? '1 page' : `${totalPages} pages`;
+  }
+  if (toolbar) toolbar.classList.toggle('hidden', totalPages <= 0);
+  updatePreviewZoomUI(modal);
+
+  // Measure available width safely with a sensible fallback for initial modal open
+  const rawWidth = scrollWrap.clientWidth || Math.min(window.innerWidth - 36, 820);
+  const availWidth = Math.max(240, rawWidth - 24);
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+  try {
+    for (let pageNum = 1; pageNum <= totalPages; pageNum += 1) {
+      if (renderId !== activePreviewRenderId) return;
+      const page = await activePdfDoc.getPage(pageNum);
+      if (renderId !== activePreviewRenderId) return;
+
+      const baseViewport = page.getViewport({ scale: 1 });
+      const fitScale = availWidth / baseViewport.width;
+      const displayScale = fitScale * activePreviewState.zoom;
+      const cssViewport = page.getViewport({ scale: displayScale });
+      const renderViewport = page.getViewport({ scale: displayScale * dpr });
+
+      const pageWrap = document.createElement('div');
+      pageWrap.className = 'dl-preview-page-wrap';
+
+      if (totalPages > 1) {
+        const badge = document.createElement('span');
+        badge.className = 'dl-preview-page-badge';
+        badge.textContent = `${pageNum} / ${totalPages}`;
+        pageWrap.appendChild(badge);
+      }
+
+      const canvas = document.createElement('canvas');
+      canvas.className = 'dl-preview-canvas';
+      canvas.width = Math.max(1, Math.floor(renderViewport.width));
+      canvas.height = Math.max(1, Math.floor(renderViewport.height));
+      canvas.style.width = `${Math.floor(cssViewport.width)}px`;
+      canvas.style.height = `${Math.floor(cssViewport.height)}px`;
+
+      pageWrap.appendChild(canvas);
+      pagesEl.appendChild(pageWrap);
+
+      await page.render({ canvas, viewport: renderViewport }).promise;
+      if (renderId !== activePreviewRenderId) return;
+      if (pageNum === 1 && loading) {
+        loading.classList.add('hidden');
+      }
+    }
+    if (loading) loading.classList.add('hidden');
+  } catch {
+    if (renderId !== activePreviewRenderId) return;
+    if (loading) loading.classList.add('hidden');
+    if (errorEl) errorEl.classList.remove('hidden');
+  }
+}
+
+async function loadAndRenderPdfInModal(modal, inlineUrl) {
+  const renderId = ++activePreviewRenderId;
+  const pagesEl = modal.querySelector('#dl-preview-pages');
+  const loading = modal.querySelector('#dl-preview-loading');
+  const errorEl = modal.querySelector('#dl-preview-error');
+  const toolbar = modal.querySelector('#dl-preview-toolbar');
+  const scrollWrap = modal.querySelector('#dl-preview-scroll');
+
+  if (activePdfDoc) {
+    try {
+      await activePdfDoc.destroy();
+    } catch {
+      // Ignore cleanup errors
+    }
+    activePdfDoc = null;
+  }
+
+  activePreviewState = { inlineUrl, zoom: 1, pageCount: 0 };
+  if (pagesEl) pagesEl.innerHTML = '';
+  if (toolbar) toolbar.classList.add('hidden');
+  if (errorEl) errorEl.classList.add('hidden');
+  if (loading) loading.classList.remove('hidden');
+  if (scrollWrap) scrollWrap.scrollTop = 0;
+
+  try {
+    const [pdfjsLib, resp] = await Promise.all([
+      loadPdfJs(),
+      fetch(inlineUrl, { credentials: 'same-origin' })
+    ]);
+    if (renderId !== activePreviewRenderId) return;
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const arrayBuf = await resp.arrayBuffer();
+    if (renderId !== activePreviewRenderId) return;
+
+    const loadingTask = pdfjsLib.getDocument({ data: new Uint8Array(arrayBuf) });
+    const doc = await loadingTask.promise;
+    if (renderId !== activePreviewRenderId) {
+      try { await doc.destroy(); } catch {}
+      return;
+    }
+    activePdfDoc = doc;
+    await renderActivePdfPages(modal, renderId);
+  } catch {
+    if (renderId !== activePreviewRenderId) return;
+    if (loading) loading.classList.add('hidden');
+    if (errorEl) errorEl.classList.remove('hidden');
+  }
+}
 
 function closePdfPreviewModal() {
+  activePreviewRenderId += 1;
+  if (activePdfDoc) {
+    const docToClose = activePdfDoc;
+    activePdfDoc = null;
+    try { void docToClose.destroy(); } catch {}
+  }
   if (!activePreviewModal) return;
   activePreviewModal.classList.add('hidden');
   document.body.classList.remove('dl-preview-open');
-  const frame = activePreviewModal.querySelector('.dl-preview-iframe');
-  if (frame) {
-    frame.setAttribute('src', 'about:blank');
-  }
+  const pagesEl = activePreviewModal.querySelector('#dl-preview-pages');
+  if (pagesEl) pagesEl.innerHTML = '';
 }
 
 function ensurePdfPreviewModal() {
@@ -170,26 +335,25 @@ function ensurePdfPreviewModal() {
           </svg>
         </button>
       </div>
+      <div id="dl-preview-toolbar" class="dl-preview-toolbar hidden">
+        <span id="dl-preview-page-info" class="dl-preview-page-info"></span>
+        <div class="dl-preview-zoom-group" aria-label="Zoom controls">
+          <button type="button" class="dl-preview-zoom-btn" data-dl-zoom="out" aria-label="Zoom out" title="Zoom out">−</button>
+          <span id="dl-preview-zoom-pct" class="dl-preview-zoom-pct">100%</span>
+          <button type="button" class="dl-preview-zoom-btn" data-dl-zoom="in" aria-label="Zoom in" title="Zoom in">+</button>
+        </div>
+      </div>
       <div class="dl-preview-body">
         <div class="dl-preview-loading" id="dl-preview-loading">
           <span class="dl-preview-spinner" aria-hidden="true"></span>
-          <span>Loading preview...</span>
+          <span>Loading PDF preview...</span>
         </div>
-        <iframe id="dl-preview-iframe" class="dl-preview-iframe" title="PDF Preview" src="about:blank"></iframe>
-        <div id="dl-preview-mobile-card" class="dl-preview-mobile-card hidden">
-          <div class="dl-preview-mobile-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"></path>
-              <path d="M14 2v6h6"></path>
-              <line x1="8" y1="13" x2="16" y2="13"></line>
-              <line x1="8" y1="17" x2="13" y2="17"></line>
-            </svg>
-          </div>
-          <div id="dl-preview-mobile-name" class="dl-preview-mobile-name"></div>
-          <div id="dl-preview-mobile-size" class="dl-preview-mobile-size"></div>
-          <a id="dl-preview-open-full" href="#" target="_blank" rel="noopener noreferrer" class="dl-preview-open-btn">
-            Open Full Preview
-          </a>
+        <div id="dl-preview-error" class="dl-preview-error hidden">
+          <p>Could not load preview right now.</p>
+          <button type="button" class="dl-preview-retry-btn" data-dl-preview-retry="true">Try again</button>
+        </div>
+        <div id="dl-preview-scroll" class="dl-preview-scroll">
+          <div id="dl-preview-pages" class="dl-preview-pages"></div>
         </div>
       </div>
       <div class="dl-preview-footer">
@@ -205,7 +369,7 @@ function ensurePdfPreviewModal() {
           ${WHATSAPP_ICON_SVG}
           <span>WhatsApp</span>
         </a>
-        <a id="dl-preview-print-btn" href="#" data-dl-print="true" data-dl-print-from-preview="true" target="_blank" rel="noopener noreferrer" class="dl-preview-btn-print-mini" aria-label="Print PDF" title="Print PDF">
+        <a id="dl-preview-print-btn" href="#" data-dl-print="true" target="_blank" rel="noopener noreferrer" class="dl-preview-btn-print-mini" aria-label="Print PDF" title="Print PDF">
           ${PRINT_ICON_SVG}
         </a>
       </div>
@@ -213,20 +377,29 @@ function ensurePdfPreviewModal() {
   `;
 
   modal.addEventListener('click', (e) => {
-    if (e.target === modal || (e.target && e.target.closest && e.target.closest('[data-dl-preview-close="true"]'))) {
+    const t = e.target;
+    if (t === modal || (t && t.closest && t.closest('[data-dl-preview-close="true"]'))) {
       closePdfPreviewModal();
+      return;
+    }
+    const retryBtn = t && t.closest ? t.closest('[data-dl-preview-retry="true"]') : null;
+    if (retryBtn && activePreviewState.inlineUrl) {
+      void loadAndRenderPdfInModal(modal, activePreviewState.inlineUrl);
+      return;
+    }
+    const zoomBtn = t && t.closest ? t.closest('[data-dl-zoom]') : null;
+    if (zoomBtn && activePdfDoc) {
+      const dir = zoomBtn.getAttribute('data-dl-zoom');
+      const nextZoom = dir === 'in'
+        ? Math.min(2, Math.round((activePreviewState.zoom + 0.25) * 100) / 100)
+        : Math.max(0.75, Math.round((activePreviewState.zoom - 0.25) * 100) / 100);
+      if (nextZoom !== activePreviewState.zoom) {
+        activePreviewState.zoom = nextZoom;
+        const nextId = ++activePreviewRenderId;
+        void renderActivePdfPages(modal, nextId);
+      }
     }
   });
-
-  const iframe = modal.querySelector('#dl-preview-iframe');
-  const loading = modal.querySelector('#dl-preview-loading');
-  if (iframe && loading) {
-    iframe.addEventListener('load', () => {
-      if (iframe.getAttribute('src') !== 'about:blank') {
-        loading.classList.add('hidden');
-      }
-    });
-  }
 
   document.body.appendChild(modal);
   activePreviewModal = modal;
@@ -245,12 +418,6 @@ function openPdfPreviewModal({ title, filename, downloadUrl, sizeText }) {
 
   const titleEl = modal.querySelector('#dl-preview-title');
   const subEl = modal.querySelector('#dl-preview-sub');
-  const iframe = modal.querySelector('#dl-preview-iframe');
-  const loading = modal.querySelector('#dl-preview-loading');
-  const mobileCard = modal.querySelector('#dl-preview-mobile-card');
-  const mobileName = modal.querySelector('#dl-preview-mobile-name');
-  const mobileSize = modal.querySelector('#dl-preview-mobile-size');
-  const openFullBtn = modal.querySelector('#dl-preview-open-full');
   const downloadBtn = modal.querySelector('#dl-preview-download-btn');
   const waBtn = modal.querySelector('#dl-preview-wa-btn');
   const printBtn = modal.querySelector('#dl-preview-print-btn');
@@ -264,37 +431,16 @@ function openPdfPreviewModal({ title, filename, downloadUrl, sizeText }) {
     downloadBtn.setAttribute('href', safePath);
     downloadBtn.setAttribute('download', safeFile);
   }
-  if (waBtn) {
-    waBtn.setAttribute('href', waUrl);
-  }
-  if (printBtn) {
-    printBtn.setAttribute('href', inlineUrl);
-  }
-  if (openFullBtn) {
-    openFullBtn.setAttribute('href', inlineUrl);
-  }
-
-  const isMobile = shouldUseDirectInlinePrint();
-  if (isMobile) {
-    if (iframe) {
-      iframe.classList.add('hidden');
-      iframe.setAttribute('src', 'about:blank');
-    }
-    if (loading) loading.classList.add('hidden');
-    if (mobileCard) mobileCard.classList.remove('hidden');
-    if (mobileName) mobileName.textContent = safeTitle;
-    if (mobileSize) mobileSize.textContent = sizeText ? `${sizeText} · PDF` : safeFile;
-  } else {
-    if (mobileCard) mobileCard.classList.add('hidden');
-    if (loading) loading.classList.remove('hidden');
-    if (iframe) {
-      iframe.classList.remove('hidden');
-      iframe.setAttribute('src', `${inlineUrl}#view=FitH`);
-    }
-  }
+  if (waBtn) waBtn.setAttribute('href', waUrl);
+  if (printBtn) printBtn.setAttribute('href', inlineUrl);
 
   modal.classList.remove('hidden');
   document.body.classList.add('dl-preview-open');
+
+  // Defer slightly so modal layout width is measured accurately
+  requestAnimationFrame(() => {
+    void loadAndRenderPdfInModal(modal, inlineUrl);
+  });
 }
 
 function bindGlobalPrintHandler() {
@@ -351,22 +497,6 @@ function bindGlobalPrintHandler() {
     const href = link.getAttribute('href') || '';
     if (!href.startsWith('/api/download-app?')) return;
     e.preventDefault();
-
-    if (link.getAttribute('data-dl-print-from-preview') === 'true' && activePreviewModal) {
-      const visibleFrame = activePreviewModal.querySelector('#dl-preview-iframe');
-      if (visibleFrame && !visibleFrame.classList.contains('hidden') && visibleFrame.getAttribute('src') !== 'about:blank') {
-        try {
-          const win = visibleFrame.contentWindow;
-          if (win) {
-            win.focus();
-            win.print();
-            return;
-          }
-        } catch {
-          // Fall through to hidden iframe print
-        }
-      }
-    }
     printPdfInHiddenFrame(href);
   });
 }
