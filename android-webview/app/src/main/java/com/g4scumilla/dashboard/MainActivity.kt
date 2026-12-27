@@ -2556,13 +2556,40 @@ class MainActivity : AppCompatActivity() {
         return wrap
     }
 
+    private fun createG4sLogoBadge(sizeDp: Int = 86): FrameLayout {
+        val logoBg = GradientDrawable().apply {
+            setColor(Color.WHITE)
+            cornerRadius = dpToPx(22).toFloat()
+            setStroke(dpToPx(1), Color.parseColor("#E2E8F0"))
+        }
+        val wrap = FrameLayout(this).apply {
+            background = logoBg
+            elevation = dpToPx(6).toFloat()
+            setPadding(dpToPx(6), dpToPx(6), dpToPx(6), dpToPx(6))
+            layoutParams = LinearLayout.LayoutParams(dpToPx(sizeDp), dpToPx(sizeDp)).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+            }
+        }
+        val icon = ImageView(this).apply {
+            setImageResource(R.drawable.app_icon)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = "G4S Cumilla Branch logo"
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        }
+        wrap.addView(icon)
+        return wrap
+    }
+
     private fun createBiometricLockOverlay(): LinearLayout {
         val rootBg = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
             intArrayOf(
-                Color.parseColor("#E9F7F3"),
-                Color.parseColor("#F4FAF8"),
-                Color.WHITE
+                Color.parseColor("#EEF2F7"),
+                Color.parseColor("#F8FAFC"),
+                Color.parseColor("#ECFDF5")
             )
         )
         val overlay = LinearLayout(this).apply {
@@ -2571,36 +2598,141 @@ class MainActivity : AppCompatActivity() {
             background = rootBg
             isClickable = true
             isFocusable = true
-            setPadding(dpToPx(16), dpToPx(24), dpToPx(16), dpToPx(24))
+            setPadding(dpToPx(20), dpToPx(28), dpToPx(20), dpToPx(28))
             layoutParams = FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT
             )
         }
 
-        val card = createBiometricCardContainer()
-        val iconBadge = createFingerprintIconBadge()
-
-        val titleView = TextView(this).apply {
-            text = "G4S Cumilla Locked"
-            textSize = 19f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.parseColor("#064E3B"))
-            gravity = Gravity.CENTER
-            setPadding(0, dpToPx(14), 0, dpToPx(6))
+        // Main elevated card
+        val cardBg = GradientDrawable().apply {
+            setColor(Color.WHITE)
+            cornerRadius = dpToPx(24).toFloat()
+            setStroke(dpToPx(1), Color.parseColor("#CBD5E1"))
         }
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            background = cardBg
+            elevation = dpToPx(10).toFloat()
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                setMargins(dpToPx(10), 0, dpToPx(10), 0)
+            }
+        }
+
+        // Sleek G4S red-to-navy top accent bar
+        val accentBarBg = GradientDrawable(
+            GradientDrawable.Orientation.LEFT_RIGHT,
+            intArrayOf(
+                Color.parseColor("#DC2626"),
+                Color.parseColor("#B91C1C"),
+                Color.parseColor("#0B1220")
+            )
+        ).apply {
+            val r = dpToPx(24).toFloat()
+            cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
+        }
+        val accentBar = View(this).apply {
+            background = accentBarBg
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dpToPx(5)
+            )
+        }
+        card.addView(accentBar)
+
+        // Inner content container
+        val body = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dpToPx(24), dpToPx(26), dpToPx(24), dpToPx(26))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        }
+
+        // Prominent G4S Cumilla logo
+        val logoBadge = createG4sLogoBadge(88)
+
+        val brandTitleView = TextView(this).apply {
+            text = "G4S Cumilla Branch"
+            textSize = 20.5f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.parseColor("#0B1220"))
+            gravity = Gravity.CENTER
+            setPadding(0, dpToPx(14), 0, dpToPx(4))
+        }
+
+        val lockLabelView = TextView(this).apply {
+            text = "APP LOCKED"
+            textSize = 11f
+            typeface = Typeface.DEFAULT_BOLD
+            letterSpacing = 0.14f
+            setTextColor(Color.parseColor("#DC2626"))
+            gravity = Gravity.CENTER
+        }
+
+        // Subtle divider separating branding from biometric unlock controls
+        val divider = View(this).apply {
+            setBackgroundColor(Color.parseColor("#E2E8F0"))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dpToPx(1)
+            ).apply {
+                topMargin = dpToPx(18)
+                bottomMargin = dpToPx(20)
+            }
+        }
+
+        // Clickable circular fingerprint sensor badge
+        val fpRingBg = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(Color.parseColor("#ECFDF5"))
+            setStroke(dpToPx(2), Color.parseColor("#A7F3D0"))
+        }
+        val fpBadge = FrameLayout(this).apply {
+            background = fpRingBg
+            isClickable = true
+            isFocusable = true
+            contentDescription = "Tap to unlock with fingerprint"
+            setPadding(dpToPx(18), dpToPx(18), dpToPx(18), dpToPx(18))
+            layoutParams = LinearLayout.LayoutParams(dpToPx(76), dpToPx(76)).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+            }
+            setOnClickListener { promptBiometricUnlock() }
+        }
+        val fpIcon = ImageView(this).apply {
+            setImageResource(R.drawable.ic_fingerprint_lock)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        }
+        fpBadge.addView(fpIcon)
 
         biometricLockStatusView = TextView(this).apply {
             text = "Scan your fingerprint to continue."
             textSize = 13.5f
             setTextColor(Color.parseColor("#475569"))
             gravity = Gravity.CENTER
-            setPadding(0, 0, 0, dpToPx(18))
+            setLineSpacing(dpToPx(2).toFloat(), 1f)
+            setPadding(0, dpToPx(14), 0, dpToPx(20))
         }
 
-        val btnBg = GradientDrawable().apply {
-            setColor(Color.parseColor("#059669"))
-            cornerRadius = dpToPx(12).toFloat()
+        val btnBg = GradientDrawable(
+            GradientDrawable.Orientation.LEFT_RIGHT,
+            intArrayOf(
+                Color.parseColor("#047857"),
+                Color.parseColor("#059669")
+            )
+        ).apply {
+            cornerRadius = dpToPx(14).toFloat()
         }
         biometricUnlockButton = Button(this).apply {
             text = "Unlock with Fingerprint"
@@ -2609,7 +2741,8 @@ class MainActivity : AppCompatActivity() {
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.WHITE)
             background = btnBg
-            setPadding(dpToPx(20), dpToPx(12), dpToPx(20), dpToPx(12))
+            elevation = dpToPx(3).toFloat()
+            setPadding(dpToPx(20), dpToPx(14), dpToPx(20), dpToPx(14))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
@@ -2617,10 +2750,23 @@ class MainActivity : AppCompatActivity() {
             setOnClickListener { promptBiometricUnlock() }
         }
 
-        card.addView(iconBadge)
-        card.addView(titleView)
-        card.addView(biometricLockStatusView)
-        card.addView(biometricUnlockButton)
+        val footerNote = TextView(this).apply {
+            text = "Protected with your device security"
+            textSize = 11.5f
+            setTextColor(Color.parseColor("#94A3B8"))
+            gravity = Gravity.CENTER
+            setPadding(0, dpToPx(14), 0, 0)
+        }
+
+        body.addView(logoBadge)
+        body.addView(brandTitleView)
+        body.addView(lockLabelView)
+        body.addView(divider)
+        body.addView(fpBadge)
+        body.addView(biometricLockStatusView)
+        body.addView(biometricUnlockButton)
+        body.addView(footerNote)
+        card.addView(body)
         overlay.addView(card)
         return overlay
     }
