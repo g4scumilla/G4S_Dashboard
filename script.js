@@ -6329,6 +6329,9 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
   hideElement(els.toolsBrimpView);
   hideElement(els.toolsScriptRunnerView);
   hideElement(els.toolsSheetTabsView);
+  hideElement(els.toolsMushakView);
+  hideElement(els.toolsPdfUploadView);
+  hideElement(els.toolsDeadlinesView);
   hideElement(els.toolsGuardInfoView);
   hideElement(els.toolsWagesView);
   hideElement(els.toolsIdCardView);
