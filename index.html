@@ -4287,8 +4287,8 @@
                       <input type="date" id="mc-mushak63-date" class="mc-input">
                     </label>
                     <label class="mc-field mc-span-2">
-                      <span class="mc-label" data-i18n="mc.supplyAmount">Total Value of Supply (Taka)</span>
-                      <input type="number" id="mc-supply-amount" class="mc-input" placeholder="0.00" step="0.01" inputmode="decimal">
+                      <span class="mc-label" data-i18n="mc.serviceCharge">Service Charge (Taka, Excl. VAT)</span>
+                      <input type="number" id="mc-service-charge" class="mc-input" placeholder="0.00" step="0.01" inputmode="decimal">
                     </label>
                     <div class="mc-field mc-span-2">
                       <span class="mc-label" data-i18n="mc.vatRate">VAT Rate Quick Fill</span>
@@ -4307,6 +4307,11 @@
                     <label class="mc-field">
                       <span class="mc-label" data-i18n="mc.vatWithheld">VAT Withheld at Source</span>
                       <input type="number" id="mc-vat-withheld" class="mc-input" placeholder="0.00" step="0.01" inputmode="decimal">
+                    </label>
+                    <label class="mc-field mc-span-2">
+                      <span class="mc-label" data-i18n="mc.supplyAmount">Total Value of Supply 1(Taka) — Incl. VAT</span>
+                      <input type="number" id="mc-supply-amount" class="mc-input" placeholder="0.00" step="0.01" inputmode="decimal">
+                      <span class="mc-field-hint" data-i18n="mc.supplyHint">Auto-calculated: Service Charge + VAT (including VAT).</span>
                     </label>
                   </div>
 
