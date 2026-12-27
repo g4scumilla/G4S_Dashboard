@@ -91,41 +91,129 @@ function buildInlinePdfUrl(downloadPath) {
   return safePath.includes('inline=1') ? safePath : `${safePath}&inline=1`;
 }
 
-function shouldUseDirectInlinePrint() {
-  if (typeof navigator === 'undefined') return false;
-  const ua = navigator.userAgent || '';
-  return /Android|iPhone|iPad|iPod|Mobile|wv\)/i.test(ua);
+let printCleanupTimer = null;
+let savedTitleBeforePrint = null;
+
+function cleanupPdfPrintSheet() {
+  if (printCleanupTimer) {
+    clearTimeout(printCleanupTimer);
+    printCleanupTimer = null;
+  }
+  document.body.classList.remove('g4s-printing-pdf');
+  const existing = document.getElementById('g4s-pdf-print-sheet');
+  if (existing && existing.parentNode) {
+    existing.parentNode.removeChild(existing);
+  }
+  if (savedTitleBeforePrint !== null) {
+    document.title = savedTitleBeforePrint;
+    savedTitleBeforePrint = null;
+  }
 }
 
-function printPdfInHiddenFrame(inlineUrl) {
-  const oldFrame = document.getElementById('g4s-pdf-print-frame');
-  if (oldFrame && oldFrame.parentNode) oldFrame.parentNode.removeChild(oldFrame);
+async function printPdfViaWindowPrint(inlineUrl, docTitle, triggerBtn) {
+  if (!inlineUrl || !inlineUrl.startsWith('/api/download-app?')) return;
+  if (triggerBtn && triggerBtn.classList.contains('is-printing')) return;
 
-  const iframe = document.createElement('iframe');
-  iframe.id = 'g4s-pdf-print-frame';
-  iframe.setAttribute('aria-hidden', 'true');
-  iframe.className = 'sr-only';
-  iframe.src = inlineUrl;
+  if (triggerBtn) {
+    triggerBtn.classList.add('is-printing');
+    triggerBtn.setAttribute('disabled', 'true');
+  }
 
-  let triggered = false;
-  iframe.addEventListener('load', () => {
-    if (triggered) return;
-    triggered = true;
-    try {
-      const win = iframe.contentWindow;
-      if (win) {
-        win.focus();
-        win.print();
-      }
-    } catch {
-      // Fallback: user can click the link directly if browser blocks iframe print
+  let ownedDoc = null;
+  try {
+    let doc = null;
+    if (activePdfDoc && activePreviewState.inlineUrl === inlineUrl) {
+      doc = activePdfDoc;
+    } else {
+      const [pdfjsLib, resp] = await Promise.all([
+        loadPdfJs(),
+        fetch(inlineUrl, { credentials: 'same-origin' })
+      ]);
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const arrayBuf = await resp.arrayBuffer();
+      ownedDoc = await pdfjsLib.getDocument({ data: new Uint8Array(arrayBuf) }).promise;
+      doc = ownedDoc;
     }
-    setTimeout(() => {
-      if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
-    }, 60000);
-  });
 
-  document.body.appendChild(iframe);
+    const totalPages = doc.numPages || 0;
+    if (totalPages <= 0) throw new Error('Empty PDF');
+
+    cleanupPdfPrintSheet();
+    const sheet = document.createElement('div');
+    sheet.id = 'g4s-pdf-print-sheet';
+    sheet.setAttribute('aria-hidden', 'true');
+
+    const imgPromises = [];
+    for (let pageNum = 1; pageNum <= totalPages; pageNum += 1) {
+      const page = await doc.getPage(pageNum);
+      const baseVp = page.getViewport({ scale: 1 });
+      // Target crisp ~1400px width (safe memory footprint on Android WebView)
+      const targetScale = Math.min(2.2, Math.max(1.25, 1400 / Math.max(1, baseVp.width)));
+      const vp = page.getViewport({ scale: targetScale });
+
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.floor(vp.width));
+      canvas.height = Math.max(1, Math.floor(vp.height));
+      await page.render({ canvas, viewport: vp }).promise;
+
+      const pageBox = document.createElement('div');
+      pageBox.className = 'g4s-pdf-print-page';
+
+      const img = document.createElement('img');
+      img.alt = '';
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
+      img.src = dataUrl;
+      pageBox.appendChild(img);
+      sheet.appendChild(pageBox);
+
+      // Free canvas memory promptly on mobile
+      canvas.width = 0;
+      canvas.height = 0;
+
+      if (typeof img.decode === 'function') {
+        imgPromises.push(img.decode().catch(() => {}));
+      } else {
+        imgPromises.push(new Promise((resolve) => {
+          img.onload = resolve;
+          img.onerror = resolve;
+        }));
+      }
+    }
+
+    await Promise.all(imgPromises);
+    document.body.appendChild(sheet);
+
+    savedTitleBeforePrint = document.title;
+    const cleanJobTitle = String(docTitle || '').trim();
+    if (cleanJobTitle) document.title = cleanJobTitle;
+
+    document.body.classList.add('g4s-printing-pdf');
+    window.addEventListener('afterprint', cleanupPdfPrintSheet, { once: true });
+    // Safety cleanup in case a WebView skips the afterprint event
+    printCleanupTimer = setTimeout(cleanupPdfPrintSheet, 60000);
+
+    // Give the browser one frame to apply g4s-printing-pdf before printing
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    window.print();
+  } catch {
+    cleanupPdfPrintSheet();
+    const errEl = activePreviewModal && !activePreviewModal.classList.contains('hidden')
+      ? activePreviewModal.querySelector('#dl-preview-error')
+      : null;
+    if (errEl) {
+      errEl.classList.remove('hidden');
+    } else if (triggerBtn) {
+      triggerBtn.setAttribute('title', 'Could not prepare print');
+    }
+  } finally {
+    if (ownedDoc) {
+      try { await ownedDoc.destroy(); } catch {}
+    }
+    if (triggerBtn) {
+      triggerBtn.classList.remove('is-printing');
+      triggerBtn.removeAttribute('disabled');
+    }
+  }
 }
 
 let globalPdfHandlersBound = false;
@@ -369,9 +457,9 @@ function ensurePdfPreviewModal() {
           ${WHATSAPP_ICON_SVG}
           <span>WhatsApp</span>
         </a>
-        <a id="dl-preview-print-btn" href="#" data-dl-print="true" target="_blank" rel="noopener noreferrer" class="dl-preview-btn-print-mini" aria-label="Print PDF" title="Print PDF">
+        <button id="dl-preview-print-btn" type="button" data-dl-print="true" data-dl-url="" data-dl-title="" class="dl-preview-btn-print-mini" aria-label="Print PDF" title="Print PDF">
           ${PRINT_ICON_SVG}
-        </a>
+        </button>
       </div>
     </div>
   `;
@@ -432,7 +520,10 @@ function openPdfPreviewModal({ title, filename, downloadUrl, sizeText }) {
     downloadBtn.setAttribute('download', safeFile);
   }
   if (waBtn) waBtn.setAttribute('href', waUrl);
-  if (printBtn) printBtn.setAttribute('href', inlineUrl);
+  if (printBtn) {
+    printBtn.setAttribute('data-dl-url', inlineUrl);
+    printBtn.setAttribute('data-dl-title', safeTitle);
+  }
 
   modal.classList.remove('hidden');
   document.body.classList.add('dl-preview-open');
@@ -488,16 +579,13 @@ function bindGlobalPrintHandler() {
       return;
     }
 
-    const link = target.closest('a[data-dl-print="true"]');
-    if (!link) return;
-    // Let middle-click / modifier-click and mobile/Android WebView open inline PDF natively
-    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0 || shouldUseDirectInlinePrint()) {
-      return;
-    }
-    const href = link.getAttribute('href') || '';
-    if (!href.startsWith('/api/download-app?')) return;
+    const printBtn = target.closest('[data-dl-print="true"]');
+    if (!printBtn) return;
     e.preventDefault();
-    printPdfInHiddenFrame(href);
+    const url = printBtn.getAttribute('data-dl-url') || printBtn.getAttribute('href') || '';
+    const title = printBtn.getAttribute('data-dl-title') || 'PDF Document';
+    if (!url.startsWith('/api/download-app?')) return;
+    void printPdfViaWindowPrint(buildInlinePdfUrl(url), title, printBtn);
   });
 }
 
@@ -691,9 +779,9 @@ function renderDownloadCentreList() {
             </span>
           </a>
           <span class="dl-card-actions">
-            <a href="${printHref}" data-dl-print="true" target="_blank" rel="noopener noreferrer" class="dl-card-print-btn" aria-label="Print PDF" title="Print PDF">
+            <button type="button" data-dl-print="true" data-dl-url="${printHref}" data-dl-title="${title}" class="dl-card-print-btn" aria-label="Print PDF" title="Print PDF">
               ${PRINT_ICON_SVG}
-            </a>
+            </button>
             <a href="${waHref}" target="_blank" rel="noopener noreferrer" class="dl-card-wa-btn" aria-label="Share on WhatsApp" title="Share on WhatsApp">
               ${WHATSAPP_ICON_SVG}
             </a>
@@ -758,9 +846,9 @@ function renderFilesList() {
           </button>
         `
         : `
-          <a href="${printHref}" data-dl-print="true" target="_blank" rel="noopener noreferrer" class="pdfu-btn-print-mini" aria-label="Print PDF" title="Print PDF">
+          <button type="button" data-dl-print="true" data-dl-url="${printHref}" data-dl-title="${title}" class="pdfu-btn-print-mini" aria-label="Print PDF" title="Print PDF">
             ${PRINT_ICON_SVG}
-          </a>
+          </button>
           <a href="${waHref}" target="_blank" rel="noopener noreferrer" class="pdfu-btn-wa-sm" aria-label="Share on WhatsApp" title="Share on WhatsApp">
             ${WHATSAPP_ICON_SVG}
             <span>WhatsApp</span>

@@ -35149,6 +35149,71 @@ html.dark .dl-preview-btn-print-mini:hover {
   }
 }
 
+.dl-card-print-btn,
+.pdfu-btn-print-mini,
+.dl-preview-btn-print-mini {
+  cursor: pointer;
+}
+
+.dl-card-print-btn.is-printing,
+.pdfu-btn-print-mini.is-printing,
+.dl-preview-btn-print-mini.is-printing {
+  opacity: 0.7;
+  cursor: wait;
+}
+
+.dl-card-print-btn.is-printing svg,
+.pdfu-btn-print-mini.is-printing svg,
+.dl-preview-btn-print-mini.is-printing svg {
+  animation: dlPreviewSpin 0.8s linear infinite;
+}
+
+#g4s-pdf-print-sheet {
+  display: none;
+}
+
+@media print {
+  body.g4s-printing-pdf {
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  body.g4s-printing-pdf > :not(#g4s-pdf-print-sheet) {
+    display: none !important;
+  }
+
+  body.g4s-printing-pdf #g4s-pdf-print-sheet {
+    display: block !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+  }
+
+  body.g4s-printing-pdf .g4s-pdf-print-page {
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    page-break-after: always;
+    break-after: page;
+  }
+
+  body.g4s-printing-pdf .g4s-pdf-print-page:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+
+  body.g4s-printing-pdf .g4s-pdf-print-page img {
+    display: block;
+    max-width: 100%;
+    max-height: 100vh;
+    width: auto;
+    height: auto;
+    margin: 0 auto;
+  }
+}
+
 .dl-card-action {
   flex: 0 0 auto;
   width: 36px;
