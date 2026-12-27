@@ -229,6 +229,19 @@ function computeIssueDateRuleHint() {
   };
 }
 
+function detectMatchingVatRate(supplyRaw, vatRaw) {
+  const total = parseNumeric(supplyRaw);
+  const vat = parseNumeric(vatRaw);
+  if (!Number.isFinite(total) || total <= 0 || !Number.isFinite(vat)) return '15';
+  const presets = ['15', '10', '7.5', '5'];
+  for (let i = 0; i < presets.length; i++) {
+    const r = Number(presets[i]);
+    const expected = Math.round(((total * r) / (100 + r)) * 100) / 100;
+    if (Math.abs(vat - expected) <= 0.05) return presets[i];
+  }
+  return 'manual';
+}
+
 function recalculateVatFromInclusiveTotal(forceWithheld = false) {
   const rateStr = String(mcState.draft.vatRate || '').trim();
   if (rateStr === 'manual') return;
@@ -243,11 +256,19 @@ function recalculateVatFromInclusiveTotal(forceWithheld = false) {
     }
     return;
   }
-  // Extract VAT included inside Total Value of Supply: total * rate / (100 + rate)
+  const prevVat = String(mcState.draft.vatAmount || '').trim();
+  const prevWithheld = String(mcState.draft.vatWithheld || '').trim();
+  // Extract VAT included inside Total Value of Supply (100% + rate%): total * rate / (100 + rate)
   const vat = Math.round(((total * rate) / (100 + rate)) * 100) / 100;
   mcState.draft.vatAmount = vat.toFixed(2);
-  if (forceWithheld || !mcState.draft.vatWithheldManual) {
+  if (
+    forceWithheld ||
+    !mcState.draft.vatWithheldManual ||
+    prevWithheld === '' ||
+    prevWithheld === prevVat
+  ) {
     mcState.draft.vatWithheld = mcState.draft.vatAmount;
+    mcState.draft.vatWithheldManual = false;
   }
 }
 
@@ -808,7 +829,7 @@ function loadClientIntoDraft(id) {
     mushak63No: found.mushak63No || '',
     mushak63Date: found.mushak63Date || '',
     supplyAmount: found.supplyAmount || '',
-    vatRate: 'manual',
+    vatRate: detectMatchingVatRate(found.supplyAmount, found.vatAmount),
     vatAmount: found.vatAmount || '',
     vatWithheld: found.vatWithheld !== '' ? found.vatWithheld : (found.vatAmount || ''),
     vatWithheldManual: Boolean(found.vatWithheld && found.vatAmount && found.vatWithheld !== found.vatAmount),
@@ -975,7 +996,7 @@ function bindEvents() {
   fieldMap.forEach(([elKey, draftKey]) => {
     const input = e[elKey];
     if (!input) return;
-    input.addEventListener('input', () => {
+    const handleFieldUpdate = () => {
       mcState.draft[draftKey] = input.value;
       if (draftKey === 'supplyAmount') {
         recalculateVatFromInclusiveTotal(false);
@@ -997,7 +1018,11 @@ function bindEvents() {
       }
       saveDraftToStorage();
       renderA4Sheet();
-    });
+    };
+    input.addEventListener('input', handleFieldUpdate);
+    if (draftKey === 'supplyAmount' || draftKey === 'vatAmount' || draftKey === 'vatWithheld') {
+      input.addEventListener('change', handleFieldUpdate);
+    }
   });
 
   if (e.rateGroup) {
@@ -1081,6 +1106,10 @@ function bindEvents() {
 
   window.addEventListener('g4s:open-mushak-challan', () => {
     const allowed = syncGateUi();
+    if (mcState.draft.vatRate !== 'manual' && String(mcState.draft.supplyAmount || '').trim() !== '') {
+      recalculateVatFromInclusiveTotal(false);
+      saveDraftToStorage();
+    }
     renderFormFromDraft();
     renderA4Sheet();
     renderClientList();
@@ -1147,6 +1176,10 @@ export function initMushakChallanModule(deps = {}) {
   cacheElements();
   if (!mcState.els.view) return;
   mcState.draft = loadDraftFromStorage();
+  if (mcState.draft.vatRate !== 'manual' && String(mcState.draft.supplyAmount || '').trim() !== '') {
+    recalculateVatFromInclusiveTotal(false);
+    saveDraftToStorage();
+  }
   mcState.clients = loadClientsCache();
   bindEvents();
   syncGateUi();
