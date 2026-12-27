@@ -21104,11 +21104,6 @@ html.dark .topbar .btn-topbar-live.is-offline .topbar-live-dot {
 /* End TRIAL: Light Emerald Top Header */
 
 /* Developer-Only Limitations Menu & View */
-@media (min-width: 600px) {
-  #tools-developer-section #tools-limitations-link {
-    grid-column: 1 / -1;
-  }
-}
 
 .lim-shell {
   display: flex;
