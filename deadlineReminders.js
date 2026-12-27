@@ -71,6 +71,7 @@ const dlState = {
   pendingDeleteId: '',
   loading: false,
   saving: false,
+  busyId: '',
   bannerTimer: null,
   loadedOnce: false,
   lastSheetTabName: 'Deadline Reminders'
@@ -380,7 +381,7 @@ async function callSheetApi(action, payload = {}) {
   if (!apiUrl || typeof dlState.deps.callApi !== 'function') {
     throw new Error('NO_SCRIPT_URL');
   }
-  const resp = await dlState.deps.callApi({ action, ...payload });
+  const resp = await dlState.deps.callApi(apiUrl, { action, ...payload });
   if (!resp || resp.ok === false) {
     const code = resp && resp.code ? resp.code : '';
     const msg = resp && resp.message ? resp.message : 'Sheet request failed.';
@@ -430,6 +431,7 @@ async function saveItemToStore(item, successMsg) {
     minute: '2-digit'
   });
 
+  const isNew = !item.id;
   // Optimistic local save first so UI never lags
   const localItem = {
     ...item,
@@ -443,7 +445,9 @@ async function saveItemToStore(item, successMsg) {
   renderList();
 
   try {
-    const res = await callSheetApi('deadlinesave', { item: localItem });
+    // Let Google Sheet assign the authoritative unique ID for new reminders
+    const sheetPayload = isNew ? { ...item, id: '' } : localItem;
+    const res = await callSheetApi('deadlinesave', { item: sheetPayload });
     if (Array.isArray(res.items)) {
       dlState.items = res.items;
       saveCache(dlState.items);
@@ -516,31 +520,37 @@ async function handleSaveForm() {
 }
 
 async function handleToggleComplete(id) {
+  if (dlState.busyId) return;
   const item = dlState.items.find((it) => it.id === id);
   if (!item) return;
 
-  const nowStr = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
-  if (item.status === 'done') {
-    await saveItemToStore(
-      { ...item, status: 'pending', completedAt: '' },
-      tr('dlr.reopened', 'Reminder reopened.')
-    );
-    return;
-  }
+  dlState.busyId = id;
+  try {
+    const nowStr = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+    if (item.status === 'done') {
+      await saveItemToStore(
+        { ...item, status: 'pending', completedAt: '' },
+        tr('dlr.reopened', 'Reminder reopened.')
+      );
+      return;
+    }
 
-  if (item.repeat && item.repeat !== 'none') {
-    const nextDue = advanceRecurringDate(item.dueDate, item.repeat);
-    await saveItemToStore(
-      { ...item, dueDate: nextDue, status: 'pending', completedAt: nowStr },
-      tr('dlr.advanced', 'Marked done! Next due date moved to {date}.', { date: formatDateNice(nextDue) })
-    );
-    return;
-  }
+    if (item.repeat && item.repeat !== 'none') {
+      const nextDue = advanceRecurringDate(item.dueDate, item.repeat);
+      await saveItemToStore(
+        { ...item, dueDate: nextDue, status: 'pending', completedAt: nowStr },
+        tr('dlr.advanced', 'Marked done! Next due date moved to {date}.', { date: formatDateNice(nextDue) })
+      );
+      return;
+    }
 
-  await saveItemToStore(
-    { ...item, status: 'done', completedAt: nowStr },
-    tr('dlr.completed', 'Reminder marked as done.')
-  );
+    await saveItemToStore(
+      { ...item, status: 'done', completedAt: nowStr },
+      tr('dlr.completed', 'Reminder marked as done.')
+    );
+  } finally {
+    dlState.busyId = '';
+  }
 }
 
 async function handleDelete(id) {

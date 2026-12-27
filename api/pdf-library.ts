@@ -270,7 +270,9 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   const rawB64 = String(body?.dataBase64 || '').trim();
-  const strippedB64 = rawB64.replace(/^data:application\/pdf;base64,/i, '');
+  const strippedB64 = rawB64
+    .replace(/^data:[^;,]+;base64,/i, '')
+    .replace(/\s+/g, '');
   if (!strippedB64 || !/^[A-Za-z0-9+/=]+$/.test(strippedB64)) {
     return jsonNoStore({ ok: false, error: 'Invalid PDF file data.' }, 400);
   }
@@ -336,7 +338,7 @@ export async function POST(request: Request): Promise<Response> {
         'Content-Type': 'application/pdf',
         'Content-Length': String(fileBuffer.length)
       }),
-      body: fileBuffer
+      body: new Uint8Array(fileBuffer)
     });
 
     if (!uploadResp.ok) {

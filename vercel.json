@@ -9,6 +9,9 @@
     },
     "api/download-app.ts": {
       "maxDuration": 60
+    },
+    "api/pdf-library.ts": {
+      "maxDuration": 60
     }
   },
   "rewrites": [

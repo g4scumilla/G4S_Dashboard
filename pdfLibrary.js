@@ -137,9 +137,21 @@ function setSavedSessionKey(val) {
 }
 
 function getCurrentPasscode() {
-  const inputVal = String(pdfState.els.passcodeInput?.value || '').trim();
-  if (inputVal) return inputVal;
+  const inputEl = pdfState.els.passcodeInput;
+  if (inputEl) {
+    return String(inputEl.value || '').trim();
+  }
   return getSavedSessionKey().trim();
+}
+
+async function parseJsonSafe(resp) {
+  const text = await resp.text();
+  if (!text) return null;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return { ok: false, error: resp.ok ? 'Invalid server response.' : `Server error (${resp.status}). ${text.slice(0, 120)}` };
+  }
 }
 
 function showBanner(kind, message, autoHideMs = 0) {
@@ -205,8 +217,9 @@ function renderDownloadCentreList() {
       const title = escapeHtml(humanizeFilename(item.name));
       const sizeText = formatBytes(item.size);
       const subText = escapeHtml(sizeText ? `PDF · ${sizeText}` : subFallback);
+      const idAttr = item.name === 'PF_Inclusion_App_Form.pdf' ? ' id="pf-form-download-link"' : '';
       return `
-        <a href="${href}" download="${safeName}" class="tools-link-row">
+        <a href="${href}" download="${safeName}"${idAttr} class="tools-link-row">
           <span class="tools-link-left">
             <span class="tools-pdf-badge" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -324,7 +337,7 @@ export async function refreshDownloadCentrePdfList() {
   try {
     const resp = await fetch('/api/pdf-library', { cache: 'no-store' });
     if (!resp.ok) return;
-    const data = await resp.json();
+    const data = await parseJsonSafe(resp);
     if (!data || !data.ok || !Array.isArray(data.files)) return;
     pdfState.files = data.files;
     pdfState.source = data.source || 'github';
@@ -345,7 +358,7 @@ async function loadPdfLibraryList(showSuccessToast = false) {
   renderFilesList();
   try {
     const resp = await fetch('/api/pdf-library', { cache: 'no-store' });
-    const data = await resp.json();
+    const data = await parseJsonSafe(resp);
     if (!resp.ok || !data || !data.ok) {
       throw new Error((data && data.error) || 'Could not load PDF list.');
     }
@@ -440,7 +453,7 @@ async function handleUpload() {
         replace: Boolean(pdfState.els.replaceCheck?.checked)
       })
     });
-    const data = await resp.json();
+    const data = await parseJsonSafe(resp);
     if (!resp.ok || !data || !data.ok) {
       throw new Error((data && data.error) || `Upload failed (${resp.status}).`);
     }
@@ -494,7 +507,7 @@ async function handleDelete(filename) {
         'X-Upload-Key': passcode
       }
     });
-    const data = await resp.json();
+    const data = await parseJsonSafe(resp);
     if (!resp.ok || !data || !data.ok) {
       throw new Error((data && data.error) || `Delete failed (${resp.status}).`);
     }

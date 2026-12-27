@@ -34406,6 +34406,19 @@ html.dark .mc-a4-scroll {
   }
 }
 
+/* Visually hidden utility (keeps file inputs accessible to labels & Android tap) */
+.sr-only {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+
 /* ===== Developer PDF Library Upload (.pdfu-*) ===== */
 .pdfu-workspace,
 .dlr-workspace {
@@ -34413,6 +34426,66 @@ html.dark .mc-a4-scroll {
   flex-direction: column;
   gap: 14px;
 }
+
+html.dark .pdfu-banner-success,
+html.dark .dlr-banner-success {
+  background: rgba(6, 95, 70, 0.35);
+  border-color: rgba(110, 231, 183, 0.45);
+  color: #a7f3d0;
+}
+
+html.dark .pdfu-banner-error,
+html.dark .dlr-banner-error {
+  background: rgba(153, 27, 27, 0.35);
+  border-color: rgba(252, 165, 165, 0.45);
+  color: #fecaca;
+}
+
+html.dark .pdfu-banner-warn,
+html.dark .dlr-banner-warn {
+  background: rgba(146, 64, 14, 0.35);
+  border-color: rgba(252, 211, 77, 0.45);
+  color: #fde68a;
+}
+
+html.dark .pdfu-banner-info,
+html.dark .dlr-banner-info {
+  background: rgba(30, 64, 175, 0.35);
+  border-color: rgba(147, 197, 253, 0.45);
+  color: #bfdbfe;
+}
+
+html.dark .pdfu-file-preview {
+  background: rgba(6, 95, 70, 0.35);
+  border-color: rgba(110, 231, 183, 0.45);
+  color: #a7f3d0;
+}
+
+html.dark .pdfu-file-preview.is-error {
+  background: rgba(153, 27, 27, 0.35);
+  border-color: rgba(252, 165, 165, 0.45);
+  color: #fecaca;
+}
+
+html.dark .pdfu-count,
+html.dark .pdfu-file-badge {
+  background: rgba(220, 38, 38, 0.25);
+  color: #fca5a5;
+}
+
+html.dark .pdfu-btn-del-outline-sm,
+html.dark .dlr-btn-del-outline-sm {
+  background: rgba(153, 27, 27, 0.25);
+  border-color: rgba(252, 165, 165, 0.45);
+  color: #fecaca;
+}
+
+html.dark .dlr-due-tag.is-overdue { background: rgba(220, 38, 38, 0.28); color: #fecaca; }
+html.dark .dlr-due-tag.is-soon { background: rgba(217, 119, 6, 0.28); color: #fde68a; }
+html.dark .dlr-due-tag.is-upcoming { background: rgba(37, 99, 235, 0.28); color: #bfdbfe; }
+html.dark .dlr-due-tag.is-done { background: rgba(5, 150, 105, 0.28); color: #a7f3d0; }
+html.dark .dlr-meta-tag.is-pri-high { background: rgba(220, 38, 38, 0.28); color: #fecaca; }
+html.dark .dlr-meta-tag.is-pri-low { background: rgba(8, 145, 178, 0.28); color: #a5f3fc; }
 
 .pdfu-card,
 .dlr-card {
