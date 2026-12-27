@@ -35157,14 +35157,20 @@ html.dark .dl-preview-btn-print-mini:hover {
 
 .dl-card-print-btn.is-printing,
 .pdfu-btn-print-mini.is-printing,
-.dl-preview-btn-print-mini.is-printing {
+.dl-preview-btn-print-mini.is-printing,
+.dl-card-wa-btn.is-sharing,
+.pdfu-btn-wa-sm.is-sharing,
+.dl-preview-btn-wa.is-sharing {
   opacity: 0.7;
   cursor: wait;
 }
 
 .dl-card-print-btn.is-printing svg,
 .pdfu-btn-print-mini.is-printing svg,
-.dl-preview-btn-print-mini.is-printing svg {
+.dl-preview-btn-print-mini.is-printing svg,
+.dl-card-wa-btn.is-sharing svg,
+.pdfu-btn-wa-sm.is-sharing svg,
+.dl-preview-btn-wa.is-sharing svg {
   animation: dlPreviewSpin 0.8s linear infinite;
 }
 

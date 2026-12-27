@@ -91,6 +91,129 @@ function buildInlinePdfUrl(downloadPath) {
   return safePath.includes('inline=1') ? safePath : `${safePath}&inline=1`;
 }
 
+const pdfBlobCache = new Map();
+
+function blobToDataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('Could not read PDF data'));
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function getPdfBlobCached(downloadPath) {
+  const safePath = safeDownloadHref(downloadPath);
+  if (!safePath.startsWith('/api/download-app?')) {
+    throw new Error('Invalid PDF URL');
+  }
+  const inlineUrl = buildInlinePdfUrl(safePath);
+  const cached = pdfBlobCache.get(inlineUrl);
+  if (cached) return cached;
+
+  const resp = await fetch(inlineUrl, { credentials: 'same-origin' });
+  if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+  const arrayBuf = await resp.arrayBuffer();
+  const blob = new Blob([arrayBuf], { type: 'application/pdf' });
+  // Keep cache small and light on phone RAM
+  if (pdfBlobCache.size >= 8) {
+    const oldestKey = pdfBlobCache.keys().next().value;
+    if (oldestKey) pdfBlobCache.delete(oldestKey);
+  }
+  pdfBlobCache.set(inlineUrl, blob);
+  return blob;
+}
+
+function canUseNativeAndroidFileShare() {
+  return (
+    typeof window !== 'undefined' &&
+    Boolean(window.AndroidBlobBridge) &&
+    typeof window.AndroidBlobBridge.saveBase64File === 'function'
+  );
+}
+
+function canUseWebFileShare(file) {
+  try {
+    return (
+      typeof navigator !== 'undefined' &&
+      typeof navigator.share === 'function' &&
+      typeof navigator.canShare === 'function' &&
+      navigator.canShare({ files: [file] })
+    );
+  } catch {
+    return false;
+  }
+}
+
+async function shareActualPdfFile({ downloadUrl, filename, title, triggerBtn }) {
+  const safePath = safeDownloadHref(downloadUrl);
+  if (!safePath.startsWith('/api/download-app?')) return;
+  if (triggerBtn && triggerBtn.classList.contains('is-sharing')) return;
+
+  const cleanName = sanitizeClientFilename(filename || 'document.pdf') || 'document.pdf';
+  const cleanTitle = String(title || cleanName).trim() || cleanName;
+  const fallbackWaUrl = buildWhatsAppShareUrl(cleanTitle, safePath);
+
+  if (triggerBtn) {
+    triggerBtn.classList.add('is-sharing');
+    triggerBtn.setAttribute('aria-busy', 'true');
+  }
+
+  try {
+    // Fast path: if the PDF blob is already cached (e.g. from Preview), call Web Share synchronously to preserve user gesture
+    const inlineUrl = buildInlinePdfUrl(safePath);
+    const syncCachedBlob = pdfBlobCache.get(inlineUrl);
+    if (!canUseNativeAndroidFileShare() && syncCachedBlob) {
+      const pdfFile = new File([syncCachedBlob], cleanName, { type: 'application/pdf' });
+      if (canUseWebFileShare(pdfFile)) {
+        await navigator.share({ files: [pdfFile], title: cleanTitle });
+        return;
+      }
+    }
+
+    // 1. Existing Android APK native bridge -> attaches the actual .pdf file directly to WhatsApp/share sheet
+    if (canUseNativeAndroidFileShare()) {
+      const blob = await getPdfBlobCached(safePath);
+      const dataUrl = await blobToDataUrl(blob);
+      window.AndroidBlobBridge.saveBase64File(dataUrl, cleanName, 'application/pdf');
+      return;
+    }
+
+    // 2. Mobile browsers (Android Chrome / iOS Safari) -> Web Share API with actual PDF File attachment
+    const testBlob = await getPdfBlobCached(safePath);
+    const pdfFile = new File([testBlob], cleanName, { type: 'application/pdf' });
+    if (canUseWebFileShare(pdfFile)) {
+      await navigator.share({
+        files: [pdfFile],
+        title: cleanTitle
+      });
+      return;
+    }
+
+    // 3. Desktop browsers that do not support attaching files via Web Share -> open WhatsApp link fallback
+    const link = document.createElement('a');
+    link.href = fallbackWaUrl;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  } catch (err) {
+    // User canceled share sheet -> stay quiet, do not open a link
+    if (err && (err.name === 'AbortError' || String(err).includes('AbortError'))) {
+      return;
+    }
+    if (triggerBtn) {
+      triggerBtn.setAttribute('title', 'Could not share PDF right now');
+    }
+  } finally {
+    if (triggerBtn) {
+      triggerBtn.classList.remove('is-sharing');
+      triggerBtn.removeAttribute('aria-busy');
+    }
+  }
+}
+
 let printCleanupTimer = null;
 let savedTitleBeforePrint = null;
 
@@ -125,12 +248,11 @@ async function printPdfViaWindowPrint(inlineUrl, docTitle, triggerBtn) {
     if (activePdfDoc && activePreviewState.inlineUrl === inlineUrl) {
       doc = activePdfDoc;
     } else {
-      const [pdfjsLib, resp] = await Promise.all([
+      const [pdfjsLib, blob] = await Promise.all([
         loadPdfJs(),
-        fetch(inlineUrl, { credentials: 'same-origin' })
+        getPdfBlobCached(inlineUrl)
       ]);
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-      const arrayBuf = await resp.arrayBuffer();
+      const arrayBuf = await blob.arrayBuffer();
       ownedDoc = await pdfjsLib.getDocument({ data: new Uint8Array(arrayBuf) }).promise;
       doc = ownedDoc;
     }
@@ -356,13 +478,12 @@ async function loadAndRenderPdfInModal(modal, inlineUrl) {
   if (scrollWrap) scrollWrap.scrollTop = 0;
 
   try {
-    const [pdfjsLib, resp] = await Promise.all([
+    const [pdfjsLib, blob] = await Promise.all([
       loadPdfJs(),
-      fetch(inlineUrl, { credentials: 'same-origin' })
+      getPdfBlobCached(inlineUrl)
     ]);
     if (renderId !== activePreviewRenderId) return;
-    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-    const arrayBuf = await resp.arrayBuffer();
+    const arrayBuf = await blob.arrayBuffer();
     if (renderId !== activePreviewRenderId) return;
 
     const loadingTask = pdfjsLib.getDocument({ data: new Uint8Array(arrayBuf) });
@@ -453,9 +574,9 @@ function ensurePdfPreviewModal() {
           </svg>
           <span>Download</span>
         </a>
-        <a id="dl-preview-wa-btn" href="#" target="_blank" rel="noopener noreferrer" class="dl-preview-btn-wa" aria-label="Share on WhatsApp" title="Share on WhatsApp">
+        <a id="dl-preview-wa-btn" href="#" data-dl-wa="true" data-dl-wa-url="" data-dl-wa-filename="" data-dl-wa-title="" target="_blank" rel="noopener noreferrer" class="dl-preview-btn-wa" aria-label="Share PDF on WhatsApp" title="Share PDF">
           ${WHATSAPP_ICON_SVG}
-          <span>WhatsApp</span>
+          <span>Share PDF</span>
         </a>
         <button id="dl-preview-print-btn" type="button" data-dl-print="true" data-dl-url="" data-dl-title="" class="dl-preview-btn-print-mini" aria-label="Print PDF" title="Print PDF">
           ${PRINT_ICON_SVG}
@@ -519,7 +640,12 @@ function openPdfPreviewModal({ title, filename, downloadUrl, sizeText }) {
     downloadBtn.setAttribute('href', safePath);
     downloadBtn.setAttribute('download', safeFile);
   }
-  if (waBtn) waBtn.setAttribute('href', waUrl);
+  if (waBtn) {
+    waBtn.setAttribute('href', waUrl);
+    waBtn.setAttribute('data-dl-wa-url', safePath);
+    waBtn.setAttribute('data-dl-wa-filename', safeFile);
+    waBtn.setAttribute('data-dl-wa-title', safeTitle);
+  }
   if (printBtn) {
     printBtn.setAttribute('data-dl-url', inlineUrl);
     printBtn.setAttribute('data-dl-title', safeTitle);
@@ -577,6 +703,27 @@ function bindGlobalPrintHandler() {
         sizeText: previewTrigger.getAttribute('data-dl-size') || ''
       });
       return;
+    }
+
+    const waTrigger = target.closest('[data-dl-wa="true"]');
+    if (waTrigger) {
+      const waPdfUrl = waTrigger.getAttribute('data-dl-wa-url') || '';
+      if (waPdfUrl.startsWith('/api/download-app?')) {
+        // Always intercept inside Android APK or file-share-capable browsers so the ACTUAL PDF file is shared
+        const useRealFileShare =
+          canUseNativeAndroidFileShare() ||
+          (typeof navigator !== 'undefined' && typeof navigator.share === 'function' && typeof navigator.canShare === 'function');
+        if (useRealFileShare) {
+          e.preventDefault();
+          void shareActualPdfFile({
+            downloadUrl: waPdfUrl,
+            filename: waTrigger.getAttribute('data-dl-wa-filename') || 'document.pdf',
+            title: waTrigger.getAttribute('data-dl-wa-title') || 'PDF Document',
+            triggerBtn: waTrigger
+          });
+          return;
+        }
+      }
     }
 
     const printBtn = target.closest('[data-dl-print="true"]');
@@ -782,7 +929,7 @@ function renderDownloadCentreList() {
             <button type="button" data-dl-print="true" data-dl-url="${printHref}" data-dl-title="${title}" class="dl-card-print-btn" aria-label="Print PDF" title="Print PDF">
               ${PRINT_ICON_SVG}
             </button>
-            <a href="${waHref}" target="_blank" rel="noopener noreferrer" class="dl-card-wa-btn" aria-label="Share on WhatsApp" title="Share on WhatsApp">
+            <a href="${waHref}" data-dl-wa="true" data-dl-wa-url="${href}" data-dl-wa-filename="${safeName}" data-dl-wa-title="${title}" target="_blank" rel="noopener noreferrer" class="dl-card-wa-btn" aria-label="Share PDF on WhatsApp" title="Share PDF">
               ${WHATSAPP_ICON_SVG}
             </a>
             <a href="${href}" download="${safeName}" class="dl-card-action" aria-label="Download PDF" title="Download PDF">
@@ -849,9 +996,9 @@ function renderFilesList() {
           <button type="button" data-dl-print="true" data-dl-url="${printHref}" data-dl-title="${title}" class="pdfu-btn-print-mini" aria-label="Print PDF" title="Print PDF">
             ${PRINT_ICON_SVG}
           </button>
-          <a href="${waHref}" target="_blank" rel="noopener noreferrer" class="pdfu-btn-wa-sm" aria-label="Share on WhatsApp" title="Share on WhatsApp">
+          <a href="${waHref}" data-dl-wa="true" data-dl-wa-url="${href}" data-dl-wa-filename="${safeName}" data-dl-wa-title="${title}" target="_blank" rel="noopener noreferrer" class="pdfu-btn-wa-sm" aria-label="Share PDF on WhatsApp" title="Share PDF">
             ${WHATSAPP_ICON_SVG}
-            <span>WhatsApp</span>
+            <span>Share PDF</span>
           </a>
           <a href="${href}" download="${safeName}" class="pdfu-btn-ghost-sm">${escapeHtml(tr('pdfu.download', 'Download'))}</a>
           ${canDelete ? `<button type="button" class="pdfu-btn-del-outline-sm" data-pdfu-ask-del="${safeName}">${escapeHtml(tr('pdfu.delete', 'Delete'))}</button>` : ''}
