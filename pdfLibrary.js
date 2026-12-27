@@ -77,9 +77,9 @@ function safeDownloadHref(url) {
 function formatBytes(bytes) {
   const n = Number(bytes || 0);
   if (!Number.isFinite(n) || n <= 0) return '';
-  if (n < 1024) return `${n} B`;
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
-  return `${(n / (1024 * 1024)).toFixed(2)} MB`;
+  if (n < 1024) return `${Math.round(n)} B`;
+  if (n < 1024 * 1024) return `${Math.max(1, Math.round(n / 1024))} KB`;
+  return `${Math.max(1, Math.round(n / (1024 * 1024)))} MB`;
 }
 
 function formatDateShort(iso) {
@@ -205,40 +205,58 @@ function renderSetupNotice() {
   el.classList.remove('hidden');
 }
 
+const DL_TONES = ['emerald', 'indigo', 'rose', 'amber', 'sky', 'violet'];
+
+function getDownloadCardTone(filename, index) {
+  if (filename === 'PF_Inclusion_App_Form.pdf') return 'emerald';
+  if (filename === 'Rank_Down_Form_Updated.pdf') return 'indigo';
+  return DL_TONES[(index + 2) % DL_TONES.length];
+}
+
 function renderDownloadCentreList() {
   const listEl = document.querySelector('#tools-download-view .tools-link-list');
   if (!listEl || !Array.isArray(pdfState.files) || pdfState.files.length === 0) return;
 
-  const subFallback = tr('tools.dl.sub', 'PDF Document · Tap to download');
+  const tapLabel = escapeHtml(tr('tools.dl.tapChip', 'Tap to download'));
   listEl.innerHTML = pdfState.files
-    .map((item) => {
+    .map((item, idx) => {
       const safeName = escapeHtml(item.name);
       const href = escapeHtml(safeDownloadHref(item.downloadUrl));
       const title = escapeHtml(humanizeFilename(item.name));
       const sizeText = formatBytes(item.size);
-      const subText = escapeHtml(sizeText ? `PDF · ${sizeText}` : subFallback);
-      const idAttr = item.name === 'PF_Inclusion_App_Form.pdf' ? ' id="pf-form-download-link"' : '';
+      const tone = getDownloadCardTone(item.name, idx);
+      const metaText = escapeHtml(sizeText ? `${sizeText} · ${tr('tools.dl.tapChip', 'Tap to download')}` : tr('tools.dl.tapChip', 'Tap to download'));
+      const idAttr = item.name === 'PF_Inclusion_App_Form.pdf'
+        ? ' id="pf-form-download-link"'
+        : item.name === 'Rank_Down_Form_Updated.pdf'
+          ? ' id="rankdown-form-download-link"'
+          : '';
       return `
-        <a href="${href}" download="${safeName}"${idAttr} class="tools-link-row">
+        <a href="${href}" download="${safeName}"${idAttr} class="tools-link-row dl-card is-tone-${tone}">
           <span class="tools-link-left">
-            <span class="tools-pdf-badge" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <span class="tools-pdf-badge dl-card-badge" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"></path>
                 <path d="M14 2v6h6"></path>
-                <path d="M12 18v-6"></path>
-                <path d="m9 15 3 3 3-3"></path>
+                <line x1="8" y1="13" x2="16" y2="13"></line>
+                <line x1="8" y1="17" x2="13" y2="17"></line>
               </svg>
             </span>
             <span class="tools-link-meta">
               <span class="tools-link-title">${title}</span>
-              <span class="tools-link-sub">${subText}</span>
+              <span class="dl-card-meta-row">
+                <span class="dl-card-chip">PDF</span>
+                <span class="tools-link-sub">${sizeText ? metaText : tapLabel}</span>
+              </span>
             </span>
           </span>
-          <svg class="tools-action-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-            <polyline points="7 10 12 15 17 10"></polyline>
-            <line x1="12" y1="15" x2="12" y2="3"></line>
-          </svg>
+          <span class="dl-card-action" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+          </span>
         </a>
       `;
     })

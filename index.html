@@ -1411,61 +1411,85 @@
           </div>
         </div>
 
-        <!-- Download Contents View (shown only when Download menu is clicked) -->
+        <!-- Download Contents View (shown only when Download menu is clicked — read-only for users, no upload option) -->
         <div id="tools-download-view" class="tools-subview hidden" aria-label="Download files">
-          <div class="tools-link-list">
+          <div class="dl-hero-banner">
+            <span class="dl-hero-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"></path>
+                <path d="M14 2v6h6"></path>
+                <path d="M12 18v-6"></path>
+                <path d="m9 15 3 3 3-3"></path>
+              </svg>
+            </span>
+            <div class="dl-hero-copy">
+              <h3 class="dl-hero-title" data-i18n="tools.dl.heroTitle">Official PDF Forms</h3>
+              <p class="dl-hero-sub" data-i18n="tools.dl.heroSub">Tap any document below to download it directly to your device.</p>
+            </div>
+          </div>
+          <div class="tools-link-list dl-card-list">
             <a
               href="/api/download-app?doc=pf-inclusion"
               download="PF_Inclusion_App_Form.pdf"
               id="pf-form-download-link"
-              class="tools-link-row"
+              class="tools-link-row dl-card is-tone-emerald"
             >
               <span class="tools-link-left">
-                <span class="tools-pdf-badge" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <span class="tools-pdf-badge dl-card-badge" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"></path>
                     <path d="M14 2v6h6"></path>
-                    <path d="M12 18v-6"></path>
-                    <path d="m9 15 3 3 3-3"></path>
+                    <line x1="8" y1="13" x2="16" y2="13"></line>
+                    <line x1="8" y1="17" x2="13" y2="17"></line>
                   </svg>
                 </span>
                 <span class="tools-link-meta">
                   <span class="tools-link-title" data-i18n="tools.dl.title">PF Inclusion Form</span>
-                  <span class="tools-link-sub" data-i18n="tools.dl.sub">PDF Document · Tap to download</span>
+                  <span class="dl-card-meta-row">
+                    <span class="dl-card-chip">PDF</span>
+                    <span class="tools-link-sub" data-i18n="tools.dl.tapChip">Tap to download</span>
+                  </span>
                 </span>
               </span>
-              <svg class="tools-action-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                <polyline points="7 10 12 15 17 10"></polyline>
-                <line x1="12" y1="15" x2="12" y2="3"></line>
-              </svg>
+              <span class="dl-card-action" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="7 10 12 15 17 10"></polyline>
+                  <line x1="12" y1="15" x2="12" y2="3"></line>
+                </svg>
+              </span>
             </a>
 
             <a
               href="/api/download-app?doc=rank-down"
               download="Rank_Down_Form_Updated.pdf"
               id="rankdown-form-download-link"
-              class="tools-link-row"
+              class="tools-link-row dl-card is-tone-indigo"
             >
               <span class="tools-link-left">
-                <span class="tools-pdf-badge" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <span class="tools-pdf-badge dl-card-badge" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"></path>
                     <path d="M14 2v6h6"></path>
-                    <path d="M12 18v-6"></path>
-                    <path d="m9 15 3 3 3-3"></path>
+                    <line x1="8" y1="13" x2="16" y2="13"></line>
+                    <line x1="8" y1="17" x2="13" y2="17"></line>
                   </svg>
                 </span>
                 <span class="tools-link-meta">
                   <span class="tools-link-title" data-i18n="tools.dl.rankDownTitle">Rank Down Form</span>
-                  <span class="tools-link-sub" data-i18n="tools.dl.sub">PDF Document · Tap to download</span>
+                  <span class="dl-card-meta-row">
+                    <span class="dl-card-chip">PDF</span>
+                    <span class="tools-link-sub" data-i18n="tools.dl.tapChip">Tap to download</span>
+                  </span>
                 </span>
               </span>
-              <svg class="tools-action-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                <polyline points="7 10 12 15 17 10"></polyline>
-                <line x1="12" y1="15" x2="12" y2="3"></line>
-              </svg>
+              <span class="dl-card-action" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="7 10 12 15 17 10"></polyline>
+                  <line x1="12" y1="15" x2="12" y2="3"></line>
+                </svg>
+              </span>
             </a>
           </div>
         </div>
@@ -4430,7 +4454,7 @@
               </div>
             </header>
 
-            <section id="pdfu-gate" class="ata-card ata-settings-card hidden" aria-label="Developer Access Required">
+            <section id="pdfu-gate" class="ata-card ata-settings-card" aria-label="Developer Access Required">
               <div class="ata-gate-inner">
                 <div class="ata-gate-copy">
                   <h3 class="ata-card-title" data-i18n="srun.gateTitle">Developer Access Required</h3>
@@ -4444,7 +4468,7 @@
               </div>
             </section>
 
-            <div id="pdfu-workspace" class="pdfu-workspace">
+            <div id="pdfu-workspace" class="pdfu-workspace hidden">
               <div id="pdfu-setup-notice" class="pdfu-setup-notice hidden" role="note"></div>
               <div id="pdfu-banner" class="pdfu-banner hidden" role="status" aria-live="polite">
                 <span id="pdfu-banner-text"></span>
@@ -4455,7 +4479,7 @@
                 <p class="ata-card-meta" data-i18n="pdfu.uploadCardSub">Maximum size: 4 MB per PDF (free hosting limit). Files are stored in your GitHub Release (pdf-library-v1).</p>
 
                 <label id="pdfu-dropzone" class="pdfu-dropzone" for="pdfu-file-input">
-                  <input id="pdfu-file-input" type="file" accept="application/pdf,.pdf" class="sr-only" />
+                  <input id="pdfu-file-input" type="file" accept="application/pdf" class="sr-only" />
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
                     <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
                     <polyline points="17 8 12 3 7 8"></polyline>

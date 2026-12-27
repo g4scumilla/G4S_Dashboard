@@ -553,14 +553,21 @@ class MainActivity : AppCompatActivity() {
                     Manifest.permission.CAMERA
                 ) == PackageManager.PERMISSION_GRANTED
 
+                val acceptTypes = fileChooserParams?.acceptTypes
+                    ?.map { it.trim().lowercase() }
+                    ?.filter { it.isNotEmpty() }
+                    ?: emptyList()
+                val wantsPdf = acceptTypes.any { it.contains("pdf") }
+                val wantsImage = acceptTypes.any { it.contains("image") }
                 val wantsCamera = fileChooserParams?.isCaptureEnabled == true ||
-                    (fileChooserParams?.acceptTypes?.any { it.contains("image") } == true)
+                    (wantsImage && !wantsPdf) ||
+                    (acceptTypes.isEmpty() && !wantsPdf)
 
                 if (wantsCamera && !hasCameraPerm) {
                     pendingFileParams = fileChooserParams
                     cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
                 } else {
-                    launchFileChooser(fileChooserParams, allowCamera = hasCameraPerm)
+                    launchFileChooser(fileChooserParams, allowCamera = wantsCamera && hasCameraPerm)
                 }
                 return true
             }
@@ -1469,6 +1476,63 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun launchFileChooser(params: WebChromeClient.FileChooserParams?, allowCamera: Boolean) {
+        val acceptTypes = params?.acceptTypes
+            ?.map { it.trim().lowercase() }
+            ?.filter { it.isNotEmpty() }
+            ?: emptyList()
+        val wantsPdf = acceptTypes.any { it.contains("pdf") }
+        val wantsImage = acceptTypes.any { it.contains("image") }
+        val allowMultiple = params?.mode == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE
+
+        // Direct Documents/Files picker for PDFs (never show Camera or Gallery)
+        if (wantsPdf && !wantsImage) {
+            val docIntent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "application/pdf"
+                putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/pdf"))
+                if (allowMultiple) putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+            }
+            val fallbackIntent = Intent(Intent.ACTION_GET_CONTENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "application/pdf"
+                if (allowMultiple) putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+            }
+            try {
+                suppressNextBackgroundLock = true
+                if (docIntent.resolveActivity(packageManager) != null) {
+                    fileChooserLauncher.launch(docIntent)
+                } else {
+                    fileChooserLauncher.launch(Intent.createChooser(fallbackIntent, "Select PDF Document"))
+                }
+            } catch (_: Exception) {
+                try {
+                    suppressNextBackgroundLock = true
+                    fileChooserLauncher.launch(Intent.createChooser(fallbackIntent, "Select PDF Document"))
+                } catch (_: Exception) {
+                    filePathCallback?.onReceiveValue(null)
+                    filePathCallback = null
+                }
+            }
+            return
+        }
+
+        // Direct Documents picker for other non-image files (JSON, CSV, Excel, etc.)
+        if (acceptTypes.isNotEmpty() && !wantsImage) {
+            val docIntent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = if (acceptTypes.size == 1 && acceptTypes[0].contains("/")) acceptTypes[0] else "*/*"
+                if (allowMultiple) putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+            }
+            try {
+                suppressNextBackgroundLock = true
+                fileChooserLauncher.launch(docIntent)
+            } catch (_: Exception) {
+                filePathCallback?.onReceiveValue(null)
+                filePathCallback = null
+            }
+            return
+        }
+
         val captureIntent = if (allowCamera) createCameraIntent() else null
 
         if (params?.isCaptureEnabled == true && captureIntent != null) {
@@ -1483,7 +1547,7 @@ class MainActivity : AppCompatActivity() {
         val galleryIntent = Intent(Intent.ACTION_GET_CONTENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "image/*"
-            if (params?.mode == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE) {
+            if (allowMultiple) {
                 putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
             }
         }

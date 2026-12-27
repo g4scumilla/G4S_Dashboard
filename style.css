@@ -34419,6 +34419,146 @@ html.dark .mc-a4-scroll {
   border: 0 !important;
 }
 
+/* ===== Colorful Yet Clean User Download Center (.dl-*) ===== */
+.dl-hero-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  margin-bottom: 12px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #ecfdf5 0%, #eff6ff 55%, #fef3c7 100%);
+  border: 1.5px solid #a7f3d0;
+  color: #064e3b;
+}
+
+html.dark .dl-hero-banner {
+  background: linear-gradient(135deg, rgba(6, 95, 70, 0.35) 0%, rgba(30, 58, 138, 0.32) 60%, rgba(146, 64, 14, 0.25) 100%);
+  border-color: rgba(110, 231, 183, 0.32);
+  color: #ecfdf5;
+}
+
+.dl-hero-icon {
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  background: linear-gradient(135deg, #059669 0%, #2563eb 100%);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 6px 14px -6px rgba(5, 150, 105, 0.55);
+}
+
+.dl-hero-icon svg {
+  width: 22px;
+  height: 22px;
+}
+
+.dl-hero-copy {
+  min-width: 0;
+}
+
+.dl-hero-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.dl-hero-sub {
+  margin: 2px 0 0;
+  font-size: 0.8rem;
+  opacity: 0.88;
+  line-height: 1.35;
+}
+
+.dl-card-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.dl-card {
+  position: relative;
+  border-left-width: 4px !important;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+
+.dl-card-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 3px;
+  flex-wrap: wrap;
+}
+
+.dl-card-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+}
+
+.dl-card-action {
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dl-card-action svg {
+  width: 18px;
+  height: 18px;
+}
+
+.dl-card.is-tone-emerald { --dl-accent: #059669; --dl-soft: #ecfdf5; --dl-border: #6ee7b7; --dl-ink: #047857; }
+.dl-card.is-tone-indigo  { --dl-accent: #4f46e5; --dl-soft: #eef2ff; --dl-border: #a5b4fc; --dl-ink: #4338ca; }
+.dl-card.is-tone-rose    { --dl-accent: #e11d48; --dl-soft: #fff1f2; --dl-border: #fda4af; --dl-ink: #be123c; }
+.dl-card.is-tone-amber   { --dl-accent: #d97706; --dl-soft: #fffbeb; --dl-border: #fcd34d; --dl-ink: #b45309; }
+.dl-card.is-tone-sky     { --dl-accent: #0284c7; --dl-soft: #f0f9ff; --dl-border: #7dd3fc; --dl-ink: #0369a1; }
+.dl-card.is-tone-violet  { --dl-accent: #7c3aed; --dl-soft: #f5f3ff; --dl-border: #c4b5fd; --dl-ink: #6d28d9; }
+
+.dl-card[class*="is-tone-"] {
+  border-left-color: var(--dl-accent) !important;
+}
+
+.dl-card[class*="is-tone-"]:hover,
+.dl-card[class*="is-tone-"]:focus-visible {
+  border-color: var(--dl-accent);
+  box-shadow: 0 10px 22px -12px var(--dl-accent);
+}
+
+.dl-card[class*="is-tone-"] .dl-card-badge {
+  background: var(--dl-soft);
+  border-color: var(--dl-border);
+  color: var(--dl-accent);
+}
+
+.dl-card[class*="is-tone-"] .dl-card-chip {
+  background: var(--dl-soft);
+  color: var(--dl-ink);
+}
+
+.dl-card[class*="is-tone-"] .dl-card-action {
+  background: var(--dl-soft);
+  color: var(--dl-accent);
+}
+
+html.dark .dl-card.is-tone-emerald { --dl-soft: rgba(5, 150, 105, 0.2); --dl-border: rgba(110, 231, 183, 0.42); --dl-ink: #6ee7b7; }
+html.dark .dl-card.is-tone-indigo  { --dl-soft: rgba(79, 70, 229, 0.22); --dl-border: rgba(165, 180, 252, 0.42); --dl-ink: #c7d2fe; }
+html.dark .dl-card.is-tone-rose    { --dl-soft: rgba(225, 29, 72, 0.22); --dl-border: rgba(253, 164, 175, 0.42); --dl-ink: #fecdd3; }
+html.dark .dl-card.is-tone-amber   { --dl-soft: rgba(217, 119, 6, 0.22); --dl-border: rgba(252, 211, 77, 0.42); --dl-ink: #fde68a; }
+html.dark .dl-card.is-tone-sky     { --dl-soft: rgba(2, 132, 199, 0.22); --dl-border: rgba(125, 211, 252, 0.42); --dl-ink: #bae6fd; }
+html.dark .dl-card.is-tone-violet  { --dl-soft: rgba(124, 58, 237, 0.22); --dl-border: rgba(196, 181, 253, 0.42); --dl-ink: #ddd6fe; }
+
 /* ===== Developer PDF Library Upload (.pdfu-*) ===== */
 .pdfu-workspace,
 .dlr-workspace {
