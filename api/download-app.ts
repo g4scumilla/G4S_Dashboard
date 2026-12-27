@@ -72,9 +72,14 @@ export async function GET(request: Request): Promise<Response> {
       );
     }
 
+    const wantsInline =
+      target.contentType === 'application/pdf' && url.searchParams.get('inline') === '1';
     const headers = new Headers();
     headers.set('Content-Type', target.contentType);
-    headers.set('Content-Disposition', `attachment; filename="${target.filename}"`);
+    headers.set(
+      'Content-Disposition',
+      `${wantsInline ? 'inline' : 'attachment'}; filename="${target.filename}"`
+    );
     headers.set('Cache-Control', target.cacheControl);
     headers.set('X-Content-Type-Options', 'nosniff');
 

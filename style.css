@@ -34514,8 +34514,49 @@ html.dark .dl-hero-banner {
 .dl-card-actions {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   flex-shrink: 0;
+}
+
+.dl-card-print-btn {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  color: #64748b;
+  opacity: 0.78;
+  text-decoration: none;
+  transition: opacity 0.15s ease, background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.dl-card-print-btn:hover,
+.dl-card-print-btn:focus-visible {
+  opacity: 1;
+  background: #f1f5f9;
+  border-color: #94a3b8;
+  color: #1e293b;
+}
+
+.dl-card-print-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+html.dark .dl-card-print-btn {
+  border-color: rgba(148, 163, 184, 0.3);
+  color: #94a3b8;
+}
+
+html.dark .dl-card-print-btn:hover,
+html.dark .dl-card-print-btn:focus-visible {
+  background: rgba(148, 163, 184, 0.16);
+  border-color: rgba(148, 163, 184, 0.5);
+  color: #e2e8f0;
 }
 
 .dl-card-wa-btn {
@@ -34559,6 +34600,47 @@ html.dark .dl-card-wa-btn:focus-visible {
   color: #052e16;
 }
 
+.pdfu-btn-print-mini {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  color: #64748b;
+  opacity: 0.78;
+  text-decoration: none;
+  transition: opacity 0.15s ease, background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.pdfu-btn-print-mini:hover,
+.pdfu-btn-print-mini:focus-visible {
+  opacity: 1;
+  background: #f1f5f9;
+  border-color: #94a3b8;
+  color: #1e293b;
+}
+
+.pdfu-btn-print-mini svg {
+  width: 14px;
+  height: 14px;
+}
+
+html.dark .pdfu-btn-print-mini {
+  border-color: rgba(148, 163, 184, 0.3);
+  color: #94a3b8;
+}
+
+html.dark .pdfu-btn-print-mini:hover,
+html.dark .pdfu-btn-print-mini:focus-visible {
+  background: rgba(148, 163, 184, 0.16);
+  border-color: rgba(148, 163, 184, 0.5);
+  color: #e2e8f0;
+}
+
 .pdfu-btn-wa-sm {
   display: inline-flex;
   align-items: center;
@@ -34584,6 +34666,408 @@ html.dark .pdfu-btn-wa-sm {
   background: rgba(37, 211, 102, 0.16);
   border-color: rgba(134, 239, 172, 0.35);
   color: #4ade80;
+}
+
+.pdfu-file-preview-trigger {
+  cursor: pointer;
+  border-radius: 10px;
+  transition: background 0.15s ease;
+}
+
+.pdfu-file-preview-trigger:hover {
+  background: rgba(148, 163, 184, 0.08);
+}
+
+body.dl-preview-open {
+  overflow: hidden;
+}
+
+.dl-preview-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: rgba(15, 23, 42, 0.62);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.dl-preview-backdrop.hidden {
+  display: none;
+}
+
+.dl-preview-dialog {
+  width: min(860px, 100%);
+  max-height: min(90vh, 760px);
+  background: #ffffff;
+  color: #0f172a;
+  border-radius: 18px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.32);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.dl-preview-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid #e2e8f0;
+  background: #f8fafc;
+}
+
+.dl-preview-head-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.dl-preview-badge {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 8px;
+  border-radius: 7px;
+  background: #dc2626;
+  color: #ffffff;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+}
+
+.dl-preview-head-meta {
+  min-width: 0;
+}
+
+.dl-preview-title {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #0f172a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dl-preview-sub {
+  margin: 2px 0 0;
+  font-size: 0.76rem;
+  color: #64748b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dl-preview-close {
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.dl-preview-close:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.dl-preview-close svg {
+  width: 17px;
+  height: 17px;
+}
+
+.dl-preview-body {
+  position: relative;
+  flex: 1;
+  min-height: 340px;
+  background: #e2e8f0;
+  display: flex;
+  flex-direction: column;
+}
+
+.dl-preview-iframe {
+  width: 100%;
+  flex: 1;
+  min-height: 340px;
+  border: 0;
+  background: #ffffff;
+}
+
+.dl-preview-iframe.hidden {
+  display: none;
+}
+
+.dl-preview-loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-size: 0.85rem;
+  color: #475569;
+  background: #f8fafc;
+  pointer-events: none;
+}
+
+.dl-preview-loading.hidden {
+  display: none;
+}
+
+.dl-preview-spinner {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: 3px solid #cbd5e1;
+  border-top-color: #059669;
+  animation: dlPreviewSpin 0.8s linear infinite;
+}
+
+@keyframes dlPreviewSpin {
+  to { transform: rotate(360deg); }
+}
+
+.dl-preview-mobile-card {
+  flex: 1;
+  padding: 28px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 10px;
+  background: #f8fafc;
+}
+
+.dl-preview-mobile-card.hidden {
+  display: none;
+}
+
+.dl-preview-mobile-icon {
+  width: 60px;
+  height: 60px;
+  border-radius: 16px;
+  background: #fee2e2;
+  color: #dc2626;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dl-preview-mobile-icon svg {
+  width: 32px;
+  height: 32px;
+}
+
+.dl-preview-mobile-name {
+  font-size: 1rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.dl-preview-mobile-size {
+  font-size: 0.82rem;
+  color: #64748b;
+}
+
+.dl-preview-open-btn {
+  margin-top: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 18px;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 0.86rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.dl-preview-footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  border-top: 1px solid #e2e8f0;
+  background: #ffffff;
+}
+
+.dl-preview-btn-download {
+  flex: 1;
+  min-height: 40px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: #059669;
+  color: #ffffff;
+  font-size: 0.88rem;
+  font-weight: 700;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+
+.dl-preview-btn-download:hover {
+  background: #047857;
+}
+
+.dl-preview-btn-download svg {
+  width: 17px;
+  height: 17px;
+}
+
+.dl-preview-btn-wa {
+  flex: 0 0 auto;
+  min-height: 40px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: #e7f9ee;
+  border: 1px solid #86efac;
+  color: #15803d;
+  font-size: 0.86rem;
+  font-weight: 700;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.dl-preview-btn-wa:hover {
+  background: #25d366;
+  border-color: #25d366;
+  color: #ffffff;
+}
+
+.dl-preview-btn-wa svg {
+  width: 17px;
+  height: 17px;
+}
+
+.dl-preview-btn-print-mini {
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  border: 1px solid rgba(148, 163, 184, 0.5);
+  background: transparent;
+  color: #64748b;
+  opacity: 0.82;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dl-preview-btn-print-mini:hover,
+.dl-preview-btn-print-mini:focus-visible {
+  opacity: 1;
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.dl-preview-btn-print-mini svg {
+  width: 15px;
+  height: 15px;
+}
+
+html.dark .dl-preview-dialog {
+  background: #0f172a;
+  color: #f8fafc;
+  border-color: #334155;
+}
+
+html.dark .dl-preview-header {
+  background: #1e293b;
+  border-bottom-color: #334155;
+}
+
+html.dark .dl-preview-title {
+  color: #f8fafc;
+}
+
+html.dark .dl-preview-sub {
+  color: #94a3b8;
+}
+
+html.dark .dl-preview-close {
+  background: #0f172a;
+  border-color: #475569;
+  color: #cbd5e1;
+}
+
+html.dark .dl-preview-body,
+html.dark .dl-preview-loading,
+html.dark .dl-preview-mobile-card {
+  background: #0b1220;
+  color: #cbd5e1;
+}
+
+html.dark .dl-preview-mobile-name {
+  color: #f8fafc;
+}
+
+html.dark .dl-preview-mobile-size {
+  color: #94a3b8;
+}
+
+html.dark .dl-preview-open-btn {
+  background: #1e293b;
+  border-color: #475569;
+  color: #f8fafc;
+}
+
+html.dark .dl-preview-footer {
+  background: #0f172a;
+  border-top-color: #334155;
+}
+
+html.dark .dl-preview-btn-wa {
+  background: rgba(37, 211, 102, 0.16);
+  border-color: rgba(134, 239, 172, 0.35);
+  color: #4ade80;
+}
+
+html.dark .dl-preview-btn-print-mini {
+  border-color: rgba(148, 163, 184, 0.35);
+  color: #94a3b8;
+}
+
+html.dark .dl-preview-btn-print-mini:hover {
+  background: rgba(148, 163, 184, 0.16);
+  color: #f8fafc;
+}
+
+@media (max-width: 520px) {
+  .dl-preview-backdrop {
+    padding: 10px;
+  }
+  .dl-preview-footer {
+    padding: 10px 12px;
+  }
+  .dl-preview-btn-download,
+  .dl-preview-btn-wa {
+    font-size: 0.82rem;
+    padding: 8px 10px;
+  }
 }
 
 .dl-card-action {

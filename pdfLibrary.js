@@ -75,6 +75,7 @@ function safeDownloadHref(url) {
 }
 
 const WHATSAPP_ICON_SVG = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.52 3.48A11.86 11.86 0 0 0 12.06 0C5.47 0 .11 5.36.11 11.95c0 2.11.55 4.17 1.6 5.99L0 24l6.24-1.64a11.9 11.9 0 0 0 5.82 1.48h.01c6.59 0 11.95-5.36 11.95-11.95 0-3.19-1.24-6.19-3.5-8.41ZM12.07 21.8h-.01a9.87 9.87 0 0 1-5.03-1.38l-.36-.21-3.7.97.99-3.61-.24-.37a9.86 9.86 0 0 1-1.51-5.25c0-5.45 4.43-9.88 9.88-9.88 2.64 0 5.12 1.03 6.98 2.9a9.82 9.82 0 0 1 2.89 6.98c0 5.45-4.43 9.85-9.89 9.85Zm5.42-7.4c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.39-1.48-.88-.79-1.48-1.76-1.65-2.06-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.07-.15-.67-1.61-.92-2.21-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.22 3.08c.15.2 2.1 3.21 5.08 4.5.71.31 1.26.49 1.69.63.71.22 1.36.19 1.87.12.57-.09 1.76-.72 2.01-1.41.25-.7.25-1.29.17-1.42-.07-.12-.27-.2-.57-.35Z"/></svg>';
+const PRINT_ICON_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>';
 
 function buildWhatsAppShareUrl(title, downloadPath) {
   const safePath = safeDownloadHref(downloadPath);
@@ -82,6 +83,292 @@ function buildWhatsAppShareUrl(title, downloadPath) {
   const fullUrl = safePath.startsWith('/') && origin ? `${origin}${safePath}` : safePath;
   const text = `${title}\nDownload PDF: ${fullUrl}`;
   return `https://wa.me/?text=${encodeURIComponent(text)}`;
+}
+
+function buildInlinePdfUrl(downloadPath) {
+  const safePath = safeDownloadHref(downloadPath);
+  if (!safePath.startsWith('/api/download-app?')) return safePath;
+  return safePath.includes('inline=1') ? safePath : `${safePath}&inline=1`;
+}
+
+function shouldUseDirectInlinePrint() {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  return /Android|iPhone|iPad|iPod|Mobile|wv\)/i.test(ua);
+}
+
+function printPdfInHiddenFrame(inlineUrl) {
+  const oldFrame = document.getElementById('g4s-pdf-print-frame');
+  if (oldFrame && oldFrame.parentNode) oldFrame.parentNode.removeChild(oldFrame);
+
+  const iframe = document.createElement('iframe');
+  iframe.id = 'g4s-pdf-print-frame';
+  iframe.setAttribute('aria-hidden', 'true');
+  iframe.className = 'sr-only';
+  iframe.src = inlineUrl;
+
+  let triggered = false;
+  iframe.addEventListener('load', () => {
+    if (triggered) return;
+    triggered = true;
+    try {
+      const win = iframe.contentWindow;
+      if (win) {
+        win.focus();
+        win.print();
+      }
+    } catch {
+      // Fallback: user can click the link directly if browser blocks iframe print
+    }
+    setTimeout(() => {
+      if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+    }, 60000);
+  });
+
+  document.body.appendChild(iframe);
+}
+
+let globalPdfHandlersBound = false;
+let activePreviewModal = null;
+
+function closePdfPreviewModal() {
+  if (!activePreviewModal) return;
+  activePreviewModal.classList.add('hidden');
+  document.body.classList.remove('dl-preview-open');
+  const frame = activePreviewModal.querySelector('.dl-preview-iframe');
+  if (frame) {
+    frame.setAttribute('src', 'about:blank');
+  }
+}
+
+function ensurePdfPreviewModal() {
+  let modal = document.getElementById('dl-preview-modal');
+  if (modal) {
+    activePreviewModal = modal;
+    return modal;
+  }
+  modal = document.createElement('div');
+  modal.id = 'dl-preview-modal';
+  modal.className = 'dl-preview-backdrop hidden';
+  modal.setAttribute('role', 'dialog');
+  modal.setAttribute('aria-modal', 'true');
+  modal.setAttribute('aria-labelledby', 'dl-preview-title');
+  modal.innerHTML = `
+    <div class="dl-preview-dialog">
+      <div class="dl-preview-header">
+        <div class="dl-preview-head-left">
+          <span class="dl-preview-badge" aria-hidden="true">PDF</span>
+          <div class="dl-preview-head-meta">
+            <h3 id="dl-preview-title" class="dl-preview-title">PDF Preview</h3>
+            <p id="dl-preview-sub" class="dl-preview-sub"></p>
+          </div>
+        </div>
+        <button type="button" class="dl-preview-close" data-dl-preview-close="true" aria-label="Close preview" title="Close">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <div class="dl-preview-body">
+        <div class="dl-preview-loading" id="dl-preview-loading">
+          <span class="dl-preview-spinner" aria-hidden="true"></span>
+          <span>Loading preview...</span>
+        </div>
+        <iframe id="dl-preview-iframe" class="dl-preview-iframe" title="PDF Preview" src="about:blank"></iframe>
+        <div id="dl-preview-mobile-card" class="dl-preview-mobile-card hidden">
+          <div class="dl-preview-mobile-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"></path>
+              <path d="M14 2v6h6"></path>
+              <line x1="8" y1="13" x2="16" y2="13"></line>
+              <line x1="8" y1="17" x2="13" y2="17"></line>
+            </svg>
+          </div>
+          <div id="dl-preview-mobile-name" class="dl-preview-mobile-name"></div>
+          <div id="dl-preview-mobile-size" class="dl-preview-mobile-size"></div>
+          <a id="dl-preview-open-full" href="#" target="_blank" rel="noopener noreferrer" class="dl-preview-open-btn">
+            Open Full Preview
+          </a>
+        </div>
+      </div>
+      <div class="dl-preview-footer">
+        <a id="dl-preview-download-btn" href="#" download="" class="dl-preview-btn-download">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+          <span>Download</span>
+        </a>
+        <a id="dl-preview-wa-btn" href="#" target="_blank" rel="noopener noreferrer" class="dl-preview-btn-wa" aria-label="Share on WhatsApp" title="Share on WhatsApp">
+          ${WHATSAPP_ICON_SVG}
+          <span>WhatsApp</span>
+        </a>
+        <a id="dl-preview-print-btn" href="#" data-dl-print="true" data-dl-print-from-preview="true" target="_blank" rel="noopener noreferrer" class="dl-preview-btn-print-mini" aria-label="Print PDF" title="Print PDF">
+          ${PRINT_ICON_SVG}
+        </a>
+      </div>
+    </div>
+  `;
+
+  modal.addEventListener('click', (e) => {
+    if (e.target === modal || (e.target && e.target.closest && e.target.closest('[data-dl-preview-close="true"]'))) {
+      closePdfPreviewModal();
+    }
+  });
+
+  const iframe = modal.querySelector('#dl-preview-iframe');
+  const loading = modal.querySelector('#dl-preview-loading');
+  if (iframe && loading) {
+    iframe.addEventListener('load', () => {
+      if (iframe.getAttribute('src') !== 'about:blank') {
+        loading.classList.add('hidden');
+      }
+    });
+  }
+
+  document.body.appendChild(modal);
+  activePreviewModal = modal;
+  return modal;
+}
+
+function openPdfPreviewModal({ title, filename, downloadUrl, sizeText }) {
+  const safePath = safeDownloadHref(downloadUrl);
+  if (!safePath.startsWith('/api/download-app?')) return;
+
+  const modal = ensurePdfPreviewModal();
+  const safeTitle = String(title || 'PDF Document').trim() || 'PDF Document';
+  const safeFile = String(filename || 'document.pdf').trim() || 'document.pdf';
+  const inlineUrl = buildInlinePdfUrl(safePath);
+  const waUrl = buildWhatsAppShareUrl(safeTitle, safePath);
+
+  const titleEl = modal.querySelector('#dl-preview-title');
+  const subEl = modal.querySelector('#dl-preview-sub');
+  const iframe = modal.querySelector('#dl-preview-iframe');
+  const loading = modal.querySelector('#dl-preview-loading');
+  const mobileCard = modal.querySelector('#dl-preview-mobile-card');
+  const mobileName = modal.querySelector('#dl-preview-mobile-name');
+  const mobileSize = modal.querySelector('#dl-preview-mobile-size');
+  const openFullBtn = modal.querySelector('#dl-preview-open-full');
+  const downloadBtn = modal.querySelector('#dl-preview-download-btn');
+  const waBtn = modal.querySelector('#dl-preview-wa-btn');
+  const printBtn = modal.querySelector('#dl-preview-print-btn');
+
+  if (titleEl) titleEl.textContent = safeTitle;
+  const metaParts = [safeFile];
+  if (sizeText) metaParts.unshift(sizeText);
+  if (subEl) subEl.textContent = metaParts.join(' · ');
+
+  if (downloadBtn) {
+    downloadBtn.setAttribute('href', safePath);
+    downloadBtn.setAttribute('download', safeFile);
+  }
+  if (waBtn) {
+    waBtn.setAttribute('href', waUrl);
+  }
+  if (printBtn) {
+    printBtn.setAttribute('href', inlineUrl);
+  }
+  if (openFullBtn) {
+    openFullBtn.setAttribute('href', inlineUrl);
+  }
+
+  const isMobile = shouldUseDirectInlinePrint();
+  if (isMobile) {
+    if (iframe) {
+      iframe.classList.add('hidden');
+      iframe.setAttribute('src', 'about:blank');
+    }
+    if (loading) loading.classList.add('hidden');
+    if (mobileCard) mobileCard.classList.remove('hidden');
+    if (mobileName) mobileName.textContent = safeTitle;
+    if (mobileSize) mobileSize.textContent = sizeText ? `${sizeText} · PDF` : safeFile;
+  } else {
+    if (mobileCard) mobileCard.classList.add('hidden');
+    if (loading) loading.classList.remove('hidden');
+    if (iframe) {
+      iframe.classList.remove('hidden');
+      iframe.setAttribute('src', `${inlineUrl}#view=FitH`);
+    }
+  }
+
+  modal.classList.remove('hidden');
+  document.body.classList.add('dl-preview-open');
+}
+
+function bindGlobalPrintHandler() {
+  if (globalPdfHandlersBound) return;
+  globalPdfHandlersBound = true;
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && activePreviewModal && !activePreviewModal.classList.contains('hidden')) {
+      closePdfPreviewModal();
+      return;
+    }
+    if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.closest) {
+      const trigger = e.target.closest('div[data-dl-preview="true"]');
+      if (!trigger) return;
+      const url = trigger.getAttribute('data-dl-url') || '';
+      if (!url.startsWith('/api/download-app?')) return;
+      e.preventDefault();
+      openPdfPreviewModal({
+        title: trigger.getAttribute('data-dl-title') || trigger.textContent || 'PDF Document',
+        filename: trigger.getAttribute('data-dl-filename') || 'document.pdf',
+        downloadUrl: url,
+        sizeText: trigger.getAttribute('data-dl-size') || ''
+      });
+    }
+  });
+
+  document.addEventListener('click', (e) => {
+    const target = e.target;
+    if (!target || !target.closest) return;
+
+    const previewTrigger = target.closest('[data-dl-preview="true"]');
+    if (previewTrigger) {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || (typeof e.button === 'number' && e.button !== 0)) {
+        return;
+      }
+      const url = previewTrigger.getAttribute('data-dl-url') || previewTrigger.getAttribute('href') || '';
+      if (!url.startsWith('/api/download-app?')) return;
+      e.preventDefault();
+      openPdfPreviewModal({
+        title: previewTrigger.getAttribute('data-dl-title') || previewTrigger.textContent || 'PDF Document',
+        filename: previewTrigger.getAttribute('data-dl-filename') || previewTrigger.getAttribute('download') || 'document.pdf',
+        downloadUrl: url,
+        sizeText: previewTrigger.getAttribute('data-dl-size') || ''
+      });
+      return;
+    }
+
+    const link = target.closest('a[data-dl-print="true"]');
+    if (!link) return;
+    // Let middle-click / modifier-click and mobile/Android WebView open inline PDF natively
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0 || shouldUseDirectInlinePrint()) {
+      return;
+    }
+    const href = link.getAttribute('href') || '';
+    if (!href.startsWith('/api/download-app?')) return;
+    e.preventDefault();
+
+    if (link.getAttribute('data-dl-print-from-preview') === 'true' && activePreviewModal) {
+      const visibleFrame = activePreviewModal.querySelector('#dl-preview-iframe');
+      if (visibleFrame && !visibleFrame.classList.contains('hidden') && visibleFrame.getAttribute('src') !== 'about:blank') {
+        try {
+          const win = visibleFrame.contentWindow;
+          if (win) {
+            win.focus();
+            win.print();
+            return;
+          }
+        } catch {
+          // Fall through to hidden iframe print
+        }
+      }
+    }
+    printPdfInHiddenFrame(href);
+  });
 }
 
 function hydrateStaticWhatsAppLinks() {
@@ -235,7 +522,7 @@ function renderDownloadCentreList() {
   const listEl = document.querySelector('#tools-download-view .tools-link-list');
   if (!listEl || !Array.isArray(pdfState.files) || pdfState.files.length === 0) return;
 
-  const tapLabel = escapeHtml(tr('tools.dl.tapChip', 'Tap to download'));
+  const tapLabel = escapeHtml(tr('tools.dl.tapChip', 'Tap to preview'));
   listEl.innerHTML = pdfState.files
     .map((item, idx) => {
       const safeName = escapeHtml(item.name);
@@ -244,9 +531,11 @@ function renderDownloadCentreList() {
       const rawTitle = humanizeFilename(item.name);
       const title = escapeHtml(rawTitle);
       const waHref = escapeHtml(buildWhatsAppShareUrl(rawTitle, safeHref));
+      const printHref = escapeHtml(buildInlinePdfUrl(safeHref));
       const sizeText = formatBytes(item.size);
+      const safeSizeAttr = escapeHtml(sizeText);
       const tone = getDownloadCardTone(item.name, idx);
-      const metaText = escapeHtml(sizeText ? `${sizeText} · ${tr('tools.dl.tapChip', 'Tap to download')}` : tr('tools.dl.tapChip', 'Tap to download'));
+      const metaText = escapeHtml(sizeText ? `${sizeText} · ${tr('tools.dl.tapChip', 'Tap to preview')}` : tr('tools.dl.tapChip', 'Tap to preview'));
       const idAttr = item.name === 'PF_Inclusion_App_Form.pdf'
         ? ' id="pf-form-download-link"'
         : item.name === 'Rank_Down_Form_Updated.pdf'
@@ -254,7 +543,7 @@ function renderDownloadCentreList() {
           : '';
       return `
         <div class="tools-link-row dl-card is-tone-${tone}">
-          <a href="${href}" download="${safeName}"${idAttr} class="tools-link-left dl-card-main">
+          <a href="${href}" download="${safeName}"${idAttr} data-dl-preview="true" data-dl-title="${title}" data-dl-filename="${safeName}" data-dl-url="${href}" data-dl-size="${safeSizeAttr}" class="tools-link-left dl-card-main">
             <span class="tools-pdf-badge dl-card-badge" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"></path>
@@ -272,6 +561,9 @@ function renderDownloadCentreList() {
             </span>
           </a>
           <span class="dl-card-actions">
+            <a href="${printHref}" data-dl-print="true" target="_blank" rel="noopener noreferrer" class="dl-card-print-btn" aria-label="Print PDF" title="Print PDF">
+              ${PRINT_ICON_SVG}
+            </a>
             <a href="${waHref}" target="_blank" rel="noopener noreferrer" class="dl-card-wa-btn" aria-label="Share on WhatsApp" title="Share on WhatsApp">
               ${WHATSAPP_ICON_SVG}
             </a>
@@ -315,6 +607,7 @@ function renderFilesList() {
       const safeHref = safeDownloadHref(item.downloadUrl);
       const href = escapeHtml(safeHref);
       const waHref = escapeHtml(buildWhatsAppShareUrl(rawTitle, safeHref));
+      const printHref = escapeHtml(buildInlinePdfUrl(safeHref));
       const metaParts = [];
       const sizeStr = formatBytes(item.size);
       const dateStr = formatDateShort(item.updatedAt);
@@ -335,6 +628,9 @@ function renderFilesList() {
           </button>
         `
         : `
+          <a href="${printHref}" data-dl-print="true" target="_blank" rel="noopener noreferrer" class="pdfu-btn-print-mini" aria-label="Print PDF" title="Print PDF">
+            ${PRINT_ICON_SVG}
+          </a>
           <a href="${waHref}" target="_blank" rel="noopener noreferrer" class="pdfu-btn-wa-sm" aria-label="Share on WhatsApp" title="Share on WhatsApp">
             ${WHATSAPP_ICON_SVG}
             <span>WhatsApp</span>
@@ -345,7 +641,7 @@ function renderFilesList() {
 
       return `
         <div class="pdfu-file-row">
-          <div class="pdfu-file-main">
+          <div class="pdfu-file-main pdfu-file-preview-trigger" role="button" tabindex="0" data-dl-preview="true" data-dl-title="${title}" data-dl-filename="${safeName}" data-dl-url="${href}" data-dl-size="${escapeHtml(sizeStr)}" aria-label="Preview ${title}">
             <span class="pdfu-file-badge" aria-hidden="true">PDF</span>
             <div class="pdfu-file-info">
               <div class="pdfu-file-title">${title}</div>
@@ -715,6 +1011,7 @@ export function initPdfLibraryModule(deps = {}) {
   }
 
   hydrateStaticWhatsAppLinks();
+  bindGlobalPrintHandler();
   void refreshDownloadCentrePdfList();
 }
 

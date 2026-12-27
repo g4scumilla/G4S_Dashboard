@@ -786,8 +786,13 @@ async function startServer() {
           .status(upstream.status >= 400 && upstream.status < 600 ? upstream.status : 502)
           .json({ ok: false, error: 'Download is temporarily unavailable.' });
       }
+      const wantsInline =
+        target.contentType === 'application/pdf' && String(req.query.inline || '') === '1';
       res.setHeader('Content-Type', target.contentType);
-      res.setHeader('Content-Disposition', `attachment; filename="${target.filename}"`);
+      res.setHeader(
+        'Content-Disposition',
+        `${wantsInline ? 'inline' : 'attachment'}; filename="${target.filename}"`
+      );
       res.setHeader('Cache-Control', target.cacheControl);
       res.setHeader('X-Content-Type-Options', 'nosniff');
       const contentLength = upstream.headers.get('content-length');
