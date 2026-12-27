@@ -28,7 +28,6 @@ function createDefaultDraft() {
     supplierBin: DEFAULT_SUPPLIER_BIN,
     mushak63No: '',
     mushak63Date: '',
-    serviceCharge: '',
     supplyAmount: '',
     vatRate: '15',
     vatAmount: '',
@@ -92,15 +91,7 @@ function loadDraftFromStorage() {
     if (!raw) return createDefaultDraft();
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object') return createDefaultDraft();
-    const merged = { ...createDefaultDraft(), ...parsed };
-    if (!merged.serviceCharge && merged.supplyAmount) {
-      const tot = parseNumeric(merged.supplyAmount);
-      const vat = parseNumeric(merged.vatAmount);
-      if (Number.isFinite(tot) && Number.isFinite(vat)) {
-        merged.serviceCharge = (Math.round((tot - vat) * 100) / 100).toFixed(2);
-      }
-    }
-    return merged;
+    return { ...createDefaultDraft(), ...parsed };
   } catch (_) {
     return createDefaultDraft();
   }
@@ -238,68 +229,25 @@ function computeIssueDateRuleHint() {
   };
 }
 
-function syncSupplyTotalFromServiceAndVat() {
-  const sc = parseNumeric(mcState.draft.serviceCharge);
-  const vat = parseNumeric(mcState.draft.vatAmount);
-  if (Number.isFinite(sc)) {
-    const safeVat = Number.isFinite(vat) ? vat : 0;
-    mcState.draft.supplyAmount = (Math.round((sc + safeVat) * 100) / 100).toFixed(2);
-  } else if (String(mcState.draft.serviceCharge || '').trim() === '') {
-    mcState.draft.supplyAmount = '';
-  }
-}
-
-function recalculateVatFromServiceCharge(forceWithheld = false) {
+function recalculateVatFromInclusiveTotal(forceWithheld = false) {
   const rateStr = String(mcState.draft.vatRate || '').trim();
-  const sc = parseNumeric(mcState.draft.serviceCharge);
-  if (rateStr !== 'manual') {
-    const rate = parseNumeric(rateStr);
-    if (!Number.isFinite(sc) || !Number.isFinite(rate)) {
-      if (String(mcState.draft.serviceCharge || '').trim() === '') {
-        mcState.draft.vatAmount = '';
-        if (forceWithheld || !mcState.draft.vatWithheldManual) mcState.draft.vatWithheld = '';
-        mcState.draft.supplyAmount = '';
-      }
-      return;
-    }
-    const vat = Math.round(sc * (rate / 100) * 100) / 100;
-    mcState.draft.vatAmount = vat.toFixed(2);
-    if (forceWithheld || !mcState.draft.vatWithheldManual) {
-      mcState.draft.vatWithheld = mcState.draft.vatAmount;
-    }
-  }
-  syncSupplyTotalFromServiceAndVat();
-}
-
-function backCalculateFromInclusiveTotal(forceWithheld = false) {
-  const rateStr = String(mcState.draft.vatRate || '').trim();
+  if (rateStr === 'manual') return;
   const total = parseNumeric(mcState.draft.supplyAmount);
-  if (!Number.isFinite(total)) {
+  const rate = parseNumeric(rateStr);
+  if (!Number.isFinite(total) || !Number.isFinite(rate) || rate < 0) {
     if (String(mcState.draft.supplyAmount || '').trim() === '') {
-      mcState.draft.serviceCharge = '';
-      if (rateStr !== 'manual') {
-        mcState.draft.vatAmount = '';
-        if (forceWithheld || !mcState.draft.vatWithheldManual) mcState.draft.vatWithheld = '';
+      mcState.draft.vatAmount = '';
+      if (forceWithheld || !mcState.draft.vatWithheldManual) {
+        mcState.draft.vatWithheld = '';
       }
     }
     return;
   }
-  if (rateStr !== 'manual') {
-    const rate = parseNumeric(rateStr);
-    if (Number.isFinite(rate) && rate >= 0) {
-      const sc = Math.round((total / (1 + rate / 100)) * 100) / 100;
-      const vat = Math.round((total - sc) * 100) / 100;
-      mcState.draft.serviceCharge = sc.toFixed(2);
-      mcState.draft.vatAmount = vat.toFixed(2);
-      if (forceWithheld || !mcState.draft.vatWithheldManual) {
-        mcState.draft.vatWithheld = mcState.draft.vatAmount;
-      }
-    }
-  } else {
-    const vat = parseNumeric(mcState.draft.vatAmount);
-    if (Number.isFinite(vat)) {
-      mcState.draft.serviceCharge = (Math.round((total - vat) * 100) / 100).toFixed(2);
-    }
+  // Extract VAT included inside Total Value of Supply: total * rate / (100 + rate)
+  const vat = Math.round(((total * rate) / (100 + rate)) * 100) / 100;
+  mcState.draft.vatAmount = vat.toFixed(2);
+  if (forceWithheld || !mcState.draft.vatWithheldManual) {
+    mcState.draft.vatWithheld = mcState.draft.vatAmount;
   }
 }
 
@@ -449,7 +397,6 @@ function renderFormFromDraft() {
   if (e.supplierBin) e.supplierBin.value = d.supplierBin;
   if (e.mushak63No) e.mushak63No.value = d.mushak63No;
   if (e.mushak63Date) e.mushak63Date.value = d.mushak63Date;
-  if (e.serviceCharge) e.serviceCharge.value = d.serviceCharge;
   if (e.supplyAmount) e.supplyAmount.value = d.supplyAmount;
   if (e.vatAmount) e.vatAmount.value = d.vatAmount;
   if (e.vatWithheld) e.vatWithheld.value = d.vatWithheld;
@@ -860,14 +807,6 @@ function loadClientIntoDraft(id) {
     supplierBin: mcState.draft.supplierBin || DEFAULT_SUPPLIER_BIN,
     mushak63No: found.mushak63No || '',
     mushak63Date: found.mushak63Date || '',
-    serviceCharge: (() => {
-      const tot = parseNumeric(found.supplyAmount);
-      const vat = parseNumeric(found.vatAmount);
-      if (Number.isFinite(tot) && Number.isFinite(vat)) {
-        return (Math.round((tot - vat) * 100) / 100).toFixed(2);
-      }
-      return '';
-    })(),
     supplyAmount: found.supplyAmount || '',
     vatRate: 'manual',
     vatAmount: found.vatAmount || '',
@@ -1026,7 +965,6 @@ function bindEvents() {
     ['supplierBin', 'supplierBin'],
     ['mushak63No', 'mushak63No'],
     ['mushak63Date', 'mushak63Date'],
-    ['serviceCharge', 'serviceCharge'],
     ['supplyAmount', 'supplyAmount'],
     ['vatAmount', 'vatAmount'],
     ['vatWithheld', 'vatWithheld'],
@@ -1039,14 +977,8 @@ function bindEvents() {
     if (!input) return;
     input.addEventListener('input', () => {
       mcState.draft[draftKey] = input.value;
-      if (draftKey === 'serviceCharge') {
-        recalculateVatFromServiceCharge(false);
-        if (e.vatAmount) e.vatAmount.value = mcState.draft.vatAmount;
-        if (e.vatWithheld && !mcState.draft.vatWithheldManual) e.vatWithheld.value = mcState.draft.vatWithheld;
-        if (e.supplyAmount) e.supplyAmount.value = mcState.draft.supplyAmount;
-      } else if (draftKey === 'supplyAmount') {
-        backCalculateFromInclusiveTotal(false);
-        if (e.serviceCharge) e.serviceCharge.value = mcState.draft.serviceCharge;
+      if (draftKey === 'supplyAmount') {
+        recalculateVatFromInclusiveTotal(false);
         if (mcState.draft.vatRate !== 'manual') {
           if (e.vatAmount) e.vatAmount.value = mcState.draft.vatAmount;
           if (e.vatWithheld && !mcState.draft.vatWithheldManual) e.vatWithheld.value = mcState.draft.vatWithheld;
@@ -1057,10 +989,6 @@ function bindEvents() {
         if (!mcState.draft.vatWithheldManual) {
           mcState.draft.vatWithheld = input.value;
           if (e.vatWithheld) e.vatWithheld.value = input.value;
-        }
-        if (String(mcState.draft.serviceCharge || '').trim() !== '') {
-          syncSupplyTotalFromServiceAndVat();
-          if (e.supplyAmount) e.supplyAmount.value = mcState.draft.supplyAmount;
         }
       } else if (draftKey === 'vatWithheld') {
         mcState.draft.vatWithheldManual = input.value !== '' && input.value !== mcState.draft.vatAmount;
@@ -1080,15 +1008,9 @@ function bindEvents() {
       mcState.draft.vatRate = rate;
       if (rate !== 'manual') {
         mcState.draft.vatWithheldManual = false;
-        if (String(mcState.draft.serviceCharge || '').trim() !== '') {
-          recalculateVatFromServiceCharge(true);
-        } else if (String(mcState.draft.supplyAmount || '').trim() !== '') {
-          backCalculateFromInclusiveTotal(true);
-        }
-        if (e.serviceCharge) e.serviceCharge.value = mcState.draft.serviceCharge;
+        recalculateVatFromInclusiveTotal(true);
         if (e.vatAmount) e.vatAmount.value = mcState.draft.vatAmount;
         if (e.vatWithheld) e.vatWithheld.value = mcState.draft.vatWithheld;
-        if (e.supplyAmount) e.supplyAmount.value = mcState.draft.supplyAmount;
       }
       syncRateButtons();
       saveDraftToStorage();
@@ -1195,7 +1117,6 @@ function cacheElements() {
     supplierBin: document.getElementById('mc-supplier-bin'),
     mushak63No: document.getElementById('mc-mushak63-no'),
     mushak63Date: document.getElementById('mc-mushak63-date'),
-    serviceCharge: document.getElementById('mc-service-charge'),
     supplyAmount: document.getElementById('mc-supply-amount'),
     rateGroup: document.getElementById('mc-vat-rate-group'),
     vatAmount: document.getElementById('mc-vat-amount'),
