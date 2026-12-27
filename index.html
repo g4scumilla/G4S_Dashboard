@@ -1071,6 +1071,27 @@
                 </span>
               </a>
 
+              <!-- Dev Menu 5c: Mushak Challan 6.6 -->
+              <a href="#tools-mushak-challan" id="tools-mushak-challan-link" class="tools-menu-card" data-search-keywords="mushak mushuk challan 6.6 6.3 vat withholding certificate nbr bin client g4s tax invoice pdf print developer মূসক চালান ভ্যাট সার্টিফিকেট ডেভেলপার">
+                <div class="tools-card-icon-wrap tools-icon-mushak" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"></path>
+                    <path d="M14 2v6h6"></path>
+                    <path d="M8 13h8"></path>
+                    <path d="M8 17h5"></path>
+                  </svg>
+                </div>
+                <div class="tools-card-heading-group">
+                  <div class="tools-card-title-row">
+                    <h3 class="tools-card-title" data-i18n="tools.mushak.title">Mushak Challan 6.6</h3>
+                  </div>
+                  <p class="tools-card-sub" data-i18n="tools.mushak.sub">Prepare VAT withholding certificates &amp; save clients.</p>
+                </div>
+                <span class="tools-chevron-tile" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg>
+                </span>
+              </a>
+
               <!-- Dev Menu 6: Limitations -->
               <a href="#tools-limitations" id="tools-limitations-link" class="tools-menu-card" data-search-keywords="limitations limits quota free tier vercel firebase firestore google sheet drive apps script release apk nid scan developer সীমাবদ্ধতা কোটা লিমিট ফ্রি ডেভেলপার">
                 <div class="tools-card-icon-wrap tools-icon-limitations" aria-hidden="true">
@@ -4145,6 +4166,196 @@
                   <button type="button" id="stabs-del-confirm" class="btn btn-compact stabs-danger-btn stabs-modal-btn" data-i18n="stabs.delConfirm">Yes, Delete</button>
                 </div>
               </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Standalone Developer Mushak Challan 6.6 Preparation Subview -->
+        <div id="tools-mushak-challan-view" class="tools-subview hidden" aria-label="Mushak Challan 6.6">
+          <div class="ata-shell mc-shell">
+            <header class="ata-header menu-mod-header mc-nonprint">
+              <div class="ata-header-left">
+                <a href="#tools" id="mc-back-btn" class="ata-back-btn" data-i18n-aria-label="tools.backToMenuAria" aria-label="Back to Menu">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+                </a>
+                <div class="menu-mod-icon tools-icon-mushak" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"></path>
+                    <path d="M14 2v6h6"></path>
+                    <path d="M8 13h8"></path>
+                    <path d="M8 17h5"></path>
+                  </svg>
+                </div>
+                <div class="ata-header-copy">
+                  <span class="menu-mod-eyebrow" data-i18n="menuHeader.eyebrow.mushak">Developer · Tax &amp; VAT</span>
+                  <h2 class="ata-header-title" data-i18n="tools.mushak.title">Mushak Challan 6.6</h2>
+                  <p class="ata-header-sub" data-i18n="tools.mushak.viewSub">Prepare Withholding Certificates (Mushuk-6.6) &amp; save client details to your sheet.</p>
+                </div>
+              </div>
+            </header>
+
+            <div id="mc-banner" class="ata-banner hidden mc-nonprint" role="status" aria-live="polite">
+              <span id="mc-banner-text"></span>
+            </div>
+
+            <section id="mc-gate" class="ata-card ata-settings-card mc-nonprint hidden" aria-label="Developer Access Required">
+              <div class="ata-gate-inner">
+                <div class="ata-gate-copy">
+                  <h3 class="ata-card-title" data-i18n="srun.gateTitle">Developer Access Required</h3>
+                  <p class="ata-card-meta" data-i18n="mc.gateSub">Sign in with a Developer account to prepare Mushak Challan 6.6 and manage saved clients.</p>
+                </div>
+                <div class="att-gate-mode-switch">
+                  <a href="#tools-attendance-admin-settings" class="btn btn-primary btn-compact ata-touch-btn">
+                    <span data-i18n="srun.gateBtn">Open Developer Sign In</span>
+                  </a>
+                </div>
+              </div>
+            </section>
+
+            <div id="mc-content" class="mc-workspace hidden">
+              <!-- Left Column: Saved Clients + Form -->
+              <div class="mc-left-col mc-nonprint">
+                <!-- Saved Clients Directory -->
+                <section class="ata-card mc-card" aria-label="Saved Clients">
+                  <div class="mc-card-head">
+                    <div class="mc-card-head-left">
+                      <h3 class="ata-card-title" data-i18n="mc.savedClientsTitle">Saved Clients</h3>
+                      <span id="mc-client-count" class="mc-count-num">0</span>
+                    </div>
+                    <div class="mc-card-head-actions">
+                      <span id="mc-sheet-status" class="mc-sheet-status">Mushak Challan 6.6</span>
+                      <button type="button" id="mc-refresh-btn" class="btn btn-secondary btn-compact mc-btn-xs" title="Sync from Google Sheet">
+                        <span data-i18n="mc.refresh">Sync</span>
+                      </button>
+                      <button type="button" id="mc-new-client-btn" class="btn btn-mint-outline btn-compact mc-btn-xs">
+                        <span data-i18n="mc.newClient">+ New</span>
+                      </button>
+                    </div>
+                  </div>
+                  <div class="mc-search-row">
+                    <input type="search" id="mc-client-search" class="mc-input" placeholder="Search saved client name, BIN or certificate..." data-i18n-placeholder="mc.searchPh" autocomplete="off">
+                  </div>
+                  <div id="mc-client-list" class="mc-client-list" role="list" aria-label="Saved clients list"></div>
+                </section>
+
+                <!-- Certificate Preparation Form -->
+                <section class="ata-card mc-card" aria-label="Mushak Challan 6.6 Form">
+                  <div class="mc-card-head">
+                    <h3 class="ata-card-title" data-i18n="mc.formTitle">Certificate Details</h3>
+                    <span id="mc-active-client-badge" class="mc-active-client-badge hidden"></span>
+                  </div>
+
+                  <div class="mc-form-section-label" data-i18n="mc.secClient">1. Withholding Entity (Client)</div>
+                  <div class="mc-form-grid">
+                    <label class="mc-field mc-span-2">
+                      <span class="mc-label" data-i18n="mc.clientName">Client Name *</span>
+                      <input type="text" id="mc-client-name" class="mc-input" placeholder="e.g. ABC Textiles Ltd." autocomplete="off">
+                    </label>
+                    <label class="mc-field mc-span-2">
+                      <span class="mc-label" data-i18n="mc.clientAddress">Client Address</span>
+                      <textarea id="mc-client-address" class="mc-input mc-textarea" rows="2" placeholder="Full office or factory address"></textarea>
+                    </label>
+                    <label class="mc-field">
+                      <span class="mc-label" data-i18n="mc.clientBin">Client BIN No</span>
+                      <input type="text" id="mc-client-bin" class="mc-input" placeholder="e.g. 001234567-0101" inputmode="text" autocomplete="off">
+                    </label>
+                    <label class="mc-field">
+                      <span class="mc-label" data-i18n="mc.certNo">Certificate No.</span>
+                      <input type="text" id="mc-certificate-no" class="mc-input" placeholder="e.g. VDS-2026-001" autocomplete="off">
+                    </label>
+                    <div class="mc-field mc-span-2">
+                      <div class="mc-label-row">
+                        <span class="mc-label" data-i18n="mc.dateOfIssue">Date of Issue</span>
+                        <div class="mc-mini-btns">
+                          <button type="button" id="mc-issue-today-btn" class="mc-chip-btn">Today</button>
+                          <button type="button" id="mc-issue-plus4-btn" class="mc-chip-btn">+4 Days</button>
+                        </div>
+                      </div>
+                      <input type="date" id="mc-date-of-issue" class="mc-input">
+                      <div id="mc-issue-hint" class="mc-field-hint">Tip: Issue within 4 days after the Mushak-6.3 invoice date.</div>
+                    </div>
+                  </div>
+
+                  <div class="mc-form-section-label" data-i18n="mc.secInvoice">2. Tax Invoice (Mushak-6.3) &amp; VAT</div>
+                  <div class="mc-form-grid">
+                    <label class="mc-field">
+                      <span class="mc-label" data-i18n="mc.mushak63No">Mushak-6.3 No</span>
+                      <input type="text" id="mc-mushak63-no" class="mc-input" placeholder="Invoice / Challan No" autocomplete="off">
+                    </label>
+                    <label class="mc-field">
+                      <span class="mc-label" data-i18n="mc.mushak63Date">Mushak-6.3 Issue Date</span>
+                      <input type="date" id="mc-mushak63-date" class="mc-input">
+                    </label>
+                    <label class="mc-field mc-span-2">
+                      <span class="mc-label" data-i18n="mc.supplyAmount">Total Value of Supply (Taka)</span>
+                      <input type="number" id="mc-supply-amount" class="mc-input" placeholder="0.00" step="0.01" inputmode="decimal">
+                    </label>
+                    <div class="mc-field mc-span-2">
+                      <span class="mc-label" data-i18n="mc.vatRate">VAT Rate Quick Fill</span>
+                      <div id="mc-vat-rate-group" class="mc-rate-group" role="group" aria-label="VAT Rate">
+                        <button type="button" class="mc-rate-btn is-active" data-mc-rate="15" aria-pressed="true">15%</button>
+                        <button type="button" class="mc-rate-btn" data-mc-rate="10" aria-pressed="false">10%</button>
+                        <button type="button" class="mc-rate-btn" data-mc-rate="7.5" aria-pressed="false">7.5%</button>
+                        <button type="button" class="mc-rate-btn" data-mc-rate="5" aria-pressed="false">5%</button>
+                        <button type="button" class="mc-rate-btn" data-mc-rate="manual" aria-pressed="false">Manual</button>
+                      </div>
+                    </div>
+                    <label class="mc-field">
+                      <span class="mc-label" data-i18n="mc.vatAmount">Amount of VAT (Taka)</span>
+                      <input type="number" id="mc-vat-amount" class="mc-input" placeholder="0.00" step="0.01" inputmode="decimal">
+                    </label>
+                    <label class="mc-field">
+                      <span class="mc-label" data-i18n="mc.vatWithheld">VAT Withheld at Source</span>
+                      <input type="number" id="mc-vat-withheld" class="mc-input" placeholder="0.00" step="0.01" inputmode="decimal">
+                    </label>
+                  </div>
+
+                  <div class="mc-form-section-label" data-i18n="mc.secSupplier">3. Supplier &amp; Signatory</div>
+                  <div class="mc-form-grid">
+                    <label class="mc-field mc-span-2">
+                      <span class="mc-label" data-i18n="mc.supplierName">Supplier Name</span>
+                      <input type="text" id="mc-supplier-name" class="mc-input" autocomplete="off">
+                    </label>
+                    <label class="mc-field">
+                      <span class="mc-label" data-i18n="mc.supplierBin">Supplier BIN</span>
+                      <input type="text" id="mc-supplier-bin" class="mc-input" autocomplete="off">
+                    </label>
+                    <label class="mc-field">
+                      <span class="mc-label" data-i18n="mc.officerName">Officer-in-charge Name</span>
+                      <input type="text" id="mc-officer-name" class="mc-input" placeholder="Optional" autocomplete="off">
+                    </label>
+                    <label class="mc-field mc-span-2">
+                      <span class="mc-label" data-i18n="mc.officerDesig">Designation</span>
+                      <input type="text" id="mc-officer-designation" class="mc-input" placeholder="Optional" autocomplete="off">
+                    </label>
+                  </div>
+
+                  <div class="mc-actions-bar">
+                    <button type="button" id="mc-save-btn" class="btn btn-primary mc-action-btn">
+                      <span id="mc-save-btn-label" data-i18n="mc.saveClient">Save Client to Sheet</span>
+                    </button>
+                    <button type="button" id="mc-pdf-btn" class="btn btn-mint-outline mc-action-btn">
+                      <span data-i18n="mc.downloadPdf">Download A4 PDF</span>
+                    </button>
+                    <button type="button" id="mc-print-btn" class="btn btn-secondary mc-action-btn">
+                      <span data-i18n="mc.print">Print</span>
+                    </button>
+                    <button type="button" id="mc-reset-btn" class="btn btn-secondary mc-action-btn">
+                      <span data-i18n="mc.reset">Clear</span>
+                    </button>
+                  </div>
+                </section>
+              </div>
+
+              <!-- Right Column: Live Official Mushak-6.6 A4 Sheet Preview -->
+              <section class="mc-preview-panel" aria-label="Mushak-6.6 Live Preview">
+                <div class="mc-preview-head mc-nonprint">
+                  <span class="mc-preview-title" data-i18n="mc.previewTitle">Live A4 Certificate Preview (Mushuk-6.6)</span>
+                </div>
+                <div id="mc-preview-scroll" class="mc-a4-scroll">
+                  <article id="mc-a4-sheet" class="mc-a4-sheet" aria-label="Mushuk-6.6 Withholding Certificate"></article>
+                </div>
+              </section>
             </div>
           </div>
         </div>

@@ -144,6 +144,9 @@ function doGet(e) {
     if (action === 'wageslookup') {
       return attJsonResponse_(handleWagesLookup_(params));
     }
+    if (action === 'mushaklist') {
+      return attJsonResponse_(handleMushakList_());
+    }
 
     return attJsonResponse_({
       ok: false,
@@ -281,6 +284,15 @@ function doPost(e) {
     }
     if (action === 'importwagesmail') {
       return attJsonResponse_(handleImportWagesMail_(payload));
+    }
+    if (action === 'mushaklist') {
+      return attJsonResponse_(handleMushakList_());
+    }
+    if (action === 'mushaksave') {
+      return attJsonResponse_(handleMushakSave_(payload));
+    }
+    if (action === 'mushakdelete') {
+      return attJsonResponse_(handleMushakDelete_(payload));
     }
 
     return attJsonResponse_({
@@ -456,6 +468,18 @@ const SHEET_CATALOG_ = [
     autoSynced: false,
     modules: 'PF Submission Receipts Audit',
     description: 'Timestamped submission receipt audit log for PF applications.'
+  },
+  {
+    key: 'mushak66',
+    shortName: 'Mushak Challan 6.6',
+    legacyNames: ['Mushak 6.6', 'MushakChallan'],
+    category: 'ops',
+    tabColor: '#1d4ed8',
+    headerBg: '#1e3a8a',
+    keepVisible: false,
+    autoSynced: false,
+    modules: 'Developer Mushak Challan 6.6 Preparation & Client Directory',
+    description: 'Saved client details (Name, Address, BIN, Certificate No) and latest Mushak-6.3 invoice info for Mushak-6.6 certificates.'
   }
 ];
 
@@ -13325,4 +13349,302 @@ function importLatestWageEmailsToSheet(options) {
   }
 }
 
+/* ===== Mushak Challan 6.6 Client Directory & Preparation ===== */
 
+const MUSHAK66_TAB_NAME_ = 'Mushak Challan 6.6';
+const MUSHAK66_LEGACY_TABS_ = ['Mushak 6.6', 'MushakChallan'];
+const MUSHAK66_HEADERS_ = [
+  'Client ID',
+  'Client Name',
+  'Client Address',
+  'Client BIN No',
+  'Certificate No',
+  'Date of Issue',
+  'Mushak-6.3 No',
+  'Mushak-6.3 Issue Date',
+  'Total Supply Value',
+  'VAT Amount',
+  'VAT Withheld',
+  'Officer-in-charge',
+  'Officer Designation',
+  'Updated At'
+];
+const MUSHAK66_COL_WIDTHS_ = [
+  95, 220, 250, 155, 165, 130, 155, 130, 130, 115, 115, 165, 155, 155
+];
+
+function getOrCreateMushak66Sheet_(ss) {
+  const targetSs = ss || getPfSpreadsheet_();
+  let sh = resolveSheetByAliases_(targetSs, MUSHAK66_TAB_NAME_, MUSHAK66_LEGACY_TABS_, 'mushak66');
+  const isNew = !sh;
+  if (!sh) {
+    sh = targetSs.insertSheet(MUSHAK66_TAB_NAME_);
+  }
+  const colCount = MUSHAK66_HEADERS_.length;
+  ensureSheetGridCapacity_(sh, 2, colCount);
+
+  if (isNew || sh.getLastRow() < 1) {
+    sh.getRange(1, 1, 1, colCount)
+      .setValues([MUSHAK66_HEADERS_])
+      .setFontFamily('Calibri')
+      .setFontSize(10.5)
+      .setFontWeight('bold')
+      .setFontColor('#ffffff')
+      .setBackground('#1e3a8a')
+      .setHorizontalAlignment('left')
+      .setVerticalAlignment('middle');
+    sh.setRowHeight(1, 26);
+    sh.setFrozenRows(1);
+    for (let c = 0; c < MUSHAK66_COL_WIDTHS_.length; c++) {
+      sh.setColumnWidth(c + 1, MUSHAK66_COL_WIDTHS_[c]);
+    }
+    try { sh.setTabColor('#1d4ed8'); } catch (_) {}
+  }
+  applyManagedSheetAutoState_(sh, 'mushak66');
+  return sh;
+}
+
+function mushakCleanCell_(raw) {
+  return nrStripLeadingQuote_(String(raw == null ? '' : raw)).trim();
+}
+
+function mushakSafeText_(raw) {
+  return nrSafeCellText_(String(raw == null ? '' : raw).trim());
+}
+
+function mushakReadClients_(sh) {
+  const rows = [];
+  if (!sh || sh.getLastRow() < 2) return rows;
+  const colCount = MUSHAK66_HEADERS_.length;
+  const lastRow = sh.getLastRow();
+  const data = sh.getRange(2, 1, lastRow - 1, colCount).getDisplayValues();
+  for (let i = 0; i < data.length; i++) {
+    const r = data[i];
+    const clientName = mushakCleanCell_(r[1]);
+    if (!clientName) continue;
+    rows.push({
+      id: mushakCleanCell_(r[0]) || ('MC-' + String(i + 1).padStart(3, '0')),
+      clientName: clientName,
+      clientAddress: mushakCleanCell_(r[2]),
+      clientBin: mushakCleanCell_(r[3]),
+      certificateNo: mushakCleanCell_(r[4]),
+      dateOfIssue: mushakCleanCell_(r[5]),
+      mushak63No: mushakCleanCell_(r[6]),
+      mushak63Date: mushakCleanCell_(r[7]),
+      supplyAmount: mushakCleanCell_(r[8]),
+      vatAmount: mushakCleanCell_(r[9]),
+      vatWithheld: mushakCleanCell_(r[10]),
+      officerName: mushakCleanCell_(r[11]),
+      officerDesignation: mushakCleanCell_(r[12]),
+      updatedAt: mushakCleanCell_(r[13])
+    });
+  }
+  return rows;
+}
+
+function mushakWriteClients_(sh, clients) {
+  const colCount = MUSHAK66_HEADERS_.length;
+  const list = Array.isArray(clients) ? clients : [];
+  const needRows = Math.max(2, 1 + list.length);
+  ensureSheetGridCapacity_(sh, needRows, colCount);
+
+  if (sh.getLastRow() >= 2) {
+    sh.getRange(2, 1, sh.getLastRow() - 1, colCount).clearContent();
+  }
+
+  sh.getRange(1, 1, 1, colCount)
+    .setValues([MUSHAK66_HEADERS_])
+    .setFontFamily('Calibri')
+    .setFontSize(10.5)
+    .setFontWeight('bold')
+    .setFontColor('#ffffff')
+    .setBackground('#1e3a8a')
+    .setHorizontalAlignment('left')
+    .setVerticalAlignment('middle');
+  sh.setRowHeight(1, 26);
+  sh.setFrozenRows(1);
+
+  if (list.length > 0) {
+    const out = list.map(function (c) {
+      return [
+        mushakSafeText_(c.id),
+        mushakSafeText_(c.clientName),
+        mushakSafeText_(c.clientAddress),
+        mushakSafeText_(c.clientBin),
+        mushakSafeText_(c.certificateNo),
+        mushakSafeText_(c.dateOfIssue),
+        mushakSafeText_(c.mushak63No),
+        mushakSafeText_(c.mushak63Date),
+        mushakSafeText_(c.supplyAmount),
+        mushakSafeText_(c.vatAmount),
+        mushakSafeText_(c.vatWithheld),
+        mushakSafeText_(c.officerName),
+        mushakSafeText_(c.officerDesignation),
+        mushakSafeText_(c.updatedAt)
+      ];
+    });
+    // Preserve leading zeros on IDs, BIN, Certificate No, Mushak-6.3 No & Dates
+    sh.getRange(2, 1, out.length, 1).setNumberFormat('@');
+    sh.getRange(2, 4, out.length, 5).setNumberFormat('@');
+    sh.getRange(2, 1, out.length, colCount)
+      .setValues(out)
+      .setFontFamily('Calibri')
+      .setFontSize(10)
+      .setVerticalAlignment('middle')
+      .setHorizontalAlignment('left')
+      .setBorder(true, true, true, true, true, true, '#cbd5e1', SpreadsheetApp.BorderStyle.SOLID);
+    for (let r = 0; r < out.length; r++) {
+      sh.setRowHeight(2 + r, 22);
+    }
+  }
+
+  for (let w = 0; w < MUSHAK66_COL_WIDTHS_.length; w++) {
+    sh.setColumnWidth(w + 1, MUSHAK66_COL_WIDTHS_[w]);
+  }
+  applyManagedSheetAutoState_(sh, 'mushak66');
+}
+
+function handleMushakList_() {
+  const ss = getPfSpreadsheet_();
+  const sh = getOrCreateMushak66Sheet_(ss);
+  const clients = mushakReadClients_(sh);
+  return {
+    ok: true,
+    tabName: sh.getName(),
+    clients: clients
+  };
+}
+
+function handleMushakSave_(payload) {
+  const p = payload && typeof payload === 'object' ? payload : {};
+  const clientName = mushakCleanCell_(p.clientName);
+  if (!clientName) {
+    return {
+      ok: false,
+      code: 'VALIDATION_ERROR',
+      message: 'Client Name is required.'
+    };
+  }
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const ss = getPfSpreadsheet_();
+    const sh = getOrCreateMushak66Sheet_(ss);
+    const list = mushakReadClients_(sh);
+    const requestedId = mushakCleanCell_(p.id);
+    const normName = clientName.toLowerCase();
+    const reqBin = mushakCleanCell_(p.clientBin).toLowerCase();
+
+    let matchIdx = -1;
+    for (let i = 0; i < list.length; i++) {
+      if (requestedId && list[i].id.toLowerCase() === requestedId.toLowerCase()) {
+        matchIdx = i;
+        break;
+      }
+      if (!requestedId && list[i].clientName.toLowerCase() === normName) {
+        if (!reqBin || list[i].clientBin.toLowerCase() === reqBin) {
+          matchIdx = i;
+          break;
+        }
+      }
+    }
+
+    let nextId = requestedId;
+    if (!nextId) {
+      if (matchIdx >= 0 && list[matchIdx].id) {
+        nextId = list[matchIdx].id;
+      } else {
+        let maxNum = 0;
+        for (let k = 0; k < list.length; k++) {
+          const m = String(list[k].id || '').match(/(\d+)$/);
+          if (m) {
+            const n = parseInt(m[1], 10);
+            if (isFinite(n) && n > maxNum) maxNum = n;
+          }
+        }
+        nextId = 'MC-' + String(maxNum + 1).padStart(3, '0');
+      }
+    }
+
+    const nowStr = Utilities.formatDate(new Date(), ATT_CONFIG.TIMEZONE, 'dd-MMM-yyyy, hh:mm a');
+    const savedClient = {
+      id: nextId,
+      clientName: clientName,
+      clientAddress: mushakCleanCell_(p.clientAddress),
+      clientBin: mushakCleanCell_(p.clientBin),
+      certificateNo: mushakCleanCell_(p.certificateNo),
+      dateOfIssue: mushakCleanCell_(p.dateOfIssue),
+      mushak63No: mushakCleanCell_(p.mushak63No),
+      mushak63Date: mushakCleanCell_(p.mushak63Date),
+      supplyAmount: mushakCleanCell_(p.supplyAmount),
+      vatAmount: mushakCleanCell_(p.vatAmount),
+      vatWithheld: mushakCleanCell_(p.vatWithheld),
+      officerName: mushakCleanCell_(p.officerName),
+      officerDesignation: mushakCleanCell_(p.officerDesignation),
+      updatedAt: nowStr
+    };
+
+    if (matchIdx >= 0) {
+      list[matchIdx] = savedClient;
+    } else {
+      list.unshift(savedClient);
+    }
+
+    mushakWriteClients_(sh, list);
+    return {
+      ok: true,
+      tabName: sh.getName(),
+      client: savedClient,
+      clients: list,
+      message: (matchIdx >= 0 ? 'Updated' : 'Saved') + ' "' + clientName + '" in ' + sh.getName() + '.'
+    };
+  } finally {
+    try { lock.releaseLock(); } catch (_) {}
+  }
+}
+
+function handleMushakDelete_(payload) {
+  const id = mushakCleanCell_(payload && payload.id);
+  if (!id) {
+    return {
+      ok: false,
+      code: 'VALIDATION_ERROR',
+      message: 'Client ID is required.'
+    };
+  }
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const ss = getPfSpreadsheet_();
+    const sh = getOrCreateMushak66Sheet_(ss);
+    const list = mushakReadClients_(sh);
+    const nextList = [];
+    let removed = null;
+    for (let i = 0; i < list.length; i++) {
+      if (list[i].id.toLowerCase() === id.toLowerCase()) {
+        removed = list[i];
+      } else {
+        nextList.push(list[i]);
+      }
+    }
+    if (!removed) {
+      return {
+        ok: false,
+        code: 'NOT_FOUND',
+        message: 'Client not found in ' + sh.getName() + '.'
+      };
+    }
+    mushakWriteClients_(sh, nextList);
+    return {
+      ok: true,
+      tabName: sh.getName(),
+      removedId: removed.id,
+      clients: nextList,
+      message: 'Deleted "' + removed.clientName + '" from ' + sh.getName() + '.'
+    };
+  } finally {
+    try { lock.releaseLock(); } catch (_) {}
+  }
+}

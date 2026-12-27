@@ -169,6 +169,18 @@ const DEFAULT_SHEET_CATALOG = [
     autoSynced: false,
     modules: 'PF Submission Receipts Audit',
     description: 'Timestamped submission receipt audit log for PF applications.'
+  },
+  {
+    key: 'mushak66',
+    shortName: 'Mushak Challan 6.6',
+    legacyNames: ['Mushak 6.6', 'MushakChallan'],
+    category: 'ops',
+    tabColor: '#1d4ed8',
+    headerBg: '#1e3a8a',
+    keepVisible: false,
+    autoSynced: false,
+    modules: 'Developer Mushak Challan 6.6 Preparation & Client Directory',
+    description: 'Saved client details (Name, Address, BIN, Certificate No) and latest Mushak-6.3 invoice info for Mushak-6.6 certificates.'
   }
 ];
 

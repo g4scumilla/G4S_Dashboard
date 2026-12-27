@@ -70,6 +70,10 @@ import {
   refreshSheetTabsLanguage
 } from './sheetTabs.js';
 import {
+  initMushakChallanModule,
+  refreshMushakChallanLanguage
+} from './mushakChallan.js';
+import {
   initGuardInfoModule,
   refreshGuardInfoLanguage
 } from './guardInfo.js';
@@ -480,6 +484,9 @@ const els = {
   toolsSheetTabsLink: document.getElementById('tools-sheet-tabs-link'),
   toolsSheetTabsView: document.getElementById('tools-sheet-tabs-view'),
   toolsSheetTabsBackBtn: document.getElementById('stabs-back-btn'),
+  toolsMushakLink: document.getElementById('tools-mushak-challan-link'),
+  toolsMushakView: document.getElementById('tools-mushak-challan-view'),
+  toolsMushakBackBtn: document.getElementById('mc-back-btn'),
   toolsGuardInfoLink: document.getElementById('tools-guard-info-link'),
   toolsGuardInfoView: document.getElementById('tools-guard-info-view'),
   toolsGuardInfoBackBtn: document.getElementById('gi-back-btn'),
@@ -849,6 +856,13 @@ function init() {
   initSheetTabsModule({
     isDeveloperLoggedIn,
     t
+  });
+  initMushakChallanModule({
+    isDeveloperLoggedIn,
+    getApiUrl: getConfiguredUrl,
+    callApi: callAppsScript,
+    t,
+    recordMasterlog
   });
   initGuardInfoModule({
     appState: state,
@@ -2094,6 +2108,22 @@ function initToolsMenu() {
 
   if (els.toolsSheetTabsBackBtn) {
     els.toolsSheetTabsBackBtn.addEventListener('click', (event) => {
+      event.preventDefault();
+      navigateToHash('#tools');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  if (els.toolsMushakLink) {
+    els.toolsMushakLink.addEventListener('click', (event) => {
+      event.preventDefault();
+      navigateToHash('#tools-mushak-challan');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  if (els.toolsMushakBackBtn) {
+    els.toolsMushakBackBtn.addEventListener('click', (event) => {
       event.preventDefault();
       navigateToHash('#tools');
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -4837,6 +4867,7 @@ function applyLanguage(lang) {
   refreshNominalRollLanguage();
   refreshScriptRunnerLanguage();
   refreshSheetTabsLanguage();
+  refreshMushakChallanLanguage();
   refreshTrainingLanguage();
   refreshMasterlogsLanguage();
   refreshGuardInfoLanguage();
@@ -4961,6 +4992,7 @@ function canGoBackInPortal() {
     isBrimpRouteHash(hash) ||
     hash === '#tools-script-runner' ||
     hash === '#tools-sheet-tabs' ||
+    hash === '#tools-mushak-challan' ||
     hash === '#tools-guard-info' ||
     hash === '#tools-wages' ||
     isBackupRouteHash(hash) ||
@@ -5239,6 +5271,7 @@ function handleNavBack() {
       (!isDeveloperLoggedIn() || (hash === '#tools-brimp' && !brimpOpenedFromMenu))) ||
     hash === '#tools-script-runner' ||
     hash === '#tools-sheet-tabs' ||
+    hash === '#tools-mushak-challan' ||
     hash === '#tools-guard-info' ||
     hash === '#tools-wages' ||
     hash === '#tools-backup' ||
@@ -5350,6 +5383,7 @@ function syncMobileBottomNav(hash) {
     isBrimpRouteHash(normalized) ||
     normalized === '#tools-script-runner' ||
     normalized === '#tools-sheet-tabs' ||
+    normalized === '#tools-mushak-challan' ||
     normalized === '#tools-guard-info' ||
     normalized === '#tools-wages' ||
     isBackupRouteHash(normalized) ||
@@ -6061,6 +6095,7 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
       isFinanceRouteHash(hash) ||
       hash === '#tools-script-runner' ||
       hash === '#tools-sheet-tabs' ||
+      hash === '#tools-mushak-challan' ||
       hash === '#tools-guard-info' ||
       isBackupRouteHash(hash))
   ) {
@@ -6094,6 +6129,7 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
       hash === '#tools-limitations' ||
       hash === '#tools-script-runner' ||
       hash === '#tools-sheet-tabs' ||
+      hash === '#tools-mushak-challan' ||
       isBackupRouteHash(hash))
   ) {
     try {
@@ -6134,6 +6170,7 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
     isBrimpRouteHash(hash) ||
     hash === '#tools-script-runner' ||
     hash === '#tools-sheet-tabs' ||
+    hash === '#tools-mushak-challan' ||
     hash === '#tools-guard-info' ||
     hash === '#tools-wages' ||
     isBackupRouteHash(hash) ||
@@ -6184,6 +6221,7 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
       isBrimpRouteHash(hash) ||
       hash === '#tools-script-runner' ||
       hash === '#tools-sheet-tabs' ||
+      hash === '#tools-mushak-challan' ||
       hash === '#tools-guard-info' ||
       hash === '#tools-wages' ||
       isBackupRouteHash(hash) ||
@@ -6358,6 +6396,11 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
     window.dispatchEvent(new CustomEvent('g4s:open-sheet-tabs'));
     activeViewEl = els.toolsSheetTabsView;
     activeRouteKey = `sheet-tabs:${devOn ? 'dev' : 'guest'}`;
+  } else if (hash === '#tools-mushak-challan') {
+    showElement(els.toolsMushakView);
+    window.dispatchEvent(new CustomEvent('g4s:open-mushak-challan'));
+    activeViewEl = els.toolsMushakView;
+    activeRouteKey = `mushak-challan:${devOn ? 'dev' : 'guest'}`;
   } else if (hash === '#tools-guard-info') {
     showElement(els.toolsGuardInfoView);
     window.dispatchEvent(new CustomEvent('g4s:open-guard-info'));
