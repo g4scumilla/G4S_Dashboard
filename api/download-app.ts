@@ -12,13 +12,13 @@ const DOWNLOAD_TARGETS: Record<
     url: 'https://github.com/g4scumilla/PDF-Upload-Library/releases/download/pdf-library-v1/PF_Inclusion_App_Form.pdf',
     filename: 'PF_Inclusion_App_Form.pdf',
     contentType: 'application/pdf',
-    cacheControl: 'public, max-age=3600'
+    cacheControl: 'public, max-age=300, must-revalidate'
   },
   'rank-down': {
     url: 'https://github.com/g4scumilla/PDF-Upload-Library/releases/download/pdf-library-v1/Rank_Down_Form_Updated.pdf',
     filename: 'Rank_Down_Form_Updated.pdf',
     contentType: 'application/pdf',
-    cacheControl: 'public, max-age=3600'
+    cacheControl: 'public, max-age=300, must-revalidate'
   }
 };
 
@@ -46,7 +46,7 @@ export async function GET(request: Request): Promise<Response> {
       url: `${PDF_RELEASE_BASE}${encodeURIComponent(rawFile)}`,
       filename: rawFile,
       contentType: 'application/pdf',
-      cacheControl: 'public, max-age=3600'
+      cacheControl: 'public, max-age=300, must-revalidate'
     };
   } else {
     const docKey = (url.searchParams.get('doc') || 'apk').trim().toLowerCase();

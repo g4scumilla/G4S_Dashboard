@@ -244,18 +244,13 @@ async function printPdfViaWindowPrint(inlineUrl, docTitle, triggerBtn) {
 
   let ownedDoc = null;
   try {
-    let doc = null;
-    if (activePdfDoc && activePreviewState.inlineUrl === inlineUrl) {
-      doc = activePdfDoc;
-    } else {
-      const [pdfjsLib, blob] = await Promise.all([
-        loadPdfJs(),
-        getPdfBlobCached(inlineUrl)
-      ]);
-      const arrayBuf = await blob.arrayBuffer();
-      ownedDoc = await pdfjsLib.getDocument({ data: new Uint8Array(arrayBuf) }).promise;
-      doc = ownedDoc;
-    }
+    const [pdfjsLib, blob] = await Promise.all([
+      loadPdfJs(),
+      getPdfBlobCached(inlineUrl)
+    ]);
+    const arrayBuf = await blob.arrayBuffer();
+    ownedDoc = await pdfjsLib.getDocument({ data: new Uint8Array(arrayBuf) }).promise;
+    const doc = ownedDoc;
 
     const totalPages = doc.numPages || 0;
     if (totalPages <= 0) throw new Error('Empty PDF');
@@ -402,9 +397,11 @@ async function renderActivePdfPages(modal, renderId) {
   if (toolbar) toolbar.classList.toggle('hidden', totalPages <= 0);
   updatePreviewZoomUI(modal);
 
-  // Measure available width safely with a sensible fallback for initial modal open
-  const rawWidth = scrollWrap.clientWidth || Math.min(window.innerWidth - 36, 820);
-  const availWidth = Math.max(240, rawWidth - 24);
+  // Measure exact inner content width so 100% zoom fits cleanly with zero horizontal scrollbar
+  const cs = typeof window !== 'undefined' && window.getComputedStyle ? window.getComputedStyle(scrollWrap) : null;
+  const padX = cs ? (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0) : 24;
+  const rawWidth = scrollWrap.clientWidth || Math.min(window.innerWidth - 20, 820);
+  const availWidth = Math.max(220, rawWidth - padX - 4);
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
   try {
@@ -1081,6 +1078,7 @@ async function loadPdfLibraryList(showSuccessToast = false) {
     pdfState.authConfigured = Boolean(data.authConfigured);
     pdfState.loadedOnce = true;
     if (showSuccessToast) {
+      pdfBlobCache.clear();
       showBanner('success', tr('pdfu.refreshed', 'PDF list refreshed.'), 3000);
     } else if (pdfState.warning) {
       showBanner('warn', pdfState.warning);
@@ -1181,6 +1179,7 @@ async function handleUpload() {
       });
     }
 
+    pdfBlobCache.clear();
     pdfState.selectedFile = null;
     if (pdfState.els.fileInput) pdfState.els.fileInput.value = '';
     if (pdfState.els.filenameInput) pdfState.els.filenameInput.value = '';
@@ -1234,6 +1233,7 @@ async function handleDelete(filename) {
       });
     }
 
+    pdfBlobCache.clear();
     pdfState.pendingDeleteName = '';
     showBanner('success', data.message || tr('pdfu.deleted', 'PDF deleted.'), 4000);
     await loadPdfLibraryList(false);
