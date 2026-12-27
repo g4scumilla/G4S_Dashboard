@@ -181,6 +181,18 @@ const DEFAULT_SHEET_CATALOG = [
     autoSynced: false,
     modules: 'Developer Mushak Challan 6.6 Preparation & Client Directory',
     description: 'Saved client details (Name, Address, BIN, Certificate No) and latest Mushak-6.3 invoice info for Mushak-6.6 certificates.'
+  },
+  {
+    key: 'deadlines',
+    shortName: 'Deadline Reminders',
+    legacyNames: ['Deadlines', 'Reminders'],
+    category: 'ops',
+    tabColor: '#d97706',
+    headerBg: '#92400e',
+    keepVisible: false,
+    autoSynced: false,
+    modules: 'Developer Deadline Reminders & Recurring Checklist',
+    description: 'Tracks recurring branch deadlines (Mushak-6.6, PF cycle, wages, backups, renewals) with priority and completion status.'
   }
 ];
 

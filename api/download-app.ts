@@ -22,10 +22,36 @@ const DOWNLOAD_TARGETS: Record<
   }
 };
 
+const PDF_RELEASE_BASE =
+  'https://github.com/g4scumilla/PDF-Upload-Library/releases/download/pdf-library-v1/';
+const SAFE_PDF_FILENAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,115}\.pdf$/i;
+
+function isSafePdfFilename(name: string): boolean {
+  if (!SAFE_PDF_FILENAME_RE.test(name)) return false;
+  if (name.includes('..') || name.includes('/') || name.includes('\\')) return false;
+  return true;
+}
+
 export async function GET(request: Request): Promise<Response> {
   const url = new URL(request.url);
-  const docKey = (url.searchParams.get('doc') || 'apk').trim().toLowerCase();
-  const target = DOWNLOAD_TARGETS[docKey];
+  const rawFile = (url.searchParams.get('file') || '').trim();
+
+  let target: { url: string; filename: string; contentType: string; cacheControl: string } | undefined;
+
+  if (rawFile) {
+    if (!isSafePdfFilename(rawFile)) {
+      return Response.json({ ok: false, error: 'Invalid PDF filename.' }, { status: 400 });
+    }
+    target = {
+      url: `${PDF_RELEASE_BASE}${encodeURIComponent(rawFile)}`,
+      filename: rawFile,
+      contentType: 'application/pdf',
+      cacheControl: 'public, max-age=3600'
+    };
+  } else {
+    const docKey = (url.searchParams.get('doc') || 'apk').trim().toLowerCase();
+    target = DOWNLOAD_TARGETS[docKey];
+  }
 
   if (!target) {
     return Response.json({ ok: false, error: 'Unknown download resource.' }, { status: 404 });

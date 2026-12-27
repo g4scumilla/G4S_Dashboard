@@ -1,0 +1,661 @@
+/**
+ * Developer PDF Library Upload Module (pdfLibrary.js)
+ * Features:
+ *  - Lists all .pdf files from g4scumilla/PDF-Upload-Library release "pdf-library-v1"
+ *  - Uploads / replaces PDFs (<= 4 MB) securely via /api/pdf-library (server holds GitHub token)
+ *  - Inline-confirmed delete (no window.confirm / window.alert)
+ *  - Automatically populates "Download Official Form" (#tools-download-view)
+ */
+
+const SESSION_KEY_STORAGE = 'g4s_pdf_upload_key_session_v1';
+const MAX_PDF_BYTES = 4 * 1024 * 1024;
+const SAFE_PDF_FILENAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,115}\.pdf$/i;
+
+const BUILT_IN_LABELS = {
+  'PF_Inclusion_App_Form.pdf': {
+    en: 'PF Inclusion Form',
+    bn: 'পিএফ অন্তর্ভুক্তি ফরম'
+  },
+  'Rank_Down_Form_Updated.pdf': {
+    en: 'Rank Down Form',
+    bn: 'র‍্যাংক ডাউন ফরম'
+  }
+};
+
+const pdfState = {
+  deps: {
+    isDeveloperLoggedIn: () => false,
+    t: (k) => k,
+    getLang: () => 'en',
+    recordMasterlog: null
+  },
+  els: {},
+  initialized: false,
+  files: [],
+  source: 'default',
+  warning: '',
+  uploadConfigured: true,
+  authConfigured: true,
+  loading: false,
+  uploading: false,
+  deletingName: '',
+  pendingDeleteName: '',
+  selectedFile: null,
+  bannerTimer: null,
+  loadedOnce: false
+};
+
+function tr(key, fallback, vars = null) {
+  let text = fallback;
+  if (typeof pdfState.deps.t === 'function') {
+    const res = pdfState.deps.t(key);
+    if (res && res !== key) text = res;
+  }
+  if (vars && typeof text === 'string') {
+    Object.keys(vars).forEach((k) => {
+      text = text.replace(new RegExp(`\\{${k}\\}`, 'g'), String(vars[k] ?? ''));
+    });
+  }
+  return text;
+}
+
+function escapeHtml(raw) {
+  return String(raw == null ? '' : raw)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function safeDownloadHref(url) {
+  const s = String(url || '').trim();
+  if (s.startsWith('/api/download-app?')) return s;
+  return '#tools-download';
+}
+
+function formatBytes(bytes) {
+  const n = Number(bytes || 0);
+  if (!Number.isFinite(n) || n <= 0) return '';
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  return `${(n / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function formatDateShort(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+function humanizeFilename(filename) {
+  const lang = typeof pdfState.deps.getLang === 'function' ? pdfState.deps.getLang() : 'en';
+  const builtIn = BUILT_IN_LABELS[filename];
+  if (builtIn) return lang === 'bn' ? builtIn.bn : builtIn.en;
+  return String(filename || '')
+    .replace(/\.pdf$/i, '')
+    .replace(/[_-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function sanitizeClientFilename(raw) {
+  const base = String(raw || '')
+    .trim()
+    .replace(/\\/g, '/')
+    .split('/')
+    .pop() || '';
+  const cleaned = base
+    .replace(/\s+/g, '_')
+    .replace(/[^A-Za-z0-9._-]/g, '')
+    .replace(/\.{2,}/g, '_')
+    .replace(/^[._-]+/, '');
+  if (!cleaned) return '';
+  const withExt = cleaned.toLowerCase().endsWith('.pdf') ? cleaned : `${cleaned}.pdf`;
+  if (withExt.length > 120) {
+    return `${withExt.slice(0, -4).slice(0, 116)}.pdf`;
+  }
+  return SAFE_PDF_FILENAME_RE.test(withExt) ? withExt : '';
+}
+
+function getSavedSessionKey() {
+  try {
+    return sessionStorage.getItem(SESSION_KEY_STORAGE) || '';
+  } catch {
+    return '';
+  }
+}
+
+function setSavedSessionKey(val) {
+  try {
+    if (val) sessionStorage.setItem(SESSION_KEY_STORAGE, val);
+    else sessionStorage.removeItem(SESSION_KEY_STORAGE);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function getCurrentPasscode() {
+  const inputVal = String(pdfState.els.passcodeInput?.value || '').trim();
+  if (inputVal) return inputVal;
+  return getSavedSessionKey().trim();
+}
+
+function showBanner(kind, message, autoHideMs = 0) {
+  const banner = pdfState.els.banner;
+  const textEl = pdfState.els.bannerText;
+  if (!banner || !textEl) return;
+  if (pdfState.bannerTimer) {
+    clearTimeout(pdfState.bannerTimer);
+    pdfState.bannerTimer = null;
+  }
+  if (!message) {
+    banner.classList.add('hidden');
+    textEl.textContent = '';
+    return;
+  }
+  banner.className = `pdfu-banner pdfu-banner-${kind}`;
+  textEl.textContent = message;
+  banner.classList.remove('hidden');
+  if (autoHideMs > 0) {
+    pdfState.bannerTimer = setTimeout(() => {
+      banner.classList.add('hidden');
+      pdfState.bannerTimer = null;
+    }, autoHideMs);
+  }
+}
+
+function syncGate() {
+  const devOn = Boolean(pdfState.deps.isDeveloperLoggedIn && pdfState.deps.isDeveloperLoggedIn());
+  if (pdfState.els.gate) pdfState.els.gate.classList.toggle('hidden', devOn);
+  if (pdfState.els.workspace) pdfState.els.workspace.classList.toggle('hidden', !devOn);
+  return devOn;
+}
+
+function renderSetupNotice() {
+  const el = pdfState.els.setupNotice;
+  if (!el) return;
+  const missing = [];
+  if (!pdfState.uploadConfigured) missing.push('GITHUB_PDF_TOKEN');
+  if (!pdfState.authConfigured) missing.push('PDF_UPLOAD_PASSCODE');
+  if (missing.length === 0) {
+    el.classList.add('hidden');
+    el.innerHTML = '';
+    return;
+  }
+  const names = missing.map((m) => `<code>${escapeHtml(m)}</code>`).join(' &amp; ');
+  el.innerHTML = `
+    <strong>${escapeHtml(tr('pdfu.setupTitle', 'One-time server setup needed'))}</strong>
+    <p>${tr('pdfu.setupBody', 'To enable PDF upload & delete, add these server Environment Variables (in Vercel Project Settings → Environment Variables, then redeploy):')} ${names}</p>
+    <p class="pdfu-setup-hint">${escapeHtml(tr('pdfu.setupHint', 'Viewing and downloading existing PDFs already works.'))}</p>
+  `;
+  el.classList.remove('hidden');
+}
+
+function renderDownloadCentreList() {
+  const listEl = document.querySelector('#tools-download-view .tools-link-list');
+  if (!listEl || !Array.isArray(pdfState.files) || pdfState.files.length === 0) return;
+
+  const subFallback = tr('tools.dl.sub', 'PDF Document · Tap to download');
+  listEl.innerHTML = pdfState.files
+    .map((item) => {
+      const safeName = escapeHtml(item.name);
+      const href = escapeHtml(safeDownloadHref(item.downloadUrl));
+      const title = escapeHtml(humanizeFilename(item.name));
+      const sizeText = formatBytes(item.size);
+      const subText = escapeHtml(sizeText ? `PDF · ${sizeText}` : subFallback);
+      return `
+        <a href="${href}" download="${safeName}" class="tools-link-row">
+          <span class="tools-link-left">
+            <span class="tools-pdf-badge" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"></path>
+                <path d="M14 2v6h6"></path>
+                <path d="M12 18v-6"></path>
+                <path d="m9 15 3 3 3-3"></path>
+              </svg>
+            </span>
+            <span class="tools-link-meta">
+              <span class="tools-link-title">${title}</span>
+              <span class="tools-link-sub">${subText}</span>
+            </span>
+          </span>
+          <svg class="tools-action-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+        </a>
+      `;
+    })
+    .join('');
+}
+
+function renderFilesList() {
+  const listEl = pdfState.els.list;
+  const countEl = pdfState.els.count;
+  if (countEl) {
+    countEl.textContent = String(pdfState.files.length);
+  }
+  if (!listEl) return;
+
+  if (pdfState.loading) {
+    listEl.innerHTML = `<div class="pdfu-empty">${escapeHtml(tr('pdfu.loading', 'Loading PDF library...'))}</div>`;
+    return;
+  }
+
+  if (!pdfState.files.length) {
+    listEl.innerHTML = `<div class="pdfu-empty">${escapeHtml(tr('pdfu.empty', 'No PDF files found in the release yet.'))}</div>`;
+    return;
+  }
+
+  listEl.innerHTML = pdfState.files
+    .map((item) => {
+      const safeName = escapeHtml(item.name);
+      const title = escapeHtml(humanizeFilename(item.name));
+      const href = escapeHtml(safeDownloadHref(item.downloadUrl));
+      const metaParts = [];
+      const sizeStr = formatBytes(item.size);
+      const dateStr = formatDateShort(item.updatedAt);
+      if (sizeStr) metaParts.push(sizeStr);
+      if (dateStr) metaParts.push(dateStr);
+      const metaLine = escapeHtml(metaParts.length ? metaParts.join(' · ') : item.name);
+      const isConfirming = pdfState.pendingDeleteName === item.name;
+      const isDeleting = pdfState.deletingName === item.name;
+      const canDelete = pdfState.source === 'github' && Boolean(item.id);
+
+      const actionButtons = isConfirming
+        ? `
+          <button type="button" class="pdfu-btn-danger-sm" data-pdfu-confirm-del="${safeName}" ${isDeleting ? 'disabled' : ''}>
+            ${escapeHtml(isDeleting ? tr('pdfu.deleting', 'Deleting...') : tr('pdfu.confirmDelete', 'Confirm'))}
+          </button>
+          <button type="button" class="pdfu-btn-ghost-sm" data-pdfu-cancel-del="${safeName}" ${isDeleting ? 'disabled' : ''}>
+            ${escapeHtml(tr('pdfu.cancel', 'Cancel'))}
+          </button>
+        `
+        : `
+          <a href="${href}" download="${safeName}" class="pdfu-btn-ghost-sm">${escapeHtml(tr('pdfu.download', 'Download'))}</a>
+          ${canDelete ? `<button type="button" class="pdfu-btn-del-outline-sm" data-pdfu-ask-del="${safeName}">${escapeHtml(tr('pdfu.delete', 'Delete'))}</button>` : ''}
+        `;
+
+      return `
+        <div class="pdfu-file-row">
+          <div class="pdfu-file-main">
+            <span class="pdfu-file-badge" aria-hidden="true">PDF</span>
+            <div class="pdfu-file-info">
+              <div class="pdfu-file-title">${title}</div>
+              <div class="pdfu-file-sub">${safeName}</div>
+              <div class="pdfu-file-meta">${metaLine}</div>
+            </div>
+          </div>
+          <div class="pdfu-file-actions">
+            ${actionButtons}
+          </div>
+        </div>
+      `;
+    })
+    .join('');
+}
+
+function updateSelectedFilePreview() {
+  const preview = pdfState.els.filePreview;
+  const nameInput = pdfState.els.filenameInput;
+  const file = pdfState.selectedFile;
+  if (!preview) return;
+
+  if (!file) {
+    preview.classList.add('hidden');
+    preview.textContent = '';
+    return;
+  }
+
+  const sanitized = sanitizeClientFilename(nameInput?.value || file.name);
+  const tooBig = file.size > MAX_PDF_BYTES;
+  const sizeLabel = formatBytes(file.size) || `${file.size} B`;
+  preview.className = `pdfu-file-preview ${tooBig ? 'is-error' : ''}`;
+  preview.textContent = tooBig
+    ? tr('pdfu.fileTooBig', 'Selected file is {size}. Maximum allowed size is 4 MB.', { size: sizeLabel })
+    : tr('pdfu.fileReady', 'Ready: {name} ({size})', { name: sanitized || file.name, size: sizeLabel });
+  preview.classList.remove('hidden');
+}
+
+export async function refreshDownloadCentrePdfList() {
+  try {
+    const resp = await fetch('/api/pdf-library', { cache: 'no-store' });
+    if (!resp.ok) return;
+    const data = await resp.json();
+    if (!data || !data.ok || !Array.isArray(data.files)) return;
+    pdfState.files = data.files;
+    pdfState.source = data.source || 'github';
+    pdfState.warning = data.warning || '';
+    pdfState.uploadConfigured = Boolean(data.uploadConfigured);
+    pdfState.authConfigured = Boolean(data.authConfigured);
+    pdfState.loadedOnce = true;
+    renderDownloadCentreList();
+    renderSetupNotice();
+    renderFilesList();
+  } catch {
+    // Keep built-in fallback links already in HTML
+  }
+}
+
+async function loadPdfLibraryList(showSuccessToast = false) {
+  pdfState.loading = true;
+  renderFilesList();
+  try {
+    const resp = await fetch('/api/pdf-library', { cache: 'no-store' });
+    const data = await resp.json();
+    if (!resp.ok || !data || !data.ok) {
+      throw new Error((data && data.error) || 'Could not load PDF list.');
+    }
+    pdfState.files = Array.isArray(data.files) ? data.files : [];
+    pdfState.source = data.source || 'github';
+    pdfState.warning = data.warning || '';
+    pdfState.uploadConfigured = Boolean(data.uploadConfigured);
+    pdfState.authConfigured = Boolean(data.authConfigured);
+    pdfState.loadedOnce = true;
+    if (showSuccessToast) {
+      showBanner('success', tr('pdfu.refreshed', 'PDF list refreshed.'), 3000);
+    } else if (pdfState.warning) {
+      showBanner('warn', pdfState.warning);
+    }
+  } catch (err) {
+    showBanner('error', err instanceof Error ? err.message : 'Could not load PDF list.');
+  } finally {
+    pdfState.loading = false;
+    renderSetupNotice();
+    renderFilesList();
+    renderDownloadCentreList();
+  }
+}
+
+function readFileAsBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Could not read the selected file.'));
+    reader.onload = () => {
+      const result = String(reader.result || '');
+      const commaIdx = result.indexOf(',');
+      resolve(commaIdx >= 0 ? result.slice(commaIdx + 1) : result);
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+async function handleUpload() {
+  if (pdfState.uploading) return;
+  const file = pdfState.selectedFile;
+  if (!file) {
+    showBanner('error', tr('pdfu.pickFileFirst', 'Please choose a PDF file first.'));
+    return;
+  }
+  const isPdfType = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+  if (!isPdfType) {
+    showBanner('error', tr('pdfu.onlyPdf', 'Please select a valid .pdf file.'));
+    return;
+  }
+  if (file.size > MAX_PDF_BYTES) {
+    showBanner('error', tr('pdfu.tooLarge', 'File exceeds the 4 MB upload limit. Please compress the PDF and try again.'));
+    return;
+  }
+
+  const passcode = getCurrentPasscode();
+  if (!passcode) {
+    showBanner('error', tr('pdfu.needPasscode', 'Enter your Upload Passcode before uploading.'));
+    pdfState.els.passcodeInput?.focus();
+    return;
+  }
+
+  const filename = sanitizeClientFilename(pdfState.els.filenameInput?.value || file.name);
+  if (!filename) {
+    showBanner('error', tr('pdfu.invalidName', 'Please enter a valid PDF filename.'));
+    return;
+  }
+
+  if (pdfState.els.rememberCheck?.checked) {
+    setSavedSessionKey(passcode);
+  } else {
+    setSavedSessionKey('');
+  }
+
+  pdfState.uploading = true;
+  if (pdfState.els.uploadBtn) {
+    pdfState.els.uploadBtn.disabled = true;
+    pdfState.els.uploadBtn.textContent = tr('pdfu.uploading', 'Uploading...');
+  }
+  showBanner('info', tr('pdfu.uploadingMsg', 'Uploading "{name}" to GitHub release...', { name: filename }));
+
+  try {
+    const dataBase64 = await readFileAsBase64(file);
+    const resp = await fetch('/api/pdf-library', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Upload-Key': passcode
+      },
+      body: JSON.stringify({
+        filename,
+        dataBase64,
+        replace: Boolean(pdfState.els.replaceCheck?.checked)
+      })
+    });
+    const data = await resp.json();
+    if (!resp.ok || !data || !data.ok) {
+      throw new Error((data && data.error) || `Upload failed (${resp.status}).`);
+    }
+
+    if (typeof pdfState.deps.recordMasterlog === 'function') {
+      pdfState.deps.recordMasterlog({
+        category: 'system',
+        module: 'PDF Library Upload',
+        action: pdfState.els.replaceCheck?.checked ? 'Uploaded/Replaced PDF' : 'Uploaded PDF',
+        status: 'success',
+        target: filename,
+        details: `Size: ${formatBytes(file.size)}`
+      });
+    }
+
+    pdfState.selectedFile = null;
+    if (pdfState.els.fileInput) pdfState.els.fileInput.value = '';
+    if (pdfState.els.filenameInput) pdfState.els.filenameInput.value = '';
+    updateSelectedFilePreview();
+    showBanner('success', data.message || tr('pdfu.uploaded', 'PDF uploaded successfully.'), 5000);
+    await loadPdfLibraryList(false);
+  } catch (err) {
+    showBanner('error', err instanceof Error ? err.message : 'Upload failed.');
+  } finally {
+    pdfState.uploading = false;
+    if (pdfState.els.uploadBtn) {
+      pdfState.els.uploadBtn.disabled = false;
+      pdfState.els.uploadBtn.textContent = tr('pdfu.uploadBtn', 'Upload PDF');
+    }
+  }
+}
+
+async function handleDelete(filename) {
+  if (!filename || pdfState.deletingName) return;
+  const passcode = getCurrentPasscode();
+  if (!passcode) {
+    showBanner('error', tr('pdfu.needPasscodeDel', 'Enter your Upload Passcode before deleting a PDF.'));
+    pdfState.els.passcodeInput?.focus();
+    return;
+  }
+  if (pdfState.els.rememberCheck?.checked) {
+    setSavedSessionKey(passcode);
+  }
+
+  pdfState.deletingName = filename;
+  renderFilesList();
+  try {
+    const resp = await fetch(`/api/pdf-library?name=${encodeURIComponent(filename)}`, {
+      method: 'DELETE',
+      headers: {
+        'X-Upload-Key': passcode
+      }
+    });
+    const data = await resp.json();
+    if (!resp.ok || !data || !data.ok) {
+      throw new Error((data && data.error) || `Delete failed (${resp.status}).`);
+    }
+
+    if (typeof pdfState.deps.recordMasterlog === 'function') {
+      pdfState.deps.recordMasterlog({
+        category: 'system',
+        module: 'PDF Library Upload',
+        action: 'Deleted PDF',
+        status: 'info',
+        target: filename
+      });
+    }
+
+    pdfState.pendingDeleteName = '';
+    showBanner('success', data.message || tr('pdfu.deleted', 'PDF deleted.'), 4000);
+    await loadPdfLibraryList(false);
+  } catch (err) {
+    showBanner('error', err instanceof Error ? err.message : 'Delete failed.');
+  } finally {
+    pdfState.deletingName = '';
+    renderFilesList();
+  }
+}
+
+function bindEvents() {
+  const { fileInput, dropzone, filenameInput, uploadBtn, refreshBtn, list, rememberCheck, passcodeInput } = pdfState.els;
+
+  if (fileInput) {
+    fileInput.addEventListener('change', () => {
+      const f = fileInput.files && fileInput.files[0];
+      pdfState.selectedFile = f || null;
+      if (f && filenameInput) {
+        filenameInput.value = sanitizeClientFilename(f.name);
+      }
+      updateSelectedFilePreview();
+    });
+  }
+
+  if (dropzone && fileInput) {
+    ['dragenter', 'dragover'].forEach((evt) => {
+      dropzone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        dropzone.classList.add('is-drag');
+      });
+    });
+    ['dragleave', 'drop'].forEach((evt) => {
+      dropzone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        dropzone.classList.remove('is-drag');
+      });
+    });
+    dropzone.addEventListener('drop', (e) => {
+      const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (!f) return;
+      pdfState.selectedFile = f;
+      if (filenameInput) filenameInput.value = sanitizeClientFilename(f.name);
+      updateSelectedFilePreview();
+    });
+  }
+
+  if (filenameInput) {
+    filenameInput.addEventListener('input', updateSelectedFilePreview);
+  }
+
+  if (uploadBtn) {
+    uploadBtn.addEventListener('click', () => {
+      void handleUpload();
+    });
+  }
+
+  if (refreshBtn) {
+    refreshBtn.addEventListener('click', () => {
+      void loadPdfLibraryList(true);
+    });
+  }
+
+  if (rememberCheck && passcodeInput) {
+    rememberCheck.addEventListener('change', () => {
+      if (!rememberCheck.checked) setSavedSessionKey('');
+      else if (passcodeInput.value.trim()) setSavedSessionKey(passcodeInput.value.trim());
+    });
+  }
+
+  if (list) {
+    list.addEventListener('click', (e) => {
+      const target = e.target instanceof Element ? e.target : null;
+      if (!target) return;
+
+      const askBtn = target.closest('[data-pdfu-ask-del]');
+      if (askBtn) {
+        pdfState.pendingDeleteName = askBtn.getAttribute('data-pdfu-ask-del') || '';
+        renderFilesList();
+        return;
+      }
+
+      const cancelBtn = target.closest('[data-pdfu-cancel-del]');
+      if (cancelBtn) {
+        pdfState.pendingDeleteName = '';
+        renderFilesList();
+        return;
+      }
+
+      const confirmBtn = target.closest('[data-pdfu-confirm-del]');
+      if (confirmBtn) {
+        const name = confirmBtn.getAttribute('data-pdfu-confirm-del') || '';
+        void handleDelete(name);
+      }
+    });
+  }
+
+  window.addEventListener('g4s:open-pdf-upload', () => {
+    const devOn = syncGate();
+    if (!devOn) return;
+    const saved = getSavedSessionKey();
+    if (saved && pdfState.els.passcodeInput && !pdfState.els.passcodeInput.value) {
+      pdfState.els.passcodeInput.value = saved;
+      if (pdfState.els.rememberCheck) pdfState.els.rememberCheck.checked = true;
+    }
+    if (!pdfState.loadedOnce) {
+      void loadPdfLibraryList(false);
+    } else {
+      renderSetupNotice();
+      renderFilesList();
+    }
+  });
+}
+
+export function initPdfLibraryModule(deps = {}) {
+  pdfState.deps = { ...pdfState.deps, ...deps };
+  pdfState.els = {
+    view: document.getElementById('tools-pdf-upload-view'),
+    gate: document.getElementById('pdfu-gate'),
+    workspace: document.getElementById('pdfu-workspace'),
+    setupNotice: document.getElementById('pdfu-setup-notice'),
+    banner: document.getElementById('pdfu-banner'),
+    bannerText: document.getElementById('pdfu-banner-text'),
+    dropzone: document.getElementById('pdfu-dropzone'),
+    fileInput: document.getElementById('pdfu-file-input'),
+    filePreview: document.getElementById('pdfu-file-preview'),
+    filenameInput: document.getElementById('pdfu-filename-input'),
+    replaceCheck: document.getElementById('pdfu-replace-check'),
+    passcodeInput: document.getElementById('pdfu-passcode-input'),
+    rememberCheck: document.getElementById('pdfu-remember-check'),
+    uploadBtn: document.getElementById('pdfu-upload-btn'),
+    refreshBtn: document.getElementById('pdfu-refresh-btn'),
+    count: document.getElementById('pdfu-count'),
+    list: document.getElementById('pdfu-list')
+  };
+
+  if (!pdfState.initialized && pdfState.els.view) {
+    pdfState.initialized = true;
+    bindEvents();
+  }
+
+  void refreshDownloadCentrePdfList();
+}
+
+export function refreshPdfLibraryLanguage() {
+  renderSetupNotice();
+  renderFilesList();
+  renderDownloadCentreList();
+  updateSelectedFilePreview();
+}

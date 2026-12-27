@@ -147,6 +147,9 @@ function doGet(e) {
     if (action === 'mushaklist') {
       return attJsonResponse_(handleMushakList_());
     }
+    if (action === 'deadlinelist') {
+      return attJsonResponse_(handleDeadlineList_());
+    }
 
     return attJsonResponse_({
       ok: false,
@@ -293,6 +296,15 @@ function doPost(e) {
     }
     if (action === 'mushakdelete') {
       return attJsonResponse_(handleMushakDelete_(payload));
+    }
+    if (action === 'deadlinelist') {
+      return attJsonResponse_(handleDeadlineList_());
+    }
+    if (action === 'deadlinesave') {
+      return attJsonResponse_(handleDeadlineSave_(payload));
+    }
+    if (action === 'deadlinedelete') {
+      return attJsonResponse_(handleDeadlineDelete_(payload));
     }
 
     return attJsonResponse_({
@@ -480,6 +492,18 @@ const SHEET_CATALOG_ = [
     autoSynced: false,
     modules: 'Developer Mushak Challan 6.6 Preparation & Client Directory',
     description: 'Saved client details (Name, Address, BIN, Certificate No) and latest Mushak-6.3 invoice info for Mushak-6.6 certificates.'
+  },
+  {
+    key: 'deadlines',
+    shortName: 'Deadline Reminders',
+    legacyNames: ['Deadlines', 'Reminders'],
+    category: 'ops',
+    tabColor: '#d97706',
+    headerBg: '#92400e',
+    keepVisible: false,
+    autoSynced: false,
+    modules: 'Developer Deadline Reminders & Recurring Checklist',
+    description: 'Tracks recurring branch deadlines (Mushak-6.6, PF cycle, wages, backups, renewals) with priority and completion status.'
   }
 ];
 
@@ -13643,6 +13667,275 @@ function handleMushakDelete_(payload) {
       removedId: removed.id,
       clients: nextList,
       message: 'Deleted "' + removed.clientName + '" from ' + sh.getName() + '.'
+    };
+  } finally {
+    try { lock.releaseLock(); } catch (_) {}
+  }
+}
+
+// ============================================================================
+// Developer Deadline Reminders ("Deadline Reminders" tab)
+// ============================================================================
+const DEADLINE_TAB_NAME_ = 'Deadline Reminders';
+const DEADLINE_LEGACY_TABS_ = ['Deadlines', 'Reminders'];
+const DEADLINE_HEADERS_ = [
+  'ID',
+  'Title',
+  'Due Date',
+  'Category',
+  'Repeat',
+  'Priority',
+  'Status',
+  'Notes',
+  'Completed At',
+  'Updated At'
+];
+const DEADLINE_COL_WIDTHS_ = [95, 240, 120, 130, 100, 95, 95, 280, 155, 155];
+
+function getOrCreateDeadlineSheet_(ss) {
+  const targetSs = ss || getPfSpreadsheet_();
+  let sh = resolveSheetByAliases_(targetSs, DEADLINE_TAB_NAME_, DEADLINE_LEGACY_TABS_, 'deadlines');
+  const isNew = !sh;
+  if (!sh) {
+    sh = targetSs.insertSheet(DEADLINE_TAB_NAME_);
+  }
+  const colCount = DEADLINE_HEADERS_.length;
+  ensureSheetGridCapacity_(sh, 2, colCount);
+
+  if (isNew || sh.getLastRow() < 1) {
+    sh.getRange(1, 1, 1, colCount)
+      .setValues([DEADLINE_HEADERS_])
+      .setFontFamily('Calibri')
+      .setFontSize(10.5)
+      .setFontWeight('bold')
+      .setFontColor('#ffffff')
+      .setBackground('#92400e')
+      .setHorizontalAlignment('left')
+      .setVerticalAlignment('middle');
+    sh.setRowHeight(1, 26);
+    sh.setFrozenRows(1);
+    for (let c = 0; c < DEADLINE_COL_WIDTHS_.length; c++) {
+      sh.setColumnWidth(c + 1, DEADLINE_COL_WIDTHS_[c]);
+    }
+    try { sh.setTabColor('#d97706'); } catch (_) {}
+  }
+  applyManagedSheetAutoState_(sh, 'deadlines');
+  return sh;
+}
+
+function deadlineCleanCell_(raw) {
+  return String(raw == null ? '' : raw).replace(/\r\n/g, ' ').replace(/\n/g, ' ').trim();
+}
+
+function deadlineSafeText_(raw) {
+  const cleaned = deadlineCleanCell_(raw);
+  return nrSafeCellText_(cleaned);
+}
+
+function deadlineReadItems_(sh) {
+  const lastRow = sh.getLastRow();
+  if (lastRow < 2) return [];
+  const rows = sh.getRange(2, 1, lastRow - 1, DEADLINE_HEADERS_.length).getDisplayValues();
+  const list = [];
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i];
+    const title = deadlineCleanCell_(r[1]);
+    if (!title) continue;
+    list.push({
+      id: deadlineCleanCell_(r[0]) || ('DL-' + String(i + 1).padStart(3, '0')),
+      title: title,
+      dueDate: deadlineCleanCell_(r[2]),
+      category: deadlineCleanCell_(r[3]) || 'General',
+      repeat: deadlineCleanCell_(r[4]).toLowerCase() || 'none',
+      priority: deadlineCleanCell_(r[5]).toLowerCase() || 'normal',
+      status: deadlineCleanCell_(r[6]).toLowerCase() === 'done' ? 'done' : 'pending',
+      notes: deadlineCleanCell_(r[7]),
+      completedAt: deadlineCleanCell_(r[8]),
+      updatedAt: deadlineCleanCell_(r[9])
+    });
+  }
+  return list;
+}
+
+function deadlineWriteItems_(sh, items) {
+  const colCount = DEADLINE_HEADERS_.length;
+  const maxRows = Math.max(sh.getMaxRows(), items.length + 2);
+  ensureSheetGridCapacity_(sh, maxRows, colCount);
+
+  const existingRows = sh.getLastRow();
+  if (existingRows >= 2) {
+    sh.getRange(2, 1, existingRows - 1, colCount).clearContent();
+  }
+
+  if (items.length === 0) return;
+
+  const data = [];
+  for (let i = 0; i < items.length; i++) {
+    const d = items[i];
+    data.push([
+      deadlineSafeText_(d.id),
+      deadlineSafeText_(d.title),
+      deadlineSafeText_(d.dueDate),
+      deadlineSafeText_(d.category || 'General'),
+      deadlineSafeText_(d.repeat || 'none'),
+      deadlineSafeText_(d.priority || 'normal'),
+      deadlineSafeText_(d.status === 'done' ? 'done' : 'pending'),
+      deadlineSafeText_(d.notes),
+      deadlineSafeText_(d.completedAt),
+      deadlineSafeText_(d.updatedAt)
+    ]);
+  }
+
+  const range = sh.getRange(2, 1, data.length, colCount);
+  range.setNumberFormat('@');
+  range.setValues(data);
+  range.setFontFamily('Calibri')
+    .setFontSize(10)
+    .setVerticalAlignment('middle');
+}
+
+function handleDeadlineList_() {
+  const ss = getPfSpreadsheet_();
+  const sh = getOrCreateDeadlineSheet_(ss);
+  const items = deadlineReadItems_(sh);
+  return {
+    ok: true,
+    tabName: sh.getName(),
+    items: items
+  };
+}
+
+function handleDeadlineSave_(payload) {
+  const p = payload && payload.item ? payload.item : (payload || {});
+  const title = deadlineCleanCell_(p.title);
+  if (!title) {
+    return {
+      ok: false,
+      code: 'VALIDATION_ERROR',
+      message: 'Reminder title is required.'
+    };
+  }
+  const dueDate = deadlineCleanCell_(p.dueDate);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) {
+    return {
+      ok: false,
+      code: 'VALIDATION_ERROR',
+      message: 'Due date must use YYYY-MM-DD format.'
+    };
+  }
+
+  const allowedRepeats = { none: true, monthly: true, quarterly: true, yearly: true };
+  const rawRepeat = deadlineCleanCell_(p.repeat).toLowerCase();
+  const repeat = allowedRepeats[rawRepeat] ? rawRepeat : 'none';
+
+  const allowedPriorities = { high: true, normal: true, low: true };
+  const rawPriority = deadlineCleanCell_(p.priority).toLowerCase();
+  const priority = allowedPriorities[rawPriority] ? rawPriority : 'normal';
+
+  const status = deadlineCleanCell_(p.status).toLowerCase() === 'done' ? 'done' : 'pending';
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const ss = getPfSpreadsheet_();
+    const sh = getOrCreateDeadlineSheet_(ss);
+    const list = deadlineReadItems_(sh);
+    const requestedId = deadlineCleanCell_(p.id);
+    let matchIdx = -1;
+    if (requestedId) {
+      for (let i = 0; i < list.length; i++) {
+        if (list[i].id.toLowerCase() === requestedId.toLowerCase()) {
+          matchIdx = i;
+          break;
+        }
+      }
+    }
+
+    let nextId = requestedId;
+    if (!nextId) {
+      let maxNum = 0;
+      for (let k = 0; k < list.length; k++) {
+        const m = String(list[k].id || '').match(/(\d+)$/);
+        if (m) {
+          const n = parseInt(m[1], 10);
+          if (isFinite(n) && n > maxNum) maxNum = n;
+        }
+      }
+      nextId = 'DL-' + String(maxNum + 1).padStart(3, '0');
+    }
+
+    const nowStr = Utilities.formatDate(new Date(), ATT_CONFIG.TIMEZONE, 'dd-MMM-yyyy, hh:mm a');
+    const saved = {
+      id: nextId,
+      title: title,
+      dueDate: dueDate,
+      category: deadlineCleanCell_(p.category) || 'General',
+      repeat: repeat,
+      priority: priority,
+      status: status,
+      notes: deadlineCleanCell_(p.notes),
+      completedAt: deadlineCleanCell_(p.completedAt),
+      updatedAt: nowStr
+    };
+
+    if (matchIdx >= 0) {
+      list[matchIdx] = saved;
+    } else {
+      list.unshift(saved);
+    }
+
+    deadlineWriteItems_(sh, list);
+    return {
+      ok: true,
+      tabName: sh.getName(),
+      item: saved,
+      items: list,
+      message: (matchIdx >= 0 ? 'Updated' : 'Added') + ' "' + title + '" in ' + sh.getName() + '.'
+    };
+  } finally {
+    try { lock.releaseLock(); } catch (_) {}
+  }
+}
+
+function handleDeadlineDelete_(payload) {
+  const id = deadlineCleanCell_(payload && payload.id);
+  if (!id) {
+    return {
+      ok: false,
+      code: 'VALIDATION_ERROR',
+      message: 'Reminder ID is required.'
+    };
+  }
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const ss = getPfSpreadsheet_();
+    const sh = getOrCreateDeadlineSheet_(ss);
+    const list = deadlineReadItems_(sh);
+    const nextList = [];
+    let removed = null;
+    for (let i = 0; i < list.length; i++) {
+      if (list[i].id.toLowerCase() === id.toLowerCase()) {
+        removed = list[i];
+      } else {
+        nextList.push(list[i]);
+      }
+    }
+    if (!removed) {
+      return {
+        ok: false,
+        code: 'NOT_FOUND',
+        message: 'Reminder not found in ' + sh.getName() + '.'
+      };
+    }
+    deadlineWriteItems_(sh, nextList);
+    return {
+      ok: true,
+      tabName: sh.getName(),
+      removedId: removed.id,
+      items: nextList,
+      message: 'Deleted "' + removed.title + '" from ' + sh.getName() + '.'
     };
   } finally {
     try { lock.releaseLock(); } catch (_) {}

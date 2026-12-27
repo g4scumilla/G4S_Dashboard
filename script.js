@@ -74,6 +74,14 @@ import {
   refreshMushakChallanLanguage
 } from './mushakChallan.js';
 import {
+  initPdfLibraryModule,
+  refreshPdfLibraryLanguage
+} from './pdfLibrary.js';
+import {
+  initDeadlineRemindersModule,
+  refreshDeadlineRemindersLanguage
+} from './deadlineReminders.js';
+import {
   initGuardInfoModule,
   refreshGuardInfoLanguage
 } from './guardInfo.js';
@@ -487,6 +495,12 @@ const els = {
   toolsMushakLink: document.getElementById('tools-mushak-challan-link'),
   toolsMushakView: document.getElementById('tools-mushak-challan-view'),
   toolsMushakBackBtn: document.getElementById('mc-back-btn'),
+  toolsPdfUploadLink: document.getElementById('tools-pdf-upload-link'),
+  toolsPdfUploadView: document.getElementById('tools-pdf-upload-view'),
+  toolsPdfUploadBackBtn: document.getElementById('pdfu-back-btn'),
+  toolsDeadlinesLink: document.getElementById('tools-deadlines-link'),
+  toolsDeadlinesView: document.getElementById('tools-deadlines-view'),
+  toolsDeadlinesBackBtn: document.getElementById('dlr-back-btn'),
   toolsGuardInfoLink: document.getElementById('tools-guard-info-link'),
   toolsGuardInfoView: document.getElementById('tools-guard-info-view'),
   toolsGuardInfoBackBtn: document.getElementById('gi-back-btn'),
@@ -858,6 +872,19 @@ function init() {
     t
   });
   initMushakChallanModule({
+    isDeveloperLoggedIn,
+    getApiUrl: getConfiguredUrl,
+    callApi: callAppsScript,
+    t,
+    recordMasterlog
+  });
+  initPdfLibraryModule({
+    isDeveloperLoggedIn,
+    t,
+    getLang: getCurrentLang,
+    recordMasterlog
+  });
+  initDeadlineRemindersModule({
     isDeveloperLoggedIn,
     getApiUrl: getConfiguredUrl,
     callApi: callAppsScript,
@@ -2124,6 +2151,38 @@ function initToolsMenu() {
 
   if (els.toolsMushakBackBtn) {
     els.toolsMushakBackBtn.addEventListener('click', (event) => {
+      event.preventDefault();
+      navigateToHash('#tools');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  if (els.toolsPdfUploadLink) {
+    els.toolsPdfUploadLink.addEventListener('click', (event) => {
+      event.preventDefault();
+      navigateToHash('#tools-pdf-upload');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  if (els.toolsPdfUploadBackBtn) {
+    els.toolsPdfUploadBackBtn.addEventListener('click', (event) => {
+      event.preventDefault();
+      navigateToHash('#tools');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  if (els.toolsDeadlinesLink) {
+    els.toolsDeadlinesLink.addEventListener('click', (event) => {
+      event.preventDefault();
+      navigateToHash('#tools-deadlines');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  if (els.toolsDeadlinesBackBtn) {
+    els.toolsDeadlinesBackBtn.addEventListener('click', (event) => {
       event.preventDefault();
       navigateToHash('#tools');
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -4868,6 +4927,8 @@ function applyLanguage(lang) {
   refreshScriptRunnerLanguage();
   refreshSheetTabsLanguage();
   refreshMushakChallanLanguage();
+  refreshPdfLibraryLanguage();
+  refreshDeadlineRemindersLanguage();
   refreshTrainingLanguage();
   refreshMasterlogsLanguage();
   refreshGuardInfoLanguage();
@@ -4993,6 +5054,8 @@ function canGoBackInPortal() {
     hash === '#tools-script-runner' ||
     hash === '#tools-sheet-tabs' ||
     hash === '#tools-mushak-challan' ||
+    hash === '#tools-pdf-upload' ||
+    hash === '#tools-deadlines' ||
     hash === '#tools-guard-info' ||
     hash === '#tools-wages' ||
     isBackupRouteHash(hash) ||
@@ -5272,6 +5335,8 @@ function handleNavBack() {
     hash === '#tools-script-runner' ||
     hash === '#tools-sheet-tabs' ||
     hash === '#tools-mushak-challan' ||
+    hash === '#tools-pdf-upload' ||
+    hash === '#tools-deadlines' ||
     hash === '#tools-guard-info' ||
     hash === '#tools-wages' ||
     hash === '#tools-backup' ||
@@ -5384,6 +5449,8 @@ function syncMobileBottomNav(hash) {
     normalized === '#tools-script-runner' ||
     normalized === '#tools-sheet-tabs' ||
     normalized === '#tools-mushak-challan' ||
+    normalized === '#tools-pdf-upload' ||
+    normalized === '#tools-deadlines' ||
     normalized === '#tools-guard-info' ||
     normalized === '#tools-wages' ||
     isBackupRouteHash(normalized) ||
@@ -6096,6 +6163,8 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
       hash === '#tools-script-runner' ||
       hash === '#tools-sheet-tabs' ||
       hash === '#tools-mushak-challan' ||
+      hash === '#tools-pdf-upload' ||
+      hash === '#tools-deadlines' ||
       hash === '#tools-guard-info' ||
       isBackupRouteHash(hash))
   ) {
@@ -6130,6 +6199,8 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
       hash === '#tools-script-runner' ||
       hash === '#tools-sheet-tabs' ||
       hash === '#tools-mushak-challan' ||
+      hash === '#tools-pdf-upload' ||
+      hash === '#tools-deadlines' ||
       isBackupRouteHash(hash))
   ) {
     try {
@@ -6171,6 +6242,8 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
     hash === '#tools-script-runner' ||
     hash === '#tools-sheet-tabs' ||
     hash === '#tools-mushak-challan' ||
+    hash === '#tools-pdf-upload' ||
+    hash === '#tools-deadlines' ||
     hash === '#tools-guard-info' ||
     hash === '#tools-wages' ||
     isBackupRouteHash(hash) ||
@@ -6222,6 +6295,8 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
       hash === '#tools-script-runner' ||
       hash === '#tools-sheet-tabs' ||
       hash === '#tools-mushak-challan' ||
+      hash === '#tools-pdf-upload' ||
+      hash === '#tools-deadlines' ||
       hash === '#tools-guard-info' ||
       hash === '#tools-wages' ||
       isBackupRouteHash(hash) ||
@@ -6401,6 +6476,16 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
     window.dispatchEvent(new CustomEvent('g4s:open-mushak-challan'));
     activeViewEl = els.toolsMushakView;
     activeRouteKey = `mushak-challan:${devOn ? 'dev' : 'guest'}`;
+  } else if (hash === '#tools-pdf-upload') {
+    showElement(els.toolsPdfUploadView);
+    window.dispatchEvent(new CustomEvent('g4s:open-pdf-upload'));
+    activeViewEl = els.toolsPdfUploadView;
+    activeRouteKey = `pdf-upload:${devOn ? 'dev' : 'guest'}`;
+  } else if (hash === '#tools-deadlines') {
+    showElement(els.toolsDeadlinesView);
+    window.dispatchEvent(new CustomEvent('g4s:open-deadlines'));
+    activeViewEl = els.toolsDeadlinesView;
+    activeRouteKey = `deadlines:${devOn ? 'dev' : 'guest'}`;
   } else if (hash === '#tools-guard-info') {
     showElement(els.toolsGuardInfoView);
     window.dispatchEvent(new CustomEvent('g4s:open-guard-info'));

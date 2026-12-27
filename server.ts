@@ -5,6 +5,11 @@ import path from 'path';
 import { Readable } from 'stream';
 import type { ReadableStream as NodeReadableStream } from 'stream/web';
 import { fileURLToPath } from 'url';
+import {
+  GET as pdfLibraryGet,
+  POST as pdfLibraryPost,
+  DELETE as pdfLibraryDelete
+} from './api/pdf-library.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -748,8 +753,25 @@ async function startServer() {
       }
     };
 
-    const docKey = String(req.query.doc || 'apk').trim().toLowerCase();
-    const target = targets[docKey];
+    const rawFile = String(req.query.file || '').trim();
+    const safePdfRe = /^[A-Za-z0-9][A-Za-z0-9._-]{0,115}\.pdf$/i;
+    let target: { url: string; filename: string; contentType: string; cacheControl: string } | undefined;
+
+    if (rawFile) {
+      if (!safePdfRe.test(rawFile) || rawFile.includes('..') || rawFile.includes('/') || rawFile.includes('\\')) {
+        return res.status(400).json({ ok: false, error: 'Invalid PDF filename.' });
+      }
+      target = {
+        url: `https://github.com/g4scumilla/PDF-Upload-Library/releases/download/pdf-library-v1/${encodeURIComponent(rawFile)}`,
+        filename: rawFile,
+        contentType: 'application/pdf',
+        cacheControl: 'public, max-age=3600'
+      };
+    } else {
+      const docKey = String(req.query.doc || 'apk').trim().toLowerCase();
+      target = targets[docKey];
+    }
+
     if (!target) {
       return res.status(404).json({ ok: false, error: 'Unknown download resource.' });
     }
@@ -775,6 +797,62 @@ async function startServer() {
       Readable.fromWeb(upstream.body as unknown as NodeReadableStream).pipe(res);
     } catch {
       return res.status(502).json({ ok: false, error: 'Could not reach download server.' });
+    }
+  });
+
+  const sendWebResponse = async (webRes: Response, res: express.Response) => {
+    res.status(webRes.status);
+    webRes.headers.forEach((value, key) => {
+      res.setHeader(key, value);
+    });
+    const text = await webRes.text();
+    res.send(text);
+  };
+
+  app.get('/api/pdf-library', async (_req, res) => {
+    try {
+      const webRes = await pdfLibraryGet();
+      await sendWebResponse(webRes, res);
+    } catch {
+      res.status(502).json({ ok: false, error: 'Could not load PDF library.' });
+    }
+  });
+
+  app.post('/api/pdf-library', async (req, res) => {
+    try {
+      const fullUrl = `${req.protocol}://${req.get('host') || 'localhost:3000'}${req.originalUrl}`;
+      const headers = new Headers();
+      headers.set('content-type', 'application/json');
+      const uploadKey = req.get('x-upload-key');
+      if (uploadKey) headers.set('x-upload-key', uploadKey);
+      const webReq = new Request(fullUrl, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(req.body || {})
+      });
+      const webRes = await pdfLibraryPost(webReq);
+      await sendWebResponse(webRes, res);
+    } catch {
+      res.status(502).json({ ok: false, error: 'Could not upload PDF.' });
+    }
+  });
+
+  app.delete('/api/pdf-library', async (req, res) => {
+    try {
+      const fullUrl = `${req.protocol}://${req.get('host') || 'localhost:3000'}${req.originalUrl}`;
+      const headers = new Headers();
+      headers.set('content-type', 'application/json');
+      const uploadKey = req.get('x-upload-key');
+      if (uploadKey) headers.set('x-upload-key', uploadKey);
+      const webReq = new Request(fullUrl, {
+        method: 'DELETE',
+        headers,
+        body: req.body && Object.keys(req.body).length > 0 ? JSON.stringify(req.body) : undefined
+      });
+      const webRes = await pdfLibraryDelete(webReq);
+      await sendWebResponse(webRes, res);
+    } catch {
+      res.status(502).json({ ok: false, error: 'Could not delete PDF.' });
     }
   });
 
