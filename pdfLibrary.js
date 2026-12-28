@@ -7,6 +7,8 @@
  *  - Automatically populates "Download Official Form" (#tools-download-view)
  */
 
+import { showAppToast } from './feedbackToast.js';
+
 const SESSION_KEY_STORAGE = 'g4s_pdf_upload_key_session_v1';
 const MAX_PDF_BYTES = 4 * 1024 * 1024;
 const SAFE_PDF_FILENAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,115}\.pdf$/i;
@@ -203,6 +205,17 @@ async function shareActualPdfFile({ downloadUrl, filename, title, triggerBtn }) 
     if (err && (err.name === 'AbortError' || String(err).includes('AbortError'))) {
       return;
     }
+    if (err && (err.name === 'NotAllowedError' || String(err).includes('NotAllowedError'))) {
+      showAppToast('info', 'PDF ready — tap Share again to send it.', {
+        sourceId: 'pdf-share',
+        autoDismissMs: 3600
+      });
+      return;
+    }
+    showAppToast('error', 'Could not share PDF right now. Please try again.', {
+      sourceId: 'pdf-share',
+      autoDismissMs: 3200
+    });
     if (triggerBtn) {
       triggerBtn.setAttribute('title', 'Could not share PDF right now');
     }

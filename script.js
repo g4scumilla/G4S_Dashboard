@@ -353,6 +353,7 @@ function handleBrimpPageChange(pageId) {
       window.location.hash = targetHash;
     }
   }
+  saveLastOpenRoute(targetHash);
 }
 
 function syncBrimpDevSession(targetPage) {

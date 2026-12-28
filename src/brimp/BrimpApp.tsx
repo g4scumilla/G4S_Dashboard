@@ -650,7 +650,9 @@ export default function App({
   const isFlushingRef = useRef(false);
 
   // App Navigation & UI State
-  const [activePage, setActivePage] = useState<PageId>('dashboard-page');
+  const [activePage, setActivePage] = useState<PageId>(() =>
+    initialPage === 'summary-page' ? 'users-page' : initialPage || 'dashboard-page'
+  );
   const [recentLogsOpen, setRecentLogsOpen] = useState(true);
   const [recentLogsLimit, setRecentLogsLimit] = useState<1 | 5 | 10>(1);
 
@@ -759,6 +761,8 @@ export default function App({
   const [allServerLogsLoaded, setAllServerLogsLoaded] = useState(false);
   const liveTopLogIdsRef = useRef<Set<string>>(new Set());
   const serverCursorTsRef = useRef<number | null>(null);
+  const staffDataRef = useRef(staffData);
+  staffDataRef.current = staffData;
   const logsMapRef = useRef(logsMap);
   logsMapRef.current = logsMap;
   const ensureRemainingLogsLoadedRef = useRef<
@@ -1152,21 +1156,29 @@ export default function App({
 
     const flushQueue = async () => {
       isFlushingRef.current = true;
-      const remaining: OfflineMutation[] = [];
+      const snapshot = [...pendingQueue];
+      const succeededIds = new Set<string>();
+      let failedCount = 0;
 
-      for (const item of pendingQueue) {
+      for (const item of snapshot) {
         try {
           await executeMutation(item);
+          succeededIds.add(item.id);
         } catch {
-          remaining.push(item);
+          failedCount += 1;
         }
       }
 
-      setPendingQueue(remaining);
-      saveJson(LS_QUEUE, remaining);
+      if (succeededIds.size > 0) {
+        setPendingQueue((prev) => {
+          const next = prev.filter((item) => !succeededIds.has(item.id));
+          saveJson(LS_QUEUE, next);
+          return next;
+        });
+      }
       isFlushingRef.current = false;
 
-      if (remaining.length === 0) {
+      if (failedCount === 0 && succeededIds.size > 0) {
         setFirebaseConnected(true);
         showToast('All offline transactions synced to server!', 'success');
       }
@@ -1339,7 +1351,7 @@ export default function App({
             if (!nextTopIds.has(prevTopId)) {
               const prevTs = Number(next[prevTopId]?.ts || 0);
               const pushedBelowWindow =
-                meta.count >= 5 && meta.minTs !== null && prevTs > 0 && prevTs < meta.minTs;
+                meta.count >= 5 && meta.minTs !== null && prevTs > 0 && prevTs <= meta.minTs;
               if (!pushedBelowWindow) {
                 delete next[prevTopId];
               }
@@ -1411,23 +1423,31 @@ export default function App({
       setSyncPolling(true);
       if (pendingQueue.length > 0 && !isFlushingRef.current) {
         isFlushingRef.current = true;
-        const remaining: OfflineMutation[] = [];
-        for (const item of pendingQueue) {
+        const snapshot = [...pendingQueue];
+        const succeededIds = new Set<string>();
+        let remainingCount = 0;
+        for (const item of snapshot) {
           try {
             await executeMutation(item);
+            succeededIds.add(item.id);
           } catch {
-            remaining.push(item);
+            remainingCount += 1;
           }
         }
-        setPendingQueue(remaining);
-        saveJson(LS_QUEUE, remaining);
+        if (succeededIds.size > 0) {
+          setPendingQueue((prev) => {
+            const next = prev.filter((item) => !succeededIds.has(item.id));
+            saveJson(LS_QUEUE, next);
+            return next;
+          });
+        }
         isFlushingRef.current = false;
-        if (remaining.length === 0) {
+        if (remainingCount === 0) {
           setFirebaseConnected(true);
           showToast('BRIMP Vault synced with server!', 'success');
         } else {
           setFirebaseConnected(false);
-          showToast(`${remaining.length} transaction(s) still pending sync.`, 'info');
+          showToast(`${remainingCount} transaction(s) still pending sync.`, 'info');
         }
       } else {
         showToast(
@@ -1835,9 +1855,11 @@ export default function App({
       balance: 0,
     };
 
-    const updatedStaff = { ...staffData, [newKey]: newMember };
-    setStaffData(updatedStaff);
-    saveJson(LS_STAFF, updatedStaff);
+    setStaffData((prev) => {
+      const next = { ...prev, [newKey]: newMember };
+      saveJson(LS_STAFF, next);
+      return next;
+    });
 
     setShowAddStaffForm(false);
     setNewStaffName('');
@@ -1874,7 +1896,7 @@ export default function App({
       showToast('Name is required', 'error');
       return;
     }
-    const existing = staffData[editingStaffId];
+    const existing = staffDataRef.current[editingStaffId];
     if (!existing) return;
     const mergedMember: StaffMember = {
       name: editStaffName.trim().slice(0, 120),
@@ -1883,13 +1905,12 @@ export default function App({
       clockUsername: editStaffClockUsername.trim().slice(0, 80),
       balance: Number(existing.balance || 0),
     };
-    const updatedStaff = {
-      ...staffData,
-      [editingStaffId]: mergedMember,
-    };
-    setStaffData(updatedStaff);
-    saveJson(LS_STAFF, updatedStaff);
     const targetId = editingStaffId;
+    setStaffData((prev) => {
+      const next = { ...prev, [targetId]: mergedMember };
+      saveJson(LS_STAFF, next);
+      return next;
+    });
     setEditingStaffId(null);
 
     const synced = await mutateVault({
@@ -1909,10 +1930,12 @@ export default function App({
       message: 'Delete staff member?',
       onConfirm: async () => {
         setConfirmDialog(null);
-        const next = { ...staffData };
-        delete next[sid];
-        setStaffData(next);
-        saveJson(LS_STAFF, next);
+        setStaffData((prev) => {
+          const next = { ...prev };
+          delete next[sid];
+          saveJson(LS_STAFF, next);
+          return next;
+        });
         await mutateVault({
           kind: 'remove_staff',
           targetId: sid,
@@ -1967,15 +1990,16 @@ export default function App({
       };
       const nextStaffMember: StaffMember = { ...staff, balance: newBal };
 
-      const nextLogs = { ...logsMap, [newKey]: logRecord };
-      const nextStaff = {
-        ...staffData,
-        [sid]: nextStaffMember,
-      };
-      setLogsMap(nextLogs);
-      setStaffData(nextStaff);
-      saveJson(LS_LOGS, nextLogs);
-      saveJson(LS_STAFF, nextStaff);
+      setLogsMap((prev) => {
+        const next = { ...prev, [newKey]: logRecord };
+        saveJson(LS_LOGS, next);
+        return next;
+      });
+      setStaffData((prev) => {
+        const next = { ...prev, [sid]: nextStaffMember };
+        saveJson(LS_STAFF, next);
+        return next;
+      });
 
       const txnDataForMemo: TransactionLog = {
         key: newKey,
@@ -1996,17 +2020,22 @@ export default function App({
       setCurrentMemoData(txnDataForMemo);
       setMemoModalOpen(true);
 
-      await mutateVault({
+      const logSynced = await mutateVault({
         kind: 'set_log',
         targetId: newKey,
         payload: logRecord,
       });
-      await mutateVault({
+      const staffSynced = await mutateVault({
         kind: 'set_staff',
         targetId: sid,
         payload: nextStaffMember,
       });
-      showToast('Transaction posted & synced!', 'success');
+      showToast(
+        logSynced && staffSynced
+          ? 'Transaction posted & synced!'
+          : 'Saved offline — will sync when online.',
+        logSynced && staffSynced ? 'success' : 'info'
+      );
     } finally {
       setPostingTxn(false);
     }
@@ -2023,26 +2052,32 @@ export default function App({
       message: 'Remove this transaction?',
       onConfirm: async () => {
         setConfirmDialog(null);
-        const staff = staffData[sid];
+        if (!logsMapRef.current[tid]) {
+          showToast('Transaction was already removed.', 'info');
+          return;
+        }
+        const latestStaff = staffDataRef.current[sid];
         let nextStaffMember: StaffMember | null = null;
-        if (staff) {
+        if (latestStaff) {
           const newBal =
             type === 'income'
-              ? Number(staff.balance || 0) - Number(amt)
-              : Number(staff.balance || 0) + Number(amt);
-          nextStaffMember = { ...staff, balance: newBal };
-          const nextStaff = {
-            ...staffData,
-            [sid]: nextStaffMember,
-          };
-          setStaffData(nextStaff);
-          saveJson(LS_STAFF, nextStaff);
+              ? Number(latestStaff.balance || 0) - Number(amt)
+              : Number(latestStaff.balance || 0) + Number(amt);
+          nextStaffMember = { ...latestStaff, balance: newBal };
+          setStaffData((prev) => {
+            if (!prev[sid]) return prev;
+            const next = { ...prev, [sid]: nextStaffMember! };
+            saveJson(LS_STAFF, next);
+            return next;
+          });
         }
 
-        const nextLogs = { ...logsMap };
-        delete nextLogs[tid];
-        setLogsMap(nextLogs);
-        saveJson(LS_LOGS, nextLogs);
+        setLogsMap((prev) => {
+          const next = { ...prev };
+          delete next[tid];
+          saveJson(LS_LOGS, next);
+          return next;
+        });
 
         if (nextStaffMember) {
           await mutateVault({
@@ -2237,24 +2272,49 @@ export default function App({
       const reviewerName =
         String(devUser?.displayName || devUser?.username || 'Developer').trim() || 'Developer';
 
-      await decideBrimpRequestInFirestore(req.id, {
-        status: 'approved',
-        reviewedBy: reviewerName,
-        approvedTxnId: newKey,
-        ...(req.mode ? { mode: req.mode } : {}),
-        ...(finalHead ? { expenseHead: finalHead } : {}),
-        ...(finalBreakdown ? { expenseBreakdown: finalBreakdown } : {}),
-      });
+      // Write ledger log and updated staff balance FIRST so a failed write never leaves an orphaned "approved" request
+      await saveBrimpLogToFirestore(newKey, logRecord);
+      try {
+        await saveBrimpStaffToFirestore(req.staffId, nextStaffMember);
+      } catch (staffErr) {
+        try {
+          await deleteBrimpLogFromFirestore(newKey);
+        } catch {
+          // Best-effort rollback
+        }
+        throw staffErr;
+      }
+      try {
+        await decideBrimpRequestInFirestore(req.id, {
+          status: 'approved',
+          reviewedBy: reviewerName,
+          approvedTxnId: newKey,
+          ...(req.mode ? { mode: req.mode } : {}),
+          ...(finalHead ? { expenseHead: finalHead } : {}),
+          ...(finalBreakdown ? { expenseBreakdown: finalBreakdown } : {}),
+        });
+      } catch (decideErr) {
+        try {
+          await Promise.all([
+            deleteBrimpLogFromFirestore(newKey),
+            saveBrimpStaffToFirestore(req.staffId, staff),
+          ]);
+        } catch {
+          // Best-effort rollback
+        }
+        throw decideErr;
+      }
 
-      const nextLogs = { ...logsMap, [newKey]: logRecord };
-      const nextStaff = {
-        ...staffData,
-        [req.staffId]: nextStaffMember,
-      };
-      setLogsMap(nextLogs);
-      setStaffData(nextStaff);
-      saveJson(LS_LOGS, nextLogs);
-      saveJson(LS_STAFF, nextStaff);
+      setLogsMap((prev) => {
+        const next = { ...prev, [newKey]: logRecord };
+        saveJson(LS_LOGS, next);
+        return next;
+      });
+      setStaffData((prev) => {
+        const next = { ...prev, [req.staffId]: nextStaffMember };
+        saveJson(LS_STAFF, next);
+        return next;
+      });
 
       setApproveExpenseHeadByReq((prev) => {
         if (!(req.id in prev)) return prev;
@@ -2282,17 +2342,7 @@ export default function App({
         return next;
       });
 
-      await mutateVault({
-        kind: 'set_log',
-        targetId: newKey,
-        payload: logRecord,
-      });
-      await mutateVault({
-        kind: 'set_staff',
-        targetId: req.staffId,
-        payload: nextStaffMember,
-      });
-
+      setFirebaseConnected(true);
       setCurrentMemoData({
         key: newKey,
         ...logRecord,
@@ -3319,15 +3369,23 @@ export default function App({
     let prevBalIndividual = 0;
     let prevBalCentral = 0;
 
-    const filtered = logsWithBalData.logsList.filter((l) => {
+    // Sort chronologically by date first, then timestamp, so backdated entries keep accurate running balances
+    const chronological = [...logsWithBalData.logsList].sort((a, b) => {
+      const dateCmp = String(a.date || '').localeCompare(String(b.date || ''));
+      if (dateCmp !== 0) return dateCmp;
+      return (a.ts || 0) - (b.ts || 0);
+    });
+
+    const filtered = chronological.filter((l) => {
+      const amt = Number(l.amount || 0);
       if (!isMaster && l.staffId !== reportStaffId) return false;
       if (l.date < reportStart) {
         if (l.type === 'income') {
-          if (!isMaster) prevBalIndividual += l.amount;
-          prevBalCentral += l.amount;
+          if (!isMaster) prevBalIndividual += amt;
+          prevBalCentral += amt;
         } else {
-          if (!isMaster) prevBalIndividual -= l.amount;
-          prevBalCentral -= l.amount;
+          if (!isMaster) prevBalIndividual -= amt;
+          prevBalCentral -= amt;
         }
         return false;
       }
@@ -3341,18 +3399,20 @@ export default function App({
     let te = 0;
 
     const rows = filtered.map((l) => {
+      const amt = Number(l.amount || 0);
       const isInc = l.type === 'income';
       if (isInc) {
-        if (!isMaster) runInd += l.amount;
-        runCen += l.amount;
-        ti += l.amount;
+        if (!isMaster) runInd += amt;
+        runCen += amt;
+        ti += amt;
       } else {
-        if (!isMaster) runInd -= l.amount;
-        runCen -= l.amount;
-        te += l.amount;
+        if (!isMaster) runInd -= amt;
+        runCen -= amt;
+        te += amt;
       }
       return {
         ...l,
+        amount: amt,
         isInc,
         runInd,
         runCen,

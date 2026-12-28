@@ -559,6 +559,9 @@ async function handleDelete(id) {
 
   dlState.items = dlState.items.filter((it) => it.id !== id);
   dlState.pendingDeleteId = '';
+  if (dlState.editingId === id) {
+    fillForm(null);
+  }
   saveCache(dlState.items);
   renderList();
 

@@ -484,7 +484,10 @@ async function runTask(task) {
 
 async function copyLastResult() {
   if (!state.lastResult) return;
-  const text = JSON.stringify(state.lastResult.body, null, 2);
+  const text =
+    typeof state.lastResult.body === 'string'
+      ? state.lastResult.body
+      : JSON.stringify(state.lastResult.body ?? {}, null, 2);
   try {
     if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
       await navigator.clipboard.writeText(text);
@@ -664,13 +667,14 @@ async function runWagesMailSync({ force = false } = {}) {
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({ action: 'importwagesmail', force: Boolean(force) })
     });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     const ok = Boolean(data && data.ok);
     state.lastResult = {
       ok,
-      title: force ? '4. Wages Mail Sync (Re-scan All)' : '4. Wages Mail Sync',
-      ranAt: new Date().toLocaleString(),
-      data
+      taskTitle: force ? '4. Wages Mail Sync (Re-scan All)' : '4. Wages Mail Sync',
+      timestamp: new Date().toLocaleTimeString('en-GB'),
+      body: data
     };
     renderResult();
 

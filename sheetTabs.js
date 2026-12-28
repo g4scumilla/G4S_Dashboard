@@ -659,7 +659,8 @@ async function ensureLiveSummaryLoaded() {
   showBanner('info', tr('stabs.loadingLive', 'Loading live workbook tabs...'));
   try {
     const payload = await callAdminTaskApi('sheet_tabs_inspect');
-    const inner = payload && payload.result;
+    if (!payload) return null;
+    const inner = payload.result;
     if (payload && payload.ok && inner && inner.ok !== false && Array.isArray(inner.tabs)) {
       state.liveSummary = inner;
       renderSummary();
@@ -750,7 +751,8 @@ async function loadTabPreviewData() {
       limit: EDITOR_PAGE_SIZE,
       search: state.editor.search
     });
-    const inner = payload && payload.result;
+    if (!payload) return;
+    const inner = payload.result;
     if (!payload || !payload.ok || !inner || inner.ok === false) {
       showBanner('error', String((inner && inner.message) || (payload && payload.message) || tr('srun.runFailed', 'Failed to load tab data.')));
       return;
@@ -1233,7 +1235,8 @@ async function submitCustomRename() {
       currentName: target.name,
       newName: check.value
     });
-    const inner = payload && payload.result;
+    if (!payload) return;
+    const inner = payload.result;
     if (payload && payload.ok && inner && inner.ok !== false) {
       if (inner.summary && Array.isArray(inner.summary.tabs)) {
         state.liveSummary = inner.summary;
@@ -1590,7 +1593,8 @@ async function submitRowModal() {
 
   try {
     const payload = await callAdminTaskApi(taskId, reqBody);
-    const inner = payload && payload.result;
+    if (!payload) return;
+    const inner = payload.result;
     if (payload && payload.ok && inner && inner.ok !== false) {
       if (inner.summary && Array.isArray(inner.summary.tabs)) {
         state.liveSummary = inner.summary;
@@ -1684,7 +1688,8 @@ async function submitDeleteRows() {
       sheetId: p.sheetId,
       rowNums
     });
-    const inner = payload && payload.result;
+    if (!payload) return;
+    const inner = payload.result;
     if (payload && payload.ok && inner && inner.ok !== false) {
       if (inner.summary && Array.isArray(inner.summary.tabs)) {
         state.liveSummary = inner.summary;
