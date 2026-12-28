@@ -374,6 +374,38 @@ window.addEventListener('g4s:admin-session-restored', () => syncBrimpDevSession(
 window.addEventListener('g4s:admin-profile-synced', () => syncBrimpDevSession());
 window.addEventListener('g4s:officer-auth-changed', () => syncBrimpDevSession());
 
+function renderBrimpLoadingState(container) {
+  if (!container || container.childElementCount > 0) return;
+  container.innerHTML =
+    '<div role="status" aria-live="polite" style="margin:28px auto;max-width:360px;padding:22px 16px;text-align:center;color:var(--text-muted,#64748b);font-size:13px;font-weight:600;">' +
+    '<div style="width:28px;height:28px;margin:0 auto 10px;border-radius:999px;border:3px solid rgba(16,185,129,0.22);border-top-color:var(--accent-emerald,#059669);animation:g4sPreSpin 0.8s linear infinite;"></div>' +
+    '<span>Loading dashboard...</span>' +
+    '</div>';
+}
+
+function renderBrimpLoadErrorState(container) {
+  if (!container) return;
+  container.innerHTML =
+    '<div role="alert" style="margin:28px auto;max-width:400px;padding:20px 18px;border-radius:14px;border:1px solid var(--border-strong,#b7d2c6);background:var(--bg-surface,#ffffff);color:var(--text-primary,#0f172a);text-align:center;">' +
+    '<h3 style="margin:0 0 6px;font-size:15px;font-weight:800;">Could not load dashboard</h3>' +
+    '<p style="margin:0 0 14px;font-size:12.5px;color:var(--text-muted,#64748b);">Check your internet connection or refresh after an update.</p>' +
+    '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">' +
+    '<button type="button" id="brimp-retry-load-btn" style="padding:8px 16px;border-radius:10px;border:none;background:var(--accent-emerald,#059669);color:#fff;font-size:13px;font-weight:700;cursor:pointer;">Retry</button>' +
+    '<button type="button" id="brimp-reload-app-btn" style="padding:8px 16px;border-radius:10px;border:1px solid var(--border-strong,#b7d2c6);background:var(--bg-subtle,#f6fbf9);color:var(--text-primary,#0f172a);font-size:13px;font-weight:700;cursor:pointer;">Reload App</button>' +
+    '</div></div>';
+  const retryBtn = document.getElementById('brimp-retry-load-btn');
+  if (retryBtn) {
+    retryBtn.addEventListener('click', () => {
+      container.innerHTML = '';
+      ensureBrimpMounted(brimpCurrentPage || 'dashboard-page');
+    });
+  }
+  const reloadBtn = document.getElementById('brimp-reload-app-btn');
+  if (reloadBtn) {
+    reloadBtn.addEventListener('click', () => window.location.reload());
+  }
+}
+
 function ensureBrimpMounted(targetPage = 'dashboard-page') {
   const container = document.getElementById('brimp-react-root');
   if (!container) return;
@@ -383,10 +415,14 @@ function ensureBrimpMounted(targetPage = 'dashboard-page') {
     return;
   }
   if (!brimpMountPromise) {
+    renderBrimpLoadingState(container);
     brimpMountPromise = import('./src/brimp/mountBrimp.tsx')
       .then((mod) => {
         if (mod && typeof mod.mountBrimpApp === 'function') {
           brimpMountMod = mod;
+          if (!brimpMounted) {
+            container.innerHTML = '';
+          }
           mod.mountBrimpApp(
             container,
             getCurrentBrimpDevUser(),
@@ -395,11 +431,15 @@ function ensureBrimpMounted(targetPage = 'dashboard-page') {
             getConfiguredUrl
           );
           brimpMounted = true;
+        } else {
+          brimpMountPromise = null;
+          renderBrimpLoadErrorState(container);
         }
       })
       .catch((err) => {
         brimpMountPromise = null;
         console.error('Failed to load BRIMP module:', err);
+        renderBrimpLoadErrorState(container);
       });
   }
 }
@@ -662,13 +702,48 @@ const els = {
 };
 
 const STORAGE_THEME_KEY = 'pf_portal_theme';
+const STORAGE_LAST_ROUTE_KEY = 'g4s_last_open_route_v1';
 let initialSessionsResolved = false;
+let lastRouteRestoredOnBoot = false;
 let splashShownAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
 let splashHideTimer = null;
 let splashDoneTimer = null;
 let shellRevealTimer = null;
 let lastRenderedRouteKey = '';
 let lastAuthLoggedInState = false;
+
+function isRestorableRouteHash(rawHash) {
+  const h = String(rawHash || '').trim().toLowerCase();
+  if (!h || h === '#portal' || h.length > 80) return false;
+  if (!/^#(?:tools(?:-[a-z0-9-]+)?|pf)$/.test(h)) return false;
+  return true;
+}
+
+function saveLastOpenRoute(rawHash) {
+  if (!initialSessionsResolved || !isAnyUserLoggedIn()) return;
+  const h = String(rawHash || '').trim().toLowerCase();
+  if (!isRestorableRouteHash(h)) return;
+  try {
+    if (localStorage.getItem(STORAGE_LAST_ROUTE_KEY) !== h) {
+      localStorage.setItem(STORAGE_LAST_ROUTE_KEY, h);
+    }
+  } catch (_) {}
+}
+
+function readSavedLastOpenRoute() {
+  try {
+    const h = String(localStorage.getItem(STORAGE_LAST_ROUTE_KEY) || '').trim().toLowerCase();
+    return isRestorableRouteHash(h) ? h : '';
+  } catch (_) {
+    return '';
+  }
+}
+
+function clearSavedLastOpenRoute() {
+  try {
+    localStorage.removeItem(STORAGE_LAST_ROUTE_KEY);
+  } catch (_) {}
+}
 
 function getSplashSubtitleText(mode = 'startup') {
   const isBn = getCurrentLang() === 'bn';
@@ -798,180 +873,222 @@ function init() {
     els.previewToolsBtn.addEventListener('click', () => navigateToHash('#tools'));
   }
 
-  initToolsMenu();
-  initToolsMenuSearch();
-  initLimitationsView();
-  initMobileBottomNav();
-  initTopbarLiveButton();
-  initSignOutConfirmModal();
-  initAndroidAppEnvironment();
-  initClockAutocomplete();
-  initIdCardTool();
-  initAttendanceModule({
-    state,
-    callAppsScript,
-    get isAndroidApp() {
-      return appEnvState.isApp || detectAndroidAppContext().isApp;
+  const safeInit = (label, fn) => {
+    try {
+      fn();
+    } catch (err) {
+      console.error(`Init step failed (${label}):`, err);
     }
-  });
-  initAttendanceAdminModule({
-    state,
-    callAppsScript,
-    getConfiguredUrl,
-    navigate: navigateToHash,
-    get isAndroidApp() {
-      return appEnvState.isApp || detectAndroidAppContext().isApp;
-    }
-  });
-  initTrainingModule({
-    state,
-    openExternalAppUrl,
-    get isAndroidApp() {
-      return appEnvState.isApp || detectAndroidAppContext().isApp;
-    }
-  });
-  initMasterlogsModule({
-    state,
-    navigate: navigateToHash,
-    get isAndroidApp() {
-      return appEnvState.isApp || detectAndroidAppContext().isApp;
-    }
-  });
-  initPfExportModule({
-    isAdminLoggedIn: isAttendanceAdminLoggedIn,
-    t,
-    getLang: getCurrentLang
-  });
-  initRecruitmentBillModule({
-    appState: state,
-    isAdminLoggedIn: isAttendanceAdminLoggedIn,
-    loadDirectory: loadSheetReferenceData,
-    loadLogoDataUrl: loadIdCardLogoDataUrl,
-    getApiUrl: getConfiguredUrl,
-    callApi: callAppsScript,
-    t,
-    getLang: getCurrentLang,
-    recordMasterlog
-  });
-  initNominalRollModule({
-    appState: state,
-    loadDirectory: loadSheetReferenceData,
-    loadLogoDataUrl: loadIdCardLogoDataUrl,
-    getApiUrl: getConfiguredUrl,
-    callApi: callAppsScript,
-    t,
-    getLang: getCurrentLang,
-    recordMasterlog
-  });
-  initScriptRunnerModule({
-    isAdminLoggedIn: isDeveloperLoggedIn,
-    t
-  });
-  initSheetTabsModule({
-    isDeveloperLoggedIn,
-    t
-  });
-  initMushakChallanModule({
-    isDeveloperLoggedIn,
-    getApiUrl: getConfiguredUrl,
-    callApi: callAppsScript,
-    t,
-    recordMasterlog
-  });
-  initPdfLibraryModule({
-    isDeveloperLoggedIn,
-    t,
-    getLang: getCurrentLang,
-    recordMasterlog
-  });
-  initDeadlineRemindersModule({
-    isDeveloperLoggedIn,
-    getApiUrl: getConfiguredUrl,
-    callApi: callAppsScript,
-    t,
-    recordMasterlog
-  });
-  initGuardInfoModule({
-    appState: state,
-    isAdminLoggedIn: isAttendanceAdminLoggedIn,
-    getApiUrl: getConfiguredUrl,
-    loadDirectory: loadSheetReferenceData,
-    getGuardLocalSnapshot,
-    t,
-    getLang: getCurrentLang,
-    recordMasterlog
-  });
-  initClearanceCertModule({
-    appState: state,
-    getApiUrl: getConfiguredUrl,
-    loadDirectory: loadSheetReferenceData,
-    t,
-    getLang: getCurrentLang,
-    recordMasterlog
-  });
-  initApplicationsModule({
-    appState: state,
-    getApiUrl: getConfiguredUrl,
-    loadDirectory: loadSheetReferenceData,
-    t,
-    getLang: getCurrentLang,
-    recordMasterlog
-  });
-  initFinanceModule({
-    getCurrentProfile: () => {
-      const officer = isOfficerLoggedIn() ? getActiveOfficerUser() : null;
-      if (officer) {
-        return {
-          name: String(officer.fullName || '').trim(),
-          clock: String(officer.personnelCode || '').trim(),
-          designation: String(officer.rank || officer.designation || '').trim(),
-          mobile: String(officer.phone || officer.mobile || '').trim(),
-          department: String(officer.zone || officer.post || 'Cumilla Branch').trim()
-        };
+  };
+
+  safeInit('toolsMenu', () => initToolsMenu());
+  safeInit('toolsMenuSearch', () => initToolsMenuSearch());
+  safeInit('limitationsView', () => initLimitationsView());
+  safeInit('mobileBottomNav', () => initMobileBottomNav());
+  safeInit('topbarLiveButton', () => initTopbarLiveButton());
+  safeInit('signOutConfirmModal', () => initSignOutConfirmModal());
+  safeInit('androidAppEnv', () => initAndroidAppEnvironment());
+  safeInit('clockAutocomplete', () => initClockAutocomplete());
+  safeInit('idCardTool', () => initIdCardTool());
+  safeInit('attendance', () =>
+    initAttendanceModule({
+      state,
+      callAppsScript,
+      get isAndroidApp() {
+        return appEnvState.isApp || detectAndroidAppContext().isApp;
       }
-      const admin = isAttendanceAdminLoggedIn() ? getActiveAdminUser() : null;
-      if (admin) {
-        return {
-          name: String(admin.displayName || admin.username || '').trim(),
-          clock: String(admin.personnelCode || admin.username || '').trim(),
-          designation: String(admin.rank || 'Branch Admin').trim(),
-          mobile: String(admin.phone || '').trim(),
-          department: String(admin.unit || 'Cumilla Branch').trim()
-        };
+    })
+  );
+  safeInit('attendanceAdmin', () =>
+    initAttendanceAdminModule({
+      state,
+      callAppsScript,
+      getConfiguredUrl,
+      navigate: navigateToHash,
+      get isAndroidApp() {
+        return appEnvState.isApp || detectAndroidAppContext().isApp;
       }
-      return null;
-    },
-    t,
-    getLang: getCurrentLang,
-    recordMasterlog
-  });
-  initWagesModule({
-    isLoggedIn: isAnyUserLoggedIn,
-    getCurrentProfile: () => {
-      const officer = isOfficerLoggedIn() ? getActiveOfficerUser() : null;
-      if (officer) {
-        return {
-          name: String(officer.fullName || '').trim(),
-          clock: String(officer.personnelCode || '').trim()
-        };
+    })
+  );
+  safeInit('training', () =>
+    initTrainingModule({
+      state,
+      openExternalAppUrl,
+      get isAndroidApp() {
+        return appEnvState.isApp || detectAndroidAppContext().isApp;
       }
-      const admin = isAttendanceAdminLoggedIn() ? getActiveAdminUser() : null;
-      if (admin) {
-        return {
-          name: String(admin.displayName || admin.username || '').trim(),
-          clock: String(admin.personnelCode || admin.username || '').trim()
-        };
+    })
+  );
+  safeInit('masterlogs', () =>
+    initMasterlogsModule({
+      state,
+      navigate: navigateToHash,
+      get isAndroidApp() {
+        return appEnvState.isApp || detectAndroidAppContext().isApp;
       }
-      return null;
-    },
-    getApiUrl: getConfiguredUrl,
-    t,
-    getLang: getCurrentLang,
-    recordMasterlog
-  });
-  initSmartFeedbackToasts();
-  initPdfProgressSystem();
-  initResponsiveA4PreviewZoom();
+    })
+  );
+  safeInit('pfExport', () =>
+    initPfExportModule({
+      isAdminLoggedIn: isAttendanceAdminLoggedIn,
+      t,
+      getLang: getCurrentLang
+    })
+  );
+  safeInit('recruitmentBill', () =>
+    initRecruitmentBillModule({
+      appState: state,
+      isAdminLoggedIn: isAttendanceAdminLoggedIn,
+      loadDirectory: loadSheetReferenceData,
+      loadLogoDataUrl: loadIdCardLogoDataUrl,
+      getApiUrl: getConfiguredUrl,
+      callApi: callAppsScript,
+      t,
+      getLang: getCurrentLang,
+      recordMasterlog
+    })
+  );
+  safeInit('nominalRoll', () =>
+    initNominalRollModule({
+      appState: state,
+      loadDirectory: loadSheetReferenceData,
+      loadLogoDataUrl: loadIdCardLogoDataUrl,
+      getApiUrl: getConfiguredUrl,
+      callApi: callAppsScript,
+      t,
+      getLang: getCurrentLang,
+      recordMasterlog
+    })
+  );
+  safeInit('scriptRunner', () =>
+    initScriptRunnerModule({
+      isAdminLoggedIn: isDeveloperLoggedIn,
+      t
+    })
+  );
+  safeInit('sheetTabs', () =>
+    initSheetTabsModule({
+      isDeveloperLoggedIn,
+      t
+    })
+  );
+  safeInit('mushakChallan', () =>
+    initMushakChallanModule({
+      isDeveloperLoggedIn,
+      getApiUrl: getConfiguredUrl,
+      callApi: callAppsScript,
+      t,
+      recordMasterlog
+    })
+  );
+  safeInit('pdfLibrary', () =>
+    initPdfLibraryModule({
+      isDeveloperLoggedIn,
+      t,
+      getLang: getCurrentLang,
+      recordMasterlog
+    })
+  );
+  safeInit('deadlineReminders', () =>
+    initDeadlineRemindersModule({
+      isDeveloperLoggedIn,
+      getApiUrl: getConfiguredUrl,
+      callApi: callAppsScript,
+      t,
+      recordMasterlog
+    })
+  );
+  safeInit('guardInfo', () =>
+    initGuardInfoModule({
+      appState: state,
+      isAdminLoggedIn: isAttendanceAdminLoggedIn,
+      getApiUrl: getConfiguredUrl,
+      loadDirectory: loadSheetReferenceData,
+      getGuardLocalSnapshot,
+      t,
+      getLang: getCurrentLang,
+      recordMasterlog
+    })
+  );
+  safeInit('clearanceCert', () =>
+    initClearanceCertModule({
+      appState: state,
+      getApiUrl: getConfiguredUrl,
+      loadDirectory: loadSheetReferenceData,
+      t,
+      getLang: getCurrentLang,
+      recordMasterlog
+    })
+  );
+  safeInit('applications', () =>
+    initApplicationsModule({
+      appState: state,
+      getApiUrl: getConfiguredUrl,
+      loadDirectory: loadSheetReferenceData,
+      t,
+      getLang: getCurrentLang,
+      recordMasterlog
+    })
+  );
+  safeInit('finance', () =>
+    initFinanceModule({
+      getCurrentProfile: () => {
+        const officer = isOfficerLoggedIn() ? getActiveOfficerUser() : null;
+        if (officer) {
+          return {
+            name: String(officer.fullName || '').trim(),
+            clock: String(officer.personnelCode || '').trim(),
+            designation: String(officer.rank || officer.designation || '').trim(),
+            mobile: String(officer.phone || officer.mobile || '').trim(),
+            department: String(officer.zone || officer.post || 'Cumilla Branch').trim()
+          };
+        }
+        const admin = isAttendanceAdminLoggedIn() ? getActiveAdminUser() : null;
+        if (admin) {
+          return {
+            name: String(admin.displayName || admin.username || '').trim(),
+            clock: String(admin.personnelCode || admin.username || '').trim(),
+            designation: String(admin.rank || 'Branch Admin').trim(),
+            mobile: String(admin.phone || '').trim(),
+            department: String(admin.unit || 'Cumilla Branch').trim()
+          };
+        }
+        return null;
+      },
+      t,
+      getLang: getCurrentLang,
+      recordMasterlog
+    })
+  );
+  safeInit('wages', () =>
+    initWagesModule({
+      isLoggedIn: isAnyUserLoggedIn,
+      getCurrentProfile: () => {
+        const officer = isOfficerLoggedIn() ? getActiveOfficerUser() : null;
+        if (officer) {
+          return {
+            name: String(officer.fullName || '').trim(),
+            clock: String(officer.personnelCode || '').trim()
+          };
+        }
+        const admin = isAttendanceAdminLoggedIn() ? getActiveAdminUser() : null;
+        if (admin) {
+          return {
+            name: String(admin.displayName || admin.username || '').trim(),
+            clock: String(admin.personnelCode || admin.username || '').trim()
+          };
+        }
+        return null;
+      },
+      getApiUrl: getConfiguredUrl,
+      t,
+      getLang: getCurrentLang,
+      recordMasterlog
+    })
+  );
+  safeInit('feedbackToasts', () => initSmartFeedbackToasts());
+  safeInit('pdfProgress', () => initPdfProgressSystem());
+  safeInit('responsiveA4Zoom', () => initResponsiveA4PreviewZoom());
   lastAuthLoggedInState = isAnyUserLoggedIn();
   const handleAuthLifecycleUpdate = () => {
     toolsHelpAudienceOverride = null;
@@ -1005,10 +1122,22 @@ function init() {
   const splashFailsafeTimer = setTimeout(() => {
     dismissAppSplashOverlay();
   }, 3600);
+  const startedWithoutDeepLink = !initialHash || initialHash === '#portal';
   Promise.all([waitForOfficerSessionRestore(), waitForAdminSessionRestore()]).finally(() => {
     clearTimeout(splashFailsafeTimer);
     initialSessionsResolved = true;
     lastAuthLoggedInState = isAnyUserLoggedIn();
+    if (startedWithoutDeepLink && lastAuthLoggedInState && !lastRouteRestoredOnBoot) {
+      lastRouteRestoredOnBoot = true;
+      const savedRoute = readSavedLastOpenRoute();
+      if (savedRoute && String(window.location.hash || '').toLowerCase() !== savedRoute) {
+        try {
+          history.replaceState(null, '', savedRoute);
+        } catch (_) {
+          window.location.hash = savedRoute;
+        }
+      }
+    }
     syncToolsRoute({ suppressGuestNotice: false });
     syncAppNotificationSubscription();
     if (els.toolsProfileView && !els.toolsProfileView.classList.contains('hidden')) {
@@ -1025,6 +1154,16 @@ function init() {
       }, waitMs);
     } else {
       dismissAppSplashOverlay();
+    }
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      saveLastOpenRoute(window.location.hash || '');
+    }
+  });
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted && initialSessionsResolved) {
+      syncToolsRoute({ suppressGuestNotice: true });
     }
   });
   window.addEventListener('g4s:admin-auth-changed', handleAuthLifecycleUpdate);
@@ -5527,6 +5666,8 @@ function openSignOutConfirmModal() {
 
 function executeConfirmedSignOut() {
   closeSignOutConfirmModal();
+  clearSavedLastOpenRoute();
+  lastRouteRestoredOnBoot = true;
   if (isOfficerLoggedIn()) {
     signOutOfficer();
   }
@@ -6262,6 +6403,7 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
     document.body.dataset.stage = state.portalStage || 'search';
     syncEndpointVisibility();
     triggerViewEnterAnimation(els.pfPortalShell, `pf:${anyLoggedIn ? 'in' : 'guest'}`);
+    saveLastOpenRoute(hash);
     return;
   }
 
@@ -6589,6 +6731,7 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
     resetToolsPinForm();
   }
   lastToolsRouteHash = hash;
+  saveLastOpenRoute(hash);
 
   triggerViewEnterAnimation(activeViewEl, activeRouteKey);
 
@@ -8786,6 +8929,22 @@ function initResponsiveA4PreviewZoom() {
   scheduleUpdate();
 }
 
-document.addEventListener('DOMContentLoaded', init);
+// Recover automatically once when a lazy JS chunk fails after a new deployment
+window.addEventListener('vite:preloadError', (event) => {
+  try {
+    const key = 'g4s_chunk_reload_at';
+    const last = Number(sessionStorage.getItem(key) || '0');
+    const now = Date.now();
+    if (!last || now - last > 30000) {
+      event.preventDefault();
+      sessionStorage.setItem(key, String(now));
+      window.location.reload();
+    }
+  } catch (_) {}
+});
 
-
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', init);
+} else {
+  init();
+}
