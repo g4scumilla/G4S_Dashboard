@@ -500,9 +500,11 @@ function renderRecordCardHtml(record, headers, idx) {
     if (!rawVal) return;
     const displayVal = isMoneyKey(norm) ? formatAmountDisplay(rawVal) : rawVal;
     const monoCls = isMonoKey(norm) ? ' is-mono' : '';
+    const labelText = cleanVal(h).replace(/\s*:+\s*$/, '');
     const rowHtml = `
       <div class="wages-kv-row">
-        <span class="wages-kv-k">${escapeHtml(h)}</span>
+        <span class="wages-kv-k">${escapeHtml(labelText)}</span>
+        <span class="wages-kv-sep" aria-hidden="true">:</span>
         <span class="wages-kv-v${monoCls}">${escapeHtml(displayVal)}</span>
       </div>
     `;
