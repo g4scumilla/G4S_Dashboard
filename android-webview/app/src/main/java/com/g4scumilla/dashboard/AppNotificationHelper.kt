@@ -22,6 +22,8 @@ object AppNotificationHelper {
     const val PREFS_NOTIF = "g4s_app_notifications"
     const val KEY_LAST_NOTIFIED_MS = "last_notified_ms"
     private const val KEY_LAST_NOTIF_ID = "last_notified_id"
+    private const val KEY_SEEN_NOTIF_IDS = "seen_notif_ids"
+    private const val MAX_SEEN_IDS = 25
 
     const val EXTRA_NOTIF_ID = "g4s_notif_id"
     const val EXTRA_NOTIF_TITLE = "g4s_notif_title"
@@ -52,8 +54,43 @@ object AppNotificationHelper {
         }.getOrDefault(0L)
     }
 
+    fun hasSeenNotification(context: Context, notifId: String?): Boolean {
+        val cleanId = notifId?.trim().orEmpty()
+        if (cleanId.isEmpty()) return false
+        return runCatching {
+            val prefs = context.getSharedPreferences(PREFS_NOTIF, Context.MODE_PRIVATE)
+            if (prefs.getString(KEY_LAST_NOTIF_ID, "") == cleanId) return@runCatching true
+            val raw = prefs.getString(KEY_SEEN_NOTIF_IDS, "").orEmpty()
+            if (raw.isEmpty()) return@runCatching false
+            raw.split(",").any { it == cleanId }
+        }.getOrDefault(false)
+    }
+
+    fun isApkUpdateRedundantByText(title: String, message: String, category: String, actionType: String): Boolean {
+        val isApkUpdate = category == "apk_update" || actionType == "apk_update"
+        if (!isApkUpdate) return false
+        val versionRegex = Regex("""(?:\bv(?:ersion)?\.?\s*)(\d+(?:\.\d+)+)\b""", RegexOption.IGNORE_CASE)
+        val match = versionRegex.find("$title $message") ?: return false
+        val mentioned = match.groupValues.getOrNull(1).orEmpty()
+        if (mentioned.isEmpty()) return false
+        return compareDottedVersions(BuildConfig.VERSION_NAME, mentioned) >= 0
+    }
+
+    private fun compareDottedVersions(a: String, b: String): Int {
+        val pa = a.split(".").map { it.toIntOrNull() ?: 0 }
+        val pb = b.split(".").map { it.toIntOrNull() ?: 0 }
+        val len = maxOf(pa.size, pb.size)
+        for (i in 0 until len) {
+            val da = pa.getOrElse(i) { 0 }
+            val db = pb.getOrElse(i) { 0 }
+            if (da > db) return 1
+            if (da < db) return -1
+        }
+        return 0
+    }
+
     fun markSeen(context: Context, createdAtMs: Long, notifId: String? = null) {
-        if (createdAtMs <= 0L) return
+        if (createdAtMs <= 0L && notifId.isNullOrBlank()) return
         runCatching {
             val prefs = context.getSharedPreferences(PREFS_NOTIF, Context.MODE_PRIVATE)
             val prev = prefs.getLong(KEY_LAST_NOTIFIED_MS, 0L)
@@ -61,8 +98,17 @@ object AppNotificationHelper {
             if (createdAtMs > prev) {
                 editor.putLong(KEY_LAST_NOTIFIED_MS, createdAtMs)
             }
-            if (!notifId.isNullOrBlank()) {
-                editor.putString(KEY_LAST_NOTIF_ID, notifId)
+            val cleanId = notifId?.trim().orEmpty()
+            if (cleanId.isNotEmpty()) {
+                editor.putString(KEY_LAST_NOTIF_ID, cleanId)
+                val existing = prefs.getString(KEY_SEEN_NOTIF_IDS, "").orEmpty()
+                    .split(",")
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() && it != cleanId }
+                    .toMutableList()
+                existing.add(cleanId)
+                val trimmed = if (existing.size > MAX_SEEN_IDS) existing.takeLast(MAX_SEEN_IDS) else existing
+                editor.putString(KEY_SEEN_NOTIF_IDS, trimmed.joinToString(","))
             }
             editor.commit()
         }
@@ -107,12 +153,15 @@ object AppNotificationHelper {
     ): Boolean {
         val prefs = context.getSharedPreferences(PREFS_NOTIF, Context.MODE_PRIVATE)
         val lastMs = prefs.getLong(KEY_LAST_NOTIFIED_MS, 0L)
-        val lastId = prefs.getString(KEY_LAST_NOTIF_ID, "") ?: ""
 
-        if (!forceShow) {
-            if (createdAtMs > 0L && createdAtMs <= lastMs) return false
-            if (id.isNotBlank() && id == lastId) return false
-        } else if (id.isNotBlank() && id == lastId) {
+        if (id.isNotBlank() && hasSeenNotification(context, id)) {
+            return false
+        }
+        if (!forceShow && createdAtMs > 0L && createdAtMs <= lastMs) {
+            return false
+        }
+        if (isApkUpdateRedundantByText(title, message, category, actionType)) {
+            markSeen(context, createdAtMs, id)
             return false
         }
 

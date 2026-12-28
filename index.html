@@ -267,11 +267,18 @@
           document.body.dataset.platform = isAndroid ? 'android' : 'other';
           document.body.dataset.runtime = isApp ? 'android-app' : 'web';
           if (isAndroid && !isApp) {
-            var installDismissed = false;
+            var showInstallGate = false;
             try {
-              installDismissed = sessionStorage.getItem('g4s_android_install_prompt_dismissed') === '1';
-            } catch (_) {}
-            if (!installDismissed) {
+              var countKey = 'g4s_android_web_visit_count_v1';
+              var prevCount = parseInt(localStorage.getItem(countKey) || '0', 10) || 0;
+              var nextCount = prevCount + 1;
+              localStorage.setItem(countKey, String(nextCount));
+              showInstallGate = nextCount % 2 === 1;
+            } catch (_) {
+              showInstallGate = false;
+            }
+            window.__g4sShowInstallGateForVisit = showInstallGate;
+            if (showInstallGate) {
               document.body.classList.add('android-web-install-gate-active');
             }
           }

@@ -1129,7 +1129,8 @@ async function exportG4SWordDoc() {
     .filter(Boolean)
     .join(' &nbsp;|&nbsp; ');
 
-  const trainersHtml = (g.trainers.length ? g.trainers : [{ name: '--', designation: '--', remarks: '--' }])
+  const validTrainers = g.trainers.filter((t) => t.name.trim() || t.designation.trim() || t.remarks.trim());
+  const trainersHtml = (validTrainers.length ? validTrainers : [{ name: '--', designation: '--', remarks: '--' }])
     .map(
       (tr, idx) => `
         <tr>
@@ -1193,9 +1194,9 @@ async function exportG4SWordDoc() {
   if (window.AndroidBlobBridge && typeof window.AndroidBlobBridge.saveBase64File === 'function') {
     const dataUrl = await blobToDataUrl(blob);
     window.AndroidBlobBridge.saveBase64File(dataUrl, filename, 'application/msword');
-    return;
+  } else {
+    downloadBlob(blob, filename);
   }
-  downloadBlob(blob, filename);
   window.g4sRecordMasterlog?.({
     category: 'training',
     module: 'Branch Training Report',
@@ -1633,10 +1634,10 @@ function handleLogFormSubmit(event) {
     if (!rec) return;
     let clock = rec.clock;
     let guardName = customGuardRaw || rec.guard;
-    const matchDash = customGuardRaw.match(/^([0-9A-Za-z_-]+)\s*[-·:]\s*(.+)$/);
+    const matchDash = customGuardRaw.match(/^(?:(\d[\dA-Za-z_-]*)\s*[-·:]|([0-9A-Za-z_-]+)(?:\s+[-·]\s+|:\s*))\s*(.+)$/);
     if (matchDash) {
-      clock = matchDash[1].trim();
-      guardName = matchDash[2].trim();
+      clock = (matchDash[1] || matchDash[2] || '').trim();
+      guardName = matchDash[3].trim();
     }
     const updatedRow = buildRecordRowFromFields(
       {
@@ -1679,9 +1680,9 @@ function handleLogFormSubmit(event) {
     if (gp) targets.push({ clock: gp.clock, name: gp.name, designation: gp.designation, client: gp.client });
   });
   if (customGuardRaw) {
-    const matchDash = customGuardRaw.match(/^([0-9A-Za-z_-]+)\s*[-·:]\s*(.+)$/);
+    const matchDash = customGuardRaw.match(/^(?:(\d[\dA-Za-z_-]*)\s*[-·:]|([0-9A-Za-z_-]+)(?:\s+[-·]\s+|:\s*))\s*(.+)$/);
     if (matchDash) {
-      targets.push({ clock: matchDash[1].trim(), name: matchDash[2].trim(), designation: 'Security Guard', client: '' });
+      targets.push({ clock: (matchDash[1] || matchDash[2] || '').trim(), name: matchDash[3].trim(), designation: 'Security Guard', client: '' });
     } else {
       targets.push({ clock: '', name: customGuardRaw, designation: 'Security Guard', client: '' });
     }
@@ -1847,7 +1848,11 @@ function buildFilteredExportHtml(photoSrcMap = null) {
 }
 
 async function handleExportRecordsPdf() {
-  const { title, sub, headHtml, bodyHtml, records } = buildFilteredExportHtml();
+  const { title, sub, cols, headHtml, bodyHtml, records } = buildFilteredExportHtml();
+  if (!cols.length) {
+    showTrnBanner('Select at least one column to export.', true);
+    return;
+  }
   if (!records.length) {
     showTrnBanner('No records match your current filter to export.', true);
     return;
@@ -1891,6 +1896,10 @@ async function handleExportRecordsPdf() {
 
 async function handleExportRecordsWord() {
   const baseData = buildFilteredExportHtml();
+  if (!baseData.cols.length) {
+    showTrnBanner('Select at least one column to export.', true);
+    return;
+  }
   if (!baseData.records.length) {
     showTrnBanner('No records match your current filter to export.', true);
     return;
@@ -1927,9 +1936,9 @@ async function handleExportRecordsWord() {
   if (window.AndroidBlobBridge && typeof window.AndroidBlobBridge.saveBase64File === 'function') {
     const dataUrl = await blobToDataUrl(blob);
     window.AndroidBlobBridge.saveBase64File(dataUrl, filename, 'application/msword');
-    return;
+  } else {
+    downloadBlob(blob, filename);
   }
-  downloadBlob(blob, filename);
   window.g4sRecordMasterlog?.({
     category: 'training',
     module: 'Branch Training Report',
@@ -1943,6 +1952,10 @@ async function handleExportRecordsWord() {
 
 function handleExportRecordsCsv() {
   const { cols, records } = buildFilteredExportHtml();
+  if (!cols.length) {
+    showTrnBanner('Select at least one column to export.', true);
+    return;
+  }
   if (!records.length) {
     showTrnBanner('No records match your current filter to export.', true);
     return;
@@ -1986,7 +1999,7 @@ function openPreviewModal(arrayIdx) {
       <div><span>Expiry Date</span><strong class="trn-mono">${escapeHtml(rec.expiryDate || '--')}</strong></div>
       <div><span>Notes</span><strong>${escapeHtml(rec.notes || '--')}</strong></div>
     </div>
-    ${rec.photoUrl ? `<div class="trn-preview-img-wrap"><img src="${escapeHtml(rec.photoUrl)}" alt="Training Proof" referrerpolicy="no-referrer" /></div>` : ''}
+    ${rec.photoUrl ? `<div class="trn-preview-img-wrap"><img src="${escapeHtml(getTrainingImgRenderSrc(rec.photoUrl, 480))}" alt="Training Proof" referrerpolicy="no-referrer" /></div>` : ''}
   `;
   trnEls.previewModal.classList.remove('hidden');
 }

@@ -1928,15 +1928,23 @@ async function runAutoFill(rawClock) {
         appRegState.convertedFromEn = '';
       }
 
+      const switchingGuard = !sameClock(appRegState.draft.clock, fill.clock);
       appRegState.draft.clock = fill.clock;
-      if (fill.name) appRegState.draft.name = fill.name;
-      if (fill.designation) {
+      if (switchingGuard || fill.name) appRegState.draft.name = fill.name || '';
+      if (switchingGuard) {
+        const defaultDesig = appRegState.mode === 'rankdown' ? 'সিনিয়র সিকিউরিটি গার্ড' : 'সিকিউরিটি গার্ড';
+        appRegState.draft.designation = fill.designation || defaultDesig;
+        if (appRegState.mode === 'rankdown') {
+          appRegState.wantedRankManual = false;
+          appRegState.draft.wantedRank = suggestLowerRankBangla(appRegState.draft.designation);
+        }
+      } else if (fill.designation) {
         appRegState.draft.designation = fill.designation;
         if (appRegState.mode === 'rankdown' && !appRegState.wantedRankManual) {
           appRegState.draft.wantedRank = suggestLowerRankBangla(fill.designation);
         }
       }
-      if (fill.mobile) appRegState.draft.mobile = fill.mobile;
+      if (switchingGuard || fill.mobile) appRegState.draft.mobile = fill.mobile || '';
       saveDraft();
       syncFormFromDraft();
       renderSheet();

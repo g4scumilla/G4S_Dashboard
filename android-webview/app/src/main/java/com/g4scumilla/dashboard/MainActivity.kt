@@ -1001,6 +1001,15 @@ class MainActivity : AppCompatActivity() {
         }
 
         @android.webkit.JavascriptInterface
+        fun markNotificationSeenWithId(createdAtMs: Double, id: String?) {
+            val ms = createdAtMs.toLong()
+            val cleanId = id?.trim().orEmpty()
+            if (ms > 0L || cleanId.isNotEmpty()) {
+                AppNotificationHelper.markSeen(applicationContext, ms, cleanId)
+            }
+        }
+
+        @android.webkit.JavascriptInterface
         fun showAppNotification(
             id: String?,
             title: String?,
@@ -1026,7 +1035,7 @@ class MainActivity : AppCompatActivity() {
                 actionType = cleanAction,
                 actionTarget = cleanTarget,
                 createdAtMs = ms,
-                forceShow = true
+                forceShow = false
             )
         }
 

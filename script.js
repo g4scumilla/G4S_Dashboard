@@ -7385,7 +7385,7 @@ function getLocalEndOfMonthLabel() {
 
 const DEFAULT_APK_DOWNLOAD_URL = '/api/download-app';
 const APP_UPDATE_DISMISS_KEY = 'g4s_app_update_dismissed_code';
-const ANDROID_INSTALL_DISMISS_KEY = 'g4s_android_install_prompt_dismissed';
+const ANDROID_WEB_VISIT_COUNT_KEY = 'g4s_android_web_visit_count_v1';
 
 const appEnvState = {
   isApp: false,
@@ -7628,7 +7628,7 @@ function renderAndroidAppUpdateUI() {
 
     let dismissedCode = 0;
     try {
-      dismissedCode = Number(sessionStorage.getItem(APP_UPDATE_DISMISS_KEY) || '0');
+      dismissedCode = Number(localStorage.getItem(APP_UPDATE_DISMISS_KEY) || '0');
     } catch (_) {
       dismissedCode = 0;
     }
@@ -7748,6 +7748,9 @@ async function checkForAppUpdate(options) {
   } finally {
     appEnvState.checking = false;
     renderAndroidAppUpdateUI();
+    if (typeof flushDeferredApkUpdateNotifications === 'function') {
+      flushDeferredApkUpdateNotifications();
+    }
   }
 }
 
@@ -7797,13 +7800,24 @@ function initAndroidAppEnvironment() {
     hideElement(els.appUpdateBanner);
     document.body.classList.remove('app-update-modal-open');
     if (els.androidWebInstallBanner) {
-      let dismissed = false;
-      try {
-        dismissed = sessionStorage.getItem(ANDROID_INSTALL_DISMISS_KEY) === '1';
-      } catch (_) {
-        dismissed = false;
+      let shouldShowGate = false;
+      if (isAndroid) {
+        if (typeof window.__g4sShowInstallGateForVisit === 'boolean') {
+          shouldShowGate = window.__g4sShowInstallGateForVisit;
+        } else {
+          try {
+            const prevCount =
+              parseInt(localStorage.getItem(ANDROID_WEB_VISIT_COUNT_KEY) || '0', 10) || 0;
+            const nextCount = prevCount + 1;
+            localStorage.setItem(ANDROID_WEB_VISIT_COUNT_KEY, String(nextCount));
+            shouldShowGate = nextCount % 2 === 1;
+          } catch (_) {
+            shouldShowGate = false;
+          }
+          window.__g4sShowInstallGateForVisit = shouldShowGate;
+        }
       }
-      if (isAndroid && !dismissed) {
+      if (isAndroid && shouldShowGate) {
         document.body.classList.add('android-web-install-gate-active');
         showElement(els.androidWebInstallBanner);
       } else {
@@ -7811,11 +7825,7 @@ function initAndroidAppEnvironment() {
         hideElement(els.androidWebInstallBanner);
       }
       const continueToWeb = () => {
-        try {
-          sessionStorage.setItem(ANDROID_INSTALL_DISMISS_KEY, '1');
-        } catch (_) {
-          // Ignore storage errors
-        }
+        window.__g4sShowInstallGateForVisit = false;
         document.body.classList.remove('android-web-install-gate-active');
         hideElement(els.androidWebInstallBanner);
         window.scrollTo({ top: 0 });
@@ -7885,7 +7895,7 @@ function initAndroidAppEnvironment() {
     els.appUpdateDismissBtn.addEventListener('click', () => {
       try {
         if (appEnvState.latestVersionCode > 0) {
-          sessionStorage.setItem(
+          localStorage.setItem(
             APP_UPDATE_DISMISS_KEY,
             String(appEnvState.latestVersionCode)
           );
@@ -8264,10 +8274,13 @@ function initAndroidBiometricControl() {
 
 const STORAGE_NOTIF_LAST_SEEN_KEY = 'g4s_notif_last_seen_ms_v1';
 const STORAGE_NOTIF_DISMISSED_ID_KEY = 'g4s_notif_dismissed_id_v1';
+const STORAGE_NOTIF_DISMISSED_IDS_KEY = 'g4s_notif_dismissed_ids_v1';
+const MAX_DISMISSED_NOTIF_IDS = 30;
 let notifUnsubscribe = null;
 let currentPushNotif = null;
 let pendingNotificationTapPayload = null;
 let androidNotifPermAsked = false;
+let deferredApkNotifItems = null;
 
 function readNotifLastSeenMs() {
   try {
@@ -8277,8 +8290,44 @@ function readNotifLastSeenMs() {
   }
 }
 
-function saveNotifLastSeenMs(ms) {
+function readDismissedNotifIds() {
+  const ids = new Set();
+  try {
+    const legacy = String(localStorage.getItem(STORAGE_NOTIF_DISMISSED_ID_KEY) || '').trim();
+    if (legacy) ids.add(legacy);
+    const rawList = localStorage.getItem(STORAGE_NOTIF_DISMISSED_IDS_KEY);
+    if (rawList) {
+      const parsed = JSON.parse(rawList);
+      if (Array.isArray(parsed)) {
+        parsed.forEach((id) => {
+          const clean = String(id || '').trim();
+          if (clean) ids.add(clean);
+        });
+      }
+    }
+  } catch (_) {
+    // Ignore storage errors
+  }
+  return ids;
+}
+
+function markNotifIdDismissed(notifId) {
+  const clean = String(notifId || '').trim();
+  if (!clean) return;
+  try {
+    localStorage.setItem(STORAGE_NOTIF_DISMISSED_ID_KEY, clean);
+    const existing = Array.from(readDismissedNotifIds()).filter((id) => id !== clean);
+    existing.push(clean);
+    const trimmed = existing.slice(-MAX_DISMISSED_NOTIF_IDS);
+    localStorage.setItem(STORAGE_NOTIF_DISMISSED_IDS_KEY, JSON.stringify(trimmed));
+  } catch (_) {
+    // Ignore storage errors
+  }
+}
+
+function saveNotifLastSeenMs(ms, notifId) {
   const safeMs = Number(ms) || 0;
+  const cleanId = String(notifId || '').trim();
   if (safeMs <= 0) return;
   try {
     const prev = readNotifLastSeenMs();
@@ -8288,8 +8337,17 @@ function saveNotifLastSeenMs(ms) {
   } catch (_) {
     // Ignore storage errors
   }
+  if (cleanId) {
+    markNotifIdDismissed(cleanId);
+  }
   try {
     if (
+      cleanId &&
+      window.AndroidAppBridge &&
+      typeof window.AndroidAppBridge.markNotificationSeenWithId === 'function'
+    ) {
+      window.AndroidAppBridge.markNotificationSeenWithId(safeMs, cleanId);
+    } else if (
       window.AndroidAppBridge &&
       typeof window.AndroidAppBridge.markNotificationSeen === 'function'
     ) {
@@ -8300,13 +8358,63 @@ function saveNotifLastSeenMs(ms) {
   }
 }
 
+function extractVersionFromNotificationText(text) {
+  const raw = String(text || '');
+  const match = raw.match(/(?:\bv(?:ersion)?\.?\s*)(\d+(?:\.\d+)+)\b/i);
+  return match ? match[1] : '';
+}
+
+function compareDottedVersions(a, b) {
+  const pa = String(a || '')
+    .split('.')
+    .map((n) => parseInt(n, 10) || 0);
+  const pb = String(b || '')
+    .split('.')
+    .map((n) => parseInt(n, 10) || 0);
+  const len = Math.max(pa.length, pb.length);
+  for (let i = 0; i < len; i += 1) {
+    const da = pa[i] || 0;
+    const db = pb[i] || 0;
+    if (da > db) return 1;
+    if (da < db) return -1;
+  }
+  return 0;
+}
+
+function isApkUpdateNotification(notif) {
+  return Boolean(notif && (notif.category === 'apk_update' || notif.actionType === 'apk_update'));
+}
+
+function getApkUpdateSuppressionReason(notif) {
+  if (!isApkUpdateNotification(notif)) return 'allow';
+  if (!appEnvState.isApp) return 'suppress';
+
+  const mentionedVer = extractVersionFromNotificationText(
+    `${notif.title || ''} ${notif.message || ''}`
+  );
+  if (
+    mentionedVer &&
+    appEnvState.versionName &&
+    compareDottedVersions(appEnvState.versionName, mentionedVer) >= 0
+  ) {
+    return 'suppress';
+  }
+
+  if (!appEnvState.checkedOnce) return 'defer';
+  if (!appEnvState.updateAvailable) return 'suppress';
+  return 'allow';
+}
+
+function flushDeferredApkUpdateNotifications() {
+  if (!deferredApkNotifItems) return;
+  const queued = deferredApkNotifItems;
+  deferredApkNotifItems = null;
+  handleIncomingAppNotifications(queued);
+}
+
 function dismissCurrentPushBanner(notifId) {
   if (notifId) {
-    try {
-      localStorage.setItem(STORAGE_NOTIF_DISMISSED_ID_KEY, String(notifId));
-    } catch (_) {
-      // Ignore storage errors
-    }
+    markNotifIdDismissed(notifId);
   }
   currentPushNotif = null;
   hideElement(els.portalPushBanner);
@@ -8316,13 +8424,14 @@ function executeNotificationAction(notif) {
   if (!notif || typeof notif !== 'object') return;
   const id = String(notif.id || '').trim();
   const createdMs = Number(notif.createdAtMs) || 0;
-  if (createdMs > 0) saveNotifLastSeenMs(createdMs);
+  if (createdMs > 0) saveNotifLastSeenMs(createdMs, id);
   if (id) dismissCurrentPushBanner(id);
 
   const actionType = String(notif.actionType || 'none').trim();
   const actionTarget = String(notif.actionTarget || '').trim();
   if (actionType === 'apk_update') {
-    if (!detectAndroidDevice()) return;
+    if (!appEnvState.isApp) return;
+    if (appEnvState.checkedOnce && !appEnvState.updateAvailable) return;
     triggerApkUpdateDownload(appEnvState.apkUrl || DEFAULT_APK_DOWNLOAD_URL);
   } else if (actionType === 'route' && actionTarget.startsWith('#')) {
     if (isAnyUserLoggedIn()) {
@@ -8333,8 +8442,8 @@ function executeNotificationAction(notif) {
 
 function renderPushNotificationBanner(notif) {
   if (!els.portalPushBanner || !notif) return;
-  const isApkUpdateNotif = notif.category === 'apk_update' || notif.actionType === 'apk_update';
-  if (isApkUpdateNotif && !detectAndroidDevice()) {
+  if (getApkUpdateSuppressionReason(notif) !== 'allow') {
+    currentPushNotif = null;
     hideElement(els.portalPushBanner);
     return;
   }
@@ -8362,7 +8471,7 @@ function renderPushNotificationBanner(notif) {
     els.portalPushMessage.textContent = notif.message || '';
   }
   if (els.portalPushActionBtn) {
-    if (notif.actionType === 'apk_update' && detectAndroidDevice()) {
+    if (notif.actionType === 'apk_update' && appEnvState.isApp && appEnvState.updateAvailable) {
       els.portalPushActionBtn.textContent = 'Update App';
       showElement(els.portalPushActionBtn);
     } else if (notif.actionType === 'route' && notif.actionTarget) {
@@ -8379,64 +8488,56 @@ function handleIncomingAppNotifications(items) {
   if (!Array.isArray(items) || items.length === 0) return;
   if (!isAnyUserLoggedIn()) return;
 
-  const isAndroid = detectAndroidDevice();
-  const visibleItems = isAndroid
-    ? items
-    : items.filter((item) => item && item.category !== 'apk_update' && item.actionType !== 'apk_update');
-
-  if (visibleItems.length === 0) {
-    hideElement(els.portalPushBanner);
-    return;
-  }
-
-  const newest = visibleItems[0];
-  if (!newest || !newest.id) return;
+  const newest = items.find((item) => item && item.id && Number(item.createdAtMs) > 0);
+  if (!newest) return;
   const createdMs = Number(newest.createdAtMs) || 0;
   if (createdMs <= 0) return;
 
   const lastSeenMs = readNotifLastSeenMs();
-  let dismissedId = '';
-  try {
-    dismissedId = String(localStorage.getItem(STORAGE_NOTIF_DISMISSED_ID_KEY) || '');
-  } catch (_) {
-    dismissedId = '';
+  const dismissedIds = readDismissedNotifIds();
+
+  // First-ever visit / cleared storage: baseline silently so old notices do not pop up.
+  if (lastSeenMs === 0) {
+    saveNotifLastSeenMs(createdMs, newest.id);
+    return;
   }
 
-  const ageMs = Date.now() - createdMs;
-  const isUnseen = createdMs > lastSeenMs;
-  const isRecentBaseline = lastSeenMs === 0 ? ageMs <= 7 * 24 * 60 * 60 * 1000 : true;
+  // Already seen or previously dismissed: never re-show banner or resend OS notification.
+  if (createdMs <= lastSeenMs || dismissedIds.has(String(newest.id))) {
+    return;
+  }
 
-  if (isUnseen && isRecentBaseline) {
-    saveNotifLastSeenMs(createdMs);
-    if (newest.id !== dismissedId) {
-      renderPushNotificationBanner(newest);
+  const updateDecision = getApkUpdateSuppressionReason(newest);
+  if (updateDecision === 'defer') {
+    deferredApkNotifItems = items;
+    return;
+  }
+  if (updateDecision === 'suppress') {
+    saveNotifLastSeenMs(createdMs, newest.id);
+    return;
+  }
+
+  saveNotifLastSeenMs(createdMs, newest.id);
+  renderPushNotificationBanner(newest);
+
+  try {
+    if (
+      appEnvState.isApp &&
+      window.AndroidAppBridge &&
+      typeof window.AndroidAppBridge.showAppNotification === 'function'
+    ) {
+      window.AndroidAppBridge.showAppNotification(
+        String(newest.id),
+        String(newest.title || 'G4S Cumilla Update'),
+        String(newest.message || ''),
+        String(newest.category || 'general'),
+        String(newest.actionType || 'none'),
+        String(newest.actionTarget || ''),
+        createdMs
+      );
     }
-    try {
-      if (
-        appEnvState.isApp &&
-        window.AndroidAppBridge &&
-        typeof window.AndroidAppBridge.showAppNotification === 'function'
-      ) {
-        window.AndroidAppBridge.showAppNotification(
-          String(newest.id),
-          String(newest.title || 'G4S Cumilla Update'),
-          String(newest.message || ''),
-          String(newest.category || 'general'),
-          String(newest.actionType || 'none'),
-          String(newest.actionTarget || ''),
-          createdMs
-        );
-      }
-    } catch (_) {
-      // Ignore bridge error
-    }
-  } else {
-    if (lastSeenMs === 0) {
-      saveNotifLastSeenMs(createdMs);
-    }
-    if (newest.id !== dismissedId && ageMs <= 24 * 60 * 60 * 1000) {
-      renderPushNotificationBanner(newest);
-    }
+  } catch (_) {
+    // Ignore bridge error
   }
 }
 

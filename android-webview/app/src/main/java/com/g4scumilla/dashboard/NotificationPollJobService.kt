@@ -114,25 +114,66 @@ class NotificationPollJobService : JobService() {
                 if (id.isEmpty() || title.isEmpty() || createdAtMs <= 0L) return
 
                 val lastNotified = AppNotificationHelper.getLastNotifiedMs(context)
-                val ageMs = System.currentTimeMillis() - createdAtMs
-                if (lastNotified == 0L && ageMs > 7L * 24L * 60L * 60L * 1000L) {
+                if (lastNotified == 0L) {
                     AppNotificationHelper.markSeen(context, createdAtMs, id)
                     return
                 }
-
-                if (createdAtMs > lastNotified) {
-                    AppNotificationHelper.showNotification(
-                        context = context,
-                        id = id,
-                        title = title,
-                        message = message,
-                        category = category.ifEmpty { "general" },
-                        actionType = actionType.ifEmpty { "none" },
-                        actionTarget = actionTarget,
-                        createdAtMs = createdAtMs,
-                        forceShow = false
-                    )
+                if (createdAtMs <= lastNotified || AppNotificationHelper.hasSeenNotification(context, id)) {
+                    return
                 }
+
+                val safeCategory = category.ifEmpty { "general" }
+                val safeActionType = actionType.ifEmpty { "none" }
+                val isApkUpdate = safeCategory == "apk_update" || safeActionType == "apk_update"
+                if (isApkUpdate) {
+                    if (AppNotificationHelper.isApkUpdateRedundantByText(title, message, safeCategory, safeActionType)) {
+                        AppNotificationHelper.markSeen(context, createdAtMs, id)
+                        return
+                    }
+                    if (!isNewerApkAvailableOnServer()) {
+                        AppNotificationHelper.markSeen(context, createdAtMs, id)
+                        return
+                    }
+                }
+
+                AppNotificationHelper.showNotification(
+                    context = context,
+                    id = id,
+                    title = title,
+                    message = message,
+                    category = safeCategory,
+                    actionType = safeActionType,
+                    actionTarget = actionTarget,
+                    createdAtMs = createdAtMs,
+                    forceShow = false
+                )
+            } finally {
+                conn.disconnect()
+            }
+        }
+
+        private fun isNewerApkAvailableOnServer(): Boolean {
+            val baseUrl = BuildConfig.PORTAL_URL.trim().trimEnd('/')
+            if (baseUrl.isEmpty()) return false
+            val conn = runCatching {
+                (URL("$baseUrl/api/app-version?_=${System.currentTimeMillis()}").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 8_000
+                    readTimeout = 10_000
+                }
+            }.getOrNull() ?: return false
+            return try {
+                if (conn.responseCode !in 200..299) {
+                    false
+                } else {
+                    val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                    val json = JSONObject(body)
+                    val ok = json.optBoolean("ok", false)
+                    val latestCode = json.optInt("latestVersionCode", 0)
+                    ok && latestCode > BuildConfig.VERSION_CODE
+                }
+            } catch (_: Exception) {
+                false
             } finally {
                 conn.disconnect()
             }

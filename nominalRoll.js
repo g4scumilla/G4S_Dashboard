@@ -1297,13 +1297,15 @@ function handleRowSaveEdit() {
   }
   nrState.rows[idx] = updated;
   arrangeNominalRollRows();
+  const sortedIdx = nrState.rows.indexOf(updated);
+  const displaySl = sortedIdx >= 0 ? sortedIdx + 1 : idx + 1;
   saveDraft();
   renderColumnsPicker();
   renderRows();
   closeRowModal();
-  showBanner('success', tr('nr.rowUpdatedOk', 'Updated row #{sl}.', { sl: idx + 1 }));
+  showBanner('success', tr('nr.rowUpdatedOk', 'Updated row #{sl}.', { sl: displaySl }));
   queueRealtimeSheetSync(
-    tr('nr.rowSyncedOk', 'Updated row #{sl} and saved to server.', { sl: idx + 1 }),
+    tr('nr.rowSyncedOk', 'Updated row #{sl} and saved to server.', { sl: displaySl }),
     true
   );
 }
@@ -1446,6 +1448,9 @@ async function handleModifySave() {
         clientName: newName,
         clientAddress: newAddress,
         updateDate: todayIso,
+        ...(Array.isArray(got.record.columns) && got.record.columns.length
+          ? { columns: got.record.columns }
+          : {}),
         rows: got.record.rows || []
       });
       if (!saved || !saved.ok) {
@@ -1825,8 +1830,12 @@ async function ensureRichFieldsLoaded(targetClocks = null, silent = true) {
           slice.map(async (clk) => {
             try {
               const info = await fetchJsonGetUrl(backend.url, { action: 'guardinfo', clock: clk });
-              if (info && info.ok && Array.isArray(info.fields)) {
+              if (info && info.ok && Array.isArray(info.fields) && info.fields.length) {
                 absorbGuardFieldEntries(info.clock || clk, info.fields);
+              }
+              const p = normalizeClockKeyPair(clk);
+              if (p.exact && !nrState.guardFieldsCache.has(p.exact)) {
+                nrState.guardFieldsCache.set(p.exact, {});
               }
             } catch (_) {
               // Mark empty cache so we don't retry endlessly in same session
@@ -2396,26 +2405,28 @@ async function flushRealtimeSheetSync() {
       rows: buildRowsPayload()
     });
 
+    const stillSameClient = nrState.clientName.trim() === clientName;
     if (res && res.ok) {
-      if (res.sheetName) nrState.selectedSheetName = res.sheetName;
-      const existing = nrState.savedClients.find(
-        (c) => c.sheetName === (res.sheetName || nrState.selectedSheetName)
-      );
+      const targetSheet = res.sheetName || (stillSameClient ? nrState.selectedSheetName : '');
+      if (stillSameClient && res.sheetName) nrState.selectedSheetName = res.sheetName;
+      const existing = targetSheet
+        ? nrState.savedClients.find((c) => c.sheetName === targetSheet)
+        : null;
       if (existing) {
         existing.clientName = res.clientName || clientName;
         if (res.updateDate) existing.updateDate = res.updateDate;
       }
-      if (!nrState.syncQueuedMsg) {
+      if (stillSameClient && !nrState.syncQueuedMsg) {
         showBanner('success', queuedMsg);
       }
-    } else if (!nrState.syncQueuedMsg) {
+    } else if (stillSameClient && !nrState.syncQueuedMsg) {
       showBanner(
         'error',
         (res && res.message) || tr('nr.rowSyncErr', 'Updated locally, but could not sync to server.')
       );
     }
   } catch (err) {
-    if (!nrState.syncQueuedMsg) {
+    if (nrState.clientName.trim() === clientName && !nrState.syncQueuedMsg) {
       showBanner(
         'error',
         (err && err.message) || tr('nr.rowSyncErr', 'Updated locally, but could not sync to server.')

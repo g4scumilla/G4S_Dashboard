@@ -40,6 +40,7 @@ const wagesState = {
   endpointUnsupported: false,
   lastQueryClock: '',
   lastResult: null,
+  lookupSeq: 0,
   lookupCache: new Map(),
   recent: [],
   deps: {
@@ -213,6 +214,15 @@ function syncAccessUI() {
 
   if (gate) gate.classList.toggle('hidden', loggedIn);
   if (authContent) authContent.classList.toggle('hidden', !loggedIn);
+
+  if (!loggedIn) {
+    wagesState.lookupSeq += 1;
+    wagesState.loadingLookup = false;
+    wagesState.lastQueryClock = '';
+    wagesState.lastResult = null;
+    if (wagesState.els.searchBtn) wagesState.els.searchBtn.disabled = false;
+    if (wagesState.els.resultWrap) wagesState.els.resultWrap.innerHTML = '';
+  }
 
   const myClock = getProfileClock();
   if (myClockBtn) {
@@ -616,6 +626,7 @@ async function fetchMonths({ force = false } = {}) {
       method: 'GET',
       cache: 'no-store'
     });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     if (!data || !data.ok) {
       if (data && data.code === 'UNKNOWN_ACTION') {
@@ -689,6 +700,7 @@ async function performLookup(rawClock, { force = false } = {}) {
     return;
   }
 
+  const reqSeq = ++wagesState.lookupSeq;
   wagesState.loadingLookup = true;
   if (wagesState.els.searchBtn) wagesState.els.searchBtn.disabled = true;
   setBanner('', '');
@@ -706,7 +718,9 @@ async function performLookup(rawClock, { force = false } = {}) {
       method: 'GET',
       cache: 'no-store'
     });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
+    if (reqSeq !== wagesState.lookupSeq) return;
 
     if (!data || !data.ok) {
       if (data && data.code === 'UNKNOWN_ACTION') {
@@ -737,29 +751,42 @@ async function performLookup(rawClock, { force = false } = {}) {
       renderActiveMonth();
     }
 
-    wagesState.lookupCache.set(cacheKey, data);
+    const resolvedCacheKey = `${wagesState.latestMonth || 'LATEST'}::${clock.toLowerCase()}`;
+    wagesState.lookupCache.set(resolvedCacheKey, data);
     wagesState.lastResult = data;
     renderResults(data);
 
     const records = Array.isArray(data.records) ? data.records : data.record ? [data.record] : [];
     if (records.length > 0) {
       const summary = extractCardSummary(records[0], data.headers || []);
-      saveRecentClock(summary.clock || clock, summary.name || '');
+      const loggedClock = summary.clock || clock;
+      saveRecentClock(loggedClock, summary.name || '');
       if (typeof wagesState.deps.recordMasterlog === 'function') {
         try {
-          wagesState.deps.recordMasterlog('wages_lookup', `Wage lookup for ${clock}`);
+          wagesState.deps.recordMasterlog({
+            category: 'system',
+            module: 'Wages',
+            action: 'Wage Lookup',
+            status: 'info',
+            target: summary.name ? `CL# ${loggedClock} · ${summary.name}` : `CL# ${loggedClock}`,
+            details: `Looked up wage details for CL# ${loggedClock}${wagesState.latestMonth ? ` (${wagesState.latestMonth})` : ''}.`,
+            meta: { clockNumber: loggedClock }
+          });
         } catch (_) {}
       }
     }
   } catch (err) {
+    if (reqSeq !== wagesState.lookupSeq) return;
     setBanner(
       'error',
       tr('wages.networkErr', 'Could not connect. Check your internet and try again.')
     );
     renderEmptyCard(clock, wagesState.latestMonth);
   } finally {
-    wagesState.loadingLookup = false;
-    if (wagesState.els.searchBtn) wagesState.els.searchBtn.disabled = false;
+    if (reqSeq === wagesState.lookupSeq) {
+      wagesState.loadingLookup = false;
+      if (wagesState.els.searchBtn) wagesState.els.searchBtn.disabled = false;
+    }
   }
 }
 
@@ -836,6 +863,9 @@ export function initWagesModule(deps = {}) {
         clockInput.value = '';
         clockInput.focus();
       }
+      wagesState.lookupSeq += 1;
+      wagesState.loadingLookup = false;
+      if (wagesState.els.searchBtn) wagesState.els.searchBtn.disabled = false;
       wagesState.lastQueryClock = '';
       wagesState.lastResult = null;
       syncClearBtn();
