@@ -43,8 +43,8 @@ const ccState = {
     bankName: '',
     resignSubDate: '',
     lastDutyDate: '',
-    reason: '', // 'resignation' | 'retirement' | 'termination' | 'dismissal' | ''
-    writtenNotice: '', // 'yes' | 'no' | ''
+    reason: 'resignation', // 'resignation' | 'retirement' | 'termination' | 'dismissal' | ''
+    writtenNotice: 'no', // 'yes' | 'no' | ''
     comment: '',
     noItemsDeposited: '', // '1' | ''
     qtyShirt: '',
@@ -166,6 +166,11 @@ function loadDraft() {
       }
     });
     ccState.draft.bankName = '';
+    if (!cleanVal(ccState.draft.region)) ccState.draft.region = 'Cumilla';
+    if (!cleanVal(ccState.draft.reason)) ccState.draft.reason = 'resignation';
+    if (ccState.draft.reason === 'resignation' && !cleanVal(ccState.draft.writtenNotice)) {
+      ccState.draft.writtenNotice = 'no';
+    }
   } catch (_) {}
 }
 
@@ -223,6 +228,29 @@ function syncFormFromDraft() {
     const isResign = !d.reason || d.reason === 'resignation';
     e.noticeGroup.classList.toggle('is-muted', !isResign);
   }
+
+  if (e.moreSummaryMeta) {
+    const parts = [];
+    const branchTxt = cleanVal(d.region) || 'Cumilla';
+    parts.push(branchTxt);
+    if (d.reason) {
+      const reasonMap = {
+        resignation: tr('cc.reason.resignation', 'Resignation'),
+        retirement: tr('cc.reason.retirement', 'Retirement'),
+        termination: tr('cc.reason.termination', 'Termination'),
+        dismissal: tr('cc.reason.dismissal', 'Dismissal')
+      };
+      parts.push(reasonMap[d.reason] || d.reason);
+    }
+    if ((!d.reason || d.reason === 'resignation') && d.writtenNotice) {
+      const noticeVal = d.writtenNotice === 'yes' ? tr('cc.yes', 'YES') : tr('cc.no', 'NO');
+      parts.push(`${tr('cc.noticeShort', 'Notice')}: ${noticeVal}`);
+    }
+    if (cleanVal(d.comment)) {
+      parts.push(tr('cc.remarkAdded', 'Remark added'));
+    }
+    e.moreSummaryMeta.textContent = parts.join(' · ');
+  }
 }
 
 function setTickBox(el, checked) {
@@ -264,14 +292,14 @@ function renderBranchItemsP2() {
 
   const active = [];
   if (ccState.draft.noItemsDeposited === '1') {
-    active.push('No items are deposited to the branch.');
+    active.push({ text: 'No items are deposited to the branch.' });
   } else {
     CC_BRANCH_ITEMS.forEach((item) => {
       const raw = cleanVal(ccState.draft[item.key]);
       const num = raw === '' ? item.defaultQty : Number(raw);
       if (!Number.isFinite(num) || num <= 0) return;
       const qtyText = Number.isInteger(num) ? String(num) : String(num);
-      active.push(`${item.label} - ${qtyText} ${item.unit}`);
+      active.push({ label: item.label, qty: `${qtyText} ${item.unit}` });
     });
   }
 
@@ -291,7 +319,29 @@ function renderBranchItemsP2() {
 
     const val = document.createElement('span');
     val.className = 'cc-p2-item-val';
-    val.textContent = active[i] || '';
+
+    const entry = active[i];
+    if (entry && entry.label) {
+      const kv = document.createElement('span');
+      kv.className = 'cc-p2-item-kv';
+
+      const nameEl = document.createElement('span');
+      nameEl.className = 'cc-p2-item-name';
+      nameEl.textContent = entry.label;
+
+      const colonEl = document.createElement('span');
+      colonEl.className = 'cc-p2-item-colon';
+      colonEl.textContent = ':';
+
+      const qtyEl = document.createElement('span');
+      qtyEl.className = 'cc-p2-item-qty';
+      qtyEl.textContent = entry.qty;
+
+      kv.append(nameEl, colonEl, qtyEl);
+      val.appendChild(kv);
+    } else if (entry && entry.text) {
+      val.textContent = entry.text;
+    }
 
     row.append(letter, val);
     container.appendChild(row);
@@ -505,8 +555,8 @@ function resetForm() {
     bankName: '',
     resignSubDate: getTodayIso(),
     lastDutyDate: '',
-    reason: '',
-    writtenNotice: '',
+    reason: 'resignation',
+    writtenNotice: 'no',
     comment: '',
     noItemsDeposited: '',
     qtyShirt: '',
@@ -519,6 +569,7 @@ function resetForm() {
     qtySafetyVest: '',
     qtyGpSim: ''
   };
+  if (ccState.els.moreOptions) ccState.els.moreOptions.open = false;
   saveDraft();
   syncFormFromDraft();
   renderA4Sheet();
@@ -699,6 +750,7 @@ async function downloadPdf(mode = 'download') {
 
 export function refreshClearanceCertLanguage() {
   if (!ccState.initialized) return;
+  syncFormFromDraft();
   renderA4Sheet();
 }
 
@@ -714,6 +766,8 @@ export function initClearanceCertModule(deps = {}) {
     name: $('cc-name-input'),
     mobile: $('cc-mobile-input'),
     designation: $('cc-designation-input'),
+    moreOptions: $('cc-more-options'),
+    moreSummaryMeta: $('cc-more-summary-meta'),
     region: $('cc-region-input'),
     bankName: $('cc-bank-name-input'),
     resignSubDate: $('cc-resign-date-input'),
@@ -810,7 +864,9 @@ export function initClearanceCertModule(deps = {}) {
     btn.addEventListener('click', () => {
       const val = btn.getAttribute('data-cc-reason') || '';
       ccState.draft.reason = ccState.draft.reason === val ? '' : val;
-      if (ccState.draft.reason && ccState.draft.reason !== 'resignation') {
+      if (ccState.draft.reason === 'resignation' && !ccState.draft.writtenNotice) {
+        ccState.draft.writtenNotice = 'no';
+      } else if (ccState.draft.reason && ccState.draft.reason !== 'resignation') {
         ccState.draft.writtenNotice = '';
       }
       saveDraft();

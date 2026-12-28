@@ -8652,13 +8652,9 @@ Best regards,</textarea>
                     <label for="cc-mobile-input" class="cc-label" data-i18n="cc.lbl.mobile">Mobile</label>
                     <input id="cc-mobile-input" type="tel" class="cc-input" placeholder="01XXXXXXXXX" data-i18n-placeholder="cc.ph.mobile" />
                   </div>
-                  <div class="cc-field">
+                  <div class="cc-field cc-field-full">
                     <label for="cc-designation-input" class="cc-label" data-i18n="cc.lbl.designation">Designation</label>
                     <input id="cc-designation-input" type="text" class="cc-input" placeholder="e.g. Security Guard" data-i18n-placeholder="cc.ph.designation" />
-                  </div>
-                  <div class="cc-field">
-                    <label for="cc-region-input" class="cc-label" data-i18n="cc.lbl.region">Region / Branch</label>
-                    <input id="cc-region-input" type="text" class="cc-input" value="Cumilla" placeholder="Cumilla" data-i18n-placeholder="cc.ph.region" />
                   </div>
                   <div class="cc-field">
                     <label for="cc-resign-date-input" class="cc-label" data-i18n="cc.lbl.resignDate">Resignation Submission Date</label>
@@ -8670,48 +8666,65 @@ Best regards,</textarea>
                   </div>
                 </div>
 
-                <!-- Tick Group: Reason for leave -->
-                <div class="cc-tick-group">
-                  <span class="cc-label" data-i18n="cc.lbl.reason">Reason for leave (tick one)</span>
-                  <div class="cc-tick-row" role="group" aria-label="Reason for leave">
-                    <button type="button" class="cc-tick-btn" data-cc-reason="resignation" aria-pressed="false">
-                      <span class="cc-tick-ui-box" aria-hidden="true"></span>
-                      <span data-i18n="cc.reason.resignation">Resignation</span>
-                    </button>
-                    <button type="button" class="cc-tick-btn" data-cc-reason="retirement" aria-pressed="false">
-                      <span class="cc-tick-ui-box" aria-hidden="true"></span>
-                      <span data-i18n="cc.reason.retirement">Retirement</span>
-                    </button>
-                    <button type="button" class="cc-tick-btn" data-cc-reason="termination" aria-pressed="false">
-                      <span class="cc-tick-ui-box" aria-hidden="true"></span>
-                      <span data-i18n="cc.reason.termination">Termination</span>
-                    </button>
-                    <button type="button" class="cc-tick-btn" data-cc-reason="dismissal" aria-pressed="false">
-                      <span class="cc-tick-ui-box" aria-hidden="true"></span>
-                      <span data-i18n="cc.reason.dismissal">Dismissal</span>
-                    </button>
-                  </div>
-                </div>
+                <!-- Collapsible Extra Options (collapsed by default for minimal input) -->
+                <details id="cc-more-options" class="cc-more-details">
+                  <summary class="cc-more-summary">
+                    <span class="cc-more-summary-copy">
+                      <span class="cc-label" data-i18n="cc.moreOptionsTitle">Branch, Leave &amp; Remarks</span>
+                      <span id="cc-more-summary-meta" class="cc-more-meta">Cumilla · Resignation · Notice: NO</span>
+                    </span>
+                    <svg class="cc-more-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                  </summary>
+                  <div class="cc-more-body">
+                    <div class="cc-field cc-field-full">
+                      <label for="cc-region-input" class="cc-label" data-i18n="cc.lbl.region">Region / Branch</label>
+                      <input id="cc-region-input" type="text" class="cc-input" value="Cumilla" placeholder="Cumilla" data-i18n-placeholder="cc.ph.region" />
+                    </div>
 
-                <!-- Tick Group: Written Notice -->
-                <div id="cc-notice-group" class="cc-tick-group">
-                  <span class="cc-label" data-i18n="cc.lbl.notice">If resignation, written notice given for resignation?</span>
-                  <div class="cc-tick-row cc-tick-row-pair" role="group" aria-label="Written notice given for resignation">
-                    <button type="button" class="cc-tick-btn" data-cc-notice="yes" aria-pressed="false">
-                      <span class="cc-tick-ui-box" aria-hidden="true"></span>
-                      <span data-i18n="cc.yes">YES</span>
-                    </button>
-                    <button type="button" class="cc-tick-btn" data-cc-notice="no" aria-pressed="false">
-                      <span class="cc-tick-ui-box" aria-hidden="true"></span>
-                      <span data-i18n="cc.no">NO</span>
-                    </button>
-                  </div>
-                </div>
+                    <!-- Tick Group: Reason for leave -->
+                    <div class="cc-tick-group">
+                      <span class="cc-label" data-i18n="cc.lbl.reason">Reason for leave (tick one)</span>
+                      <div class="cc-tick-row" role="group" aria-label="Reason for leave">
+                        <button type="button" class="cc-tick-btn is-active" data-cc-reason="resignation" aria-pressed="true">
+                          <span class="cc-tick-ui-box" aria-hidden="true"></span>
+                          <span data-i18n="cc.reason.resignation">Resignation</span>
+                        </button>
+                        <button type="button" class="cc-tick-btn" data-cc-reason="retirement" aria-pressed="false">
+                          <span class="cc-tick-ui-box" aria-hidden="true"></span>
+                          <span data-i18n="cc.reason.retirement">Retirement</span>
+                        </button>
+                        <button type="button" class="cc-tick-btn" data-cc-reason="termination" aria-pressed="false">
+                          <span class="cc-tick-ui-box" aria-hidden="true"></span>
+                          <span data-i18n="cc.reason.termination">Termination</span>
+                        </button>
+                        <button type="button" class="cc-tick-btn" data-cc-reason="dismissal" aria-pressed="false">
+                          <span class="cc-tick-ui-box" aria-hidden="true"></span>
+                          <span data-i18n="cc.reason.dismissal">Dismissal</span>
+                        </button>
+                      </div>
+                    </div>
 
-                <div class="cc-field cc-field-full">
-                  <label for="cc-comment-input" class="cc-label" data-i18n="cc.lbl.comment">Comment (if any)</label>
-                  <input id="cc-comment-input" type="text" class="cc-input" placeholder="Optional remark" data-i18n-placeholder="cc.ph.comment" />
-                </div>
+                    <!-- Tick Group: Written Notice -->
+                    <div id="cc-notice-group" class="cc-tick-group">
+                      <span class="cc-label" data-i18n="cc.lbl.notice">If resignation, written notice given for resignation?</span>
+                      <div class="cc-tick-row cc-tick-row-pair" role="group" aria-label="Written notice given for resignation">
+                        <button type="button" class="cc-tick-btn" data-cc-notice="yes" aria-pressed="false">
+                          <span class="cc-tick-ui-box" aria-hidden="true"></span>
+                          <span data-i18n="cc.yes">YES</span>
+                        </button>
+                        <button type="button" class="cc-tick-btn is-active" data-cc-notice="no" aria-pressed="true">
+                          <span class="cc-tick-ui-box" aria-hidden="true"></span>
+                          <span data-i18n="cc.no">NO</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    <div class="cc-field cc-field-full">
+                      <label for="cc-comment-input" class="cc-label" data-i18n="cc.lbl.comment">Comment (if any)</label>
+                      <input id="cc-comment-input" type="text" class="cc-input" placeholder="Optional remark" data-i18n-placeholder="cc.ph.comment" />
+                    </div>
+                  </div>
+                </details>
 
                 <!-- Page 2: Branch Issued Items (only editable section on Page 2) -->
                 <div class="cc-bitem-section">
