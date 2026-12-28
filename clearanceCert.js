@@ -7,7 +7,7 @@
  * - Supports live A4 preview, single-page Print A4, and A4 PDF download (Web + Android APK).
  */
 
-const CC_DRAFT_KEY = 'g4s_clearance_cert_draft_v1';
+const CC_DRAFT_KEY = 'g4s_clearance_cert_draft_v2';
 const CC_MAX_SUGGESTIONS = 8;
 const CC_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -74,6 +74,11 @@ function $(id) {
 
 function cleanVal(v) {
   return String(v === null || v === undefined ? '' : v).trim();
+}
+
+function sanitizeSingleDigitQty(raw) {
+  const digits = String(raw === null || raw === undefined ? '' : raw).replace(/\D/g, '');
+  return digits ? digits.slice(-1) : '';
 }
 
 function normalizeClock(raw) {
@@ -166,11 +171,9 @@ function loadDraft() {
       }
     });
     ccState.draft.bankName = '';
-    if (!cleanVal(ccState.draft.region)) ccState.draft.region = 'Cumilla';
-    if (!cleanVal(ccState.draft.reason)) ccState.draft.reason = 'resignation';
-    if (ccState.draft.reason === 'resignation' && !cleanVal(ccState.draft.writtenNotice)) {
-      ccState.draft.writtenNotice = 'no';
-    }
+    CC_BRANCH_ITEMS.forEach((item) => {
+      ccState.draft[item.key] = sanitizeSingleDigitQty(ccState.draft[item.key]);
+    });
   } catch (_) {}
 }
 
@@ -521,6 +524,7 @@ async function runAutoFill(rawClock) {
     }
 
     if (found) {
+      const hadClock = cleanVal(ccState.draft.clock) !== '';
       const switchingGuard = !sameClock(ccState.draft.clock, fill.clock);
       ccState.draft.clock = fill.clock;
       if (switchingGuard || fill.name) ccState.draft.name = fill.name;
@@ -529,6 +533,11 @@ async function runAutoFill(rawClock) {
       ccState.draft.bankName = '';
       if (!ccState.draft.region) {
         ccState.draft.region = 'Cumilla';
+      }
+      if (switchingGuard && hadClock) {
+        ccState.draft.reason = 'resignation';
+        ccState.draft.writtenNotice = 'no';
+        ccState.draft.comment = '';
       }
       saveDraft();
       syncFormFromDraft();
@@ -811,12 +820,24 @@ export function initClearanceCertModule(deps = {}) {
   if (!ccState.els.view) return;
   ccState.initialized = true;
   loadDraft();
-  // Always auto-select today's date on load (remains freely editable in the form)
+  // Always start with today's date, clean default Branch/Leave/Notice, and empty Remarks on load
   ccState.draft.resignSubDate = getTodayIso();
+  ccState.draft.region = 'Cumilla';
+  ccState.draft.reason = 'resignation';
+  ccState.draft.writtenNotice = 'no';
+  ccState.draft.comment = '';
   syncFormFromDraft();
   renderA4Sheet();
 
+  // Clear delayed browser autofill on Remarks if user hasn't opened/typed in it
+  setTimeout(() => {
+    if (!cleanVal(ccState.draft.comment) && ccState.els.comment && ccState.els.comment.value) {
+      ccState.els.comment.value = '';
+    }
+  }, 180);
+
   // Bind text/date inputs
+  const qtyKeySet = new Set(CC_BRANCH_ITEMS.map((item) => item.key));
   const bindings = [
     ['name', ccState.els.name],
     ['mobile', ccState.els.mobile],
@@ -831,13 +852,41 @@ export function initClearanceCertModule(deps = {}) {
   ];
   bindings.forEach(([key, input]) => {
     if (!input) return;
-    input.addEventListener('input', () => {
+    if (qtyKeySet.has(key)) {
+      input.addEventListener('beforeinput', (ev) => {
+        if (ev.data === null || ev.data === undefined) return;
+        const digits = String(ev.data).replace(/\D/g, '');
+        if (!digits) {
+          ev.preventDefault();
+          return;
+        }
+        // Smooth single-digit replacement when a digit is already present
+        if (input.value && digits.length >= 1) {
+          ev.preventDefault();
+          const nextDigit = digits.slice(-1);
+          input.value = nextDigit;
+          readFieldChange(key, nextDigit);
+        }
+      });
+    }
+    const handleUpdate = () => {
+      if (key === 'comment' && (ccState.els.view?.classList.contains('hidden') || !ccState.els.moreOptions?.open)) {
+        input.value = ccState.draft.comment || '';
+        return;
+      }
+      if (qtyKeySet.has(key)) {
+        const cleanQty = sanitizeSingleDigitQty(input.value);
+        if (input.value !== cleanQty) input.value = cleanQty;
+        readFieldChange(key, cleanQty);
+        return;
+      }
       readFieldChange(key, input.value);
+    };
+    input.addEventListener('input', () => {
+      handleUpdate();
       if (key === 'clock') updateSuggestions();
     });
-    input.addEventListener('change', () => {
-      readFieldChange(key, input.value);
-    });
+    input.addEventListener('change', handleUpdate);
   });
 
   if (ccState.els.clock) {
@@ -905,8 +954,16 @@ export function initClearanceCertModule(deps = {}) {
     showBanner('', '');
     if (!cleanVal(ccState.draft.resignSubDate)) {
       ccState.draft.resignSubDate = getTodayIso();
-      syncFormFromDraft();
     }
+    if (!cleanVal(ccState.draft.region)) ccState.draft.region = 'Cumilla';
+    if (!cleanVal(ccState.draft.reason)) ccState.draft.reason = 'resignation';
+    if (ccState.draft.reason === 'resignation' && !cleanVal(ccState.draft.writtenNotice)) {
+      ccState.draft.writtenNotice = 'no';
+    }
+    if (!cleanVal(ccState.draft.comment) && ccState.els.comment) {
+      ccState.els.comment.value = '';
+    }
+    syncFormFromDraft();
     renderA4Sheet();
     if (!getLocalDirectoryEntries().length && typeof ccState.deps.loadDirectory === 'function') {
       ccState.deps.loadDirectory().catch(() => {});

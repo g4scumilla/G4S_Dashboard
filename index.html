@@ -8646,15 +8646,15 @@ Best regards,</textarea>
                 <div class="cc-form-grid">
                   <div class="cc-field">
                     <label for="cc-name-input" class="cc-label" data-i18n="cc.lbl.name">Name</label>
-                    <input id="cc-name-input" type="text" class="cc-input" placeholder="Full Name" data-i18n-placeholder="cc.ph.name" />
+                    <input id="cc-name-input" type="text" class="cc-input" autocomplete="off" placeholder="Full Name" data-i18n-placeholder="cc.ph.name" />
                   </div>
                   <div class="cc-field">
                     <label for="cc-mobile-input" class="cc-label" data-i18n="cc.lbl.mobile">Mobile</label>
-                    <input id="cc-mobile-input" type="tel" class="cc-input" placeholder="01XXXXXXXXX" data-i18n-placeholder="cc.ph.mobile" />
+                    <input id="cc-mobile-input" type="tel" class="cc-input" autocomplete="off" placeholder="01XXXXXXXXX" data-i18n-placeholder="cc.ph.mobile" />
                   </div>
                   <div class="cc-field cc-field-full">
                     <label for="cc-designation-input" class="cc-label" data-i18n="cc.lbl.designation">Designation</label>
-                    <input id="cc-designation-input" type="text" class="cc-input" placeholder="e.g. Security Guard" data-i18n-placeholder="cc.ph.designation" />
+                    <input id="cc-designation-input" type="text" class="cc-input" autocomplete="off" placeholder="e.g. Security Guard" data-i18n-placeholder="cc.ph.designation" />
                   </div>
                   <div class="cc-field">
                     <label for="cc-resign-date-input" class="cc-label" data-i18n="cc.lbl.resignDate">Resignation Submission Date</label>
@@ -8678,7 +8678,7 @@ Best regards,</textarea>
                   <div class="cc-more-body">
                     <div class="cc-field cc-field-full">
                       <label for="cc-region-input" class="cc-label" data-i18n="cc.lbl.region">Region / Branch</label>
-                      <input id="cc-region-input" type="text" class="cc-input" value="Cumilla" placeholder="Cumilla" data-i18n-placeholder="cc.ph.region" />
+                      <input id="cc-region-input" type="text" class="cc-input" autocomplete="off" value="Cumilla" placeholder="Cumilla" data-i18n-placeholder="cc.ph.region" />
                     </div>
 
                     <!-- Tick Group: Reason for leave -->
@@ -8721,7 +8721,7 @@ Best regards,</textarea>
 
                     <div class="cc-field cc-field-full">
                       <label for="cc-comment-input" class="cc-label" data-i18n="cc.lbl.comment">Comment (if any)</label>
-                      <input id="cc-comment-input" type="text" class="cc-input" placeholder="Optional remark" data-i18n-placeholder="cc.ph.comment" />
+                      <input id="cc-comment-input" name="cc_optional_remark" type="text" class="cc-input" autocomplete="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-form-type="other" placeholder="Optional remark" data-i18n-placeholder="cc.ph.comment" />
                     </div>
                   </div>
                 </details>
@@ -8739,39 +8739,39 @@ Best regards,</textarea>
                   <div id="cc-bitem-grid" class="cc-bitem-grid">
                     <div class="cc-bitem-cell">
                       <label for="cc-qty-shirt" class="cc-bitem-name">Shirt <span class="cc-bitem-unit">(pcs)</span></label>
-                      <input id="cc-qty-shirt" type="number" min="0" step="1" inputmode="numeric" class="cc-input cc-bitem-input" placeholder="1" data-cc-item="shirt" />
+                      <input id="cc-qty-shirt" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" class="cc-input cc-bitem-input" placeholder="1" data-cc-item="shirt" />
                     </div>
                     <div class="cc-bitem-cell">
                       <label for="cc-qty-trouser" class="cc-bitem-name">Trouser <span class="cc-bitem-unit">(pcs)</span></label>
-                      <input id="cc-qty-trouser" type="number" min="0" step="1" inputmode="numeric" class="cc-input cc-bitem-input" placeholder="1" data-cc-item="trouser" />
+                      <input id="cc-qty-trouser" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" class="cc-input cc-bitem-input" placeholder="1" data-cc-item="trouser" />
                     </div>
                     <div class="cc-bitem-cell">
                       <label for="cc-qty-boot" class="cc-bitem-name">Boot <span class="cc-bitem-unit">(pair)</span></label>
-                      <input id="cc-qty-boot" type="number" min="0" step="1" inputmode="numeric" class="cc-input cc-bitem-input" placeholder="0" data-cc-item="boot" />
+                      <input id="cc-qty-boot" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" class="cc-input cc-bitem-input" placeholder="0" data-cc-item="boot" />
                     </div>
                     <div class="cc-bitem-cell">
                       <label for="cc-qty-cap" class="cc-bitem-name">Cap <span class="cc-bitem-unit">(pcs)</span></label>
-                      <input id="cc-qty-cap" type="number" min="0" step="1" inputmode="numeric" class="cc-input cc-bitem-input" placeholder="0" data-cc-item="cap" />
+                      <input id="cc-qty-cap" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" class="cc-input cc-bitem-input" placeholder="0" data-cc-item="cap" />
                     </div>
                     <div class="cc-bitem-cell">
                       <label for="cc-qty-lanyard" class="cc-bitem-name">Lanyard <span class="cc-bitem-unit">(pcs)</span></label>
-                      <input id="cc-qty-lanyard" type="number" min="0" step="1" inputmode="numeric" class="cc-input cc-bitem-input" placeholder="0" data-cc-item="lanyard" />
+                      <input id="cc-qty-lanyard" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" class="cc-input cc-bitem-input" placeholder="0" data-cc-item="lanyard" />
                     </div>
                     <div class="cc-bitem-cell">
                       <label for="cc-qty-whistle" class="cc-bitem-name">Whistle <span class="cc-bitem-unit">(pcs)</span></label>
-                      <input id="cc-qty-whistle" type="number" min="0" step="1" inputmode="numeric" class="cc-input cc-bitem-input" placeholder="0" data-cc-item="whistle" />
+                      <input id="cc-qty-whistle" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" class="cc-input cc-bitem-input" placeholder="0" data-cc-item="whistle" />
                     </div>
                     <div class="cc-bitem-cell">
                       <label for="cc-qty-jacket" class="cc-bitem-name">Jacket <span class="cc-bitem-unit">(pcs)</span></label>
-                      <input id="cc-qty-jacket" type="number" min="0" step="1" inputmode="numeric" class="cc-input cc-bitem-input" placeholder="0" data-cc-item="jacket" />
+                      <input id="cc-qty-jacket" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" class="cc-input cc-bitem-input" placeholder="0" data-cc-item="jacket" />
                     </div>
                     <div class="cc-bitem-cell">
                       <label for="cc-qty-safety-vest" class="cc-bitem-name">Safety Vest <span class="cc-bitem-unit">(pcs)</span></label>
-                      <input id="cc-qty-safety-vest" type="number" min="0" step="1" inputmode="numeric" class="cc-input cc-bitem-input" placeholder="0" data-cc-item="safetyVest" />
+                      <input id="cc-qty-safety-vest" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" class="cc-input cc-bitem-input" placeholder="0" data-cc-item="safetyVest" />
                     </div>
                     <div class="cc-bitem-cell">
                       <label for="cc-qty-gp-sim" class="cc-bitem-name">GP SIM <span class="cc-bitem-unit">(pcs)</span></label>
-                      <input id="cc-qty-gp-sim" type="number" min="0" step="1" inputmode="numeric" class="cc-input cc-bitem-input" placeholder="0" data-cc-item="gpSim" />
+                      <input id="cc-qty-gp-sim" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" class="cc-input cc-bitem-input" placeholder="0" data-cc-item="gpSim" />
                     </div>
                   </div>
                 </div>
