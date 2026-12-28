@@ -993,6 +993,8 @@ async function runLookup(rawClock) {
 
   hideSuggestions();
   showBanner('', '');
+  const reqId = (giState.lookupSeq || 0) + 1;
+  giState.lookupSeq = reqId;
   giState.lastQuery = clock;
   giState.loading = true;
   if (giState.els.searchBtn) giState.els.searchBtn.disabled = true;
@@ -1006,6 +1008,7 @@ async function runLookup(rawClock) {
     if (apiUrl && !giState.guardInfoEndpointUnsupported) {
       try {
         const res = await fetchJsonGet(apiUrl, { action: 'guardinfo', clock });
+        if (reqId !== giState.lookupSeq) return;
         if (res && res.ok) {
           result = {
             found: Boolean(res.found),
@@ -1029,6 +1032,8 @@ async function runLookup(rawClock) {
       }
     }
 
+    if (reqId !== giState.lookupSeq) return;
+
     // 2. Seamless parallel fallback using already-deployed endpoints
     if (!result) {
       const dirList = getLocalDirectoryEntries();
@@ -1048,6 +1053,8 @@ async function runLookup(rawClock) {
             ? fetchJsonGet(apiUrl, { action: 'nruserguardslist' })
             : Promise.resolve(null)
       ]);
+
+      if (reqId !== giState.lookupSeq) return;
 
       const idCard = idCardRes.status === 'fulfilled' ? idCardRes.value : null;
       const pf = pfRes.status === 'fulfilled' ? pfRes.value : null;
@@ -1069,6 +1076,8 @@ async function runLookup(rawClock) {
         dirItem
       });
     }
+
+    if (reqId !== giState.lookupSeq) return;
 
     // 3. Always enrich with local portal user account & attendance logs
     result = enrichWithLocalAdminData(result, result.clock || clock);
@@ -1093,14 +1102,17 @@ async function runLookup(rawClock) {
       }
     }
   } catch (err) {
+    if (reqId !== giState.lookupSeq) return;
     showBanner(
       'error',
       tr('gi.lookupErr', 'Could not load guard information right now. Check connection and try again.')
     );
     renderEmptyState();
   } finally {
-    giState.loading = false;
-    if (giState.els.searchBtn) giState.els.searchBtn.disabled = false;
+    if (reqId === giState.lookupSeq) {
+      giState.loading = false;
+      if (giState.els.searchBtn) giState.els.searchBtn.disabled = false;
+    }
   }
 }
 

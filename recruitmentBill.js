@@ -366,7 +366,7 @@ async function fetchGuardsMasterForBill({ silentIfCached = false } = {}) {
       await rbState.deps.loadDirectory();
     }
     updateMasterStatus();
-    return;
+    return getEffectiveMasterEntries().length > 0;
   }
 
   rbState.loadingMaster = true;
@@ -392,7 +392,7 @@ async function fetchGuardsMasterForBill({ silentIfCached = false } = {}) {
         });
         backfillMissingBankDetailsFromMaster();
         updateMasterStatus();
-        return;
+        return true;
       }
     }
   } catch (_) {
@@ -412,10 +412,12 @@ async function fetchGuardsMasterForBill({ silentIfCached = false } = {}) {
     }
   } catch (_) {}
 
-  if (!silentIfCached && rbState.guardsMasterEntries.length === 0) {
+  const hasFallback = rbState.guardsMasterEntries.length > 0;
+  if (!silentIfCached && !hasFallback) {
     showBanner('error', tr('rb.masterLoadErr', 'Could not load GuardsMaster tab. Check connection and try Refresh.'));
   }
   updateMasterStatus();
+  return hasFallback;
 }
 
 function backfillMissingBankDetailsFromMaster() {
@@ -1775,11 +1777,19 @@ export function initRecruitmentBillModule(deps) {
 
   if (rbState.els.refreshMasterBtn) {
     rbState.els.refreshMasterBtn.addEventListener('click', async () => {
-      if (!syncAdminGate()) return;
-      await fetchGuardsMasterForBill({ silentIfCached: false });
-      showBanner('success', tr('rb.masterRefreshed', 'Refreshed GuardsMaster directory ({count} guards).', {
-        count: getEffectiveMasterEntries().length
-      }));
+      if (!syncAdminGate() || rbState.loadingMaster) return;
+      rbState.els.refreshMasterBtn.disabled = true;
+      try {
+        const ok = await fetchGuardsMasterForBill({ silentIfCached: false });
+        if (ok) {
+          const activeCount = getEffectiveMasterEntries().filter((e) => e && !e.isInactive).length;
+          showBanner('success', tr('rb.masterRefreshed', 'Refreshed GuardsMaster directory ({count} guards).', {
+            count: activeCount
+          }));
+        }
+      } finally {
+        rbState.els.refreshMasterBtn.disabled = false;
+      }
     });
   }
 

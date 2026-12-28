@@ -125,8 +125,9 @@ function numberToWordsSubThousand(n) {
 function amountToWordsBDT(rawAmount) {
   const amount = Number(rawAmount) || 0;
   const abs = Math.abs(amount);
-  const whole = Math.floor(abs);
-  const paisa = Math.round((abs - whole) * 100);
+  const totalPaisa = Math.round(abs * 100);
+  const whole = Math.floor(totalPaisa / 100);
+  const paisa = totalPaisa % 100;
 
   if (whole === 0 && paisa === 0) return 'Taka Zero Only';
 

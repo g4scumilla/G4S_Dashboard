@@ -471,10 +471,11 @@ async function runAutoFill(rawClock) {
     }
 
     if (found) {
+      const switchingGuard = !sameClock(ccState.draft.clock, fill.clock);
       ccState.draft.clock = fill.clock;
-      if (fill.name) ccState.draft.name = fill.name;
-      if (fill.mobile) ccState.draft.mobile = fill.mobile;
-      if (fill.designation) ccState.draft.designation = fill.designation;
+      if (switchingGuard || fill.name) ccState.draft.name = fill.name;
+      if (switchingGuard || fill.mobile) ccState.draft.mobile = fill.mobile;
+      if (switchingGuard || fill.designation) ccState.draft.designation = fill.designation;
       ccState.draft.bankName = '';
       if (!ccState.draft.region) {
         ccState.draft.region = 'Cumilla';

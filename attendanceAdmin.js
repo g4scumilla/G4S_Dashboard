@@ -4302,7 +4302,7 @@ function populateFilterOptions() {
       dutyPost: String(usr.dutyPost || '').trim()
     };
     const oKey = getOfficerIdentityKey(uRec);
-    if (String(usr.role || '').toLowerCase() === 'admin') {
+    if (isPrivilegedStaffRole(usr.role)) {
       adminKeys.add(oKey);
       return;
     }

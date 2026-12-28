@@ -963,7 +963,7 @@ function renderManagerState() {
 
   const busy = state.managerBusy || state.managerLoading;
   if (state.els.saveCycleBtn) state.els.saveCycleBtn.disabled = busy;
-  if (state.els.startNextBtn) state.els.startNextBtn.disabled = busy;
+  if (state.els.startNextBtn) state.els.startNextBtn.disabled = busy || !mgr;
   if (state.els.mgrRefreshBtn) state.els.mgrRefreshBtn.disabled = busy;
   if (state.els.archiveConfirmBtn) state.els.archiveConfirmBtn.disabled = busy;
 
@@ -1289,8 +1289,10 @@ async function handleConfirmArchiveAndNext() {
     state.manager = res;
     state.holdSelections = {};
     if (state.els.archiveConfirmBox) state.els.archiveConfirmBox.classList.add('hidden');
-    if (state.els.cutoffInput) state.els.cutoffInput.value = res.cycle.cutoffDateIso;
-    if (state.els.effectiveInput) state.els.effectiveInput.value = res.cycle.effectiveDateIso;
+    if (res.cycle) {
+      if (state.els.cutoffInput && res.cycle.cutoffDateIso) state.els.cutoffInput.value = res.cycle.cutoffDateIso;
+      if (state.els.effectiveInput && res.cycle.effectiveDateIso) state.els.effectiveInput.value = res.cycle.effectiveDateIso;
+    }
     renderManagerState();
     await fetchLivePfList({ silentIfCached: true });
     showBanner('success', res.message || 'Archived batch and started next PF cycle.');
