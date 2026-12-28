@@ -4137,6 +4137,9 @@
                   <p class="ata-header-sub" data-i18n="tools.sheetTabs.viewSub">View, edit, and rename your sheet tabs.</p>
                 </div>
               </div>
+              <button type="button" id="stabs-inspect-btn" class="btn btn-secondary btn-compact stabs-refresh-icon-btn" data-i18n-aria-label="stabs.btnInspect" aria-label="Refresh" title="Refresh">
+                <svg class="stabs-refresh-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+              </button>
             </header>
 
             <div id="stabs-banner" class="ata-banner hidden" role="status" aria-live="polite">
@@ -4158,13 +4161,6 @@
             </section>
 
             <div id="stabs-auth-content" class="stabs-stack">
-              <section class="ata-card stabs-card stabs-status-bar">
-                <div class="stabs-status-left">
-                  <span id="stabs-mode-pill" class="stabs-mode-pill" data-i18n="stabs.pillBlueprint">Offline</span>
-                  <span class="stabs-policy-note" data-i18n="stabs.policyNote">Only "home" is visible in Google Sheets.</span>
-                </div>
-                <button type="button" id="stabs-inspect-btn" class="btn btn-secondary btn-compact srun-mini-btn" data-i18n="stabs.btnInspect">Refresh</button>
-              </section>
 
               <section id="stabs-key-card" class="ata-card stabs-card hidden" aria-label="Connect Workbook">
                 <div class="srun-key-head">
@@ -4184,11 +4180,6 @@
                     <span class="stabs-kpi-lbl" data-i18n="stabs.kpiTabs">Tabs</span>
                     <strong id="stabs-kpi-tabs-val" class="stabs-kpi-val">12+</strong>
                     <span id="stabs-kpi-tabs-meta" class="stabs-kpi-meta" data-i18n="stabs.blueprintMode">Offline</span>
-                  </div>
-                  <div class="ata-card stabs-kpi-card">
-                    <span class="stabs-kpi-lbl" data-i18n="stabs.kpiCells">Cells</span>
-                    <strong id="stabs-kpi-cells-val" class="stabs-kpi-val">--</strong>
-                    <span id="stabs-kpi-cells-meta" class="stabs-kpi-meta" data-i18n="stabs.tapLive">Tap Refresh</span>
                   </div>
                   <div class="ata-card stabs-kpi-card">
                     <span class="stabs-kpi-lbl" data-i18n="stabs.kpiVis">Shown / Hidden</span>
@@ -8616,52 +8607,104 @@ Best regards,</textarea>
               <!-- Left / Top: Editable Region/Branch Part Form -->
               <section class="ata-card cc-form-card cc-nonprint" aria-label="Region/Branch Part Input Form">
                 <div class="cc-card-head">
-                  <div>
-                    <h3 class="cc-card-title" data-i18n="cc.formTitle">Region / Branch Part</h3>
-                    <p class="cc-card-sub" data-i18n="cc.formSub">Auto-fill by Clock No or type directly. Updates the A4 sheet live.</p>
+                  <div class="cc-deco-head-main">
+                    <span class="cc-deco-head-icon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                        <polyline points="14 2 14 8 20 8"></polyline>
+                        <path d="m9 15 2 2 4-4"></path>
+                      </svg>
+                    </span>
+                    <div class="cc-deco-head-copy">
+                      <h3 class="cc-card-title" data-i18n="cc.formTitle">Region / Branch Part</h3>
+                      <p class="cc-card-sub" data-i18n="cc.formSub">Auto-fill by Clock No or type directly. Updates the A4 sheet live.</p>
+                    </div>
                   </div>
-                  <button type="button" id="cc-clear-btn" class="btn btn-mint-outline btn-compact cc-clear-btn" data-i18n="cc.clearBtn">Clear</button>
+                  <button type="button" id="cc-clear-btn" class="btn btn-mint-outline btn-compact cc-clear-btn">
+                    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+                      <path d="M3 3v5h5"></path>
+                    </svg>
+                    <span data-i18n="cc.clearBtn">Clear</span>
+                  </button>
                 </div>
 
                 <!-- Clock No Auto-Fill -->
-                <div class="cc-field cc-field-full">
-                  <label for="cc-clock-input" class="cc-label" data-i18n="cc.lbl.clock">Clock No (Auto-fill)</label>
+                <div class="cc-field cc-field-full cc-deco-lookup-box">
+                  <label for="cc-clock-input" class="cc-label cc-deco-icon-label">
+                    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <circle cx="11" cy="11" r="7"></circle>
+                      <path d="m20 20-3.5-3.5"></path>
+                    </svg>
+                    <span data-i18n="cc.lbl.clock">Clock No (Auto-fill)</span>
+                  </label>
                   <div class="cc-lookup-row">
                     <div class="cc-ac-wrap">
-                      <input
-                        id="cc-clock-input"
-                        type="text"
-                        class="cc-input"
-                        inputmode="numeric"
-                        autocomplete="off"
-                        placeholder="e.g. 29123"
-                        data-i18n-placeholder="cc.ph.clock"
-                      />
+                      <div class="cc-deco-input-wrap">
+                        <span class="cc-deco-input-icon" aria-hidden="true">
+                          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+                            <circle cx="9" cy="10" r="2"></circle>
+                            <path d="M15 8h2"></path>
+                            <path d="M15 12h2"></path>
+                            <path d="M7 16h10"></path>
+                          </svg>
+                        </span>
+                        <input
+                          id="cc-clock-input"
+                          type="text"
+                          class="cc-input cc-deco-has-icon"
+                          inputmode="numeric"
+                          autocomplete="off"
+                          placeholder="e.g. 29123"
+                          data-i18n-placeholder="cc.ph.clock"
+                        />
+                      </div>
                       <div id="cc-suggestions" class="cc-suggestions hidden" role="listbox" aria-label="Guard suggestions"></div>
                     </div>
-                    <button type="button" id="cc-lookup-btn" class="btn btn-mint-outline btn-compact cc-lookup-btn" data-i18n="cc.fillBtn">Auto-fill</button>
+                    <button type="button" id="cc-lookup-btn" class="btn btn-mint-outline btn-compact cc-lookup-btn">
+                      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="m13 2-8 12h7l-1 8 8-12h-7l1-8z"></path>
+                      </svg>
+                      <span data-i18n="cc.fillBtn">Auto-fill</span>
+                    </button>
                   </div>
                 </div>
 
-                <div class="cc-form-grid">
+                <div class="cc-form-grid cc-deco-main-grid">
                   <div class="cc-field">
-                    <label for="cc-name-input" class="cc-label" data-i18n="cc.lbl.name">Name</label>
+                    <label for="cc-name-input" class="cc-label cc-deco-icon-label">
+                      <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                      <span data-i18n="cc.lbl.name">Name</span>
+                    </label>
                     <input id="cc-name-input" type="text" class="cc-input" autocomplete="off" placeholder="Full Name" data-i18n-placeholder="cc.ph.name" />
                   </div>
                   <div class="cc-field">
-                    <label for="cc-mobile-input" class="cc-label" data-i18n="cc.lbl.mobile">Mobile</label>
+                    <label for="cc-mobile-input" class="cc-label cc-deco-icon-label">
+                      <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+                      <span data-i18n="cc.lbl.mobile">Mobile</span>
+                    </label>
                     <input id="cc-mobile-input" type="tel" class="cc-input" autocomplete="off" placeholder="01XXXXXXXXX" data-i18n-placeholder="cc.ph.mobile" />
                   </div>
                   <div class="cc-field cc-field-full">
-                    <label for="cc-designation-input" class="cc-label" data-i18n="cc.lbl.designation">Designation</label>
+                    <label for="cc-designation-input" class="cc-label cc-deco-icon-label">
+                      <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>
+                      <span data-i18n="cc.lbl.designation">Designation</span>
+                    </label>
                     <input id="cc-designation-input" type="text" class="cc-input" autocomplete="off" placeholder="e.g. Security Guard" data-i18n-placeholder="cc.ph.designation" />
                   </div>
                   <div class="cc-field">
-                    <label for="cc-resign-date-input" class="cc-label" data-i18n="cc.lbl.resignDate">Resignation Submission Date</label>
+                    <label for="cc-resign-date-input" class="cc-label cc-deco-icon-label">
+                      <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                      <span data-i18n="cc.lbl.resignDate">Resignation Submission Date</span>
+                    </label>
                     <input id="cc-resign-date-input" type="date" class="cc-input" />
                   </div>
                   <div class="cc-field">
-                    <label for="cc-last-duty-input" class="cc-label" data-i18n="cc.lbl.lastDuty">Date of Last Duty</label>
+                    <label for="cc-last-duty-input" class="cc-label cc-deco-icon-label">
+                      <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><path d="m9 16 2 2 4-4"/></svg>
+                      <span data-i18n="cc.lbl.lastDuty">Date of Last Duty</span>
+                    </label>
                     <input id="cc-last-duty-input" type="date" class="cc-input" />
                   </div>
                 </div>
@@ -8669,21 +8712,37 @@ Best regards,</textarea>
                 <!-- Collapsible Extra Options (collapsed by default for minimal input) -->
                 <details id="cc-more-options" class="cc-more-details">
                   <summary class="cc-more-summary">
-                    <span class="cc-more-summary-copy">
-                      <span class="cc-label" data-i18n="cc.moreOptionsTitle">Branch, Leave &amp; Remarks</span>
-                      <span id="cc-more-summary-meta" class="cc-more-meta">Cumilla · Resignation · Notice: NO</span>
+                    <span class="cc-deco-summary-left">
+                      <span class="cc-deco-mini-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                          <line x1="4" y1="6" x2="20" y2="6"></line>
+                          <line x1="4" y1="12" x2="14" y2="12"></line>
+                          <line x1="4" y1="18" x2="10" y2="18"></line>
+                          <circle cx="18" cy="14" r="3"></circle>
+                        </svg>
+                      </span>
+                      <span class="cc-more-summary-copy">
+                        <span class="cc-label" data-i18n="cc.moreOptionsTitle">Branch, Leave &amp; Remarks</span>
+                        <span id="cc-more-summary-meta" class="cc-more-meta">Cumilla · Resignation · Notice: NO</span>
+                      </span>
                     </span>
-                    <svg class="cc-more-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                    <svg class="cc-more-chevron" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
                   </summary>
                   <div class="cc-more-body">
                     <div class="cc-field cc-field-full">
-                      <label for="cc-region-input" class="cc-label" data-i18n="cc.lbl.region">Region / Branch</label>
+                      <label for="cc-region-input" class="cc-label cc-deco-icon-label">
+                        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                        <span data-i18n="cc.lbl.region">Region / Branch</span>
+                      </label>
                       <input id="cc-region-input" type="text" class="cc-input" autocomplete="off" value="Cumilla" placeholder="Cumilla" data-i18n-placeholder="cc.ph.region" />
                     </div>
 
                     <!-- Tick Group: Reason for leave -->
                     <div class="cc-tick-group">
-                      <span class="cc-label" data-i18n="cc.lbl.reason">Reason for leave (tick one)</span>
+                      <span class="cc-label cc-deco-icon-label">
+                        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+                        <span data-i18n="cc.lbl.reason">Reason for leave (tick one)</span>
+                      </span>
                       <div class="cc-tick-row" role="group" aria-label="Reason for leave">
                         <button type="button" class="cc-tick-btn is-active" data-cc-reason="resignation" aria-pressed="true">
                           <span class="cc-tick-ui-box" aria-hidden="true"></span>
@@ -8706,7 +8765,10 @@ Best regards,</textarea>
 
                     <!-- Tick Group: Written Notice -->
                     <div id="cc-notice-group" class="cc-tick-group">
-                      <span class="cc-label" data-i18n="cc.lbl.notice">If resignation, written notice given for resignation?</span>
+                      <span class="cc-label cc-deco-icon-label">
+                        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                        <span data-i18n="cc.lbl.notice">If resignation, written notice given for resignation?</span>
+                      </span>
                       <div class="cc-tick-row cc-tick-row-pair" role="group" aria-label="Written notice given for resignation">
                         <button type="button" class="cc-tick-btn" data-cc-notice="yes" aria-pressed="false">
                           <span class="cc-tick-ui-box" aria-hidden="true"></span>
@@ -8720,7 +8782,10 @@ Best regards,</textarea>
                     </div>
 
                     <div class="cc-field cc-field-full">
-                      <label for="cc-comment-input" class="cc-label" data-i18n="cc.lbl.comment">Comment (if any)</label>
+                      <label for="cc-comment-input" class="cc-label cc-deco-icon-label">
+                        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                        <span data-i18n="cc.lbl.comment">Comment (if any)</span>
+                      </label>
                       <input id="cc-comment-input" name="cc_optional_remark" type="text" class="cc-input" autocomplete="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-form-type="other" placeholder="Optional remark" data-i18n-placeholder="cc.ph.comment" />
                     </div>
                   </div>
@@ -8728,17 +8793,36 @@ Best regards,</textarea>
 
                 <!-- Page 2: Branch Issued Items (only editable section on Page 2) -->
                 <div class="cc-bitem-section">
-                  <div class="cc-bitem-head">
-                    <span class="cc-label" data-i18n="cc.p2Title">Page 2 · Branch Issued Items</span>
-                    <span class="cc-bitem-sub" data-i18n="cc.p2SubQty">Shirt &amp; Trouser default to 1 (type 0 to exclude). Boot uses pair; others use pcs.</span>
+                  <div class="cc-deco-bitem-bar">
+                    <div class="cc-bitem-head">
+                      <div class="cc-deco-bitem-title-row">
+                        <span class="cc-deco-mini-icon is-amber" aria-hidden="true">
+                          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"></path>
+                            <path d="m3.3 7 8.7 5 8.7-5"></path>
+                            <path d="M12 22V12"></path>
+                          </svg>
+                        </span>
+                        <div class="cc-deco-bitem-copy">
+                          <span class="cc-label" data-i18n="cc.p2Title">Page 2 · Branch Issued Items</span>
+                          <span class="cc-bitem-sub" data-i18n="cc.p2SubQty">Shirt &amp; Trouser default to 1 (type 0 to exclude). Boot uses pair; others use pcs.</span>
+                        </div>
+                      </div>
+                    </div>
+                    <button type="button" id="cc-no-items-btn" class="cc-tick-btn cc-no-items-btn" aria-pressed="false">
+                      <span class="cc-tick-ui-box" aria-hidden="true"></span>
+                      <span data-i18n="cc.noItemsDeposited">No Items Deposited</span>
+                    </button>
                   </div>
-                  <button type="button" id="cc-no-items-btn" class="cc-tick-btn cc-no-items-btn" aria-pressed="false">
-                    <span class="cc-tick-ui-box" aria-hidden="true"></span>
-                    <span data-i18n="cc.noItemsDeposited">No Items Deposited</span>
-                  </button>
                   <div id="cc-bitem-grid" class="cc-bitem-grid">
                     <div class="cc-bitem-cell">
-                      <label for="cc-qty-shirt" class="cc-bitem-name">Shirt <span class="cc-bitem-unit">(pcs)</span></label>
+                      <label for="cc-qty-shirt" class="cc-bitem-name">
+                        <span class="cc-deco-item-title">
+                          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"/></svg>
+                          <span>Shirt</span>
+                        </span>
+                        <span class="cc-bitem-unit">(pcs)</span>
+                      </label>
                       <div class="cc-bitem-ctrl">
                         <input id="cc-qty-shirt" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" class="cc-input cc-bitem-input" placeholder="1" data-cc-item="shirt" />
                         <div class="cc-bitem-quick" role="group" aria-label="Shirt quick quantity">
@@ -8748,7 +8832,13 @@ Best regards,</textarea>
                       </div>
                     </div>
                     <div class="cc-bitem-cell">
-                      <label for="cc-qty-trouser" class="cc-bitem-name">Trouser <span class="cc-bitem-unit">(pcs)</span></label>
+                      <label for="cc-qty-trouser" class="cc-bitem-name">
+                        <span class="cc-deco-item-title">
+                          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12l1 18h-4.5L12 10 9.5 21H5L6 3z"/></svg>
+                          <span>Trouser</span>
+                        </span>
+                        <span class="cc-bitem-unit">(pcs)</span>
+                      </label>
                       <div class="cc-bitem-ctrl">
                         <input id="cc-qty-trouser" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" class="cc-input cc-bitem-input" placeholder="1" data-cc-item="trouser" />
                         <div class="cc-bitem-quick" role="group" aria-label="Trouser quick quantity">
@@ -8758,7 +8848,13 @@ Best regards,</textarea>
                       </div>
                     </div>
                     <div class="cc-bitem-cell">
-                      <label for="cc-qty-boot" class="cc-bitem-name">Boot <span class="cc-bitem-unit">(pair)</span></label>
+                      <label for="cc-qty-boot" class="cc-bitem-name">
+                        <span class="cc-deco-item-title">
+                          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4h6v8l5 3a2 2 0 0 1 1 1.7V19a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-2l2-5V4z"/><line x1="5" y1="16" x2="19" y2="16"/></svg>
+                          <span>Boot</span>
+                        </span>
+                        <span class="cc-bitem-unit">(pair)</span>
+                      </label>
                       <div class="cc-bitem-ctrl">
                         <input id="cc-qty-boot" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" class="cc-input cc-bitem-input" placeholder="0" data-cc-item="boot" />
                         <div class="cc-bitem-quick" role="group" aria-label="Boot quick quantity">
@@ -8768,7 +8864,13 @@ Best regards,</textarea>
                       </div>
                     </div>
                     <div class="cc-bitem-cell">
-                      <label for="cc-qty-cap" class="cc-bitem-name">Cap <span class="cc-bitem-unit">(pcs)</span></label>
+                      <label for="cc-qty-cap" class="cc-bitem-name">
+                        <span class="cc-deco-item-title">
+                          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14a8 8 0 0 1 16 0v2H4v-2z"/><path d="M4 16h18v1a2 2 0 0 1-2 2h-6"/></svg>
+                          <span>Cap</span>
+                        </span>
+                        <span class="cc-bitem-unit">(pcs)</span>
+                      </label>
                       <div class="cc-bitem-ctrl">
                         <input id="cc-qty-cap" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" class="cc-input cc-bitem-input" placeholder="0" data-cc-item="cap" />
                         <div class="cc-bitem-quick" role="group" aria-label="Cap quick quantity">
@@ -8778,7 +8880,13 @@ Best regards,</textarea>
                       </div>
                     </div>
                     <div class="cc-bitem-cell">
-                      <label for="cc-qty-lanyard" class="cc-bitem-name">Lanyard <span class="cc-bitem-unit">(pcs)</span></label>
+                      <label for="cc-qty-lanyard" class="cc-bitem-name">
+                        <span class="cc-deco-item-title">
+                          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2 12 9l3-7"/><rect x="8" y="11" width="8" height="10" rx="1.5"/><line x1="10.5" y1="15" x2="13.5" y2="15"/></svg>
+                          <span>Lanyard</span>
+                        </span>
+                        <span class="cc-bitem-unit">(pcs)</span>
+                      </label>
                       <div class="cc-bitem-ctrl">
                         <input id="cc-qty-lanyard" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" class="cc-input cc-bitem-input" placeholder="0" data-cc-item="lanyard" />
                         <div class="cc-bitem-quick" role="group" aria-label="Lanyard quick quantity">
@@ -8788,7 +8896,13 @@ Best regards,</textarea>
                       </div>
                     </div>
                     <div class="cc-bitem-cell">
-                      <label for="cc-qty-whistle" class="cc-bitem-name">Whistle <span class="cc-bitem-unit">(pcs)</span></label>
+                      <label for="cc-qty-whistle" class="cc-bitem-name">
+                        <span class="cc-deco-item-title">
+                          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10h9a5 5 0 1 1-4.5 7.2L6 15H3v-5z"/><circle cx="14" cy="14" r="1.5"/><path d="M10 10V7"/></svg>
+                          <span>Whistle</span>
+                        </span>
+                        <span class="cc-bitem-unit">(pcs)</span>
+                      </label>
                       <div class="cc-bitem-ctrl">
                         <input id="cc-qty-whistle" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" class="cc-input cc-bitem-input" placeholder="0" data-cc-item="whistle" />
                         <div class="cc-bitem-quick" role="group" aria-label="Whistle quick quantity">
@@ -8798,7 +8912,13 @@ Best regards,</textarea>
                       </div>
                     </div>
                     <div class="cc-bitem-cell">
-                      <label for="cc-qty-jacket" class="cc-bitem-name">Jacket <span class="cc-bitem-unit">(pcs)</span></label>
+                      <label for="cc-qty-jacket" class="cc-bitem-name">
+                        <span class="cc-deco-item-title">
+                          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3 3 6l1.5 11H7v4h10v-4h2.5L21 6l-5-3-4 2-4-2z"/><line x1="12" y1="5" x2="12" y2="21"/></svg>
+                          <span>Jacket</span>
+                        </span>
+                        <span class="cc-bitem-unit">(pcs)</span>
+                      </label>
                       <div class="cc-bitem-ctrl">
                         <input id="cc-qty-jacket" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" class="cc-input cc-bitem-input" placeholder="0" data-cc-item="jacket" />
                         <div class="cc-bitem-quick" role="group" aria-label="Jacket quick quantity">
@@ -8808,7 +8928,13 @@ Best regards,</textarea>
                       </div>
                     </div>
                     <div class="cc-bitem-cell">
-                      <label for="cc-qty-safety-vest" class="cc-bitem-name">Safety Vest <span class="cc-bitem-unit">(pcs)</span></label>
+                      <label for="cc-qty-safety-vest" class="cc-bitem-name">
+                        <span class="cc-deco-item-title">
+                          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h3l2 4 2-4h3l2 5-1.5 13h-11L5 8l2-5z"/><line x1="6" y1="14" x2="18" y2="14"/><line x1="6.3" y1="17.5" x2="17.7" y2="17.5"/></svg>
+                          <span>Safety Vest</span>
+                        </span>
+                        <span class="cc-bitem-unit">(pcs)</span>
+                      </label>
                       <div class="cc-bitem-ctrl">
                         <input id="cc-qty-safety-vest" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" class="cc-input cc-bitem-input" placeholder="0" data-cc-item="safetyVest" />
                         <div class="cc-bitem-quick" role="group" aria-label="Safety Vest quick quantity">
@@ -8818,7 +8944,13 @@ Best regards,</textarea>
                       </div>
                     </div>
                     <div class="cc-bitem-cell">
-                      <label for="cc-qty-gp-sim" class="cc-bitem-name">GP SIM <span class="cc-bitem-unit">(pcs)</span></label>
+                      <label for="cc-qty-gp-sim" class="cc-bitem-name">
+                        <span class="cc-deco-item-title">
+                          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7l-5-5z"/><rect x="8.5" y="11" width="7" height="7" rx="1"/></svg>
+                          <span>GP SIM</span>
+                        </span>
+                        <span class="cc-bitem-unit">(pcs)</span>
+                      </label>
                       <div class="cc-bitem-ctrl">
                         <input id="cc-qty-gp-sim" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" class="cc-input cc-bitem-input" placeholder="0" data-cc-item="gpSim" />
                         <div class="cc-bitem-quick" role="group" aria-label="GP SIM quick quantity">

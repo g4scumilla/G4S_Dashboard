@@ -8025,14 +8025,8 @@ html.dark .tools-icon-deadlines {
 
 .stabs-kpi-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
-}
-
-@media (max-width: 640px) {
-  .stabs-kpi-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 
 .stabs-kpi-card {
@@ -8425,6 +8419,34 @@ html.dark .stabs-state-tag.is-unlocked {
   padding: 0 11px;
   font-size: 0.7rem;
   font-weight: 700;
+}
+
+.stabs-refresh-icon-btn {
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  min-height: 34px;
+  padding: 0;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.stabs-refresh-svg {
+  width: 15px;
+  height: 15px;
+}
+
+.stabs-refresh-icon-btn.is-spinning .stabs-refresh-svg {
+  animation: stabsSpin 0.85s linear infinite;
+}
+
+@keyframes stabsSpin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .stabs-status-bar {
@@ -36683,3 +36705,822 @@ html.dark .dlr-stat.is-overdue .dlr-stat-num { color: #f87171; }
 html.dark .dlr-stat.is-soon .dlr-stat-num { color: #fbbf24; }
 html.dark .dlr-stat.is-upcoming .dlr-stat-num { color: #60a5fa; }
 html.dark .dlr-stat.is-done .dlr-stat-num { color: #34d399; }
+
+/* ============================================================================
+   Clearance Certificate Input Form — Compact, Iconed & Mobile-Friendly Polish
+   Strictly scoped to #tools-clearance-cert-view so Applications & Finance
+   remain untouched.
+   ============================================================================ */
+#tools-clearance-cert-view .cc-shell {
+  gap: 10px;
+}
+
+#tools-clearance-cert-view .cc-workspace {
+  gap: 12px;
+}
+
+#tools-clearance-cert-view .cc-form-card {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 11px 12px;
+  border-radius: 15px;
+  border: 1px solid rgba(15, 23, 42, 0.09);
+  background: var(--bg-surface);
+  box-shadow: 0 10px 24px -18px rgba(15, 23, 42, 0.25), 0 1px 4px rgba(15, 23, 42, 0.04);
+  overflow: visible;
+}
+
+html.dark #tools-clearance-cert-view .cc-form-card {
+  border-color: rgba(148, 163, 184, 0.22);
+  box-shadow: 0 12px 26px -18px rgba(2, 6, 23, 0.65);
+}
+
+/* Compact Header Banner Strip */
+#tools-clearance-cert-view .cc-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: -11px -12px 0;
+  padding: 9px 12px;
+  border-radius: 14px 14px 0 0;
+  border-bottom: 1px solid rgba(234, 88, 12, 0.14);
+  background: linear-gradient(135deg, rgba(255, 247, 237, 0.96) 0%, rgba(255, 255, 255, 0.96) 64%, rgba(236, 253, 245, 0.72) 100%);
+}
+
+html.dark #tools-clearance-cert-view .cc-card-head {
+  border-bottom-color: rgba(251, 146, 60, 0.22);
+  background: linear-gradient(135deg, rgba(154, 52, 18, 0.22) 0%, rgba(15, 23, 42, 0.28) 65%, rgba(6, 78, 59, 0.18) 100%);
+}
+
+#tools-clearance-cert-view .cc-deco-head-main {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+#tools-clearance-cert-view .cc-deco-head-icon {
+  width: 31px;
+  height: 31px;
+  min-width: 31px;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%);
+  border: 1px solid #fdba74;
+  color: #c2410c;
+  box-shadow: 0 2px 6px rgba(194, 65, 12, 0.12);
+}
+
+#tools-clearance-cert-view .cc-deco-head-icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+html.dark #tools-clearance-cert-view .cc-deco-head-icon {
+  background: rgba(234, 88, 12, 0.2);
+  border-color: rgba(251, 146, 60, 0.42);
+  color: #fdba74;
+  box-shadow: none;
+}
+
+#tools-clearance-cert-view .cc-deco-head-copy {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+#tools-clearance-cert-view .cc-card-title {
+  margin: 0;
+  font-size: 0.86rem;
+  font-weight: 800;
+  line-height: 1.2;
+  color: var(--text-primary);
+  letter-spacing: -0.01em;
+}
+
+#tools-clearance-cert-view .cc-card-sub {
+  margin: 0;
+  font-size: 0.67rem;
+  line-height: 1.25;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#tools-clearance-cert-view .cc-clear-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 30px;
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 0.7rem;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease, transform 110ms ease;
+}
+
+#tools-clearance-cert-view .cc-clear-btn:hover {
+  border-color: rgba(16, 185, 129, 0.45);
+  color: var(--accent-emerald-deep);
+  background: var(--accent-emerald-soft);
+}
+
+#tools-clearance-cert-view .cc-clear-btn:active {
+  transform: scale(0.96);
+}
+
+html.dark #tools-clearance-cert-view .cc-clear-btn {
+  background: rgba(15, 23, 42, 0.65);
+  border-color: rgba(148, 163, 184, 0.28);
+  color: #e2e8f0;
+}
+
+html.dark #tools-clearance-cert-view .cc-clear-btn:hover {
+  background: rgba(16, 185, 129, 0.18);
+  border-color: rgba(52, 211, 153, 0.48);
+  color: #6ee7b7;
+}
+
+/* Compact Clock No Auto-Fill Box */
+#tools-clearance-cert-view .cc-deco-lookup-box {
+  padding: 8px 9px;
+  border-radius: 11px;
+  border: 1px solid rgba(16, 185, 129, 0.24);
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.08) 0%, rgba(236, 253, 245, 0.56) 100%);
+  gap: 5px;
+}
+
+html.dark #tools-clearance-cert-view .cc-deco-lookup-box {
+  border-color: rgba(52, 211, 153, 0.28);
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.14) 0%, rgba(15, 23, 42, 0.42) 100%);
+}
+
+#tools-clearance-cert-view .cc-deco-icon-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  color: var(--text-secondary);
+}
+
+#tools-clearance-cert-view .cc-deco-icon-label svg {
+  flex-shrink: 0;
+  color: var(--accent-emerald-deep);
+  opacity: 0.88;
+}
+
+html.dark #tools-clearance-cert-view .cc-deco-icon-label svg {
+  color: #34d399;
+}
+
+#tools-clearance-cert-view .cc-deco-lookup-box .cc-deco-icon-label {
+  color: var(--accent-emerald-deep);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+html.dark #tools-clearance-cert-view .cc-deco-lookup-box .cc-deco-icon-label {
+  color: #6ee7b7;
+}
+
+#tools-clearance-cert-view .cc-lookup-row {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+}
+
+#tools-clearance-cert-view .cc-deco-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+#tools-clearance-cert-view .cc-deco-input-icon {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 1;
+}
+
+#tools-clearance-cert-view .cc-input.cc-deco-has-icon {
+  padding-left: 33px;
+  background: var(--bg-surface);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+html.dark #tools-clearance-cert-view .cc-input.cc-deco-has-icon {
+  background: rgba(15, 23, 42, 0.85);
+}
+
+#tools-clearance-cert-view .cc-lookup-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 36px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 9px;
+  border: 1px solid rgba(5, 150, 105, 0.45);
+  background: var(--bg-surface);
+  color: var(--accent-emerald-deep);
+  font-size: 0.74rem;
+  font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
+  box-shadow: 0 1px 4px rgba(5, 150, 105, 0.08);
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease, transform 110ms ease;
+}
+
+#tools-clearance-cert-view .cc-lookup-btn:hover {
+  background: var(--accent-emerald);
+  border-color: var(--accent-emerald);
+  color: #ffffff;
+}
+
+#tools-clearance-cert-view .cc-lookup-btn:active {
+  transform: scale(0.96);
+}
+
+html.dark #tools-clearance-cert-view .cc-lookup-btn {
+  background: rgba(16, 185, 129, 0.18);
+  border-color: rgba(52, 211, 153, 0.45);
+  color: #6ee7b7;
+  box-shadow: none;
+}
+
+html.dark #tools-clearance-cert-view .cc-lookup-btn:hover {
+  background: rgba(16, 185, 129, 0.9);
+  color: #052e16;
+}
+
+#tools-clearance-cert-view .cc-suggestions {
+  border-radius: 10px;
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  box-shadow: 0 12px 24px rgba(15, 23, 42, 0.16);
+}
+
+html.dark #tools-clearance-cert-view .cc-suggestions {
+  border-color: rgba(148, 163, 184, 0.28);
+  box-shadow: 0 14px 28px rgba(2, 6, 23, 0.72);
+}
+
+#tools-clearance-cert-view .cc-suggestion-item {
+  min-height: 38px;
+  padding: 7px 10px;
+  font-size: 0.78rem;
+}
+
+/* Compact 2-Column Main Fields Grid */
+#tools-clearance-cert-view .cc-form-grid.cc-deco-main-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 8px;
+  align-items: end;
+}
+
+#tools-clearance-cert-view .cc-field {
+  gap: 3px;
+}
+
+#tools-clearance-cert-view .cc-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--text-secondary);
+}
+
+#tools-clearance-cert-view .cc-input {
+  min-height: 36px;
+  height: 36px;
+  padding: 5px 10px;
+  border-radius: 9px;
+  border: 1.25px solid rgba(15, 23, 42, 0.13);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  font-size: 0.85rem;
+  line-height: 1.25;
+  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+}
+
+html.dark #tools-clearance-cert-view .cc-input {
+  border-color: rgba(148, 163, 184, 0.24);
+  background: rgba(15, 23, 42, 0.52);
+  color: #f1f5f9;
+}
+
+#tools-clearance-cert-view .cc-input:hover:not(:focus) {
+  border-color: rgba(16, 185, 129, 0.36);
+}
+
+#tools-clearance-cert-view .cc-input:focus {
+  border-color: var(--accent-emerald);
+  background: var(--bg-surface);
+  box-shadow: 0 0 0 2.5px rgba(16, 185, 129, 0.16);
+  outline: none;
+}
+
+html.dark #tools-clearance-cert-view .cc-input:focus {
+  background: rgba(15, 23, 42, 0.9);
+  box-shadow: 0 0 0 2.5px rgba(52, 211, 153, 0.22);
+}
+
+/* Compact Collapsible Extra Options */
+#tools-clearance-cert-view .cc-more-details {
+  border-radius: 11px;
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  background: var(--bg-subtle);
+  overflow: hidden;
+  transition: border-color 140ms ease;
+}
+
+#tools-clearance-cert-view .cc-more-details[open] {
+  border-color: rgba(16, 185, 129, 0.32);
+}
+
+html.dark #tools-clearance-cert-view .cc-more-details {
+  border-color: rgba(148, 163, 184, 0.22);
+  background: rgba(30, 41, 59, 0.48);
+}
+
+html.dark #tools-clearance-cert-view .cc-more-details[open] {
+  border-color: rgba(52, 211, 153, 0.35);
+}
+
+#tools-clearance-cert-view .cc-more-summary {
+  padding: 7px 10px;
+  min-height: 42px;
+  gap: 8px;
+}
+
+#tools-clearance-cert-view .cc-deco-summary-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+#tools-clearance-cert-view .cc-deco-mini-icon {
+  width: 26px;
+  height: 26px;
+  min-width: 26px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(16, 185, 129, 0.12);
+  color: var(--accent-emerald-deep);
+}
+
+html.dark #tools-clearance-cert-view .cc-deco-mini-icon {
+  background: rgba(16, 185, 129, 0.18);
+  color: #6ee7b7;
+}
+
+#tools-clearance-cert-view .cc-deco-mini-icon.is-amber {
+  background: rgba(234, 88, 12, 0.12);
+  color: #c2410c;
+}
+
+html.dark #tools-clearance-cert-view .cc-deco-mini-icon.is-amber {
+  background: rgba(234, 88, 12, 0.22);
+  color: #fdba74;
+}
+
+#tools-clearance-cert-view .cc-more-meta {
+  font-size: 0.67rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+#tools-clearance-cert-view .cc-more-body {
+  padding: 9px 10px 10px;
+  gap: 9px;
+  border-top: 1px solid rgba(15, 23, 42, 0.08);
+  background: var(--bg-surface);
+}
+
+html.dark #tools-clearance-cert-view .cc-more-body {
+  border-top-color: rgba(148, 163, 184, 0.18);
+  background: rgba(15, 23, 42, 0.42);
+}
+
+/* Compact Tactile Tick Buttons */
+#tools-clearance-cert-view .cc-tick-group {
+  gap: 5px;
+}
+
+#tools-clearance-cert-view .cc-tick-row {
+  gap: 6px;
+}
+
+#tools-clearance-cert-view .cc-tick-btn {
+  min-height: 36px;
+  padding: 5px 9px;
+  border-radius: 9px;
+  border: 1.25px solid rgba(15, 23, 42, 0.12);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  font-size: 0.75rem;
+  font-weight: 600;
+  gap: 7px;
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease, box-shadow 140ms ease, transform 110ms ease;
+}
+
+html.dark #tools-clearance-cert-view .cc-tick-btn {
+  border-color: rgba(148, 163, 184, 0.24);
+  background: rgba(30, 41, 59, 0.55);
+  color: #e2e8f0;
+}
+
+#tools-clearance-cert-view .cc-tick-btn:active {
+  transform: scale(0.97);
+}
+
+#tools-clearance-cert-view .cc-tick-btn.is-active {
+  border-color: var(--accent-emerald);
+  background: var(--accent-emerald-soft);
+  color: var(--accent-emerald-deep);
+  font-weight: 700;
+  box-shadow: 0 2px 6px rgba(16, 185, 129, 0.12);
+}
+
+html.dark #tools-clearance-cert-view .cc-tick-btn.is-active {
+  border-color: rgba(52, 211, 153, 0.65);
+  background: rgba(16, 185, 129, 0.2);
+  color: #6ee7b7;
+  box-shadow: none;
+}
+
+#tools-clearance-cert-view .cc-tick-ui-box {
+  width: 15px;
+  height: 15px;
+  min-width: 15px;
+  border-radius: 4px;
+  border-width: 1.6px;
+}
+
+/* Compact Page 2 · Branch Issued Items */
+#tools-clearance-cert-view .cc-bitem-section {
+  gap: 7px;
+  padding-top: 9px;
+  border-top: 1px solid rgba(15, 23, 42, 0.08);
+}
+
+html.dark #tools-clearance-cert-view .cc-bitem-section {
+  border-top-color: rgba(148, 163, 184, 0.18);
+}
+
+#tools-clearance-cert-view .cc-deco-bitem-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 8px;
+}
+
+#tools-clearance-cert-view .cc-bitem-head {
+  min-width: 0;
+  flex: 1 1 190px;
+}
+
+#tools-clearance-cert-view .cc-deco-bitem-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#tools-clearance-cert-view .cc-deco-bitem-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+#tools-clearance-cert-view .cc-bitem-sub {
+  font-size: 0.66rem;
+  line-height: 1.28;
+  color: var(--text-muted);
+}
+
+#tools-clearance-cert-view .cc-no-items-btn {
+  min-height: 32px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-size: 0.7rem;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+#tools-clearance-cert-view .cc-bitem-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+#tools-clearance-cert-view .cc-bitem-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px;
+  border-radius: 10px;
+  border: 1px solid rgba(15, 23, 42, 0.09);
+  background: var(--bg-subtle);
+  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+}
+
+html.dark #tools-clearance-cert-view .cc-bitem-cell {
+  border-color: rgba(148, 163, 184, 0.2);
+  background: rgba(30, 41, 59, 0.42);
+}
+
+#tools-clearance-cert-view .cc-bitem-cell:focus-within {
+  border-color: var(--accent-emerald);
+  background: var(--bg-surface);
+  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.14);
+}
+
+#tools-clearance-cert-view .cc-bitem-cell:has(.cc-bitem-qbtn.is-active) {
+  border-color: rgba(16, 185, 129, 0.42);
+  background: rgba(236, 253, 245, 0.68);
+}
+
+html.dark #tools-clearance-cert-view .cc-bitem-cell:focus-within {
+  background: rgba(15, 23, 42, 0.85);
+}
+
+html.dark #tools-clearance-cert-view .cc-bitem-cell:has(.cc-bitem-qbtn.is-active) {
+  border-color: rgba(52, 211, 153, 0.45);
+  background: rgba(16, 185, 129, 0.12);
+}
+
+#tools-clearance-cert-view .cc-bitem-name {
+  font-size: 0.69rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+  min-width: 0;
+}
+
+#tools-clearance-cert-view .cc-deco-item-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+#tools-clearance-cert-view .cc-deco-item-title span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#tools-clearance-cert-view .cc-deco-item-title svg {
+  flex-shrink: 0;
+  color: #c2410c;
+  opacity: 0.85;
+}
+
+html.dark #tools-clearance-cert-view .cc-deco-item-title svg {
+  color: #fdba74;
+}
+
+#tools-clearance-cert-view .cc-bitem-cell:has(.cc-bitem-qbtn.is-active) .cc-deco-item-title svg {
+  color: var(--accent-emerald-deep);
+}
+
+html.dark #tools-clearance-cert-view .cc-bitem-cell:has(.cc-bitem-qbtn.is-active) .cc-deco-item-title svg {
+  color: #6ee7b7;
+}
+
+#tools-clearance-cert-view .cc-bitem-unit {
+  font-size: 0.6rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+#tools-clearance-cert-view .cc-bitem-ctrl {
+  gap: 3px;
+}
+
+#tools-clearance-cert-view .cc-bitem-input {
+  min-height: 31px;
+  height: 31px;
+  min-width: 28px;
+  padding: 2px 3px;
+  border-radius: 7px;
+  background: var(--bg-surface);
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  font-size: 0.86rem;
+}
+
+html.dark #tools-clearance-cert-view .cc-bitem-input {
+  background: rgba(15, 23, 42, 0.82);
+}
+
+#tools-clearance-cert-view .cc-bitem-quick {
+  gap: 3px;
+}
+
+#tools-clearance-cert-view .cc-bitem-qbtn {
+  min-width: 26px;
+  height: 31px;
+  padding: 0 5px;
+  border-radius: 7px;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 0.76rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  transition: border-color 130ms ease, background-color 130ms ease, color 130ms ease, transform 110ms ease;
+}
+
+html.dark #tools-clearance-cert-view .cc-bitem-qbtn {
+  border-color: rgba(148, 163, 184, 0.25);
+  background: rgba(15, 23, 42, 0.72);
+  color: #cbd5e1;
+}
+
+#tools-clearance-cert-view .cc-bitem-qbtn:active {
+  transform: scale(0.94);
+}
+
+#tools-clearance-cert-view .cc-bitem-qbtn.is-active {
+  border-color: var(--accent-emerald);
+  background: var(--accent-emerald);
+  color: #ffffff;
+}
+
+html.dark #tools-clearance-cert-view .cc-bitem-qbtn.is-active {
+  border-color: #34d399;
+  background: #10b981;
+  color: #052e16;
+}
+
+/* Compact Action Buttons Bar */
+#tools-clearance-cert-view .cc-actions-bar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding-top: 9px;
+  margin-top: 1px;
+  border-top: 1px solid rgba(15, 23, 42, 0.08);
+}
+
+html.dark #tools-clearance-cert-view .cc-actions-bar {
+  border-top-color: rgba(148, 163, 184, 0.18);
+}
+
+#tools-clearance-cert-view .cc-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 40px;
+  height: 40px;
+  padding: 0 8px;
+  border-radius: 10px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: transform 110ms ease, box-shadow 140ms ease, filter 140ms ease;
+}
+
+#tools-clearance-cert-view .cc-action-btn:active {
+  transform: scale(0.97);
+}
+
+#tools-clearance-cert-view #cc-share-btn {
+  box-shadow: 0 5px 12px -7px rgba(5, 150, 105, 0.65);
+}
+
+#tools-clearance-cert-view .cc-action-btn svg {
+  flex-shrink: 0;
+}
+
+/* Mobile & Android Compact Ergonomics */
+@media (max-width: 640px) {
+  #tools-clearance-cert-view .cc-form-card {
+    padding: 10px;
+    gap: 8px;
+    border-radius: 14px;
+  }
+
+  #tools-clearance-cert-view .cc-card-head {
+    margin: -10px -10px 0;
+    padding: 9px 10px;
+    border-radius: 13px 13px 0 0;
+  }
+
+  #tools-clearance-cert-view .cc-card-sub {
+    display: block;
+    font-size: 0.65rem;
+  }
+
+  #tools-clearance-cert-view .cc-bitem-sub {
+    display: block;
+    font-size: 0.64rem;
+  }
+
+  #tools-clearance-cert-view .cc-form-grid.cc-deco-main-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+
+  #tools-clearance-cert-view .cc-input {
+    min-height: 39px;
+    height: 39px;
+    font-size: 15px;
+    padding: 6px 9px;
+  }
+
+  #tools-clearance-cert-view .cc-input.cc-deco-has-icon {
+    padding-left: 32px;
+  }
+
+  #tools-clearance-cert-view input[type="date"].cc-input {
+    font-size: 12.5px;
+    padding: 5px 6px;
+  }
+
+  #tools-clearance-cert-view .cc-lookup-btn {
+    min-height: 39px;
+    height: 39px;
+    padding: 0 11px;
+  }
+
+  #tools-clearance-cert-view .cc-bitem-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  #tools-clearance-cert-view .cc-bitem-input {
+    min-height: 34px;
+    height: 34px;
+    font-size: 15px;
+  }
+
+  #tools-clearance-cert-view .cc-bitem-qbtn {
+    min-width: 30px;
+    height: 34px;
+    font-size: 0.8rem;
+  }
+
+  #tools-clearance-cert-view .cc-action-btn {
+    min-height: 41px;
+    height: 41px;
+    font-size: 0.76rem;
+    padding: 0 6px;
+    gap: 4px;
+  }
+}
+
+@media (max-width: 340px) {
+  #tools-clearance-cert-view .cc-form-grid.cc-deco-main-grid,
+  #tools-clearance-cert-view .cc-bitem-grid,
+  #tools-clearance-cert-view .cc-actions-bar {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #tools-clearance-cert-view .cc-clear-btn,
+  #tools-clearance-cert-view .cc-lookup-btn,
+  #tools-clearance-cert-view .cc-input,
+  #tools-clearance-cert-view .cc-tick-btn,
+  #tools-clearance-cert-view .cc-bitem-cell,
+  #tools-clearance-cert-view .cc-bitem-qbtn,
+  #tools-clearance-cert-view .cc-action-btn {
+    transition: none;
+  }
+}
+

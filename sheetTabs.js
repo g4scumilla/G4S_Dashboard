@@ -377,8 +377,11 @@ function setBusyState(taskId) {
   state.runningTaskId = taskId || '';
   const busy = Boolean(state.runningTaskId);
   if (state.els.inspectBtn) {
+    const refreshing = state.runningTaskId === 'sheet_tabs_inspect';
     state.els.inspectBtn.disabled = busy;
-    state.els.inspectBtn.textContent = state.runningTaskId === 'sheet_tabs_inspect'
+    state.els.inspectBtn.classList.toggle('is-spinning', refreshing);
+    state.els.inspectBtn.setAttribute('aria-busy', refreshing ? 'true' : 'false');
+    state.els.inspectBtn.title = refreshing
       ? tr('stabs.running', 'Running...')
       : tr('stabs.btnInspect', 'Refresh');
   }
@@ -390,8 +393,6 @@ function renderSummary() {
   const visibleCount = s ? Number(s.visibleCount || 0) : 1;
   const hiddenCount = s ? Number(s.hiddenCount || 0) : DEFAULT_SHEET_CATALOG.length - 1;
   const protCount = s ? Number(s.protectedCount || 0) : 0;
-  const totalCells = s ? Number(s.totalGridCells || 0) : 0;
-  const usedPct = s ? Number(s.usedPct || 0) : 0;
   const coverName = (s && s.coverSheetName) || 'home';
 
   if (state.els.kpiTabsVal) {
@@ -401,15 +402,6 @@ function renderSummary() {
     state.els.kpiTabsMeta.textContent = s
       ? `${coverName} ${tr('stabs.coverSuffix', '+ hidden tabs')}`
       : tr('stabs.blueprintMode', 'Blueprint');
-  }
-
-  if (state.els.kpiCellsVal) {
-    state.els.kpiCellsVal.textContent = s ? formatNum(totalCells) : '--';
-  }
-  if (state.els.kpiCellsMeta) {
-    state.els.kpiCellsMeta.textContent = s
-      ? `${usedPct}% / 10M`
-      : tr('stabs.tapLive', 'Tap Load Live Stats');
   }
 
   if (state.els.kpiVisVal) {
@@ -1800,8 +1792,6 @@ export function initSheetTabsModule(deps = {}) {
     inspectBtn: $('stabs-inspect-btn'),
     kpiTabsVal: $('stabs-kpi-tabs-val'),
     kpiTabsMeta: $('stabs-kpi-tabs-meta'),
-    kpiCellsVal: $('stabs-kpi-cells-val'),
-    kpiCellsMeta: $('stabs-kpi-cells-meta'),
     kpiVisVal: $('stabs-kpi-vis-val'),
     kpiVisMeta: $('stabs-kpi-vis-meta'),
     kpiProtVal: $('stabs-kpi-prot-val'),
