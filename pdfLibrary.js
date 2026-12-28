@@ -76,8 +76,9 @@ function safeDownloadHref(url) {
   return '#tools-download';
 }
 
-const WHATSAPP_ICON_SVG = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.52 3.48A11.86 11.86 0 0 0 12.06 0C5.47 0 .11 5.36.11 11.95c0 2.11.55 4.17 1.6 5.99L0 24l6.24-1.64a11.9 11.9 0 0 0 5.82 1.48h.01c6.59 0 11.95-5.36 11.95-11.95 0-3.19-1.24-6.19-3.5-8.41ZM12.07 21.8h-.01a9.87 9.87 0 0 1-5.03-1.38l-.36-.21-3.7.97.99-3.61-.24-.37a9.86 9.86 0 0 1-1.51-5.25c0-5.45 4.43-9.88 9.88-9.88 2.64 0 5.12 1.03 6.98 2.9a9.82 9.82 0 0 1 2.89 6.98c0 5.45-4.43 9.85-9.89 9.85Zm5.42-7.4c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.39-1.48-.88-.79-1.48-1.76-1.65-2.06-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.07-.15-.67-1.61-.92-2.21-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.22 3.08c.15.2 2.1 3.21 5.08 4.5.71.31 1.26.49 1.69.63.71.22 1.36.19 1.87.12.57-.09 1.76-.72 2.01-1.41.25-.7.25-1.29.17-1.42-.07-.12-.27-.2-.57-.35Z"/></svg>';
+const SHARE_ICON_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>';
 const PRINT_ICON_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>';
+const DOWNLOAD_ICON_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>';
 
 function buildWhatsAppShareUrl(title, downloadPath) {
   const safePath = safeDownloadHref(downloadPath);
@@ -132,6 +133,44 @@ function canUseNativeAndroidFileShare() {
     Boolean(window.AndroidBlobBridge) &&
     typeof window.AndroidBlobBridge.saveBase64File === 'function'
   );
+}
+
+function canUseNativeAndroidFileDownload() {
+  return (
+    typeof window !== 'undefined' &&
+    Boolean(window.AndroidBlobBridge) &&
+    typeof window.AndroidBlobBridge.downloadBase64File === 'function'
+  );
+}
+
+async function downloadActualPdfFile({ downloadUrl, filename, triggerBtn }) {
+  const safePath = safeDownloadHref(downloadUrl);
+  if (!safePath.startsWith('/api/download-app?')) return;
+  const cleanName = sanitizeClientFilename(filename || 'document.pdf') || 'document.pdf';
+  if (triggerBtn) triggerBtn.setAttribute('aria-busy', 'true');
+  try {
+    const blob = await getPdfBlobCached(safePath);
+    if (canUseNativeAndroidFileDownload()) {
+      const dataUrl = await blobToDataUrl(blob);
+      window.AndroidBlobBridge.downloadBase64File(dataUrl, cleanName, 'application/pdf');
+      return;
+    }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = cleanName;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  } catch {
+    showAppToast('error', 'Could not download PDF right now. Please try again.', {
+      sourceId: 'pdf-download',
+      autoDismissMs: 3200
+    });
+  } finally {
+    if (triggerBtn) triggerBtn.removeAttribute('aria-busy');
+  }
 }
 
 function canUseWebFileShare(file) {
@@ -576,21 +615,18 @@ function ensurePdfPreviewModal() {
         </div>
       </div>
       <div class="dl-preview-footer">
-        <a id="dl-preview-download-btn" href="#" download="" class="dl-preview-btn-download">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-            <polyline points="7 10 12 15 17 10"></polyline>
-            <line x1="12" y1="15" x2="12" y2="3"></line>
-          </svg>
-          <span>Download</span>
-        </a>
-        <a id="dl-preview-wa-btn" href="#" data-dl-wa="true" data-dl-wa-url="" data-dl-wa-filename="" data-dl-wa-title="" target="_blank" rel="noopener noreferrer" class="dl-preview-btn-wa" aria-label="Share PDF on WhatsApp" title="Share PDF">
-          ${WHATSAPP_ICON_SVG}
-          <span>Share PDF</span>
+        <a id="dl-preview-wa-btn" href="#" data-dl-wa="true" data-dl-wa-url="" data-dl-wa-filename="" data-dl-wa-title="" target="_blank" rel="noopener noreferrer" class="dl-preview-btn-wa is-primary-action" aria-label="Share PDF" title="Share PDF">
+          ${SHARE_ICON_SVG}
+          <span>Share</span>
         </a>
         <button id="dl-preview-print-btn" type="button" data-dl-print="true" data-dl-url="" data-dl-title="" class="dl-preview-btn-print-mini" aria-label="Print PDF" title="Print PDF">
           ${PRINT_ICON_SVG}
+          <span>Print</span>
         </button>
+        <a id="dl-preview-download-btn" href="#" download="" data-dl-download="true" data-dl-download-url="" data-dl-download-filename="" class="dl-preview-btn-download">
+          ${DOWNLOAD_ICON_SVG}
+          <span>Download</span>
+        </a>
       </div>
     </div>
   `;
@@ -649,6 +685,8 @@ function openPdfPreviewModal({ title, filename, downloadUrl, sizeText }) {
   if (downloadBtn) {
     downloadBtn.setAttribute('href', safePath);
     downloadBtn.setAttribute('download', safeFile);
+    downloadBtn.setAttribute('data-dl-download-url', safePath);
+    downloadBtn.setAttribute('data-dl-download-filename', safeFile);
   }
   if (waBtn) {
     waBtn.setAttribute('href', waUrl);
@@ -733,6 +771,20 @@ function bindGlobalPrintHandler() {
           });
           return;
         }
+      }
+    }
+
+    const downloadTrigger = target.closest('[data-dl-download="true"]');
+    if (downloadTrigger && canUseNativeAndroidFileDownload()) {
+      const dlPdfUrl = downloadTrigger.getAttribute('data-dl-download-url') || downloadTrigger.getAttribute('href') || '';
+      if (dlPdfUrl.startsWith('/api/download-app?')) {
+        e.preventDefault();
+        void downloadActualPdfFile({
+          downloadUrl: dlPdfUrl,
+          filename: downloadTrigger.getAttribute('data-dl-download-filename') || downloadTrigger.getAttribute('download') || 'document.pdf',
+          triggerBtn: downloadTrigger
+        });
+        return;
       }
     }
 
@@ -936,18 +988,17 @@ function renderDownloadCentreList() {
             </span>
           </a>
           <span class="dl-card-actions">
+            <a href="${waHref}" data-dl-wa="true" data-dl-wa-url="${href}" data-dl-wa-filename="${safeName}" data-dl-wa-title="${title}" target="_blank" rel="noopener noreferrer" class="dl-card-wa-btn is-primary-action" aria-label="Share PDF" title="Share PDF">
+              ${SHARE_ICON_SVG}
+              <span>Share</span>
+            </a>
             <button type="button" data-dl-print="true" data-dl-url="${printHref}" data-dl-title="${title}" class="dl-card-print-btn" aria-label="Print PDF" title="Print PDF">
               ${PRINT_ICON_SVG}
+              <span>Print</span>
             </button>
-            <a href="${waHref}" data-dl-wa="true" data-dl-wa-url="${href}" data-dl-wa-filename="${safeName}" data-dl-wa-title="${title}" target="_blank" rel="noopener noreferrer" class="dl-card-wa-btn" aria-label="Share PDF on WhatsApp" title="Share PDF">
-              ${WHATSAPP_ICON_SVG}
-            </a>
-            <a href="${href}" download="${safeName}" class="dl-card-action" aria-label="Download PDF" title="Download PDF">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                <polyline points="7 10 12 15 17 10"></polyline>
-                <line x1="12" y1="15" x2="12" y2="3"></line>
-              </svg>
+            <a href="${href}" download="${safeName}" data-dl-download="true" data-dl-download-url="${href}" data-dl-download-filename="${safeName}" class="dl-card-action" aria-label="Download PDF" title="Download PDF">
+              ${DOWNLOAD_ICON_SVG}
+              <span>Download</span>
             </a>
           </span>
         </div>
@@ -1003,14 +1054,15 @@ function renderFilesList() {
           </button>
         `
         : `
+          <a href="${waHref}" data-dl-wa="true" data-dl-wa-url="${href}" data-dl-wa-filename="${safeName}" data-dl-wa-title="${title}" target="_blank" rel="noopener noreferrer" class="pdfu-btn-wa-sm is-primary-action" aria-label="Share PDF" title="Share PDF">
+            ${SHARE_ICON_SVG}
+            <span>Share</span>
+          </a>
           <button type="button" data-dl-print="true" data-dl-url="${printHref}" data-dl-title="${title}" class="pdfu-btn-print-mini" aria-label="Print PDF" title="Print PDF">
             ${PRINT_ICON_SVG}
+            <span>Print</span>
           </button>
-          <a href="${waHref}" data-dl-wa="true" data-dl-wa-url="${href}" data-dl-wa-filename="${safeName}" data-dl-wa-title="${title}" target="_blank" rel="noopener noreferrer" class="pdfu-btn-wa-sm" aria-label="Share PDF on WhatsApp" title="Share PDF">
-            ${WHATSAPP_ICON_SVG}
-            <span>Share PDF</span>
-          </a>
-          <a href="${href}" download="${safeName}" class="pdfu-btn-ghost-sm">${escapeHtml(tr('pdfu.download', 'Download'))}</a>
+          <a href="${href}" download="${safeName}" data-dl-download="true" data-dl-download-url="${href}" data-dl-download-filename="${safeName}" class="pdfu-btn-ghost-sm">${escapeHtml(tr('pdfu.download', 'Download'))}</a>
           ${canDelete ? `<button type="button" class="pdfu-btn-del-outline-sm" data-pdfu-ask-del="${safeName}">${escapeHtml(tr('pdfu.delete', 'Delete'))}</button>` : ''}
         `;
 

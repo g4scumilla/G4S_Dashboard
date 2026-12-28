@@ -1661,8 +1661,9 @@ function renderPreviewHeader() {
   const hasRows = nrState.rows.length > 0;
   const hasClient = nrState.clientName.trim().length > 0;
   if (nrState.els.saveSheetBtn) nrState.els.saveSheetBtn.disabled = !hasRows || !hasClient || nrState.busy;
-  if (nrState.els.downloadBtn) nrState.els.downloadBtn.disabled = !hasRows || nrState.busy;
   if (nrState.els.shareBtn) nrState.els.shareBtn.disabled = !hasRows || nrState.busy;
+  if (nrState.els.printBtn) nrState.els.printBtn.disabled = !hasRows || nrState.busy;
+  if (nrState.els.downloadBtn) nrState.els.downloadBtn.disabled = !hasRows || nrState.busy;
 
   updateEditingLabel();
   renderSavedList();
@@ -2885,7 +2886,8 @@ async function buildPdfWithJsPdf(pdfTask = null) {
   const doc = new jsPDF({
     orientation: isLandscape ? 'landscape' : 'portrait',
     unit: 'pt',
-    format: 'a4'
+    format: 'a4',
+    compress: true
   });
   const pageW = doc.internal.pageSize.getWidth();
   const pageH = doc.internal.pageSize.getHeight();
@@ -3146,6 +3148,105 @@ async function saveSheetOnExport(mode, clientName, clientAddress, updateDate, ro
   }
 }
 
+async function handlePrintNominalRoll() {
+  if (nrState.rows.length === 0) {
+    showBanner('error', tr('nr.emptyErr', 'Add at least one guard before creating the file.'));
+    return;
+  }
+  arrangeNominalRollRows();
+  renderRows();
+
+  const printSheet = nrState.els.printSheet;
+  if (printSheet) {
+    printSheet.replaceChildren();
+    const doc = document.createElement('div');
+    doc.className = 'nr-print-doc';
+
+    const hdr = document.createElement('div');
+    hdr.className = 'nr-print-header';
+    const copy = document.createElement('div');
+    const title = document.createElement('h2');
+    title.textContent = 'NOMINAL ROLL';
+    const cName = document.createElement('p');
+    cName.textContent = `Client: ${nrState.clientName.trim() || '—'}`;
+    const cAddr = document.createElement('p');
+    cAddr.textContent = `Address: ${nrState.clientAddress.trim() || '—'}`;
+    const cDate = document.createElement('p');
+    cDate.textContent = `Update Date: ${formatDisplayDate(ensureTodayDate())} · Total Guards: ${nrState.rows.length}`;
+    copy.append(title, cName, cAddr, cDate);
+
+    const brand = document.createElement('div');
+    brand.className = 'nr-print-brand';
+    brand.textContent = 'G4S Cumilla Branch';
+    hdr.append(copy, brand);
+
+    const activeCols = getActiveColumnDefs();
+    const tbl = document.createElement('table');
+    tbl.className = 'nr-print-table';
+    const thead = document.createElement('thead');
+    const htr = document.createElement('tr');
+    activeCols.forEach((c) => {
+      const th = document.createElement('th');
+      th.textContent = c.label;
+      htr.appendChild(th);
+    });
+    thead.appendChild(htr);
+
+    const tbody = document.createElement('tbody');
+    nrState.rows.forEach((r, idx) => {
+      const trEl = document.createElement('tr');
+      activeCols.forEach((col) => {
+        const td = document.createElement('td');
+        td.textContent = getRowCellValue(r, col.key, idx) || '';
+        trEl.appendChild(td);
+      });
+      tbody.appendChild(trEl);
+    });
+    tbl.append(thead, tbody);
+    doc.append(hdr, tbl);
+    printSheet.appendChild(doc);
+  }
+
+  const clientSlug = safeFileSlug(nrState.clientName || 'Client');
+  const jobName = `Nominal_Roll_${clientSlug}_${safeFileSlug(ensureTodayDate())}`;
+
+  if (typeof nrState.deps.recordMasterlog === 'function') {
+    nrState.deps.recordMasterlog({
+      category: 'nominal_roll',
+      module: 'Nominal Roll',
+      action: 'Print Nominal Roll',
+      status: 'info',
+      target: nrState.clientName.trim() || jobName,
+      details: `Printed Nominal Roll (${nrState.rows.length} rows).`
+    });
+  }
+
+  if (window.AndroidAppBridge && typeof window.AndroidAppBridge.printPage === 'function') {
+    document.body.classList.add('print-nominal-roll');
+    try {
+      window.AndroidAppBridge.printPage(jobName);
+      return;
+    } catch (_) {
+      // Fall through
+    } finally {
+      setTimeout(() => document.body.classList.remove('print-nominal-roll'), 1500);
+    }
+  }
+
+  if (typeof window.print === 'function') {
+    document.body.classList.add('print-nominal-roll');
+    const cleanup = () => document.body.classList.remove('print-nominal-roll');
+    window.addEventListener('afterprint', cleanup, { once: true });
+    setTimeout(() => {
+      window.print();
+      setTimeout(cleanup, 1200);
+    }, 60);
+    return;
+  }
+
+  await handleExport('download');
+}
+
 async function handleExport(mode) {
   if (nrState.rows.length === 0) {
     showBanner('error', tr('nr.emptyErr', 'Add at least one guard before creating the file.'));
@@ -3203,69 +3304,46 @@ async function handleExport(mode) {
 
   const pdfProg = window.G4SPdfProgress;
   const pdfTask = format === 'pdf' && pdfProg && typeof pdfProg.start === 'function'
-    ? pdfProg.start({ title: 'Nominal Roll A4 PDF', detail: 'Preparing A4 layout...', initialPct: 8 })
+    ? pdfProg.start({
+        title: 'Nominal Roll A4 PDF',
+        detail: mode === 'share' ? 'Preparing A4 layout to share...' : 'Preparing A4 layout...',
+        initialPct: 12
+      })
     : null;
 
   try {
     const blob = format === 'excel' ? await generateExcelBlob() : await buildPdfWithJsPdf(pdfTask);
     if (pdfTask) pdfTask.throwIfCancelled();
     const fileName = getExportFileName(format);
+    if (pdfTask) pdfTask.finish(mode === 'share' ? 'Ready to Share!' : 'PDF Ready!');
 
-    if (mode === 'share' && typeof navigator.share === 'function') {
-      const file = new File([blob], fileName, { type: mimeType });
-      const canShare = typeof navigator.canShare === 'function' ? navigator.canShare({ files: [file] }) : true;
-      if (canShare) {
-        if (pdfTask) pdfTask.finish('Ready to Share!');
-        try {
-          await navigator.share({
-            files: [file],
-            title: 'Nominal Roll',
-            text: `Nominal Roll — ${clientName || 'G4S'}`
-          });
-          const sharedMsg =
-            format === 'excel'
+    if (pdfProg && typeof pdfProg.deliverFile === 'function') {
+      const outcome = await pdfProg.deliverFile({
+        mode: mode === 'share' ? 'share' : 'download',
+        blob,
+        fileName,
+        mimeType,
+        title: 'Nominal Roll',
+        text: `Nominal Roll — ${clientName || 'G4S'}`
+      });
+      const msg =
+        outcome === 'shared'
+          ? (format === 'excel'
               ? tr('nr.sharedOk', 'Shared Excel: {file}', { file: fileName })
-              : tr('nr.sharedPdfOk', 'Shared PDF: {file}', { file: fileName });
-          await reportFinalBanner(sharedMsg);
-          if (typeof nrState.deps.recordMasterlog === 'function') {
-            nrState.deps.recordMasterlog({
-              category: 'nominal_roll',
-              module: 'Nominal Roll',
-              action: format === 'excel' ? 'Share Nominal Roll Excel' : 'Share Nominal Roll PDF',
-              status: 'success',
-              target: clientName || fileName,
-              details: `Shared Nominal Roll (${nrState.rows.length} rows) as ${fileName}.`
-            });
-          }
-          return;
-        } catch (err) {
-          if (err && err.name === 'AbortError') {
-            if (sheetSavePromise) {
-              const saveOutcome = await sheetSavePromise;
-              if (saveOutcome && saveOutcome.ok) {
-                showBanner(
-                  'success',
-                  tr('nr.savedSheetOk', 'Saved Nominal Roll to server: {client}', { client: clientName })
-                );
-              } else {
-                showBanner('', '');
-              }
-            } else {
-              showBanner('', '');
-            }
-            return;
-          }
-        }
-      }
+              : tr('nr.sharedPdfOk', 'Shared PDF: {file}', { file: fileName }))
+          : (format === 'excel'
+              ? tr('nr.downloadedOk', 'Downloaded Excel: {file}', { file: fileName })
+              : tr('nr.downloadedPdfOk', 'Downloaded PDF: {file}', { file: fileName }));
+      await reportFinalBanner(msg);
+    } else {
+      downloadBlob(blob, fileName, mimeType);
+      const downloadedMsg =
+        format === 'excel'
+          ? tr('nr.downloadedOk', 'Downloaded Excel: {file}', { file: fileName })
+          : tr('nr.downloadedPdfOk', 'Downloaded PDF: {file}', { file: fileName });
+      await reportFinalBanner(downloadedMsg);
     }
 
-    if (pdfTask) pdfTask.finish('PDF Ready!');
-    downloadBlob(blob, fileName, mimeType);
-    const downloadedMsg =
-      format === 'excel'
-        ? tr('nr.downloadedOk', 'Downloaded Excel: {file}', { file: fileName })
-        : tr('nr.downloadedPdfOk', 'Downloaded PDF: {file}', { file: fileName });
-    await reportFinalBanner(downloadedMsg);
     if (typeof nrState.deps.recordMasterlog === 'function') {
       nrState.deps.recordMasterlog({
         category: 'nominal_roll',
@@ -3285,7 +3363,16 @@ async function handleExport(mode) {
     }
   } catch (err) {
     if (err && err.name === 'AbortError') {
-      showBanner('', '');
+      if (sheetSavePromise) {
+        const saveOutcome = await sheetSavePromise;
+        if (saveOutcome && saveOutcome.ok) {
+          showBanner('success', tr('nr.savedSheetOk', 'Saved Nominal Roll to server: {client}', { client: clientName }));
+        } else {
+          showBanner('', '');
+        }
+      } else {
+        showBanner('', '');
+      }
       return;
     }
     if (sheetSavePromise) await sheetSavePromise;
@@ -3377,8 +3464,10 @@ export function initNominalRollModule(deps = {}) {
     emptyNote: $('nr-empty-note'),
     saveSheetBtn: $('nr-save-sheet-btn'),
     formatGroup: $('nr-format-group'),
-    downloadBtn: $('nr-download-excel-btn'),
     shareBtn: $('nr-share-excel-btn'),
+    printBtn: $('nr-print-btn'),
+    downloadBtn: $('nr-download-excel-btn'),
+    printSheet: $('nr-print-sheet'),
     rowModal: $('nr-row-modal'),
     rowCloseBtn: $('nr-row-close-btn'),
     rowCancelBtn: $('nr-row-cancel-btn'),
@@ -3570,11 +3659,14 @@ export function initNominalRollModule(deps = {}) {
   if (nrState.els.saveSheetBtn) {
     nrState.els.saveSheetBtn.addEventListener('click', () => void handleSaveToSheet());
   }
-  if (nrState.els.downloadBtn) {
-    nrState.els.downloadBtn.addEventListener('click', () => void handleExport('download'));
-  }
   if (nrState.els.shareBtn) {
     nrState.els.shareBtn.addEventListener('click', () => void handleExport('share'));
+  }
+  if (nrState.els.printBtn) {
+    nrState.els.printBtn.addEventListener('click', () => void handlePrintNominalRoll());
+  }
+  if (nrState.els.downloadBtn) {
+    nrState.els.downloadBtn.addEventListener('click', () => void handleExport('download'));
   }
 
   window.addEventListener('g4s:open-nominal-roll', () => {

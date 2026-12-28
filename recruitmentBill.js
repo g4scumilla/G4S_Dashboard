@@ -518,8 +518,9 @@ function updateSummaryPreview() {
   }
 
   const hasRows = count > 0;
-  if (rbState.els.downloadBtn) rbState.els.downloadBtn.disabled = rbState.busy || !hasRows;
   if (rbState.els.shareBtn) rbState.els.shareBtn.disabled = rbState.busy || !hasRows;
+  if (rbState.els.printBtn) rbState.els.printBtn.disabled = rbState.busy || !hasRows;
+  if (rbState.els.downloadBtn) rbState.els.downloadBtn.disabled = rbState.busy || !hasRows;
   if (rbState.els.clearBtn) rbState.els.clearBtn.disabled = rbState.busy || !hasRows;
 }
 
@@ -1310,7 +1311,7 @@ async function buildRecruitmentPdfWithJsPdf(pdfTask = null) {
   if (pdfTask) pdfTask.throwIfCancelled();
 
   const { jsPDF } = window.jspdf;
-  const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4', compress: true });
   const pageW = doc.internal.pageSize.getWidth();
   const pageH = doc.internal.pageSize.getHeight();
   const marginX = 32;
@@ -1592,6 +1593,153 @@ function downloadBlob(blob, fileName, mimeType) {
   triggerBrowserDownload(blob, fileName);
 }
 
+async function handlePrintRecruitmentBill() {
+  if (rbState.rows.length === 0) {
+    showBanner('error', tr('rb.emptyExportErr', 'Add at least one employee before exporting.'));
+    return;
+  }
+
+  const printSheet = rbState.els.printSheet;
+  if (printSheet) {
+    printSheet.replaceChildren();
+    const doc = document.createElement('div');
+    doc.className = 'rb-print-doc';
+
+    const hdr = document.createElement('div');
+    hdr.className = 'rb-print-header';
+    const copy = document.createElement('div');
+    const title = document.createElement('h2');
+    title.textContent = rbState.statementTitle || DEFAULT_HEADER_CONFIG.statementTitle;
+    const cat = document.createElement('p');
+    cat.textContent = rbState.billCategory || DEFAULT_HEADER_CONFIG.billCategory;
+    const br = document.createElement('p');
+    br.textContent = `Branch: ${rbState.branchName || 'CUMILLA'} · Bank: ${rbState.bankHeaderName || DEFAULT_HEADER_CONFIG.bankHeaderName} · Month: ${getMonthYearBadge()}`;
+    const hl = document.createElement('p');
+    hl.className = 'rb-print-headline';
+    hl.textContent = getBillHeadline();
+    copy.append(title, cat, br, hl);
+
+    const brand = document.createElement('div');
+    brand.className = 'rb-print-brand';
+    brand.textContent = 'G4S Secure Solutions';
+    hdr.append(copy, brand);
+
+    const tbl = document.createElement('table');
+    tbl.className = 'rb-print-table';
+    const thead = document.createElement('thead');
+    const htr = document.createElement('tr');
+    ['SL', 'Clock', 'Name of the Employee', 'Bank Name', 'A/C Number', 'Amount (TK.)'].forEach((lbl) => {
+      const th = document.createElement('th');
+      th.textContent = lbl;
+      htr.appendChild(th);
+    });
+    thead.appendChild(htr);
+
+    const tbody = document.createElement('tbody');
+    rbState.rows.forEach((r, idx) => {
+      const trEl = document.createElement('tr');
+      [
+        String(idx + 1),
+        String(r.clock || '').trim(),
+        String(r.name || '').trim(),
+        String(r.bankName || rbState.defaultRowBankName || '').trim(),
+        String(r.accountNumber || '').trim(),
+        formatMoney(r.amount)
+      ].forEach((val, ci) => {
+        const td = document.createElement('td');
+        td.textContent = val;
+        if (ci === 0 || ci === 1) td.style.textAlign = 'center';
+        if (ci === 5) td.style.textAlign = 'right';
+        trEl.appendChild(td);
+      });
+      tbody.appendChild(trEl);
+    });
+
+    const tfoot = document.createElement('tfoot');
+    const ftr = document.createElement('tr');
+    const fLbl = document.createElement('td');
+    fLbl.colSpan = 5;
+    fLbl.textContent = 'Total Amount';
+    fLbl.style.fontWeight = '700';
+    const fVal = document.createElement('td');
+    const totalAmt = getTotalAmount();
+    fVal.textContent = formatMoney(totalAmt);
+    fVal.style.textAlign = 'right';
+    fVal.style.fontWeight = '700';
+    ftr.append(fLbl, fVal);
+    tfoot.appendChild(ftr);
+
+    tbl.append(thead, tbody, tfoot);
+
+    const inWord = document.createElement('p');
+    inWord.className = 'rb-print-inword';
+    inWord.textContent = `(In Word: ${amountToTakaWords(totalAmt)})`;
+
+    const sigs = document.createElement('div');
+    sigs.className = 'rb-print-sigs';
+    [
+      ['Managing Director', ''],
+      ['CFO & Company Secretary', ''],
+      ['Sr. Manager', 'Cumilla Branch'],
+      ['Prepared By', 'Executive, Cumilla']
+    ].forEach(([r1, r2]) => {
+      const box = document.createElement('div');
+      box.className = 'rb-print-sig-box';
+      const line = document.createElement('div');
+      line.className = 'rb-print-sig-line';
+      const s1 = document.createElement('strong');
+      s1.textContent = r1;
+      box.append(line, s1);
+      if (r2) {
+        const s2 = document.createElement('span');
+        s2.textContent = r2;
+        box.appendChild(s2);
+      }
+      sigs.appendChild(box);
+    });
+
+    doc.append(hdr, tbl, inWord, sigs);
+    printSheet.appendChild(doc);
+  }
+
+  const jobName = `G4S_Recruitment_Bill_${safeFileSlug(rbState.sheetTabName || 'DBBL')}_${safeFileSlug(getMonthYearBadge())}`;
+  if (typeof rbState.deps.recordMasterlog === 'function') {
+    rbState.deps.recordMasterlog({
+      category: 'recruitment_bill',
+      module: 'Recruitment Bill',
+      action: 'Print Recruitment Bill',
+      status: 'info',
+      target: `${rbState.sheetTabName} (${getMonthYearBadge()})`,
+      details: `Printed Recruitment Bill (${rbState.rows.length} rows · Total ${formatMoney(getTotalAmount())} TK.)`
+    });
+  }
+
+  if (window.AndroidAppBridge && typeof window.AndroidAppBridge.printPage === 'function') {
+    document.body.classList.add('print-recruitment-bill');
+    try {
+      window.AndroidAppBridge.printPage(jobName);
+      return;
+    } catch (_) {
+      // Fall through
+    } finally {
+      setTimeout(() => document.body.classList.remove('print-recruitment-bill'), 1500);
+    }
+  }
+
+  if (typeof window.print === 'function') {
+    document.body.classList.add('print-recruitment-bill');
+    const cleanup = () => document.body.classList.remove('print-recruitment-bill');
+    window.addEventListener('afterprint', cleanup, { once: true });
+    setTimeout(() => {
+      window.print();
+      setTimeout(cleanup, 1200);
+    }, 60);
+    return;
+  }
+
+  await handleExport('download');
+}
+
 async function handleExport(mode) {
   if (rbState.busy) return;
   if (rbState.rows.length === 0) {
@@ -1611,7 +1759,11 @@ async function handleExport(mode) {
 
   const pdfProg = window.G4SPdfProgress;
   const pdfTask = format === 'pdf' && pdfProg && typeof pdfProg.start === 'function'
-    ? pdfProg.start({ title: 'Recruitment Bill A4 PDF', detail: 'Preparing A4 layout...', initialPct: 8 })
+    ? pdfProg.start({
+        title: 'Recruitment Bill A4 PDF',
+        detail: mode === 'share' ? 'Preparing A4 layout to share...' : 'Preparing A4 layout...',
+        initialPct: 12
+      })
     : null;
 
   try {
@@ -1626,37 +1778,28 @@ async function handleExport(mode) {
       }
     }
     if (pdfTask) pdfTask.throwIfCancelled();
+    if (pdfTask) pdfTask.finish(mode === 'share' ? 'Ready to Share!' : 'PDF Ready!');
 
-    if (mode === 'share' && typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
-      const file = new File([blob], fileName, { type: mimeType });
-      if (!navigator.canShare || navigator.canShare({ files: [file] })) {
-        if (pdfTask) pdfTask.finish('Ready to Share!');
-        try {
-          await navigator.share({
-            files: [file],
-            title: getBillHeadline(),
-            text: `${getBillHeadline()} (${formatMoney(getTotalAmount())} TK.)`
-          });
-          showBanner('success', `${tr('rb.sharedOk', 'Shared')}: ${fileName}`);
-          return;
-        } catch (shareErr) {
-          if (shareErr && shareErr.name === 'AbortError') {
-            showBanner('', '');
-            return;
-          }
-        }
-      }
+    if (pdfProg && typeof pdfProg.deliverFile === 'function') {
+      const outcome = await pdfProg.deliverFile({
+        mode: mode === 'share' ? 'share' : 'download',
+        blob,
+        fileName,
+        mimeType,
+        title: getBillHeadline(),
+        text: `${getBillHeadline()} (${formatMoney(getTotalAmount())} TK.)`
+      });
+      showBanner('success', `${outcome === 'shared' ? tr('rb.sharedOk', 'Shared') : tr('rb.downloadedOk', 'Downloaded')}: ${fileName}`);
+    } else {
+      downloadBlob(blob, fileName, mimeType);
+      showBanner('success', `${tr('rb.downloadedOk', 'Downloaded')}: ${fileName}`);
     }
-
-    if (pdfTask) pdfTask.finish('PDF Ready!');
-    downloadBlob(blob, fileName, mimeType);
-    showBanner('success', `${tr('rb.downloadedOk', 'Downloaded')}: ${fileName}`);
 
     if (typeof rbState.deps.recordMasterlog === 'function') {
       rbState.deps.recordMasterlog({
         category: 'recruitment_bill',
         module: 'Recruitment Bill',
-        action: `Export ${format.toUpperCase()}`,
+        action: `${mode === 'share' ? 'Share' : 'Export'} ${format.toUpperCase()}`,
         status: 'success',
         target: `${rbState.sheetTabName} (${getMonthYearBadge()})`,
         details: `${rbState.rows.length} rows · Total ${formatMoney(getTotalAmount())} TK.`
@@ -1711,8 +1854,10 @@ export function initRecruitmentBillModule(deps) {
     statTotal: $('rb-stat-total'),
     statMonth: $('rb-stat-month'),
     formatGroup: $('rb-format-group'),
-    downloadBtn: $('rb-download-btn'),
     shareBtn: $('rb-share-btn'),
+    printBtn: $('rb-print-btn'),
+    downloadBtn: $('rb-download-btn'),
+    printSheet: $('rb-print-sheet'),
     clearBtn: $('rb-clear-btn'),
     clearBtnLabel: $('rb-clear-btn-label'),
     emptyNote: $('rb-empty-note'),
@@ -1830,11 +1975,14 @@ export function initRecruitmentBillModule(deps) {
     });
   }
 
-  if (rbState.els.downloadBtn) {
-    rbState.els.downloadBtn.addEventListener('click', () => handleExport('download'));
-  }
   if (rbState.els.shareBtn) {
     rbState.els.shareBtn.addEventListener('click', () => handleExport('share'));
+  }
+  if (rbState.els.printBtn) {
+    rbState.els.printBtn.addEventListener('click', () => handlePrintRecruitmentBill());
+  }
+  if (rbState.els.downloadBtn) {
+    rbState.els.downloadBtn.addEventListener('click', () => handleExport('download'));
   }
   if (rbState.els.clearBtn) {
     rbState.els.clearBtn.addEventListener('click', handleClearBill);

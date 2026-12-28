@@ -2056,7 +2056,7 @@ function buildPdfFileName() {
   return `${prefix}_${slug}.pdf`;
 }
 
-async function downloadPdf() {
+async function downloadPdf(mode = 'download') {
   const sheet = appRegState.els.sheet;
   if (!sheet || appRegState.pdfBusy) return;
 
@@ -2067,12 +2067,17 @@ async function downloadPdf() {
   }
 
   appRegState.pdfBusy = true;
+  if (appRegState.els.shareBtn) appRegState.els.shareBtn.disabled = true;
   if (appRegState.els.pdfBtn) appRegState.els.pdfBtn.disabled = true;
   showBanner('info', tr('cc.generatingPdf', 'Generating A4 PDF...'));
 
   const pdfProg = window.G4SPdfProgress;
   const pdfTask = pdfProg && typeof pdfProg.start === 'function'
-    ? pdfProg.start({ title: 'Application Letter A4', detail: 'Preparing A4 layout...', initialPct: 12 })
+    ? pdfProg.start({
+        title: 'Application Letter A4',
+        detail: mode === 'share' ? 'Preparing A4 letter to share...' : 'Preparing A4 layout...',
+        initialPct: 14
+      })
     : null;
 
   let stage = null;
@@ -2089,28 +2094,30 @@ async function downloadPdf() {
     document.body.appendChild(stage);
 
     if (document.fonts && document.fonts.ready) {
-      await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1000))]);
+      await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 150))]);
     }
-    await new Promise((r) => setTimeout(r, 60));
+    await new Promise((r) => requestAnimationFrame(r));
     if (pdfTask) {
       pdfTask.throwIfCancelled();
       pdfTask.update(34, 'Rendering A4 letter...');
     }
 
     const canvas = await window.html2canvas(clone, {
-      scale: 2,
+      scale: 1.65,
       useCORS: true,
       backgroundColor: '#ffffff',
-      logging: false
+      logging: false,
+      removeContainer: true,
+      imageTimeout: 3000
     });
     if (pdfTask) {
       pdfTask.throwIfCancelled();
       pdfTask.update(82, 'Creating A4 PDF...');
     }
 
-    const imgData = canvas.toDataURL('image/jpeg', 0.96);
+    const imgData = canvas.toDataURL('image/jpeg', 0.92);
     const { jsPDF } = window.jspdf;
-    const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+    const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
     const pageW = pdf.internal.pageSize.getWidth();
     const pageH = pdf.internal.pageSize.getHeight();
     const marginX = 14;
@@ -2125,38 +2132,44 @@ async function downloadPdf() {
     }
     const x = (pageW - imgW) / 2;
     const y = marginY;
-    pdf.addImage(imgData, 'JPEG', x, y, imgW, imgH);
+    pdf.addImage(imgData, 'JPEG', x, y, imgW, imgH, undefined, 'FAST');
 
     const fileName = buildPdfFileName();
-    if (window.AndroidBlobBridge && typeof window.AndroidBlobBridge.saveBase64File === 'function') {
-      const dataUrl = pdf.output('datauristring');
-      if (pdfTask) pdfTask.finish('PDF Ready!');
-      window.AndroidBlobBridge.saveBase64File(dataUrl, fileName, 'application/pdf');
+    if (pdfTask) pdfTask.finish(mode === 'share' ? 'Ready to Share!' : 'PDF Ready!');
+
+    if (pdfProg && typeof pdfProg.deliverFile === 'function') {
+      await pdfProg.deliverFile({
+        mode,
+        pdf,
+        fileName,
+        mimeType: 'application/pdf',
+        title: 'G4S Application Letter',
+        text: fileName
+      });
     } else {
-      if (pdfTask) pdfTask.finish('PDF Ready!');
       pdf.save(fileName);
     }
 
     showBanner('success', tr('cc.pdfSaved', 'PDF ready: {file}', { file: fileName }), { autoMs: 3200 });
 
     if (typeof appRegState.deps.recordMasterlog === 'function') {
-      const mode = appRegState.mode;
+      const appMode = appRegState.mode;
       appRegState.deps.recordMasterlog({
         category: 'operations',
         module:
-          mode === 'advance'
+          appMode === 'advance'
             ? 'Applications · Advance Resign'
-            : mode === 'missing'
+            : appMode === 'missing'
               ? 'Applications · Missing Guard Resign'
-              : mode === 'rankdown'
+              : appMode === 'rankdown'
                 ? 'Applications · RankDown'
-                : mode === 'rejoin'
+                : appMode === 'rejoin'
                   ? 'Applications · Rejoin Missing Guard'
                   : 'Applications · Regular Resign',
-        action: 'Download A4 PDF',
+        action: mode === 'share' ? 'Share A4 PDF' : 'Download A4 PDF',
         status: 'success',
         target: appRegState.draft.clock ? `CL# ${appRegState.draft.clock}` : appRegState.draft.name || 'Direct Staff',
-        details: `Downloaded ${fileName}`
+        details: `${mode === 'share' ? 'Shared' : 'Downloaded'} ${fileName}`
       });
     }
   } catch (err) {
@@ -2169,6 +2182,7 @@ async function downloadPdf() {
     if (pdfTask && !pdfTask.isCancelled()) pdfTask.finish();
     if (stage && stage.parentNode) stage.parentNode.removeChild(stage);
     appRegState.pdfBusy = false;
+    if (appRegState.els.shareBtn) appRegState.els.shareBtn.disabled = false;
     if (appRegState.els.pdfBtn) appRegState.els.pdfBtn.disabled = false;
   }
 }
@@ -2255,6 +2269,7 @@ export function initApplicationsModule(deps = {}) {
     reasonPresets: Array.from(document.querySelectorAll('[data-reg-reason-preset]')),
     rejoinReasonPresets: Array.from(document.querySelectorAll('[data-rejoin-reason-preset]')),
     clearBtn: $('app-reg-clear-btn'),
+    shareBtn: $('app-reg-share-btn'),
     pdfBtn: $('app-reg-pdf-btn'),
     printBtn: $('app-reg-print-btn'),
     rankDownOfficialBtn: $('app-reg-rankdown-official-btn'),
@@ -2417,8 +2432,9 @@ export function initApplicationsModule(deps = {}) {
   });
 
   if (appRegState.els.clearBtn) appRegState.els.clearBtn.addEventListener('click', resetForm);
+  if (appRegState.els.shareBtn) appRegState.els.shareBtn.addEventListener('click', () => downloadPdf('share'));
   if (appRegState.els.printBtn) appRegState.els.printBtn.addEventListener('click', triggerPrint);
-  if (appRegState.els.pdfBtn) appRegState.els.pdfBtn.addEventListener('click', downloadPdf);
+  if (appRegState.els.pdfBtn) appRegState.els.pdfBtn.addEventListener('click', () => downloadPdf('download'));
 
   window.addEventListener('g4s:open-resign-app', (ev) => {
     const rawMode = ev && ev.detail ? ev.detail.mode : 'regular';

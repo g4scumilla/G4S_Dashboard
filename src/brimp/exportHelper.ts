@@ -2335,7 +2335,10 @@ export function stripModernCssColors(cssText: string): string {
   return result;
 }
 
+let stylesSanitizedOnce = false;
+
 export async function ensureHtml2CanvasSafeStyles(): Promise<void> {
+  if (stylesSanitizedOnce) return;
   try {
     const styleEls = Array.from(document.querySelectorAll('style'));
     for (const styleEl of styleEls) {
@@ -2371,6 +2374,7 @@ export async function ensureHtml2CanvasSafeStyles(): Promise<void> {
         // Ignore fetch failure on file:// protocol
       }
     }
+    stylesSanitizedOnce = true;
   } catch (e) {
     console.warn('Style sanitization warning:', e);
   }
@@ -2388,6 +2392,16 @@ export async function renderElementToCanvas(
     backgroundColor: '#ffffff',
     windowWidth,
     logging: false,
+    imageTimeout: 3000,
+    ignoreElements: (el) => {
+      if (!el || el.nodeType !== 1) return false;
+      const tag = el.tagName;
+      if (tag === 'SCRIPT' || tag === 'NOSCRIPT' || tag === 'IFRAME') return true;
+      if (el.parentElement === document.body && el !== element && !el.contains(element)) {
+        return true;
+      }
+      return false;
+    },
     onclone: (clonedDoc) => {
       const brimpRoot = clonedDoc.getElementById('brimp-root');
       if (brimpRoot) {
@@ -2419,7 +2433,7 @@ export async function renderElementToCanvas(
 }
 
 export function canvasToPdf(canvas: HTMLCanvasElement, marginMm = 0): jsPDF {
-  const imgData = canvas.toDataURL('image/jpeg', 0.94);
+  const imgData = canvas.toDataURL('image/jpeg', 0.92);
   const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait', compress: true });
   const pageWidth = pdf.internal.pageSize.getWidth() - marginMm * 2;
   const pageHeight = (canvas.height * pageWidth) / canvas.width;
@@ -2434,7 +2448,7 @@ export function canvasToA4Pdf(canvas: HTMLCanvasElement, marginMm = 10): jsPDF {
   const scaledHeightMm = (canvas.height * contentWidthMm) / canvas.width;
 
   if (scaledHeightMm <= contentHeightMm + 0.5) {
-    const imgData = canvas.toDataURL('image/jpeg', 0.94);
+    const imgData = canvas.toDataURL('image/jpeg', 0.92);
     pdf.addImage(imgData, 'JPEG', marginMm, marginMm, contentWidthMm, scaledHeightMm, undefined, 'FAST');
     return pdf;
   }
@@ -2470,7 +2484,7 @@ export function canvasToA4Pdf(canvas: HTMLCanvasElement, marginMm = 10): jsPDF {
     if (pageIndex > 0) pdf.addPage('a4', 'portrait');
     const sliceHeightMm = (sliceHeightPx * contentWidthMm) / canvas.width;
     pdf.addImage(
-      sliceCanvas.toDataURL('image/jpeg', 0.94),
+      sliceCanvas.toDataURL('image/jpeg', 0.92),
       'JPEG',
       marginMm,
       marginMm,

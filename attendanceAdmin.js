@@ -5145,7 +5145,7 @@ async function prepareAdminSheetImages(rootEl) {
         } else if (!img.getAttribute('src')) {
           img.src = './assets/aistudio/images__1__44af763e.png';
         }
-        await waitForAdminImgReady(img, 4000);
+        await waitForAdminImgReady(img, 2500);
         return;
       }
 
@@ -5154,7 +5154,7 @@ async function prepareAdminSheetImages(rootEl) {
       if (resolvedDataUrl) {
         img.src = resolvedDataUrl;
       }
-      await waitForAdminImgReady(img, 8000);
+      await waitForAdminImgReady(img, 3500);
       if (!img.complete || img.naturalWidth === 0) {
         const btn = img.closest('.ata-photo-thumb-btn');
         if (btn) {
@@ -5187,7 +5187,7 @@ async function capturePdfSheetCanvas(sheetData) {
 
   if (document.fonts && document.fonts.ready) {
     try {
-      await document.fonts.ready;
+      await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 150))]);
     } catch (_) {
       // Proceed even if fonts readiness rejects
     }
@@ -5205,16 +5205,18 @@ async function capturePdfSheetCanvas(sheetData) {
   try {
     await prepareAdminSheetImages(stage);
 
-    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    await new Promise((resolve) => requestAnimationFrame(resolve));
 
     return await window.html2canvas(stage, {
-      scale: 2,
+      scale: 1.65,
       useCORS: true,
       backgroundColor: '#ffffff',
       logging: false,
       width: stage.offsetWidth,
       height: stage.offsetHeight,
-      windowWidth: stage.offsetWidth
+      windowWidth: stage.offsetWidth,
+      removeContainer: true,
+      imageTimeout: 3500
     });
   } finally {
     stage.remove();
@@ -5238,8 +5240,8 @@ function addCanvasToPdfPage(doc, canvas) {
 
   const x = (pageWidth - renderW) / 2;
   const y = margin;
-  const imgData = canvas.toDataURL('image/jpeg', 0.96);
-  doc.addImage(imgData, 'JPEG', x, y, renderW, renderH);
+  const imgData = canvas.toDataURL('image/jpeg', 0.92);
+  doc.addImage(imgData, 'JPEG', x, y, renderW, renderH, undefined, 'FAST');
 }
 
 async function generateAdminPdfFile({ everyone = false, pdfTask = null } = {}) {
@@ -5348,14 +5350,15 @@ async function generateIndividualPdfFiles({ everyone = false, pdfTask = null } =
   return { files, data };
 }
 
-async function handleSaveOrSharePdf({ everyone = false } = {}) {
+async function handleSaveOrSharePdf({ everyone = false, mode = 'download' } = {}) {
   if (ataState.isBusyPdf) return;
   hideAtaBanner();
   ataState.isBusyPdf = true;
-  const triggerBtn = ataEls.actionDownloadBtn;
-  const labelEl = triggerBtn?.querySelector('[data-i18n="ata.actions.download"]');
+  const triggerBtn = mode === 'share' ? ataEls.actionShareBtn : ataEls.actionDownloadBtn;
+  const labelEl = triggerBtn?.querySelector('span');
   const origLabel = labelEl ? labelEl.textContent : '';
-  if (triggerBtn) triggerBtn.disabled = true;
+  if (ataEls.actionShareBtn) ataEls.actionShareBtn.disabled = true;
+  if (ataEls.actionDownloadBtn) ataEls.actionDownloadBtn.disabled = true;
   if (labelEl) labelEl.textContent = t('att.rep.preparingPdf');
 
   let pdfTask = null;
@@ -5370,8 +5373,8 @@ async function handleSaveOrSharePdf({ everyone = false } = {}) {
     pdfTask = pdfProg && typeof pdfProg.start === 'function'
       ? pdfProg.start({
           title: 'Admin Attendance A4 PDF',
-          detail: 'Preparing Attendance report...',
-          initialPct: 10
+          detail: mode === 'share' ? 'Preparing Attendance report to share...' : 'Preparing Attendance report...',
+          initialPct: 14
         })
       : null;
 
@@ -5381,21 +5384,27 @@ async function handleSaveOrSharePdf({ everyone = false } = {}) {
       if (pdfTask) pdfTask.finish('All PDFs Ready!');
       for (let i = 0; i < files.length; i += 1) {
         const f = files[i];
-        if (window.AndroidBlobBridge && typeof window.AndroidBlobBridge.saveBase64File === 'function') {
-          const dataUrl = await blobToDataUrl(f.pdfBlob);
-          window.AndroidBlobBridge.saveBase64File(dataUrl, f.fileName, 'application/pdf');
+        if (pdfProg && typeof pdfProg.deliverFile === 'function') {
+          await pdfProg.deliverFile({
+            mode,
+            blob: f.pdfBlob,
+            fileName: f.fileName,
+            mimeType: 'application/pdf',
+            title: f.data?.titleText || 'Attendance Report',
+            text: f.data?.periodLabel || ''
+          });
         } else {
           downloadBlobInBrowser(f.pdfBlob, f.fileName);
         }
         if (i < files.length - 1) {
-          await new Promise((r) => setTimeout(r, 250));
+          await new Promise((r) => setTimeout(r, 80));
         }
       }
-      showAtaBanner(`Downloaded ${files.length} individual PDF reports (1 per user).`);
+      showAtaBanner(`${mode === 'share' ? 'Prepared' : 'Downloaded'} ${files.length} individual PDF reports (1 per user).`);
       window.g4sRecordMasterlog?.({
         category: 'mail_reports',
         module: 'Attendance Admin Report',
-        action: 'Export Individual Attendance PDFs',
+        action: mode === 'share' ? 'Share Individual Attendance PDFs' : 'Export Individual Attendance PDFs',
         status: 'success',
         actorRole: getActiveActorRole(),
         target: `${files.length} PDF files`,
@@ -5405,55 +5414,35 @@ async function handleSaveOrSharePdf({ everyone = false } = {}) {
       return;
     }
 
-    const { pdfBlob, pdfFile, fileName, data } = await generateAdminPdfFile({ everyone, pdfTask });
+    const { pdfBlob, fileName, data } = await generateAdminPdfFile({ everyone, pdfTask });
     if (pdfTask) pdfTask.throwIfCancelled();
+    if (pdfTask) pdfTask.finish(mode === 'share' ? 'Ready to Share!' : 'PDF Ready!');
 
-    if (typeof navigator.share === 'function') {
-      const canShareFiles =
-        typeof navigator.canShare === 'function' ? navigator.canShare({ files: [pdfFile] }) : true;
-      if (canShareFiles) {
-        if (pdfTask) pdfTask.finish('Ready to Share!');
-        try {
-          await navigator.share({
-            files: [pdfFile],
-            title: data.titleText,
-            text: `${data.scopeName} · ${data.periodLabel}`
-          });
-          window.g4sRecordMasterlog?.({
-            category: 'mail_reports',
-            module: 'Attendance Admin Report',
-            action: 'Share Attendance Admin PDF',
-            status: 'success',
-            actorRole: getActiveActorRole(),
-            target: fileName,
-            details: `Shared ${data.titleText} (${data.scopeName} · ${data.periodLabel}).`,
-            meta: { count: String(data.records.length), method: 'pdf' }
-          });
-          return;
-        } catch (shareErr) {
-          if (shareErr && shareErr.name === 'AbortError') return;
-        }
-      }
+    let outcome = 'downloaded';
+    if (pdfProg && typeof pdfProg.deliverFile === 'function') {
+      outcome = await pdfProg.deliverFile({
+        mode,
+        blob: pdfBlob,
+        fileName,
+        mimeType: 'application/pdf',
+        title: data.titleText,
+        text: `${data.scopeName} · ${data.periodLabel}`
+      });
+    } else {
+      downloadBlobInBrowser(pdfBlob, fileName);
     }
 
-    if (window.AndroidBlobBridge && typeof window.AndroidBlobBridge.saveBase64File === 'function') {
-      const dataUrl = await blobToDataUrl(pdfBlob);
-      if (pdfTask) pdfTask.finish('PDF Ready!');
-      window.AndroidBlobBridge.saveBase64File(dataUrl, fileName, 'application/pdf');
-      return;
+    if (outcome === 'downloaded') {
+      showAtaBanner(t('att.rep.pdfSavedFallback', { file: fileName }));
     }
-
-    if (pdfTask) pdfTask.finish('PDF Ready!');
-    downloadBlobInBrowser(pdfBlob, fileName);
-    showAtaBanner(t('att.rep.pdfSavedFallback', { file: fileName }));
     window.g4sRecordMasterlog?.({
       category: 'mail_reports',
       module: 'Attendance Admin Report',
-      action: 'Export Attendance Admin PDF',
+      action: mode === 'share' ? 'Share Attendance Admin PDF' : 'Export Attendance Admin PDF',
       status: 'success',
       actorRole: getActiveActorRole(),
       target: fileName,
-      details: `Exported ${data.titleText} (${data.scopeName} · ${data.periodLabel}, ${data.records.length} shifts).`,
+      details: `${mode === 'share' ? 'Shared' : 'Exported'} ${data.titleText} (${data.scopeName} · ${data.periodLabel}, ${data.records.length} shifts).`,
       meta: { count: String(data.records.length), method: 'pdf' }
     });
   } catch (err) {
@@ -5462,7 +5451,8 @@ async function handleSaveOrSharePdf({ everyone = false } = {}) {
   } finally {
     if (pdfTask && !pdfTask.isCancelled()) pdfTask.finish();
     ataState.isBusyPdf = false;
-    if (triggerBtn) triggerBtn.disabled = false;
+    if (ataEls.actionShareBtn) ataEls.actionShareBtn.disabled = false;
+    if (ataEls.actionDownloadBtn) ataEls.actionDownloadBtn.disabled = false;
     if (labelEl) labelEl.textContent = origLabel;
   }
 }
@@ -5579,7 +5569,7 @@ function buildWordDocHtml(docData, logoDataUrl, resolvedPicMap) {
   </body></html>`;
 }
 
-async function handleExportDoc({ everyone = false } = {}) {
+async function handleExportDoc({ everyone = false, mode = 'download' } = {}) {
   if (ataState.isBusyDoc) return;
   hideAtaBanner();
   const data = buildReportData({ everyone });
@@ -5589,8 +5579,8 @@ async function handleExportDoc({ everyone = false } = {}) {
   }
 
   ataState.isBusyDoc = true;
-  const triggerBtn = ataEls.actionDownloadBtn;
-  if (triggerBtn) triggerBtn.disabled = true;
+  if (ataEls.actionShareBtn) ataEls.actionShareBtn.disabled = true;
+  if (ataEls.actionDownloadBtn) ataEls.actionDownloadBtn.disabled = true;
 
   try {
     const logoDataUrl = await loadLogoDataUrl();
@@ -5611,6 +5601,7 @@ async function handleExportDoc({ everyone = false } = {}) {
       })
     );
 
+    const pdfProg = window.G4SPdfProgress;
     const monthSlug = ataState.filters.month || 'All_Months';
 
     if (data.reportMode === 'individual' && !data.isSingleOfficer && data.officerGroups.length > 1) {
@@ -5621,21 +5612,27 @@ async function handleExportDoc({ everyone = false } = {}) {
         const userSlug = sanitizeKey(group.code || group.name || group.key);
         const fileName = `G4S_Attendance_${userSlug}_${monthSlug}.doc`;
         const blob = new Blob(['\ufeff', html], { type: 'application/msword' });
-        if (window.AndroidBlobBridge && typeof window.AndroidBlobBridge.saveBase64File === 'function') {
-          const dataUrl = await blobToDataUrl(blob);
-          window.AndroidBlobBridge.saveBase64File(dataUrl, fileName, 'application/msword');
+        if (pdfProg && typeof pdfProg.deliverFile === 'function') {
+          await pdfProg.deliverFile({
+            mode,
+            blob,
+            fileName,
+            mimeType: 'application/msword',
+            title: userData.titleText,
+            text: data.periodLabel
+          });
         } else {
           downloadBlobInBrowser(blob, fileName);
         }
         if (i < data.officerGroups.length - 1) {
-          await new Promise((r) => setTimeout(r, 250));
+          await new Promise((r) => setTimeout(r, 80));
         }
       }
-      showAtaBanner(`Downloaded ${data.officerGroups.length} individual DOC reports (1 per user).`);
+      showAtaBanner(`${mode === 'share' ? 'Prepared' : 'Downloaded'} ${data.officerGroups.length} individual DOC reports (1 per user).`);
       window.g4sRecordMasterlog?.({
         category: 'mail_reports',
         module: 'Attendance Admin Report',
-        action: 'Export Individual Attendance Word (.doc)',
+        action: mode === 'share' ? 'Share Individual Attendance Word (.doc)' : 'Export Individual Attendance Word (.doc)',
         status: 'success',
         actorRole: getActiveActorRole(),
         target: `${data.officerGroups.length} DOC files`,
@@ -5652,18 +5649,24 @@ async function handleExportDoc({ everyone = false } = {}) {
     const fileName = `G4S_Admin_Attendance_${scopeSlug}_${monthSlug}.doc`;
     const blob = new Blob(['\ufeff', html], { type: 'application/msword' });
 
-    if (window.AndroidBlobBridge && typeof window.AndroidBlobBridge.saveBase64File === 'function') {
-      const dataUrl = await blobToDataUrl(blob);
-      window.AndroidBlobBridge.saveBase64File(dataUrl, fileName, 'application/msword');
-      return;
+    if (pdfProg && typeof pdfProg.deliverFile === 'function') {
+      await pdfProg.deliverFile({
+        mode,
+        blob,
+        fileName,
+        mimeType: 'application/msword',
+        title: data.titleText,
+        text: `${data.scopeName} · ${data.periodLabel}`
+      });
+    } else {
+      downloadBlobInBrowser(blob, fileName);
     }
 
-    downloadBlobInBrowser(blob, fileName);
     showAtaBanner(t('ata.msg.docExported', { file: fileName }));
     window.g4sRecordMasterlog?.({
       category: 'mail_reports',
       module: 'Attendance Admin Report',
-      action: 'Export Attendance Admin Word (.doc)',
+      action: mode === 'share' ? 'Share Attendance Admin Word (.doc)' : 'Export Attendance Admin Word (.doc)',
       status: 'success',
       actorRole: getActiveActorRole(),
       target: fileName,
@@ -5672,7 +5675,8 @@ async function handleExportDoc({ everyone = false } = {}) {
     });
   } finally {
     ataState.isBusyDoc = false;
-    if (triggerBtn) triggerBtn.disabled = false;
+    if (ataEls.actionShareBtn) ataEls.actionShareBtn.disabled = false;
+    if (ataEls.actionDownloadBtn) ataEls.actionDownloadBtn.disabled = false;
   }
 }
 
@@ -5770,7 +5774,7 @@ function buildCsvString(records) {
   return '\uFEFF' + lines.join('\r\n');
 }
 
-async function handleExportCsv({ everyone = false } = {}) {
+async function handleExportCsv({ everyone = false, mode = 'download' } = {}) {
   hideAtaBanner();
   const data = buildReportData({ everyone });
   if (data.records.length === 0) {
@@ -5778,6 +5782,7 @@ async function handleExportCsv({ everyone = false } = {}) {
     return;
   }
 
+  const pdfProg = window.G4SPdfProgress;
   const monthSlug = ataState.filters.month || 'All_Months';
 
   if (data.reportMode === 'individual' && !data.isSingleOfficer && data.officerGroups.length > 1) {
@@ -5786,25 +5791,27 @@ async function handleExportCsv({ everyone = false } = {}) {
       const csvBlob = new Blob([buildCsvString(group.records)], { type: 'text/csv;charset=utf-8;' });
       const userSlug = sanitizeKey(group.code || group.name || group.key);
       const fileName = `G4S_Attendance_${userSlug}_${monthSlug}.csv`;
-      if (window.AndroidBlobBridge && typeof window.AndroidBlobBridge.saveBase64File === 'function') {
-        try {
-          const dataUrl = await blobToDataUrl(csvBlob);
-          window.AndroidBlobBridge.saveBase64File(dataUrl, fileName, 'text/csv');
-        } catch (_) {
-          downloadBlobInBrowser(csvBlob, fileName);
-        }
+      if (pdfProg && typeof pdfProg.deliverFile === 'function') {
+        await pdfProg.deliverFile({
+          mode,
+          blob: csvBlob,
+          fileName,
+          mimeType: 'text/csv',
+          title: group.name || 'Attendance CSV',
+          text: data.periodLabel
+        });
       } else {
         downloadBlobInBrowser(csvBlob, fileName);
       }
       if (i < data.officerGroups.length - 1) {
-        await new Promise((r) => setTimeout(r, 250));
+        await new Promise((r) => setTimeout(r, 80));
       }
     }
-    showAtaBanner(`Downloaded ${data.officerGroups.length} individual CSV reports (1 per user).`);
+    showAtaBanner(`${mode === 'share' ? 'Prepared' : 'Downloaded'} ${data.officerGroups.length} individual CSV reports (1 per user).`);
     window.g4sRecordMasterlog?.({
       category: 'mail_reports',
       module: 'Attendance Admin Report',
-      action: 'Export Individual Attendance CSVs',
+      action: mode === 'share' ? 'Share Individual Attendance CSVs' : 'Export Individual Attendance CSVs',
       status: 'success',
       actorRole: getActiveActorRole(),
       target: `${data.officerGroups.length} CSV files`,
@@ -5820,19 +5827,24 @@ async function handleExportCsv({ everyone = false } = {}) {
     : (ataState.filters.zone ? sanitizeKey(getSelectedZoneLabel()) : 'All_Users');
   const fileName = `G4S_Admin_Attendance_${scopeSlug}_${monthSlug}.csv`;
 
-  if (window.AndroidBlobBridge && typeof window.AndroidBlobBridge.saveBase64File === 'function') {
-    blobToDataUrl(csvBlob)
-      .then((dataUrl) => window.AndroidBlobBridge.saveBase64File(dataUrl, fileName, 'text/csv'))
-      .catch(() => downloadBlobInBrowser(csvBlob, fileName));
-    return;
+  if (pdfProg && typeof pdfProg.deliverFile === 'function') {
+    await pdfProg.deliverFile({
+      mode,
+      blob: csvBlob,
+      fileName,
+      mimeType: 'text/csv',
+      title: data.titleText,
+      text: `${data.scopeName} · ${data.periodLabel}`
+    });
+  } else {
+    downloadBlobInBrowser(csvBlob, fileName);
   }
 
-  downloadBlobInBrowser(csvBlob, fileName);
   showAtaBanner(t('ata.msg.csvExported', { file: fileName }));
   window.g4sRecordMasterlog?.({
     category: 'mail_reports',
     module: 'Attendance Admin Report',
-    action: 'Export Attendance Admin CSV',
+    action: mode === 'share' ? 'Share Attendance Admin CSV' : 'Export Attendance Admin CSV',
     status: 'success',
     actorRole: getActiveActorRole(),
     target: fileName,
@@ -5902,13 +5914,13 @@ function buildEmailTextBody(data) {
   return lines.join('\n');
 }
 
-async function handleDownloadSelectedFormat() {
+async function handleDownloadSelectedFormat(mode = 'download') {
   if (ataState.reportFormat === 'doc') {
-    await handleExportDoc({ everyone: false });
+    await handleExportDoc({ everyone: false, mode });
   } else if (ataState.reportFormat === 'csv') {
-    await handleExportCsv({ everyone: false });
+    await handleExportCsv({ everyone: false, mode });
   } else {
-    await handleSaveOrSharePdf({ everyone: false });
+    await handleSaveOrSharePdf({ everyone: false, mode });
   }
 }
 
@@ -6565,6 +6577,7 @@ export function initAttendanceAdminModule(portalRef) {
   ataEls.filterReportMode = $('ata-filter-report-mode');
   ataEls.filterResetBtn = $('ata-filter-reset-btn');
   ataEls.formatGroup = $('ata-format-group');
+  ataEls.actionShareBtn = $('ata-action-share-btn');
   ataEls.actionDownloadBtn = $('ata-action-download-btn');
   ataEls.actionPrintBtn = $('ata-action-print-btn');
   ataEls.actionMailBtn = $('ata-action-mail-btn');
@@ -8228,10 +8241,15 @@ export function initAttendanceAdminModule(portalRef) {
     });
   }
 
-  // Unified Report Actions: Download, Print, Send Mail
+  // Unified Report Actions: Share (auto-selected), Print, Download, Send Mail
+  if (ataEls.actionShareBtn) {
+    ataEls.actionShareBtn.addEventListener('click', () => {
+      handleDownloadSelectedFormat('share');
+    });
+  }
   if (ataEls.actionDownloadBtn) {
     ataEls.actionDownloadBtn.addEventListener('click', () => {
-      handleDownloadSelectedFormat();
+      handleDownloadSelectedFormat('download');
     });
   }
   if (ataEls.actionPrintBtn) {

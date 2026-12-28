@@ -18,6 +18,7 @@ const state = {
   holdSelections: {},
   loading: false,
   exporting: false,
+  selectedFormat: 'excel',
   deps: {
     isAdminLoggedIn: () => false,
     t: (key) => key,
@@ -164,10 +165,27 @@ function getSanitizedExportData() {
 function updateButtonsDisabled() {
   const hasData = Boolean(state.data && Array.isArray(state.data.headers));
   const disabled = state.loading || !hasData;
-  if (state.els.excelBtn) state.els.excelBtn.disabled = disabled;
-  if (state.els.csvBtn) state.els.csvBtn.disabled = disabled;
-  if (state.els.pdfBtn) state.els.pdfBtn.disabled = disabled;
+  if (state.els.shareBtn) state.els.shareBtn.disabled = disabled;
+  if (state.els.printBtn) state.els.printBtn.disabled = disabled;
+  if (state.els.downloadBtn) state.els.downloadBtn.disabled = disabled;
+  if (state.els.formatBtns && state.els.formatBtns.length) {
+    state.els.formatBtns.forEach((btn) => {
+      btn.disabled = state.loading;
+    });
+  }
   if (state.els.refreshBtn) state.els.refreshBtn.disabled = state.loading;
+}
+
+function setSelectedFormat(fmt) {
+  const clean = fmt === 'pdf' || fmt === 'csv' ? fmt : 'excel';
+  state.selectedFormat = clean;
+  if (state.els.formatBtns && state.els.formatBtns.length) {
+    state.els.formatBtns.forEach((btn) => {
+      const active = btn.getAttribute('data-pfexp-format') === clean;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+  }
 }
 
 function renderData() {
@@ -288,18 +306,56 @@ async function fetchLivePfList({ silentIfCached = false } = {}) {
   }
 }
 
-function downloadBlob(blob, fileName, mimeType) {
-  if (window.AndroidBlobBridge && typeof window.AndroidBlobBridge.saveBase64File === 'function') {
+async function deliverPfFile({ mode = 'download', blob, pdf, fileName, mimeType, title, text }) {
+  const pdfProg = window.G4SPdfProgress;
+  if (pdfProg && typeof pdfProg.deliverFile === 'function') {
+    await pdfProg.deliverFile({
+      mode,
+      blob,
+      pdf,
+      fileName,
+      mimeType,
+      title: title || 'PF Inclusion List',
+      text: text || title || fileName
+    });
+    return;
+  }
+  if (mode === 'share' && window.AndroidBlobBridge && typeof window.AndroidBlobBridge.saveBase64File === 'function') {
     const reader = new FileReader();
-    reader.onloadend = () => {
-      try {
-        window.AndroidBlobBridge.saveBase64File(String(reader.result || ''), fileName, mimeType);
-      } catch (_) {
+    await new Promise((resolve) => {
+      reader.onloadend = () => {
+        try {
+          window.AndroidBlobBridge.saveBase64File(String(reader.result || ''), fileName, mimeType);
+        } catch (_) {
+          triggerBrowserDownload(blob, fileName);
+        }
+        resolve();
+      };
+      reader.onerror = () => {
         triggerBrowserDownload(blob, fileName);
-      }
-    };
-    reader.onerror = () => triggerBrowserDownload(blob, fileName);
-    reader.readAsDataURL(blob);
+        resolve();
+      };
+      reader.readAsDataURL(blob);
+    });
+    return;
+  }
+  if (window.AndroidBlobBridge && typeof window.AndroidBlobBridge.downloadBase64File === 'function') {
+    const reader = new FileReader();
+    await new Promise((resolve) => {
+      reader.onloadend = () => {
+        try {
+          window.AndroidBlobBridge.downloadBase64File(String(reader.result || ''), fileName, mimeType);
+        } catch (_) {
+          triggerBrowserDownload(blob, fileName);
+        }
+        resolve();
+      };
+      reader.onerror = () => {
+        triggerBrowserDownload(blob, fileName);
+        resolve();
+      };
+      reader.readAsDataURL(blob);
+    });
     return;
   }
   triggerBrowserDownload(blob, fileName);
@@ -335,7 +391,7 @@ function escapeCsvCell(val) {
   return s;
 }
 
-function handleExportCsv() {
+async function handleExportCsv(mode = 'download') {
   const data = state.data;
   if (!data) return;
   const { headers, rows } = getSanitizedExportData();
@@ -358,8 +414,14 @@ function handleExportCsv() {
   const csvContent = `\uFEFF${lines.join('\r\n')}`;
   const fileName = `G4S_PF_List_${safeFileSlug(month)}_${formatShortDate()}.csv`;
   const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-  downloadBlob(blob, fileName, 'text/csv');
-  showBanner('success', `${tr('pfexp.exportedCsv', 'Downloaded CSV')}: ${fileName}`);
+  await deliverPfFile({
+    mode,
+    blob,
+    fileName,
+    mimeType: 'text/csv',
+    title: `PF Inclusion List (${month})`
+  });
+  showBanner('success', `${mode === 'share' ? 'Ready to share CSV' : tr('pfexp.exportedCsv', 'Downloaded CSV')}: ${fileName}`);
 }
 
 let pfExcelJsPromise = null;
@@ -725,7 +787,7 @@ function buildPfExcelFallbackWithSheetJs({ data, headers, rows, month }) {
   return new Blob([wbOut], { type: mime });
 }
 
-async function handleExportExcel() {
+async function handleExportExcel(mode = 'download') {
   const data = state.data;
   if (!data || state.exporting) return;
   const { headers, rows } = getSanitizedExportData();
@@ -748,19 +810,25 @@ async function handleExportExcel() {
     }
 
     if (!blob) {
-      showBanner('info', tr('pfexp.xlsxFallback', 'Excel library unavailable offline — downloading CSV instead.'));
-      handleExportCsv();
+      showBanner('info', tr('pfexp.xlsxFallback', 'Excel library unavailable offline — exporting CSV instead.'));
+      await handleExportCsv(mode);
       return;
     }
 
-    downloadBlob(blob, fileName, mime);
-    showBanner('success', `${tr('pfexp.exportedExcel', 'Downloaded Excel')}: ${fileName}`);
+    await deliverPfFile({
+      mode,
+      blob,
+      fileName,
+      mimeType: mime,
+      title: `PF Inclusion List (${month})`
+    });
+    showBanner('success', `${mode === 'share' ? 'Ready to share Excel' : tr('pfexp.exportedExcel', 'Downloaded Excel')}: ${fileName}`);
   } finally {
     state.exporting = false;
   }
 }
 
-async function handleExportPdf() {
+async function handleExportPdf(mode = 'download') {
   const data = state.data;
   if (!data) return;
   const { headers, rows } = getSanitizedExportData();
@@ -776,16 +844,15 @@ async function handleExportPdf() {
 
   const pdfProg = window.G4SPdfProgress;
   const pdfTask = pdfProg && typeof pdfProg.start === 'function'
-    ? pdfProg.start({ title: 'PF Inclusion List PDF', detail: 'Preparing A4 layout...', initialPct: 8 })
+    ? pdfProg.start({ title: 'PF Inclusion List PDF', detail: 'Preparing A4 layout...', initialPct: 12 })
     : null;
 
   try {
-    if (pdfProg && typeof pdfProg.yieldToUi === 'function') await pdfProg.yieldToUi();
     if (pdfTask) pdfTask.throwIfCancelled();
 
     const { jsPDF } = window.jspdf;
     const month = getReportMonth();
-    const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
+    const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4', compress: true });
 
     const pageW = doc.internal.pageSize.getWidth();
     const pageH = doc.internal.pageSize.getHeight();
@@ -841,10 +908,10 @@ async function handleExportPdf() {
 
     const totalRows = rows.length;
     for (let idx = 0; idx < totalRows; idx += 1) {
-      if (idx > 0 && idx % 20 === 0) {
+      if (idx > 0 && idx % 50 === 0) {
         if (pdfTask) {
           pdfTask.throwIfCancelled();
-          const pct = 14 + Math.round((idx / totalRows) * 70);
+          const pct = 18 + Math.round((idx / totalRows) * 66);
           pdfTask.update(pct, `Rendering entries (${idx}/${totalRows})...`);
         }
         if (pdfProg && typeof pdfProg.yieldToUi === 'function') await pdfProg.yieldToUi();
@@ -883,7 +950,6 @@ async function handleExportPdf() {
       pdfTask.throwIfCancelled();
       pdfTask.update(90, 'Numbering A4 pages...');
     }
-    if (pdfProg && typeof pdfProg.yieldToUi === 'function') await pdfProg.yieldToUi();
 
     // Page numbers
     const totalPages = doc.internal.getNumberOfPages();
@@ -898,13 +964,104 @@ async function handleExportPdf() {
     const fileName = `G4S_PF_List_${safeFileSlug(month)}_${formatShortDate()}.pdf`;
     const pdfBlob = doc.output('blob');
     if (pdfTask) pdfTask.finish('PDF Ready!');
-    downloadBlob(pdfBlob, fileName, 'application/pdf');
-    showBanner('success', `${tr('pfexp.exportedPdf', 'Downloaded PDF')}: ${fileName}`);
+    await deliverPfFile({
+      mode,
+      blob: pdfBlob,
+      pdf: doc,
+      fileName,
+      mimeType: 'application/pdf',
+      title: `PF Inclusion List (${month})`
+    });
+    showBanner('success', `${mode === 'share' ? 'Ready to share PDF' : tr('pfexp.exportedPdf', 'Downloaded PDF')}: ${fileName}`);
   } catch (err) {
     if (err && err.name === 'AbortError') return;
     showBanner('error', (err && err.message) || tr('pfexp.pdfFailed', 'Could not generate PDF.'));
   } finally {
     if (pdfTask && !pdfTask.isCancelled()) pdfTask.finish();
+  }
+}
+
+function handlePrintPfExport() {
+  const data = state.data;
+  if (!data) return;
+  const { headers, rows } = getSanitizedExportData();
+  if (rows.length === 0 || headers.length === 0) {
+    showBanner('error', tr('pfexp.noSubmitted', 'No submitted entries found in the List tab.'));
+    return;
+  }
+
+  const sheet = state.els.printSheet || $('pfexp-print-sheet');
+  if (!sheet) return;
+
+  const month = getReportMonth();
+  const doc = document.createElement('div');
+  doc.className = 'pfexp-print-doc';
+
+  const head = document.createElement('div');
+  head.className = 'pfexp-print-head';
+  const titleEl = document.createElement('h2');
+  titleEl.textContent = 'PF Inclusion List - Cumilla Branch';
+  const metaEl = document.createElement('p');
+  metaEl.textContent = `Month: ${month}  |  Submitted: ${data.submittedCount ?? rows.length} / ${data.totalSlots ?? 147}`;
+  head.append(titleEl, metaEl);
+  doc.appendChild(head);
+
+  const table = document.createElement('table');
+  table.className = 'pfexp-print-table';
+  const thead = document.createElement('thead');
+  const htr = document.createElement('tr');
+  headers.forEach((h) => {
+    const th = document.createElement('th');
+    th.textContent = String(h || '');
+    htr.appendChild(th);
+  });
+  thead.appendChild(htr);
+  table.appendChild(thead);
+
+  const tbody = document.createElement('tbody');
+  rows.forEach((r) => {
+    const trEl = document.createElement('tr');
+    headers.forEach((_, i) => {
+      const td = document.createElement('td');
+      td.textContent = String((r && r[i]) || '');
+      trEl.appendChild(td);
+    });
+    tbody.appendChild(trEl);
+  });
+  table.appendChild(tbody);
+  doc.appendChild(table);
+
+  sheet.replaceChildren(doc);
+
+  document.body.classList.add('print-pf-export');
+  const cleanup = () => {
+    document.body.classList.remove('print-pf-export');
+    window.removeEventListener('afterprint', cleanup);
+  };
+  window.addEventListener('afterprint', cleanup, { once: true });
+
+  if (window.AndroidAppBridge && typeof window.AndroidAppBridge.printPage === 'function') {
+    try {
+      window.AndroidAppBridge.printPage(`G4S_PF_List_${safeFileSlug(month)}`);
+      setTimeout(cleanup, 1200);
+      return;
+    } catch (_) {
+      // Fall back to window.print
+    }
+  }
+  setTimeout(() => {
+    window.print();
+    setTimeout(cleanup, 1200);
+  }, 60);
+}
+
+async function runPfExportAction(mode) {
+  if (state.selectedFormat === 'pdf') {
+    await handleExportPdf(mode);
+  } else if (state.selectedFormat === 'csv') {
+    await handleExportCsv(mode);
+  } else {
+    await handleExportExcel(mode);
   }
 }
 
@@ -1343,9 +1500,11 @@ export function initPfExportModule(deps) {
     monthInput: $('pfexp-month-input'),
     includeEmpty: $('pfexp-include-empty'),
     refreshBtn: $('pfexp-refresh-btn'),
-    excelBtn: $('pfexp-excel-btn'),
-    csvBtn: $('pfexp-csv-btn'),
-    pdfBtn: $('pfexp-pdf-btn'),
+    formatBtns: Array.from(document.querySelectorAll('#tools-pf-export-view [data-pfexp-format]')),
+    shareBtn: $('pfexp-share-btn'),
+    printBtn: $('pfexp-print-btn'),
+    downloadBtn: $('pfexp-download-btn'),
+    printSheet: $('pfexp-print-sheet'),
     statSubmitted: $('pfexp-stat-submitted'),
     statSlots: $('pfexp-stat-slots'),
     statMonth: $('pfexp-stat-month'),
@@ -1403,9 +1562,26 @@ export function initPfExportModule(deps) {
       fetchPfManagerState({ silent: true });
     });
   }
-  if (state.els.excelBtn) state.els.excelBtn.addEventListener('click', handleExportExcel);
-  if (state.els.csvBtn) state.els.csvBtn.addEventListener('click', handleExportCsv);
-  if (state.els.pdfBtn) state.els.pdfBtn.addEventListener('click', handleExportPdf);
+  state.els.formatBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      setSelectedFormat(btn.getAttribute('data-pfexp-format') || 'excel');
+    });
+  });
+  setSelectedFormat(state.selectedFormat);
+
+  if (state.els.shareBtn) {
+    state.els.shareBtn.addEventListener('click', () => {
+      void runPfExportAction('share');
+    });
+  }
+  if (state.els.printBtn) {
+    state.els.printBtn.addEventListener('click', handlePrintPfExport);
+  }
+  if (state.els.downloadBtn) {
+    state.els.downloadBtn.addEventListener('click', () => {
+      void runPfExportAction('download');
+    });
+  }
 
   if (state.els.saveCycleBtn) {
     state.els.saveCycleBtn.addEventListener('click', () => {

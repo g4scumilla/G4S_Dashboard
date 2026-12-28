@@ -786,7 +786,9 @@ export default function App({
   // Memo & Export States (Single clean preview - never duplicated)
   const [memoModalOpen, setMemoModalOpen] = useState(false);
   const [memoExportFormat, setMemoExportFormat] = useState<'img' | 'pdf'>('img');
-  const [memoExportAction, setMemoExportAction] = useState<'share' | 'download'>('share');
+  const [memoExportAction, setMemoExportAction] = useState<'share' | 'print' | 'download'>(
+    'share'
+  );
   const [dashboardQrUrl, setDashboardQrUrl] = useState<string>('');
   const [currentMemoData, setCurrentMemoData] = useState<
     | ({ isStaff: true; id: string; name: string })
@@ -2657,8 +2659,15 @@ export default function App({
     }
   };
 
-  const handleMemoExport = async (action: 'share' | 'download') => {
+  const handleMemoExport = async (action: 'share' | 'print' | 'download') => {
     setMemoExportAction(action);
+    if (action === 'print') {
+      const filename = currentMemoData?.isStaff
+        ? `Staff_Profile_${currentMemoData.id}`
+        : `Memo_${getTxnId(currentMemoData?.key || '')}`;
+      triggerAndroidPrint('printing-memo', filename);
+      return;
+    }
     if (memoExportFormat === 'img') {
       await shareMemoImage(action);
     } else {
@@ -8014,7 +8023,7 @@ export default function App({
                       <span>PDF</span>
                     </button>
                   </div>
-                  <div className="grid grid-cols-2 gap-1.5">
+                  <div className="grid grid-cols-3 gap-1.5">
                     <button
                       type="button"
                       onClick={() => handleMemoExport('share')}
@@ -8028,6 +8037,18 @@ export default function App({
                       <span>
                         {exportingMemo && memoExportAction === 'share' ? 'তৈরি হচ্ছে...' : 'Share'}
                       </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleMemoExport('print')}
+                      disabled={exportingMemo}
+                      aria-pressed={memoExportAction === 'print'}
+                      className={`btn-action !py-2 !text-[11.5px] ${
+                        memoExportAction === 'print' ? '' : 'btn-outline'
+                      }`}
+                    >
+                      <i className="fa-solid fa-print"></i>
+                      <span>Print</span>
                     </button>
                     <button
                       type="button"

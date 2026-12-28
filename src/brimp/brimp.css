@@ -960,64 +960,169 @@ body[data-auth="guest"] #brimp-root .brimp-fab {
 }
 
 /* Native Android Print / Save-as-PDF Support */
+@page brimp-a4 {
+    size: A4 portrait;
+    margin: 8mm;
+}
+
 @media print {
-    body.printing-memo *,
-    body.printing-report *,
-    body.printing-summary * {
-        visibility: hidden !important;
+    body.printing-memo > :not(.brimp-portal-layer) {
+        display: none !important;
     }
-    body.printing-memo #memo-pdf-content,
-    body.printing-memo #memo-pdf-content * {
-        visibility: visible !important;
+    body.printing-memo .brimp-portal-layer {
+        position: static !important;
+        display: block !important;
+        width: 100% !important;
+        height: auto !important;
+        min-height: 0 !important;
+        overflow: visible !important;
+        padding: 0 !important;
+        margin: 0 !important;
+    }
+    body.printing-memo .brimp-portal-layer > :not(#memo-modal) {
+        display: none !important;
+    }
+    body.printing-memo #memo-modal {
+        position: static !important;
+        inset: auto !important;
+        display: block !important;
+        width: 100% !important;
+        height: auto !important;
+        min-height: 0 !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        background: transparent !important;
+        backdrop-filter: none !important;
+        overflow: visible !important;
+    }
+    body.printing-memo #memo-modal .modal-card {
+        position: static !important;
+        display: block !important;
+        width: 100% !important;
+        max-width: none !important;
+        max-height: none !important;
+        height: auto !important;
+        min-height: 0 !important;
+        overflow: visible !important;
+        border: none !important;
+        box-shadow: none !important;
+        background: transparent !important;
+        padding: 0 !important;
+        margin: 0 !important;
+    }
+    body.printing-memo #memo-modal .modal-card > div:not(:has(#memo-pdf-content)) {
+        display: none !important;
+    }
+    body.printing-memo #memo-modal .modal-card > div:has(#memo-pdf-content) {
+        padding: 0 !important;
+        margin: 0 !important;
+        overflow: visible !important;
+        background: transparent !important;
     }
     body.printing-memo #memo-pdf-content {
-        position: fixed !important;
-        left: 0 !important;
-        top: 0 !important;
+        page: brimp-a4;
+        position: static !important;
         width: 100% !important;
-        margin: 0 !important;
-        padding: 20px !important;
+        max-width: 115mm !important;
+        min-height: 0 !important;
+        height: auto !important;
+        margin: 0 auto !important;
+        padding: 4mm !important;
         box-shadow: none !important;
+        border: 1px solid #cbd5e1 !important;
+        overflow: visible !important;
         background: #ffffff !important;
+    }
+
+    body.printing-report #tools-brimp-view > *:not(#brimp-root),
+    body.printing-report .brimp-portal-layer,
+    body.printing-report #brimp-root *:not(:has(.report-pdf-stage)):not(.report-pdf-stage):not(.report-pdf-stage *) {
+        display: none !important;
+    }
+    body.printing-report #brimp-root,
+    body.printing-report #brimp-root *:has(.report-pdf-stage) {
+        position: static !important;
+        display: block !important;
+        width: 100% !important;
+        max-width: none !important;
+        height: auto !important;
+        min-height: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        border: none !important;
+        box-shadow: none !important;
+        background: transparent !important;
+        overflow: visible !important;
     }
     body.printing-report #brimp-root .report-pdf-stage {
         position: static !important;
-        left: 0 !important;
-        top: 0 !important;
+        left: auto !important;
+        top: auto !important;
+        display: block !important;
         width: 100% !important;
+        height: auto !important;
+        min-height: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
         z-index: auto !important;
-    }
-    body.printing-report #brimp-root #pdf-content,
-    body.printing-report #brimp-root #pdf-content * {
-        visibility: visible !important;
+        overflow: visible !important;
     }
     body.printing-report #brimp-root #pdf-content {
-        position: fixed !important;
-        left: 0 !important;
-        top: 0 !important;
+        page: brimp-a4;
+        position: static !important;
         width: 100% !important;
+        max-width: none !important;
+        min-height: 0 !important;
+        height: auto !important;
         margin: 0 !important;
-        padding: 10px !important;
+        padding: 2mm 4mm !important;
         box-shadow: none !important;
+        overflow: visible !important;
+    }
+
+    body.printing-summary #tools-brimp-view > *:not(#brimp-root),
+    body.printing-summary .brimp-portal-layer,
+    body.printing-summary #brimp-root *:not(:has(.summary-pdf-stage)):not(.summary-pdf-stage):not(.summary-pdf-stage *) {
+        display: none !important;
+    }
+    body.printing-summary #brimp-root,
+    body.printing-summary #brimp-root *:has(.summary-pdf-stage) {
+        position: static !important;
+        display: block !important;
+        width: 100% !important;
+        max-width: none !important;
+        height: auto !important;
+        min-height: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        border: none !important;
+        box-shadow: none !important;
+        background: transparent !important;
+        overflow: visible !important;
     }
     body.printing-summary #brimp-root .summary-pdf-stage {
         position: static !important;
-        left: 0 !important;
-        top: 0 !important;
+        left: auto !important;
+        top: auto !important;
+        display: block !important;
         width: 100% !important;
+        height: auto !important;
+        min-height: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
         z-index: auto !important;
-    }
-    body.printing-summary #brimp-root #summary-pdf-content,
-    body.printing-summary #brimp-root #summary-pdf-content * {
-        visibility: visible !important;
+        overflow: visible !important;
     }
     body.printing-summary #brimp-root #summary-pdf-content {
-        position: fixed !important;
-        left: 0 !important;
-        top: 0 !important;
+        page: brimp-a4;
+        position: static !important;
         width: 100% !important;
+        max-width: none !important;
+        min-height: 0 !important;
+        height: auto !important;
         margin: 0 !important;
-        padding: 15px !important;
+        padding: 2mm 4mm !important;
         box-shadow: none !important;
+        overflow: visible !important;
     }
 }

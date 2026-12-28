@@ -576,17 +576,19 @@ async function renderSheetToPdfPage(pdf, sourceEl, stage, addNewPage) {
       });
     })
   );
-  await new Promise((r) => setTimeout(r, 60));
+  await new Promise((r) => requestAnimationFrame(r));
 
   const canvas = await window.html2canvas(clone, {
-    scale: 2,
+    scale: 1.65,
     useCORS: true,
     backgroundColor: '#ffffff',
-    logging: false
+    logging: false,
+    removeContainer: true,
+    imageTimeout: 3000
   });
 
   if (addNewPage) pdf.addPage('a4', 'portrait');
-  const imgData = canvas.toDataURL('image/jpeg', 0.96);
+  const imgData = canvas.toDataURL('image/jpeg', 0.92);
   const pageW = pdf.internal.pageSize.getWidth();
   const pageH = pdf.internal.pageSize.getHeight();
   const marginTop = 13.2;
@@ -603,10 +605,10 @@ async function renderSheetToPdfPage(pdf, sourceEl, stage, addNewPage) {
   }
   const x = marginLeft + (maxW - imgW) / 2;
   const y = marginTop;
-  pdf.addImage(imgData, 'JPEG', x, y, imgW, imgH);
+  pdf.addImage(imgData, 'JPEG', x, y, imgW, imgH, undefined, 'FAST');
 }
 
-async function downloadPdf() {
+async function downloadPdf(mode = 'download') {
   const sheet = ccState.els.sheet;
   const sheet2 = ccState.els.sheet2;
   if (!sheet || ccState.pdfBusy) return;
@@ -618,12 +620,17 @@ async function downloadPdf() {
   }
 
   ccState.pdfBusy = true;
+  if (ccState.els.shareBtn) ccState.els.shareBtn.disabled = true;
   if (ccState.els.pdfBtn) ccState.els.pdfBtn.disabled = true;
   showBanner('info', tr('cc.generatingPdf', 'Generating A4 PDF...'));
 
   const pdfProg = window.G4SPdfProgress;
   const pdfTask = pdfProg && typeof pdfProg.start === 'function'
-    ? pdfProg.start({ title: 'Clearance Certificate A4', detail: 'Rendering Page 1...', initialPct: 12 })
+    ? pdfProg.start({
+        title: 'Clearance Certificate A4',
+        detail: mode === 'share' ? 'Rendering Page 1 to share...' : 'Rendering Page 1...',
+        initialPct: 14
+      })
     : null;
 
   let stage = null;
@@ -636,7 +643,7 @@ async function downloadPdf() {
     document.body.appendChild(stage);
 
     const { jsPDF } = window.jspdf;
-    const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+    const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
     await renderSheetToPdfPage(pdf, sheet, stage, false);
     if (pdfTask) pdfTask.throwIfCancelled();
 
@@ -648,12 +655,18 @@ async function downloadPdf() {
 
     if (pdfTask) pdfTask.update(88, 'Creating A4 PDF...');
     const fileName = buildPdfFileName();
-    if (window.AndroidBlobBridge && typeof window.AndroidBlobBridge.saveBase64File === 'function') {
-      const dataUrl = pdf.output('datauristring');
-      if (pdfTask) pdfTask.finish('PDF Ready!');
-      window.AndroidBlobBridge.saveBase64File(dataUrl, fileName, 'application/pdf');
+    if (pdfTask) pdfTask.finish(mode === 'share' ? 'Ready to Share!' : 'PDF Ready!');
+
+    if (pdfProg && typeof pdfProg.deliverFile === 'function') {
+      await pdfProg.deliverFile({
+        mode,
+        pdf,
+        fileName,
+        mimeType: 'application/pdf',
+        title: 'Clearance Certificate',
+        text: fileName
+      });
     } else {
-      if (pdfTask) pdfTask.finish('PDF Ready!');
       pdf.save(fileName);
     }
 
@@ -663,10 +676,10 @@ async function downloadPdf() {
       ccState.deps.recordMasterlog({
         category: 'operations',
         module: 'Clearance Certificate',
-        action: 'Download A4 PDF',
+        action: mode === 'share' ? 'Share A4 PDF' : 'Download A4 PDF',
         status: 'success',
         target: ccState.draft.clock ? `CL# ${ccState.draft.clock}` : ccState.draft.name || 'Direct Staff',
-        details: `Downloaded ${fileName}`
+        details: `${mode === 'share' ? 'Shared' : 'Downloaded'} ${fileName}`
       });
     }
   } catch (err) {
@@ -679,6 +692,7 @@ async function downloadPdf() {
     if (pdfTask && !pdfTask.isCancelled()) pdfTask.finish();
     if (stage && stage.parentNode) stage.parentNode.removeChild(stage);
     ccState.pdfBusy = false;
+    if (ccState.els.shareBtn) ccState.els.shareBtn.disabled = false;
     if (ccState.els.pdfBtn) ccState.els.pdfBtn.disabled = false;
   }
 }
@@ -715,6 +729,7 @@ export function initClearanceCertModule(deps = {}) {
     reasonBtns: Array.from(document.querySelectorAll('[data-cc-reason]')),
     noticeBtns: Array.from(document.querySelectorAll('[data-cc-notice]')),
     clearBtn: $('cc-clear-btn'),
+    shareBtn: $('cc-share-btn'),
     printBtn: $('cc-print-btn'),
     pdfBtn: $('cc-pdf-btn'),
     sheet: $('cc-a4-sheet'),
@@ -826,8 +841,9 @@ export function initClearanceCertModule(deps = {}) {
   }
 
   if (ccState.els.clearBtn) ccState.els.clearBtn.addEventListener('click', resetForm);
+  if (ccState.els.shareBtn) ccState.els.shareBtn.addEventListener('click', () => downloadPdf('share'));
   if (ccState.els.printBtn) ccState.els.printBtn.addEventListener('click', triggerPrint);
-  if (ccState.els.pdfBtn) ccState.els.pdfBtn.addEventListener('click', downloadPdf);
+  if (ccState.els.pdfBtn) ccState.els.pdfBtn.addEventListener('click', () => downloadPdf('download'));
 
   window.addEventListener('g4s:open-clearance-cert', () => {
     showBanner('', '');

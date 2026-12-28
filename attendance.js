@@ -2870,7 +2870,7 @@ async function generateAttendancePdfFile(pdfTask = null) {
 
   if (document.fonts && document.fonts.ready) {
     try {
-      await document.fonts.ready;
+      await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 150))]);
     } catch (_) {
       // Proceed even if fonts readiness rejects
     }
@@ -2892,16 +2892,18 @@ async function generateAttendancePdfFile(pdfTask = null) {
       pdfTask.update(42, 'Rendering A4 attendance sheet...');
     }
 
-    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    await new Promise((resolve) => requestAnimationFrame(resolve));
 
     const canvas = await window.html2canvas(stage, {
-      scale: 2,
+      scale: 1.65,
       useCORS: true,
       backgroundColor: '#ffffff',
       logging: false,
       width: stage.offsetWidth,
       height: stage.offsetHeight,
-      windowWidth: stage.offsetWidth
+      windowWidth: stage.offsetWidth,
+      removeContainer: true,
+      imageTimeout: 3500
     });
     if (pdfTask) {
       pdfTask.throwIfCancelled();
@@ -2932,8 +2934,8 @@ async function generateAttendancePdfFile(pdfTask = null) {
 
     const x = (pageWidth - renderW) / 2;
     const y = margin;
-    const imgData = canvas.toDataURL('image/jpeg', 0.96);
-    doc.addImage(imgData, 'JPEG', x, y, renderW, renderH);
+    const imgData = canvas.toDataURL('image/jpeg', 0.92);
+    doc.addImage(imgData, 'JPEG', x, y, renderW, renderH, undefined, 'FAST');
 
     const codeSlug = sanitizeKey(attState.profile.personnelCode || 'Officer');
     const monthSlug = monthKeyFromDate(todayKey());
@@ -2946,72 +2948,67 @@ async function generateAttendancePdfFile(pdfTask = null) {
   }
 }
 
-async function handleShareOrSavePdf() {
+async function handleShareOrSavePdf({ mode = 'share' } = {}) {
   hideAttBanner();
-  if (!attEls.repPdfBtn) return;
+  const activeBtn = mode === 'download' ? attEls.repDownloadBtn : attEls.repPdfBtn;
+  if (!activeBtn) return;
 
-  const originalLabel = attEls.repPdfBtn.textContent;
-  attEls.repPdfBtn.disabled = true;
-  attEls.repPdfBtn.textContent = t('att.rep.preparingPdf');
+  const originalLabel = activeBtn.textContent;
+  activeBtn.disabled = true;
+  if (attEls.repPdfBtn) attEls.repPdfBtn.disabled = true;
+  if (attEls.repDownloadBtn) attEls.repDownloadBtn.disabled = true;
+  activeBtn.textContent = t('att.rep.preparingPdf');
 
   const pdfProg = window.G4SPdfProgress;
   const pdfTask = pdfProg && typeof pdfProg.start === 'function'
-    ? pdfProg.start({ title: 'Attendance A4 PDF', detail: 'Preparing Attendance report...', initialPct: 10 })
+    ? pdfProg.start({
+        title: 'Attendance A4 PDF',
+        detail: mode === 'download' ? 'Preparing A4 PDF download...' : 'Preparing Attendance report...',
+        initialPct: 14
+      })
     : null;
 
   try {
-    const { pdfBlob, pdfFile, fileName } = await generateAttendancePdfFile(pdfTask);
+    const { pdfBlob, fileName } = await generateAttendancePdfFile(pdfTask);
     if (pdfTask) pdfTask.throwIfCancelled();
 
-    if (typeof navigator.share === 'function') {
-      const canShareFiles =
-        typeof navigator.canShare === 'function' ? navigator.canShare({ files: [pdfFile] }) : true;
-      if (canShareFiles) {
-        if (pdfTask) pdfTask.finish('Ready to Share!');
-        try {
-          await navigator.share({
-            files: [pdfFile],
-            title: t('att.pdf.docTitle'),
-            text: `${attState.profile.fullName} (${attState.profile.personnelCode})`
-          });
-          return;
-        } catch (shareErr) {
-          if (shareErr && shareErr.name === 'AbortError') return;
-        }
-      }
+    if (pdfTask) pdfTask.finish(mode === 'download' ? 'PDF Ready!' : 'Ready to Share!');
+    let outcome = 'downloaded';
+    if (pdfProg && typeof pdfProg.deliverFile === 'function') {
+      outcome = await pdfProg.deliverFile({
+        mode,
+        blob: pdfBlob,
+        fileName,
+        mimeType: 'application/pdf',
+        title: t('att.pdf.docTitle'),
+        text: `${attState.profile.fullName} (${attState.profile.personnelCode})`
+      });
+    } else {
+      downloadBlobInBrowser(pdfBlob, fileName);
     }
 
-    if (
-      window.AndroidBlobBridge &&
-      typeof window.AndroidBlobBridge.saveBase64File === 'function'
-    ) {
-      const dataUrl = await blobToDataUrl(pdfBlob);
-      if (pdfTask) pdfTask.finish('PDF Ready!');
-      window.AndroidBlobBridge.saveBase64File(dataUrl, fileName, 'application/pdf');
-      return;
+    if (outcome === 'downloaded') {
+      showAttBanner(t('att.rep.pdfSavedFallback', { file: fileName }));
     }
-
-    if (pdfTask) pdfTask.finish('PDF Ready!');
-    downloadBlobInBrowser(pdfBlob, fileName);
-    showAttBanner(t('att.rep.pdfSavedFallback', { file: fileName }));
     window.g4sRecordMasterlog?.({
       category: 'mail_reports',
       module: 'Officer Attendance Report',
-      action: 'Export / Share Officer Attendance PDF',
+      action: mode === 'download' ? 'Download Officer Attendance PDF' : 'Export / Share Officer Attendance PDF',
       status: 'success',
       actor: `${attState.profile.fullName} (#${attState.profile.personnelCode})`,
       actorRole: 'officer',
       target: fileName,
       details: `Generated monthly Officer Attendance PDF (${fileName}).`,
-      meta: { clockNumber: attState.profile.personnelCode, method: 'pdf' }
+      meta: { clockNumber: attState.profile.personnelCode, method: mode === 'download' ? 'download' : 'share' }
     });
   } catch (err) {
     if (err && err.name === 'AbortError') return;
     showAttBanner((err && err.message) || t('att.err.pdfFailed'), true);
   } finally {
     if (pdfTask && !pdfTask.isCancelled()) pdfTask.finish();
-    attEls.repPdfBtn.disabled = false;
-    attEls.repPdfBtn.textContent = originalLabel;
+    if (attEls.repPdfBtn) attEls.repPdfBtn.disabled = false;
+    if (attEls.repDownloadBtn) attEls.repDownloadBtn.disabled = false;
+    activeBtn.textContent = originalLabel;
   }
 }
 
@@ -3129,6 +3126,7 @@ export function initAttendanceModule(portalRef) {
   attEls.repPeriodLabel = document.getElementById('att-rep-period-label');
   attEls.repPrintBtn = document.getElementById('att-rep-print-btn');
   attEls.repPdfBtn = document.getElementById('att-rep-pdf-btn');
+  attEls.repDownloadBtn = document.getElementById('att-rep-download-btn');
   attEls.reportsToggleBtn = document.getElementById('att-reports-toggle-btn');
   attEls.reportSection = document.getElementById('att-report-section');
   attEls.sumDays = document.getElementById('att-sum-days');
@@ -3596,7 +3594,10 @@ export function initAttendanceModule(portalRef) {
     attEls.repPrintBtn.addEventListener('click', handlePrintPdf);
   }
   if (attEls.repPdfBtn) {
-    attEls.repPdfBtn.addEventListener('click', handleShareOrSavePdf);
+    attEls.repPdfBtn.addEventListener('click', () => handleShareOrSavePdf({ mode: 'share' }));
+  }
+  if (attEls.repDownloadBtn) {
+    attEls.repDownloadBtn.addEventListener('click', () => handleShareOrSavePdf({ mode: 'download' }));
   }
 
   const adminGateSignoutBtn = document.getElementById('att-admin-gate-signout-btn');

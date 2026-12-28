@@ -618,7 +618,7 @@ function buildPdfFileName() {
   return `${prefix}_${slug}.pdf`;
 }
 
-async function downloadPdf() {
+async function downloadPdf(mode = 'download') {
   const sheet = finState.els.sheet;
   if (!sheet || finState.pdfBusy) return;
 
@@ -629,6 +629,7 @@ async function downloadPdf() {
   }
 
   finState.pdfBusy = true;
+  if (finState.els.shareBtn) finState.els.shareBtn.disabled = true;
   if (finState.els.pdfBtn) finState.els.pdfBtn.disabled = true;
   showBanner('info', tr('cc.generatingPdf', 'Generating A4 PDF...'));
 
@@ -636,8 +637,8 @@ async function downloadPdf() {
   const pdfTask = pdfProg && typeof pdfProg.start === 'function'
     ? pdfProg.start({
         title: finState.mode === 'expense' ? 'Expense Claim A4' : 'Imprest Requisition A4',
-        detail: 'Preparing A4 layout...',
-        initialPct: 12
+        detail: mode === 'share' ? 'Preparing A4 PDF to share...' : 'Preparing A4 layout...',
+        initialPct: 14
       })
     : null;
 
@@ -655,28 +656,30 @@ async function downloadPdf() {
     document.body.appendChild(stage);
 
     if (document.fonts && document.fonts.ready) {
-      await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1000))]);
+      await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 150))]);
     }
-    await new Promise((r) => setTimeout(r, 60));
+    await new Promise((r) => requestAnimationFrame(r));
     if (pdfTask) {
       pdfTask.throwIfCancelled();
       pdfTask.update(34, 'Rendering A4 sheet...');
     }
 
     const canvas = await window.html2canvas(clone, {
-      scale: 2,
+      scale: 1.65,
       useCORS: true,
       backgroundColor: '#ffffff',
-      logging: false
+      logging: false,
+      removeContainer: true,
+      imageTimeout: 3000
     });
     if (pdfTask) {
       pdfTask.throwIfCancelled();
       pdfTask.update(82, 'Creating A4 PDF...');
     }
 
-    const imgData = canvas.toDataURL('image/jpeg', 0.96);
+    const imgData = canvas.toDataURL('image/jpeg', 0.92);
     const { jsPDF } = window.jspdf;
-    const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+    const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
     const pageW = pdf.internal.pageSize.getWidth();
     const pageH = pdf.internal.pageSize.getHeight();
     const marginX = 10;
@@ -690,15 +693,21 @@ async function downloadPdf() {
       imgW = (canvas.width * imgH) / canvas.height;
     }
     const x = (pageW - imgW) / 2;
-    pdf.addImage(imgData, 'JPEG', x, marginY, imgW, imgH);
+    pdf.addImage(imgData, 'JPEG', x, marginY, imgW, imgH, undefined, 'FAST');
 
     const fileName = buildPdfFileName();
-    if (window.AndroidBlobBridge && typeof window.AndroidBlobBridge.saveBase64File === 'function') {
-      const dataUrl = pdf.output('datauristring');
-      if (pdfTask) pdfTask.finish('PDF Ready!');
-      window.AndroidBlobBridge.saveBase64File(dataUrl, fileName, 'application/pdf');
+    if (pdfTask) pdfTask.finish(mode === 'share' ? 'Ready to Share!' : 'PDF Ready!');
+
+    if (pdfProg && typeof pdfProg.deliverFile === 'function') {
+      await pdfProg.deliverFile({
+        mode,
+        pdf,
+        fileName,
+        mimeType: 'application/pdf',
+        title: finState.mode === 'expense' ? 'Expense Claim' : 'Imprest Requisition',
+        text: fileName
+      });
     } else {
-      if (pdfTask) pdfTask.finish('PDF Ready!');
       pdf.save(fileName);
     }
 
@@ -710,10 +719,10 @@ async function downloadPdf() {
       finState.deps.recordMasterlog({
         category: 'operations',
         module: isExp ? 'Finance · Expense Claim' : 'Finance · Imprest Requisition',
-        action: 'Download A4 PDF',
+        action: mode === 'share' ? 'Share A4 PDF' : 'Download A4 PDF',
         status: 'success',
         target: finState.draft.refNo || finState.draft.name || 'Branch',
-        details: `Downloaded ${fileName} (BDT ${formatMoney(isExp ? net : total)})`
+        details: `${mode === 'share' ? 'Shared' : 'Downloaded'} ${fileName} (BDT ${formatMoney(isExp ? net : total)})`
       });
     }
   } catch (err) {
@@ -726,6 +735,7 @@ async function downloadPdf() {
     if (pdfTask && !pdfTask.isCancelled()) pdfTask.finish();
     if (stage && stage.parentNode) stage.parentNode.removeChild(stage);
     finState.pdfBusy = false;
+    if (finState.els.shareBtn) finState.els.shareBtn.disabled = false;
     if (finState.els.pdfBtn) finState.els.pdfBtn.disabled = false;
   }
 }
@@ -777,6 +787,7 @@ export function initFinanceModule(deps = {}) {
     liveTotalVal: $('fin-live-total-val'),
     useProfileBtn: $('fin-use-profile-btn'),
     clearBtn: $('fin-clear-btn'),
+    shareBtn: $('fin-share-btn'),
     pdfBtn: $('fin-pdf-btn'),
     printBtn: $('fin-print-btn'),
     sheet: $('fin-a4-sheet'),
@@ -868,8 +879,9 @@ export function initFinanceModule(deps = {}) {
 
   if (finState.els.useProfileBtn) finState.els.useProfileBtn.addEventListener('click', applyProfileToDraft);
   if (finState.els.clearBtn) finState.els.clearBtn.addEventListener('click', resetForm);
+  if (finState.els.shareBtn) finState.els.shareBtn.addEventListener('click', () => downloadPdf('share'));
   if (finState.els.printBtn) finState.els.printBtn.addEventListener('click', triggerPrint);
-  if (finState.els.pdfBtn) finState.els.pdfBtn.addEventListener('click', downloadPdf);
+  if (finState.els.pdfBtn) finState.els.pdfBtn.addEventListener('click', () => downloadPdf('download'));
 
   window.addEventListener('g4s:open-finance-doc', (ev) => {
     const mode = ev && ev.detail ? ev.detail.mode : 'imprest';

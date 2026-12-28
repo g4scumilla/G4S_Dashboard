@@ -878,7 +878,7 @@ function triggerPrint() {
   }, 80);
 }
 
-async function downloadPdf() {
+async function downloadPdf(mode = 'download') {
   const sheet = mcState.els.sheet;
   if (!sheet || mcState.pdfBusy) return;
 
@@ -889,12 +889,17 @@ async function downloadPdf() {
   }
 
   mcState.pdfBusy = true;
+  if (mcState.els.shareBtn) mcState.els.shareBtn.disabled = true;
   if (mcState.els.pdfBtn) mcState.els.pdfBtn.disabled = true;
   showBanner('info', tr('mc.generatingPdf', 'Generating Mushak-6.6 A4 PDF...'));
 
   const pdfProg = window.G4SPdfProgress;
   const pdfTask = pdfProg && typeof pdfProg.start === 'function'
-    ? pdfProg.start({ title: 'Mushak Challan 6.6', detail: 'Rendering A4 certificate...', initialPct: 18 })
+    ? pdfProg.start({
+        title: 'Mushak Challan 6.6',
+        detail: mode === 'share' ? 'Rendering A4 certificate to share...' : 'Rendering A4 certificate...',
+        initialPct: 18
+      })
     : null;
 
   let stage = null;
@@ -910,19 +915,23 @@ async function downloadPdf() {
     stage.appendChild(clone);
     document.body.appendChild(stage);
 
+    await new Promise((r) => requestAnimationFrame(r));
+
     const canvas = await window.html2canvas(clone, {
-      scale: 2.2,
+      scale: 1.7,
       useCORS: true,
       backgroundColor: '#ffffff',
       width: 794,
-      windowWidth: 794
+      windowWidth: 794,
+      removeContainer: true,
+      imageTimeout: 3000
     });
     if (pdfTask) pdfTask.throwIfCancelled();
     if (pdfTask) pdfTask.update(82, 'Creating A4 PDF...');
 
     const { jsPDF } = window.jspdf;
-    const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-    const imgData = canvas.toDataURL('image/jpeg', 0.96);
+    const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
+    const imgData = canvas.toDataURL('image/jpeg', 0.92);
     const pageW = pdf.internal.pageSize.getWidth();
     const pageH = pdf.internal.pageSize.getHeight();
     const marginX = 10;
@@ -936,15 +945,21 @@ async function downloadPdf() {
       imgW = (canvas.width * imgH) / canvas.height;
     }
     const x = marginX + (maxW - imgW) / 2;
-    pdf.addImage(imgData, 'JPEG', x, marginY, imgW, imgH);
+    pdf.addImage(imgData, 'JPEG', x, marginY, imgW, imgH, undefined, 'FAST');
 
     const fileName = buildPdfFileName();
-    if (window.AndroidBlobBridge && typeof window.AndroidBlobBridge.saveBase64File === 'function') {
-      const dataUrl = pdf.output('datauristring');
-      if (pdfTask) pdfTask.finish('PDF Ready!');
-      window.AndroidBlobBridge.saveBase64File(dataUrl, fileName, 'application/pdf');
+    if (pdfTask) pdfTask.finish(mode === 'share' ? 'Ready to Share!' : 'PDF Ready!');
+
+    if (pdfProg && typeof pdfProg.deliverFile === 'function') {
+      await pdfProg.deliverFile({
+        mode,
+        pdf,
+        fileName,
+        mimeType: 'application/pdf',
+        title: 'Mushak Challan 6.6',
+        text: fileName
+      });
     } else {
-      if (pdfTask) pdfTask.finish('PDF Ready!');
       pdf.save(fileName);
     }
 
@@ -954,10 +969,10 @@ async function downloadPdf() {
       mcState.deps.recordMasterlog({
         category: 'developer',
         module: 'Mushak Challan 6.6',
-        action: 'Download A4 PDF',
+        action: mode === 'share' ? 'Share A4 PDF' : 'Download A4 PDF',
         status: 'success',
         target: mcState.draft.clientName || 'Draft',
-        details: `Downloaded ${fileName}`
+        details: `${mode === 'share' ? 'Shared' : 'Downloaded'} ${fileName}`
       });
     }
   } catch (err) {
@@ -970,6 +985,7 @@ async function downloadPdf() {
     if (pdfTask && !pdfTask.isCancelled()) pdfTask.finish();
     if (stage && stage.parentNode) stage.parentNode.removeChild(stage);
     mcState.pdfBusy = false;
+    if (mcState.els.shareBtn) mcState.els.shareBtn.disabled = false;
     if (mcState.els.pdfBtn) mcState.els.pdfBtn.disabled = false;
   }
 }
@@ -1095,7 +1111,8 @@ function bindEvents() {
   if (e.newClientBtn) e.newClientBtn.addEventListener('click', () => resetFormForNew(true));
   if (e.resetBtn) e.resetBtn.addEventListener('click', () => resetFormForNew(true));
   if (e.saveBtn) e.saveBtn.addEventListener('click', saveClientToSheet);
-  if (e.pdfBtn) e.pdfBtn.addEventListener('click', downloadPdf);
+  if (e.shareBtn) e.shareBtn.addEventListener('click', () => downloadPdf('share'));
+  if (e.pdfBtn) e.pdfBtn.addEventListener('click', () => downloadPdf('download'));
   if (e.printBtn) e.printBtn.addEventListener('click', triggerPrint);
 
   window.addEventListener('resize', updatePreviewZoom);
@@ -1154,6 +1171,7 @@ function cacheElements() {
     officerDesignation: document.getElementById('mc-officer-designation'),
     saveBtn: document.getElementById('mc-save-btn'),
     saveBtnLabel: document.getElementById('mc-save-btn-label'),
+    shareBtn: document.getElementById('mc-share-btn'),
     pdfBtn: document.getElementById('mc-pdf-btn'),
     printBtn: document.getElementById('mc-print-btn'),
     resetBtn: document.getElementById('mc-reset-btn'),

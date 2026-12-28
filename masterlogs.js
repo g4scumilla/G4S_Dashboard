@@ -784,7 +784,7 @@ function closeDetailModal() {
   if (mlogEls.detailModal) mlogEls.detailModal.classList.add('hidden');
 }
 
-function exportMasterlogsCsv() {
+async function exportMasterlogsCsv(mode = 'download') {
   const rows = mlogState.filtered;
   if (!rows.length) {
     showMlogBanner('No matching Masterlogs records to export.', true, { autoDismissMs: 3000 });
@@ -840,22 +840,34 @@ function exportMasterlogsCsv() {
     type: 'text/csv;charset=utf-8;'
   });
   const fileName = `G4S_Cumilla_Masterlogs_${getLocalDateKey(Date.now())}.csv`;
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = fileName;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  setTimeout(() => URL.revokeObjectURL(url), 1200);
+  const pdfProg = window.G4SPdfProgress;
+  if (pdfProg && typeof pdfProg.deliverFile === 'function') {
+    await pdfProg.deliverFile({
+      mode,
+      blob,
+      fileName,
+      mimeType: 'text/csv',
+      title: 'G4S Cumilla Masterlogs CSV',
+      text: `Masterlogs CSV (${rows.length} records)`
+    });
+  } else {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1200);
+  }
 
   recordMasterlog({
     category: 'masterlogs',
     module: 'Masterlogs',
-    action: 'Export Masterlogs CSV',
+    action: mode === 'share' ? 'Share Masterlogs CSV' : 'Export Masterlogs CSV',
     status: 'success',
     target: fileName,
-    details: `Exported ${rows.length} Masterlog records to CSV.`,
+    details: `${mode === 'share' ? 'Shared' : 'Exported'} ${rows.length} Masterlog records to CSV.`,
     meta: { count: String(rows.length), method: 'csv' }
   });
 }
@@ -1034,6 +1046,7 @@ export function initMasterlogsModule(portalRef) {
 
   mlogEls.syncBtn = $('mlog-sync-btn');
   mlogEls.syncStatus = $('mlog-sync-status');
+  mlogEls.shareBtn = $('mlog-share-btn');
   mlogEls.printBtn = $('mlog-print-btn');
   mlogEls.csvBtn = $('mlog-csv-btn');
   mlogEls.clearLocalBtn = $('mlog-clear-local-btn');
@@ -1170,8 +1183,9 @@ export function initMasterlogsModule(portalRef) {
   if (mlogEls.syncBtn) {
     mlogEls.syncBtn.addEventListener('click', () => refreshMasterlogsData({ forceCloud: true }));
   }
+  if (mlogEls.shareBtn) mlogEls.shareBtn.addEventListener('click', () => void exportMasterlogsCsv('share'));
   if (mlogEls.printBtn) mlogEls.printBtn.addEventListener('click', handlePrintMasterlogs);
-  if (mlogEls.csvBtn) mlogEls.csvBtn.addEventListener('click', exportMasterlogsCsv);
+  if (mlogEls.csvBtn) mlogEls.csvBtn.addEventListener('click', () => void exportMasterlogsCsv('download'));
   if (mlogEls.clearLocalBtn) mlogEls.clearLocalBtn.addEventListener('click', handleClearLocalCache);
 
   if (mlogEls.clearCancelBtn) {

@@ -210,10 +210,13 @@ export function startPdfProgress(opts = {}) {
       if (!cancelled) {
         renderProgress(100, finalDetail);
       }
-      state.activeTask = null;
-      setTimeout(() => {
-        if (!state.activeTask) hideModal();
-      }, cancelled ? 0 : 180);
+      if (cancelled) {
+        hideModal();
+      } else {
+        setTimeout(() => {
+          if (!state.activeTask) hideModal();
+        }, 80);
+      }
     },
     cancel() {
       if (cancelled || finished) return;
@@ -269,24 +272,41 @@ function patchHtml2CanvasIfReady() {
           state.pulseTimer = null;
           return;
         }
-        pct = Math.min(82, pct + 7);
+        pct = Math.min(84, pct + 9);
         task.update(pct, 'Rendering A4 sheet...');
-      }, 220);
+      }, 160);
     }
 
-    // Give browser one paint cycle so the progress modal + Cancel button appears immediately
-    await new Promise((r) => setTimeout(r, 24));
+    // Give browser one paint cycle so the progress modal + Cancel button renders cleanly
+    await new Promise((r) => requestAnimationFrame(() => r()));
     task.throwIfCancelled();
 
-    // Optimize scale for faster & reliable rendering on mobile WebViews without losing A4 clarity
+    // Optimize scale for fast & crisp rendering on mobile WebViews without losing A4 clarity
     const requestedScale = typeof options.scale === 'number' ? options.scale : 1.5;
-    const safeScale = Math.min(Math.max(1, requestedScale), 1.6);
+    const safeScale = Math.min(Math.max(1, requestedScale), 1.65);
+
+    const userIgnore = typeof options.ignoreElements === 'function' ? options.ignoreElements : null;
+    const fastIgnore = (el) => {
+      if (userIgnore && userIgnore(el)) return true;
+      if (!el || el.nodeType !== 1) return false;
+      const tag = el.tagName;
+      if (tag === 'SCRIPT' || tag === 'NOSCRIPT' || tag === 'IFRAME' || tag === 'VIDEO' || tag === 'AUDIO') {
+        return true;
+      }
+      // Skip sibling body trees (10,000+ hidden portal DOM nodes) when capturing an isolated A4 stage
+      if (element && el.parentElement === document.body && el !== element && !el.contains(element)) {
+        return true;
+      }
+      return false;
+    };
 
     const enhancedOptions = {
       ...options,
       scale: safeScale,
       logging: false,
-      imageTimeout: typeof options.imageTimeout === 'number' ? options.imageTimeout : 4500
+      removeContainer: options.removeContainer !== false,
+      imageTimeout: typeof options.imageTimeout === 'number' ? Math.min(options.imageTimeout, 3500) : 3000,
+      ignoreElements: fastIgnore
     };
 
     try {
@@ -295,12 +315,12 @@ function patchHtml2CanvasIfReady() {
 
       if (ownsTask) {
         clearTimers();
-        task.update(92, 'Finalizing A4 PDF...');
+        task.update(94, 'Finalizing A4 PDF...');
         state.autoFinishTimer = setTimeout(() => {
           if (state.activeTask === task) {
             task.finish('Done!');
           }
-        }, 700);
+        }, 250);
       }
       return canvas;
     } catch (err) {
@@ -320,6 +340,124 @@ function patchHtml2CanvasIfReady() {
   return true;
 }
 
+function blobToDataUrlQuick(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(reader.error || new Error('FileReader failed'));
+    reader.readAsDataURL(blob);
+  });
+}
+
+function triggerDirectBlobDownload(blob, fileName) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fileName;
+  a.rel = 'noopener';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => {
+    try { a.remove(); } catch (_) {}
+    try { URL.revokeObjectURL(url); } catch (_) {}
+  }, 1500);
+}
+
+export async function deliverExportFile({
+  mode = 'share',
+  blob = null,
+  pdf = null,
+  dataUrl = '',
+  fileName = 'G4S_Export.pdf',
+  mimeType = 'application/pdf',
+  title = '',
+  text = ''
+} = {}) {
+  const cleanMode = mode === 'download' ? 'download' : 'share';
+  const safeName = String(fileName || 'G4S_Export.pdf').trim() || 'G4S_Export.pdf';
+  const safeMime = String(mimeType || 'application/pdf').trim() || 'application/pdf';
+  const bridge = typeof window !== 'undefined' ? window.AndroidBlobBridge : null;
+
+  const resolveDataUrl = async () => {
+    if (dataUrl) return dataUrl;
+    if (pdf && typeof pdf.output === 'function') return pdf.output('datauristring');
+    if (blob) return blobToDataUrlQuick(blob);
+    return '';
+  };
+
+  const resolveBlob = () => {
+    if (blob) return blob;
+    if (pdf && typeof pdf.output === 'function') return pdf.output('blob');
+    return null;
+  };
+
+  if (cleanMode === 'download') {
+    if (bridge) {
+      const encoded = await resolveDataUrl();
+      if (encoded) {
+        if (typeof bridge.downloadBase64File === 'function') {
+          bridge.downloadBase64File(encoded, safeName, safeMime);
+          return 'downloaded';
+        }
+        if (typeof bridge.saveBase64File === 'function') {
+          bridge.saveBase64File(encoded, safeName, safeMime);
+          return 'shared';
+        }
+      }
+    }
+    if (pdf && typeof pdf.save === 'function' && !blob) {
+      pdf.save(safeName);
+      return 'downloaded';
+    }
+    const fileBlob = resolveBlob();
+    if (fileBlob) {
+      triggerDirectBlobDownload(fileBlob, safeName);
+      return 'downloaded';
+    }
+    return 'downloaded';
+  }
+
+  // Share mode (default)
+  if (bridge && typeof bridge.saveBase64File === 'function') {
+    const encoded = await resolveDataUrl();
+    if (encoded) {
+      bridge.saveBase64File(encoded, safeName, safeMime);
+      return 'shared';
+    }
+  }
+
+  const fileBlob = resolveBlob();
+  if (fileBlob && typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+    try {
+      const file = new File([fileBlob], safeName, { type: safeMime });
+      const canShare =
+        typeof navigator.canShare === 'function' ? navigator.canShare({ files: [file] }) : true;
+      if (canShare) {
+        await navigator.share({
+          files: [file],
+          title: title || safeName,
+          text: text || title || safeName
+        });
+        return 'shared';
+      }
+    } catch (err) {
+      if (err && err.name === 'AbortError') {
+        return 'cancelled';
+      }
+    }
+  }
+
+  if (pdf && typeof pdf.save === 'function' && !blob) {
+    pdf.save(safeName);
+    return 'saved';
+  }
+  if (fileBlob) {
+    triggerDirectBlobDownload(fileBlob, safeName);
+    return 'saved';
+  }
+  return 'cancelled';
+}
+
 export function initPdfProgressSystem() {
   if (state.initialized) return;
   state.initialized = true;
@@ -328,6 +466,7 @@ export function initPdfProgressSystem() {
     window.G4SPdfProgress = {
       start: startPdfProgress,
       yieldToUi: yieldToUiFrame,
+      deliverFile: deliverExportFile,
       isCancelled() {
         return Boolean(state.activeTask && state.activeTask.isCancelled());
       },

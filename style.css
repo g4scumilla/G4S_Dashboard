@@ -3483,7 +3483,7 @@ html.dark .idcard-field-hint.is-present {
 
 .idcard-actions {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
 }
 
@@ -3493,7 +3493,7 @@ html.dark .idcard-field-hint.is-present {
 
 @media (min-width: 640px) {
   .idcard-actions {
-    grid-template-columns: 1fr 1fr auto;
+    grid-template-columns: 1fr 1fr 1fr auto;
   }
 
   .idcard-actions .idcard-edit-again-btn {
@@ -3896,6 +3896,15 @@ html.dark .idcard-field-hint.is-present {
   .tools-subview-bar,
   #tools-menu-view,
   #tools-download-view,
+  #portal-push-banner,
+  #tools-wages-view,
+  #tools-limitations-view,
+  #tools-about-developer-view,
+  #tools-deadlines-view,
+  #tools-pdf-upload-view,
+  #tools-sheet-tabs-view,
+  #tools-script-runner-view,
+  #tools-backup-view,
   body:not(.print-attendance-report) #tools-attendance-view,
   body.print-attendance-report #tools-id-card-view,
   body:not(.print-attendance-admin-report) #tools-attendance-admin-view,
@@ -3906,16 +3915,47 @@ html.dark .idcard-field-hint.is-present {
   body.print-attendance-admin-report #tools-id-card-view,
   body.print-attendance-admin-report #tools-attendance-view,
   body.print-attendance-admin-report #tools-training-view,
-  body:not(.print-training-report) #tools-training-view,
+  body:not(.print-training-report):not(.print-training-records) #tools-training-view,
   body.print-training-report #tools-id-card-view,
   body.print-training-report #tools-attendance-view,
+  body.print-training-records #tools-id-card-view,
+  body.print-training-records #tools-attendance-view,
+  body.print-training-records .trn-panel,
+  body.print-training-records .trn-a4-scroll,
+  body:not(.print-nominal-roll) #tools-nominal-roll-view,
+  body.print-nominal-roll #tools-id-card-view,
+  body.print-nominal-roll #tools-attendance-view,
+  body:not(.print-recruitment-bill) #tools-recruitment-bill-view,
+  body.print-recruitment-bill #tools-id-card-view,
+  body.print-recruitment-bill #tools-attendance-view,
+  body:not(.print-pf-export) #tools-pf-export-view,
+  body.print-pf-export #tools-id-card-view,
+  body.print-pf-export #tools-attendance-view,
   body:not(.print-masterlogs-report) #tools-masterlogs-view,
   body.print-masterlogs-report #tools-id-card-view,
   body.print-masterlogs-report #tools-attendance-view,
   body.print-masterlogs-report #tools-attendance-admin-view,
   body.print-masterlogs-report #tools-attendance-admin-settings-view,
   body.print-masterlogs-report #tools-training-view,
+  body:not(.print-clearance-cert) #tools-clearance-cert-view,
+  body:not(.print-regular-resign) #tools-applications-view,
+  body:not(.print-finance-doc) #tools-finance-view,
+  body.print-finance-doc #tools-id-card-view,
+  body.print-finance-doc #tools-attendance-view,
+  body.print-finance-doc #tools-guard-info-view,
+  body:not(.print-mushak-challan) #tools-mushak-challan-view,
+  body.print-mushak-challan #tools-id-card-view,
+  body.print-mushak-challan #tools-attendance-view,
+  body.print-mushak-challan #tools-guard-info-view,
+  body:not(.printing-report):not(.printing-summary) #tools-brimp-view,
+  body.printing-memo #tools-id-card-view,
+  body.printing-report #tools-id-card-view,
+  body.printing-summary #tools-id-card-view,
+  body:not(.printing-memo) .brimp-portal-layer,
   .mlog-nonprint,
+  .nr-nonprint,
+  .rb-nonprint,
+  .pfexp-nonprint,
   #tools-user-management-view,
   #tools-push-notifications-view,
   #tools-profile-view,
@@ -3928,6 +3968,10 @@ html.dark .idcard-field-hint.is-present {
   .ata-nonprint,
   .trn-nonprint,
   .trn-modal-backdrop,
+  .nr-modal-backdrop,
+  .fp-mod-backdrop,
+  .g4s-pdf-prog-backdrop,
+  .dl-preview-backdrop,
   .idcard-guide-banner,
   .idcard-result-head,
   #idcard-form,
@@ -3944,19 +3988,26 @@ html.dark .idcard-field-hint.is-present {
   html,
   html.dark,
   body {
+    display: block !important;
+    height: auto !important;
+    min-height: 0 !important;
     background: #ffffff !important;
     background-image: none !important;
     color: #000000 !important;
-    min-height: auto;
-    padding-bottom: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
   }
 
   .container,
   .main-shell,
   .tools-page,
+  .tools-subview,
   .pf-portal-shell {
     max-width: none !important;
     width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
     padding: 0 !important;
     margin: 0 !important;
     border: none !important;
@@ -3964,6 +4015,15 @@ html.dark .idcard-field-hint.is-present {
     background: #ffffff !important;
     background-image: none !important;
     overflow: visible !important;
+  }
+
+  .att-pdf-sheet,
+  .ata-pdf-sheet,
+  .trn-a4-sheet,
+  .idcard-a4-sheet {
+    min-height: 0 !important;
+    height: auto !important;
+    margin-bottom: 0 !important;
   }
 
   .att-pdf-sheet,
@@ -6847,6 +6907,57 @@ html.dark .tools-icon-pf-export {
 }
 
 .pfexp-export-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pfexp-format-group {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  padding: 4px;
+  border-radius: 10px;
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+}
+
+html.dark .pfexp-format-group {
+  background: #0f172a;
+  border-color: #334155;
+}
+
+.pfexp-format-btn {
+  min-height: 30px;
+  padding: 4px 8px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #475569;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.pfexp-format-btn.is-active {
+  background: #059669;
+  border-color: #059669;
+  color: #ffffff;
+}
+
+html.dark .pfexp-format-btn {
+  color: #cbd5e1;
+}
+
+html.dark .pfexp-format-btn.is-active {
+  background: #10b981;
+  border-color: #10b981;
+  color: #052e16;
+}
+
+.pfexp-actions-bar {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
@@ -6857,12 +6968,67 @@ html.dark .tools-icon-pf-export {
   align-items: center;
   justify-content: center;
   gap: 5px;
-  min-height: 34px;
+  min-height: 36px;
   padding: 0 8px;
-  font-size: 0.74rem;
+  font-size: 0.76rem;
+  font-weight: 700;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.pfexp-print-only {
+  display: none;
+}
+
+@media print {
+  body.print-pf-export .pfexp-print-only {
+    display: block !important;
+  }
+
+  body.print-pf-export .pfexp-print-doc {
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    color: #0f172a;
+    font-size: 9.5pt;
+  }
+
+  body.print-pf-export .pfexp-print-head {
+    border-bottom: 2px solid #047857;
+    padding-bottom: 6px;
+    margin-bottom: 10px;
+  }
+
+  body.print-pf-export .pfexp-print-head h2 {
+    margin: 0;
+    font-size: 13pt;
+  }
+
+  body.print-pf-export .pfexp-print-head p {
+    margin: 3px 0 0;
+    font-size: 8.5pt;
+    color: #475569;
+  }
+
+  body.print-pf-export .pfexp-print-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 7.5pt;
+  }
+
+  body.print-pf-export .pfexp-print-table th,
+  body.print-pf-export .pfexp-print-table td {
+    border: 1px solid #cbd5e1;
+    padding: 3px 4px;
+    text-align: left;
+    vertical-align: top;
+    word-break: break-word;
+  }
+
+  body.print-pf-export .pfexp-print-table thead th {
+    background: #ecfdf5;
+    color: #064e3b;
+    font-weight: 700;
+  }
 }
 
 .pfexp-divider {
@@ -10992,16 +11158,16 @@ html.dark .att-card {
 
   .att-rep-head .att-inline-btns {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     width: 100%;
-    gap: 8px;
+    gap: 6px;
   }
 
   .att-rep-head .att-touch-btn {
     width: 100%;
-    padding-left: 8px;
-    padding-right: 8px;
-    font-size: 0.78rem;
+    padding-left: 6px;
+    padding-right: 6px;
+    font-size: 0.75rem;
   }
 
   .att-rep-period {
@@ -12637,9 +12803,56 @@ html.dark .trn-pick-btn {
 }
 
 .trn-report-actions-bar {
-  flex-direction: row;
-  flex-wrap: wrap;
+  display: flex;
+  flex-direction: column;
   gap: 8px;
+}
+
+.trn-format-group {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--bg-soft, #f1f5f9);
+  border: 1px solid var(--border-subtle);
+}
+
+.trn-format-group-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.trn-format-btn {
+  min-height: 30px;
+  padding: 4px 8px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.trn-format-btn.is-active {
+  background: var(--accent-emerald);
+  border-color: var(--accent-emerald);
+  color: #ffffff;
+}
+
+.trn-export-btns {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.trn-export-btns .btn {
+  width: 100%;
+  justify-content: center;
+}
+
+.trn-records-print-only {
+  display: none;
 }
 
 .trn-a4-scroll {
@@ -12981,6 +13194,18 @@ html.dark .trn-as-trigger {
   gap: 11px;
 }
 
+.trn-export-modal-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.trn-export-modal-actions .btn {
+  width: 100%;
+  justify-content: center;
+  min-height: 38px;
+}
+
 .trn-modal-foot {
   display: flex;
   justify-content: flex-end;
@@ -13119,6 +13344,19 @@ html.dark .trn-as-trigger {
     margin: 0 !important;
     padding: 0 !important;
     box-shadow: none !important;
+  }
+
+  body.print-training-records .trn-records-print-only {
+    display: block !important;
+  }
+
+  body.print-training-records .trn-records-print-only .trn-a4-sheet {
+    width: 100% !important;
+    min-height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
   }
 }
 
@@ -14182,6 +14420,10 @@ html.dark .ata-email-token-remove:hover {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 6px;
+  }
+
+  .ata-export-actions #ata-action-mail-btn {
+    grid-column: 1 / -1;
   }
 
   .ata-export-actions .btn {
@@ -19411,6 +19653,22 @@ html.dark .mlog-header {
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+.mlog-export-btns {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+@media (max-width: 640px) {
+  .mlog-action-group {
+    width: 100%;
+  }
+
+  .mlog-export-btns {
+    width: 100%;
+  }
 }
 
 .mlog-danger-outline {
@@ -27999,7 +28257,7 @@ html.dark .tools-icon-nominal-roll {
 
 .nr-export-bar {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
   margin: 0;
 }
@@ -28009,6 +28267,71 @@ html.dark .tools-icon-nominal-roll {
   width: 100%;
   min-height: 40px;
   border: 1.5px solid var(--accent-emerald);
+}
+
+.nr-print-only,
+.rb-print-only {
+  display: none;
+}
+
+@media print {
+  body.print-nominal-roll .nr-print-only,
+  body.print-recruitment-bill .rb-print-only {
+    display: block !important;
+  }
+
+  body.print-nominal-roll .nr-print-doc,
+  body.print-recruitment-bill .rb-print-doc {
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    color: #0f172a;
+    font-size: 9pt;
+  }
+
+  body.print-nominal-roll .nr-print-head,
+  body.print-recruitment-bill .rb-print-head {
+    border-bottom: 2px solid #047857;
+    padding-bottom: 6px;
+    margin-bottom: 10px;
+  }
+
+  body.print-nominal-roll .nr-print-head h2,
+  body.print-recruitment-bill .rb-print-head h2 {
+    margin: 0;
+    font-size: 13pt;
+  }
+
+  body.print-nominal-roll .nr-print-head p,
+  body.print-recruitment-bill .rb-print-head p {
+    margin: 3px 0 0;
+    font-size: 8.5pt;
+    color: #475569;
+  }
+
+  body.print-nominal-roll .nr-print-table,
+  body.print-recruitment-bill .rb-print-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 7.4pt;
+    margin-top: 8px;
+  }
+
+  body.print-nominal-roll .nr-print-table th,
+  body.print-nominal-roll .nr-print-table td,
+  body.print-recruitment-bill .rb-print-table th,
+  body.print-recruitment-bill .rb-print-table td {
+    border: 1px solid #cbd5e1;
+    padding: 3px 4px;
+    text-align: left;
+    vertical-align: top;
+    word-break: break-word;
+  }
+
+  body.print-nominal-roll .nr-print-table thead th,
+  body.print-recruitment-bill .rb-print-table thead th {
+    background: #ecfdf5;
+    color: #064e3b;
+    font-weight: 700;
+  }
 }
 
 .nr-save-row {
@@ -30290,7 +30613,7 @@ html.dark .cc-sug-inactive-tag {
 
 .cc-actions-bar {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
   padding-top: 6px;
   border-top: 1px solid var(--border-hairline);
@@ -31149,9 +31472,9 @@ html.dark .cc-a4-scroll {
     flex-direction: column !important;
     width: 100% !important;
     max-width: 174.8mm !important;
-    min-height: 256mm !important;
+    min-height: 0 !important;
     height: auto !important;
-    padding: 6mm 4mm 4mm !important;
+    padding: 4mm 4mm 2mm !important;
     margin: 0 auto !important;
     box-shadow: none !important;
     break-inside: avoid !important;
@@ -32605,7 +32928,8 @@ html.dark .fin-live-total-val {
   body.print-finance-doc #android-web-install-banner,
   body.print-finance-doc #portal-push-banner,
   body.print-finance-doc #tools-finance-view .cc-nonprint,
-  body.print-finance-doc #tools-finance-view .menu-mod-header {
+  body.print-finance-doc #tools-finance-view .menu-mod-header,
+  body.print-finance-doc .cc-preview-head {
     display: none !important;
   }
 
@@ -32613,7 +32937,12 @@ html.dark .fin-live-total-val {
   body.print-finance-doc .main-shell,
   body.print-finance-doc .container,
   body.print-finance-doc #tools-page,
-  body.print-finance-doc #tools-finance-view {
+  body.print-finance-doc #tools-finance-view,
+  body.print-finance-doc .fin-shell,
+  body.print-finance-doc .cc-workspace,
+  body.print-finance-doc .cc-preview-panel,
+  body.print-finance-doc .cc-a4-scroll {
+    display: block !important;
     margin: 0 !important;
     padding: 0 !important;
     border: 0 !important;
@@ -32621,14 +32950,22 @@ html.dark .fin-live-total-val {
     background: #ffffff !important;
     max-width: none !important;
     width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
   }
 
   body.print-finance-doc #fin-a4-sheet {
     width: 100% !important;
-    min-height: 270mm !important;
-    padding: 8mm 10mm !important;
+    min-height: 0 !important;
+    height: auto !important;
+    padding: 4mm 6mm !important;
     box-shadow: none !important;
     margin: 0 !important;
+  }
+
+  body.print-finance-doc .fin-sig-grid {
+    padding-top: 34px !important;
   }
 }
 
@@ -34032,9 +34369,20 @@ html.dark .mc-rate-btn {
 
 .mc-actions-bar {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 8px;
   margin-top: 4px;
+}
+
+#mc-share-btn,
+#mc-print-btn,
+#mc-pdf-btn {
+  grid-column: span 2;
+}
+
+#mc-save-btn,
+#mc-reset-btn {
+  grid-column: span 3;
 }
 
 .mc-action-btn {
@@ -34440,8 +34788,13 @@ html.dark .mc-a4-scroll {
     page: mushak-a4;
     width: 100% !important;
     min-height: 0 !important;
+    height: auto !important;
     box-shadow: none !important;
     margin: 0 !important;
+  }
+
+  body.print-mushak-challan .mc-doc-inner {
+    padding: 4mm 5mm !important;
   }
 }
 
@@ -34639,13 +34992,20 @@ html.dark .dl-card-print-btn:focus-visible {
   border: 1px solid #86efac;
   color: #16a34a;
   text-decoration: none;
-  transition: transform 0.15s ease, background 0.15s ease;
+  transition: transform 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.dl-card-wa-btn.is-primary-action {
+  background: #059669;
+  border-color: #047857;
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(5, 150, 105, 0.28);
 }
 
 .dl-card-wa-btn:hover,
 .dl-card-wa-btn:focus-visible {
-  background: #25d366;
-  border-color: #25d366;
+  background: #047857;
+  border-color: #065f46;
   color: #ffffff;
   transform: translateY(-1px);
 }
@@ -34661,11 +35021,17 @@ html.dark .dl-card-wa-btn {
   color: #4ade80;
 }
 
+html.dark .dl-card-wa-btn.is-primary-action {
+  background: #10b981;
+  border-color: #34d399;
+  color: #052e16;
+}
+
 html.dark .dl-card-wa-btn:hover,
 html.dark .dl-card-wa-btn:focus-visible {
-  background: #25d366;
-  border-color: #25d366;
-  color: #052e16;
+  background: #059669;
+  border-color: #10b981;
+  color: #ffffff;
 }
 
 .pdfu-btn-print-mini {
@@ -34718,11 +35084,17 @@ html.dark .pdfu-btn-print-mini:focus-visible {
   padding: 4px 10px;
   border-radius: 8px;
   font-size: 0.79rem;
-  font-weight: 600;
+  font-weight: 700;
   text-decoration: none;
   background: #e7f9ee;
   border: 1px solid #86efac;
   color: #15803d;
+}
+
+.pdfu-btn-wa-sm.is-primary-action {
+  background: #059669;
+  border-color: #047857;
+  color: #ffffff;
 }
 
 .pdfu-btn-wa-sm svg {
@@ -34734,6 +35106,12 @@ html.dark .pdfu-btn-wa-sm {
   background: rgba(37, 211, 102, 0.16);
   border-color: rgba(134, 239, 172, 0.35);
   color: #4ade80;
+}
+
+html.dark .pdfu-btn-wa-sm.is-primary-action {
+  background: #10b981;
+  border-color: #34d399;
+  color: #052e16;
 }
 
 .pdfu-file-preview-trigger {
@@ -35064,8 +35442,9 @@ body.dl-preview-open {
   min-height: 40px;
   padding: 8px 14px;
   border-radius: 10px;
-  background: #059669;
-  color: #ffffff;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  color: #0f172a;
   font-size: 0.88rem;
   font-weight: 700;
   white-space: nowrap;
@@ -35077,7 +35456,8 @@ body.dl-preview-open {
 }
 
 .dl-preview-btn-download:hover {
-  background: #047857;
+  background: #e2e8f0;
+  border-color: #94a3b8;
 }
 
 .dl-preview-btn-download svg {
@@ -35087,14 +35467,14 @@ body.dl-preview-open {
 }
 
 .dl-preview-btn-wa {
-  flex: 0 0 auto;
+  flex: 1.15;
   min-height: 40px;
   padding: 8px 14px;
   border-radius: 10px;
-  background: #e7f9ee;
-  border: 1px solid #86efac;
-  color: #15803d;
-  font-size: 0.86rem;
+  background: #059669;
+  border: 1px solid #047857;
+  color: #ffffff;
+  font-size: 0.88rem;
   font-weight: 700;
   white-space: nowrap;
   text-decoration: none;
@@ -35105,8 +35485,8 @@ body.dl-preview-open {
 }
 
 .dl-preview-btn-wa:hover {
-  background: #25d366;
-  border-color: #25d366;
+  background: #047857;
+  border-color: #065f46;
   color: #ffffff;
 }
 
@@ -35118,29 +35498,33 @@ body.dl-preview-open {
 
 .dl-preview-btn-print-mini {
   flex: 0 0 auto;
-  width: 36px;
-  height: 36px;
-  border-radius: 9px;
-  border: 1px solid rgba(148, 163, 184, 0.5);
-  background: transparent;
-  color: #64748b;
-  opacity: 0.82;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #1e293b;
+  font-size: 0.85rem;
+  font-weight: 700;
+  white-space: nowrap;
   text-decoration: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 6px;
 }
 
 .dl-preview-btn-print-mini:hover,
 .dl-preview-btn-print-mini:focus-visible {
-  opacity: 1;
   background: #f1f5f9;
+  border-color: #94a3b8;
   color: #0f172a;
 }
 
 .dl-preview-btn-print-mini svg {
   width: 15px;
   height: 15px;
+  flex-shrink: 0;
 }
 
 html.dark .dl-preview-dialog {
@@ -35205,19 +35589,26 @@ html.dark .dl-preview-footer {
   border-top-color: #334155;
 }
 
+html.dark .dl-preview-btn-download {
+  background: #1e293b;
+  border-color: #475569;
+  color: #f8fafc;
+}
+
 html.dark .dl-preview-btn-wa {
-  background: rgba(37, 211, 102, 0.16);
-  border-color: rgba(134, 239, 172, 0.35);
-  color: #4ade80;
+  background: #10b981;
+  border-color: #34d399;
+  color: #052e16;
 }
 
 html.dark .dl-preview-btn-print-mini {
-  border-color: rgba(148, 163, 184, 0.35);
-  color: #94a3b8;
+  border-color: #475569;
+  background: #1e293b;
+  color: #e2e8f0;
 }
 
 html.dark .dl-preview-btn-print-mini:hover {
-  background: rgba(148, 163, 184, 0.16);
+  background: #334155;
   color: #f8fafc;
 }
 
@@ -35276,6 +35667,11 @@ html.dark .dl-preview-btn-print-mini:hover {
   display: none;
 }
 
+@page g4s-pdf-page {
+  size: A4 portrait;
+  margin: 4mm;
+}
+
 @media print {
   body.g4s-printing-pdf {
     background: #ffffff !important;
@@ -35296,25 +35692,36 @@ html.dark .dl-preview-btn-print-mini:hover {
   }
 
   body.g4s-printing-pdf .g4s-pdf-print-page {
-    width: 100%;
-    margin: 0;
-    padding: 0;
-    page-break-after: always;
-    break-after: page;
+    page: g4s-pdf-page;
+    width: 100% !important;
+    height: 286mm !important;
+    max-height: 286mm !important;
+    overflow: hidden !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    box-sizing: border-box !important;
+    page-break-after: always !important;
+    break-after: page !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
   }
 
   body.g4s-printing-pdf .g4s-pdf-print-page:last-child {
-    page-break-after: auto;
-    break-after: auto;
+    page-break-after: auto !important;
+    break-after: auto !important;
   }
 
   body.g4s-printing-pdf .g4s-pdf-print-page img {
-    display: block;
-    max-width: 100%;
-    max-height: 100vh;
-    width: auto;
-    height: auto;
-    margin: 0 auto;
+    display: block !important;
+    max-width: 100% !important;
+    max-height: 100% !important;
+    width: auto !important;
+    height: auto !important;
+    object-fit: contain !important;
+    margin: 0 auto !important;
   }
 }
 

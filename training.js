@@ -68,6 +68,8 @@ const trnState = {
   importTargetKey: 'records',
   selectedPresetId: 'sync-drive-photos',
   exportCols: new Set(['date', 'clock', 'guard', 'designation', 'client', 'trainer', 'topic']),
+  reportFormat: 'pdf',
+  recordsExportFormat: 'pdf',
   confirmCallback: null,
   g4s: {
     headerTitle: 'G4S Security Personnel Training',
@@ -964,7 +966,7 @@ function getTrainingImgRenderSrc(rawUrl, size = 240) {
   return fileId ? `https://drive.google.com/thumbnail?id=${fileId}&sz=w${size}` : cleanUrl;
 }
 
-function waitForTrainingImgReady(img, timeoutMs = 8000) {
+function waitForTrainingImgReady(img, timeoutMs = 2500) {
   return new Promise((resolve) => {
     if (img.complete && img.naturalWidth > 0) {
       if (typeof img.decode === 'function') {
@@ -1005,7 +1007,7 @@ async function prepareTrainingElementImages(rootEl) {
         } else if (!img.getAttribute('src')) {
           img.src = LOGO_PRIMARY_URL;
         }
-        await waitForTrainingImgReady(img, 4000);
+        await waitForTrainingImgReady(img, 2000);
         return;
       }
 
@@ -1014,7 +1016,7 @@ async function prepareTrainingElementImages(rootEl) {
       if (resolved) {
         img.src = resolved;
       }
-      await waitForTrainingImgReady(img, 8000);
+      await waitForTrainingImgReady(img, 2500);
       if (!img.complete || img.naturalWidth === 0) {
         const fallbackSpan = document.createElement('span');
         fallbackSpan.textContent = 'Photo';
@@ -1044,14 +1046,41 @@ function blobToDataUrl(blob) {
   });
 }
 
-async function exportElementToPdf(element, filename) {
+async function deliverTrainingFile({ mode = 'download', blob, pdf, fileName, mimeType, title }) {
+  const pdfProg = window.G4SPdfProgress;
+  if (pdfProg && typeof pdfProg.deliverFile === 'function') {
+    await pdfProg.deliverFile({
+      mode,
+      blob,
+      pdf,
+      fileName,
+      mimeType,
+      title: title || fileName,
+      text: title || fileName
+    });
+    return;
+  }
+  if (mode === 'share' && window.AndroidBlobBridge && typeof window.AndroidBlobBridge.saveBase64File === 'function') {
+    const dataUrl = await blobToDataUrl(blob);
+    window.AndroidBlobBridge.saveBase64File(dataUrl, fileName, mimeType);
+    return;
+  }
+  if (window.AndroidBlobBridge && typeof window.AndroidBlobBridge.downloadBase64File === 'function') {
+    const dataUrl = await blobToDataUrl(blob);
+    window.AndroidBlobBridge.downloadBase64File(dataUrl, fileName, mimeType);
+    return;
+  }
+  downloadBlob(blob, fileName);
+}
+
+async function exportElementToPdf(element, filename, { mode = 'download', title = 'Training Report A4 PDF' } = {}) {
   if (typeof window.html2canvas !== 'function' || !window.jspdf || !window.jspdf.jsPDF) {
     throw new Error('PDF library is still loading. Please try Print Report or try again shortly.');
   }
 
   const pdfProg = window.G4SPdfProgress;
   const pdfTask = pdfProg && typeof pdfProg.start === 'function'
-    ? pdfProg.start({ title: 'Training Report A4 PDF', detail: 'Preparing A4 layout...', initialPct: 12 })
+    ? pdfProg.start({ title: 'Training Report A4 PDF', detail: 'Preparing A4 layout...', initialPct: 16 })
     : null;
 
   const stage = document.createElement('div');
@@ -1062,28 +1091,33 @@ async function exportElementToPdf(element, filename) {
   document.body.appendChild(stage);
 
   try {
-    if (pdfProg && typeof pdfProg.yieldToUi === 'function') await pdfProg.yieldToUi();
     if (pdfTask) pdfTask.throwIfCancelled();
 
-    await prepareTrainingElementImages(stage);
-    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const fontRace = document.fonts && document.fonts.ready
+      ? Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 150))])
+      : Promise.resolve();
+    await Promise.all([prepareTrainingElementImages(stage), fontRace]);
+    await new Promise((r) => requestAnimationFrame(r));
     if (pdfTask) {
       pdfTask.throwIfCancelled();
-      pdfTask.update(34, 'Rendering A4 sheet...');
+      pdfTask.update(40, 'Rendering A4 sheet...');
     }
 
     const canvas = await window.html2canvas(stage, {
-      scale: 2,
+      scale: 1.65,
       useCORS: true,
+      imageTimeout: 3000,
       backgroundColor: '#ffffff',
       logging: false,
+      removeContainer: true,
       width: stage.offsetWidth,
       height: stage.offsetHeight,
-      windowWidth: stage.offsetWidth
+      windowWidth: stage.offsetWidth,
+      ignoreElements: (el) => el && el.parentElement === document.body && el !== stage
     });
     if (pdfTask) {
       pdfTask.throwIfCancelled();
-      pdfTask.update(82, 'Creating A4 PDF...');
+      pdfTask.update(84, 'Creating A4 PDF...');
     }
 
     const { jsPDF } = window.jspdf;
@@ -1101,24 +1135,25 @@ async function exportElementToPdf(element, filename) {
       renderW = renderH * ratio;
     }
     const x = (pageWidth - renderW) / 2;
-    doc.addImage(canvas.toDataURL('image/jpeg', 0.95), 'JPEG', x, margin, renderW, renderH);
+    doc.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', x, margin, renderW, renderH, undefined, 'FAST');
 
     const pdfBlob = doc.output('blob');
-    if (window.AndroidBlobBridge && typeof window.AndroidBlobBridge.saveBase64File === 'function') {
-      const dataUrl = await blobToDataUrl(pdfBlob);
-      if (pdfTask) pdfTask.finish('PDF Ready!');
-      window.AndroidBlobBridge.saveBase64File(dataUrl, filename, 'application/pdf');
-      return;
-    }
     if (pdfTask) pdfTask.finish('PDF Ready!');
-    downloadBlob(pdfBlob, filename);
+    await deliverTrainingFile({
+      mode,
+      blob: pdfBlob,
+      pdf: doc,
+      fileName: filename,
+      mimeType: 'application/pdf',
+      title
+    });
   } finally {
     if (pdfTask && !pdfTask.isCancelled()) pdfTask.finish();
     stage.remove();
   }
 }
 
-async function exportG4SWordDoc() {
+async function exportG4SWordDoc(mode = 'download') {
   const g = trnState.g4s;
   const logoDataUrl = await loadTrainingLogoDataUrl();
   const metaLine = [
@@ -1191,19 +1226,20 @@ async function exportG4SWordDoc() {
 
   const filename = `g4s-training-${g.date || 'report'}.doc`;
   const blob = new Blob(['\ufeff', html], { type: 'application/msword' });
-  if (window.AndroidBlobBridge && typeof window.AndroidBlobBridge.saveBase64File === 'function') {
-    const dataUrl = await blobToDataUrl(blob);
-    window.AndroidBlobBridge.saveBase64File(dataUrl, filename, 'application/msword');
-  } else {
-    downloadBlob(blob, filename);
-  }
+  await deliverTrainingFile({
+    mode,
+    blob,
+    fileName: filename,
+    mimeType: 'application/msword',
+    title: g.headerTitle || 'G4S Security Personnel Training'
+  });
   window.g4sRecordMasterlog?.({
     category: 'training',
     module: 'Branch Training Report',
-    action: 'Export Training Word (.doc)',
+    action: mode === 'share' ? 'Share Training Word (.doc)' : 'Export Training Word (.doc)',
     status: 'success',
     target: filename,
-    details: `Exported G4S Training Report Word doc (${g.client || 'Branch'}, ${g.attendees.length} attendees).`,
+    details: `${mode === 'share' ? 'Shared' : 'Exported'} G4S Training Report Word doc (${g.client || 'Branch'}, ${g.attendees.length} attendees).`,
     meta: { client: g.client || '', count: String(g.attendees.length), method: 'doc' }
   });
 }
@@ -1847,7 +1883,7 @@ function buildFilteredExportHtml(photoSrcMap = null) {
   return { title, sub, cols, records, headHtml, bodyHtml };
 }
 
-async function handleExportRecordsPdf() {
+async function handleExportRecordsPdf(mode = 'download') {
   const { title, sub, cols, headHtml, bodyHtml, records } = buildFilteredExportHtml();
   if (!cols.length) {
     showTrnBanner('Select at least one column to export.', true);
@@ -1877,24 +1913,27 @@ async function handleExportRecordsPdf() {
     </table>
   `;
   try {
-    await exportElementToPdf(wrapper, `g4s-training-records-${new Date().toISOString().slice(0, 10)}.pdf`);
+    await exportElementToPdf(wrapper, `g4s-training-records-${new Date().toISOString().slice(0, 10)}.pdf`, {
+      mode,
+      title: `${title} (${records.length})`
+    });
     window.g4sRecordMasterlog?.({
       category: 'training',
       module: 'Branch Training Report',
-      action: 'Export Training Records PDF',
+      action: mode === 'share' ? 'Share Training Records PDF' : 'Export Training Records PDF',
       status: 'success',
       target: `${records.length} records`,
-      details: `Exported ${records.length} filtered Training Record(s) to PDF.`,
+      details: `${mode === 'share' ? 'Shared' : 'Exported'} ${records.length} filtered Training Record(s) to PDF.`,
       meta: { count: String(records.length), method: 'pdf' }
     });
-    showTrnBanner('Training Records PDF exported.');
+    showTrnBanner(mode === 'share' ? 'Training Records PDF ready to share.' : 'Training Records PDF exported.');
   } catch (err) {
     if (err && err.name === 'AbortError') return;
     showTrnBanner(err.message || 'Could not export PDF.', true);
   }
 }
 
-async function handleExportRecordsWord() {
+async function handleExportRecordsWord(mode = 'download') {
   const baseData = buildFilteredExportHtml();
   if (!baseData.cols.length) {
     showTrnBanner('Select at least one column to export.', true);
@@ -1933,24 +1972,25 @@ async function handleExportRecordsWord() {
   </body></html>`;
   const filename = `g4s-training-records-${new Date().toISOString().slice(0, 10)}.doc`;
   const blob = new Blob(['\ufeff', html], { type: 'application/msword' });
-  if (window.AndroidBlobBridge && typeof window.AndroidBlobBridge.saveBase64File === 'function') {
-    const dataUrl = await blobToDataUrl(blob);
-    window.AndroidBlobBridge.saveBase64File(dataUrl, filename, 'application/msword');
-  } else {
-    downloadBlob(blob, filename);
-  }
+  await deliverTrainingFile({
+    mode,
+    blob,
+    fileName: filename,
+    mimeType: 'application/msword',
+    title
+  });
   window.g4sRecordMasterlog?.({
     category: 'training',
     module: 'Branch Training Report',
-    action: 'Export Training Records Word (.doc)',
+    action: mode === 'share' ? 'Share Training Records Word (.doc)' : 'Export Training Records Word (.doc)',
     status: 'success',
     target: filename,
-    details: `Exported ${records.length} filtered Training Record(s) to Word.`,
+    details: `${mode === 'share' ? 'Shared' : 'Exported'} ${records.length} filtered Training Record(s) to Word.`,
     meta: { count: String(records.length), method: 'doc' }
   });
 }
 
-function handleExportRecordsCsv() {
+async function handleExportRecordsCsv(mode = 'download') {
   const { cols, records } = buildFilteredExportHtml();
   if (!cols.length) {
     showTrnBanner('Select at least one column to export.', true);
@@ -1965,19 +2005,67 @@ function handleExportRecordsCsv() {
     cols.map((c) => csvEsc(REPORT_COLUMN_LABELS[c])).join(','),
     ...records.map((r) => cols.map((c) => csvEsc(r[c] || '')).join(','))
   ];
-  downloadBlob(
-    new Blob(['\ufeff', lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }),
-    `g4s-training-records-${new Date().toISOString().slice(0, 10)}.csv`
-  );
+  const fileName = `g4s-training-records-${new Date().toISOString().slice(0, 10)}.csv`;
+  await deliverTrainingFile({
+    mode,
+    blob: new Blob(['\ufeff', lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }),
+    fileName,
+    mimeType: 'text/csv',
+    title: 'Training Records CSV'
+  });
   window.g4sRecordMasterlog?.({
     category: 'training',
     module: 'Branch Training Report',
-    action: 'Export Training Records CSV',
+    action: mode === 'share' ? 'Share Training Records CSV' : 'Export Training Records CSV',
     status: 'success',
     target: `${records.length} records`,
-    details: `Exported ${records.length} filtered Training Record(s) to CSV.`,
+    details: `${mode === 'share' ? 'Shared' : 'Exported'} ${records.length} filtered Training Record(s) to CSV.`,
     meta: { count: String(records.length), method: 'csv' }
   });
+}
+
+async function handlePrintFilteredRecords() {
+  const { title, sub, cols, headHtml, bodyHtml, records } = buildFilteredExportHtml();
+  if (!cols.length) {
+    showTrnBanner('Select at least one column to export.', true);
+    return;
+  }
+  if (!records.length) {
+    showTrnBanner('No records match your current filter to export.', true);
+    return;
+  }
+  const sheet = trnEls.recordsPrintSheet || $('trn-records-print-sheet');
+  if (!sheet) return;
+  const logoDataUrl = await loadTrainingLogoDataUrl();
+  sheet.innerHTML = `
+    <div class="trn-a4-sheet">
+      <div class="trn-a4-head">
+        <div class="trn-a4-head-copy">
+          <p class="trn-a4-org">G4S Secure Solutions · Cumilla Branch</p>
+          <h3 class="trn-a4-title">${escapeHtml(title)}</h3>
+          <p class="trn-a4-meta">${escapeHtml(sub)} (${records.length} record(s))</p>
+        </div>
+        <div class="trn-a4-logo-box">
+          <img src="${escapeHtml(logoDataUrl || LOGO_PRIMARY_URL)}" alt="G4S Logo" class="trn-a4-logo" referrerpolicy="no-referrer" />
+        </div>
+      </div>
+      <table class="trn-a4-table">
+        <thead><tr>${headHtml}</tr></thead>
+        <tbody>${bodyHtml}</tbody>
+      </table>
+    </div>
+  `;
+  await prepareTrainingElementImages(sheet);
+  closeExportModal();
+  document.body.classList.add('print-training-records');
+  const cleanup = () => document.body.classList.remove('print-training-records');
+  window.addEventListener('afterprint', cleanup, { once: true });
+  setTimeout(cleanup, 12000);
+  if (window.AndroidAppBridge && typeof window.AndroidAppBridge.printPage === 'function') {
+    window.AndroidAppBridge.printPage(`G4S_Training_Records_${new Date().toISOString().slice(0, 10)}`);
+  } else {
+    window.print();
+  }
 }
 
 function openPreviewModal(arrayIdx) {
@@ -2159,15 +2247,17 @@ export function initTrainingModule(portalRef) {
   trnEls.g4sAttendeesTbody = $('trn-g4s-attendees-tbody');
   trnEls.g4sAttendeesCount = $('trn-g4s-attendees-count');
   trnEls.g4sSaveRecordsBtn = $('trn-g4s-save-records-btn');
-  trnEls.g4sPdfBtn = $('trn-g4s-pdf-btn');
+  trnEls.g4sFormatBtns = Array.from(document.querySelectorAll('#trn-panel-report [data-trn-report-format]'));
+  trnEls.g4sShareBtn = $('trn-g4s-share-btn');
   trnEls.g4sPrintBtn = $('trn-g4s-print-btn');
-  trnEls.g4sDocBtn = $('trn-g4s-doc-btn');
+  trnEls.g4sDownloadBtn = $('trn-g4s-download-btn');
   trnEls.g4sEmailTo = $('trn-g4s-email-to');
   trnEls.g4sEmailCc = $('trn-g4s-email-cc');
   trnEls.g4sEmailSubject = $('trn-g4s-email-subject');
   trnEls.g4sEmailBody = $('trn-g4s-email-body');
   trnEls.g4sEmailBtn = $('trn-g4s-email-btn');
   trnEls.g4sPrintSheet = $('trn-g4s-print-sheet');
+  trnEls.recordsPrintSheet = $('trn-records-print-sheet');
 
   // Directory
   trnEls.dirSearch = $('trn-dir-search');
@@ -2237,9 +2327,10 @@ export function initTrainingModule(portalRef) {
   trnEls.exportTitleInput = $('trn-export-title-input');
   trnEls.exportSubInput = $('trn-export-sub-input');
   trnEls.exportColsWrap = $('trn-export-cols-wrap');
-  trnEls.exportPdfBtn = $('trn-export-pdf-btn');
-  trnEls.exportDocBtn = $('trn-export-doc-btn');
-  trnEls.exportCsvBtn = $('trn-export-csv-btn');
+  trnEls.exportFormatBtns = Array.from(document.querySelectorAll('#trn-export-modal [data-trn-rec-format]'));
+  trnEls.exportShareBtn = $('trn-export-share-btn');
+  trnEls.exportPrintBtn = $('trn-export-print-btn');
+  trnEls.exportDownloadBtn = $('trn-export-download-btn');
   trnEls.exportEmailTo = $('trn-export-email-to');
   trnEls.exportEmailBtn = $('trn-export-email-btn');
   trnEls.exportCancelBtn = $('trn-export-cancel-btn');
@@ -2464,41 +2555,74 @@ export function initTrainingModule(portalRef) {
   if (trnEls.g4sSaveRecordsBtn) {
     trnEls.g4sSaveRecordsBtn.addEventListener('click', handleSaveG4SReportAttendeesToRecords);
   }
-  if (trnEls.g4sPdfBtn) {
-    trnEls.g4sPdfBtn.addEventListener('click', async () => {
-      if (!trnState.g4s.attendees.length) {
-        showTrnBanner('Add at least one attendee before downloading the PDF.', true);
-        return;
-      }
-      try {
-        await exportElementToPdf(trnEls.g4sPrintSheet, `g4s-training-${trnState.g4s.date || 'report'}.pdf`);
-        window.g4sRecordMasterlog?.({
-          category: 'training',
-          module: 'Branch Training Report',
-          action: 'Export G4S Training PDF',
-          status: 'success',
-          target: trnState.g4s.client || trnState.g4s.date || 'G4S Training PDF',
-          details: `Exported G4S Training Report PDF (${trnState.g4s.attendees.length} attendees).`,
-          meta: { client: trnState.g4s.client || '', count: String(trnState.g4s.attendees.length), method: 'pdf' }
-        });
-        showTrnBanner('Downloaded G4S Security Personnel Training PDF.');
-      } catch (err) {
-        if (err && err.name === 'AbortError') return;
-        showTrnBanner(err.message || 'Could not generate PDF.', true);
-      }
+  const setG4SReportFormat = (fmt) => {
+    trnState.reportFormat = fmt === 'doc' ? 'doc' : 'pdf';
+    (trnEls.g4sFormatBtns || []).forEach((btn) => {
+      const active = btn.getAttribute('data-trn-report-format') === trnState.reportFormat;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+  };
+  (trnEls.g4sFormatBtns || []).forEach((btn) => {
+    btn.addEventListener('click', () => {
+      setG4SReportFormat(btn.getAttribute('data-trn-report-format') || 'pdf');
+    });
+  });
+  setG4SReportFormat(trnState.reportFormat);
+
+  const runG4SReportExport = async (mode) => {
+    if (!trnState.g4s.attendees.length) {
+      showTrnBanner(
+        `Add at least one attendee before ${mode === 'share' ? 'sharing' : 'downloading'} the report.`,
+        true
+      );
+      return;
+    }
+    if (trnState.reportFormat === 'doc') {
+      await exportG4SWordDoc(mode);
+      showTrnBanner(
+        mode === 'share'
+          ? 'G4S Training Word Document (.doc) ready to share.'
+          : 'Downloaded G4S Security Personnel Training Word Document (.doc).'
+      );
+      return;
+    }
+    try {
+      await exportElementToPdf(trnEls.g4sPrintSheet, `g4s-training-${trnState.g4s.date || 'report'}.pdf`, {
+        mode,
+        title: trnState.g4s.headerTitle || 'G4S Security Personnel Training'
+      });
+      window.g4sRecordMasterlog?.({
+        category: 'training',
+        module: 'Branch Training Report',
+        action: mode === 'share' ? 'Share G4S Training PDF' : 'Export G4S Training PDF',
+        status: 'success',
+        target: trnState.g4s.client || trnState.g4s.date || 'G4S Training PDF',
+        details: `${mode === 'share' ? 'Shared' : 'Exported'} G4S Training Report PDF (${trnState.g4s.attendees.length} attendees).`,
+        meta: { client: trnState.g4s.client || '', count: String(trnState.g4s.attendees.length), method: 'pdf' }
+      });
+      showTrnBanner(
+        mode === 'share'
+          ? 'G4S Security Personnel Training PDF ready to share.'
+          : 'Downloaded G4S Security Personnel Training PDF.'
+      );
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+      showTrnBanner(err.message || 'Could not generate PDF.', true);
+    }
+  };
+
+  if (trnEls.g4sShareBtn) {
+    trnEls.g4sShareBtn.addEventListener('click', () => {
+      void runG4SReportExport('share');
     });
   }
   if (trnEls.g4sPrintBtn) {
     trnEls.g4sPrintBtn.addEventListener('click', handlePrintG4SReport);
   }
-  if (trnEls.g4sDocBtn) {
-    trnEls.g4sDocBtn.addEventListener('click', async () => {
-      if (!trnState.g4s.attendees.length) {
-        showTrnBanner('Add at least one attendee before downloading Word (.doc).', true);
-        return;
-      }
-      await exportG4SWordDoc();
-      showTrnBanner('Downloaded G4S Security Personnel Training Word Document (.doc).');
+  if (trnEls.g4sDownloadBtn) {
+    trnEls.g4sDownloadBtn.addEventListener('click', () => {
+      void runG4SReportExport('download');
     });
   }
   if (trnEls.g4sEmailBtn) {
@@ -2777,9 +2901,46 @@ export function initTrainingModule(portalRef) {
       if (e.target === trnEls.exportModal) closeExportModal();
     });
   }
-  if (trnEls.exportPdfBtn) trnEls.exportPdfBtn.addEventListener('click', handleExportRecordsPdf);
-  if (trnEls.exportDocBtn) trnEls.exportDocBtn.addEventListener('click', handleExportRecordsWord);
-  if (trnEls.exportCsvBtn) trnEls.exportCsvBtn.addEventListener('click', handleExportRecordsCsv);
+  const setRecExportFormat = (fmt) => {
+    trnState.recordsExportFormat = fmt === 'doc' || fmt === 'csv' ? fmt : 'pdf';
+    (trnEls.exportFormatBtns || []).forEach((btn) => {
+      const active = btn.getAttribute('data-trn-rec-format') === trnState.recordsExportFormat;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+  };
+  (trnEls.exportFormatBtns || []).forEach((btn) => {
+    btn.addEventListener('click', () => {
+      setRecExportFormat(btn.getAttribute('data-trn-rec-format') || 'pdf');
+    });
+  });
+  setRecExportFormat(trnState.recordsExportFormat);
+
+  const runFilteredRecordsExport = async (mode) => {
+    if (trnState.recordsExportFormat === 'doc') {
+      await handleExportRecordsWord(mode);
+    } else if (trnState.recordsExportFormat === 'csv') {
+      await handleExportRecordsCsv(mode);
+    } else {
+      await handleExportRecordsPdf(mode);
+    }
+  };
+
+  if (trnEls.exportShareBtn) {
+    trnEls.exportShareBtn.addEventListener('click', () => {
+      void runFilteredRecordsExport('share');
+    });
+  }
+  if (trnEls.exportPrintBtn) {
+    trnEls.exportPrintBtn.addEventListener('click', () => {
+      void handlePrintFilteredRecords();
+    });
+  }
+  if (trnEls.exportDownloadBtn) {
+    trnEls.exportDownloadBtn.addEventListener('click', () => {
+      void runFilteredRecordsExport('download');
+    });
+  }
   if (trnEls.exportEmailBtn) {
     trnEls.exportEmailBtn.addEventListener('click', () => {
       const to = (trnEls.exportEmailTo?.value || '').trim();

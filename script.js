@@ -608,6 +608,9 @@ const els = {
   idcardShareBtn: document.getElementById('idcard-share-btn'),
   idcardShareSpinner: document.getElementById('idcard-share-spinner'),
   idcardShareLabel: document.getElementById('idcard-share-label'),
+  idcardDownloadBtn: document.getElementById('idcard-download-btn'),
+  idcardDownloadSpinner: document.getElementById('idcard-download-spinner'),
+  idcardDownloadLabel: document.getElementById('idcard-download-label'),
   idcardShareStatus: document.getElementById('idcard-share-status'),
   idcardShareStatusText: document.getElementById('idcard-share-status-text'),
   idcardEditAgainBtn: document.getElementById('idcard-edit-again-btn'),
@@ -3183,9 +3186,12 @@ function showIdCardShareStatus(type, message) {
   showElement(els.idcardShareStatus);
 }
 
-function setIdCardSharingState(active) {
+function setIdCardSharingState(active, mode = 'share') {
   if (els.idcardShareBtn) {
     els.idcardShareBtn.disabled = active;
+  }
+  if (els.idcardDownloadBtn) {
+    els.idcardDownloadBtn.disabled = active;
   }
   if (els.idcardPrintBtn) {
     els.idcardPrintBtn.disabled = active;
@@ -3194,12 +3200,20 @@ function setIdCardSharingState(active) {
     els.idcardEditAgainBtn.disabled = active;
   }
   if (els.idcardShareLabel) {
-    els.idcardShareLabel.textContent = active ? t('idcard.preparingPdf') : t('idcard.shareBtn');
+    els.idcardShareLabel.textContent = active && mode === 'share' ? t('idcard.preparingPdf') : 'Share';
   }
-  if (active) {
+  if (els.idcardDownloadLabel) {
+    els.idcardDownloadLabel.textContent = active && mode === 'download' ? t('idcard.preparingPdf') : 'Download';
+  }
+  if (active && mode === 'share') {
     showElement(els.idcardShareSpinner);
   } else {
     hideElement(els.idcardShareSpinner);
+  }
+  if (active && mode === 'download') {
+    showElement(els.idcardDownloadSpinner);
+  } else {
+    hideElement(els.idcardDownloadSpinner);
   }
 }
 
@@ -3209,6 +3223,9 @@ function setIdCardPrintingState(active) {
   }
   if (els.idcardShareBtn) {
     els.idcardShareBtn.disabled = active;
+  }
+  if (els.idcardDownloadBtn) {
+    els.idcardDownloadBtn.disabled = active;
   }
   if (els.idcardEditAgainBtn) {
     els.idcardEditAgainBtn.disabled = active;
@@ -3310,7 +3327,7 @@ async function generateIdCardPdfFile(p1Fields, p2Fields) {
     try {
       await Promise.race([
         document.fonts.ready,
-        new Promise((resolve) => setTimeout(resolve, 250))
+        new Promise((resolve) => setTimeout(resolve, 150))
       ]);
     } catch (_) {
       // Proceed even if fonts readiness rejects
@@ -3335,10 +3352,11 @@ async function generateIdCardPdfFile(p1Fields, p2Fields) {
     const captureH = Math.ceil(rect.height || stage.offsetHeight);
 
     const canvas = await window.html2canvas(clone, {
-      scale: 1.75,
+      scale: 1.65,
       useCORS: true,
       backgroundColor: '#ffffff',
       logging: false,
+      imageTimeout: 3000,
       scrollX: 0,
       scrollY: 0,
       x: 0,
@@ -3400,7 +3418,7 @@ async function generateIdCardPdfFile(p1Fields, p2Fields) {
 
     const x = (pageWidth - renderW) / 2;
     const y = margin;
-    const imgData = canvas.toDataURL('image/jpeg', 0.9);
+    const imgData = canvas.toDataURL('image/jpeg', 0.92);
     doc.addImage(imgData, 'JPEG', x, y, renderW, renderH, undefined, 'FAST');
 
     const c1 = (p1Fields.clock && p1Fields.clock.input ? p1Fields.clock.input.value.trim() : '').replace(
@@ -3422,7 +3440,7 @@ async function generateIdCardPdfFile(p1Fields, p2Fields) {
   }
 }
 
-async function handleShareIdCardPdf(p1Fields, p2Fields) {
+async function handleShareIdCardPdf(p1Fields, p2Fields, mode = 'share') {
   hideElement(els.idcardShareStatus);
   const validationErr = getIdCardIssueValidationMessage(p1Fields, p2Fields);
   if (validationErr) {
@@ -3434,65 +3452,48 @@ async function handleShareIdCardPdf(p1Fields, p2Fields) {
   syncIdCardSlotToSheet('p1', p1Fields);
   syncIdCardSlotToSheet('p2', p2Fields);
   void saveIdCardSlotsToMaster(p1Fields, p2Fields);
-  setIdCardSharingState(true);
+  setIdCardSharingState(true, mode);
 
-  const pdfTask = window.G4SPdfProgress?.start({
+  const pdfProg = window.G4SPdfProgress;
+  const pdfTask = pdfProg?.start({
     title: 'G4S ID Card PDF',
-    detail: 'Preparing ID card layout...'
+    detail: mode === 'download' ? 'Preparing A4 PDF download...' : 'Preparing ID card layout...'
   });
 
   try {
     pdfTask?.update(28, 'Capturing ID card A4 sheet...');
-    const { pdfBlob, pdfFile, fileName } = await generateIdCardPdfFile(p1Fields, p2Fields);
+    const { pdfBlob, fileName } = await generateIdCardPdfFile(p1Fields, p2Fields);
     pdfTask?.throwIfCancelled();
-    pdfTask?.update(88, 'Opening Share / Save...');
+    pdfTask?.finish(mode === 'download' ? 'PDF Ready!' : 'Opening share...');
 
-    if (typeof navigator.share === 'function') {
-      const canShareFiles =
-        typeof navigator.canShare === 'function' ? navigator.canShare({ files: [pdfFile] }) : true;
-      if (canShareFiles) {
-        try {
-          pdfTask?.finish('Opening share sheet...');
-          await navigator.share({
-            files: [pdfFile],
-            title: 'G4S ID Card Form',
-            text: 'ID Card Form (2 Personnel)'
-          });
-          return;
-        } catch (shareErr) {
-          if (shareErr && shareErr.name === 'AbortError') {
-            return;
-          }
-          // Fall back to Android bridge or direct PDF download if file sharing was rejected
-        }
-      }
+    let outcome = 'downloaded';
+    if (pdfProg && typeof pdfProg.deliverFile === 'function') {
+      outcome = await pdfProg.deliverFile({
+        mode,
+        blob: pdfBlob,
+        fileName,
+        mimeType: 'application/pdf',
+        title: 'G4S ID Card Form',
+        text: 'ID Card Form (2 Personnel)'
+      });
+    } else {
+      downloadBlobInBrowser(pdfBlob, fileName);
     }
 
-    if (
-      window.AndroidBlobBridge &&
-      typeof window.AndroidBlobBridge.saveBase64File === 'function'
-    ) {
-      const dataUrl = await blobToDataUrl(pdfBlob);
-      pdfTask?.throwIfCancelled();
-      pdfTask?.finish('Opening Android share...');
-      window.AndroidBlobBridge.saveBase64File(dataUrl, fileName, 'application/pdf');
-      return;
+    if (outcome === 'downloaded') {
+      showIdCardShareStatus(
+        'info',
+        t('idcard.pdfShareFallback', { file: fileName })
+      );
     }
-
-    pdfTask?.finish('Downloaded!');
-    downloadBlobInBrowser(pdfBlob, fileName);
-    showIdCardShareStatus(
-      'info',
-      t('idcard.pdfShareFallback', { file: fileName })
-    );
     recordMasterlog({
       category: 'id_card',
       module: 'ID Card Form',
-      action: 'Export / Share ID Card PDF',
+      action: mode === 'download' ? 'Download ID Card PDF' : 'Export / Share ID Card PDF',
       status: 'success',
       target: fileName,
       details: `Generated ID Card PDF (${fileName}) for clocks ${[p1Fields.clock?.input?.value?.trim(), p2Fields.clock?.input?.value?.trim()].filter(Boolean).join(', ') || 'manual'}.`,
-      meta: { method: 'pdf' }
+      meta: { method: mode === 'download' ? 'download' : 'share' }
     });
   } catch (err) {
     pdfTask?.finish();
@@ -3511,7 +3512,7 @@ async function handleShareIdCardPdf(p1Fields, p2Fields) {
       (err && err.message) || t('idcard.pdfShareErr')
     );
   } finally {
-    setIdCardSharingState(false);
+    setIdCardSharingState(false, mode);
   }
 }
 
@@ -4951,7 +4952,13 @@ function initIdCardTool() {
 
   if (els.idcardShareBtn) {
     els.idcardShareBtn.addEventListener('click', () => {
-      handleShareIdCardPdf(p1Fields, p2Fields);
+      handleShareIdCardPdf(p1Fields, p2Fields, 'share');
+    });
+  }
+
+  if (els.idcardDownloadBtn) {
+    els.idcardDownloadBtn.addEventListener('click', () => {
+      handleShareIdCardPdf(p1Fields, p2Fields, 'download');
     });
   }
 
