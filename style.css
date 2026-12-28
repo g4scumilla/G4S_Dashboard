@@ -37524,3 +37524,560 @@ html.dark #tools-clearance-cert-view .cc-actions-bar {
   }
 }
 
+/* ============================================================================
+   Applications Menu Input Form (All 5 Applications) — Decorated, Iconed,
+   Bordered, Compact & Mobile-Friendly Polish.
+   Strictly scoped to #apps-regular-resign-panel.
+   ============================================================================ */
+#apps-regular-resign-panel .cc-workspace {
+  gap: 12px;
+}
+
+#apps-regular-resign-panel .cc-form-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 11px 12px;
+  border-radius: 15px;
+  border: 1.5px solid rgba(3, 105, 161, 0.22);
+  background: var(--bg-surface);
+  box-shadow: 0 10px 24px -18px rgba(3, 105, 161, 0.22), 0 1px 4px rgba(15, 23, 42, 0.05);
+  overflow: visible;
+}
+
+html.dark #apps-regular-resign-panel .cc-form-card {
+  border-color: rgba(56, 189, 248, 0.28);
+  box-shadow: 0 12px 26px -18px rgba(2, 6, 23, 0.68);
+}
+
+/* Header Banner Strip (Sky Blue Accent matching Applications Menu) */
+#apps-regular-resign-panel .cc-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: -11px -12px 0;
+  padding: 9px 12px;
+  border-radius: 13.5px 13.5px 0 0;
+  border-bottom: 1px solid rgba(3, 105, 161, 0.16);
+  background: linear-gradient(135deg, rgba(224, 242, 254, 0.92) 0%, rgba(255, 255, 255, 0.96) 62%, rgba(236, 253, 245, 0.72) 100%);
+}
+
+html.dark #apps-regular-resign-panel .cc-card-head {
+  border-bottom-color: rgba(56, 189, 248, 0.24);
+  background: linear-gradient(135deg, rgba(3, 105, 161, 0.26) 0%, rgba(15, 23, 42, 0.34) 64%, rgba(6, 78, 59, 0.18) 100%);
+}
+
+#apps-regular-resign-panel .apps-deco-head-main {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+#apps-regular-resign-panel .apps-deco-head-icon {
+  width: 31px;
+  height: 31px;
+  min-width: 31px;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #e0f2fe 0%, #bae6fd 100%);
+  border: 1px solid rgba(3, 105, 161, 0.3);
+  color: #0369a1;
+  box-shadow: 0 2px 6px rgba(3, 105, 161, 0.12);
+}
+
+html.dark #apps-regular-resign-panel .apps-deco-head-icon {
+  background: rgba(14, 165, 233, 0.2);
+  border-color: rgba(56, 189, 248, 0.42);
+  color: #7dd3fc;
+  box-shadow: none;
+}
+
+#apps-regular-resign-panel .apps-deco-head-copy {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+#apps-regular-resign-panel .cc-card-title {
+  margin: 0;
+  font-size: 0.86rem;
+  font-weight: 800;
+  line-height: 1.2;
+  color: var(--text-primary);
+  letter-spacing: -0.01em;
+}
+
+#apps-regular-resign-panel .cc-card-sub {
+  margin: 0;
+  font-size: 0.67rem;
+  line-height: 1.25;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#apps-regular-resign-panel .cc-clear-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 30px;
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(3, 105, 161, 0.24);
+  background: var(--bg-surface);
+  color: #0369a1;
+  font-size: 0.7rem;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease, transform 110ms ease;
+}
+
+#apps-regular-resign-panel .cc-clear-btn:hover {
+  background: rgba(14, 165, 233, 0.12);
+  border-color: rgba(3, 105, 161, 0.48);
+}
+
+#apps-regular-resign-panel .cc-clear-btn:active {
+  transform: scale(0.96);
+}
+
+html.dark #apps-regular-resign-panel .cc-clear-btn {
+  background: rgba(15, 23, 42, 0.68);
+  border-color: rgba(56, 189, 248, 0.32);
+  color: #7dd3fc;
+}
+
+html.dark #apps-regular-resign-panel .cc-clear-btn:hover {
+  background: rgba(14, 165, 233, 0.2);
+}
+
+/* Bordered Clock No Auto-Fill Box */
+#apps-regular-resign-panel .apps-deco-lookup-box {
+  padding: 8px 9px;
+  border-radius: 11px;
+  border: 1px solid rgba(3, 105, 161, 0.24);
+  background: linear-gradient(135deg, rgba(224, 242, 254, 0.45) 0%, rgba(236, 253, 245, 0.5) 100%);
+  gap: 5px;
+}
+
+html.dark #apps-regular-resign-panel .apps-deco-lookup-box {
+  border-color: rgba(56, 189, 248, 0.28);
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.13) 0%, rgba(16, 185, 129, 0.1) 100%);
+}
+
+#apps-regular-resign-panel .apps-deco-icon-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  color: var(--text-secondary);
+}
+
+#apps-regular-resign-panel .apps-deco-icon-label svg {
+  flex-shrink: 0;
+  color: #0369a1;
+  opacity: 0.9;
+}
+
+html.dark #apps-regular-resign-panel .apps-deco-icon-label svg {
+  color: #7dd3fc;
+}
+
+#apps-regular-resign-panel .apps-deco-lookup-box .apps-deco-icon-label {
+  color: #0369a1;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+html.dark #apps-regular-resign-panel .apps-deco-lookup-box .apps-deco-icon-label {
+  color: #7dd3fc;
+}
+
+#apps-regular-resign-panel .cc-lookup-row {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+}
+
+#apps-regular-resign-panel .apps-deco-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+#apps-regular-resign-panel .apps-deco-input-icon {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 1;
+}
+
+#apps-regular-resign-panel .cc-input.apps-deco-has-icon {
+  padding-left: 33px;
+  background: var(--bg-surface);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+html.dark #apps-regular-resign-panel .cc-input.apps-deco-has-icon {
+  background: rgba(15, 23, 42, 0.85);
+}
+
+#apps-regular-resign-panel .cc-lookup-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 36px;
+  height: 36px;
+  padding: 0 11px;
+  border-radius: 9px;
+  border: 1px solid rgba(3, 105, 161, 0.42);
+  background: var(--bg-surface);
+  color: #0369a1;
+  font-size: 0.73rem;
+  font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
+  box-shadow: 0 1px 4px rgba(3, 105, 161, 0.1);
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease, transform 110ms ease;
+}
+
+#apps-regular-resign-panel .cc-lookup-btn:hover {
+  background: #0284c7;
+  border-color: #0284c7;
+  color: #ffffff;
+}
+
+#apps-regular-resign-panel .cc-lookup-btn:active {
+  transform: scale(0.96);
+}
+
+html.dark #apps-regular-resign-panel .cc-lookup-btn {
+  background: rgba(14, 165, 233, 0.18);
+  border-color: rgba(56, 189, 248, 0.44);
+  color: #7dd3fc;
+  box-shadow: none;
+}
+
+html.dark #apps-regular-resign-panel .cc-lookup-btn:hover {
+  background: #38bdf8;
+  color: #082f49;
+}
+
+/* Bordered Main Fields Group */
+#apps-regular-resign-panel .cc-form-grid.apps-deco-main-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px 8px;
+  align-items: end;
+  padding: 8px 9px;
+  border-radius: 11px;
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  background: rgba(248, 250, 252, 0.65);
+}
+
+html.dark #apps-regular-resign-panel .cc-form-grid.apps-deco-main-grid {
+  border-color: rgba(148, 163, 184, 0.22);
+  background: rgba(30, 41, 59, 0.34);
+}
+
+#apps-regular-resign-panel .cc-field {
+  gap: 3px;
+}
+
+#apps-regular-resign-panel .cc-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--text-secondary);
+}
+
+#apps-regular-resign-panel .cc-input {
+  min-height: 36px;
+  height: 36px;
+  padding: 5px 10px;
+  border-radius: 9px;
+  border: 1.25px solid rgba(15, 23, 42, 0.14);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 0.85rem;
+  line-height: 1.25;
+  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+}
+
+html.dark #apps-regular-resign-panel .cc-input {
+  border-color: rgba(148, 163, 184, 0.26);
+  background: rgba(15, 23, 42, 0.62);
+  color: #f1f5f9;
+}
+
+#apps-regular-resign-panel .cc-input:hover:not(:focus) {
+  border-color: rgba(3, 105, 161, 0.42);
+}
+
+#apps-regular-resign-panel .cc-input:focus {
+  border-color: #0284c7;
+  background: var(--bg-surface);
+  box-shadow: 0 0 0 2.5px rgba(14, 165, 233, 0.18);
+  outline: none;
+}
+
+html.dark #apps-regular-resign-panel .cc-input:focus {
+  border-color: #38bdf8;
+  background: rgba(15, 23, 42, 0.92);
+  box-shadow: 0 0 0 2.5px rgba(56, 189, 248, 0.24);
+}
+
+#apps-regular-resign-panel .cc-rank-input {
+  padding-right: 32px;
+}
+
+#apps-regular-resign-panel .cc-rank-toggle {
+  top: 3px;
+  right: 3px;
+  width: 28px;
+  height: 30px;
+  color: #0369a1;
+}
+
+html.dark #apps-regular-resign-panel .cc-rank-toggle {
+  color: #7dd3fc;
+}
+
+/* Bordered Presets & Reason Boxes */
+#apps-regular-resign-panel .apps-deco-section-box {
+  padding: 8px 9px;
+  border-radius: 11px;
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  background: rgba(248, 250, 252, 0.65);
+  gap: 5px;
+}
+
+html.dark #apps-regular-resign-panel .apps-deco-section-box {
+  border-color: rgba(148, 163, 184, 0.22);
+  background: rgba(30, 41, 59, 0.34);
+}
+
+#apps-regular-resign-panel .app-reg-preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+#apps-regular-resign-panel .app-reg-preset-btn {
+  width: auto;
+  min-height: 29px;
+  padding: 4px 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 0.71rem;
+  font-weight: 600;
+  line-height: 1.25;
+  transition: border-color 130ms ease, background-color 130ms ease, color 130ms ease, transform 110ms ease;
+}
+
+html.dark #apps-regular-resign-panel .app-reg-preset-btn {
+  border-color: rgba(148, 163, 184, 0.26);
+  background: rgba(15, 23, 42, 0.68);
+  color: #e2e8f0;
+}
+
+#apps-regular-resign-panel .app-reg-preset-btn:hover {
+  border-color: rgba(16, 185, 129, 0.5);
+  background: var(--accent-emerald-soft);
+}
+
+#apps-regular-resign-panel .app-reg-preset-btn:active {
+  transform: scale(0.96);
+}
+
+#apps-regular-resign-panel .app-reg-preset-btn.is-active {
+  border-color: var(--accent-emerald);
+  background: var(--accent-emerald-soft);
+  color: var(--accent-emerald-deep);
+  font-weight: 700;
+  box-shadow: 0 1px 4px rgba(16, 185, 129, 0.14);
+}
+
+html.dark #apps-regular-resign-panel .app-reg-preset-btn.is-active {
+  border-color: rgba(52, 211, 153, 0.65);
+  background: rgba(16, 185, 129, 0.22);
+  color: #6ee7b7;
+  box-shadow: none;
+}
+
+/* Compact Suggestions Dropdown */
+#apps-regular-resign-panel .cc-suggestions {
+  border-radius: 10px;
+  border: 1px solid rgba(3, 105, 161, 0.22);
+  box-shadow: 0 12px 24px rgba(15, 23, 42, 0.16);
+}
+
+html.dark #apps-regular-resign-panel .cc-suggestions {
+  border-color: rgba(56, 189, 248, 0.28);
+  box-shadow: 0 14px 28px rgba(2, 6, 23, 0.72);
+}
+
+#apps-regular-resign-panel .cc-suggestion-item {
+  min-height: 38px;
+  padding: 7px 10px;
+  font-size: 0.78rem;
+}
+
+/* Compact Bordered Action Bar */
+#apps-regular-resign-panel .cc-actions-bar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding-top: 9px;
+  margin-top: 1px;
+  border-top: 1px solid rgba(3, 105, 161, 0.14);
+}
+
+html.dark #apps-regular-resign-panel .cc-actions-bar {
+  border-top-color: rgba(56, 189, 248, 0.2);
+}
+
+#apps-regular-resign-panel .cc-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 40px;
+  height: 40px;
+  padding: 0 8px;
+  border-radius: 10px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: transform 110ms ease, box-shadow 140ms ease;
+}
+
+#apps-regular-resign-panel .cc-action-btn:active {
+  transform: scale(0.97);
+}
+
+#apps-regular-resign-panel #app-reg-share-btn {
+  box-shadow: 0 5px 12px -7px rgba(5, 150, 105, 0.65);
+}
+
+#apps-regular-resign-panel #app-reg-rankdown-official-btn {
+  min-height: 38px;
+  height: 38px;
+  font-size: 0.75rem;
+  border-style: dashed;
+}
+
+#apps-regular-resign-panel .cc-action-btn svg {
+  flex-shrink: 0;
+}
+
+/* Mobile & Android Compact Ergonomics */
+@media (max-width: 640px) {
+  #apps-regular-resign-panel .cc-form-card {
+    padding: 10px;
+    gap: 7px;
+    border-radius: 14px;
+  }
+
+  #apps-regular-resign-panel .cc-card-head {
+    margin: -10px -10px 0;
+    padding: 9px 10px;
+    border-radius: 12.5px 12.5px 0 0;
+  }
+
+  #apps-regular-resign-panel .cc-card-sub {
+    display: block;
+    font-size: 0.65rem;
+  }
+
+  #apps-regular-resign-panel .cc-form-grid.apps-deco-main-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+    padding: 8px;
+  }
+
+  #apps-regular-resign-panel .cc-input {
+    min-height: 39px;
+    height: 39px;
+    font-size: 14.5px;
+    padding: 6px 9px;
+  }
+
+  #apps-regular-resign-panel .cc-input.apps-deco-has-icon {
+    padding-left: 32px;
+  }
+
+  #apps-regular-resign-panel .cc-rank-input {
+    padding-right: 30px;
+  }
+
+  #apps-regular-resign-panel .cc-rank-toggle {
+    top: 4px;
+    height: 31px;
+  }
+
+  #apps-regular-resign-panel input[type="date"].cc-input,
+  #apps-regular-resign-panel input[type="month"].cc-input {
+    font-size: 12.5px;
+    padding: 5px 6px;
+  }
+
+  #apps-regular-resign-panel .cc-lookup-btn {
+    min-height: 39px;
+    height: 39px;
+    padding: 0 10px;
+  }
+
+  #apps-regular-resign-panel .app-reg-preset-btn {
+    min-height: 30px;
+    font-size: 0.7rem;
+    padding: 4px 8px;
+  }
+
+  #apps-regular-resign-panel .cc-action-btn {
+    min-height: 41px;
+    height: 41px;
+    font-size: 0.76rem;
+    padding: 0 6px;
+    gap: 4px;
+  }
+}
+
+@media (max-width: 340px) {
+  #apps-regular-resign-panel .cc-form-grid.apps-deco-main-grid,
+  #apps-regular-resign-panel .cc-actions-bar {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #apps-regular-resign-panel .cc-clear-btn,
+  #apps-regular-resign-panel .cc-lookup-btn,
+  #apps-regular-resign-panel .cc-input,
+  #apps-regular-resign-panel .app-reg-preset-btn,
+  #apps-regular-resign-panel .cc-action-btn {
+    transition: none;
+  }
+}
+
+
