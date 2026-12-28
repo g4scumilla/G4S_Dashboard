@@ -34,6 +34,22 @@
   --shadow-primary-btn: 0 6px 16px -4px rgba(5, 150, 105, 0.42);
   --font-sans: 'Plus Jakarta Sans', 'Noto Sans Bengali', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  /* Legacy alias tokens used across menu stylesheets */
+  --bg-page: #eef9f4;
+  --bg-surface-subtle: #f6fbf9;
+  --surface: #ffffff;
+  --surface-card: #ffffff;
+  --surface-alt: #f6fbf9;
+  --surface-subtle: #f6fbf9;
+  --card-bg: #ffffff;
+  --input-bg: #ffffff;
+  --border: #b7d2c6;
+  --border-subtle: #d5e6df;
+  --border-color: #b7d2c6;
+  --text: #0f172a;
+  --text-heading: #0f172a;
+  --text-color: #0f172a;
+  --primary: #2563eb;
 }
 
 html.dark {
@@ -64,6 +80,22 @@ html.dark {
   --success-border: #34d399;
   --success-text: #a7f3d0;
   --shadow-card: 0 4px 14px rgba(0, 0, 0, 0.35), 0 14px 30px -14px rgba(0, 0, 0, 0.55);
+  /* Legacy alias tokens resolved explicitly for dark theme scope */
+  --bg-page: #0b1411;
+  --bg-surface-subtle: #162821;
+  --surface: #111f1a;
+  --surface-card: #111f1a;
+  --surface-alt: #162821;
+  --surface-subtle: #162821;
+  --card-bg: #111f1a;
+  --input-bg: #0f172a;
+  --border: #2b4b3e;
+  --border-subtle: #213a30;
+  --border-color: #2b4b3e;
+  --text: #ecfdf5;
+  --text-heading: #ecfdf5;
+  --text-color: #ecfdf5;
+  --primary: #60a5fa;
 }
 
 *,
@@ -36070,5 +36102,39 @@ html.dark .dlr-item-notes {
   color: #cbd5e1;
 }
 
+/* ===== Missing dark-mode contrast overrides ===== */
+html.dark .wages-inline-link {
+  color: #60a5fa;
+}
 
+html.dark .mc-row-btn.is-danger {
+  color: #fca5a5;
+  border-color: rgba(248, 113, 113, 0.45);
+}
 
+html.dark .stabs-meta-tag {
+  background: rgba(146, 64, 14, 0.28);
+  border-color: rgba(252, 211, 77, 0.4);
+  color: #fde68a;
+}
+
+html.dark .att-banner-action-btn {
+  background: rgba(15, 23, 42, 0.72);
+  border-color: currentColor;
+}
+
+html.dark .mlog-status-text.is-success { color: #34d399; }
+html.dark .mlog-status-text.is-info { color: #60a5fa; }
+html.dark .mlog-status-text.is-warning { color: #fbbf24; }
+html.dark .mlog-status-text.is-error { color: #f87171; }
+
+html.dark .dlr-stat-lbl,
+html.dark .dlr-item-date,
+html.dark .dlr-tpl-label {
+  color: #94a3b8;
+}
+
+html.dark .dlr-stat.is-overdue .dlr-stat-num { color: #f87171; }
+html.dark .dlr-stat.is-soon .dlr-stat-num { color: #fbbf24; }
+html.dark .dlr-stat.is-upcoming .dlr-stat-num { color: #60a5fa; }
+html.dark .dlr-stat.is-done .dlr-stat-num { color: #34d399; }
