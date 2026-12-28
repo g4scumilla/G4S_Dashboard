@@ -228,7 +228,7 @@ function syncFormFromDraft() {
   }
 
   if (e.noticeGroup) {
-    const isResign = !d.reason || d.reason === 'resignation';
+    const isResign = d.reason === 'resignation';
     e.noticeGroup.classList.toggle('is-muted', !isResign);
   }
 
@@ -651,8 +651,8 @@ async function renderSheetToPdfPage(pdf, sourceEl, stage, addNewPage) {
   const imgData = canvas.toDataURL('image/jpeg', 0.92);
   const pageW = pdf.internal.pageSize.getWidth();
   const pageH = pdf.internal.pageSize.getHeight();
-  const marginTop = 13.2;
-  const marginBottom = 1.2;
+  const marginTop = 12;
+  const marginBottom = 12;
   const marginLeft = 13.2;
   const marginRight = 13.2;
   const maxW = pageW - marginLeft - marginRight;
@@ -915,7 +915,7 @@ export function initClearanceCertModule(deps = {}) {
       ccState.draft.reason = ccState.draft.reason === val ? '' : val;
       if (ccState.draft.reason === 'resignation' && !ccState.draft.writtenNotice) {
         ccState.draft.writtenNotice = 'no';
-      } else if (ccState.draft.reason && ccState.draft.reason !== 'resignation') {
+      } else if (ccState.draft.reason !== 'resignation') {
         ccState.draft.writtenNotice = '';
       }
       saveDraft();

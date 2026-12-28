@@ -30744,7 +30744,7 @@ html.dark .cc-a4-scroll {
   width: 750px;
   min-height: 1030px;
   margin: 0 auto;
-  padding: 36px 38px 34px;
+  padding: 36px 38px 40px;
   background: #ffffff;
   color: #000000;
   font-family: Georgia, 'Times New Roman', Times, serif;
@@ -31492,7 +31492,7 @@ html.dark .cc-a4-scroll {
 
 @page clearance-a4 {
   size: A4 portrait;
-  margin: 13.2mm 17.6mm 1.2mm 17.6mm;
+  margin: 12mm 17.6mm 12mm 17.6mm;
 }
 
 @media print {
@@ -31922,19 +31922,7 @@ html.dark .cc-a4-scroll {
     display: none !important;
   }
 
-  body.print-clearance-cert #tools-id-card-view,
-  body.print-clearance-cert #tools-attendance-view,
-  body.print-clearance-cert #tools-attendance-admin-view,
-  body.print-clearance-cert #tools-attendance-admin-settings-view,
-  body.print-clearance-cert #tools-training-view,
-  body.print-clearance-cert #tools-masterlogs-view,
-  body.print-clearance-cert #tools-guard-info-view,
-  body.print-clearance-cert #tools-backup-view,
-  body.print-clearance-cert #tools-pf-export-view,
-  body.print-clearance-cert #tools-script-runner-view,
-  body.print-clearance-cert #tools-recruitment-bill-view,
-  body.print-clearance-cert #tools-nominal-roll-view,
-  body.print-clearance-cert #tools-applications-view {
+  body.print-clearance-cert .tools-subview:not(#tools-clearance-cert-view) {
     display: none !important;
   }
 }
