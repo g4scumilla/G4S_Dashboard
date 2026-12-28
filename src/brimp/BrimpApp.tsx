@@ -4497,16 +4497,8 @@ export default function App({
               </div>
             </div>
 
-            {/* Convenient Quick-Jump Bar */}
+            {/* Minimal Quick Actions (Post Transaction is in the bottom + button; History is in All below) */}
             <div className="brimp-quick-strip" role="navigation" aria-label="BRIMP Quick Actions">
-              <button
-                type="button"
-                onClick={() => showPage('entry-page')}
-                className="brimp-quick-btn"
-              >
-                <i className="fa-solid fa-circle-plus"></i>
-                <span>New Entry</span>
-              </button>
               <button
                 type="button"
                 onClick={() => showPage('users-page')}
@@ -4514,46 +4506,6 @@ export default function App({
               >
                 <i className="fa-solid fa-users"></i>
                 <span>Balances</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => showPage('staff-mgmt-page')}
-                className="brimp-quick-btn"
-              >
-                <i className="fa-solid fa-user-gear"></i>
-                <span>Staff</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => showPage('history-page')}
-                className="brimp-quick-btn"
-              >
-                <i className="fa-solid fa-clock-rotate-left"></i>
-                <span>History</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => showPage('reports-page')}
-                className="brimp-quick-btn"
-              >
-                <i className="fa-solid fa-file-lines"></i>
-                <span>Reports</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => showPage('trxid-lookup-page')}
-                className="brimp-quick-btn"
-              >
-                <i className="fa-solid fa-magnifying-glass"></i>
-                <span>Lookup</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => showPage('settings-page')}
-                className="brimp-quick-btn"
-              >
-                <i className="fa-solid fa-database"></i>
-                <span>Backup</span>
               </button>
               <button
                 type="button"
