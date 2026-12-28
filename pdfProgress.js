@@ -206,6 +206,7 @@ export function startPdfProgress(opts = {}) {
     finish(finalDetail = 'Ready!') {
       if (finished || state.activeTask !== task) return;
       finished = true;
+      state.activeTask = null;
       clearTimers();
       if (!cancelled) {
         renderProgress(100, finalDetail);
@@ -213,7 +214,8 @@ export function startPdfProgress(opts = {}) {
       if (cancelled) {
         hideModal();
       } else {
-        setTimeout(() => {
+        state.autoFinishTimer = setTimeout(() => {
+          state.autoFinishTimer = null;
           if (!state.activeTask) hideModal();
         }, 80);
       }
@@ -420,6 +422,7 @@ export async function deliverExportFile({
   // Share mode (default)
   if (bridge && typeof bridge.saveBase64File === 'function') {
     const encoded = await resolveDataUrl();
+    if (!state.activeTask) hideModal();
     if (encoded) {
       bridge.saveBase64File(encoded, safeName, safeMime);
       return 'shared';
@@ -433,6 +436,7 @@ export async function deliverExportFile({
       const canShare =
         typeof navigator.canShare === 'function' ? navigator.canShare({ files: [file] }) : true;
       if (canShare) {
+        if (!state.activeTask) hideModal();
         await navigator.share({
           files: [file],
           title: title || safeName,
@@ -442,11 +446,13 @@ export async function deliverExportFile({
       }
     } catch (err) {
       if (err && err.name === 'AbortError') {
+        if (!state.activeTask) hideModal();
         return 'cancelled';
       }
     }
   }
 
+  if (!state.activeTask) hideModal();
   if (pdf && typeof pdf.save === 'function' && !blob) {
     pdf.save(safeName);
     return 'saved';

@@ -30469,6 +30469,7 @@ html.dark .cc-sug-inactive-tag {
 
 .cc-tick-group.is-muted {
   opacity: 0.55;
+  pointer-events: none;
 }
 
 .cc-tick-row {
@@ -30657,10 +30658,21 @@ html.dark .cc-sug-inactive-tag {
   color: var(--text-muted);
 }
 
+.cc-bitem-ctrl {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  min-width: 0;
+}
+
 .cc-bitem-input {
+  flex: 1 1 0;
   width: 100%;
+  min-width: 0;
   min-height: 36px;
-  padding: 6px 8px;
+  padding: 6px;
+  text-align: center;
+  font-weight: 700;
 }
 
 .cc-bitem-input::placeholder {
@@ -30669,7 +30681,44 @@ html.dark .cc-sug-inactive-tag {
   font-weight: 600;
 }
 
-@media (max-width: 400px) {
+.cc-bitem-quick {
+  display: inline-flex;
+  align-items: stretch;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.cc-bitem-qbtn {
+  min-width: 30px;
+  height: 36px;
+  padding: 0 6px;
+  border-radius: 8px;
+  border: 1.5px solid var(--border-hairline);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: border-color 130ms ease, background-color 130ms ease, color 130ms ease;
+}
+
+.cc-bitem-qbtn:hover {
+  border-color: var(--accent-emerald-border);
+  color: var(--text-primary);
+}
+
+.cc-bitem-qbtn.is-active {
+  border-color: var(--accent-emerald);
+  background: var(--accent-emerald-soft);
+  color: var(--accent-emerald-deep);
+}
+
+@media (max-width: 460px) {
   .cc-bitem-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -32263,7 +32312,15 @@ html.dark #tools-clearance-cert-view .cc-form-card {
 #tools-clearance-cert-view .cc-bitem-input {
   min-height: 34px;
   height: 34px;
-  padding: 4px 8px;
+  padding: 4px 6px;
+}
+
+#tools-clearance-cert-view .cc-bitem-qbtn {
+  min-width: 28px;
+  height: 34px;
+  border-width: 1px;
+  border-radius: 7px;
+  font-size: 0.75rem;
 }
 
 .app-reg-preset-row {

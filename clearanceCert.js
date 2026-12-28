@@ -34,6 +34,7 @@ const ccState = {
   pdfBusy: false,
   endpointUnsupported: false,
   recruitmentCache: null,
+  lastLoadedClock: '',
   draft: {
     name: '',
     mobile: '',
@@ -200,6 +201,8 @@ function syncFormFromDraft() {
     if (input) input.value = d[item.key] || '';
   });
 
+  syncQtyQuickButtons();
+
   const noItemsOn = d.noItemsDeposited === '1';
   if (e.noItemsBtn) {
     e.noItemsBtn.classList.toggle('is-active', noItemsOn);
@@ -230,6 +233,11 @@ function syncFormFromDraft() {
   if (e.noticeGroup) {
     const isResign = d.reason === 'resignation';
     e.noticeGroup.classList.toggle('is-muted', !isResign);
+    if (Array.isArray(e.noticeBtns)) {
+      e.noticeBtns.forEach((btn) => {
+        btn.disabled = !isResign;
+      });
+    }
   }
 
   if (e.moreSummaryMeta) {
@@ -351,8 +359,21 @@ function renderBranchItemsP2() {
   }
 }
 
+function syncQtyQuickButtons() {
+  const btns = ccState.els.qtyQuickBtns;
+  if (!Array.isArray(btns)) return;
+  btns.forEach((btn) => {
+    const target = btn.getAttribute('data-cc-qty-target') || '';
+    const val = btn.getAttribute('data-cc-qty-val') || '';
+    const active = Boolean(target && val && ccState.draft[target] === val);
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+  });
+}
+
 function readFieldChange(key, value) {
   ccState.draft[key] = String(value ?? '');
+  syncQtyQuickButtons();
   saveDraft();
   renderA4Sheet();
 }
@@ -524,8 +545,8 @@ async function runAutoFill(rawClock) {
     }
 
     if (found) {
-      const hadClock = cleanVal(ccState.draft.clock) !== '';
-      const switchingGuard = !sameClock(ccState.draft.clock, fill.clock);
+      const hadPreviousGuard = Boolean(cleanVal(ccState.lastLoadedClock));
+      const switchingGuard = hadPreviousGuard && !sameClock(ccState.lastLoadedClock, fill.clock);
       ccState.draft.clock = fill.clock;
       if (switchingGuard || fill.name) ccState.draft.name = fill.name;
       if (switchingGuard || fill.mobile) ccState.draft.mobile = fill.mobile;
@@ -534,11 +555,13 @@ async function runAutoFill(rawClock) {
       if (!ccState.draft.region) {
         ccState.draft.region = 'Cumilla';
       }
-      if (switchingGuard && hadClock) {
+      if (switchingGuard) {
+        ccState.draft.lastDutyDate = '';
         ccState.draft.reason = 'resignation';
         ccState.draft.writtenNotice = 'no';
         ccState.draft.comment = '';
       }
+      ccState.lastLoadedClock = fill.clock;
       saveDraft();
       syncFormFromDraft();
       renderA4Sheet();
@@ -555,6 +578,7 @@ async function runAutoFill(rawClock) {
 }
 
 function resetForm() {
+  ccState.lastLoadedClock = '';
   ccState.draft = {
     name: '',
     mobile: '',
@@ -717,8 +741,9 @@ async function downloadPdf(mode = 'download') {
     const fileName = buildPdfFileName();
     if (pdfTask) pdfTask.finish(mode === 'share' ? 'Ready to Share!' : 'PDF Ready!');
 
+    let deliveryOutcome = 'saved';
     if (pdfProg && typeof pdfProg.deliverFile === 'function') {
-      await pdfProg.deliverFile({
+      deliveryOutcome = await pdfProg.deliverFile({
         mode,
         pdf,
         fileName,
@@ -728,6 +753,11 @@ async function downloadPdf(mode = 'download') {
       });
     } else {
       pdf.save(fileName);
+    }
+
+    if (deliveryOutcome === 'cancelled') {
+      showBanner('', '');
+      return;
     }
 
     showBanner('success', tr('cc.pdfSaved', 'PDF ready: {file}', { file: fileName }), { autoMs: 3200 });
@@ -788,6 +818,7 @@ export function initClearanceCertModule(deps = {}) {
       acc[item.key] = $(item.id);
       return acc;
     }, {}),
+    qtyQuickBtns: Array.from(document.querySelectorAll('[data-cc-qty-target]')),
     noticeGroup: $('cc-notice-group'),
     reasonBtns: Array.from(document.querySelectorAll('[data-cc-reason]')),
     noticeBtns: Array.from(document.querySelectorAll('[data-cc-notice]')),
@@ -820,6 +851,7 @@ export function initClearanceCertModule(deps = {}) {
   if (!ccState.els.view) return;
   ccState.initialized = true;
   loadDraft();
+  ccState.lastLoadedClock = cleanVal(ccState.draft.clock);
   // Always start with today's date, clean default Branch/Leave/Notice, and empty Remarks on load
   ccState.draft.resignSubDate = getTodayIso();
   ccState.draft.region = 'Cumilla';
@@ -924,11 +956,29 @@ export function initClearanceCertModule(deps = {}) {
     });
   });
 
-  // Written notice ticks (mutually exclusive toggle)
+  // Written notice ticks (mutually exclusive toggle, only active for Resignation)
   ccState.els.noticeBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
+      if (ccState.draft.reason !== 'resignation') return;
       const val = btn.getAttribute('data-cc-notice') || '';
       ccState.draft.writtenNotice = ccState.draft.writtenNotice === val ? '' : val;
+      saveDraft();
+      syncFormFromDraft();
+      renderA4Sheet();
+    });
+  });
+
+  // Quick Qty suggestion buttons (1 & 2) for Page 2 Branch Issued Items
+  ccState.els.qtyQuickBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (ccState.draft.noItemsDeposited === '1') return;
+      const target = btn.getAttribute('data-cc-qty-target') || '';
+      const val = btn.getAttribute('data-cc-qty-val') || '';
+      if (!target || !val) return;
+      const nextVal = ccState.draft[target] === val ? '' : val;
+      ccState.draft[target] = nextVal;
+      const input = ccState.els.branchInputs && ccState.els.branchInputs[target];
+      if (input) input.value = nextVal;
       saveDraft();
       syncFormFromDraft();
       renderA4Sheet();

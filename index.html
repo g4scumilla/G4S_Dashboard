@@ -8739,39 +8739,93 @@ Best regards,</textarea>
                   <div id="cc-bitem-grid" class="cc-bitem-grid">
                     <div class="cc-bitem-cell">
                       <label for="cc-qty-shirt" class="cc-bitem-name">Shirt <span class="cc-bitem-unit">(pcs)</span></label>
-                      <input id="cc-qty-shirt" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" class="cc-input cc-bitem-input" placeholder="1" data-cc-item="shirt" />
+                      <div class="cc-bitem-ctrl">
+                        <input id="cc-qty-shirt" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" class="cc-input cc-bitem-input" placeholder="1" data-cc-item="shirt" />
+                        <div class="cc-bitem-quick" role="group" aria-label="Shirt quick quantity">
+                          <button type="button" class="cc-bitem-qbtn" data-cc-qty-target="qtyShirt" data-cc-qty-val="1" aria-pressed="false">1</button>
+                          <button type="button" class="cc-bitem-qbtn" data-cc-qty-target="qtyShirt" data-cc-qty-val="2" aria-pressed="false">2</button>
+                        </div>
+                      </div>
                     </div>
                     <div class="cc-bitem-cell">
                       <label for="cc-qty-trouser" class="cc-bitem-name">Trouser <span class="cc-bitem-unit">(pcs)</span></label>
-                      <input id="cc-qty-trouser" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" class="cc-input cc-bitem-input" placeholder="1" data-cc-item="trouser" />
+                      <div class="cc-bitem-ctrl">
+                        <input id="cc-qty-trouser" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" class="cc-input cc-bitem-input" placeholder="1" data-cc-item="trouser" />
+                        <div class="cc-bitem-quick" role="group" aria-label="Trouser quick quantity">
+                          <button type="button" class="cc-bitem-qbtn" data-cc-qty-target="qtyTrouser" data-cc-qty-val="1" aria-pressed="false">1</button>
+                          <button type="button" class="cc-bitem-qbtn" data-cc-qty-target="qtyTrouser" data-cc-qty-val="2" aria-pressed="false">2</button>
+                        </div>
+                      </div>
                     </div>
                     <div class="cc-bitem-cell">
                       <label for="cc-qty-boot" class="cc-bitem-name">Boot <span class="cc-bitem-unit">(pair)</span></label>
-                      <input id="cc-qty-boot" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" class="cc-input cc-bitem-input" placeholder="0" data-cc-item="boot" />
+                      <div class="cc-bitem-ctrl">
+                        <input id="cc-qty-boot" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" class="cc-input cc-bitem-input" placeholder="0" data-cc-item="boot" />
+                        <div class="cc-bitem-quick" role="group" aria-label="Boot quick quantity">
+                          <button type="button" class="cc-bitem-qbtn" data-cc-qty-target="qtyBoot" data-cc-qty-val="1" aria-pressed="false">1</button>
+                          <button type="button" class="cc-bitem-qbtn" data-cc-qty-target="qtyBoot" data-cc-qty-val="2" aria-pressed="false">2</button>
+                        </div>
+                      </div>
                     </div>
                     <div class="cc-bitem-cell">
                       <label for="cc-qty-cap" class="cc-bitem-name">Cap <span class="cc-bitem-unit">(pcs)</span></label>
-                      <input id="cc-qty-cap" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" class="cc-input cc-bitem-input" placeholder="0" data-cc-item="cap" />
+                      <div class="cc-bitem-ctrl">
+                        <input id="cc-qty-cap" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" class="cc-input cc-bitem-input" placeholder="0" data-cc-item="cap" />
+                        <div class="cc-bitem-quick" role="group" aria-label="Cap quick quantity">
+                          <button type="button" class="cc-bitem-qbtn" data-cc-qty-target="qtyCap" data-cc-qty-val="1" aria-pressed="false">1</button>
+                          <button type="button" class="cc-bitem-qbtn" data-cc-qty-target="qtyCap" data-cc-qty-val="2" aria-pressed="false">2</button>
+                        </div>
+                      </div>
                     </div>
                     <div class="cc-bitem-cell">
                       <label for="cc-qty-lanyard" class="cc-bitem-name">Lanyard <span class="cc-bitem-unit">(pcs)</span></label>
-                      <input id="cc-qty-lanyard" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" class="cc-input cc-bitem-input" placeholder="0" data-cc-item="lanyard" />
+                      <div class="cc-bitem-ctrl">
+                        <input id="cc-qty-lanyard" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" class="cc-input cc-bitem-input" placeholder="0" data-cc-item="lanyard" />
+                        <div class="cc-bitem-quick" role="group" aria-label="Lanyard quick quantity">
+                          <button type="button" class="cc-bitem-qbtn" data-cc-qty-target="qtyLanyard" data-cc-qty-val="1" aria-pressed="false">1</button>
+                          <button type="button" class="cc-bitem-qbtn" data-cc-qty-target="qtyLanyard" data-cc-qty-val="2" aria-pressed="false">2</button>
+                        </div>
+                      </div>
                     </div>
                     <div class="cc-bitem-cell">
                       <label for="cc-qty-whistle" class="cc-bitem-name">Whistle <span class="cc-bitem-unit">(pcs)</span></label>
-                      <input id="cc-qty-whistle" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" class="cc-input cc-bitem-input" placeholder="0" data-cc-item="whistle" />
+                      <div class="cc-bitem-ctrl">
+                        <input id="cc-qty-whistle" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" class="cc-input cc-bitem-input" placeholder="0" data-cc-item="whistle" />
+                        <div class="cc-bitem-quick" role="group" aria-label="Whistle quick quantity">
+                          <button type="button" class="cc-bitem-qbtn" data-cc-qty-target="qtyWhistle" data-cc-qty-val="1" aria-pressed="false">1</button>
+                          <button type="button" class="cc-bitem-qbtn" data-cc-qty-target="qtyWhistle" data-cc-qty-val="2" aria-pressed="false">2</button>
+                        </div>
+                      </div>
                     </div>
                     <div class="cc-bitem-cell">
                       <label for="cc-qty-jacket" class="cc-bitem-name">Jacket <span class="cc-bitem-unit">(pcs)</span></label>
-                      <input id="cc-qty-jacket" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" class="cc-input cc-bitem-input" placeholder="0" data-cc-item="jacket" />
+                      <div class="cc-bitem-ctrl">
+                        <input id="cc-qty-jacket" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" class="cc-input cc-bitem-input" placeholder="0" data-cc-item="jacket" />
+                        <div class="cc-bitem-quick" role="group" aria-label="Jacket quick quantity">
+                          <button type="button" class="cc-bitem-qbtn" data-cc-qty-target="qtyJacket" data-cc-qty-val="1" aria-pressed="false">1</button>
+                          <button type="button" class="cc-bitem-qbtn" data-cc-qty-target="qtyJacket" data-cc-qty-val="2" aria-pressed="false">2</button>
+                        </div>
+                      </div>
                     </div>
                     <div class="cc-bitem-cell">
                       <label for="cc-qty-safety-vest" class="cc-bitem-name">Safety Vest <span class="cc-bitem-unit">(pcs)</span></label>
-                      <input id="cc-qty-safety-vest" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" class="cc-input cc-bitem-input" placeholder="0" data-cc-item="safetyVest" />
+                      <div class="cc-bitem-ctrl">
+                        <input id="cc-qty-safety-vest" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" class="cc-input cc-bitem-input" placeholder="0" data-cc-item="safetyVest" />
+                        <div class="cc-bitem-quick" role="group" aria-label="Safety Vest quick quantity">
+                          <button type="button" class="cc-bitem-qbtn" data-cc-qty-target="qtySafetyVest" data-cc-qty-val="1" aria-pressed="false">1</button>
+                          <button type="button" class="cc-bitem-qbtn" data-cc-qty-target="qtySafetyVest" data-cc-qty-val="2" aria-pressed="false">2</button>
+                        </div>
+                      </div>
                     </div>
                     <div class="cc-bitem-cell">
                       <label for="cc-qty-gp-sim" class="cc-bitem-name">GP SIM <span class="cc-bitem-unit">(pcs)</span></label>
-                      <input id="cc-qty-gp-sim" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" class="cc-input cc-bitem-input" placeholder="0" data-cc-item="gpSim" />
+                      <div class="cc-bitem-ctrl">
+                        <input id="cc-qty-gp-sim" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" class="cc-input cc-bitem-input" placeholder="0" data-cc-item="gpSim" />
+                        <div class="cc-bitem-quick" role="group" aria-label="GP SIM quick quantity">
+                          <button type="button" class="cc-bitem-qbtn" data-cc-qty-target="qtyGpSim" data-cc-qty-val="1" aria-pressed="false">1</button>
+                          <button type="button" class="cc-bitem-qbtn" data-cc-qty-target="qtyGpSim" data-cc-qty-val="2" aria-pressed="false">2</button>
+                        </div>
+                      </div>
                     </div>
                   </div>
                 </div>
