@@ -645,7 +645,7 @@ async function fetchClientsFromSheet(silent = false) {
     } else if (data && data.code === 'UNKNOWN_ACTION') {
       updateSheetBadge('warn', tr('mc.redeployNeeded', 'Redeploy Apps Script'));
       if (!silent) {
-        showBanner('info', tr('mc.redeployMsg', 'Update & redeploy AttendanceCode.gs in Apps Script to create the "Mushak Challan 6.6" tab. Local cache is active meanwhile.'));
+        showBanner('info', tr('mc.redeployMsg', 'Update & redeploy AppsScript.gs in Apps Script to create the "Mushak Challan 6.6" tab. Local cache is active meanwhile.'));
       }
     } else {
       updateSheetBadge('error', tr('mc.syncFailedShort', 'Sync failed'));
@@ -724,7 +724,7 @@ async function saveClientToSheet() {
     } else if (data && data.code === 'UNKNOWN_ACTION') {
       saveLocalClientFallback(payload);
       updateSheetBadge('warn', tr('mc.redeployNeeded', 'Redeploy Apps Script'));
-      showBanner('info', tr('mc.savedLocalRedeploy', 'Saved locally for now. Redeploy AttendanceCode.gs in Apps Script to sync into the "Mushak Challan 6.6" sheet tab.'));
+      showBanner('info', tr('mc.savedLocalRedeploy', 'Saved locally for now. Redeploy AppsScript.gs in Apps Script to sync into the "Mushak Challan 6.6" sheet tab.'));
     } else {
       showBanner('error', (data && data.message) || tr('mc.saveFailed', 'Could not save client to Google Sheet.'));
     }

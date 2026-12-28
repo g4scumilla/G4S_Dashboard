@@ -456,7 +456,7 @@ async function runTask(task) {
     } else {
       const errCode = String((payload && payload.code) || (innerResult && innerResult.code) || '');
       const errMsg = errCode === 'TASK_NOT_FOUND'
-        ? tr('srun.bankDeployHint', 'Update and redeploy AttendanceCode.gs in Apps Script first, then tap Run again.')
+        ? tr('srun.bankDeployHint', 'Update and redeploy AppsScript.gs in Apps Script first, then tap Run again.')
         : ((innerResult && innerResult.message) || payload?.message || tr('srun.runFailed', 'Task failed.'));
       showBanner('error', errMsg);
     }

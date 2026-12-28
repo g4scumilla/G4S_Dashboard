@@ -2,7 +2,7 @@
  * Developer Deadline Reminders Module (deadlineReminders.js)
  * Features:
  *  - Tracks recurring branch deadlines (Mushak-6.6, PF cycle, wages, backups, contracts)
- *  - Persists to Google Sheet tab "Deadline Reminders" via AttendanceCode.gs
+ *  - Persists to Google Sheet tab "Deadline Reminders" via AppsScript.gs
  *  - Instant localStorage cache/fallback so it works even before Apps Script redeploy
  *  - One-tap Complete automatically advances recurring due dates to the next cycle
  *  - Updates live due-count badge on the Developer Controls menu card
@@ -411,7 +411,7 @@ async function syncFromSheet(showToast = false) {
     if (err?.code === 'UNKNOWN_ACTION' || /unsupported action/i.test(msg)) {
       showBanner(
         'warn',
-        tr('dlr.needRedeploy', 'Using local device storage. Redeploy AttendanceCode.gs to sync with the "Deadline Reminders" Google Sheet tab.')
+        tr('dlr.needRedeploy', 'Using local device storage. Redeploy AppsScript.gs to sync with the "Deadline Reminders" Google Sheet tab.')
       );
     } else if (msg && msg !== 'NO_SCRIPT_URL') {
       showBanner('warn', tr('dlr.offlineCache', 'Using saved local reminders ({msg}).', { msg }));
@@ -459,7 +459,7 @@ async function saveItemToStore(item, successMsg) {
     if (err?.code === 'UNKNOWN_ACTION' || /unsupported action/i.test(msg)) {
       showBanner(
         'warn',
-        tr('dlr.savedLocalRedeploy', 'Saved on this device. Redeploy AttendanceCode.gs to sync with the "Deadline Reminders" sheet tab.')
+        tr('dlr.savedLocalRedeploy', 'Saved on this device. Redeploy AppsScript.gs to sync with the "Deadline Reminders" sheet tab.')
       );
     } else {
       showBanner('warn', tr('dlr.savedLocalOnly', 'Saved on this device (sheet sync unavailable right now).'));

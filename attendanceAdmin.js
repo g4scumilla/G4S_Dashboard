@@ -35,7 +35,7 @@ import {
 const STORAGE_ATT_DATA_KEY = 'g4s_cumilla_patrol_user_v2';
 const STORAGE_ATT_URL_KEY = 'g4s_att_apps_script_url';
 
-// Optional: paste your deployed AttendanceCode.gs Web App /exec URL here
+// Optional: paste your deployed AppsScript.gs Web App /exec URL here
 const ATTENDANCE_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwBMnDoMwWe6hfbB-pCsxMgfk-TZDI1yXfxovpT9VSoF4gteW5HxNx0j_T30m7pxtisKA/exec';
 
 const STORAGE_ATA_USERS_KEY = 'g4s_ata_admin_users_v1';
@@ -1633,7 +1633,7 @@ async function refreshSheetQuota() {
       const statusEl = box.querySelector('[data-sheet-status]');
       if (statusEl) {
         statusEl.textContent = data?.code === 'UNKNOWN_ACTION'
-          ? 'Push latest AttendanceCode.gs to GitHub (auto-sync) to enable live Sheet quota.'
+          ? 'Push latest AppsScript.gs to GitHub (auto-sync) to enable live Sheet quota.'
           : (data?.message || 'Sheet quota unavailable from Apps Script.');
       }
     });
@@ -1755,7 +1755,7 @@ async function refreshRuntimeQuota() {
       const statusEl = box.querySelector('[data-runtime-status]');
       if (statusEl) {
         statusEl.textContent = data?.code === 'UNKNOWN_ACTION'
-          ? 'Push latest AttendanceCode.gs to GitHub (auto-sync) to enable live Runtime quota.'
+          ? 'Push latest AppsScript.gs to GitHub (auto-sync) to enable live Runtime quota.'
           : (data?.message || 'Runtime quota unavailable from Apps Script.');
       }
     });
@@ -7271,7 +7271,7 @@ export function initAttendanceAdminModule(portalRef) {
       } else if (ataEls.driveStatus) {
         ataEls.driveStatus.textContent =
           res?.code === 'UNKNOWN_ACTION'
-            ? 'Redeploy AttendanceCode.gs once as a new Web App version to view live Drive usage.'
+            ? 'Redeploy AppsScript.gs once as a new Web App version to view live Drive usage.'
             : `Drive storage unavailable (${res?.message || 'check Apps Script URL'}).`;
       }
     } catch (err) {
@@ -7388,7 +7388,7 @@ export function initAttendanceAdminModule(portalRef) {
           if (ataEls.cleanupSheetNote) {
             const noteMsg =
               sheetPreview?.code === 'UNKNOWN_ACTION'
-                ? 'Update your Google Apps Script (AttendanceCode.gs) deployment once to include Sheet & Drive cleanup on this same date.'
+                ? 'Update your Google Apps Script (AppsScript.gs) deployment once to include Sheet & Drive cleanup on this same date.'
                 : `Sheet/Drive scan unavailable (${sheetPreview?.message || 'check Apps Script URL'}). Firebase layers can still be cleaned.`;
             ataEls.cleanupSheetNote.textContent = noteMsg;
             ataEls.cleanupSheetNote.classList.remove('hidden');
@@ -7570,7 +7570,7 @@ export function initAttendanceAdminModule(portalRef) {
             );
           }
           if (sheetRes.supportsLayers !== true) {
-            lines.push('Tip: Redeploy AttendanceCode.gs once so per-layer filtering (L3–L5) runs selectively on the server.');
+            lines.push('Tip: Redeploy AppsScript.gs once so per-layer filtering (L3–L5) runs selectively on the server.');
           }
           if (sheetRes.driveStorage) {
             applyDriveStorageSummary(sheetRes.driveStorage);
@@ -7579,7 +7579,7 @@ export function initAttendanceAdminModule(portalRef) {
           }
         } else {
           lines.push(
-            `Google Sheet & Drive: skipped (${sheetRes?.code === 'UNKNOWN_ACTION' ? 'update & redeploy AttendanceCode.gs first' : (sheetRes?.message || 'unavailable')})`
+            `Google Sheet & Drive: skipped (${sheetRes?.code === 'UNKNOWN_ACTION' ? 'update & redeploy AppsScript.gs first' : (sheetRes?.message || 'unavailable')})`
           );
         }
 

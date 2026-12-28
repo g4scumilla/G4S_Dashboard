@@ -1,6 +1,6 @@
 /**
  * G4S Cumilla Branch — Patrol Officers Attendance & Operations
- * Google Apps Script Backend (AttendanceCode.gs)
+ * Google Apps Script Backend (AppsScript.gs)
  *
  * Google Sheet + Apps Script Web App for Attendance Logs, Drive Selfie Storage & Email Reports.
  * (Officer/Admin logins, user profiles, and saved email recipient lists are managed in Firebase.)

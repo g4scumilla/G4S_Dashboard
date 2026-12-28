@@ -1,6 +1,6 @@
 /**
  * PF List Tab HR Export Module (pfExport.js)
- * Reads the merged "List" tab from AttendanceCode.gs and exports HR-ready
+ * Reads the merged "List" tab from AppsScript.gs and exports HR-ready
  * Excel (.xlsx), CSV (.csv), and PDF (.pdf) reports right from Android or Desktop.
  */
 

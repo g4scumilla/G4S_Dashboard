@@ -42,7 +42,7 @@ Mobile-first bilingual (**English / বাংলা**) web and Android WebView p
 - `training.js`, `trainingData.js` — Branch training records and reporting
 - `masterlogs.js`, `scriptRunner.js` — Audit logs and admin Apps Script task runner
 - `src/firebaseClient.ts`, `firestore.rules` — Firebase Firestore client and security rules
-- `AttendanceCode.gs`, `appsscript-attendance.json` — Google Apps Script backend (deploy to Google Apps Script; not served to browser)
+- `AppsScript.gs`, `appsscript-attendance.json` — Google Apps Script backend (deploy to Google Apps Script; not served to browser)
 - `android-webview/` — Android WebView wrapper project for APK builds
 - `.github/workflows/deploy-attendance-script.yml` — Automated Apps Script deployment via `clasp`
 - `.github/workflows/release-apk.yml` — Automated Android APK build and GitHub Release publishing
@@ -52,23 +52,23 @@ Mobile-first bilingual (**English / বাংলা**) web and Android WebView p
 
 ## Setup & Deployment
 
-### 1. Deploy Google Apps Script (`AttendanceCode.gs`)
+### 1. Deploy Google Apps Script (`AppsScript.gs`)
 
 #### Option A: Automated via GitHub Actions (Recommended)
-Pushing changes to `AttendanceCode.gs` or `appsscript-attendance.json` on `main`/`master` triggers `.github/workflows/deploy-attendance-script.yml` (syntax-checked via Node.js). Configure these GitHub Repository Secrets:
+Pushing changes to `AppsScript.gs` or `appsscript-attendance.json` on `main`/`master` triggers `.github/workflows/deploy-attendance-script.yml` (syntax-checked via Node.js). Configure these GitHub Repository Secrets:
 - `CLASP_RC_JSON`
 - `ATTENDANCE_SCRIPT_ID`
 
 #### Option B: Manual Update from Browser (Android / Desktop)
 1. Open the target Google Spreadsheet and go to **Extensions → Apps Script** (enable **Desktop site** on Android Chrome if needed).
-2. Replace the script editor contents with `AttendanceCode.gs` and save (`Ctrl+S`).
+2. Replace the script editor contents with `AppsScript.gs` and save (`Ctrl+S`).
 3. Click **Deploy → Manage deployments** (or **New deployment → Web app**):
    - **Execute as**: `Me`
    - **Who has access**: `Anyone`
 4. Authorize requested Google Sheets / Drive / Gmail permissions if prompted, then copy the `/exec` Web App URL.
 5. Update `APPS_SCRIPT_URL` in `script.js` (or connect it inside the portal's backend settings).
 
-> **Important:** Whenever `AttendanceCode.gs` is modified (for example, new Nominal Roll or `User Saved Guards` endpoints), redeploy the Apps Script Web App so live API requests use the latest version.
+> **Important:** Whenever `AppsScript.gs` is modified (for example, new Nominal Roll or `User Saved Guards` endpoints), redeploy the Apps Script Web App so live API requests use the latest version.
 
 ---
 

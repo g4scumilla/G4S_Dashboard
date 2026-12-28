@@ -1755,7 +1755,7 @@ async function loadLiveStats(options = {}) {
         if (state.els.keyCard) state.els.keyCard.classList.remove('hidden');
       }
       const msg = code === 'TASK_NOT_FOUND'
-        ? tr('stabs.redeployHint', 'Push your updated AttendanceCode.gs and wait for sync, then tap Refresh again.')
+        ? tr('stabs.redeployHint', 'Push your updated AppsScript.gs and wait for sync, then tap Refresh again.')
         : String((inner && inner.message) || (payload && payload.message) || tr('srun.runFailed', 'Failed to load tabs.'));
       showBanner('error', msg);
     }

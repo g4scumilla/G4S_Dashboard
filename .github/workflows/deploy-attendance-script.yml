@@ -6,7 +6,7 @@ on:
       - main
       - master
     paths:
-      - 'AttendanceCode.gs'
+      - 'AppsScript.gs'
       - 'appsscript-attendance.json'
       - '.github/workflows/deploy-attendance-script.yml'
   workflow_dispatch:
@@ -28,11 +28,11 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Check AttendanceCode.gs syntax
+      - name: Check AppsScript.gs syntax
         shell: bash
         run: |
-          node --input-type=commonjs --check < AttendanceCode.gs
-          echo "AttendanceCode.gs syntax check passed."
+          node --input-type=commonjs --check < AppsScript.gs
+          echo "AppsScript.gs syntax check passed."
 
       - name: Validate required GitHub Secrets
         id: check_secrets
@@ -75,7 +75,7 @@ jobs:
           rm -rf "$STAGE_DIR"
           mkdir -p "$STAGE_DIR"
 
-          cp AttendanceCode.gs "$STAGE_DIR/Code.gs"
+          cp AppsScript.gs "$STAGE_DIR/Code.gs"
           cp appsscript-attendance.json "$STAGE_DIR/appsscript.json"
 
           SCRIPT_ID="$(printf '%s' "$ATTENDANCE_SCRIPT_ID" | tr -d '[:space:]')"
@@ -88,7 +88,7 @@ jobs:
 
           cd "$STAGE_DIR"
           clasp push --force
-          echo "Successfully pushed AttendanceCode.gs -> Apps Script ($SCRIPT_ID)."
+          echo "Successfully pushed AppsScript.gs -> Apps Script ($SCRIPT_ID)."
 
           DEPLOY_ID="$(printf '%s' "$ATTENDANCE_DEPLOYMENT_ID" | tr -d '[:space:]')"
           DESC="Auto-deploy ${SHORT_SHA:0:7} from GitHub"
