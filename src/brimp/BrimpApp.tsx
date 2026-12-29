@@ -3595,47 +3595,56 @@ export default function App({
                       return (
                         <div className="rounded-xl bg-[var(--bg-card)] border-[1.5px] border-[var(--border-strong)] overflow-hidden">
                           {/* Compact Centered Header */}
-                          <div className="px-3 pt-2.5 pb-2 text-center border-b border-[var(--border-strong)] flex flex-col items-center">
+                          <div className="px-3 pt-2 pb-1.5 text-center bg-[var(--bg-main)] border-b border-[var(--border-strong)] flex flex-col items-center">
                             <span className="w-7 h-7 rounded-lg bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent)] flex items-center justify-center mb-1">
                               <i className="fa-solid fa-file-invoice-dollar text-xs"></i>
                             </span>
-                            <h3 className="text-[13px] font-extrabold tracking-tight text-[var(--text-primary)]">
+                            <h3 className="text-[13px] font-extrabold tracking-tight text-[var(--text-primary)] leading-tight">
                               New Transaction
                             </h3>
-                            <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">
-                              {matchedOfficerAccount.staff.name}
-                              {matchedOfficerAccount.staff.clockUsername
-                                ? ` · ${matchedOfficerAccount.staff.clockUsername}`
-                                : ''}
+                            <p className="text-[10.5px] font-semibold text-[var(--text-secondary)] mt-0.5 inline-flex items-center justify-center gap-1">
+                              <i className="fa-solid fa-user text-[8.5px] text-[var(--accent)]"></i>
+                              <span>
+                                {matchedOfficerAccount.staff.name}
+                                {matchedOfficerAccount.staff.clockUsername
+                                  ? ` · ${matchedOfficerAccount.staff.clockUsername}`
+                                  : ''}
+                              </span>
                             </p>
-                            <p className="text-[10.5px] text-[var(--text-secondary)] opacity-85 mt-0.5">
+                            <p className="text-[10px] text-[var(--text-secondary)] mt-0.5 inline-flex items-center justify-center gap-1">
                               {parsedPropAmt > 0 ? (
-                                <span className="tabular-nums">
-                                  Pending approval · Balance after:{' '}
-                                  <strong
-                                    className={
-                                      projectedBal >= 0
-                                        ? 'text-[var(--accent)]'
-                                        : 'text-[var(--danger)]'
-                                    }
-                                  >
-                                    {fmt(projectedBal)}
-                                  </strong>
+                                <span className="tabular-nums inline-flex items-center gap-1">
+                                  <i className="fa-solid fa-scale-balanced text-[8.5px] text-[var(--accent)]"></i>
+                                  <span>
+                                    Balance after:{' '}
+                                    <strong
+                                      className={
+                                        projectedBal >= 0
+                                          ? 'text-[var(--accent)]'
+                                          : 'text-[var(--danger)]'
+                                      }
+                                    >
+                                      {fmt(projectedBal)}
+                                    </strong>
+                                  </span>
                                 </span>
                               ) : (
-                                'Stays pending until approved by Developer'
+                                <>
+                                  <i className="fa-regular fa-clock text-[8.5px] text-[var(--warning)]"></i>
+                                  <span>Stays pending until approved by Developer</span>
+                                </>
                               )}
                             </p>
                           </div>
 
-                          <div className="px-4 py-3 space-y-3">
+                          <div className="px-2.5 py-2.5 space-y-2">
                             {/* 1. Transaction Type */}
-                            <div className="space-y-1.5">
-                              <span className="text-[10.5px] font-semibold text-[var(--text-secondary)] flex items-center justify-center gap-1.5">
-                                <i className="fa-solid fa-right-left text-[9.5px] text-[var(--accent)]"></i>
+                            <div className="p-2 rounded-lg bg-[var(--bg-main)] border border-[var(--border-strong)] space-y-1.5">
+                              <span className="text-[10px] font-bold text-[var(--text-secondary)] flex items-center justify-center gap-1">
+                                <i className="fa-solid fa-right-left text-[9px] text-[var(--accent)]"></i>
                                 <span>Transaction Type</span>
                               </span>
-                              <div className="grid grid-cols-2 gap-2">
+                              <div className="grid grid-cols-2 gap-1.5">
                                 <button
                                   type="button"
                                   onClick={() => {
@@ -3646,17 +3655,17 @@ export default function App({
                                       setProposalCat(BRIMP_PURPOSES_IN[0]);
                                     }
                                   }}
-                                  className={`py-2 px-2 rounded-xl border text-center flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all ${
+                                  className={`py-1.5 px-1.5 rounded-lg border-[1.5px] text-center flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all ${
                                     proposalType === 'income'
-                                      ? 'bg-[rgba(16,185,129,0.1)] border-[rgba(16,185,129,0.45)] text-[var(--accent)] font-bold'
-                                      : 'bg-[var(--bg-main)] border-[var(--border-color)] text-[var(--text-secondary)] font-semibold hover:text-[var(--text-primary)]'
+                                      ? 'bg-[var(--accent-soft)] border-[var(--accent)] text-[var(--accent)] font-bold'
+                                      : 'bg-[var(--bg-card)] border-[var(--border-strong)] text-[var(--text-secondary)] font-semibold hover:text-[var(--text-primary)]'
                                   }`}
                                 >
-                                  <span className="text-[11.5px] leading-tight inline-flex items-center gap-1 whitespace-nowrap">
-                                    <i className="fa-solid fa-arrow-down text-[10px]"></i>
+                                  <span className="text-[11px] leading-tight inline-flex items-center gap-1 whitespace-nowrap">
+                                    <i className="fa-solid fa-arrow-down text-[9.5px]"></i>
                                     Deposit to Office
                                   </span>
-                                  <span className="text-[9.5px] opacity-80 leading-tight">অফিসে জমা</span>
+                                  <span className="text-[9px] opacity-80 leading-tight">অফিসে জমা</span>
                                 </button>
                                 <button
                                   type="button"
@@ -3668,28 +3677,28 @@ export default function App({
                                       setProposalCat(BRIMP_PURPOSES_OUT[0]);
                                     }
                                   }}
-                                  className={`py-2 px-2 rounded-xl border text-center flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all ${
+                                  className={`py-1.5 px-1.5 rounded-lg border-[1.5px] text-center flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all ${
                                     proposalType === 'expense'
-                                      ? 'bg-[rgba(239,68,68,0.09)] border-[rgba(239,68,68,0.42)] text-[var(--danger)] font-bold'
-                                      : 'bg-[var(--bg-main)] border-[var(--border-color)] text-[var(--text-secondary)] font-semibold hover:text-[var(--text-primary)]'
+                                      ? 'bg-[var(--danger-soft)] border-[var(--danger)] text-[var(--danger)] font-bold'
+                                      : 'bg-[var(--bg-card)] border-[var(--border-strong)] text-[var(--text-secondary)] font-semibold hover:text-[var(--text-primary)]'
                                   }`}
                                 >
-                                  <span className="text-[11.5px] leading-tight inline-flex items-center gap-1 whitespace-nowrap">
-                                    <i className="fa-solid fa-arrow-up text-[10px]"></i>
+                                  <span className="text-[11px] leading-tight inline-flex items-center gap-1 whitespace-nowrap">
+                                    <i className="fa-solid fa-arrow-up text-[9.5px]"></i>
                                     Withdraw
                                   </span>
-                                  <span className="text-[9.5px] opacity-80 leading-tight">অফিস থেকে উত্তোলন</span>
+                                  <span className="text-[9px] opacity-80 leading-tight">অফিস থেকে উত্তোলন</span>
                                 </button>
                               </div>
                             </div>
 
                             {/* 2. Payment Mode (Segmented Track) */}
-                            <div className="space-y-1.5">
-                              <span className="text-[10.5px] font-semibold text-[var(--text-secondary)] flex items-center justify-center gap-1.5">
-                                <i className="fa-solid fa-credit-card text-[9.5px] text-[var(--accent)]"></i>
+                            <div className="p-2 rounded-lg bg-[var(--bg-main)] border border-[var(--border-strong)] space-y-1.5">
+                              <span className="text-[10px] font-bold text-[var(--text-secondary)] flex items-center justify-center gap-1">
+                                <i className="fa-solid fa-credit-card text-[9px] text-[var(--accent)]"></i>
                                 <span>Payment Mode</span>
                               </span>
-                              <div className="p-1 rounded-xl bg-[var(--bg-main)] grid grid-cols-3 gap-1">
+                              <div className="p-0.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border-strong)] grid grid-cols-3 gap-0.5">
                                 {BRIMP_PAYMENT_MODES.map((m) => (
                                   <button
                                     key={m.value}
@@ -3711,13 +3720,13 @@ export default function App({
                                         );
                                       }
                                     }}
-                                    className={`py-1.5 px-2 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-all whitespace-nowrap ${
+                                    className={`py-1.5 px-1.5 rounded-md text-[10.5px] font-bold border flex items-center justify-center gap-1 cursor-pointer transition-all whitespace-nowrap ${
                                       proposalMode === m.value
-                                        ? 'bg-[var(--bg-card)] text-[var(--accent)] shadow-sm'
-                                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                                        ? 'bg-[var(--accent-soft)] border-[var(--accent-border)] text-[var(--accent)]'
+                                        : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                                     }`}
                                   >
-                                    <i className={`fa-solid ${m.icon} text-[10px]`}></i>
+                                    <i className={`fa-solid ${m.icon} text-[9.5px]`}></i>
                                     <span>{m.label}</span>
                                   </button>
                                 ))}
@@ -3725,10 +3734,10 @@ export default function App({
                             </div>
 
                             {/* 3. Purpose & Date */}
-                            <div className="grid grid-cols-2 gap-2.5 pt-2.5 border-t border-[var(--border-color)]">
+                            <div className="p-2 rounded-lg bg-[var(--bg-main)] border border-[var(--border-strong)] grid grid-cols-2 gap-2">
                               <div className={`space-y-1 ${proposalCat === 'Others' ? 'col-span-2' : ''}`}>
-                                <label className="text-[10.5px] font-semibold text-[var(--text-secondary)] flex items-center justify-center gap-1.5">
-                                  <i className="fa-solid fa-tag text-[9.5px] text-[var(--accent)]"></i>
+                                <label className="text-[10px] font-bold text-[var(--text-secondary)] flex items-center justify-center gap-1">
+                                  <i className="fa-solid fa-tag text-[9px] text-[var(--accent)]"></i>
                                   <span>Purpose</span>
                                 </label>
                                 <select
@@ -3738,7 +3747,7 @@ export default function App({
                                     setProposalCat(val);
                                     if (val !== 'Others') setProposalCustomPurpose('');
                                   }}
-                                  className="form-select !py-2 !px-2.5 !text-xs !text-center !rounded-xl !border-[var(--border-color)] !bg-[var(--bg-main)]"
+                                  className="form-select !py-1.5 !px-2 !text-[11.5px] !text-center !rounded-lg !border-[var(--border-strong)] !bg-[var(--bg-card)]"
                                 >
                                   {(proposalType === 'income' ? BRIMP_PURPOSES_IN : BRIMP_PURPOSES_OUT).map(
                                     (p) => (
@@ -3755,14 +3764,14 @@ export default function App({
                                     placeholder="Write what purpose..."
                                     value={proposalCustomPurpose}
                                     onChange={(e) => setProposalCustomPurpose(e.target.value)}
-                                    className="form-input !py-2 !px-2.5 !text-xs !text-center !rounded-xl !border-[var(--border-color)] !bg-[var(--bg-main)] mt-1.5"
+                                    className="form-input !py-1.5 !px-2 !text-[11.5px] !text-center !rounded-lg !border-[var(--border-strong)] !bg-[var(--bg-card)] mt-1"
                                     autoFocus
                                   />
                                 )}
                               </div>
                               <div className={`space-y-1 ${proposalCat === 'Others' ? 'col-span-2' : ''}`}>
-                                <label className="text-[10.5px] font-semibold text-[var(--text-secondary)] flex items-center justify-center gap-1.5">
-                                  <i className="fa-regular fa-calendar text-[9.5px] text-[var(--accent)]"></i>
+                                <label className="text-[10px] font-bold text-[var(--text-secondary)] flex items-center justify-center gap-1">
+                                  <i className="fa-regular fa-calendar text-[9px] text-[var(--accent)]"></i>
                                   <span>Date *</span>
                                 </label>
                                 <input
@@ -3770,17 +3779,17 @@ export default function App({
                                   required
                                   value={proposalDate}
                                   onChange={(e) => setProposalDate(e.target.value)}
-                                  className="form-input !py-2 !px-2.5 !text-xs !text-center tabular-nums !rounded-xl !border-[var(--border-color)] !bg-[var(--bg-main)]"
+                                  className="form-input !py-1.5 !px-2 !text-[11.5px] !text-center tabular-nums !rounded-lg !border-[var(--border-strong)] !bg-[var(--bg-card)]"
                                 />
                               </div>
                             </div>
 
                             {/* 4. Amount / Cost Heads */}
-                            <div className="pt-2.5 border-t border-[var(--border-color)] space-y-2.5">
+                            <div className="p-2 rounded-lg bg-[var(--bg-main)] border border-[var(--border-strong)] space-y-2">
                               {!hasHeadProp && (
-                                <div className="space-y-2">
-                                  <label className="text-[10.5px] font-semibold text-[var(--text-secondary)] flex items-center justify-center gap-1.5">
-                                    <i className="fa-solid fa-bangladeshi-taka-sign text-[9.5px] text-[var(--accent)]"></i>
+                                <div className="space-y-1.5">
+                                  <label className="text-[10px] font-bold text-[var(--text-secondary)] flex items-center justify-center gap-1">
+                                    <i className="fa-solid fa-bangladeshi-taka-sign text-[9px] text-[var(--accent)]"></i>
                                     <span>Amount (BDT)</span>
                                   </label>
                                   <input
@@ -3790,9 +3799,9 @@ export default function App({
                                     placeholder="0.00"
                                     value={proposalAmt}
                                     onChange={(e) => setProposalAmt(e.target.value)}
-                                    className="w-full text-2xl font-extrabold text-center tabular-nums py-2 px-3 bg-[var(--bg-main)] border border-[var(--border-color)] focus:border-[var(--accent)] rounded-xl text-[var(--accent)] outline-none placeholder:text-[rgba(16,185,129,0.28)] transition-colors"
+                                    className="w-full text-xl font-extrabold text-center tabular-nums py-1.5 px-2.5 bg-[var(--bg-card)] border-[1.5px] border-[var(--accent-border)] focus:border-[var(--accent)] rounded-lg text-[var(--accent)] outline-none placeholder:text-[rgba(16,185,129,0.28)] transition-colors"
                                   />
-                                  <div className="flex flex-wrap justify-center gap-1.5">
+                                  <div className="flex flex-wrap justify-center gap-1">
                                     {[500, 1000, 2000, 5000].map((quickAmt) => (
                                       <button
                                         key={quickAmt}
@@ -3802,7 +3811,7 @@ export default function App({
                                             String((Number(prev) || 0) + quickAmt)
                                           )
                                         }
-                                        className="px-2.5 py-1 rounded-lg text-[10.5px] font-semibold border border-[var(--border-color)] bg-[var(--bg-card)] text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)] cursor-pointer transition-colors tabular-nums"
+                                        className="px-2 py-0.5 rounded-md text-[10px] font-bold border border-[var(--border-strong)] bg-[var(--bg-card)] text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)] cursor-pointer transition-colors tabular-nums"
                                       >
                                         +{quickAmt.toLocaleString('en-BD')}
                                       </button>
@@ -3811,9 +3820,10 @@ export default function App({
                                       <button
                                         type="button"
                                         onClick={() => setProposalAmt('')}
-                                        className="px-2.5 py-1 rounded-lg text-[10.5px] font-semibold border border-[rgba(220,38,38,0.25)] bg-[var(--danger-soft)] text-[var(--danger)] cursor-pointer"
+                                        className="px-2 py-0.5 rounded-md text-[10px] font-bold border border-[rgba(220,38,38,0.38)] bg-[var(--danger-soft)] text-[var(--danger)] cursor-pointer inline-flex items-center gap-1"
                                       >
-                                        Clear
+                                        <i className="fa-solid fa-eraser text-[8.5px]"></i>
+                                        <span>Clear</span>
                                       </button>
                                     )}
                                   </div>
@@ -3821,27 +3831,30 @@ export default function App({
                               )}
 
                               {!hasGeneralProp && (
-                                <div className={hasHeadProp ? 'space-y-2' : 'pt-2 border-t border-dashed border-[var(--border-color)] space-y-2'}>
+                                <div className={hasHeadProp ? 'space-y-1.5' : 'pt-1.5 border-t border-dashed border-[var(--border-strong)] space-y-1.5'}>
                                   <div className="flex items-center justify-center gap-2">
-                                    <span className="text-[10.5px] font-semibold text-[var(--text-secondary)] text-center">
-                                      {hasHeadProp ? 'Cost Heads (BDT)' : 'Or split by Cost Head'}
+                                    <span className="text-[10px] font-bold text-[var(--text-secondary)] inline-flex items-center gap-1">
+                                      <i className="fa-solid fa-layer-group text-[9px] text-[var(--accent)]"></i>
+                                      <span>{hasHeadProp ? 'Cost Heads (BDT)' : 'Or split by Cost Head'}</span>
                                     </span>
                                     {hasHeadProp && (
                                       <button
                                         type="button"
                                         onClick={() => setProposalHeadAmounts({})}
-                                        className="text-[10px] font-semibold text-[var(--danger)] hover:underline cursor-pointer"
+                                        className="text-[9.5px] font-bold text-[var(--danger)] hover:underline cursor-pointer inline-flex items-center gap-0.5"
                                       >
-                                        Clear
+                                        <i className="fa-solid fa-eraser text-[8.5px]"></i>
+                                        <span>Clear</span>
                                       </button>
                                     )}
                                   </div>
-                                  <div className="divide-y divide-[var(--border-color)]">
+                                  <div className="rounded-lg bg-[var(--bg-card)] border border-[var(--border-strong)] divide-y divide-[var(--border-color)] px-2">
                                     {proposalHeadsList.map((head) => {
                                       const isExtra = !BRIMP_DEFAULT_EXPENSE_HEADS.includes(head);
                                       return (
-                                        <div key={head} className="flex items-center gap-2 py-1.5">
-                                          <span className="flex-1 text-[11.5px] font-medium text-[var(--text-primary)] truncate">
+                                        <div key={head} className="flex items-center gap-1.5 py-1">
+                                          <i className="fa-solid fa-circle-dot text-[7px] text-[var(--accent)] shrink-0"></i>
+                                          <span className="flex-1 text-[11px] font-semibold text-[var(--text-primary)] truncate">
                                             {head}
                                           </span>
                                           <input
@@ -3856,7 +3869,7 @@ export default function App({
                                                 [head]: e.target.value,
                                               }))
                                             }
-                                            className="form-input !w-24 sm:!w-28 !py-1 !px-2 !text-xs text-right tabular-nums !rounded-lg !border-[var(--border-color)] !bg-[var(--bg-main)]"
+                                            className="form-input !w-24 !py-1 !px-2 !text-[11px] text-right tabular-nums !rounded-md !border-[var(--border-strong)] !bg-[var(--bg-main)]"
                                           />
                                           {isExtra && (
                                             <button
@@ -3869,7 +3882,7 @@ export default function App({
                                                   return next;
                                                 });
                                               }}
-                                              className="w-6 h-6 rounded-md text-[var(--danger)] hover:bg-[var(--danger-soft)] flex items-center justify-center text-[10px] shrink-0 cursor-pointer"
+                                              className="w-5 h-5 rounded-md border border-[rgba(220,38,38,0.28)] text-[var(--danger)] hover:bg-[var(--danger-soft)] flex items-center justify-center text-[9.5px] shrink-0 cursor-pointer"
                                               aria-label={`Remove ${head}`}
                                             >
                                               <i className="fa-solid fa-xmark"></i>
@@ -3883,16 +3896,16 @@ export default function App({
                                   <button
                                     type="button"
                                     onClick={() => setProposalShowAddHead((prev) => !prev)}
-                                    className="w-full py-1.5 px-2.5 rounded-lg border border-dashed border-[var(--border-color)] text-[10.5px] font-semibold text-[var(--accent)] hover:bg-[var(--accent-soft)] cursor-pointer flex items-center justify-center gap-1.5 transition-colors"
+                                    className="w-full py-1 px-2 rounded-lg border border-dashed border-[var(--accent-border)] bg-[var(--bg-card)] text-[10px] font-bold text-[var(--accent)] hover:bg-[var(--accent-soft)] cursor-pointer flex items-center justify-center gap-1 transition-colors"
                                   >
                                     <i
-                                      className={`fa-solid ${proposalShowAddHead ? 'fa-chevron-up' : 'fa-plus'} text-[9px]`}
+                                      className={`fa-solid ${proposalShowAddHead ? 'fa-chevron-up' : 'fa-plus'} text-[8.5px]`}
                                     ></i>
                                     <span>{proposalShowAddHead ? 'Hide More Heads' : 'Add More Head'}</span>
                                   </button>
 
                                   {proposalShowAddHead && (
-                                    <div className="p-2.5 rounded-xl bg-[var(--bg-main)] space-y-2">
+                                    <div className="p-2 rounded-lg bg-[var(--bg-card)] border border-[var(--border-strong)] space-y-1.5">
                                       {availableMorePropHeads.length > 0 && (
                                         <div className="flex flex-wrap justify-center gap-1">
                                           {availableMorePropHeads.map((h) => (
@@ -3900,7 +3913,7 @@ export default function App({
                                               key={h}
                                               type="button"
                                               onClick={() => addPropExtraHead(h)}
-                                              className="px-2 py-0.5 rounded-md border border-[var(--border-color)] bg-[var(--bg-card)] text-[10px] font-medium text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)] cursor-pointer"
+                                              className="px-2 py-0.5 rounded-md border border-[var(--border-strong)] bg-[var(--bg-main)] text-[9.5px] font-semibold text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)] cursor-pointer"
                                             >
                                               + {h}
                                             </button>
@@ -3919,22 +3932,26 @@ export default function App({
                                               addPropExtraHead(proposalCustomHeadName);
                                             }
                                           }}
-                                          className="form-input !py-1.5 !px-2.5 !text-xs !rounded-lg !border-[var(--border-color)] !bg-[var(--bg-card)] flex-1"
+                                          className="form-input !py-1 !px-2 !text-[11px] !rounded-md !border-[var(--border-strong)] !bg-[var(--bg-main)] flex-1"
                                         />
                                         <button
                                           type="button"
                                           onClick={() => addPropExtraHead(proposalCustomHeadName)}
-                                          className="px-3 py-1.5 rounded-lg bg-[var(--accent)] text-white text-[11px] font-bold cursor-pointer shrink-0"
+                                          className="px-2.5 py-1 rounded-md border border-[var(--accent)] bg-[var(--accent)] text-white text-[10.5px] font-bold cursor-pointer shrink-0 inline-flex items-center gap-1"
                                         >
-                                          Add
+                                          <i className="fa-solid fa-plus text-[9px]"></i>
+                                          <span>Add</span>
                                         </button>
                                       </div>
                                     </div>
                                   )}
 
                                   {parsedPropAmt > 0 && (
-                                    <div className="flex items-center justify-between pt-2 border-t border-[var(--border-color)] text-xs font-bold">
-                                      <span className="text-[var(--text-secondary)]">Total</span>
+                                    <div className="flex items-center justify-between px-2 py-1 rounded-lg bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[11.5px] font-bold">
+                                      <span className="text-[var(--text-secondary)] inline-flex items-center gap-1">
+                                        <i className="fa-solid fa-calculator text-[9.5px] text-[var(--accent)]"></i>
+                                        <span>Total</span>
+                                      </span>
                                       <span className="text-[var(--accent)] tabular-nums">
                                         {fmt(parsedPropAmt)}
                                       </span>
@@ -3945,16 +3962,16 @@ export default function App({
                             </div>
 
                             {/* 5. Reference / Comment */}
-                            <div className="pt-2.5 border-t border-[var(--border-color)] space-y-1">
-                              <label className="text-[10.5px] font-semibold text-[var(--text-secondary)] flex items-center justify-center gap-1.5">
-                                <i className="fa-regular fa-comment-dots text-[9.5px] text-[var(--accent)]"></i>
+                            <div className="p-2 rounded-lg bg-[var(--bg-main)] border border-[var(--border-strong)] space-y-1">
+                              <label className="text-[10px] font-bold text-[var(--text-secondary)] flex items-center justify-center gap-1">
+                                <i className="fa-regular fa-comment-dots text-[9px] text-[var(--accent)]"></i>
                                 <span>Reference / Comment</span>
                               </label>
                               <textarea
                                 placeholder="Optional note for approval..."
                                 value={proposalNote}
                                 onChange={(e) => setProposalNote(e.target.value)}
-                                className="form-input h-12 resize-none !py-2 !px-3 !text-xs text-center placeholder:text-center !rounded-xl !border-[var(--border-color)] !bg-[var(--bg-main)]"
+                                className="form-input h-10 resize-none !py-1.5 !px-2.5 !text-[11.5px] text-center placeholder:text-center !rounded-lg !border-[var(--border-strong)] !bg-[var(--bg-card)]"
                               ></textarea>
                             </div>
 
@@ -3962,9 +3979,9 @@ export default function App({
                               type="button"
                               onClick={handleSubmitProposal}
                               disabled={submittingProposal}
-                              className="btn-action !py-2.5 !text-xs !rounded-xl shadow-sm"
+                              className="btn-action !py-2 !text-xs !rounded-lg border-[1.5px] border-[var(--accent)]"
                             >
-                              <i className="fa-solid fa-paper-plane text-[11px]"></i>
+                              <i className="fa-solid fa-paper-plane text-[10.5px]"></i>
                               <span>
                                 {submittingProposal
                                   ? 'Submitting Request...'
