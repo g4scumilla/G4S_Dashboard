@@ -164,6 +164,19 @@
     padding: 0;
 }
 
+@media (min-width: 900px) {
+    body[data-platform="other"] #brimp-root {
+        --app-max-width: 100%;
+        width: 100%;
+        max-width: 100%;
+    }
+
+    body[data-platform="other"] #brimp-root .page {
+        width: 100%;
+        max-width: 100%;
+    }
+}
+
 #brimp-root .page {
     min-height: 36vh;
     animation: brimpFadeIn 0.18s ease-out;

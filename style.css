@@ -29996,29 +29996,47 @@ html.dark .gi-empty-icon.is-warn {
 }
 
 /* ============================================================================
-   ChromeOS & Desktop Fit-to-Screen (body[data-platform="other"] >= 900px)
+   ChromeOS & Desktop Fit-to-Screen (body[data-platform="other"])
    Android phones, tablets & WebView APK (data-platform="android") stay untouched
    ============================================================================ */
+body[data-platform="other"] .topbar {
+  width: 100%;
+  max-width: 100%;
+}
+
+body[data-platform="other"] .topbar > .container.topbar-inner {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  flex-wrap: nowrap;
+}
+
+body[data-platform="other"] .topbar-nav,
+body[data-platform="other"] .topbar-actions {
+  flex-shrink: 0;
+}
+
+body[data-platform="other"] .brand-lockup {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+body[data-platform="other"] .container {
+  width: 100%;
+  max-width: 100%;
+}
+
 @media (min-width: 900px) {
-  body[data-platform="other"] .container:has(#tools-menu-view:not(.hidden)),
-  body[data-platform="other"] .container:has(#tools-attendance-view:not(.hidden)),
-  body[data-platform="other"] .container:has(#tools-attendance-admin-view:not(.hidden)),
-  body[data-platform="other"] .container:has(#tools-attendance-admin-settings-view:not(.hidden)),
-  body[data-platform="other"] .container:has(#tools-profile-view:not(.hidden)),
-  body[data-platform="other"] .container:has(#tools-training-view:not(.hidden)),
-  body[data-platform="other"] .container:has(#tools-masterlogs-view:not(.hidden)),
-  body[data-platform="other"] .container:has(#tools-id-card-view:not(.hidden)),
-  body[data-platform="other"] .container:has(#tools-backup-view:not(.hidden)),
-  body[data-platform="other"] .container:has(#tools-pf-export-view:not(.hidden)),
-  body[data-platform="other"] .container:has(#tools-script-runner-view:not(.hidden)),
-  body[data-platform="other"] .container:has(#tools-recruitment-bill-view:not(.hidden)),
-  body[data-platform="other"] .container:has(#tools-nominal-roll-view:not(.hidden)),
-  body[data-platform="other"] .container:has(#tools-guard-info-view:not(.hidden)),
-  body[data-platform="other"] .container:has(#tools-user-management-view:not(.hidden)),
-  body[data-platform="other"] .container:has(#tools-push-notifications-view:not(.hidden)) {
-    max-width: min(100%, 1380px);
+  body[data-platform="other"] .topbar > .container.topbar-inner,
+  body[data-platform="other"] main.main-shell.container {
+    width: 100%;
+    max-width: 100%;
+    padding-left: max(clamp(16px, 2vw, 28px), env(safe-area-inset-left, 0px));
+    padding-right: max(clamp(16px, 2vw, 28px), env(safe-area-inset-right, 0px));
   }
 
+  body[data-platform="other"] .pf-portal-shell,
+  body[data-platform="other"] .tools-page,
   body[data-platform="other"] .tools-page:has(#tools-menu-view:not(.hidden)),
   body[data-platform="other"] .tools-page:has(#tools-attendance-view:not(.hidden)),
   body[data-platform="other"] .tools-page:has(#tools-attendance-admin-view:not(.hidden)),
@@ -30034,43 +30052,32 @@ html.dark .gi-empty-icon.is-warn {
   body[data-platform="other"] .tools-page:has(#tools-nominal-roll-view:not(.hidden)),
   body[data-platform="other"] .tools-page:has(#tools-guard-info-view:not(.hidden)),
   body[data-platform="other"] .tools-page:has(#tools-user-management-view:not(.hidden)),
-  body[data-platform="other"] .tools-page:has(#tools-push-notifications-view:not(.hidden)) {
-    width: 100%;
-    max-width: min(100%, 1360px);
-    margin-inline: auto;
-  }
-
-  body[data-platform="other"] .container:has(#tools-download-view:not(.hidden)),
-  body[data-platform="other"] .container:has(#tools-limitations-view:not(.hidden)),
-  body[data-platform="other"] .container:has(#tools-faq-view:not(.hidden)),
-  body[data-platform="other"] .container:has(#tools-privacy-view:not(.hidden)),
-  body[data-platform="other"] .container:has(#tools-terms-view:not(.hidden)),
-  body[data-platform="other"] .container:has(#tools-about-view:not(.hidden)),
-  body[data-platform="other"] .container:has(#tools-contact-view:not(.hidden)) {
-    max-width: min(100%, 1160px);
-  }
-
+  body[data-platform="other"] .tools-page:has(#tools-push-notifications-view:not(.hidden)),
+  body[data-platform="other"] .tools-page:has(#tools-brimp-view:not(.hidden)),
+  body[data-platform="other"] .tools-page:has(#tools-applications-view:not(.hidden)),
+  body[data-platform="other"] .tools-page:has(#tools-finance-view:not(.hidden)),
+  body[data-platform="other"] .tools-page:has(#tools-wages-view:not(.hidden)),
+  body[data-platform="other"] .tools-page:has(#tools-clearance-cert-view:not(.hidden)),
+  body[data-platform="other"] .tools-page:has(#tools-mushak-challan-view:not(.hidden)),
+  body[data-platform="other"] .tools-page:has(#tools-pdf-upload-view:not(.hidden)),
+  body[data-platform="other"] .tools-page:has(#tools-deadlines-view:not(.hidden)),
+  body[data-platform="other"] .tools-page:has(#tools-sheet-tabs-view:not(.hidden)),
   body[data-platform="other"] .tools-page:has(#tools-download-view:not(.hidden)),
   body[data-platform="other"] .tools-page:has(#tools-limitations-view:not(.hidden)),
   body[data-platform="other"] .tools-page:has(#tools-faq-view:not(.hidden)),
   body[data-platform="other"] .tools-page:has(#tools-privacy-view:not(.hidden)),
   body[data-platform="other"] .tools-page:has(#tools-terms-view:not(.hidden)),
   body[data-platform="other"] .tools-page:has(#tools-about-view:not(.hidden)),
+  body[data-platform="other"] .tools-page:has(#tools-about-developer-view:not(.hidden)),
   body[data-platform="other"] .tools-page:has(#tools-contact-view:not(.hidden)) {
     width: 100%;
-    max-width: min(100%, 1140px);
+    max-width: 100%;
     margin-inline: auto;
   }
 
-  /* Keep User Management & Push Notification comfortable and well-proportioned */
-  body[data-platform="other"] .container:has(#tools-user-management-view:not(.hidden)),
-  body[data-platform="other"] .container:has(#tools-push-notifications-view:not(.hidden)) {
-    max-width: min(100%, 1160px);
-  }
-
-  body[data-platform="other"] .tools-page:has(#tools-user-management-view:not(.hidden)),
-  body[data-platform="other"] .tools-page:has(#tools-push-notifications-view:not(.hidden)) {
-    max-width: min(100%, 1140px);
+  body[data-platform="other"] .mobile-bottom-nav {
+    padding-left: max(18px, calc((100% - 760px) / 2));
+    padding-right: max(18px, calc((100% - 760px) / 2));
   }
 
   /* Tools Hub: 3-column grid so all menu groups fit cleanly across ChromeOS screens */
@@ -30115,14 +30122,15 @@ html.dark .gi-empty-icon.is-warn {
     overflow-y: auto;
   }
 
-  body[data-platform="other"] #tools-backup-view .ata-shell,
-  body[data-platform="other"] #tools-pf-export-view .ata-shell,
-  body[data-platform="other"] #tools-script-runner-view .ata-shell,
-  body[data-platform="other"] #tools-recruitment-bill-view .ata-shell,
-  body[data-platform="other"] #tools-nominal-roll-view .ata-shell,
-  body[data-platform="other"] #tools-guard-info-view .ata-shell,
-  body[data-platform="other"] #tools-user-management-view .ata-shell,
-  body[data-platform="other"] #tools-push-notifications-view .ata-shell {
+  body[data-platform="other"] .ata-shell,
+  body[data-platform="other"] .apps-shell,
+  body[data-platform="other"] .fin-shell,
+  body[data-platform="other"] .cc-shell,
+  body[data-platform="other"] .wages-stack,
+  body[data-platform="other"] .mlog-shell,
+  body[data-platform="other"] .trn-shell,
+  body[data-platform="other"] #brimp-root,
+  body[data-platform="other"] #brimp-root .app-shell {
     width: 100%;
     max-width: 100%;
     min-width: 0;
@@ -30147,7 +30155,11 @@ html.dark .gi-empty-icon.is-warn {
 /* ChromeOS standard laptop heights (e.g. 1280x720, 1366x768, 1536x864 @ 125%) */
 @media (min-width: 900px) and (max-height: 860px) {
   body[data-platform="other"] {
-    padding-bottom: calc(52px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(50px + env(safe-area-inset-bottom, 0px));
+  }
+
+  body[data-platform="other"] .topbar > .container.topbar-inner {
+    min-height: 44px;
   }
 
   body[data-platform="other"] .mobile-bottom-nav {
@@ -30160,25 +30172,14 @@ html.dark .gi-empty-icon.is-warn {
     font-size: 0.65rem;
   }
 
-  body[data-platform="other"] .main-shell {
+  body[data-platform="other"] main.main-shell.container {
     padding-top: 8px;
     padding-bottom: 10px;
   }
 
-  body[data-platform="other"] .tools-page:has(#tools-menu-view:not(.hidden)),
-  body[data-platform="other"] .tools-page:has(#tools-training-view:not(.hidden)),
-  body[data-platform="other"] .tools-page:has(#tools-masterlogs-view:not(.hidden)),
-  body[data-platform="other"] .tools-page:has(#tools-id-card-view:not(.hidden)),
-  body[data-platform="other"] .tools-page:has(#tools-backup-view:not(.hidden)),
-  body[data-platform="other"] .tools-page:has(#tools-pf-export-view:not(.hidden)),
-  body[data-platform="other"] .tools-page:has(#tools-script-runner-view:not(.hidden)),
-  body[data-platform="other"] .tools-page:has(#tools-recruitment-bill-view:not(.hidden)),
-  body[data-platform="other"] .tools-page:has(#tools-nominal-roll-view:not(.hidden)),
-  body[data-platform="other"] .tools-page:has(#tools-guard-info-view:not(.hidden)),
-  body[data-platform="other"] .tools-page:has(#tools-user-management-view:not(.hidden)),
-  body[data-platform="other"] .tools-page:has(#tools-push-notifications-view:not(.hidden)) {
+  body[data-platform="other"] .tools-page {
     min-height: 0;
-    padding: 10px 14px;
+    padding: 8px 12px;
   }
 
   body[data-platform="other"] .tools-page-header,
