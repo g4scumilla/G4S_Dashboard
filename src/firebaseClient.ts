@@ -1758,6 +1758,10 @@ function sanitizeBackupUserRecord(raw: Partial<UserProfileData>): UserProfileDat
   if (raw?.pinHash !== undefined && String(raw.pinHash).trim() !== '') {
     payload.pinHash = String(raw.pinHash).trim().slice(0, 128);
   }
+  if (raw?.homepage !== undefined) {
+    payload.homepage =
+      String(raw.homepage).trim().toLowerCase() === 'transactions' ? 'transactions' : 'attendance';
+  }
   if (raw?.emailSettings && typeof raw.emailSettings === 'object') {
     payload.emailSettings = {
       to: Array.isArray(raw.emailSettings.to)

@@ -293,6 +293,15 @@ function isBrimpRouteHash(hash) {
 let brimpCurrentPage = 'dashboard-page';
 let brimpOpenedFromMenu = false;
 
+function isAdminTransactionsHomepageActive() {
+  return (
+    isAttendanceAdminLoggedIn() &&
+    !isDeveloperLoggedIn() &&
+    !isOfficerLoggedIn() &&
+    String(getActiveAdminUser()?.homepage || '').toLowerCase() === 'transactions'
+  );
+}
+
 function syncBrimpOuterChrome(requestedPage, devOn) {
   const view = els.toolsBrimpView;
   if (!view) return;
@@ -305,10 +314,11 @@ function syncBrimpOuterChrome(requestedPage, devOn) {
   const brimpOuterHeader = view.querySelector('.ata-header');
   const brimpBackBtn = document.getElementById('brimp-back-btn');
   const brimpHeaderEl = view.querySelector('.ata-header-copy');
-  const hideOuterHeaderForDevHome =
-    devOn && requestedPage === 'dashboard-page' && !brimpOpenedFromMenu;
+  const hideOuterHeaderForHome =
+    requestedPage === 'dashboard-page' &&
+    ((devOn && !brimpOpenedFromMenu) || isAdminTransactionsHomepageActive());
   if (brimpOuterHeader) {
-    brimpOuterHeader.classList.toggle('hidden', hideOuterHeaderForDevHome);
+    brimpOuterHeader.classList.toggle('hidden', hideOuterHeaderForHome);
   }
   if (brimpBackBtn) {
     const backTarget = isMenuPage
@@ -319,7 +329,7 @@ function syncBrimpOuterChrome(requestedPage, devOn) {
       ? '#tools-brimp'
       : '#tools';
     brimpBackBtn.setAttribute('href', backTarget);
-    brimpBackBtn.classList.toggle('hidden', hideOuterHeaderForDevHome);
+    brimpBackBtn.classList.toggle('hidden', hideOuterHeaderForHome);
   }
   if (brimpHeaderEl) {
     const eyebrowEl = brimpHeaderEl.querySelector('.menu-mod-eyebrow');
@@ -1133,7 +1143,8 @@ function init() {
     lastAuthLoggedInState = isAnyUserLoggedIn();
     if (startedWithoutDeepLink && lastAuthLoggedInState && !lastRouteRestoredOnBoot) {
       lastRouteRestoredOnBoot = true;
-      const savedRoute = readSavedLastOpenRoute();
+      const forceAdminTxnHome = isAdminTransactionsHomepageActive();
+      const savedRoute = forceAdminTxnHome ? '#tools-brimp' : readSavedLastOpenRoute();
       if (savedRoute && String(window.location.hash || '').toLowerCase() !== savedRoute) {
         try {
           history.replaceState(null, '', savedRoute);
@@ -1182,10 +1193,34 @@ function init() {
     refreshToolsProfileView({ skipCloudFetch: true });
     syncAppAuthChrome(isAnyUserLoggedIn());
   });
-  window.addEventListener('g4s:admin-profile-synced', () => {
+  let lastSyncedAdminHomepage = String(getActiveAdminUser()?.homepage || '').toLowerCase();
+  window.addEventListener('g4s:admin-profile-synced', (ev) => {
     refreshToolsProfileView({ skipCloudFetch: true });
     syncAppAuthChrome(isAnyUserLoggedIn());
-    syncMobileBottomNav(window.location.hash || '');
+    const nextHomepage = String(
+      ev?.detail?.admin?.homepage ?? getActiveAdminUser()?.homepage ?? ''
+    ).toLowerCase();
+    const curHash = String(window.location.hash || '').toLowerCase();
+    const switchedToTxn =
+      nextHomepage === 'transactions' && lastSyncedAdminHomepage !== 'transactions';
+    lastSyncedAdminHomepage = nextHomepage;
+    if (
+      isAdminTransactionsHomepageActive() &&
+      (switchedToTxn ||
+        curHash === '' ||
+        curHash === '#portal' ||
+        curHash === '#tools-attendance' ||
+        curHash === '#tools-brimp')
+    ) {
+      try {
+        history.replaceState(null, '', '#tools-brimp');
+      } catch (_) {
+        window.location.hash = '#tools-brimp';
+      }
+      syncToolsRoute({ suppressGuestNotice: true });
+      return;
+    }
+    syncMobileBottomNav(curHash);
   });
   window.addEventListener('g4s:open-profile-edit', () => {
     setToolsProfilePanel('edit', { focusInput: true, scroll: true });
@@ -5610,12 +5645,7 @@ function syncMobileBottomNav(hash) {
     normalized === '#tools-contact';
 
   const isDevHome = isDeveloperLoggedIn() && !isOfficerLoggedIn() && normalized === '#tools-brimp';
-  const isAdminTxnHome =
-    isAttendanceAdminLoggedIn() &&
-    !isDeveloperLoggedIn() &&
-    !isOfficerLoggedIn() &&
-    getActiveAdminUser()?.homepage === 'transactions' &&
-    normalized === '#tools-brimp';
+  const isAdminTxnHome = isAdminTransactionsHomepageActive() && normalized === '#tools-brimp';
   const activeRoute = isDevHome || isAdminTxnHome ? 'portal' : isTools ? 'tools' : 'portal';
 
   if (els.mobileBottomNav) {
@@ -6292,9 +6322,8 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
     !officerOn &&
     adminOn
   ) {
-    const activeAdmin = getActiveAdminUser();
-    const adminHome = activeAdmin?.homepage === 'transactions' ? '#tools-brimp' : '#tools-attendance-admin';
-    const defaultAdminHome = devOn ? '#tools-brimp' : adminHome;
+    const defaultAdminHome =
+      devOn || isAdminTransactionsHomepageActive() ? '#tools-brimp' : '#tools-attendance-admin';
     try {
       history.replaceState(null, '', defaultAdminHome);
       hash = defaultAdminHome;

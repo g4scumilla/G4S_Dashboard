@@ -3469,7 +3469,12 @@ export function initAttendanceModule(portalRef) {
           target: 'Attendance Admin',
           details: `${loggedLabel} authenticated via Officer Attendance Admin switch.`
         });
-        window.location.hash = loggedRole === 'developer' ? '#tools-brimp' : '#tools-attendance-admin';
+        const adminTargetHash =
+          loggedRole === 'developer' ||
+          String(res.user?.homepage || '').toLowerCase() === 'transactions'
+            ? '#tools-brimp'
+            : '#tools-attendance-admin';
+        window.location.hash = adminTargetHash;
         window.scrollTo({ top: 0, behavior: 'smooth' });
         showAttBanner(`Signed in as ${loggedLabel} (${res.user.displayName || res.user.username}).`, false, null, {
           toast: true,
