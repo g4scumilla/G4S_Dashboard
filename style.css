@@ -33120,6 +33120,233 @@ html.dark .fin-live-total-val {
   body.print-finance-doc .fin-sig-grid {
     padding-top: 34px !important;
   }
+
+  body.print-finance-doc #fin-a4-sheet.is-expense-sheet {
+    padding: 12mm 10mm 10mm !important;
+  }
+}
+
+/* Official Branch Expense Claim A4 Layout (no seals/signatures — stamped & signed after print) */
+#tools-finance-view #fin-a4-sheet.is-expense-sheet {
+  padding: 58px 50px 52px;
+  font-family: Calibri, 'Segoe UI', Arial, 'Noto Sans Bengali', sans-serif;
+  color: #000000;
+  font-size: 13px;
+  line-height: 1.38;
+}
+
+#tools-finance-view .fin-exp-layout {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  color: #000000;
+}
+
+#tools-finance-view .fin-exp-header {
+  text-align: center;
+  margin-top: 4px;
+}
+
+#tools-finance-view .fin-exp-title {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #000000;
+}
+
+#tools-finance-view .fin-exp-branch {
+  margin: 1px 0 0;
+  font-size: 13.5px;
+  font-weight: 400;
+  color: #000000;
+}
+
+#tools-finance-view .fin-exp-month {
+  margin: 16px 0 0;
+  font-size: 13.5px;
+  font-weight: 400;
+  color: #000000;
+}
+
+#tools-finance-view .fin-exp-duration {
+  margin: 1px 0 0;
+  font-size: 13.5px;
+  font-weight: 400;
+  color: #000000;
+}
+
+#tools-finance-view .fin-exp-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 24px;
+  margin-top: 24px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #000000;
+}
+
+#tools-finance-view .fin-exp-meta-left {
+  flex: 1;
+  min-width: 0;
+}
+
+#tools-finance-view .fin-exp-meta-right {
+  width: 280px;
+  flex-shrink: 0;
+}
+
+#tools-finance-view .fin-exp-meta-row {
+  word-break: break-word;
+}
+
+#tools-finance-view .fin-exp-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 18px;
+  font-size: 12.5px;
+  line-height: 1.32;
+  color: #000000;
+  table-layout: fixed;
+}
+
+#tools-finance-view .fin-exp-table th,
+#tools-finance-view .fin-exp-table td {
+  border: 1px solid #000000;
+  padding: 4px 7px;
+  color: #000000;
+  vertical-align: middle;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+}
+
+#tools-finance-view .fin-exp-table thead th {
+  background: #ffffff;
+  font-weight: 700;
+  text-align: center;
+  font-size: 13px;
+  padding: 4px 6px;
+}
+
+#tools-finance-view .fin-exp-table tbody tr {
+  height: 24px;
+}
+
+#tools-finance-view .fin-exp-col-sl {
+  width: 44px;
+  text-align: center;
+}
+
+#tools-finance-view .fin-exp-col-date {
+  width: 102px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+#tools-finance-view .fin-exp-col-accounts {
+  text-align: left;
+}
+
+#tools-finance-view .fin-exp-col-cc {
+  width: 98px;
+  text-align: center;
+}
+
+#tools-finance-view .fin-exp-col-amt {
+  width: 124px;
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+#tools-finance-view .fin-exp-total-row td {
+  background: #ffffff;
+  font-size: 13px;
+  padding: 4px 7px;
+  font-weight: 600;
+}
+
+#tools-finance-view .fin-exp-total-lbl {
+  text-align: center;
+}
+
+#tools-finance-view .fin-exp-total-val {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+#tools-finance-view .fin-exp-words {
+  display: flex;
+  align-items: baseline;
+  gap: 26px;
+  margin-top: 32px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #000000;
+}
+
+#tools-finance-view .fin-exp-words-lbl {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+#tools-finance-view .fin-exp-words-val {
+  flex: 1;
+  min-width: 0;
+  word-break: break-word;
+}
+
+#tools-finance-view .fin-exp-sigs {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 32px;
+  margin-top: 28px;
+  color: #000000;
+  font-size: 13px;
+}
+
+#tools-finance-view .fin-exp-sig-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+#tools-finance-view .fin-exp-sig-space {
+  height: 46px;
+}
+
+#tools-finance-view .fin-exp-sig-role {
+  font-weight: 400;
+  color: #000000;
+}
+
+#tools-finance-view .fin-exp-sig-date {
+  display: flex;
+  align-items: baseline;
+  gap: 32px;
+  color: #000000;
+}
+
+#tools-finance-view .fin-exp-sig-date-lbl {
+  min-width: 40px;
+}
+
+#tools-finance-view .fin-item-row.is-expense .fin-item-fields {
+  grid-template-columns: 1.05fr 1.8fr 0.72fr 0.9fr;
+}
+
+@media (max-width: 640px) {
+  #tools-finance-view .fin-item-row.is-expense .fin-item-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #tools-finance-view .fin-item-row.is-expense .fin-item-desc {
+    grid-column: 1 / -1;
+  }
+  #tools-finance-view .fin-item-row.is-expense .fin-item-date {
+    grid-column: 1 / -1;
+  }
 }
 
 /* ==================== GLOBAL PDF PROGRESS & CANCEL MODAL ==================== */

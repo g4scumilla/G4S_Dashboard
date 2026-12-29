@@ -9,7 +9,7 @@
 
 const FIN_IMPREST_DRAFT_KEY = 'g4s_fin_imprest_draft_v1';
 const FIN_EXPENSE_DRAFT_KEY = 'g4s_fin_expense_claim_draft_v1';
-const FIN_MAX_ROWS = 18;
+const FIN_MAX_ROWS = 30;
 
 const finState = {
   initialized: false,
@@ -88,6 +88,36 @@ function parseAmount(raw) {
   return Number.isFinite(n) ? n : 0;
 }
 
+function formatDateDot(iso) {
+  const s = cleanVal(iso);
+  if (!s) return '';
+  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return s;
+  return `${m[3]}.${m[2]}.${m[1]}`;
+}
+
+function formatDateShortMon(iso) {
+  const s = cleanVal(iso);
+  if (!s) return '—';
+  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return s;
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const mon = months[Number(m[2]) - 1] || m[2];
+  return `${m[3]}-${mon}-${m[1]}`;
+}
+
+function formatMonthComma(ym) {
+  const s = cleanVal(ym);
+  if (!s) return '—';
+  const m = s.match(/^(\d{4})-(\d{2})$/);
+  if (!m) return s;
+  const months = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December'
+  ];
+  return `${months[Number(m[2]) - 1] || m[2]}, ${m[1]}`;
+}
+
 function formatMoney(num) {
   const n = Number(num) || 0;
   const abs = Math.abs(n);
@@ -96,6 +126,16 @@ function formatMoney(num) {
     maximumFractionDigits: 2
   });
   return n < 0 ? `(${formatted})` : formatted;
+}
+
+function formatMoneyFixed2(num) {
+  const n = Number(num) || 0;
+  const abs = Math.abs(n);
+  const formatted = abs.toLocaleString('en-IN', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  });
+  return n < 0 ? `-${formatted}` : formatted;
 }
 
 function numberToWordsSubThousand(n) {
@@ -155,15 +195,45 @@ function amountToWordsBDT(rawAmount) {
   return `${words} Only`;
 }
 
+function amountToWordsExpenseClaim(rawAmount) {
+  const amount = Math.abs(Number(rawAmount) || 0);
+  const totalPaisa = Math.round(amount * 100);
+  const whole = Math.floor(totalPaisa / 100);
+  const paisa = totalPaisa % 100;
+
+  if (whole === 0 && paisa === 0) return 'Zero Taka Only.';
+
+  const parts = [];
+  let rem = whole;
+  const crore = Math.floor(rem / 10000000);
+  rem %= 10000000;
+  const lakh = Math.floor(rem / 100000);
+  rem %= 100000;
+  const thousand = Math.floor(rem / 1000);
+  rem %= 1000;
+
+  if (crore > 0) parts.push(`${numberToWordsSubThousand(crore)} Crore`);
+  if (lakh > 0) parts.push(`${numberToWordsSubThousand(lakh)} Lakh`);
+  if (thousand > 0) parts.push(`${numberToWordsSubThousand(thousand)} Thousand`);
+  if (rem > 0) parts.push(numberToWordsSubThousand(rem));
+
+  let words = parts.length ? `${parts.join(' ')} Taka` : 'Zero Taka';
+  if (paisa > 0) {
+    words += ` and ${numberToWordsSubThousand(paisa)} Paisa`;
+  }
+  return `${words} Only.`;
+}
+
 function getActiveDraftKey() {
   return finState.mode === 'expense' ? FIN_EXPENSE_DRAFT_KEY : FIN_IMPREST_DRAFT_KEY;
 }
 
-function createDefaultItem(mode) {
+function createDefaultItem(mode, opts = {}) {
   if (mode === 'expense') {
     return {
-      itemDate: getTodayIso(),
+      itemDate: opts.itemDate || getTodayIso(),
       description: '',
+      costCentre: opts.costCentre !== undefined ? opts.costCentre : 'MSD',
       ref: '',
       amount: ''
     };
@@ -171,6 +241,7 @@ function createDefaultItem(mode) {
   return {
     itemDate: '',
     description: '',
+    costCentre: '',
     ref: '',
     amount: ''
   };
@@ -179,20 +250,25 @@ function createDefaultItem(mode) {
 function createEmptyDraft(mode = finState.mode) {
   const today = getTodayIso();
   const isExpense = mode === 'expense';
+  const monthStart = `${today.slice(0, 7)}-01`;
   return {
+    branch: 'Cumilla Branch',
     refNo: '',
     docDate: today,
     periodMonth: getCurrentMonthYm(),
+    billFrom: monthStart,
+    billTo: today,
     name: '',
     clock: '',
     designation: '',
     mobile: '',
-    department: 'Cumilla Branch',
+    department: isExpense ? 'MSD' : 'Cumilla Branch',
+    defaultCostCentre: 'MSD',
     paymentMode: 'Cash',
     purpose: '',
     advanceTaken: '',
     items: isExpense
-      ? [createDefaultItem('expense'), createDefaultItem('expense')]
+      ? [createDefaultItem('expense', { itemDate: today, costCentre: 'MSD' })]
       : [createDefaultItem('imprest'), createDefaultItem('imprest')]
   };
 }
@@ -213,6 +289,9 @@ function loadDraft() {
           draft.items = parsed.items.slice(0, FIN_MAX_ROWS).map((it) => ({
             itemDate: cleanVal(it?.itemDate),
             description: String(it?.description ?? ''),
+            costCentre: it?.costCentre !== undefined
+              ? String(it.costCentre)
+              : (mode === 'expense' ? (cleanVal(draft.defaultCostCentre) || 'MSD') : ''),
             ref: String(it?.ref ?? ''),
             amount: String(it?.amount ?? '')
           }));
@@ -222,6 +301,12 @@ function loadDraft() {
   } catch (_) {}
   if (!cleanVal(draft.docDate)) draft.docDate = getTodayIso();
   if (!cleanVal(draft.periodMonth)) draft.periodMonth = getCurrentMonthYm();
+  if (!cleanVal(draft.branch)) draft.branch = 'Cumilla Branch';
+  if (mode === 'expense') {
+    if (!cleanVal(draft.billFrom)) draft.billFrom = `${draft.periodMonth}-01`;
+    if (!cleanVal(draft.billTo)) draft.billTo = draft.docDate;
+    if (!cleanVal(draft.defaultCostCentre)) draft.defaultCostCentre = 'MSD';
+  }
   finState.draft = draft;
 }
 
@@ -259,9 +344,7 @@ function showBanner(kind, message, { autoMs = 0 } = {}) {
 function computeTotals() {
   const d = finState.draft || createEmptyDraft();
   const total = (d.items || []).reduce((sum, it) => sum + parseAmount(it.amount), 0);
-  const advance = finState.mode === 'expense' ? Math.max(0, parseAmount(d.advanceTaken)) : 0;
-  const net = total - advance;
-  return { total, advance, net };
+  return { total, advance: 0, net: total };
 }
 
 function syncModeChrome() {
@@ -269,94 +352,83 @@ function syncModeChrome() {
   const isExpense = finState.mode === 'expense';
   if (e.formTitle) {
     e.formTitle.textContent = isExpense
-      ? tr('fin.expense.formTitle', 'Expense Claim Form (A4)')
+      ? tr('fin.expense.formTitle', 'Expense Claim (A4)')
       : tr('fin.imprest.formTitle', 'Imprest Requisition (A4)');
   }
   if (e.formSub) {
     e.formSub.textContent = isExpense
-      ? tr('fin.expense.formSub', 'Add expense vouchers, deduct any advance taken, and export A4 PDF.')
+      ? tr('fin.expense.formSub', 'Enter branch expenses with Cost Centre and export clean A4 PDF ready for seal & signature.')
       : tr('fin.imprest.formSub', 'Request branch imprest funds with itemized breakdown and export A4 PDF.');
   }
+
+  // Toggle Imprest-only vs Expense-only form fields
+  if (e.refWrap) e.refWrap.classList.toggle('hidden', isExpense);
+  if (e.branchWrap) e.branchWrap.classList.toggle('hidden', !isExpense);
+  if (e.periodWrap) e.periodWrap.classList.toggle('hidden', !isExpense);
+  if (e.billFromWrap) e.billFromWrap.classList.toggle('hidden', !isExpense);
+  if (e.billToWrap) e.billToWrap.classList.toggle('hidden', !isExpense);
+  if (e.clockWrap) e.clockWrap.classList.toggle('hidden', isExpense);
+  if (e.mobileWrap) e.mobileWrap.classList.toggle('hidden', isExpense);
+  if (e.costCentreWrap) e.costCentreWrap.classList.toggle('hidden', !isExpense);
+  if (e.paymentWrap) e.paymentWrap.classList.toggle('hidden', isExpense);
+  if (e.advanceWrap) e.advanceWrap.classList.add('hidden');
+  if (e.purposeWrap) e.purposeWrap.classList.toggle('hidden', isExpense);
+
   if (e.refNoLabel) {
-    e.refNoLabel.textContent = isExpense
-      ? tr('fin.expense.lbl.refNo', 'Claim No.')
-      : tr('fin.imprest.lbl.refNo', 'Requisition No.');
+    e.refNoLabel.textContent = tr('fin.imprest.lbl.refNo', 'Requisition No.');
   }
   if (e.refNoInput) {
-    e.refNoInput.placeholder = isExpense ? 'e.g. EC-2026-001' : 'e.g. IR-2026-001';
+    e.refNoInput.placeholder = 'e.g. IR-2026-001';
   }
-  if (e.periodWrap) e.periodWrap.classList.toggle('hidden', !isExpense);
-  if (e.advanceWrap) e.advanceWrap.classList.toggle('hidden', !isExpense);
-  if (e.purposeLabel) {
-    e.purposeLabel.textContent = isExpense
-      ? tr('fin.expense.lbl.purpose', 'Summary / Remarks')
-      : tr('fin.imprest.lbl.purpose', 'Purpose of Imprest');
-  }
-  if (e.purposeInput) {
-    e.purposeInput.placeholder = isExpense
-      ? tr('fin.expense.ph.purpose', 'Brief summary of claimed expenses')
-      : tr('fin.imprest.ph.purpose', 'Reason funds are required (e.g. urgent site conveyance, stationery)');
+  if (e.dateLabel) {
+    e.dateLabel.textContent = isExpense
+      ? tr('fin.expense.lbl.sigDate', 'Signature Date')
+      : tr('fin.lbl.date', 'Date');
   }
   if (e.nameLabel) {
     e.nameLabel.textContent = isExpense
-      ? tr('fin.expense.lbl.name', 'Claimant Name')
+      ? tr('fin.expense.lbl.name', 'Name')
       : tr('fin.imprest.lbl.name', 'Applicant Name');
+  }
+  if (e.deptLabel) {
+    e.deptLabel.textContent = isExpense
+      ? tr('fin.expense.lbl.dept', 'Department')
+      : tr('fin.lbl.dept', 'Department / Zone');
+  }
+  if (e.deptInput) {
+    e.deptInput.placeholder = isExpense ? 'e.g. MSD' : 'Cumilla Branch';
+  }
+  if (e.purposeLabel) {
+    e.purposeLabel.textContent = tr('fin.imprest.lbl.purpose', 'Purpose of Imprest');
   }
   if (e.itemsHeading) {
     e.itemsHeading.textContent = isExpense
-      ? tr('fin.expense.lbl.items', 'Expense Details')
+      ? tr('fin.expense.lbl.items', 'Expense Accounts')
       : tr('fin.imprest.lbl.items', 'Requisition Items');
   }
-  if (e.previewTitle) {
-    e.previewTitle.textContent = isExpense ? 'EXPENSE CLAIM FORM' : 'IMPREST REQUISITION';
-  }
-  if (e.pDateItemTh) {
-    e.pDateItemTh.classList.toggle('hidden', !isExpense);
-  }
-  if (e.pRefTh) {
-    e.pRefTh.textContent = isExpense ? 'Voucher / Ref' : 'Qty / Note';
-  }
-  if (e.pAdvanceRow) {
-    e.pAdvanceRow.classList.toggle('hidden', !isExpense);
-  }
-  if (e.pNetRow) {
-    e.pNetRow.classList.toggle('hidden', !isExpense);
-  }
-  if (e.pPurposeLbl) {
-    e.pPurposeLbl.textContent = isExpense ? 'Summary / Remarks:' : 'Purpose of Imprest:';
-  }
-  if (e.pSig1Role) {
-    e.pSig1Role.textContent = isExpense ? 'Claimed By' : 'Requested By';
-  }
-  if (e.pSig2Role) {
-    e.pSig2Role.textContent = isExpense ? 'Verified By' : 'Checked By';
-  }
-  if (e.pSig3Role) {
-    e.pSig3Role.textContent = isExpense ? 'Audit / Regional' : 'Recommended By';
-  }
-  if (e.pSig4Role) {
-    e.pSig4Role.textContent = 'Approved By';
-  }
-  if (e.pSig2Sub) e.pSig2Sub.textContent = 'Branch In-Charge';
-  if (e.pSig3Sub) e.pSig3Sub.textContent = 'Regional Manager';
-  if (e.pSig4Sub) e.pSig4Sub.textContent = 'Finance Dept.';
-  if (e.pRefLbl) e.pRefLbl.textContent = isExpense ? 'Claim No:' : 'Req. No:';
-  if (e.pNameLbl) e.pNameLbl.textContent = isExpense ? 'Claimant Name:' : 'Applicant Name:';
-  if (e.pPeriodRow) e.pPeriodRow.classList.toggle('hidden', !isExpense);
+
+  // Toggle A4 sheet layout between Imprest Requisition and official Expense Claim
+  if (e.sheet) e.sheet.classList.toggle('is-expense-sheet', isExpense);
+  if (e.imprestLayout) e.imprestLayout.classList.toggle('hidden', isExpense);
+  if (e.expenseLayout) e.expenseLayout.classList.toggle('hidden', !isExpense);
 }
 
 function syncFormFromDraft() {
   const d = finState.draft;
   const e = finState.els;
   if (!d) return;
+  if (e.branchInput) e.branchInput.value = d.branch || 'Cumilla Branch';
   if (e.refNoInput) e.refNoInput.value = d.refNo || '';
   if (e.docDateInput) e.docDateInput.value = d.docDate || getTodayIso();
   if (e.periodInput) e.periodInput.value = d.periodMonth || getCurrentMonthYm();
+  if (e.billFromInput) e.billFromInput.value = d.billFrom || '';
+  if (e.billToInput) e.billToInput.value = d.billTo || '';
   if (e.nameInput) e.nameInput.value = d.name || '';
   if (e.clockInput) e.clockInput.value = d.clock || '';
   if (e.desigInput) e.desigInput.value = d.designation || '';
   if (e.mobileInput) e.mobileInput.value = d.mobile || '';
   if (e.deptInput) e.deptInput.value = d.department || '';
+  if (e.costCentreInput) e.costCentreInput.value = d.defaultCostCentre || 'MSD';
   if (e.paymentMode) e.paymentMode.value = d.paymentMode || 'Cash';
   if (e.purposeInput) e.purposeInput.value = d.purpose || '';
   if (e.advanceInput) e.advanceInput.value = d.advanceTaken || '';
@@ -417,9 +489,14 @@ function renderItemsEditor() {
     const descInput = document.createElement('input');
     descInput.type = 'text';
     descInput.className = 'cc-input fin-item-desc';
-    descInput.placeholder = isExpense ? 'Expense particulars / category' : 'Particulars / description';
+    if (isExpense) {
+      descInput.placeholder = 'Account head (pick or type)';
+      descInput.setAttribute('list', 'fin-expense-accounts-list');
+    } else {
+      descInput.placeholder = 'Particulars / description';
+    }
     descInput.value = item.description || '';
-    descInput.setAttribute('aria-label', `Description for row ${idx + 1}`);
+    descInput.setAttribute('aria-label', `${isExpense ? 'Accounts' : 'Description'} for row ${idx + 1}`);
     descInput.addEventListener('input', () => {
       item.description = descInput.value;
       saveDraft();
@@ -427,18 +504,33 @@ function renderItemsEditor() {
     });
     grid.appendChild(descInput);
 
-    const refInput = document.createElement('input');
-    refInput.type = 'text';
-    refInput.className = 'cc-input fin-item-ref';
-    refInput.placeholder = isExpense ? 'Bill / Voucher #' : 'Qty / Note';
-    refInput.value = item.ref || '';
-    refInput.setAttribute('aria-label', `${isExpense ? 'Reference' : 'Note'} for row ${idx + 1}`);
-    refInput.addEventListener('input', () => {
-      item.ref = refInput.value;
-      saveDraft();
-      renderSheet();
-    });
-    grid.appendChild(refInput);
+    if (isExpense) {
+      const ccInput = document.createElement('input');
+      ccInput.type = 'text';
+      ccInput.className = 'cc-input fin-item-ref';
+      ccInput.placeholder = 'Cost Centre';
+      ccInput.value = item.costCentre || '';
+      ccInput.setAttribute('aria-label', `Cost Centre for row ${idx + 1}`);
+      ccInput.addEventListener('input', () => {
+        item.costCentre = ccInput.value;
+        saveDraft();
+        renderSheet();
+      });
+      grid.appendChild(ccInput);
+    } else {
+      const refInput = document.createElement('input');
+      refInput.type = 'text';
+      refInput.className = 'cc-input fin-item-ref';
+      refInput.placeholder = 'Qty / Note';
+      refInput.value = item.ref || '';
+      refInput.setAttribute('aria-label', `Note for row ${idx + 1}`);
+      refInput.addEventListener('input', () => {
+        item.ref = refInput.value;
+        saveDraft();
+        renderSheet();
+      });
+      grid.appendChild(refInput);
+    }
 
     const amtInput = document.createElement('input');
     amtInput.type = 'number';
@@ -465,22 +557,96 @@ function renderItemsEditor() {
   }
 }
 
+function renderExpenseSheet() {
+  const d = finState.draft;
+  const e = finState.els;
+  const { total } = computeTotals();
+
+  if (e.liveTotalVal) e.liveTotalVal.textContent = `৳ ${formatMoneyFixed2(total)}`;
+  if (e.liveTotalLbl) e.liveTotalLbl.textContent = tr('fin.expense.totalClaim', 'Total Claim');
+
+  if (e.epBranch) e.epBranch.textContent = cleanVal(d.branch) || 'Cumilla Branch';
+  if (e.epMonth) {
+    const monText = formatMonthComma(d.periodMonth);
+    e.epMonth.textContent = `For the month of ${monText}`;
+  }
+  if (e.epDuration) {
+    const fromTxt = formatDateDot(d.billFrom);
+    const toTxt = formatDateDot(d.billTo);
+    if (fromTxt && toTxt) e.epDuration.textContent = `Bill Duration ${fromTxt} - ${toTxt}`;
+    else if (fromTxt) e.epDuration.textContent = `Bill Duration ${fromTxt}`;
+    else if (toTxt) e.epDuration.textContent = `Bill Duration ${toTxt}`;
+    else e.epDuration.textContent = 'Bill Duration —';
+  }
+
+  if (e.epName) e.epName.textContent = cleanVal(d.name);
+  if (e.epDept) e.epDept.textContent = cleanVal(d.department);
+  if (e.epDesig) e.epDesig.textContent = cleanVal(d.designation);
+
+  if (e.epTbody) {
+    e.epTbody.replaceChildren();
+    const items = d.items || [];
+    const rowsToRender = Math.max(items.length, 1);
+    for (let i = 0; i < rowsToRender; i++) {
+      const it = items[i];
+      const trEl = document.createElement('tr');
+
+      const tdSl = document.createElement('td');
+      tdSl.className = 'fin-exp-col-sl';
+      tdSl.textContent = String(i + 1);
+      trEl.appendChild(tdSl);
+
+      const tdDate = document.createElement('td');
+      tdDate.className = 'fin-exp-col-date';
+      tdDate.textContent = it && cleanVal(it.itemDate) ? formatDateDot(it.itemDate) : '';
+      trEl.appendChild(tdDate);
+
+      const tdAcc = document.createElement('td');
+      tdAcc.className = 'fin-exp-col-accounts';
+      tdAcc.textContent = it ? cleanVal(it.description) : '';
+      trEl.appendChild(tdAcc);
+
+      const tdCc = document.createElement('td');
+      tdCc.className = 'fin-exp-col-cc';
+      tdCc.textContent = it ? cleanVal(it.costCentre) : '';
+      trEl.appendChild(tdCc);
+
+      const tdAmt = document.createElement('td');
+      tdAmt.className = 'fin-exp-col-amt';
+      const hasAmt = it && cleanVal(it.amount) !== '';
+      tdAmt.textContent = hasAmt ? formatMoneyFixed2(parseAmount(it.amount)) : '';
+      trEl.appendChild(tdAmt);
+
+      e.epTbody.appendChild(trEl);
+    }
+  }
+
+  if (e.epTotal) e.epTotal.textContent = formatMoneyFixed2(total);
+  if (e.epWords) e.epWords.textContent = amountToWordsExpenseClaim(total);
+
+  const sigDateTxt = formatDateShortMon(d.docDate);
+  if (e.epPrepDate) e.epPrepDate.textContent = sigDateTxt;
+  if (e.epAppDate) e.epAppDate.textContent = sigDateTxt;
+}
+
 function renderSheet() {
   const d = finState.draft;
   const e = finState.els;
   if (!d) return;
-  const isExpense = finState.mode === 'expense';
-  const { total, advance, net } = computeTotals();
-  const finalAmount = isExpense ? net : total;
+
+  if (finState.mode === 'expense') {
+    renderExpenseSheet();
+    return;
+  }
+
+  const { total } = computeTotals();
 
   // Update form live total pill
   if (e.liveTotalVal) {
-    e.liveTotalVal.textContent = `৳ ${formatMoney(finalAmount)}`;
+    e.liveTotalVal.textContent = `৳ ${formatMoney(total)}`;
   }
   if (e.liveTotalLbl) {
-    e.liveTotalLbl.textContent = isExpense
-      ? (net < 0 ? tr('fin.expense.refundable', 'Refundable') : tr('fin.expense.netPayable', 'Net Payable'))
-      : tr('fin.imprest.totalReq', 'Total Requisition');
+    e.liveTotalLbl.textContent = tr('fin.imprest.totalReq', 'Total Requisition');
   }
 
   // Update preview header & meta fields
@@ -508,13 +674,6 @@ function renderSheet() {
       tdSl.textContent = String(i + 1);
       trEl.appendChild(tdSl);
 
-      if (isExpense) {
-        const tdDate = document.createElement('td');
-        tdDate.className = 'fin-col-date';
-        tdDate.textContent = it && cleanVal(it.itemDate) ? formatDateDisplay(it.itemDate) : '';
-        trEl.appendChild(tdDate);
-      }
-
       const tdDesc = document.createElement('td');
       tdDesc.className = 'fin-col-desc';
       tdDesc.textContent = it ? cleanVal(it.description) : '';
@@ -535,24 +694,10 @@ function renderSheet() {
     }
   }
 
-  // Footer col span adjusts for expense date column
-  const labelColSpan = isExpense ? 4 : 3;
-  if (e.pTotalLblTd) e.pTotalLblTd.colSpan = labelColSpan;
-  if (e.pAdvLblTd) e.pAdvLblTd.colSpan = labelColSpan;
-  if (e.pNetLblTd) e.pNetLblTd.colSpan = labelColSpan;
-
+  if (e.pTotalLblTd) e.pTotalLblTd.colSpan = 3;
   if (e.pTotalAmt) e.pTotalAmt.textContent = `৳ ${formatMoney(total)}`;
-  if (e.pAdvAmt) e.pAdvAmt.textContent = `৳ ${formatMoney(advance)}`;
-  if (e.pNetLbl) {
-    e.pNetLbl.textContent = net < 0 ? 'Balance Refundable to Company' : 'Net Payable Amount';
-  }
-  if (e.pNetAmt) e.pNetAmt.textContent = `৳ ${formatMoney(net)}`;
-  if (e.pWords) {
-    e.pWords.textContent = amountToWordsBDT(finalAmount);
-  }
-  if (e.pSig1Name) {
-    e.pSig1Name.textContent = cleanVal(d.name) || '';
-  }
+  if (e.pWords) e.pWords.textContent = amountToWordsBDT(total);
+  if (e.pSig1Name) e.pSig1Name.textContent = cleanVal(d.name) || '';
 }
 
 function applyProfileToDraft() {
@@ -566,7 +711,11 @@ function applyProfileToDraft() {
   if (prof.clock) finState.draft.clock = prof.clock;
   if (prof.designation) finState.draft.designation = prof.designation;
   if (prof.mobile) finState.draft.mobile = prof.mobile;
-  if (prof.department) finState.draft.department = prof.department;
+  if (finState.mode === 'expense') {
+    if (!cleanVal(finState.draft.department) && prof.department) finState.draft.department = prof.department;
+  } else if (prof.department) {
+    finState.draft.department = prof.department;
+  }
   saveDraft();
   syncFormFromDraft();
   renderSheet();
@@ -609,8 +758,11 @@ function triggerPrint() {
 }
 
 function buildPdfFileName() {
+  const rawId = finState.mode === 'expense'
+    ? (finState.draft.periodMonth || finState.draft.billTo || finState.draft.name || finState.draft.docDate || 'form')
+    : (finState.draft.refNo || finState.draft.clock || finState.draft.name || finState.draft.docDate || 'form');
   const slug =
-    cleanVal(finState.draft.refNo || finState.draft.clock || finState.draft.name || finState.draft.docDate || 'form')
+    cleanVal(rawId)
       .replace(/[^a-zA-Z0-9_-]+/g, '_')
       .replace(/^_+|_+$/g, '')
       .slice(0, 40) || 'form';
@@ -764,18 +916,33 @@ export function initFinanceModule(deps = {}) {
     bannerText: $('fin-banner-text'),
     formTitle: $('fin-form-title'),
     formSub: $('fin-form-sub'),
+    refWrap: $('fin-ref-wrap'),
     refNoLabel: $('fin-ref-label'),
     refNoInput: $('fin-ref-input'),
+    branchWrap: $('fin-branch-wrap'),
+    branchInput: $('fin-branch-input'),
+    dateLabel: $('fin-date-label'),
     docDateInput: $('fin-date-input'),
     periodWrap: $('fin-period-wrap'),
     periodInput: $('fin-period-input'),
+    billFromWrap: $('fin-bill-from-wrap'),
+    billFromInput: $('fin-bill-from-input'),
+    billToWrap: $('fin-bill-to-wrap'),
+    billToInput: $('fin-bill-to-input'),
     nameLabel: $('fin-name-label'),
     nameInput: $('fin-name-input'),
+    clockWrap: $('fin-clock-wrap'),
     clockInput: $('fin-clock-input'),
     desigInput: $('fin-desig-input'),
+    mobileWrap: $('fin-mobile-wrap'),
     mobileInput: $('fin-mobile-input'),
+    deptLabel: $('fin-dept-label'),
     deptInput: $('fin-dept-input'),
+    costCentreWrap: $('fin-cost-centre-wrap'),
+    costCentreInput: $('fin-cost-centre-input'),
+    paymentWrap: $('fin-payment-wrap'),
     paymentMode: $('fin-payment-mode'),
+    purposeWrap: $('fin-purpose-wrap'),
     purposeLabel: $('fin-purpose-label'),
     purposeInput: $('fin-purpose-input'),
     advanceWrap: $('fin-advance-wrap'),
@@ -791,7 +958,9 @@ export function initFinanceModule(deps = {}) {
     pdfBtn: $('fin-pdf-btn'),
     printBtn: $('fin-print-btn'),
     sheet: $('fin-a4-sheet'),
-    // Preview slots
+    imprestLayout: $('fin-imprest-layout'),
+    expenseLayout: $('fin-expense-layout'),
+    // Imprest preview slots
     previewTitle: $('fin-p-title'),
     pRefLbl: $('fin-p-ref-lbl'),
     pRefNo: $('fin-p-ref-no'),
@@ -827,7 +996,19 @@ export function initFinanceModule(deps = {}) {
     pSig3Role: $('fin-p-sig3-role'),
     pSig3Sub: $('fin-p-sig3-sub'),
     pSig4Role: $('fin-p-sig4-role'),
-    pSig4Sub: $('fin-p-sig4-sub')
+    pSig4Sub: $('fin-p-sig4-sub'),
+    // Official Expense Claim preview slots
+    epBranch: $('fin-ep-branch'),
+    epMonth: $('fin-ep-month'),
+    epDuration: $('fin-ep-duration'),
+    epName: $('fin-ep-name'),
+    epDept: $('fin-ep-dept'),
+    epDesig: $('fin-ep-desig'),
+    epTbody: $('fin-ep-tbody'),
+    epTotal: $('fin-ep-total'),
+    epWords: $('fin-ep-words'),
+    epPrepDate: $('fin-ep-prep-date'),
+    epAppDate: $('fin-ep-app-date')
   };
 
   if (!finState.els.panel) return;
@@ -843,14 +1024,18 @@ export function initFinanceModule(deps = {}) {
   renderSheet();
 
   const bindings = [
+    ['branch', finState.els.branchInput],
     ['refNo', finState.els.refNoInput],
     ['docDate', finState.els.docDateInput],
     ['periodMonth', finState.els.periodInput],
+    ['billFrom', finState.els.billFromInput],
+    ['billTo', finState.els.billToInput],
     ['name', finState.els.nameInput],
     ['clock', finState.els.clockInput],
     ['designation', finState.els.desigInput],
     ['mobile', finState.els.mobileInput],
     ['department', finState.els.deptInput],
+    ['defaultCostCentre', finState.els.costCentreInput],
     ['paymentMode', finState.els.paymentMode],
     ['purpose', finState.els.purposeInput],
     ['advanceTaken', finState.els.advanceInput]
@@ -870,7 +1055,14 @@ export function initFinanceModule(deps = {}) {
   if (finState.els.addRowBtn) {
     finState.els.addRowBtn.addEventListener('click', () => {
       if (!finState.draft || finState.draft.items.length >= FIN_MAX_ROWS) return;
-      finState.draft.items.push(createDefaultItem(finState.mode));
+      const prev = finState.draft.items[finState.draft.items.length - 1];
+      const opts = finState.mode === 'expense'
+        ? {
+            itemDate: (prev && cleanVal(prev.itemDate)) || cleanVal(finState.draft.billTo) || cleanVal(finState.draft.docDate) || getTodayIso(),
+            costCentre: (prev && cleanVal(prev.costCentre)) || cleanVal(finState.draft.defaultCostCentre) || 'MSD'
+          }
+        : {};
+      finState.draft.items.push(createDefaultItem(finState.mode, opts));
       saveDraft();
       renderItemsEditor();
       renderSheet();

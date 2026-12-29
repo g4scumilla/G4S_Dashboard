@@ -9858,39 +9858,55 @@ Best regards,</textarea>
                   </div>
 
                   <div class="cc-form-grid">
-                    <div class="cc-field">
+                    <div id="fin-ref-wrap" class="cc-field">
                       <label id="fin-ref-label" for="fin-ref-input" class="cc-label" data-i18n="fin.imprest.lbl.refNo">Requisition No.</label>
                       <input id="fin-ref-input" type="text" class="cc-input" placeholder="e.g. IR-2026-001" />
                     </div>
-                    <div class="cc-field">
-                      <label for="fin-date-input" class="cc-label" data-i18n="fin.lbl.date">Date</label>
-                      <input id="fin-date-input" type="date" class="cc-input" />
+                    <div id="fin-branch-wrap" class="cc-field hidden">
+                      <label for="fin-branch-input" class="cc-label" data-i18n="fin.expense.lbl.branch">Branch</label>
+                      <input id="fin-branch-input" type="text" class="cc-input" value="Cumilla Branch" placeholder="Cumilla Branch" />
                     </div>
                     <div id="fin-period-wrap" class="cc-field hidden">
-                      <label for="fin-period-input" class="cc-label" data-i18n="fin.expense.lbl.period">Claim Month / Period</label>
+                      <label for="fin-period-input" class="cc-label" data-i18n="fin.expense.lbl.period">For the Month of</label>
                       <input id="fin-period-input" type="month" class="cc-input" />
+                    </div>
+                    <div id="fin-bill-from-wrap" class="cc-field hidden">
+                      <label for="fin-bill-from-input" class="cc-label" data-i18n="fin.expense.lbl.billFrom">Bill Duration From</label>
+                      <input id="fin-bill-from-input" type="date" class="cc-input" />
+                    </div>
+                    <div id="fin-bill-to-wrap" class="cc-field hidden">
+                      <label for="fin-bill-to-input" class="cc-label" data-i18n="fin.expense.lbl.billTo">Bill Duration To</label>
+                      <input id="fin-bill-to-input" type="date" class="cc-input" />
+                    </div>
+                    <div class="cc-field">
+                      <label id="fin-date-label" for="fin-date-input" class="cc-label" data-i18n="fin.lbl.date">Date</label>
+                      <input id="fin-date-input" type="date" class="cc-input" />
                     </div>
                     <div class="cc-field">
                       <label id="fin-name-label" for="fin-name-input" class="cc-label" data-i18n="fin.imprest.lbl.name">Applicant Name</label>
                       <input id="fin-name-input" type="text" class="cc-input" placeholder="Full Name" />
                     </div>
-                    <div class="cc-field">
+                    <div id="fin-clock-wrap" class="cc-field">
                       <label for="fin-clock-input" class="cc-label" data-i18n="fin.lbl.clock">Clock / ID No.</label>
                       <input id="fin-clock-input" type="text" inputmode="numeric" pattern="[0-9]*" class="cc-input" placeholder="e.g. 29123" />
                     </div>
                     <div class="cc-field">
                       <label for="fin-desig-input" class="cc-label" data-i18n="fin.lbl.designation">Designation</label>
-                      <input id="fin-desig-input" type="text" class="cc-input" placeholder="e.g. Area Supervisor" />
+                      <input id="fin-desig-input" type="text" class="cc-input" placeholder="e.g. Operations Officer" />
                     </div>
-                    <div class="cc-field">
+                    <div id="fin-mobile-wrap" class="cc-field">
                       <label for="fin-mobile-input" class="cc-label" data-i18n="cc.lbl.mobile">Mobile</label>
                       <input id="fin-mobile-input" type="tel" class="cc-input" placeholder="01XXXXXXXXX" />
                     </div>
                     <div class="cc-field">
-                      <label for="fin-dept-input" class="cc-label" data-i18n="fin.lbl.dept">Department / Zone</label>
+                      <label id="fin-dept-label" for="fin-dept-input" class="cc-label" data-i18n="fin.lbl.dept">Department / Zone</label>
                       <input id="fin-dept-input" type="text" class="cc-input" value="Cumilla Branch" placeholder="Cumilla Branch" />
                     </div>
-                    <div class="cc-field">
+                    <div id="fin-cost-centre-wrap" class="cc-field hidden">
+                      <label for="fin-cost-centre-input" class="cc-label" data-i18n="fin.expense.lbl.costCentre">Default Cost Centre</label>
+                      <input id="fin-cost-centre-input" type="text" class="cc-input" value="MSD" placeholder="e.g. MSD" />
+                    </div>
+                    <div id="fin-payment-wrap" class="cc-field">
                       <label for="fin-payment-mode" class="cc-label" data-i18n="fin.lbl.paymentMode">Payment Mode</label>
                       <select id="fin-payment-mode" class="cc-input">
                         <option value="Cash">Cash</option>
@@ -9903,11 +9919,25 @@ Best regards,</textarea>
                       <label for="fin-advance-input" class="cc-label" data-i18n="fin.expense.lbl.advance">Advance / Imprest Taken (BDT)</label>
                       <input id="fin-advance-input" type="number" inputmode="decimal" step="any" min="0" class="cc-input" placeholder="0" />
                     </div>
-                    <div class="cc-field cc-field-full">
+                    <div id="fin-purpose-wrap" class="cc-field cc-field-full">
                       <label id="fin-purpose-label" for="fin-purpose-input" class="cc-label" data-i18n="fin.imprest.lbl.purpose">Purpose of Imprest</label>
                       <input id="fin-purpose-input" type="text" class="cc-input" placeholder="Reason funds are required (e.g. urgent site conveyance, stationery)" />
                     </div>
                   </div>
+
+                  <!-- Quick-pick standard Expense Claim account heads -->
+                  <datalist id="fin-expense-accounts-list">
+                    <option value="Repair &amp; Maintenance-Direct-GS"></option>
+                    <option value="Printing Expenses-D-GS"></option>
+                    <option value="Fuel &amp; Lubricants-(Diesel)-Direct-GS"></option>
+                    <option value="Postage-Direct-GS"></option>
+                    <option value="Entertainment-D-GS"></option>
+                    <option value="Vehicle Maintenance-Direct-GS"></option>
+                    <option value="Staff Welfare-D-GS"></option>
+                    <option value="Electricity &amp; Water Charges-D-GS"></option>
+                    <option value="Toll &amp; Parking Expense-D-GS"></option>
+                    <option value="Fixed Line Voice Network Exp.-D-GS"></option>
+                  </datalist>
 
                   <!-- Dynamic Line Items -->
                   <div class="fin-items-section">
@@ -9947,89 +9977,155 @@ Best regards,</textarea>
                   </div>
                   <div class="cc-a4-scroll">
                     <div id="fin-a4-sheet" class="fin-a4-sheet">
-                      <div class="fin-sheet-header">
-                        <div class="fin-sheet-brand">
-                          <img src="./assets/aistudio/images__1__44af763e.png" alt="G4S Logo" class="fin-sheet-logo" referrerpolicy="no-referrer" />
-                          <div>
-                            <h3 class="fin-sheet-company">G4S Secure Solutions Bangladesh (Pvt.) Ltd.</h3>
-                            <p class="fin-sheet-branch">Cumilla Branch · 44/A, Judge Court Road, Cumilla - 3500</p>
+                      <!-- 1. Imprest Requisition Layout (unchanged) -->
+                      <div id="fin-imprest-layout" class="fin-imprest-layout">
+                        <div class="fin-sheet-header">
+                          <div class="fin-sheet-brand">
+                            <img src="./assets/aistudio/images__1__44af763e.png" alt="G4S Logo" class="fin-sheet-logo" referrerpolicy="no-referrer" />
+                            <div>
+                              <h3 class="fin-sheet-company">G4S Secure Solutions Bangladesh (Pvt.) Ltd.</h3>
+                              <p class="fin-sheet-branch">Cumilla Branch · 44/A, Judge Court Road, Cumilla - 3500</p>
+                            </div>
+                          </div>
+                          <div id="fin-p-title" class="fin-sheet-doc-badge">IMPREST REQUISITION</div>
+                        </div>
+
+                        <div class="fin-sheet-meta-grid">
+                          <div class="fin-meta-line"><span id="fin-p-ref-lbl" class="fin-meta-k">Req. No:</span><span id="fin-p-ref-no" class="fin-meta-v">—</span></div>
+                          <div class="fin-meta-line"><span class="fin-meta-k">Date:</span><span id="fin-p-date" class="fin-meta-v">—</span></div>
+                          <div id="fin-p-period-row" class="fin-meta-line hidden"><span class="fin-meta-k">Claim Month:</span><span id="fin-p-period" class="fin-meta-v">—</span></div>
+                          <div class="fin-meta-line"><span id="fin-p-name-lbl" class="fin-meta-k">Applicant Name:</span><span id="fin-p-name" class="fin-meta-v">—</span></div>
+                          <div class="fin-meta-line"><span class="fin-meta-k">Clock / ID No:</span><span id="fin-p-clock" class="fin-meta-v">—</span></div>
+                          <div class="fin-meta-line"><span class="fin-meta-k">Designation:</span><span id="fin-p-desig" class="fin-meta-v">—</span></div>
+                          <div class="fin-meta-line"><span class="fin-meta-k">Mobile:</span><span id="fin-p-mobile" class="fin-meta-v">—</span></div>
+                          <div class="fin-meta-line"><span class="fin-meta-k">Dept / Zone:</span><span id="fin-p-dept" class="fin-meta-v">Cumilla Branch</span></div>
+                          <div class="fin-meta-line"><span class="fin-meta-k">Payment Mode:</span><span id="fin-p-pay-mode" class="fin-meta-v">Cash</span></div>
+                        </div>
+
+                        <div class="fin-purpose-box">
+                          <span id="fin-p-purpose-lbl" class="fin-purpose-k">Purpose of Imprest:</span>
+                          <span id="fin-p-purpose" class="fin-purpose-v">—</span>
+                        </div>
+
+                        <table class="fin-table">
+                          <thead>
+                            <tr>
+                              <th class="fin-col-sl">Sl</th>
+                              <th id="fin-p-th-date" class="fin-col-date hidden">Date</th>
+                              <th class="fin-col-desc">Particulars / Description</th>
+                              <th id="fin-p-th-ref" class="fin-col-ref">Qty / Note</th>
+                              <th class="fin-col-amt">Amount (BDT)</th>
+                            </tr>
+                          </thead>
+                          <tbody id="fin-p-tbody"></tbody>
+                          <tfoot>
+                            <tr>
+                              <td id="fin-p-total-lbl-td" colspan="3" class="fin-tfoot-lbl">Total Amount</td>
+                              <td id="fin-p-total-amt" class="fin-tfoot-val">৳ 0</td>
+                            </tr>
+                            <tr id="fin-p-adv-row" class="hidden">
+                              <td id="fin-p-adv-lbl-td" colspan="4" class="fin-tfoot-lbl">Less: Advance / Imprest Taken</td>
+                              <td id="fin-p-adv-amt" class="fin-tfoot-val">৳ 0</td>
+                            </tr>
+                            <tr id="fin-p-net-row" class="fin-net-row hidden">
+                              <td id="fin-p-net-lbl-td" colspan="4" class="fin-tfoot-lbl"><span id="fin-p-net-lbl">Net Payable Amount</span></td>
+                              <td id="fin-p-net-amt" class="fin-tfoot-val">৳ 0</td>
+                            </tr>
+                          </tfoot>
+                        </table>
+
+                        <div class="fin-words-box">
+                          <strong>In Words:</strong> <span id="fin-p-words">Taka Zero Only</span>
+                        </div>
+
+                        <div class="fin-sig-grid">
+                          <div class="fin-sig-col">
+                            <span id="fin-p-sig1-name" class="fin-sig-name"></span>
+                            <div class="fin-sig-line"></div>
+                            <span id="fin-p-sig1-role" class="fin-sig-role">Requested By</span>
+                            <span class="fin-sig-sub">Applicant</span>
+                          </div>
+                          <div class="fin-sig-col">
+                            <span class="fin-sig-name"></span>
+                            <div class="fin-sig-line"></div>
+                            <span id="fin-p-sig2-role" class="fin-sig-role">Checked By</span>
+                            <span id="fin-p-sig2-sub" class="fin-sig-sub">Branch In-Charge</span>
+                          </div>
+                          <div class="fin-sig-col">
+                            <span class="fin-sig-name"></span>
+                            <div class="fin-sig-line"></div>
+                            <span id="fin-p-sig3-role" class="fin-sig-role">Recommended By</span>
+                            <span id="fin-p-sig3-sub" class="fin-sig-sub">Regional Manager</span>
+                          </div>
+                          <div class="fin-sig-col">
+                            <span class="fin-sig-name"></span>
+                            <div class="fin-sig-line"></div>
+                            <span id="fin-p-sig4-role" class="fin-sig-role">Approved By</span>
+                            <span id="fin-p-sig4-sub" class="fin-sig-sub">Finance Dept.</span>
                           </div>
                         </div>
-                        <div id="fin-p-title" class="fin-sheet-doc-badge">IMPREST REQUISITION</div>
                       </div>
 
-                      <div class="fin-sheet-meta-grid">
-                        <div class="fin-meta-line"><span id="fin-p-ref-lbl" class="fin-meta-k">Req. No:</span><span id="fin-p-ref-no" class="fin-meta-v">—</span></div>
-                        <div class="fin-meta-line"><span class="fin-meta-k">Date:</span><span id="fin-p-date" class="fin-meta-v">—</span></div>
-                        <div id="fin-p-period-row" class="fin-meta-line hidden"><span class="fin-meta-k">Claim Month:</span><span id="fin-p-period" class="fin-meta-v">—</span></div>
-                        <div class="fin-meta-line"><span id="fin-p-name-lbl" class="fin-meta-k">Applicant Name:</span><span id="fin-p-name" class="fin-meta-v">—</span></div>
-                        <div class="fin-meta-line"><span class="fin-meta-k">Clock / ID No:</span><span id="fin-p-clock" class="fin-meta-v">—</span></div>
-                        <div class="fin-meta-line"><span class="fin-meta-k">Designation:</span><span id="fin-p-desig" class="fin-meta-v">—</span></div>
-                        <div class="fin-meta-line"><span class="fin-meta-k">Mobile:</span><span id="fin-p-mobile" class="fin-meta-v">—</span></div>
-                        <div class="fin-meta-line"><span class="fin-meta-k">Dept / Zone:</span><span id="fin-p-dept" class="fin-meta-v">Cumilla Branch</span></div>
-                        <div class="fin-meta-line"><span class="fin-meta-k">Payment Mode:</span><span id="fin-p-pay-mode" class="fin-meta-v">Cash</span></div>
-                      </div>
-
-                      <div class="fin-purpose-box">
-                        <span id="fin-p-purpose-lbl" class="fin-purpose-k">Purpose of Imprest:</span>
-                        <span id="fin-p-purpose" class="fin-purpose-v">—</span>
-                      </div>
-
-                      <table class="fin-table">
-                        <thead>
-                          <tr>
-                            <th class="fin-col-sl">Sl</th>
-                            <th id="fin-p-th-date" class="fin-col-date hidden">Date</th>
-                            <th class="fin-col-desc">Particulars / Description</th>
-                            <th id="fin-p-th-ref" class="fin-col-ref">Qty / Note</th>
-                            <th class="fin-col-amt">Amount (BDT)</th>
-                          </tr>
-                        </thead>
-                        <tbody id="fin-p-tbody"></tbody>
-                        <tfoot>
-                          <tr>
-                            <td id="fin-p-total-lbl-td" colspan="3" class="fin-tfoot-lbl">Total Amount</td>
-                            <td id="fin-p-total-amt" class="fin-tfoot-val">৳ 0</td>
-                          </tr>
-                          <tr id="fin-p-adv-row" class="hidden">
-                            <td id="fin-p-adv-lbl-td" colspan="4" class="fin-tfoot-lbl">Less: Advance / Imprest Taken</td>
-                            <td id="fin-p-adv-amt" class="fin-tfoot-val">৳ 0</td>
-                          </tr>
-                          <tr id="fin-p-net-row" class="fin-net-row hidden">
-                            <td id="fin-p-net-lbl-td" colspan="4" class="fin-tfoot-lbl"><span id="fin-p-net-lbl">Net Payable Amount</span></td>
-                            <td id="fin-p-net-amt" class="fin-tfoot-val">৳ 0</td>
-                          </tr>
-                        </tfoot>
-                      </table>
-
-                      <div class="fin-words-box">
-                        <strong>In Words:</strong> <span id="fin-p-words">Taka Zero Only</span>
-                      </div>
-
-                      <div class="fin-sig-grid">
-                        <div class="fin-sig-col">
-                          <span id="fin-p-sig1-name" class="fin-sig-name"></span>
-                          <div class="fin-sig-line"></div>
-                          <span id="fin-p-sig1-role" class="fin-sig-role">Requested By</span>
-                          <span class="fin-sig-sub">Applicant</span>
+                      <!-- 2. Official Branch Expense Claim Layout (no seals/signatures — added after print) -->
+                      <div id="fin-expense-layout" class="fin-exp-layout hidden">
+                        <div class="fin-exp-header">
+                          <h2 class="fin-exp-title">Expense Claim</h2>
+                          <p id="fin-ep-branch" class="fin-exp-branch">Cumilla Branch</p>
+                          <p id="fin-ep-month" class="fin-exp-month">For the month of —</p>
+                          <p id="fin-ep-duration" class="fin-exp-duration">Bill Duration —</p>
                         </div>
-                        <div class="fin-sig-col">
-                          <span class="fin-sig-name"></span>
-                          <div class="fin-sig-line"></div>
-                          <span id="fin-p-sig2-role" class="fin-sig-role">Checked By</span>
-                          <span id="fin-p-sig2-sub" class="fin-sig-sub">Branch In-Charge</span>
+
+                        <div class="fin-exp-meta">
+                          <div class="fin-exp-meta-left">
+                            <div class="fin-exp-meta-row">Name: <span id="fin-ep-name"></span></div>
+                            <div class="fin-exp-meta-row">Department: <span id="fin-ep-dept">MSD</span></div>
+                          </div>
+                          <div class="fin-exp-meta-right">
+                            <div class="fin-exp-meta-row">Designation: <span id="fin-ep-desig"></span></div>
+                          </div>
                         </div>
-                        <div class="fin-sig-col">
-                          <span class="fin-sig-name"></span>
-                          <div class="fin-sig-line"></div>
-                          <span id="fin-p-sig3-role" class="fin-sig-role">Recommended By</span>
-                          <span id="fin-p-sig3-sub" class="fin-sig-sub">Regional Manager</span>
+
+                        <table class="fin-exp-table">
+                          <thead>
+                            <tr>
+                              <th class="fin-exp-col-sl">Sl</th>
+                              <th class="fin-exp-col-date">Date</th>
+                              <th class="fin-exp-col-accounts">Accounts</th>
+                              <th class="fin-exp-col-cc">Cost Centre</th>
+                              <th class="fin-exp-col-amt">Amount</th>
+                            </tr>
+                          </thead>
+                          <tbody id="fin-ep-tbody"></tbody>
+                          <tfoot>
+                            <tr class="fin-exp-total-row">
+                              <td colspan="4" class="fin-exp-total-lbl">Total</td>
+                              <td id="fin-ep-total" class="fin-exp-total-val">0.00</td>
+                            </tr>
+                          </tfoot>
+                        </table>
+
+                        <div class="fin-exp-words">
+                          <span class="fin-exp-words-lbl">In Word:</span>
+                          <span id="fin-ep-words" class="fin-exp-words-val">Zero Taka Only.</span>
                         </div>
-                        <div class="fin-sig-col">
-                          <span class="fin-sig-name"></span>
-                          <div class="fin-sig-line"></div>
-                          <span id="fin-p-sig4-role" class="fin-sig-role">Approved By</span>
-                          <span id="fin-p-sig4-sub" class="fin-sig-sub">Finance Dept.</span>
+
+                        <div class="fin-exp-sigs">
+                          <div class="fin-exp-sig-block">
+                            <div class="fin-exp-sig-space"></div>
+                            <div class="fin-exp-sig-role">Prepared By:</div>
+                            <div class="fin-exp-sig-date">
+                              <span class="fin-exp-sig-date-lbl">Date:</span>
+                              <span id="fin-ep-prep-date">—</span>
+                            </div>
+                          </div>
+                          <div class="fin-exp-sig-block">
+                            <div class="fin-exp-sig-space"></div>
+                            <div class="fin-exp-sig-role">Approved By:</div>
+                            <div class="fin-exp-sig-date">
+                              <span class="fin-exp-sig-date-lbl">Date:</span>
+                              <span id="fin-ep-app-date">—</span>
+                            </div>
+                          </div>
                         </div>
                       </div>
                     </div>
