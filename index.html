@@ -10069,6 +10069,7 @@ Best regards,</textarea>
                       <!-- 2. Official Branch Expense Claim Layout (no seals/signatures — added after print) -->
                       <div id="fin-expense-layout" class="fin-exp-layout hidden">
                         <div class="fin-exp-header">
+                          <img src="./assets/aistudio/images__1__44af763e.png" alt="G4S Logo" class="fin-exp-logo" referrerpolicy="no-referrer" />
                           <h2 class="fin-exp-title">Expense Claim</h2>
                           <p id="fin-ep-branch" class="fin-exp-branch">Cumilla Branch</p>
                           <p id="fin-ep-month" class="fin-exp-month">For the month of —</p>
@@ -10077,11 +10078,23 @@ Best regards,</textarea>
 
                         <div class="fin-exp-meta">
                           <div class="fin-exp-meta-left">
-                            <div class="fin-exp-meta-row">Name: <span id="fin-ep-name"></span></div>
-                            <div class="fin-exp-meta-row">Department: <span id="fin-ep-dept">MSD</span></div>
+                            <div class="fin-exp-kv fin-exp-kv-left">
+                              <span class="fin-exp-k">Name</span>
+                              <span class="fin-exp-colon">:</span>
+                              <span id="fin-ep-name" class="fin-exp-v">Abdullahil Kuafi</span>
+                            </div>
+                            <div class="fin-exp-kv fin-exp-kv-left">
+                              <span class="fin-exp-k">Department</span>
+                              <span class="fin-exp-colon">:</span>
+                              <span id="fin-ep-dept" class="fin-exp-v">MSD</span>
+                            </div>
                           </div>
                           <div class="fin-exp-meta-right">
-                            <div class="fin-exp-meta-row">Designation: <span id="fin-ep-desig"></span></div>
+                            <div class="fin-exp-kv fin-exp-kv-right">
+                              <span class="fin-exp-k">Designation</span>
+                              <span class="fin-exp-colon">:</span>
+                              <span id="fin-ep-desig" class="fin-exp-v">Operations Officer</span>
+                            </div>
                           </div>
                         </div>
 
@@ -10104,26 +10117,37 @@ Best regards,</textarea>
                           </tfoot>
                         </table>
 
-                        <div class="fin-exp-words">
-                          <span class="fin-exp-words-lbl">In Word:</span>
-                          <span id="fin-ep-words" class="fin-exp-words-val">Zero Taka Only.</span>
+                        <div class="fin-exp-kv fin-exp-words">
+                          <span class="fin-exp-k">In Word</span>
+                          <span class="fin-exp-colon">:</span>
+                          <span id="fin-ep-words" class="fin-exp-v">Zero Taka Only.</span>
                         </div>
 
                         <div class="fin-exp-sigs">
                           <div class="fin-exp-sig-block">
                             <div class="fin-exp-sig-space"></div>
-                            <div class="fin-exp-sig-role">Prepared By:</div>
-                            <div class="fin-exp-sig-date">
-                              <span class="fin-exp-sig-date-lbl">Date:</span>
-                              <span id="fin-ep-prep-date">—</span>
+                            <div class="fin-exp-kv fin-exp-kv-sig">
+                              <span class="fin-exp-k">Prepared By</span>
+                              <span class="fin-exp-colon">:</span>
+                              <span class="fin-exp-v"></span>
+                            </div>
+                            <div class="fin-exp-kv fin-exp-kv-sig">
+                              <span class="fin-exp-k">Date</span>
+                              <span class="fin-exp-colon">:</span>
+                              <span id="fin-ep-prep-date" class="fin-exp-v">—</span>
                             </div>
                           </div>
                           <div class="fin-exp-sig-block">
                             <div class="fin-exp-sig-space"></div>
-                            <div class="fin-exp-sig-role">Approved By:</div>
-                            <div class="fin-exp-sig-date">
-                              <span class="fin-exp-sig-date-lbl">Date:</span>
-                              <span id="fin-ep-app-date">—</span>
+                            <div class="fin-exp-kv fin-exp-kv-sig">
+                              <span class="fin-exp-k">Approved By</span>
+                              <span class="fin-exp-colon">:</span>
+                              <span class="fin-exp-v"></span>
+                            </div>
+                            <div class="fin-exp-kv fin-exp-kv-sig">
+                              <span class="fin-exp-k">Date</span>
+                              <span class="fin-exp-colon">:</span>
+                              <span id="fin-ep-app-date" class="fin-exp-v">—</span>
                             </div>
                           </div>
                         </div>

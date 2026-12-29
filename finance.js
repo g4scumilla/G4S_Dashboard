@@ -10,6 +10,8 @@
 const FIN_IMPREST_DRAFT_KEY = 'g4s_fin_imprest_draft_v1';
 const FIN_EXPENSE_DRAFT_KEY = 'g4s_fin_expense_claim_draft_v1';
 const FIN_MAX_ROWS = 30;
+const FIN_EXP_DEFAULT_NAME = 'Abdullahil Kuafi';
+const FIN_EXP_DEFAULT_DESIG = 'Operations Officer';
 
 const finState = {
   initialized: false,
@@ -258,9 +260,9 @@ function createEmptyDraft(mode = finState.mode) {
     periodMonth: getCurrentMonthYm(),
     billFrom: monthStart,
     billTo: today,
-    name: '',
+    name: isExpense ? FIN_EXP_DEFAULT_NAME : '',
     clock: '',
-    designation: '',
+    designation: isExpense ? FIN_EXP_DEFAULT_DESIG : '',
     mobile: '',
     department: isExpense ? 'MSD' : 'Cumilla Branch',
     defaultCostCentre: 'MSD',
@@ -303,6 +305,8 @@ function loadDraft() {
   if (!cleanVal(draft.periodMonth)) draft.periodMonth = getCurrentMonthYm();
   if (!cleanVal(draft.branch)) draft.branch = 'Cumilla Branch';
   if (mode === 'expense') {
+    draft.name = FIN_EXP_DEFAULT_NAME;
+    draft.designation = FIN_EXP_DEFAULT_DESIG;
     if (!cleanVal(draft.billFrom)) draft.billFrom = `${draft.periodMonth}-01`;
     if (!cleanVal(draft.billTo)) draft.billTo = draft.docDate;
     if (!cleanVal(draft.defaultCostCentre)) draft.defaultCostCentre = 'MSD';
@@ -389,6 +393,14 @@ function syncModeChrome() {
     e.nameLabel.textContent = isExpense
       ? tr('fin.expense.lbl.name', 'Name')
       : tr('fin.imprest.lbl.name', 'Applicant Name');
+  }
+  if (e.nameInput) {
+    e.nameInput.readOnly = isExpense;
+    e.nameInput.classList.toggle('fin-input-locked', isExpense);
+  }
+  if (e.desigInput) {
+    e.desigInput.readOnly = isExpense;
+    e.desigInput.classList.toggle('fin-input-locked', isExpense);
   }
   if (e.deptLabel) {
     e.deptLabel.textContent = isExpense
@@ -579,9 +591,9 @@ function renderExpenseSheet() {
     else e.epDuration.textContent = 'Bill Duration —';
   }
 
-  if (e.epName) e.epName.textContent = cleanVal(d.name);
+  if (e.epName) e.epName.textContent = FIN_EXP_DEFAULT_NAME;
   if (e.epDept) e.epDept.textContent = cleanVal(d.department);
-  if (e.epDesig) e.epDesig.textContent = cleanVal(d.designation);
+  if (e.epDesig) e.epDesig.textContent = FIN_EXP_DEFAULT_DESIG;
 
   if (e.epTbody) {
     e.epTbody.replaceChildren();
@@ -707,14 +719,16 @@ function applyProfileToDraft() {
     showBanner('info', tr('fin.noProfile', 'Sign in first to auto-fill your profile, or type details manually.'), { autoMs: 3200 });
     return;
   }
-  if (prof.name) finState.draft.name = prof.name;
-  if (prof.clock) finState.draft.clock = prof.clock;
-  if (prof.designation) finState.draft.designation = prof.designation;
-  if (prof.mobile) finState.draft.mobile = prof.mobile;
   if (finState.mode === 'expense') {
+    finState.draft.name = FIN_EXP_DEFAULT_NAME;
+    finState.draft.designation = FIN_EXP_DEFAULT_DESIG;
     if (!cleanVal(finState.draft.department) && prof.department) finState.draft.department = prof.department;
-  } else if (prof.department) {
-    finState.draft.department = prof.department;
+  } else {
+    if (prof.name) finState.draft.name = prof.name;
+    if (prof.clock) finState.draft.clock = prof.clock;
+    if (prof.designation) finState.draft.designation = prof.designation;
+    if (prof.mobile) finState.draft.mobile = prof.mobile;
+    if (prof.department) finState.draft.department = prof.department;
   }
   saveDraft();
   syncFormFromDraft();
