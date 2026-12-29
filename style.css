@@ -26331,6 +26331,58 @@ html.dark .tools-imprest-bn-banner.is-payable .tools-imprest-bn-text {
   order: 2;
 }
 
+#brimp-menu-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  max-width: 1040px;
+  width: 100%;
+  margin-inline: auto;
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+
+@media (min-width: 900px) {
+  #brimp-menu-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+  }
+}
+
+#brimp-menu-grid .tools-menu-card {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 10px;
+  min-height: 132px;
+  padding: 18px 12px;
+  border-radius: 16px;
+  box-shadow: 0 4px 12px -6px rgba(6, 78, 59, 0.1);
+}
+
+#brimp-menu-grid .tools-menu-card:hover,
+#brimp-menu-grid .tools-menu-card:focus-visible {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 24px -14px rgba(5, 150, 105, 0.28);
+}
+
+#brimp-menu-grid .tools-card-icon-wrap {
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  transition: transform 170ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+#brimp-menu-grid .tools-card-icon-wrap svg {
+  width: 22px;
+  height: 22px;
+}
+
+#brimp-menu-grid .tools-menu-card:hover .tools-card-icon-wrap,
+#brimp-menu-grid .tools-menu-card:focus-visible .tools-card-icon-wrap {
+  transform: scale(1.06);
+}
+
 #tools-admin-section .tools-card-heading-group,
 #tools-developer-section .tools-card-heading-group,
 #brimp-menu-grid .tools-card-heading-group {
@@ -26338,6 +26390,21 @@ html.dark .tools-imprest-bn-banner.is-payable .tools-imprest-bn-text {
   max-width: 100%;
   flex: 1 1 0%;
   overflow: hidden;
+}
+
+#brimp-menu-grid .tools-card-heading-group {
+  flex: 0 1 auto;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 4px;
+}
+
+#brimp-menu-grid .tools-card-title-row {
+  justify-content: center;
+  width: 100%;
 }
 
 #tools-admin-section .tools-card-title,
@@ -26350,6 +26417,11 @@ html.dark .tools-imprest-bn-banner.is-payable .tools-imprest-bn-text {
   word-break: break-word;
 }
 
+#brimp-menu-grid .tools-card-title {
+  text-align: center;
+  line-height: 1.28;
+}
+
 #tools-admin-section .tools-card-sub,
 #tools-developer-section .tools-card-sub,
 #brimp-menu-grid .tools-card-sub {
@@ -26358,6 +26430,15 @@ html.dark .tools-imprest-bn-banner.is-payable .tools-imprest-bn-text {
   white-space: normal;
   overflow-wrap: anywhere;
   word-break: break-word;
+}
+
+#brimp-menu-grid .tools-card-sub {
+  text-align: center;
+  line-height: 1.35;
+}
+
+#brimp-menu-grid .tools-chevron-tile {
+  display: none;
 }
 
 /* Dedicated Developer Controls Section Accent */

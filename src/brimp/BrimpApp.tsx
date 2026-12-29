@@ -3446,22 +3446,23 @@ export default function App({
         {/* OFFICER READ-ONLY MY IMPREST BALANCE VIEW */}
         {isOfficerView && (
           <div id="brimp-officer-view" className="page space-y-3 !pb-8">
-            <div className="w-full space-y-3">
+            <div className="w-full max-w-[780px] mx-auto space-y-3.5">
               {/* Top Profile & Sync Strip */}
-              <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)]">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-8 h-8 rounded-lg bg-[var(--accent-soft)] text-[var(--accent)] flex items-center justify-center shrink-0">
-                    <i className="fa-solid fa-wallet text-sm"></i>
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-[13px] font-bold text-[var(--text-primary)] truncate leading-tight">
-                      {devUser?.displayName || 'Officer'}
-                    </p>
-                    <p className="text-[11px] font-medium text-[var(--text-secondary)] truncate">
+              <div className="flex flex-col items-center justify-center text-center gap-2 px-4 py-3.5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] shadow-sm">
+                <div className="w-11 h-11 rounded-2xl bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent)] flex items-center justify-center shrink-0">
+                  <i className="fa-solid fa-wallet text-lg"></i>
+                </div>
+                <div className="min-w-0 max-w-full">
+                  <p className="text-[14.5px] font-extrabold text-[var(--text-primary)] truncate leading-tight">
+                    {devUser?.displayName || 'Officer'}
+                  </p>
+                  <p className="text-[11px] font-semibold text-[var(--text-secondary)] mt-0.5 inline-flex items-center justify-center gap-1.5 max-w-full">
+                    <i className="fa-solid fa-id-badge text-[10px] text-[var(--accent)] shrink-0"></i>
+                    <span className="truncate">
                       {devUser?.personnelCode || devUser?.username || ''}
                       {devUser?.designation ? ` · ${devUser.designation}` : ''}
-                    </p>
-                  </div>
+                    </span>
+                  </p>
                 </div>
                 <span
                   className={`live-sync-indicator shrink-0 ${
@@ -3488,47 +3489,47 @@ export default function App({
                     const isPayable = tone === 'payable';
                     return (
                       <div
-                        className={`px-4 py-3.5 rounded-[16px] border flex items-center justify-between gap-3 ${
+                        className={`px-5 py-4 rounded-2xl border flex flex-col items-center justify-center text-center gap-2 shadow-sm ${
                           isPayable
                             ? 'bg-[var(--danger-soft)] border-[rgba(220,38,38,0.28)]'
                             : 'bg-[var(--accent-soft)] border-[var(--accent-border)]'
                         }`}
                       >
-                        <div className="flex items-center gap-3 min-w-0">
-                          <span
-                            className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${
+                        <span
+                          className={`w-12 h-12 rounded-2xl border flex items-center justify-center shrink-0 shadow-sm ${
+                            isPayable
+                              ? 'bg-[var(--bg-card)] border-[rgba(220,38,38,0.28)] text-[var(--danger)]'
+                              : 'bg-[var(--bg-card)] border-[var(--accent-border)] text-[var(--accent)]'
+                          }`}
+                        >
+                          <i
+                            className={`fa-solid ${
                               isPayable
-                                ? 'bg-[var(--bg-card)] border-[rgba(220,38,38,0.28)] text-[var(--danger)]'
-                                : 'bg-[var(--bg-card)] border-[var(--accent-border)] text-[var(--accent)]'
+                                ? 'fa-circle-exclamation'
+                                : isReceivable
+                                ? 'fa-hand-holding-dollar'
+                                : 'fa-scale-balanced'
+                            } text-lg`}
+                          ></i>
+                        </span>
+                        <div className="min-w-0 max-w-full">
+                          <p className="text-[11px] font-bold text-[var(--text-secondary)] leading-tight inline-flex items-center justify-center gap-1.5">
+                            <i className="fa-solid fa-landmark text-[10px]"></i>
+                            <span>অফিসের সাথে সর্বশেষ হিসাব</span>
+                          </p>
+                          <p
+                            className={`text-[15.5px] sm:text-lg font-extrabold leading-snug mt-1 break-words ${
+                              isPayable ? 'text-[var(--danger)]' : 'text-[var(--accent)]'
                             }`}
                           >
-                            <i
-                              className={`fa-solid ${
-                                isPayable
-                                  ? 'fa-circle-exclamation'
-                                  : isReceivable
-                                  ? 'fa-hand-holding-dollar'
-                                  : 'fa-scale-balanced'
-                              } text-base`}
-                            ></i>
-                          </span>
-                          <div className="min-w-0">
-                            <p className="text-[11px] font-bold text-[var(--text-secondary)] leading-tight">
-                              অফিসের সাথে সর্বশেষ হিসাব
+                            {statementText}
+                          </p>
+                          {lastTxnDate && (
+                            <p className="text-[10.5px] font-semibold text-[var(--text-secondary)] mt-1 inline-flex items-center justify-center gap-1.5">
+                              <i className="fa-regular fa-calendar-check text-[10px]"></i>
+                              <span>সর্বশেষ লেনদেন: {toBanglaDigits(lastTxnDate)}</span>
                             </p>
-                            <p
-                              className={`text-[14.5px] sm:text-base font-extrabold leading-snug mt-0.5 break-words ${
-                                isPayable ? 'text-[var(--danger)]' : 'text-[var(--accent)]'
-                              }`}
-                            >
-                              {statementText}
-                            </p>
-                            {lastTxnDate && (
-                              <p className="text-[10.5px] font-semibold text-[var(--text-secondary)] mt-0.5">
-                                সর্বশেষ লেনদেন: {toBanglaDigits(lastTxnDate)}
-                              </p>
-                            )}
-                          </div>
+                          )}
                         </div>
                       </div>
                     );
@@ -3594,7 +3595,10 @@ export default function App({
                       return (
                         <div className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] shadow-sm overflow-hidden">
                           {/* Compact Centered Header */}
-                          <div className="px-4 pt-3.5 pb-2.5 text-center border-b border-[var(--border-color)]">
+                          <div className="px-4 pt-3.5 pb-2.5 text-center border-b border-[var(--border-color)] flex flex-col items-center">
+                            <span className="w-9 h-9 rounded-xl bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent)] flex items-center justify-center mb-1.5">
+                              <i className="fa-solid fa-file-invoice-dollar text-sm"></i>
+                            </span>
                             <h3 className="text-[14px] font-extrabold tracking-tight text-[var(--text-primary)]">
                               New Transaction
                             </h3>
@@ -3627,8 +3631,9 @@ export default function App({
                           <div className="px-4 py-3 space-y-3">
                             {/* 1. Transaction Type */}
                             <div className="space-y-1.5">
-                              <span className="text-[10.5px] font-semibold text-[var(--text-secondary)] text-center block">
-                                Transaction Type
+                              <span className="text-[10.5px] font-semibold text-[var(--text-secondary)] flex items-center justify-center gap-1.5">
+                                <i className="fa-solid fa-right-left text-[9.5px] text-[var(--accent)]"></i>
+                                <span>Transaction Type</span>
                               </span>
                               <div className="grid grid-cols-2 gap-2">
                                 <button
@@ -3680,8 +3685,9 @@ export default function App({
 
                             {/* 2. Payment Mode (Segmented Track) */}
                             <div className="space-y-1.5">
-                              <span className="text-[10.5px] font-semibold text-[var(--text-secondary)] text-center block">
-                                Payment Mode
+                              <span className="text-[10.5px] font-semibold text-[var(--text-secondary)] flex items-center justify-center gap-1.5">
+                                <i className="fa-solid fa-credit-card text-[9.5px] text-[var(--accent)]"></i>
+                                <span>Payment Mode</span>
                               </span>
                               <div className="p-1 rounded-xl bg-[var(--bg-main)] grid grid-cols-3 gap-1">
                                 {BRIMP_PAYMENT_MODES.map((m) => (
@@ -3721,8 +3727,9 @@ export default function App({
                             {/* 3. Purpose & Date */}
                             <div className="grid grid-cols-2 gap-2.5 pt-2.5 border-t border-[var(--border-color)]">
                               <div className={`space-y-1 ${proposalCat === 'Others' ? 'col-span-2' : ''}`}>
-                                <label className="text-[10.5px] font-semibold text-[var(--text-secondary)] text-center block">
-                                  Purpose
+                                <label className="text-[10.5px] font-semibold text-[var(--text-secondary)] flex items-center justify-center gap-1.5">
+                                  <i className="fa-solid fa-tag text-[9.5px] text-[var(--accent)]"></i>
+                                  <span>Purpose</span>
                                 </label>
                                 <select
                                   value={proposalCat}
@@ -3754,8 +3761,9 @@ export default function App({
                                 )}
                               </div>
                               <div className={`space-y-1 ${proposalCat === 'Others' ? 'col-span-2' : ''}`}>
-                                <label className="text-[10.5px] font-semibold text-[var(--text-secondary)] text-center block">
-                                  Date *
+                                <label className="text-[10.5px] font-semibold text-[var(--text-secondary)] flex items-center justify-center gap-1.5">
+                                  <i className="fa-regular fa-calendar text-[9.5px] text-[var(--accent)]"></i>
+                                  <span>Date *</span>
                                 </label>
                                 <input
                                   type="date"
@@ -3771,8 +3779,9 @@ export default function App({
                             <div className="pt-2.5 border-t border-[var(--border-color)] space-y-2.5">
                               {!hasHeadProp && (
                                 <div className="space-y-2">
-                                  <label className="text-[10.5px] font-semibold text-[var(--text-secondary)] text-center block">
-                                    Amount (BDT)
+                                  <label className="text-[10.5px] font-semibold text-[var(--text-secondary)] flex items-center justify-center gap-1.5">
+                                    <i className="fa-solid fa-bangladeshi-taka-sign text-[9.5px] text-[var(--accent)]"></i>
+                                    <span>Amount (BDT)</span>
                                   </label>
                                   <input
                                     type="number"
@@ -3937,8 +3946,9 @@ export default function App({
 
                             {/* 5. Reference / Comment */}
                             <div className="pt-2.5 border-t border-[var(--border-color)] space-y-1">
-                              <label className="text-[10.5px] font-semibold text-[var(--text-secondary)] text-center block">
-                                Reference / Comment
+                              <label className="text-[10.5px] font-semibold text-[var(--text-secondary)] flex items-center justify-center gap-1.5">
+                                <i className="fa-regular fa-comment-dots text-[9.5px] text-[var(--accent)]"></i>
+                                <span>Reference / Comment</span>
                               </label>
                               <textarea
                                 placeholder="Optional note for approval..."
@@ -3969,10 +3979,15 @@ export default function App({
 
                   {/* Pending / Recent Requests (only shown when user has requests) */}
                   {matchedOfficerAccount.myRequests.length > 0 && (
-                    <div className="p-3.5 rounded-[14px] bg-[var(--bg-card)] border border-[var(--border-strong)] space-y-2">
-                      <p className="text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">
-                        আমার আবেদনসমূহ ({toBanglaDigits(matchedOfficerAccount.myRequests.length)})
-                      </p>
+                    <div className="p-4 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-strong)] space-y-3 shadow-sm">
+                      <div className="flex flex-col items-center text-center gap-1 pb-2.5 border-b border-[var(--border-color)]">
+                        <span className="w-8 h-8 rounded-xl bg-[rgba(245,158,11,0.12)] border border-[rgba(245,158,11,0.35)] text-[var(--warning)] flex items-center justify-center text-xs">
+                          <i className="fa-solid fa-hourglass-half"></i>
+                        </span>
+                        <h3 className="text-[13px] font-extrabold text-[var(--text-primary)] tracking-tight">
+                          আমার আবেদনসমূহ ({toBanglaDigits(matchedOfficerAccount.myRequests.length)})
+                        </h3>
+                      </div>
                       <div className="space-y-2 max-h-[260px] overflow-y-auto pr-1">
                         {matchedOfficerAccount.myRequests.map((req) => {
                           const isIn = req.type === 'income';
@@ -3980,15 +3995,21 @@ export default function App({
                             req.status === 'approved'
                               ? {
                                   text: 'অনুমোদিত · সংরক্ষিত',
+                                  icon: 'fa-circle-check',
+                                  iconBox: 'bg-[var(--accent-soft)] border-[var(--accent-border)] text-[var(--accent)]',
                                   cls: 'bg-[var(--accent-soft)] border-[var(--accent-border)] text-[var(--accent)]',
                                 }
                               : req.status === 'rejected'
                               ? {
                                   text: 'বাতিল',
+                                  icon: 'fa-circle-xmark',
+                                  iconBox: 'bg-[var(--danger-soft)] border-[rgba(220,38,38,0.28)] text-[var(--danger)]',
                                   cls: 'bg-[var(--danger-soft)] border-[rgba(220,38,38,0.28)] text-[var(--danger)]',
                                 }
                               : {
                                   text: 'অনুমোদনের অপেক্ষায়',
+                                  icon: 'fa-clock',
+                                  iconBox: 'bg-[rgba(245,158,11,0.12)] border-[rgba(245,158,11,0.35)] text-[var(--warning)]',
                                   cls: 'bg-[rgba(245,158,11,0.12)] border-[rgba(245,158,11,0.35)] text-[var(--warning)]',
                                 };
                           const modeBn = formatBrimpModeBn(req.mode);
@@ -3998,6 +4019,11 @@ export default function App({
                               key={req.id}
                               className="p-2.5 rounded-xl bg-[var(--bg-main)] border border-[var(--border-color)] flex items-start justify-between gap-2.5"
                             >
+                              <span
+                                className={`w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 mt-0.5 ${statusBadge.iconBox}`}
+                              >
+                                <i className={`fa-solid ${statusBadge.icon} text-xs`}></i>
+                              </span>
                               <div className="min-w-0 flex-1">
                                 <div className="flex items-center gap-1.5 flex-wrap">
                                   <span
@@ -4077,16 +4103,17 @@ export default function App({
                   )}
 
                   {/* Recent Transactions (3 initially, +3 per Load More up to last full month) */}
-                  <div className="p-3.5 rounded-[14px] bg-[var(--bg-card)] border border-[var(--border-strong)] space-y-2.5">
-                    <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border-color)]">
-                      <h3 className="text-sm font-extrabold text-[var(--text-primary)] flex items-center gap-2">
-                        <span className="w-6 h-6 rounded-md bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent)] flex items-center justify-center text-[11px]">
-                          <i className="fa-solid fa-clock-rotate-left"></i>
-                        </span>
-                        <span>সাম্প্রতিক লেনদেন</span>
+                  <div className="p-4 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-strong)] space-y-3 shadow-sm">
+                    <div className="flex flex-col items-center justify-center text-center gap-1 pb-2.5 border-b border-[var(--border-color)]">
+                      <span className="w-8 h-8 rounded-xl bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent)] flex items-center justify-center text-xs">
+                        <i className="fa-solid fa-clock-rotate-left"></i>
+                      </span>
+                      <h3 className="text-sm font-extrabold text-[var(--text-primary)] tracking-tight">
+                        সাম্প্রতিক লেনদেন
                       </h3>
-                      <span className="text-[10.5px] font-bold text-[var(--text-secondary)] shrink-0">
-                        {translateMonthLabelToBn(matchedOfficerAccount.lastMonthLabel)} থেকে
+                      <span className="text-[10.5px] font-semibold text-[var(--text-secondary)] inline-flex items-center justify-center gap-1">
+                        <i className="fa-regular fa-calendar text-[9.5px]"></i>
+                        <span>{translateMonthLabelToBn(matchedOfficerAccount.lastMonthLabel)} থেকে</span>
                       </span>
                     </div>
 
@@ -4094,8 +4121,13 @@ export default function App({
                       const allRecent = matchedOfficerAccount.recentWindowLogs;
                       if (allRecent.length === 0) {
                         return (
-                          <div className="py-6 text-center text-xs font-semibold text-[var(--text-secondary)]">
-                            {translateMonthLabelToBn(matchedOfficerAccount.lastMonthLabel)} থেকে কোনো লেনদেন পাওয়া যায়নি।
+                          <div className="py-7 flex flex-col items-center justify-center text-center gap-2 text-xs font-semibold text-[var(--text-secondary)]">
+                            <span className="w-10 h-10 rounded-full bg-[var(--bg-main)] border border-[var(--border-color)] text-[var(--text-secondary)] flex items-center justify-center">
+                              <i className="fa-solid fa-receipt text-sm opacity-75"></i>
+                            </span>
+                            <span>
+                              {translateMonthLabelToBn(matchedOfficerAccount.lastMonthLabel)} থেকে কোনো লেনদেন পাওয়া যায়নি।
+                            </span>
                           </div>
                         );
                       }
@@ -4423,21 +4455,24 @@ export default function App({
                   <p className="text-xs text-[var(--text-secondary)] leading-relaxed max-w-sm mx-auto">
                     No matching petty cash ledger was found for your dashboard login. Ask the Developer to add your matching UID shown below inside BRIMP Staff Management.
                   </p>
-                  <div className="p-3 rounded-2xl bg-[var(--bg-main)] border border-[var(--border-color)] text-left text-xs space-y-1 max-w-xs mx-auto">
-                    <p>
-                      <span className="font-bold text-[var(--text-secondary)]">Name:</span>{' '}
+                  <div className="p-4 rounded-2xl bg-[var(--bg-main)] border border-[var(--border-color)] text-center text-xs space-y-1.5 max-w-xs mx-auto">
+                    <p className="inline-flex items-center justify-center gap-1.5 w-full">
+                      <i className="fa-solid fa-user text-[10px] text-[var(--accent)]"></i>
+                      <span className="font-bold text-[var(--text-secondary)]">Name:</span>
                       <span className="font-extrabold text-[var(--text-primary)]">
                         {devUser?.displayName || '—'}
                       </span>
                     </p>
-                    <p>
-                      <span className="font-bold text-[var(--text-secondary)]">UID:</span>{' '}
+                    <p className="inline-flex items-center justify-center gap-1.5 w-full">
+                      <i className="fa-solid fa-id-card text-[10px] text-[var(--accent)]"></i>
+                      <span className="font-bold text-[var(--text-secondary)]">UID:</span>
                       <span className="font-mono font-bold text-[var(--text-primary)]">
                         {devUser?.personnelCode || devUser?.username || '—'}
                       </span>
                     </p>
-                    <p>
-                      <span className="font-bold text-[var(--text-secondary)]">Phone:</span>{' '}
+                    <p className="inline-flex items-center justify-center gap-1.5 w-full">
+                      <i className="fa-solid fa-phone text-[10px] text-[var(--accent)]"></i>
+                      <span className="font-bold text-[var(--text-secondary)]">Phone:</span>
                       <span className="font-mono font-bold text-[var(--text-primary)]">
                         {devUser?.phone || 'Not set'}
                       </span>
