@@ -929,6 +929,7 @@ function loadActiveUserSession() {
     const match = users.find((u) => u.usernameKey === parsed.usernameKey);
     const source = match || parsed;
     ataState.activeUser = {
+      id: sanitizeKey(source.id || parsed.id || source.username || source.usernameKey),
       usernameKey: source.usernameKey,
       username: source.username || source.usernameKey,
       displayName: source.displayName || source.username || source.usernameKey,
@@ -953,6 +954,7 @@ export async function setAttendanceAdminSession(user) {
 function saveActiveUserSession(user) {
   ataState.activeUser = user
     ? {
+        id: sanitizeKey(user.id || ataState.activeUser?.id || user.username || user.usernameKey),
         usernameKey: user.usernameKey,
         username: user.username,
         displayName: user.displayName || user.username,
@@ -1985,7 +1987,9 @@ function applySyncedAdminSelfProfile(cloud) {
     homepage: syncedHomepage
   };
 
+  const syncedId = sanitizeKey(cloud.id || ataState.activeUser.id || cloud.personnelCode);
   if (
+    ataState.activeUser.id !== syncedId ||
     ataState.activeUser.displayName !== syncedData.name ||
     ataState.activeUser.username !== syncedData.code ||
     ataState.activeUser.role !== syncedRole ||
@@ -1993,6 +1997,7 @@ function applySyncedAdminSelfProfile(cloud) {
   ) {
     ataState.activeUser = {
       ...ataState.activeUser,
+      id: syncedId,
       username: syncedData.code,
       displayName: syncedData.name,
       role: syncedRole,
@@ -2177,7 +2182,7 @@ function startAdminRealtimeSync() {
       reconcileCloudUsersDirectory(cloudUsers);
     });
   }
-  const activeId = sanitizeKey(ataState.activeUser?.username || ataState.activeUser?.usernameKey || '');
+  const activeId = sanitizeKey(ataState.activeUser?.id || ataState.activeUser?.username || ataState.activeUser?.usernameKey || '');
   if (activeId && (!adminSelfProfileUnsubscribe || adminSelfProfileUnsubId !== activeId)) {
     if (typeof adminSelfProfileUnsubscribe === 'function') {
       try {
@@ -2928,6 +2933,7 @@ async function handleUserManageSubmit(event) {
   const loginCode = pin || existing?.loginCode || '';
 
   if (ataEls.umSubmitBtn) ataEls.umSubmitBtn.disabled = true;
+  let firestoreSaveError = null;
   try {
     const saved = await saveUserProfileToFirestore(
       {
@@ -2943,7 +2949,12 @@ async function handleUserManageSubmit(event) {
         role: finalRole,
         ...(finalRole === 'admin' ? { homepage } : {})
       },
-      { allowRoleOverride: true }
+      {
+        allowRoleOverride: true,
+        onError: (err) => {
+          firestoreSaveError = err;
+        }
+      }
     );
 
     const savedId = saved?.id || resolvedId;
@@ -2966,6 +2977,7 @@ async function handleUserManageSubmit(event) {
 
     if (ataState.activeUser && ataState.activeUser.usernameKey === userKey) {
       saveActiveUserSession({
+        id: savedId,
         usernameKey: userKey,
         username: code,
         displayName: fullName,
@@ -2989,8 +3001,27 @@ async function handleUserManageSubmit(event) {
     }
 
     resetUserManageForm();
-    await loadAndRenderUsersDirectory();
+    if (saved) {
+      await loadAndRenderUsersDirectory();
+    } else {
+      const localMap = new Map();
+      loadUsersDirectory().forEach((u) => {
+        const mapped = mapLocalEntryToDirectoryItem(u);
+        const key = normalizeUsernameKey(mapped.personnelCode || mapped.id);
+        if (key) localMap.set(key, mapped);
+      });
+      ataState.usersDirectory = Array.from(localMap.values());
+      renderUsersDirectoryList();
+    }
     const idTag = isStaffAdmin ? `@${code}` : `CL# ${code}`;
+    const errCode = String(firestoreSaveError?.code || '').toLowerCase();
+    const errMsg = String(firestoreSaveError?.message || '');
+    const isPermissionDenied = errCode.includes('permission-denied') || /permission[- ]denied|insufficient permissions/i.test(errMsg);
+    const syncNote = saved
+      ? ' [synced to Firebase]'
+      : isPermissionDenied
+        ? ' [Firebase rejected: publish updated firestore.rules]'
+        : ` [Firebase sync failed${errCode ? `: ${errCode}` : ''}]`;
     window.g4sRecordMasterlog?.({
       category: 'auth_users',
       module: 'User Management',
@@ -2998,13 +3029,21 @@ async function handleUserManageSubmit(event) {
       status: saved ? 'success' : 'warning',
       actorRole: getActiveActorRole(),
       target: `${code} · ${fullName}`,
-      details: `${editId ? 'Updated' : 'Created'} ${finalRole.toUpperCase()} account for ${fullName} (${idTag}${finalRole === 'admin' ? `, Default Homepage: ${getAdminHomepageLabel(homepage)}` : ''}${!isStaffAdmin && finalDutyPost ? `, Zone: ${finalDutyPost}` : ''}).`,
+      details: `${editId ? 'Updated' : 'Created'} ${finalRole.toUpperCase()} account for ${fullName} (${idTag}${finalRole === 'admin' ? `, Default Homepage: ${getAdminHomepageLabel(homepage)}` : ''}${!isStaffAdmin && finalDutyPost ? `, Zone: ${finalDutyPost}` : ''}).${syncNote}`,
       meta: isStaffAdmin ? { method: 'admin_username' } : { clockNumber: code, ...(finalDutyPost ? { zone: finalDutyPost } : {}) }
     });
     if (saved) {
-      showAtaBanner(editId ? `Updated ${fullName} (${idTag}).` : `Added ${fullName} (${idTag}).`);
+      showAtaBanner(editId ? `Updated ${fullName} (${idTag}) and synced to Firebase.` : `Added ${fullName} (${idTag}) and synced to Firebase.`);
+    } else if (isPermissionDenied) {
+      showAtaBanner(
+        `Firebase rejected saving ${fullName} (permission denied). Publish the updated firestore.rules in Firebase Console, then save again.`,
+        true
+      );
     } else {
-      showAtaBanner(`Saved ${fullName} locally; server sync will retry when online.`, true);
+      showAtaBanner(
+        `Could not sync ${fullName} to Firebase right now${errCode ? ` (${errCode})` : ''}. Check your connection and save again.`,
+        true
+      );
     }
   } finally {
     if (ataEls.umSubmitBtn) ataEls.umSubmitBtn.disabled = false;
@@ -3332,6 +3371,7 @@ async function handleAdminProfileSubmit(event) {
     });
 
     saveActiveUserSession({
+      id: savedId,
       usernameKey: userKey,
       username: code,
       displayName: fullName,

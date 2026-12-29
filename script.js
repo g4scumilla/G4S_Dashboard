@@ -1185,6 +1185,7 @@ function init() {
   window.addEventListener('g4s:admin-profile-synced', () => {
     refreshToolsProfileView({ skipCloudFetch: true });
     syncAppAuthChrome(isAnyUserLoggedIn());
+    syncMobileBottomNav(window.location.hash || '');
   });
   window.addEventListener('g4s:open-profile-edit', () => {
     setToolsProfilePanel('edit', { focusInput: true, scroll: true });

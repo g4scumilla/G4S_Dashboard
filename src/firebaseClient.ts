@@ -712,7 +712,7 @@ function dedupeUserProfilesList(items: UserProfileData[]): UserProfileData[] {
  */
 export async function saveUserProfileToFirestore(
   profile: Partial<UserProfileData> & { personnelCode: string; fullName: string },
-  options: { allowRoleOverride?: boolean } = {}
+  options: { allowRoleOverride?: boolean; onError?: (error: unknown) => void } = {}
 ) {
   try {
     let cleanId = sanitizeFirebaseUserDocId(profile.id || profile.personnelCode || '');
@@ -786,6 +786,7 @@ export async function saveUserProfileToFirestore(
     return payload;
   } catch (err) {
     console.warn('Failed to save user profile to Firestore:', err);
+    options.onError?.(err);
     return null;
   }
 }
