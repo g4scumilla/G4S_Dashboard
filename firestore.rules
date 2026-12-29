@@ -52,7 +52,7 @@ service cloud.firestore {
              data.personnelCode is string && data.personnelCode.size() <= 50 &&
              data.fullName is string && data.fullName.size() <= 150 &&
              data.role is string && data.role in ['developer', 'admin', 'officer', 'security'] &&
-             (!data.keys().hasAny(['homepage']) || (data.homepage is string && data.homepage in ['attendance', 'homepage'])) &&
+             (!data.keys().hasAny(['homepage']) || (data.homepage is string && data.homepage in ['attendance', 'transactions'])) &&
              isOptString(data, 'designation', 100) &&
              isOptString(data, 'dutyPost', 100) &&
              isOptString(data, 'branchUnit', 100) &&

@@ -5609,7 +5609,13 @@ function syncMobileBottomNav(hash) {
     normalized === '#tools-contact';
 
   const isDevHome = isDeveloperLoggedIn() && !isOfficerLoggedIn() && normalized === '#tools-brimp';
-  const activeRoute = isDevHome ? 'portal' : isTools ? 'tools' : 'portal';
+  const isAdminTxnHome =
+    isAttendanceAdminLoggedIn() &&
+    !isDeveloperLoggedIn() &&
+    !isOfficerLoggedIn() &&
+    getActiveAdminUser()?.homepage === 'transactions' &&
+    normalized === '#tools-brimp';
+  const activeRoute = isDevHome || isAdminTxnHome ? 'portal' : isTools ? 'tools' : 'portal';
 
   if (els.mobileBottomNav) {
     els.mobileBottomNav.querySelectorAll('.bottom-nav-item[data-route]').forEach((item) => {
@@ -6286,7 +6292,7 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
     adminOn
   ) {
     const activeAdmin = getActiveAdminUser();
-    const adminHome = activeAdmin?.homepage === 'homepage' ? '#tools' : '#tools-attendance-admin';
+    const adminHome = activeAdmin?.homepage === 'transactions' ? '#tools-brimp' : '#tools-attendance-admin';
     const defaultAdminHome = devOn ? '#tools-brimp' : adminHome;
     try {
       history.replaceState(null, '', defaultAdminHome);

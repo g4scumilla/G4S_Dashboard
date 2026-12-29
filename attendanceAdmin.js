@@ -551,11 +551,11 @@ function getActiveActorRole() {
 }
 
 function normalizeAdminHomepage(rawHomepage) {
-  return String(rawHomepage || '').trim().toLowerCase() === 'homepage' ? 'homepage' : 'attendance';
+  return String(rawHomepage || '').trim().toLowerCase() === 'transactions' ? 'transactions' : 'attendance';
 }
 
 function getAdminHomepageLabel(rawHomepage) {
-  return normalizeAdminHomepage(rawHomepage) === 'homepage' ? 'Homepage (Main Menu)' : 'Attendance';
+  return normalizeAdminHomepage(rawHomepage) === 'transactions' ? 'Transactions' : 'Attendance';
 }
 
 export const DEFAULT_FIRST_ADMIN = {
@@ -2399,7 +2399,7 @@ function renderUsersDirectoryList() {
     }
 
     if (isAdmin) {
-      body.appendChild(buildFieldRow('Homepage', document.createTextNode(getAdminHomepageLabel(user.homepage))));
+      body.appendChild(buildFieldRow('Default Homepage', document.createTextNode(getAdminHomepageLabel(user.homepage))));
     }
 
     body.appendChild(buildFieldRow('Branch', document.createTextNode('Cumilla')));
@@ -2998,7 +2998,7 @@ async function handleUserManageSubmit(event) {
       status: saved ? 'success' : 'warning',
       actorRole: getActiveActorRole(),
       target: `${code} · ${fullName}`,
-      details: `${editId ? 'Updated' : 'Created'} ${finalRole.toUpperCase()} account for ${fullName} (${idTag}${finalRole === 'admin' ? `, Homepage: ${getAdminHomepageLabel(homepage)}` : ''}${!isStaffAdmin && finalDutyPost ? `, Zone: ${finalDutyPost}` : ''}).`,
+      details: `${editId ? 'Updated' : 'Created'} ${finalRole.toUpperCase()} account for ${fullName} (${idTag}${finalRole === 'admin' ? `, Default Homepage: ${getAdminHomepageLabel(homepage)}` : ''}${!isStaffAdmin && finalDutyPost ? `, Zone: ${finalDutyPost}` : ''}).`,
       meta: isStaffAdmin ? { method: 'admin_username' } : { clockNumber: code, ...(finalDutyPost ? { zone: finalDutyPost } : {}) }
     });
     if (saved) {

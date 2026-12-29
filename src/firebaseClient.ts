@@ -642,7 +642,7 @@ export function normalizeUserRole(rawRole: unknown): UserRole {
   return 'officer';
 }
 
-export type UserHomepage = 'attendance' | 'homepage';
+export type UserHomepage = 'attendance' | 'transactions';
 
 export interface UserProfileData {
   id: string;
@@ -769,7 +769,7 @@ export async function saveUserProfileToFirestore(
       payload.pinHash = String(profile.pinHash).trim().slice(0, 128);
     }
     if (profile.homepage !== undefined) {
-      payload.homepage = profile.homepage === 'homepage' ? 'homepage' : 'attendance';
+      payload.homepage = profile.homepage === 'transactions' ? 'transactions' : 'attendance';
     }
     if (profile.emailSettings) payload.emailSettings = profile.emailSettings;
 
