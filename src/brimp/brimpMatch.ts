@@ -149,7 +149,7 @@ export function getBanglaBalanceSummary(balance?: number): {
   }
   if (bal < 0) {
     return {
-      text: `আপনার দেনা: ${formatBanglaTaka(bal)} টাকা।`,
+      text: `অফিসের পাওনা: ${formatBanglaTaka(bal)} টাকা।`,
       tone: 'payable',
     };
   }
