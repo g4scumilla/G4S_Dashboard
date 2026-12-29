@@ -15,6 +15,7 @@
         "loginCode": { "type": "string", "maxLength": 50 },
         "pinHash": { "type": "string", "maxLength": 128 },
         "role": { "type": "string", "enum": ["developer", "admin", "officer", "security"] },
+        "homepage": { "type": "string", "enum": ["attendance", "homepage"] },
         "emailSettings": {
           "type": "object",
           "properties": {

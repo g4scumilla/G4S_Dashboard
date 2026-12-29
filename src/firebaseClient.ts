@@ -642,6 +642,8 @@ export function normalizeUserRole(rawRole: unknown): UserRole {
   return 'officer';
 }
 
+export type UserHomepage = 'attendance' | 'homepage';
+
 export interface UserProfileData {
   id: string;
   personnelCode: string;
@@ -653,6 +655,7 @@ export interface UserProfileData {
   loginCode?: string;
   pinHash?: string;
   role: UserRole;
+  homepage?: UserHomepage;
   emailSettings?: {
     to: string[];
     cc: string[];
@@ -764,6 +767,9 @@ export async function saveUserProfileToFirestore(
     }
     if (profile.pinHash !== undefined && String(profile.pinHash).trim() !== '') {
       payload.pinHash = String(profile.pinHash).trim().slice(0, 128);
+    }
+    if (profile.homepage !== undefined) {
+      payload.homepage = profile.homepage === 'homepage' ? 'homepage' : 'attendance';
     }
     if (profile.emailSettings) payload.emailSettings = profile.emailSettings;
 

@@ -6285,7 +6285,9 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
     !officerOn &&
     adminOn
   ) {
-    const defaultAdminHome = devOn ? '#tools-brimp' : '#tools-attendance-admin';
+    const activeAdmin = getActiveAdminUser();
+    const adminHome = activeAdmin?.homepage === 'homepage' ? '#tools' : '#tools-attendance-admin';
+    const defaultAdminHome = devOn ? '#tools-brimp' : adminHome;
     try {
       history.replaceState(null, '', defaultAdminHome);
       hash = defaultAdminHome;

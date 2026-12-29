@@ -550,6 +550,14 @@ function getActiveActorRole() {
   return ataState.activeUser ? normalizeStaffRole(ataState.activeUser.role) : 'admin';
 }
 
+function normalizeAdminHomepage(rawHomepage) {
+  return String(rawHomepage || '').trim().toLowerCase() === 'homepage' ? 'homepage' : 'attendance';
+}
+
+function getAdminHomepageLabel(rawHomepage) {
+  return normalizeAdminHomepage(rawHomepage) === 'homepage' ? 'Homepage (Main Menu)' : 'Attendance';
+}
+
 export const DEFAULT_FIRST_ADMIN = {
   id: 'admin',
   usernameKey: 'admin',
@@ -561,6 +569,7 @@ export const DEFAULT_FIRST_ADMIN = {
   phone: '',
   pinHash: '535be5c0a15aead6d9cabec4318bbce9f6671f9efc34aa4333a96863a239b071',
   role: 'admin',
+  homepage: 'attendance',
   createdAt: '2026-01-01T00:00:00.000Z'
 };
 
@@ -741,6 +750,7 @@ export async function authenticateAdminUser(rawUser, pin) {
         pinHash: resolvedCloud.pinHash || found?.pinHash || '',
         loginCode: resolvedCloud.loginCode || found?.loginCode || '',
         role: resolvedRole,
+        homepage: normalizeAdminHomepage(resolvedCloud.homepage ?? found?.homepage),
         createdAt: resolvedCloud.createdAt || found?.createdAt || new Date().toISOString()
       };
       const idx = users.findIndex((u) => u.usernameKey === found.usernameKey);
@@ -923,6 +933,7 @@ function loadActiveUserSession() {
       username: source.username || source.usernameKey,
       displayName: source.displayName || source.username || source.usernameKey,
       role: normalizeStaffRole(source.role),
+      homepage: normalizeAdminHomepage(source.homepage ?? parsed.homepage),
       loggedInAt: parsed.loggedInAt || new Date().toISOString()
     };
     return;
@@ -946,6 +957,7 @@ function saveActiveUserSession(user) {
         username: user.username,
         displayName: user.displayName || user.username,
         role: normalizeStaffRole(user.role || ataState.activeUser?.role),
+        homepage: normalizeAdminHomepage(user.homepage ?? ataState.activeUser?.homepage),
         loggedInAt: user.loggedInAt || ataState.activeUser?.loggedInAt || new Date().toISOString()
       }
     : null;
@@ -1868,6 +1880,9 @@ function syncUserManageRoleFields(rawRole) {
   if (ataEls.umZoneField) {
     ataEls.umZoneField.classList.toggle('hidden', normRole === 'developer');
   }
+  if (ataEls.umHomepageField) {
+    ataEls.umHomepageField.classList.toggle('hidden', normRole !== 'admin');
+  }
   if (ataEls.umPin) {
     ataEls.umPin.inputMode = isStaffAdmin ? 'text' : 'numeric';
     ataEls.umPin.maxLength = isStaffAdmin ? 50 : 12;
@@ -1904,6 +1919,7 @@ function mapLocalEntryToDirectoryItem(u) {
     pinHash: u.pinHash || '',
     loginCode: u.loginCode || '',
     role,
+    homepage: normalizeAdminHomepage(u.homepage),
     createdAt: u.createdAt || '',
     updatedAt: u.updatedAt || ''
   };
@@ -1938,6 +1954,7 @@ function syncDirectoryItemToLocal(item) {
     branchUnit: 'Cumilla',
     phone: item.phone ?? prev.phone ?? '',
     role,
+    homepage: item.homepage !== undefined ? normalizeAdminHomepage(item.homepage) : normalizeAdminHomepage(prev.homepage),
     pinHash: item.pinHash || prev.pinHash || '',
     loginCode: item.loginCode || prev.loginCode || '',
     createdAt: item.createdAt || prev.createdAt || new Date().toISOString(),
@@ -1954,6 +1971,7 @@ function applySyncedAdminSelfProfile(cloud) {
   if (cloudKey !== ataState.activeUser.usernameKey) return;
 
   const syncedRole = normalizeStaffRole(cloud.role || ataState.activeUser.role);
+  const syncedHomepage = normalizeAdminHomepage(cloud.homepage ?? ataState.activeUser.homepage);
   const syncedZone = syncedRole === 'developer' ? '' : resolveAtaOfficerZone(cloud.dutyPost);
   const syncedData = {
     code: cloud.personnelCode,
@@ -1963,19 +1981,22 @@ function applySyncedAdminSelfProfile(cloud) {
     rank: cloud.designation || getStaffRoleLabel(syncedRole),
     post: syncedZone,
     unit: 'Cumilla',
-    phone: cloud.phone || ''
+    phone: cloud.phone || '',
+    homepage: syncedHomepage
   };
 
   if (
     ataState.activeUser.displayName !== syncedData.name ||
     ataState.activeUser.username !== syncedData.code ||
-    ataState.activeUser.role !== syncedRole
+    ataState.activeUser.role !== syncedRole ||
+    ataState.activeUser.homepage !== syncedHomepage
   ) {
     ataState.activeUser = {
       ...ataState.activeUser,
       username: syncedData.code,
       displayName: syncedData.name,
-      role: syncedRole
+      role: syncedRole,
+      homepage: syncedHomepage
     };
     savePersistentSession(STORAGE_ATA_ACTIVE_USER_KEY, ataState.activeUser);
   }
@@ -1991,6 +2012,7 @@ function applySyncedAdminSelfProfile(cloud) {
     pinHash: cloud.pinHash || '',
     loginCode: cloud.loginCode || '',
     role: syncedRole,
+    homepage: syncedHomepage,
     createdAt: cloud.createdAt || '',
     updatedAt: cloud.updatedAt || ''
   });
@@ -2038,6 +2060,7 @@ function reconcileCloudUsersDirectory(cloudUsers) {
         branchUnit: 'Cumilla',
         phone: String(cu.phone ?? prev.phone ?? '').trim(),
         role,
+        homepage: normalizeAdminHomepage(cu.homepage !== undefined ? cu.homepage : prev.homepage),
         pinHash: cu.pinHash || prev.pinHash || '',
         loginCode: cu.loginCode || prev.loginCode || '',
         createdAt: cu.createdAt || prev.createdAt || '',
@@ -2073,6 +2096,7 @@ function reconcileCloudUsersDirectory(cloudUsers) {
       branchUnit: 'Cumilla',
       phone: item.phone,
       role: item.role,
+      homepage: normalizeAdminHomepage(item.homepage),
       pinHash: item.pinHash,
       loginCode: item.loginCode,
       createdAt: item.createdAt || new Date().toISOString(),
@@ -2374,6 +2398,10 @@ function renderUsersDirectoryList() {
       }
     }
 
+    if (isAdmin) {
+      body.appendChild(buildFieldRow('Homepage', document.createTextNode(getAdminHomepageLabel(user.homepage))));
+    }
+
     body.appendChild(buildFieldRow('Branch', document.createTextNode('Cumilla')));
 
     if (isDeveloperLoggedIn()) {
@@ -2599,6 +2627,7 @@ function resetUserManageForm() {
   syncUmCurrentPinRow(null);
   if (ataEls.umRank) ataEls.umRank.value = getStaffRoleLabel(activeFormRole);
   if (ataEls.umPost) ataEls.umPost.value = '';
+  if (ataEls.umHomepage) ataEls.umHomepage.value = 'attendance';
   if (ataEls.umUnit) ataEls.umUnit.value = 'Cumilla';
   if (ataEls.umPhone) ataEls.umPhone.value = '';
   if (ataEls.umFormTitle) ataEls.umFormTitle.textContent = 'Add User';
@@ -2814,6 +2843,7 @@ function startEditingUser(user) {
   syncUmCurrentPinRow(user);
   if (ataEls.umRank) ataEls.umRank.value = user.designation || getStaffRoleLabel(editRole);
   if (ataEls.umPost) ataEls.umPost.value = resolveAtaOfficerZone(user.dutyPost);
+  if (ataEls.umHomepage) ataEls.umHomepage.value = normalizeAdminHomepage(user.homepage);
   if (ataEls.umUnit) ataEls.umUnit.value = 'Cumilla';
   if (ataEls.umPhone) ataEls.umPhone.value = user.phone || '';
   if (ataEls.umFormTitle) {
@@ -2841,6 +2871,7 @@ async function handleUserManageSubmit(event) {
   const pin = String(ataEls.umPin?.value || '').trim();
   const designation = String(ataEls.umRank?.value || '').trim() || getStaffRoleLabel(finalRole);
   const dutyPost = finalRole === 'developer' ? '' : resolveAtaOfficerZone(ataEls.umPost?.value);
+  const homepage = finalRole === 'admin' ? normalizeAdminHomepage(ataEls.umHomepage?.value) : undefined;
   const branchUnit = 'Cumilla';
   const phone = String(ataEls.umPhone?.value || '').trim();
 
@@ -2909,12 +2940,14 @@ async function handleUserManageSubmit(event) {
         phone,
         ...(loginCode ? { loginCode } : {}),
         ...(pinHash ? { pinHash } : {}),
-        role: finalRole
+        role: finalRole,
+        ...(finalRole === 'admin' ? { homepage } : {})
       },
       { allowRoleOverride: true }
     );
 
     const savedId = saved?.id || resolvedId;
+    const savedHomepage = finalRole === 'admin' ? homepage : normalizeAdminHomepage(existing?.homepage);
     syncDirectoryItemToLocal({
       id: savedId,
       personnelCode: code,
@@ -2926,6 +2959,7 @@ async function handleUserManageSubmit(event) {
       pinHash,
       loginCode,
       role: finalRole,
+      homepage: savedHomepage,
       createdAt: saved?.createdAt || existing?.createdAt || new Date().toISOString(),
       updatedAt: saved?.updatedAt || new Date().toISOString()
     });
@@ -2935,7 +2969,8 @@ async function handleUserManageSubmit(event) {
         usernameKey: userKey,
         username: code,
         displayName: fullName,
-        role: finalRole
+        role: finalRole,
+        homepage: savedHomepage
       });
       renderAdminAuthGate();
       applySyncedAdminSelfProfile({
@@ -2948,7 +2983,8 @@ async function handleUserManageSubmit(event) {
         phone,
         pinHash,
         loginCode,
-        role: finalRole
+        role: finalRole,
+        homepage: savedHomepage
       });
     }
 
@@ -2962,7 +2998,7 @@ async function handleUserManageSubmit(event) {
       status: saved ? 'success' : 'warning',
       actorRole: getActiveActorRole(),
       target: `${code} · ${fullName}`,
-      details: `${editId ? 'Updated' : 'Created'} ${finalRole.toUpperCase()} account for ${fullName} (${idTag}${!isStaffAdmin && finalDutyPost ? `, Zone: ${finalDutyPost}` : ''}).`,
+      details: `${editId ? 'Updated' : 'Created'} ${finalRole.toUpperCase()} account for ${fullName} (${idTag}${finalRole === 'admin' ? `, Homepage: ${getAdminHomepageLabel(homepage)}` : ''}${!isStaffAdmin && finalDutyPost ? `, Zone: ${finalDutyPost}` : ''}).`,
       meta: isStaffAdmin ? { method: 'admin_username' } : { clockNumber: code, ...(finalDutyPost ? { zone: finalDutyPost } : {}) }
     });
     if (saved) {
@@ -3198,6 +3234,7 @@ export async function changeAdminPin(newPinRaw, confirmPinRaw) {
     pinHash,
     loginCode: newPin,
     role: activeRole,
+    homepage: normalizeAdminHomepage(existing?.homepage ?? ataState.activeUser?.homepage),
     createdAt: existing?.createdAt || new Date().toISOString()
   });
   await loadAndRenderUsersDirectory();
@@ -3289,6 +3326,7 @@ async function handleAdminProfileSubmit(event) {
       pinHash,
       loginCode,
       role: activeRole,
+      homepage: normalizeAdminHomepage(existing?.homepage ?? ataState.activeUser?.homepage),
       createdAt: saved?.createdAt || existing?.createdAt || new Date().toISOString(),
       updatedAt: saved?.updatedAt || new Date().toISOString()
     });
@@ -3297,7 +3335,8 @@ async function handleAdminProfileSubmit(event) {
       usernameKey: userKey,
       username: code,
       displayName: fullName,
-      role: activeRole
+      role: activeRole,
+      homepage: normalizeAdminHomepage(existing?.homepage ?? ataState.activeUser?.homepage)
     });
     renderAdminAuthGate();
     renderSetEmailSection();
@@ -6530,6 +6569,8 @@ export function initAttendanceAdminModule(portalRef) {
   ataEls.umRank = $('ata-um-rank');
   ataEls.umZoneField = $('ata-um-zone-field');
   ataEls.umPost = $('ata-um-post');
+  ataEls.umHomepageField = $('ata-um-homepage-field');
+  ataEls.umHomepage = $('ata-um-homepage');
   ataEls.umUnit = $('ata-um-unit');
   ataEls.umPhone = $('ata-um-phone');
   ataEls.umSubmitBtn = $('ata-um-submit-btn');
