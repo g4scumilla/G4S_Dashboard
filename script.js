@@ -1103,29 +1103,8 @@ function init() {
   );
   safeInit('finance', () =>
     initFinanceModule({
-      getCurrentProfile: () => {
-        const officer = isOfficerLoggedIn() ? getActiveOfficerUser() : null;
-        if (officer) {
-          return {
-            name: String(officer.fullName || '').trim(),
-            clock: String(officer.personnelCode || '').trim(),
-            designation: String(officer.rank || officer.designation || '').trim(),
-            mobile: String(officer.phone || officer.mobile || '').trim(),
-            department: String(officer.zone || officer.post || 'Cumilla Branch').trim()
-          };
-        }
-        const admin = isAttendanceAdminLoggedIn() ? getActiveAdminUser() : null;
-        if (admin) {
-          return {
-            name: String(admin.displayName || admin.username || '').trim(),
-            clock: String(admin.personnelCode || admin.username || '').trim(),
-            designation: String(admin.rank || 'Branch Admin').trim(),
-            mobile: String(admin.phone || '').trim(),
-            department: String(admin.unit || 'Cumilla Branch').trim()
-          };
-        }
-        return null;
-      },
+      getApiUrl: getConfiguredUrl,
+      callApi: callAppsScript,
       t,
       getLang: getCurrentLang,
       recordMasterlog

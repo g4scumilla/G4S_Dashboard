@@ -9883,9 +9883,27 @@ Best regards,</textarea>
                       <p id="fin-form-sub" class="cc-card-sub" data-i18n="fin.imprest.formSub">Request branch imprest funds with itemized breakdown and export A4 PDF.</p>
                     </div>
                     <div class="fin-form-top-actions">
-                      <button type="button" id="fin-use-profile-btn" class="btn btn-mint-outline btn-compact cc-clear-btn" data-i18n="fin.useProfileBtn">Use My Profile</button>
                       <button type="button" id="fin-clear-btn" class="btn btn-mint-outline btn-compact cc-clear-btn" data-i18n="cc.clearBtn">Clear</button>
                     </div>
+                  </div>
+
+                  <div id="fin-exp-details-toggle-wrap" class="fin-exp-details-wrap hidden">
+                    <button
+                      type="button"
+                      id="fin-exp-details-toggle"
+                      class="fin-exp-details-toggle"
+                      aria-expanded="false"
+                      aria-controls="fin-branch-wrap fin-name-wrap fin-desig-wrap fin-dept-wrap fin-cost-centre-wrap"
+                    >
+                      <span class="fin-exp-details-copy">
+                        <span class="fin-exp-details-title">Branch &amp; Claimant Details</span>
+                        <span id="fin-exp-details-summary" class="fin-exp-details-summary">Cumilla Branch · Abdullahil Kuafi · Operations Officer · MSD</span>
+                      </span>
+                      <span class="fin-exp-details-action">
+                        <span id="fin-exp-details-action-lbl">Edit</span>
+                        <svg class="fin-exp-details-chevron" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                      </span>
+                    </button>
                   </div>
 
                   <div class="cc-form-grid">
@@ -9904,6 +9922,7 @@ Best regards,</textarea>
                     <div id="fin-bill-from-wrap" class="cc-field hidden">
                       <label for="fin-bill-from-input" class="cc-label" data-i18n="fin.expense.lbl.billFrom">Bill Duration From</label>
                       <input id="fin-bill-from-input" type="date" class="cc-input" />
+                      <span id="fin-bill-from-hint" class="fin-field-hint hidden"></span>
                     </div>
                     <div id="fin-bill-to-wrap" class="cc-field hidden">
                       <label for="fin-bill-to-input" class="cc-label" data-i18n="fin.expense.lbl.billTo">Bill Duration To</label>
@@ -9913,7 +9932,7 @@ Best regards,</textarea>
                       <label id="fin-date-label" for="fin-date-input" class="cc-label" data-i18n="fin.lbl.date">Date</label>
                       <input id="fin-date-input" type="date" class="cc-input" />
                     </div>
-                    <div class="cc-field">
+                    <div id="fin-name-wrap" class="cc-field">
                       <label id="fin-name-label" for="fin-name-input" class="cc-label" data-i18n="fin.imprest.lbl.name">Applicant Name</label>
                       <input id="fin-name-input" type="text" class="cc-input" placeholder="Full Name" />
                     </div>
@@ -9921,7 +9940,7 @@ Best regards,</textarea>
                       <label for="fin-clock-input" class="cc-label" data-i18n="fin.lbl.clock">Clock / ID No.</label>
                       <input id="fin-clock-input" type="text" inputmode="numeric" pattern="[0-9]*" class="cc-input" placeholder="e.g. 29123" />
                     </div>
-                    <div class="cc-field">
+                    <div id="fin-desig-wrap" class="cc-field">
                       <label for="fin-desig-input" class="cc-label" data-i18n="fin.lbl.designation">Designation</label>
                       <input id="fin-desig-input" type="text" class="cc-input" placeholder="e.g. Operations Officer" />
                     </div>
@@ -9929,7 +9948,7 @@ Best regards,</textarea>
                       <label for="fin-mobile-input" class="cc-label" data-i18n="cc.lbl.mobile">Mobile</label>
                       <input id="fin-mobile-input" type="tel" class="cc-input" placeholder="01XXXXXXXXX" />
                     </div>
-                    <div class="cc-field">
+                    <div id="fin-dept-wrap" class="cc-field">
                       <label id="fin-dept-label" for="fin-dept-input" class="cc-label" data-i18n="fin.lbl.dept">Department / Zone</label>
                       <input id="fin-dept-input" type="text" class="cc-input" value="Cumilla Branch" placeholder="Cumilla Branch" />
                     </div>
@@ -9984,7 +10003,11 @@ Best regards,</textarea>
                     <strong id="fin-live-total-val" class="fin-live-total-val">৳ 0</strong>
                   </div>
 
-                  <div class="cc-actions-bar">
+                  <div class="cc-actions-bar fin-actions-bar">
+                    <button type="button" id="fin-save-sheet-btn" class="btn btn-primary btn-compact cc-action-btn hidden">
+                      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+                      <span>Save</span>
+                    </button>
                     <button type="button" id="fin-share-btn" class="btn btn-primary btn-compact cc-action-btn">
                       <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
                       <span>Share</span>

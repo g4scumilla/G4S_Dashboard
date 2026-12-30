@@ -3,23 +3,51 @@
  * Handles printable A4 corporate finance documents inside the Tools -> Finance hub:
  * - Imprest Requisition (#tools-finance-imprest)
  * - Expense Claim (#tools-finance-expense-claim)
- * Features: dynamic line items, auto totals, BDT amount-in-words (Crore/Lakh),
- * live A4 preview, single-page A4 Print, A4 PDF download, and localStorage drafts.
+ * Features:
+ * - Standard expense heads (skip blank/0 rows & auto-renumber Sl)
+ * - Custom expense heads saved permanently in Google Sheet ("Expense Claims" tab) + localStorage
+ * - Collapsible editable defaults (Branch, Name, Designation, Department, Cost Centre)
+ * - Automatic current month, last submission date (Bill Duration From), and today's date (Bill To & Signature Date)
+ * - Auto totals, BDT amount-in-words, live A4 preview, Print, PDF download/share, Android & ChromeOS responsive UX
  */
 
 const FIN_IMPREST_DRAFT_KEY = 'g4s_fin_imprest_draft_v1';
 const FIN_EXPENSE_DRAFT_KEY = 'g4s_fin_expense_claim_draft_v1';
-const FIN_MAX_ROWS = 30;
+const FIN_EXPENSE_LAST_SUBMIT_KEY = 'g4s_fin_expense_last_submit_date_v1';
+const FIN_EXPENSE_CUSTOM_HEADS_KEY = 'g4s_fin_expense_custom_heads_v1';
+const FIN_MAX_ROWS = 40;
+const FIN_EXP_DEFAULT_BRANCH = 'Cumilla Branch';
 const FIN_EXP_DEFAULT_NAME = 'Abdullahil Kuafi';
 const FIN_EXP_DEFAULT_DESIG = 'Operations Officer';
+const FIN_EXP_DEFAULT_DEPT = 'MSD';
+const FIN_EXP_DEFAULT_CC = 'MSD';
+
+const FIN_EXP_STANDARD_HEADS = [
+  'Repair & Maintenance-Direct-GS',
+  'Printing Expenses-D-GS',
+  'Fuel & Lubricants-(Diesel)-Direct-GS',
+  'Postage-Direct-GS',
+  'Entertainment-D-GS',
+  'Vehicle Maintenance-Direct-GS',
+  'Staff Welfare-D-GS',
+  'Electricity & Water Charges-D-GS',
+  'Toll & Parking Expense-D-GS',
+  'Fixed Line Voice Network Exp.-D-GS'
+];
 
 const finState = {
   initialized: false,
   mode: 'imprest', // 'imprest' | 'expense'
+  expDetailsExpanded: false,
+  billFromEditedManually: false,
+  detailsEditedManually: false,
   pdfBusy: false,
+  savingSheet: false,
+  sheetSyncLoaded: false,
   draft: null,
   deps: {
-    getCurrentProfile: () => null,
+    getApiUrl: () => '',
+    callApi: null,
     t: (k) => k,
     getLang: () => 'en',
     recordMasterlog: null
@@ -60,6 +88,96 @@ function getTodayIso() {
 
 function getCurrentMonthYm() {
   return getTodayIso().slice(0, 7);
+}
+
+function isValidIsoDate(val) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(cleanVal(val));
+}
+
+function isStandardHead(name) {
+  const key = cleanVal(name).toLowerCase();
+  if (!key) return false;
+  return FIN_EXP_STANDARD_HEADS.some((h) => h.toLowerCase() === key);
+}
+
+function getLastExpenseSubmissionDate() {
+  try {
+    const saved = cleanVal(localStorage.getItem(FIN_EXPENSE_LAST_SUBMIT_KEY));
+    if (isValidIsoDate(saved)) return saved;
+  } catch (_) {}
+  return '';
+}
+
+function saveLastExpenseSubmissionDate(iso) {
+  const val = cleanVal(iso);
+  if (!isValidIsoDate(val)) return;
+  try {
+    localStorage.setItem(FIN_EXPENSE_LAST_SUBMIT_KEY, val);
+  } catch (_) {}
+}
+
+function loadSavedCustomHeads() {
+  try {
+    const raw = localStorage.getItem(FIN_EXPENSE_CUSTOM_HEADS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const seen = new Set();
+    const out = [];
+    parsed.forEach((h) => {
+      const name = cleanVal(h);
+      const key = name.toLowerCase();
+      if (!name || isStandardHead(name) || seen.has(key)) return;
+      seen.add(key);
+      out.push(name);
+    });
+    return out;
+  } catch (_) {
+    return [];
+  }
+}
+
+function saveCustomHeadsList(list) {
+  const seen = new Set();
+  const cleanList = [];
+  (Array.isArray(list) ? list : []).forEach((h) => {
+    const name = cleanVal(h);
+    const key = name.toLowerCase();
+    if (!name || isStandardHead(name) || seen.has(key)) return;
+    seen.add(key);
+    cleanList.push(name);
+  });
+  try {
+    localStorage.setItem(FIN_EXPENSE_CUSTOM_HEADS_KEY, JSON.stringify(cleanList));
+  } catch (_) {}
+  return cleanList;
+}
+
+function rememberCustomHead(rawName) {
+  const name = cleanVal(rawName);
+  if (!name || isStandardHead(name)) return { added: false, list: loadSavedCustomHeads() };
+  const existing = loadSavedCustomHeads();
+  const alreadyExists = existing.some((h) => h.toLowerCase() === name.toLowerCase());
+  if (alreadyExists) return { added: false, list: existing };
+  const next = saveCustomHeadsList([...existing, name]);
+  return { added: true, list: next };
+}
+
+function getAllKnownCustomHeads(items = []) {
+  const seen = new Set();
+  const out = [];
+  const push = (val) => {
+    const name = cleanVal(val);
+    const key = name.toLowerCase();
+    if (!name || isStandardHead(name) || seen.has(key)) return;
+    seen.add(key);
+    out.push(name);
+  };
+  loadSavedCustomHeads().forEach(push);
+  (Array.isArray(items) ? items : []).forEach((it) => {
+    if (it && it.isSavedCustom !== false) push(it.description);
+  });
+  return out;
 }
 
 function formatDateDisplay(iso) {
@@ -234,10 +352,12 @@ function createDefaultItem(mode, opts = {}) {
   if (mode === 'expense') {
     return {
       itemDate: opts.itemDate || getTodayIso(),
-      description: '',
-      costCentre: opts.costCentre !== undefined ? opts.costCentre : 'MSD',
+      description: opts.description !== undefined ? opts.description : '',
+      costCentre: opts.costCentre !== undefined ? opts.costCentre : FIN_EXP_DEFAULT_CC,
       ref: '',
-      amount: ''
+      amount: opts.amount !== undefined ? String(opts.amount) : '',
+      isStandard: Boolean(opts.isStandard),
+      isSavedCustom: Boolean(opts.isSavedCustom)
     };
   }
   return {
@@ -249,35 +369,105 @@ function createDefaultItem(mode, opts = {}) {
   };
 }
 
+function buildExpenseItems(savedItems, defaultCostCentre, defaultDate) {
+  const ccDefault = cleanVal(defaultCostCentre) || FIN_EXP_DEFAULT_CC;
+  const dateDefault = cleanVal(defaultDate) || getTodayIso();
+  const saved = Array.isArray(savedItems) ? savedItems : [];
+  const usedSavedIndices = new Set();
+
+  const knownCustomHeads = loadSavedCustomHeads();
+  const allFixedHeads = [
+    ...FIN_EXP_STANDARD_HEADS.map((name) => ({ name, isStandard: true, isSavedCustom: false })),
+    ...knownCustomHeads.map((name) => ({ name, isStandard: false, isSavedCustom: true }))
+  ];
+
+  const merged = allFixedHeads.map(({ name, isStandard, isSavedCustom }) => {
+    const key = name.toLowerCase();
+    const matchIdx = saved.findIndex(
+      (it, idx) => !usedSavedIndices.has(idx) && cleanVal(it?.description).toLowerCase() === key
+    );
+    if (matchIdx >= 0) {
+      usedSavedIndices.add(matchIdx);
+      const it = saved[matchIdx];
+      return {
+        itemDate: cleanVal(it?.itemDate) || dateDefault,
+        description: name,
+        costCentre: cleanVal(it?.costCentre) || ccDefault,
+        ref: '',
+        amount: String(it?.amount ?? ''),
+        isStandard,
+        isSavedCustom
+      };
+    }
+    return createDefaultItem('expense', {
+      itemDate: dateDefault,
+      description: name,
+      costCentre: ccDefault,
+      amount: '',
+      isStandard,
+      isSavedCustom
+    });
+  });
+
+  // Preserve any unsaved custom rows the user is actively typing
+  saved.forEach((it, idx) => {
+    if (usedSavedIndices.has(idx) || merged.length >= FIN_MAX_ROWS) return;
+    const desc = cleanVal(it?.description);
+    const amt = cleanVal(it?.amount);
+    if (!desc && !amt) return;
+    merged.push({
+      itemDate: cleanVal(it?.itemDate) || dateDefault,
+      description: String(it?.description ?? ''),
+      costCentre: cleanVal(it?.costCentre) || ccDefault,
+      ref: '',
+      amount: String(it?.amount ?? ''),
+      isStandard: false,
+      isSavedCustom: false
+    });
+  });
+
+  return merged;
+}
+
+function getIncludedExpenseItems(items) {
+  return (Array.isArray(items) ? items : []).filter((it) => {
+    if (!it) return false;
+    return cleanVal(it.description) !== '' && parseAmount(it.amount) > 0;
+  });
+}
+
 function createEmptyDraft(mode = finState.mode) {
   const today = getTodayIso();
   const isExpense = mode === 'expense';
+  const lastSubmit = isExpense ? getLastExpenseSubmissionDate() : '';
   const monthStart = `${today.slice(0, 7)}-01`;
   return {
-    branch: 'Cumilla Branch',
+    branch: FIN_EXP_DEFAULT_BRANCH,
     refNo: '',
     docDate: today,
     periodMonth: getCurrentMonthYm(),
-    billFrom: monthStart,
+    billFrom: isExpense ? (lastSubmit || monthStart) : monthStart,
     billTo: today,
     name: isExpense ? FIN_EXP_DEFAULT_NAME : '',
     clock: '',
     designation: isExpense ? FIN_EXP_DEFAULT_DESIG : '',
     mobile: '',
-    department: isExpense ? 'MSD' : 'Cumilla Branch',
-    defaultCostCentre: 'MSD',
+    department: isExpense ? FIN_EXP_DEFAULT_DEPT : FIN_EXP_DEFAULT_BRANCH,
+    defaultCostCentre: FIN_EXP_DEFAULT_CC,
     paymentMode: 'Cash',
     purpose: '',
     advanceTaken: '',
     items: isExpense
-      ? [createDefaultItem('expense', { itemDate: today, costCentre: 'MSD' })]
+      ? buildExpenseItems([], FIN_EXP_DEFAULT_CC, today)
       : [createDefaultItem('imprest'), createDefaultItem('imprest')]
   };
 }
 
 function loadDraft() {
   const mode = finState.mode;
+  const today = getTodayIso();
   let draft = createEmptyDraft(mode);
+  let parsedItems = null;
   try {
     const raw = localStorage.getItem(getActiveDraftKey());
     if (raw) {
@@ -287,29 +477,41 @@ function loadDraft() {
           if (k === 'items') return;
           if (typeof parsed[k] === 'string') draft[k] = parsed[k];
         });
-        if (Array.isArray(parsed.items) && parsed.items.length > 0) {
-          draft.items = parsed.items.slice(0, FIN_MAX_ROWS).map((it) => ({
-            itemDate: cleanVal(it?.itemDate),
-            description: String(it?.description ?? ''),
-            costCentre: it?.costCentre !== undefined
-              ? String(it.costCentre)
-              : (mode === 'expense' ? (cleanVal(draft.defaultCostCentre) || 'MSD') : ''),
-            ref: String(it?.ref ?? ''),
-            amount: String(it?.amount ?? '')
-          }));
+        if (Array.isArray(parsed.items)) {
+          parsedItems = parsed.items;
         }
       }
     }
   } catch (_) {}
-  if (!cleanVal(draft.docDate)) draft.docDate = getTodayIso();
-  if (!cleanVal(draft.periodMonth)) draft.periodMonth = getCurrentMonthYm();
-  if (!cleanVal(draft.branch)) draft.branch = 'Cumilla Branch';
+
+  if (!cleanVal(draft.branch)) draft.branch = FIN_EXP_DEFAULT_BRANCH;
+
   if (mode === 'expense') {
-    draft.name = FIN_EXP_DEFAULT_NAME;
-    draft.designation = FIN_EXP_DEFAULT_DESIG;
-    if (!cleanVal(draft.billFrom)) draft.billFrom = `${draft.periodMonth}-01`;
-    if (!cleanVal(draft.billTo)) draft.billTo = draft.docDate;
-    if (!cleanVal(draft.defaultCostCentre)) draft.defaultCostCentre = 'MSD';
+    if (!cleanVal(draft.name)) draft.name = FIN_EXP_DEFAULT_NAME;
+    if (!cleanVal(draft.designation)) draft.designation = FIN_EXP_DEFAULT_DESIG;
+    if (!cleanVal(draft.department)) draft.department = FIN_EXP_DEFAULT_DEPT;
+    if (!cleanVal(draft.defaultCostCentre)) draft.defaultCostCentre = FIN_EXP_DEFAULT_CC;
+
+    // Month is always current month on open (editable); bill duration from last submission date to today; signature date today.
+    const lastSubmit = getLastExpenseSubmissionDate();
+    draft.periodMonth = getCurrentMonthYm();
+    draft.billFrom = lastSubmit || `${today.slice(0, 7)}-01`;
+    draft.billTo = today;
+    draft.docDate = today;
+
+    draft.items = buildExpenseItems(parsedItems, draft.defaultCostCentre, today);
+  } else {
+    if (!cleanVal(draft.docDate)) draft.docDate = today;
+    if (!cleanVal(draft.periodMonth)) draft.periodMonth = getCurrentMonthYm();
+    if (Array.isArray(parsedItems) && parsedItems.length > 0) {
+      draft.items = parsedItems.slice(0, FIN_MAX_ROWS).map((it) => ({
+        itemDate: cleanVal(it?.itemDate),
+        description: String(it?.description ?? ''),
+        costCentre: it?.costCentre !== undefined ? String(it.costCentre) : '',
+        ref: String(it?.ref ?? ''),
+        amount: String(it?.amount ?? '')
+      }));
+    }
   }
   finState.draft = draft;
 }
@@ -345,10 +547,269 @@ function showBanner(kind, message, { autoMs = 0 } = {}) {
   }
 }
 
+function getApiHelpers() {
+  const url = typeof finState.deps.getApiUrl === 'function' ? cleanVal(finState.deps.getApiUrl()) : '';
+  const callApi = typeof finState.deps.callApi === 'function' ? finState.deps.callApi : null;
+  if (!url || !callApi) return null;
+  return { url, callApi };
+}
+
+async function syncExpenseClaimFromSheet({ silent = true } = {}) {
+  if (finState.mode !== 'expense') return;
+  const api = getApiHelpers();
+  if (!api) return;
+  try {
+    const res = await api.callApi(api.url, { action: 'expenseclaimstate' });
+    if (!res || !res.ok || finState.mode !== 'expense' || !finState.draft) return;
+    finState.sheetSyncLoaded = true;
+
+    let shouldRerenderEditor = false;
+    if (Array.isArray(res.customHeads) && res.customHeads.length > 0) {
+      const mergedHeads = saveCustomHeadsList([...loadSavedCustomHeads(), ...res.customHeads]);
+      const currentItems = finState.draft.items || [];
+      const existingLower = new Set(currentItems.map((it) => cleanVal(it.description).toLowerCase()));
+      const hasNewHead = mergedHeads.some((h) => !existingLower.has(h.toLowerCase()));
+      if (hasNewHead) {
+        finState.draft.items = buildExpenseItems(
+          currentItems,
+          finState.draft.defaultCostCentre,
+          finState.draft.billTo || getTodayIso()
+        );
+        shouldRerenderEditor = true;
+      }
+    }
+
+    if (res.config && typeof res.config === 'object') {
+      const cfg = res.config;
+      if (isValidIsoDate(cfg.lastSubmissionDate)) {
+        const localLast = getLastExpenseSubmissionDate();
+        if (!localLast || cfg.lastSubmissionDate > localLast) {
+          saveLastExpenseSubmissionDate(cfg.lastSubmissionDate);
+          if (!finState.billFromEditedManually) {
+            finState.draft.billFrom = cfg.lastSubmissionDate;
+            if (finState.els.billFromInput) finState.els.billFromInput.value = cfg.lastSubmissionDate;
+          }
+        }
+      }
+      if (!finState.detailsEditedManually) {
+        if (cleanVal(cfg.branch)) finState.draft.branch = cleanVal(cfg.branch);
+        if (cleanVal(cfg.name)) finState.draft.name = cleanVal(cfg.name);
+        if (cleanVal(cfg.designation)) finState.draft.designation = cleanVal(cfg.designation);
+        if (cleanVal(cfg.department)) finState.draft.department = cleanVal(cfg.department);
+        if (cleanVal(cfg.defaultCostCentre)) {
+          const oldCc = cleanVal(finState.draft.defaultCostCentre) || FIN_EXP_DEFAULT_CC;
+          const nextCc = cleanVal(cfg.defaultCostCentre);
+          finState.draft.defaultCostCentre = nextCc;
+          (finState.draft.items || []).forEach((it) => {
+            const ic = cleanVal(it.costCentre);
+            if (!ic || ic.toLowerCase() === oldCc.toLowerCase()) it.costCentre = nextCc;
+          });
+        }
+      }
+    }
+
+    saveDraft();
+    syncBillFromHint();
+    syncExpenseDetailsSummary();
+    if (shouldRerenderEditor) {
+      renderItemsEditor();
+    } else if (!finState.detailsEditedManually) {
+      if (finState.els.branchInput) finState.els.branchInput.value = finState.draft.branch;
+      if (finState.els.nameInput) finState.els.nameInput.value = finState.draft.name;
+      if (finState.els.desigInput) finState.els.desigInput.value = finState.draft.designation;
+      if (finState.els.deptInput) finState.els.deptInput.value = finState.draft.department;
+      if (finState.els.costCentreInput) finState.els.costCentreInput.value = finState.draft.defaultCostCentre;
+    }
+    renderSheet();
+  } catch (err) {
+    if (!silent) {
+      showBanner('info', 'Working offline — Sheet sync will run once reconnected.', { autoMs: 3000 });
+    }
+  }
+}
+
+async function persistCustomHeadToSheet(headName) {
+  const cleanName = cleanVal(headName);
+  if (!cleanName || isStandardHead(cleanName)) return;
+  const { added } = rememberCustomHead(cleanName);
+  if (!added) return;
+  const api = getApiHelpers();
+  if (!api) return;
+  try {
+    await api.callApi(api.url, {
+      action: 'expenseclaimheadadd',
+      headName: cleanName
+    });
+  } catch (_) {
+    // Already saved in localStorage; will sync on next Save / Print / Download.
+  }
+}
+
+async function saveExpenseClaimToSheet({ saveClaim = true, silent = false } = {}) {
+  if (finState.mode !== 'expense' || !finState.draft) return false;
+  const d = finState.draft;
+  const includedItems = getIncludedExpenseItems(d.items);
+
+  // Permanently remember every non-empty custom head the user entered
+  const customHeads = getAllKnownCustomHeads(d.items);
+  saveCustomHeadsList(customHeads);
+
+  const submitDate = isValidIsoDate(d.billTo) ? cleanVal(d.billTo) : getTodayIso();
+  if (saveClaim && includedItems.length > 0) {
+    saveLastExpenseSubmissionDate(submitDate);
+    syncBillFromHint();
+  }
+
+  const api = getApiHelpers();
+  if (!api) {
+    if (!silent) {
+      showBanner('info', 'Saved locally on this device. Connect Sheet API URL to sync.', { autoMs: 3000 });
+    }
+    return false;
+  }
+  if (finState.savingSheet) return false;
+  finState.savingSheet = true;
+  if (finState.els.saveSheetBtn) finState.els.saveSheetBtn.disabled = true;
+  if (!silent) {
+    showBanner('info', 'Saving to "Expense Claims" sheet tab...');
+  }
+
+  try {
+    const res = await api.callApi(api.url, {
+      action: 'expenseclaimsave',
+      saveClaim: Boolean(saveClaim && includedItems.length > 0),
+      submittedDate: submitDate,
+      periodMonth: d.periodMonth,
+      billFrom: d.billFrom,
+      billTo: d.billTo,
+      config: {
+        branch: cleanVal(d.branch) || FIN_EXP_DEFAULT_BRANCH,
+        name: cleanVal(d.name) || FIN_EXP_DEFAULT_NAME,
+        designation: cleanVal(d.designation) || FIN_EXP_DEFAULT_DESIG,
+        department: cleanVal(d.department) || FIN_EXP_DEFAULT_DEPT,
+        defaultCostCentre: cleanVal(d.defaultCostCentre) || FIN_EXP_DEFAULT_CC
+      },
+      customHeads,
+      items: includedItems.map((it) => ({
+        itemDate: cleanVal(it.itemDate),
+        description: cleanVal(it.description),
+        costCentre: cleanVal(it.costCentre) || cleanVal(d.defaultCostCentre) || FIN_EXP_DEFAULT_CC,
+        amount: parseAmount(it.amount)
+      }))
+    });
+
+    if (!res || !res.ok) {
+      if (!silent) {
+        const msg = (res && res.message) || 'Could not save to Sheet. Please deploy latest AppsScript.gs.';
+        showBanner('error', msg, { autoMs: 4200 });
+      }
+      return false;
+    }
+
+    if (Array.isArray(res.customHeads)) {
+      saveCustomHeadsList(res.customHeads);
+    }
+    if (res.config && isValidIsoDate(res.config.lastSubmissionDate)) {
+      saveLastExpenseSubmissionDate(res.config.lastSubmissionDate);
+      syncBillFromHint();
+    }
+
+    // Mark newly saved custom rows as permanent saved heads
+    (d.items || []).forEach((it) => {
+      if (!it.isStandard && cleanVal(it.description) && !isStandardHead(it.description)) {
+        it.isSavedCustom = true;
+      }
+    });
+    saveDraft();
+    renderItemsEditor();
+
+    if (!silent) {
+      showBanner(
+        'success',
+        res.message || `Saved to "${res.tabName || 'Expense Claims'}" tab.`,
+        { autoMs: 3200 }
+      );
+    }
+
+    if (typeof finState.deps.recordMasterlog === 'function' && saveClaim && includedItems.length > 0) {
+      const { total } = computeTotals();
+      finState.deps.recordMasterlog({
+        category: 'operations',
+        module: 'Finance · Expense Claim',
+        action: 'Save to Sheet',
+        status: 'success',
+        target: res.claimId || cleanVal(d.branch) || 'Branch',
+        details: `Saved Expense Claim (${includedItems.length} heads) — BDT ${formatMoney(total)}`
+      });
+    }
+    return true;
+  } catch (err) {
+    if (!silent) {
+      showBanner('error', 'Sheet sync failed. Kept safely on this device.', { autoMs: 3800 });
+    }
+    return false;
+  } finally {
+    finState.savingSheet = false;
+    if (finState.els.saveSheetBtn) finState.els.saveSheetBtn.disabled = false;
+  }
+}
+
 function computeTotals() {
   const d = finState.draft || createEmptyDraft();
-  const total = (d.items || []).reduce((sum, it) => sum + parseAmount(it.amount), 0);
-  return { total, advance: 0, net: total };
+  const list = finState.mode === 'expense' ? getIncludedExpenseItems(d.items) : (d.items || []);
+  const total = list.reduce((sum, it) => sum + parseAmount(it.amount), 0);
+  return { total, advance: 0, net: total, includedCount: list.length };
+}
+
+function syncBillFromHint() {
+  const hint = finState.els.billFromHint;
+  if (!hint) return;
+  if (finState.mode !== 'expense') {
+    hint.classList.add('hidden');
+    hint.textContent = '';
+    return;
+  }
+  const lastSubmit = getLastExpenseSubmissionDate();
+  hint.textContent = lastSubmit
+    ? `Last submitted: ${formatDateDisplay(lastSubmit)}`
+    : 'No prior submission saved yet';
+  hint.classList.remove('hidden');
+}
+
+function syncExpenseDetailsSummary() {
+  const e = finState.els;
+  if (!e.expDetailsSummary || !finState.draft) return;
+  const d = finState.draft;
+  const parts = [
+    cleanVal(d.branch) || FIN_EXP_DEFAULT_BRANCH,
+    cleanVal(d.name) || FIN_EXP_DEFAULT_NAME,
+    cleanVal(d.designation) || FIN_EXP_DEFAULT_DESIG,
+    cleanVal(d.department) || FIN_EXP_DEFAULT_DEPT,
+    `CC: ${cleanVal(d.defaultCostCentre) || FIN_EXP_DEFAULT_CC}`
+  ];
+  e.expDetailsSummary.textContent = parts.join(' · ');
+}
+
+function syncExpenseDetailsVisibility() {
+  const e = finState.els;
+  const isExpense = finState.mode === 'expense';
+  const showExpandedFields = !isExpense || finState.expDetailsExpanded;
+
+  if (e.expDetailsToggleWrap) e.expDetailsToggleWrap.classList.toggle('hidden', !isExpense);
+  if (e.expDetailsToggle) {
+    e.expDetailsToggle.setAttribute('aria-expanded', finState.expDetailsExpanded ? 'true' : 'false');
+  }
+  if (e.expDetailsActionLbl) {
+    e.expDetailsActionLbl.textContent = finState.expDetailsExpanded ? 'Hide' : 'Edit';
+  }
+
+  if (e.branchWrap) e.branchWrap.classList.toggle('hidden', !isExpense || !finState.expDetailsExpanded);
+  if (e.costCentreWrap) e.costCentreWrap.classList.toggle('hidden', !isExpense || !finState.expDetailsExpanded);
+  if (e.nameWrap) e.nameWrap.classList.toggle('hidden', !showExpandedFields);
+  if (e.desigWrap) e.desigWrap.classList.toggle('hidden', !showExpandedFields);
+  if (e.deptWrap) e.deptWrap.classList.toggle('hidden', !showExpandedFields);
+
+  syncExpenseDetailsSummary();
 }
 
 function syncModeChrome() {
@@ -361,22 +822,28 @@ function syncModeChrome() {
   }
   if (e.formSub) {
     e.formSub.textContent = isExpense
-      ? tr('fin.expense.formSub', 'Enter branch expenses with Cost Centre and export clean A4 PDF ready for seal & signature.')
+      ? tr('fin.expense.formSub', 'Enter amounts for applicable heads; skipped heads are omitted automatically.')
       : tr('fin.imprest.formSub', 'Request branch imprest funds with itemized breakdown and export A4 PDF.');
   }
 
   // Toggle Imprest-only vs Expense-only form fields
   if (e.refWrap) e.refWrap.classList.toggle('hidden', isExpense);
-  if (e.branchWrap) e.branchWrap.classList.toggle('hidden', !isExpense);
   if (e.periodWrap) e.periodWrap.classList.toggle('hidden', !isExpense);
   if (e.billFromWrap) e.billFromWrap.classList.toggle('hidden', !isExpense);
   if (e.billToWrap) e.billToWrap.classList.toggle('hidden', !isExpense);
   if (e.clockWrap) e.clockWrap.classList.toggle('hidden', isExpense);
   if (e.mobileWrap) e.mobileWrap.classList.toggle('hidden', isExpense);
-  if (e.costCentreWrap) e.costCentreWrap.classList.toggle('hidden', !isExpense);
   if (e.paymentWrap) e.paymentWrap.classList.toggle('hidden', isExpense);
   if (e.advanceWrap) e.advanceWrap.classList.add('hidden');
   if (e.purposeWrap) e.purposeWrap.classList.toggle('hidden', isExpense);
+
+  // Show "Save" (to Sheet) button only for Expense Claim
+  if (e.saveSheetBtn) e.saveSheetBtn.classList.toggle('hidden', !isExpense);
+  if (e.actionsBar) e.actionsBar.classList.toggle('is-three-cols', !isExpense);
+
+  // Branch, Name, Designation, Department, Cost Centre are collapsible in Expense mode and always visible in Imprest mode
+  syncExpenseDetailsVisibility();
+  syncBillFromHint();
 
   if (e.refNoLabel) {
     e.refNoLabel.textContent = tr('fin.imprest.lbl.refNo', 'Requisition No.');
@@ -395,12 +862,12 @@ function syncModeChrome() {
       : tr('fin.imprest.lbl.name', 'Applicant Name');
   }
   if (e.nameInput) {
-    e.nameInput.readOnly = isExpense;
-    e.nameInput.classList.toggle('fin-input-locked', isExpense);
+    e.nameInput.readOnly = false;
+    e.nameInput.classList.remove('fin-input-locked');
   }
   if (e.desigInput) {
-    e.desigInput.readOnly = isExpense;
-    e.desigInput.classList.toggle('fin-input-locked', isExpense);
+    e.desigInput.readOnly = false;
+    e.desigInput.classList.remove('fin-input-locked');
   }
   if (e.deptLabel) {
     e.deptLabel.textContent = isExpense
@@ -408,18 +875,22 @@ function syncModeChrome() {
       : tr('fin.lbl.dept', 'Department / Zone');
   }
   if (e.deptInput) {
-    e.deptInput.placeholder = isExpense ? 'e.g. MSD' : 'Cumilla Branch';
+    e.deptInput.placeholder = isExpense ? 'e.g. MSD' : FIN_EXP_DEFAULT_BRANCH;
   }
   if (e.purposeLabel) {
     e.purposeLabel.textContent = tr('fin.imprest.lbl.purpose', 'Purpose of Imprest');
   }
   if (e.itemsHeading) {
     e.itemsHeading.textContent = isExpense
-      ? tr('fin.expense.lbl.items', 'Expense Accounts')
+      ? 'Expense Heads (blank / 0 skipped)'
       : tr('fin.imprest.lbl.items', 'Requisition Items');
   }
+  if (e.addRowBtn) {
+    e.addRowBtn.textContent = isExpense
+      ? '+ New Head'
+      : tr('fin.addRowBtn', '+ Add Row');
+  }
 
-  // Toggle A4 sheet layout between Imprest Requisition and official Expense Claim
   if (e.sheet) e.sheet.classList.toggle('is-expense-sheet', isExpense);
   if (e.imprestLayout) e.imprestLayout.classList.toggle('hidden', isExpense);
   if (e.expenseLayout) e.expenseLayout.classList.toggle('hidden', !isExpense);
@@ -429,7 +900,7 @@ function syncFormFromDraft() {
   const d = finState.draft;
   const e = finState.els;
   if (!d) return;
-  if (e.branchInput) e.branchInput.value = d.branch || 'Cumilla Branch';
+  if (e.branchInput) e.branchInput.value = d.branch || FIN_EXP_DEFAULT_BRANCH;
   if (e.refNoInput) e.refNoInput.value = d.refNo || '';
   if (e.docDateInput) e.docDateInput.value = d.docDate || getTodayIso();
   if (e.periodInput) e.periodInput.value = d.periodMonth || getCurrentMonthYm();
@@ -440,10 +911,12 @@ function syncFormFromDraft() {
   if (e.desigInput) e.desigInput.value = d.designation || '';
   if (e.mobileInput) e.mobileInput.value = d.mobile || '';
   if (e.deptInput) e.deptInput.value = d.department || '';
-  if (e.costCentreInput) e.costCentreInput.value = d.defaultCostCentre || 'MSD';
+  if (e.costCentreInput) e.costCentreInput.value = d.defaultCostCentre || FIN_EXP_DEFAULT_CC;
   if (e.paymentMode) e.paymentMode.value = d.paymentMode || 'Cash';
   if (e.purposeInput) e.purposeInput.value = d.purpose || '';
   if (e.advanceInput) e.advanceInput.value = d.advanceTaken || '';
+  syncExpenseDetailsSummary();
+  syncBillFromHint();
   renderItemsEditor();
 }
 
@@ -455,8 +928,128 @@ function renderItemsEditor() {
   container.replaceChildren();
 
   items.forEach((item, idx) => {
+    if (isExpense) {
+      const isIncluded = cleanVal(item.description) !== '' && parseAmount(item.amount) > 0;
+      const row = document.createElement('div');
+      row.className = `fin-item-row is-expense-head${isIncluded ? ' is-included' : ''}`;
+
+      const head = document.createElement('div');
+      head.className = 'fin-item-row-head';
+
+      const titleWrap = document.createElement('div');
+      titleWrap.className = 'fin-exp-head-title-wrap';
+
+      const badge = document.createElement('span');
+      badge.className = `fin-exp-head-status${isIncluded ? ' is-included' : ''}`;
+      badge.textContent = isIncluded ? 'Included' : 'Skip';
+
+      const isLockedLabel = item.isStandard || item.isSavedCustom;
+      if (isLockedLabel) {
+        const label = document.createElement('span');
+        label.className = 'fin-exp-head-label';
+        label.textContent = item.description;
+        titleWrap.appendChild(label);
+      } else {
+        const customInput = document.createElement('input');
+        customInput.type = 'text';
+        customInput.className = 'cc-input fin-item-custom-desc';
+        customInput.placeholder = 'New expense head (saved permanently)';
+        customInput.setAttribute('list', 'fin-expense-accounts-list');
+        customInput.value = item.description || '';
+        customInput.setAttribute('aria-label', `New expense head ${idx + 1}`);
+        customInput.addEventListener('input', () => {
+          item.description = customInput.value;
+          const active = cleanVal(item.description) !== '' && parseAmount(item.amount) > 0;
+          row.classList.toggle('is-included', active);
+          badge.classList.toggle('is-included', active);
+          badge.textContent = active ? 'Included' : 'Skip';
+          saveDraft();
+          renderSheet();
+        });
+        customInput.addEventListener('blur', () => {
+          const nm = cleanVal(customInput.value);
+          if (nm && !isStandardHead(nm)) {
+            persistCustomHeadToSheet(nm);
+          }
+        });
+        titleWrap.appendChild(customInput);
+      }
+
+      head.appendChild(titleWrap);
+      head.appendChild(badge);
+
+      if (!item.isStandard && !item.isSavedCustom) {
+        const rmBtn = document.createElement('button');
+        rmBtn.type = 'button';
+        rmBtn.className = 'fin-item-remove-btn';
+        rmBtn.setAttribute('aria-label', `Remove custom head ${idx + 1}`);
+        rmBtn.textContent = '×';
+        rmBtn.addEventListener('click', () => {
+          finState.draft.items.splice(idx, 1);
+          saveDraft();
+          renderItemsEditor();
+          renderSheet();
+        });
+        head.appendChild(rmBtn);
+      }
+      row.appendChild(head);
+
+      const grid = document.createElement('div');
+      grid.className = 'fin-exp-head-fields';
+
+      const dateInput = document.createElement('input');
+      dateInput.type = 'date';
+      dateInput.className = 'cc-input fin-item-date';
+      dateInput.value = item.itemDate || '';
+      dateInput.setAttribute('aria-label', `Date for ${item.description || 'head ' + (idx + 1)}`);
+      dateInput.addEventListener('input', () => {
+        item.itemDate = dateInput.value;
+        saveDraft();
+        renderSheet();
+      });
+      grid.appendChild(dateInput);
+
+      const ccInput = document.createElement('input');
+      ccInput.type = 'text';
+      ccInput.className = 'cc-input fin-item-ref';
+      ccInput.placeholder = 'CC';
+      ccInput.value = item.costCentre || '';
+      ccInput.setAttribute('aria-label', `Cost Centre for ${item.description || 'head ' + (idx + 1)}`);
+      ccInput.addEventListener('input', () => {
+        item.costCentre = ccInput.value;
+        saveDraft();
+        renderSheet();
+      });
+      grid.appendChild(ccInput);
+
+      const amtInput = document.createElement('input');
+      amtInput.type = 'number';
+      amtInput.inputMode = 'decimal';
+      amtInput.step = 'any';
+      amtInput.min = '0';
+      amtInput.className = 'cc-input fin-item-amt';
+      amtInput.placeholder = 'Amount (0 = skip)';
+      amtInput.value = item.amount || '';
+      amtInput.setAttribute('aria-label', `Amount for ${item.description || 'head ' + (idx + 1)}`);
+      amtInput.addEventListener('input', () => {
+        item.amount = amtInput.value;
+        const active = cleanVal(item.description) !== '' && parseAmount(item.amount) > 0;
+        row.classList.toggle('is-included', active);
+        badge.classList.toggle('is-included', active);
+        badge.textContent = active ? 'Included' : 'Skip';
+        saveDraft();
+        renderSheet();
+      });
+      grid.appendChild(amtInput);
+
+      row.appendChild(grid);
+      container.appendChild(row);
+      return;
+    }
+
+    // Imprest Requisition row layout
     const row = document.createElement('div');
-    row.className = `fin-item-row${isExpense ? ' is-expense' : ''}`;
+    row.className = 'fin-item-row';
 
     const head = document.createElement('div');
     head.className = 'fin-item-row-head';
@@ -484,31 +1077,12 @@ function renderItemsEditor() {
     const grid = document.createElement('div');
     grid.className = 'fin-item-fields';
 
-    if (isExpense) {
-      const dateInput = document.createElement('input');
-      dateInput.type = 'date';
-      dateInput.className = 'cc-input fin-item-date';
-      dateInput.value = item.itemDate || '';
-      dateInput.setAttribute('aria-label', `Date for row ${idx + 1}`);
-      dateInput.addEventListener('input', () => {
-        item.itemDate = dateInput.value;
-        saveDraft();
-        renderSheet();
-      });
-      grid.appendChild(dateInput);
-    }
-
     const descInput = document.createElement('input');
     descInput.type = 'text';
     descInput.className = 'cc-input fin-item-desc';
-    if (isExpense) {
-      descInput.placeholder = 'Account head (pick or type)';
-      descInput.setAttribute('list', 'fin-expense-accounts-list');
-    } else {
-      descInput.placeholder = 'Particulars / description';
-    }
+    descInput.placeholder = 'Particulars / description';
     descInput.value = item.description || '';
-    descInput.setAttribute('aria-label', `${isExpense ? 'Accounts' : 'Description'} for row ${idx + 1}`);
+    descInput.setAttribute('aria-label', `Description for row ${idx + 1}`);
     descInput.addEventListener('input', () => {
       item.description = descInput.value;
       saveDraft();
@@ -516,33 +1090,18 @@ function renderItemsEditor() {
     });
     grid.appendChild(descInput);
 
-    if (isExpense) {
-      const ccInput = document.createElement('input');
-      ccInput.type = 'text';
-      ccInput.className = 'cc-input fin-item-ref';
-      ccInput.placeholder = 'Cost Centre';
-      ccInput.value = item.costCentre || '';
-      ccInput.setAttribute('aria-label', `Cost Centre for row ${idx + 1}`);
-      ccInput.addEventListener('input', () => {
-        item.costCentre = ccInput.value;
-        saveDraft();
-        renderSheet();
-      });
-      grid.appendChild(ccInput);
-    } else {
-      const refInput = document.createElement('input');
-      refInput.type = 'text';
-      refInput.className = 'cc-input fin-item-ref';
-      refInput.placeholder = 'Qty / Note';
-      refInput.value = item.ref || '';
-      refInput.setAttribute('aria-label', `Note for row ${idx + 1}`);
-      refInput.addEventListener('input', () => {
-        item.ref = refInput.value;
-        saveDraft();
-        renderSheet();
-      });
-      grid.appendChild(refInput);
-    }
+    const refInput = document.createElement('input');
+    refInput.type = 'text';
+    refInput.className = 'cc-input fin-item-ref';
+    refInput.placeholder = 'Qty / Note';
+    refInput.value = item.ref || '';
+    refInput.setAttribute('aria-label', `Note for row ${idx + 1}`);
+    refInput.addEventListener('input', () => {
+      item.ref = refInput.value;
+      saveDraft();
+      renderSheet();
+    });
+    grid.appendChild(refInput);
 
     const amtInput = document.createElement('input');
     amtInput.type = 'number';
@@ -572,12 +1131,18 @@ function renderItemsEditor() {
 function renderExpenseSheet() {
   const d = finState.draft;
   const e = finState.els;
-  const { total } = computeTotals();
+  const includedItems = getIncludedExpenseItems(d.items);
+  const total = includedItems.reduce((sum, it) => sum + parseAmount(it.amount), 0);
 
   if (e.liveTotalVal) e.liveTotalVal.textContent = `৳ ${formatMoneyFixed2(total)}`;
-  if (e.liveTotalLbl) e.liveTotalLbl.textContent = tr('fin.expense.totalClaim', 'Total Claim');
+  if (e.liveTotalLbl) {
+    const base = tr('fin.expense.totalClaim', 'Total Claim');
+    e.liveTotalLbl.textContent = includedItems.length
+      ? `${base} (${includedItems.length} ${includedItems.length === 1 ? 'head' : 'heads'})`
+      : base;
+  }
 
-  if (e.epBranch) e.epBranch.textContent = cleanVal(d.branch) || 'Cumilla Branch';
+  if (e.epBranch) e.epBranch.textContent = cleanVal(d.branch) || FIN_EXP_DEFAULT_BRANCH;
   if (e.epMonth) {
     const monText = formatMonthComma(d.periodMonth);
     e.epMonth.textContent = `For the month of ${monText}`;
@@ -591,45 +1156,51 @@ function renderExpenseSheet() {
     else e.epDuration.textContent = 'Bill Duration —';
   }
 
-  if (e.epName) e.epName.textContent = FIN_EXP_DEFAULT_NAME;
-  if (e.epDept) e.epDept.textContent = cleanVal(d.department);
-  if (e.epDesig) e.epDesig.textContent = FIN_EXP_DEFAULT_DESIG;
+  if (e.epName) e.epName.textContent = cleanVal(d.name) || FIN_EXP_DEFAULT_NAME;
+  if (e.epDept) e.epDept.textContent = cleanVal(d.department) || FIN_EXP_DEFAULT_DEPT;
+  if (e.epDesig) e.epDesig.textContent = cleanVal(d.designation) || FIN_EXP_DEFAULT_DESIG;
 
   if (e.epTbody) {
     e.epTbody.replaceChildren();
-    const items = d.items || [];
-    const rowsToRender = Math.max(items.length, 1);
-    for (let i = 0; i < rowsToRender; i++) {
-      const it = items[i];
-      const trEl = document.createElement('tr');
+    if (includedItems.length === 0) {
+      const emptyTr = document.createElement('tr');
+      emptyTr.className = 'fin-exp-empty-row';
+      const emptyTd = document.createElement('td');
+      emptyTd.colSpan = 5;
+      emptyTd.textContent = 'Enter an amount for any expense head to include it here.';
+      emptyTr.appendChild(emptyTd);
+      e.epTbody.appendChild(emptyTr);
+    } else {
+      includedItems.forEach((it, idx) => {
+        const trEl = document.createElement('tr');
 
-      const tdSl = document.createElement('td');
-      tdSl.className = 'fin-exp-col-sl';
-      tdSl.textContent = String(i + 1);
-      trEl.appendChild(tdSl);
+        const tdSl = document.createElement('td');
+        tdSl.className = 'fin-exp-col-sl';
+        tdSl.textContent = String(idx + 1);
+        trEl.appendChild(tdSl);
 
-      const tdDate = document.createElement('td');
-      tdDate.className = 'fin-exp-col-date';
-      tdDate.textContent = it && cleanVal(it.itemDate) ? formatDateDot(it.itemDate) : '';
-      trEl.appendChild(tdDate);
+        const tdDate = document.createElement('td');
+        tdDate.className = 'fin-exp-col-date';
+        tdDate.textContent = cleanVal(it.itemDate) ? formatDateDot(it.itemDate) : '';
+        trEl.appendChild(tdDate);
 
-      const tdAcc = document.createElement('td');
-      tdAcc.className = 'fin-exp-col-accounts';
-      tdAcc.textContent = it ? cleanVal(it.description) : '';
-      trEl.appendChild(tdAcc);
+        const tdAcc = document.createElement('td');
+        tdAcc.className = 'fin-exp-col-accounts';
+        tdAcc.textContent = cleanVal(it.description);
+        trEl.appendChild(tdAcc);
 
-      const tdCc = document.createElement('td');
-      tdCc.className = 'fin-exp-col-cc';
-      tdCc.textContent = it ? cleanVal(it.costCentre) : '';
-      trEl.appendChild(tdCc);
+        const tdCc = document.createElement('td');
+        tdCc.className = 'fin-exp-col-cc';
+        tdCc.textContent = cleanVal(it.costCentre) || cleanVal(d.defaultCostCentre) || FIN_EXP_DEFAULT_CC;
+        trEl.appendChild(tdCc);
 
-      const tdAmt = document.createElement('td');
-      tdAmt.className = 'fin-exp-col-amt';
-      const hasAmt = it && cleanVal(it.amount) !== '';
-      tdAmt.textContent = hasAmt ? formatMoneyFixed2(parseAmount(it.amount)) : '';
-      trEl.appendChild(tdAmt);
+        const tdAmt = document.createElement('td');
+        tdAmt.className = 'fin-exp-col-amt';
+        tdAmt.textContent = formatMoneyFixed2(parseAmount(it.amount));
+        trEl.appendChild(tdAmt);
 
-      e.epTbody.appendChild(trEl);
+        e.epTbody.appendChild(trEl);
+      });
     }
   }
 
@@ -653,7 +1224,6 @@ function renderSheet() {
 
   const { total } = computeTotals();
 
-  // Update form live total pill
   if (e.liveTotalVal) {
     e.liveTotalVal.textContent = `৳ ${formatMoney(total)}`;
   }
@@ -661,7 +1231,6 @@ function renderSheet() {
     e.liveTotalLbl.textContent = tr('fin.imprest.totalReq', 'Total Requisition');
   }
 
-  // Update preview header & meta fields
   if (e.pRefNo) e.pRefNo.textContent = cleanVal(d.refNo) || '—';
   if (e.pDate) e.pDate.textContent = formatDateDisplay(d.docDate);
   if (e.pPeriod) e.pPeriod.textContent = formatMonthDisplay(d.periodMonth);
@@ -669,11 +1238,10 @@ function renderSheet() {
   if (e.pClock) e.pClock.textContent = cleanVal(d.clock) || '—';
   if (e.pDesig) e.pDesig.textContent = cleanVal(d.designation) || '—';
   if (e.pMobile) e.pMobile.textContent = cleanVal(d.mobile) || '—';
-  if (e.pDept) e.pDept.textContent = cleanVal(d.department) || 'Cumilla Branch';
+  if (e.pDept) e.pDept.textContent = cleanVal(d.department) || FIN_EXP_DEFAULT_BRANCH;
   if (e.pPayMode) e.pPayMode.textContent = cleanVal(d.paymentMode) || 'Cash';
   if (e.pPurpose) e.pPurpose.textContent = cleanVal(d.purpose) || '—';
 
-  // Render preview table rows
   if (e.pTbody) {
     e.pTbody.replaceChildren();
     const rowsToRender = Math.max((d.items || []).length, 4);
@@ -712,36 +1280,41 @@ function renderSheet() {
   if (e.pSig1Name) e.pSig1Name.textContent = cleanVal(d.name) || '';
 }
 
-function applyProfileToDraft() {
-  const fn = finState.deps && finState.deps.getCurrentProfile;
-  const prof = typeof fn === 'function' ? fn() : null;
-  if (!prof) {
-    showBanner('info', tr('fin.noProfile', 'Sign in first to auto-fill your profile, or type details manually.'), { autoMs: 3200 });
-    return;
-  }
-  if (finState.mode === 'expense') {
-    finState.draft.name = FIN_EXP_DEFAULT_NAME;
-    finState.draft.designation = FIN_EXP_DEFAULT_DESIG;
-    if (!cleanVal(finState.draft.department) && prof.department) finState.draft.department = prof.department;
+function resetForm() {
+  if (finState.mode === 'expense' && finState.draft) {
+    // Preserve edited branch/claimant/CC defaults and any custom heads, only clear amounts & refresh dates.
+    const prev = finState.draft;
+    saveCustomHeadsList(getAllKnownCustomHeads(prev.items));
+    const today = getTodayIso();
+    const lastSubmit = getLastExpenseSubmissionDate();
+    finState.draft = {
+      ...createEmptyDraft('expense'),
+      branch: cleanVal(prev.branch) || FIN_EXP_DEFAULT_BRANCH,
+      name: cleanVal(prev.name) || FIN_EXP_DEFAULT_NAME,
+      designation: cleanVal(prev.designation) || FIN_EXP_DEFAULT_DESIG,
+      department: cleanVal(prev.department) || FIN_EXP_DEFAULT_DEPT,
+      defaultCostCentre: cleanVal(prev.defaultCostCentre) || FIN_EXP_DEFAULT_CC,
+      periodMonth: getCurrentMonthYm(),
+      billFrom: lastSubmit || `${today.slice(0, 7)}-01`,
+      billTo: today,
+      docDate: today,
+      items: buildExpenseItems([], cleanVal(prev.defaultCostCentre) || FIN_EXP_DEFAULT_CC, today)
+    };
+    finState.billFromEditedManually = false;
   } else {
-    if (prof.name) finState.draft.name = prof.name;
-    if (prof.clock) finState.draft.clock = prof.clock;
-    if (prof.designation) finState.draft.designation = prof.designation;
-    if (prof.mobile) finState.draft.mobile = prof.mobile;
-    if (prof.department) finState.draft.department = prof.department;
+    finState.draft = createEmptyDraft(finState.mode);
   }
   saveDraft();
   syncFormFromDraft();
   renderSheet();
-  showBanner('success', tr('fin.profileFilled', 'Filled your profile details.'), { autoMs: 2400 });
+  showBanner('info', tr('fin.cleared', 'Amounts cleared. Ready for a new entry.'), { autoMs: 2200 });
 }
 
-function resetForm() {
-  finState.draft = createEmptyDraft(finState.mode);
-  saveDraft();
-  syncFormFromDraft();
-  renderSheet();
-  showBanner('info', tr('fin.cleared', 'Form cleared. Ready for a new entry.'), { autoMs: 2200 });
+function markExpenseSubmittedIfApplicable() {
+  if (finState.mode !== 'expense' || !finState.draft) return;
+  const submitDate = isValidIsoDate(finState.draft.billTo) ? cleanVal(finState.draft.billTo) : getTodayIso();
+  saveLastExpenseSubmissionDate(submitDate);
+  syncBillFromHint();
 }
 
 function triggerPrint() {
@@ -756,6 +1329,11 @@ function triggerPrint() {
     window.print();
     setTimeout(cleanup, 1200);
   }, 60);
+
+  markExpenseSubmittedIfApplicable();
+  if (finState.mode === 'expense') {
+    saveExpenseClaimToSheet({ saveClaim: true, silent: true });
+  }
 
   if (typeof finState.deps.recordMasterlog === 'function') {
     const isExp = finState.mode === 'expense';
@@ -795,6 +1373,7 @@ async function downloadPdf(mode = 'download') {
   }
 
   finState.pdfBusy = true;
+  if (finState.els.saveSheetBtn) finState.els.saveSheetBtn.disabled = true;
   if (finState.els.shareBtn) finState.els.shareBtn.disabled = true;
   if (finState.els.pdfBtn) finState.els.pdfBtn.disabled = true;
   showBanner('info', tr('cc.generatingPdf', 'Generating A4 PDF...'));
@@ -877,6 +1456,10 @@ async function downloadPdf(mode = 'download') {
       pdf.save(fileName);
     }
 
+    markExpenseSubmittedIfApplicable();
+    if (finState.mode === 'expense') {
+      saveExpenseClaimToSheet({ saveClaim: true, silent: true });
+    }
     showBanner('success', tr('cc.pdfSaved', 'PDF ready: {file}', { file: fileName }), { autoMs: 3200 });
 
     if (typeof finState.deps.recordMasterlog === 'function') {
@@ -901,6 +1484,7 @@ async function downloadPdf(mode = 'download') {
     if (pdfTask && !pdfTask.isCancelled()) pdfTask.finish();
     if (stage && stage.parentNode) stage.parentNode.removeChild(stage);
     finState.pdfBusy = false;
+    if (finState.els.saveSheetBtn) finState.els.saveSheetBtn.disabled = false;
     if (finState.els.shareBtn) finState.els.shareBtn.disabled = false;
     if (finState.els.pdfBtn) finState.els.pdfBtn.disabled = false;
   }
@@ -909,11 +1493,17 @@ async function downloadPdf(mode = 'download') {
 function openFinanceMode(nextMode) {
   const mode = nextMode === 'expense' ? 'expense' : 'imprest';
   finState.mode = mode;
+  finState.expDetailsExpanded = false;
+  finState.billFromEditedManually = false;
+  finState.detailsEditedManually = false;
   loadDraft();
   showBanner('', '');
   syncModeChrome();
   syncFormFromDraft();
   renderSheet();
+  if (mode === 'expense') {
+    syncExpenseClaimFromSheet({ silent: true });
+  }
 }
 
 export function refreshFinanceLanguage() {
@@ -930,6 +1520,10 @@ export function initFinanceModule(deps = {}) {
     bannerText: $('fin-banner-text'),
     formTitle: $('fin-form-title'),
     formSub: $('fin-form-sub'),
+    expDetailsToggleWrap: $('fin-exp-details-toggle-wrap'),
+    expDetailsToggle: $('fin-exp-details-toggle'),
+    expDetailsSummary: $('fin-exp-details-summary'),
+    expDetailsActionLbl: $('fin-exp-details-action-lbl'),
     refWrap: $('fin-ref-wrap'),
     refNoLabel: $('fin-ref-label'),
     refNoInput: $('fin-ref-input'),
@@ -941,15 +1535,19 @@ export function initFinanceModule(deps = {}) {
     periodInput: $('fin-period-input'),
     billFromWrap: $('fin-bill-from-wrap'),
     billFromInput: $('fin-bill-from-input'),
+    billFromHint: $('fin-bill-from-hint'),
     billToWrap: $('fin-bill-to-wrap'),
     billToInput: $('fin-bill-to-input'),
+    nameWrap: $('fin-name-wrap'),
     nameLabel: $('fin-name-label'),
     nameInput: $('fin-name-input'),
     clockWrap: $('fin-clock-wrap'),
     clockInput: $('fin-clock-input'),
+    desigWrap: $('fin-desig-wrap'),
     desigInput: $('fin-desig-input'),
     mobileWrap: $('fin-mobile-wrap'),
     mobileInput: $('fin-mobile-input'),
+    deptWrap: $('fin-dept-wrap'),
     deptLabel: $('fin-dept-label'),
     deptInput: $('fin-dept-input'),
     costCentreWrap: $('fin-cost-centre-wrap'),
@@ -966,8 +1564,9 @@ export function initFinanceModule(deps = {}) {
     addRowBtn: $('fin-add-row-btn'),
     liveTotalLbl: $('fin-live-total-lbl'),
     liveTotalVal: $('fin-live-total-val'),
-    useProfileBtn: $('fin-use-profile-btn'),
     clearBtn: $('fin-clear-btn'),
+    actionsBar: document.querySelector('#fin-doc-panel .fin-actions-bar'),
+    saveSheetBtn: $('fin-save-sheet-btn'),
     shareBtn: $('fin-share-btn'),
     pdfBtn: $('fin-pdf-btn'),
     printBtn: $('fin-print-btn'),
@@ -1037,6 +1636,17 @@ export function initFinanceModule(deps = {}) {
   syncFormFromDraft();
   renderSheet();
 
+  if (finState.mode === 'expense') {
+    syncExpenseClaimFromSheet({ silent: true });
+  }
+
+  if (finState.els.expDetailsToggle) {
+    finState.els.expDetailsToggle.addEventListener('click', () => {
+      finState.expDetailsExpanded = !finState.expDetailsExpanded;
+      syncExpenseDetailsVisibility();
+    });
+  }
+
   const bindings = [
     ['branch', finState.els.branchInput],
     ['refNo', finState.els.refNoInput],
@@ -1058,7 +1668,33 @@ export function initFinanceModule(deps = {}) {
     if (!input) return;
     const onUpdate = () => {
       if (!finState.draft) return;
+      const prevVal = finState.draft[key];
       finState.draft[key] = input.value;
+
+      if (key === 'billFrom' && finState.mode === 'expense') {
+        finState.billFromEditedManually = true;
+      }
+
+      if (key === 'defaultCostCentre' && finState.mode === 'expense') {
+        const nextCc = cleanVal(input.value) || FIN_EXP_DEFAULT_CC;
+        const oldCc = cleanVal(prevVal) || FIN_EXP_DEFAULT_CC;
+        (finState.draft.items || []).forEach((it) => {
+          const itemCc = cleanVal(it.costCentre);
+          if (!itemCc || itemCc.toLowerCase() === oldCc.toLowerCase()) {
+            it.costCentre = nextCc;
+          }
+        });
+        renderItemsEditor();
+      }
+
+      if (
+        finState.mode === 'expense' &&
+        (key === 'branch' || key === 'name' || key === 'designation' || key === 'department' || key === 'defaultCostCentre')
+      ) {
+        finState.detailsEditedManually = true;
+        syncExpenseDetailsSummary();
+      }
+
       saveDraft();
       renderSheet();
     };
@@ -1069,22 +1705,33 @@ export function initFinanceModule(deps = {}) {
   if (finState.els.addRowBtn) {
     finState.els.addRowBtn.addEventListener('click', () => {
       if (!finState.draft || finState.draft.items.length >= FIN_MAX_ROWS) return;
-      const prev = finState.draft.items[finState.draft.items.length - 1];
       const opts = finState.mode === 'expense'
         ? {
-            itemDate: (prev && cleanVal(prev.itemDate)) || cleanVal(finState.draft.billTo) || cleanVal(finState.draft.docDate) || getTodayIso(),
-            costCentre: (prev && cleanVal(prev.costCentre)) || cleanVal(finState.draft.defaultCostCentre) || 'MSD'
+            itemDate: cleanVal(finState.draft.billTo) || cleanVal(finState.draft.docDate) || getTodayIso(),
+            description: '',
+            costCentre: cleanVal(finState.draft.defaultCostCentre) || FIN_EXP_DEFAULT_CC,
+            amount: '',
+            isStandard: false,
+            isSavedCustom: false
           }
         : {};
       finState.draft.items.push(createDefaultItem(finState.mode, opts));
       saveDraft();
       renderItemsEditor();
       renderSheet();
+      if (finState.mode === 'expense') {
+        const inputs = finState.els.itemsList?.querySelectorAll('.fin-item-custom-desc');
+        if (inputs && inputs.length) inputs[inputs.length - 1].focus();
+      }
     });
   }
 
-  if (finState.els.useProfileBtn) finState.els.useProfileBtn.addEventListener('click', applyProfileToDraft);
   if (finState.els.clearBtn) finState.els.clearBtn.addEventListener('click', resetForm);
+  if (finState.els.saveSheetBtn) {
+    finState.els.saveSheetBtn.addEventListener('click', () => {
+      saveExpenseClaimToSheet({ saveClaim: true, silent: false });
+    });
+  }
   if (finState.els.shareBtn) finState.els.shareBtn.addEventListener('click', () => downloadPdf('share'));
   if (finState.els.printBtn) finState.els.printBtn.addEventListener('click', triggerPrint);
   if (finState.els.pdfBtn) finState.els.pdfBtn.addEventListener('click', () => downloadPdf('download'));

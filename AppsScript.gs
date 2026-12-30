@@ -150,6 +150,9 @@ function doGet(e) {
     if (action === 'deadlinelist') {
       return attJsonResponse_(handleDeadlineList_());
     }
+    if (action === 'expenseclaimstate') {
+      return attJsonResponse_(handleExpenseClaimState_());
+    }
 
     return attJsonResponse_({
       ok: false,
@@ -305,6 +308,15 @@ function doPost(e) {
     }
     if (action === 'deadlinedelete') {
       return attJsonResponse_(handleDeadlineDelete_(payload));
+    }
+    if (action === 'expenseclaimstate') {
+      return attJsonResponse_(handleExpenseClaimState_());
+    }
+    if (action === 'expenseclaimsave') {
+      return attJsonResponse_(handleExpenseClaimSave_(payload));
+    }
+    if (action === 'expenseclaimheadadd') {
+      return attJsonResponse_(handleExpenseClaimHeadAdd_(payload));
     }
 
     return attJsonResponse_({
@@ -13941,3 +13953,390 @@ function handleDeadlineDelete_(payload) {
     try { lock.releaseLock(); } catch (_) {}
   }
 }
+
+// ============================================================================
+// Expense Claims Tab Storage (CONFIG defaults, permanent custom HEADs, CLAIMs)
+// ============================================================================
+const EXPENSE_CLAIM_TAB_NAME_ = 'Expense Claims';
+const EXPENSE_CLAIM_HEADERS_ = [
+  'Record Type',
+  'Claim ID',
+  'Submitted Date',
+  'Month',
+  'Bill From',
+  'Bill To',
+  'Branch',
+  'Claimant Name',
+  'Designation',
+  'Department',
+  'Cost Centre',
+  'Total Amount',
+  'Head Name',
+  'Head Amount',
+  'Items JSON',
+  'Updated At'
+];
+const EXPENSE_CLAIM_COL_WIDTHS_ = [
+  95, 130, 110, 95, 105, 105, 135, 160, 150, 110, 95, 110, 220, 105, 320, 155
+];
+
+function getOrCreateExpenseClaimSheet_(ss) {
+  const targetSs = ss || getPfSpreadsheet_();
+  let sh = targetSs.getSheetByName(EXPENSE_CLAIM_TAB_NAME_);
+  const isNew = !sh;
+  if (!sh) {
+    sh = targetSs.insertSheet(EXPENSE_CLAIM_TAB_NAME_);
+  }
+  const colCount = EXPENSE_CLAIM_HEADERS_.length;
+  ensureSheetGridCapacity_(sh, 2, colCount);
+
+  if (isNew || sh.getLastRow() < 1) {
+    sh.getRange(1, 1, 1, colCount)
+      .setValues([EXPENSE_CLAIM_HEADERS_])
+      .setFontFamily('Calibri')
+      .setFontSize(10.5)
+      .setFontWeight('bold')
+      .setFontColor('#ffffff')
+      .setBackground('#047857')
+      .setHorizontalAlignment('left')
+      .setVerticalAlignment('middle');
+    sh.setRowHeight(1, 26);
+    sh.setFrozenRows(1);
+    for (let c = 0; c < EXPENSE_CLAIM_COL_WIDTHS_.length; c++) {
+      sh.setColumnWidth(c + 1, EXPENSE_CLAIM_COL_WIDTHS_[c]);
+    }
+    try { sh.setTabColor('#059669'); } catch (_) {}
+  }
+  return sh;
+}
+
+function ecClean_(raw) {
+  return String(raw == null ? '' : raw).replace(/\r\n/g, ' ').replace(/\n/g, ' ').trim();
+}
+
+function ecSafe_(raw) {
+  return nrSafeCellText_(ecClean_(raw));
+}
+
+function ecReadState_(sh) {
+  const state = {
+    config: {
+      branch: 'Cumilla Branch',
+      name: 'Abdullahil Kuafi',
+      designation: 'Operations Officer',
+      department: 'MSD',
+      defaultCostCentre: 'MSD',
+      lastSubmissionDate: ''
+    },
+    customHeads: [],
+    claims: []
+  };
+  const lastRow = sh.getLastRow();
+  if (lastRow < 2) return state;
+
+  const rows = sh.getRange(2, 1, lastRow - 1, EXPENSE_CLAIM_HEADERS_.length).getDisplayValues();
+  const headSeen = {};
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i];
+    const recType = ecClean_(r[0]).toUpperCase();
+    if (recType === 'CONFIG') {
+      const subDate = ecClean_(r[2]);
+      const branch = ecClean_(r[6]);
+      const name = ecClean_(r[7]);
+      const desig = ecClean_(r[8]);
+      const dept = ecClean_(r[9]);
+      const cc = ecClean_(r[10]);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(subDate)) state.config.lastSubmissionDate = subDate;
+      if (branch) state.config.branch = branch;
+      if (name) state.config.name = name;
+      if (desig) state.config.designation = desig;
+      if (dept) state.config.department = dept;
+      if (cc) state.config.defaultCostCentre = cc;
+    } else if (recType === 'HEAD') {
+      const headName = ecClean_(r[12]);
+      if (headName && !headSeen[headName.toLowerCase()]) {
+        headSeen[headName.toLowerCase()] = true;
+        state.customHeads.push(headName);
+      }
+    } else if (recType === 'CLAIM') {
+      let items = [];
+      const rawJson = String(r[14] || '').trim();
+      if (rawJson) {
+        try {
+          const parsed = JSON.parse(rawJson);
+          if (Array.isArray(parsed)) items = parsed;
+        } catch (_) {}
+      }
+      state.claims.push({
+        id: ecClean_(r[1]),
+        submittedDate: ecClean_(r[2]),
+        periodMonth: ecClean_(r[3]),
+        billFrom: ecClean_(r[4]),
+        billTo: ecClean_(r[5]),
+        branch: ecClean_(r[6]),
+        name: ecClean_(r[7]),
+        designation: ecClean_(r[8]),
+        department: ecClean_(r[9]),
+        defaultCostCentre: ecClean_(r[10]),
+        totalAmount: Number(String(r[11] || '0').replace(/[^0-9.-]/g, '')) || 0,
+        items: items,
+        updatedAt: ecClean_(r[15])
+      });
+    }
+  }
+  return state;
+}
+
+function ecWriteState_(sh, state) {
+  const colCount = EXPENSE_CLAIM_HEADERS_.length;
+  const rows = [];
+  const nowStr = Utilities.formatDate(new Date(), ATT_CONFIG.TIMEZONE, 'dd-MMM-yyyy, hh:mm a');
+  const cfg = state.config || {};
+
+  rows.push([
+    'CONFIG',
+    'CONFIG',
+    ecSafe_(cfg.lastSubmissionDate || ''),
+    '',
+    '',
+    '',
+    ecSafe_(cfg.branch || 'Cumilla Branch'),
+    ecSafe_(cfg.name || 'Abdullahil Kuafi'),
+    ecSafe_(cfg.designation || 'Operations Officer'),
+    ecSafe_(cfg.department || 'MSD'),
+    ecSafe_(cfg.defaultCostCentre || 'MSD'),
+    '',
+    '',
+    '',
+    '',
+    ecSafe_(nowStr)
+  ]);
+
+  const heads = Array.isArray(state.customHeads) ? state.customHeads : [];
+  for (let i = 0; i < heads.length; i++) {
+    const h = ecClean_(heads[i]);
+    if (!h) continue;
+    rows.push([
+      'HEAD',
+      'HEAD-' + String(i + 1).padStart(3, '0'),
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      ecSafe_(h),
+      '',
+      '',
+      ecSafe_(nowStr)
+    ]);
+  }
+
+  const claims = Array.isArray(state.claims) ? state.claims : [];
+  for (let j = 0; j < claims.length; j++) {
+    const c = claims[j];
+    const items = Array.isArray(c.items) ? c.items : [];
+    const summaryHead = items.length === 1
+      ? ecClean_(items[0].description)
+      : (items.length > 1 ? items.length + ' heads' : '');
+    rows.push([
+      'CLAIM',
+      ecSafe_(c.id),
+      ecSafe_(c.submittedDate),
+      ecSafe_(c.periodMonth),
+      ecSafe_(c.billFrom),
+      ecSafe_(c.billTo),
+      ecSafe_(c.branch),
+      ecSafe_(c.name),
+      ecSafe_(c.designation),
+      ecSafe_(c.department),
+      ecSafe_(c.defaultCostCentre),
+      ecSafe_(String(Number(c.totalAmount || 0).toFixed(2))),
+      ecSafe_(summaryHead),
+      ecSafe_(items.length === 1 ? String(Number(items[0].amount || 0).toFixed(2)) : ''),
+      String(JSON.stringify(items)),
+      ecSafe_(c.updatedAt || nowStr)
+    ]);
+  }
+
+  const neededRows = Math.max(sh.getMaxRows(), rows.length + 2);
+  ensureSheetGridCapacity_(sh, neededRows, colCount);
+
+  const existingLastRow = sh.getLastRow();
+  if (existingLastRow >= 2) {
+    sh.getRange(2, 1, existingLastRow - 1, colCount).clearContent();
+  }
+
+  if (rows.length > 0) {
+    const range = sh.getRange(2, 1, rows.length, colCount);
+    range.setNumberFormat('@');
+    range.setValues(rows);
+    range.setFontFamily('Calibri')
+      .setFontSize(10)
+      .setVerticalAlignment('middle');
+  }
+}
+
+function handleExpenseClaimState_() {
+  const ss = getPfSpreadsheet_();
+  const sh = getOrCreateExpenseClaimSheet_(ss);
+  const state = ecReadState_(sh);
+  return {
+    ok: true,
+    tabName: sh.getName(),
+    config: state.config,
+    customHeads: state.customHeads,
+    claims: state.claims.slice(0, 30)
+  };
+}
+
+function handleExpenseClaimHeadAdd_(payload) {
+  const headName = ecClean_(payload && (payload.headName || payload.name));
+  if (!headName) {
+    return {
+      ok: false,
+      code: 'VALIDATION_ERROR',
+      message: 'Expense head name is required.'
+    };
+  }
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const ss = getPfSpreadsheet_();
+    const sh = getOrCreateExpenseClaimSheet_(ss);
+    const state = ecReadState_(sh);
+    const exists = state.customHeads.some(function (h) {
+      return h.toLowerCase() === headName.toLowerCase();
+    });
+    if (!exists) {
+      state.customHeads.push(headName);
+      ecWriteState_(sh, state);
+    }
+    return {
+      ok: true,
+      tabName: sh.getName(),
+      customHeads: state.customHeads,
+      message: exists
+        ? 'Expense head already saved.'
+        : 'Saved "' + headName + '" to ' + sh.getName() + '.'
+    };
+  } finally {
+    try { lock.releaseLock(); } catch (_) {}
+  }
+}
+
+function handleExpenseClaimSave_(payload) {
+  const p = payload && typeof payload === 'object' ? payload : {};
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const ss = getPfSpreadsheet_();
+    const sh = getOrCreateExpenseClaimSheet_(ss);
+    const state = ecReadState_(sh);
+
+    const cfgIn = p.config && typeof p.config === 'object' ? p.config : p;
+    const branch = ecClean_(cfgIn.branch);
+    const name = ecClean_(cfgIn.name);
+    const designation = ecClean_(cfgIn.designation);
+    const department = ecClean_(cfgIn.department);
+    const defaultCostCentre = ecClean_(cfgIn.defaultCostCentre);
+    const submittedDate = ecClean_(p.submittedDate || p.billTo || p.docDate);
+
+    if (branch) state.config.branch = branch;
+    if (name) state.config.name = name;
+    if (designation) state.config.designation = designation;
+    if (department) state.config.department = department;
+    if (defaultCostCentre) state.config.defaultCostCentre = defaultCostCentre;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(submittedDate)) {
+      state.config.lastSubmissionDate = submittedDate;
+    }
+
+    const headSeen = {};
+    state.customHeads.forEach(function (h) {
+      headSeen[h.toLowerCase()] = true;
+    });
+    const newHeads = Array.isArray(p.customHeads) ? p.customHeads : [];
+    newHeads.forEach(function (rawH) {
+      const h = ecClean_(rawH);
+      if (h && !headSeen[h.toLowerCase()]) {
+        headSeen[h.toLowerCase()] = true;
+        state.customHeads.push(h);
+      }
+    });
+
+    const saveClaim = p.saveClaim !== false;
+    let claimId = '';
+    if (saveClaim && Array.isArray(p.items)) {
+      const cleanItems = [];
+      let total = 0;
+      for (let i = 0; i < p.items.length; i++) {
+        const it = p.items[i] || {};
+        const desc = ecClean_(it.description);
+        const amt = Number(String(it.amount == null ? '' : it.amount).replace(/[^0-9.-]/g, '')) || 0;
+        if (!desc || amt <= 0) continue;
+        cleanItems.push({
+          sl: cleanItems.length + 1,
+          itemDate: ecClean_(it.itemDate),
+          description: desc,
+          costCentre: ecClean_(it.costCentre) || state.config.defaultCostCentre || 'MSD',
+          amount: Math.round(amt * 100) / 100
+        });
+        total += amt;
+      }
+
+      if (cleanItems.length > 0) {
+        const now = new Date();
+        const nowStr = Utilities.formatDate(now, ATT_CONFIG.TIMEZONE, 'dd-MMM-yyyy, hh:mm a');
+        const datePart = (/^\d{4}-\d{2}-\d{2}$/.test(submittedDate) ? submittedDate : Utilities.formatDate(now, ATT_CONFIG.TIMEZONE, 'yyyy-MM-dd')).replace(/-/g, '');
+        let seq = 1;
+        state.claims.forEach(function (c) {
+          if (String(c.id || '').indexOf('EC-' + datePart + '-') === 0) {
+            const m = String(c.id).match(/(\d+)$/);
+            if (m) {
+              const n = parseInt(m[1], 10);
+              if (isFinite(n) && n >= seq) seq = n + 1;
+            }
+          }
+        });
+        claimId = 'EC-' + datePart + '-' + String(seq).padStart(3, '0');
+        state.claims.unshift({
+          id: claimId,
+          submittedDate: /^\d{4}-\d{2}-\d{2}$/.test(submittedDate)
+            ? submittedDate
+            : Utilities.formatDate(now, ATT_CONFIG.TIMEZONE, 'yyyy-MM-dd'),
+          periodMonth: ecClean_(p.periodMonth),
+          billFrom: ecClean_(p.billFrom),
+          billTo: ecClean_(p.billTo),
+          branch: state.config.branch,
+          name: state.config.name,
+          designation: state.config.designation,
+          department: state.config.department,
+          defaultCostCentre: state.config.defaultCostCentre,
+          totalAmount: Math.round(total * 100) / 100,
+          items: cleanItems,
+          updatedAt: nowStr
+        });
+      }
+    }
+
+    ecWriteState_(sh, state);
+    return {
+      ok: true,
+      tabName: sh.getName(),
+      claimId: claimId,
+      config: state.config,
+      customHeads: state.customHeads,
+      claims: state.claims.slice(0, 30),
+      message: claimId
+        ? 'Saved claim ' + claimId + ' to "' + sh.getName() + '".'
+        : 'Saved defaults and expense heads to "' + sh.getName() + '".'
+    };
+  } finally {
+    try { lock.releaseLock(); } catch (_) {}
+  }
+}
+
