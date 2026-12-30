@@ -35,6 +35,50 @@ const FIN_EXP_STANDARD_HEADS = [
   'Fixed Line Voice Network Exp.-D-GS'
 ];
 
+function getExpenseHeadIconSvg(name) {
+  const s = cleanVal(name).toLowerCase();
+  if (s.includes('repair')) {
+    return '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>';
+  }
+  if (s.includes('print') || s.includes('stationer')) {
+    return '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>';
+  }
+  if (s.includes('fuel') || s.includes('diesel') || s.includes('petrol') || s.includes('oil')) {
+    return '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="22" x2="15" y2="22"/><line x1="4" y1="9" x2="14" y2="9"/><path d="M14 22V4a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v18"/><path d="M14 13h2a2 2 0 0 1 2 2v2a2 2 0 0 0 2 2h0a2 2 0 0 0 2-2V9.83a2 2 0 0 0-.59-1.42L18 5"/></svg>';
+  }
+  if (s.includes('postage') || s.includes('courier') || s.includes('mail')) {
+    return '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>';
+  }
+  if (s.includes('entertain') || s.includes('food') || s.includes('tea')) {
+    return '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><line x1="6" y1="2" x2="6" y2="4"/><line x1="10" y1="2" x2="10" y2="4"/><line x1="14" y1="2" x2="14" y2="4"/></svg>';
+  }
+  if (s.includes('vehicle') || s.includes('car') || s.includes('bike')) {
+    return '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/></svg>';
+  }
+  if (s.includes('welfare') || s.includes('staff')) {
+    return '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>';
+  }
+  if (s.includes('electric') || s.includes('water') || s.includes('utility')) {
+    return '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>';
+  }
+  if (s.includes('toll') || s.includes('parking')) {
+    return '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/></svg>';
+  }
+  if (s.includes('voice') || s.includes('phone') || s.includes('network') || s.includes('internet')) {
+    return '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg>';
+  }
+  return '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41 13.42 20.58a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82Z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>';
+}
+
+function formatDateMini(iso) {
+  const s = cleanVal(iso);
+  if (!s) return 'Set date';
+  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return s;
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  return `${Number(m[3])} ${months[Number(m[2]) - 1] || m[2]}`;
+}
+
 const finState = {
   initialized: false,
   mode: 'imprest', // 'imprest' | 'expense'
@@ -770,10 +814,8 @@ function syncBillFromHint() {
     return;
   }
   const lastSubmit = getLastExpenseSubmissionDate();
-  hint.textContent = lastSubmit
-    ? `Last submitted: ${formatDateDisplay(lastSubmit)}`
-    : 'No prior submission saved yet';
-  hint.classList.remove('hidden');
+  hint.textContent = lastSubmit ? `Last: ${formatDateMini(lastSubmit)}` : '';
+  hint.classList.toggle('hidden', !lastSubmit);
 }
 
 function syncExpenseDetailsSummary() {
@@ -815,14 +857,15 @@ function syncExpenseDetailsVisibility() {
 function syncModeChrome() {
   const e = finState.els;
   const isExpense = finState.mode === 'expense';
+  if (e.panel) e.panel.classList.toggle('is-expense-mode', isExpense);
   if (e.formTitle) {
     e.formTitle.textContent = isExpense
-      ? tr('fin.expense.formTitle', 'Expense Claim (A4)')
+      ? tr('fin.expense.formTitle', 'Expense Claim')
       : tr('fin.imprest.formTitle', 'Imprest Requisition (A4)');
   }
   if (e.formSub) {
     e.formSub.textContent = isExpense
-      ? tr('fin.expense.formSub', 'Enter amounts for applicable heads; skipped heads are omitted automatically.')
+      ? 'Enter amounts only — blank or 0 heads are skipped'
       : tr('fin.imprest.formSub', 'Request branch imprest funds with itemized breakdown and export A4 PDF.');
   }
 
@@ -882,13 +925,11 @@ function syncModeChrome() {
   }
   if (e.itemsHeading) {
     e.itemsHeading.textContent = isExpense
-      ? 'Expense Heads (blank / 0 skipped)'
+      ? 'Expense Heads'
       : tr('fin.imprest.lbl.items', 'Requisition Items');
   }
-  if (e.addRowBtn) {
-    e.addRowBtn.textContent = isExpense
-      ? '+ New Head'
-      : tr('fin.addRowBtn', '+ Add Row');
+  if (e.addRowLbl) {
+    e.addRowLbl.textContent = isExpense ? 'New Head' : 'Add Row';
   }
 
   if (e.sheet) e.sheet.classList.toggle('is-expense-sheet', isExpense);
@@ -933,36 +974,38 @@ function renderItemsEditor() {
       const row = document.createElement('div');
       row.className = `fin-item-row is-expense-head${isIncluded ? ' is-included' : ''}`;
 
-      const head = document.createElement('div');
-      head.className = 'fin-item-row-head';
+      const mainLine = document.createElement('div');
+      mainLine.className = 'fin-exp-row-main';
 
-      const titleWrap = document.createElement('div');
-      titleWrap.className = 'fin-exp-head-title-wrap';
+      const iconWrap = document.createElement('span');
+      iconWrap.className = 'fin-exp-head-icon';
+      iconWrap.setAttribute('aria-hidden', 'true');
+      iconWrap.innerHTML = getExpenseHeadIconSvg(item.description);
+      mainLine.appendChild(iconWrap);
 
-      const badge = document.createElement('span');
-      badge.className = `fin-exp-head-status${isIncluded ? ' is-included' : ''}`;
-      badge.textContent = isIncluded ? 'Included' : 'Skip';
+      const info = document.createElement('div');
+      info.className = 'fin-exp-head-info';
 
       const isLockedLabel = item.isStandard || item.isSavedCustom;
       if (isLockedLabel) {
         const label = document.createElement('span');
         label.className = 'fin-exp-head-label';
         label.textContent = item.description;
-        titleWrap.appendChild(label);
+        label.title = item.description;
+        info.appendChild(label);
       } else {
         const customInput = document.createElement('input');
         customInput.type = 'text';
         customInput.className = 'cc-input fin-item-custom-desc';
-        customInput.placeholder = 'New expense head (saved permanently)';
+        customInput.placeholder = 'New head name...';
         customInput.setAttribute('list', 'fin-expense-accounts-list');
         customInput.value = item.description || '';
         customInput.setAttribute('aria-label', `New expense head ${idx + 1}`);
         customInput.addEventListener('input', () => {
           item.description = customInput.value;
+          iconWrap.innerHTML = getExpenseHeadIconSvg(item.description);
           const active = cleanVal(item.description) !== '' && parseAmount(item.amount) > 0;
           row.classList.toggle('is-included', active);
-          badge.classList.toggle('is-included', active);
-          badge.textContent = active ? 'Included' : 'Skip';
           saveDraft();
           renderSheet();
         });
@@ -972,11 +1015,47 @@ function renderItemsEditor() {
             persistCustomHeadToSheet(nm);
           }
         });
-        titleWrap.appendChild(customInput);
+        info.appendChild(customInput);
       }
 
-      head.appendChild(titleWrap);
-      head.appendChild(badge);
+      const metaChip = document.createElement('button');
+      metaChip.type = 'button';
+      metaChip.className = 'fin-exp-meta-chip';
+      metaChip.innerHTML = '<svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/></svg>';
+      const metaText = document.createElement('span');
+      metaChip.appendChild(metaText);
+      const updateMetaChipText = () => {
+        const ccTxt = cleanVal(item.costCentre) || cleanVal(finState.draft?.defaultCostCentre) || FIN_EXP_DEFAULT_CC;
+        metaText.textContent = `${formatDateMini(item.itemDate)} · ${ccTxt}`;
+      };
+      updateMetaChipText();
+      info.appendChild(metaChip);
+      mainLine.appendChild(info);
+
+      const amtWrap = document.createElement('div');
+      amtWrap.className = 'fin-exp-amt-wrap';
+      const prefix = document.createElement('span');
+      prefix.className = 'fin-exp-amt-prefix';
+      prefix.textContent = '৳';
+      const amtInput = document.createElement('input');
+      amtInput.type = 'number';
+      amtInput.inputMode = 'decimal';
+      amtInput.step = 'any';
+      amtInput.min = '0';
+      amtInput.className = 'cc-input fin-exp-amt-input';
+      amtInput.placeholder = '0';
+      amtInput.value = item.amount || '';
+      amtInput.setAttribute('aria-label', `Amount for ${item.description || 'head ' + (idx + 1)}`);
+      amtInput.addEventListener('input', () => {
+        item.amount = amtInput.value;
+        const active = cleanVal(item.description) !== '' && parseAmount(item.amount) > 0;
+        row.classList.toggle('is-included', active);
+        saveDraft();
+        renderSheet();
+      });
+      amtWrap.appendChild(prefix);
+      amtWrap.appendChild(amtInput);
+      mainLine.appendChild(amtWrap);
 
       if (!item.isStandard && !item.isSavedCustom) {
         const rmBtn = document.createElement('button');
@@ -990,12 +1069,13 @@ function renderItemsEditor() {
           renderItemsEditor();
           renderSheet();
         });
-        head.appendChild(rmBtn);
+        mainLine.appendChild(rmBtn);
       }
-      row.appendChild(head);
 
-      const grid = document.createElement('div');
-      grid.className = 'fin-exp-head-fields';
+      row.appendChild(mainLine);
+
+      const extra = document.createElement('div');
+      extra.className = 'fin-exp-row-extra hidden';
 
       const dateInput = document.createElement('input');
       dateInput.type = 'date';
@@ -1004,45 +1084,31 @@ function renderItemsEditor() {
       dateInput.setAttribute('aria-label', `Date for ${item.description || 'head ' + (idx + 1)}`);
       dateInput.addEventListener('input', () => {
         item.itemDate = dateInput.value;
+        updateMetaChipText();
         saveDraft();
         renderSheet();
       });
-      grid.appendChild(dateInput);
 
       const ccInput = document.createElement('input');
       ccInput.type = 'text';
       ccInput.className = 'cc-input fin-item-ref';
-      ccInput.placeholder = 'CC';
+      ccInput.placeholder = 'Cost Centre';
       ccInput.value = item.costCentre || '';
       ccInput.setAttribute('aria-label', `Cost Centre for ${item.description || 'head ' + (idx + 1)}`);
       ccInput.addEventListener('input', () => {
         item.costCentre = ccInput.value;
+        updateMetaChipText();
         saveDraft();
         renderSheet();
       });
-      grid.appendChild(ccInput);
 
-      const amtInput = document.createElement('input');
-      amtInput.type = 'number';
-      amtInput.inputMode = 'decimal';
-      amtInput.step = 'any';
-      amtInput.min = '0';
-      amtInput.className = 'cc-input fin-item-amt';
-      amtInput.placeholder = 'Amount (0 = skip)';
-      amtInput.value = item.amount || '';
-      amtInput.setAttribute('aria-label', `Amount for ${item.description || 'head ' + (idx + 1)}`);
-      amtInput.addEventListener('input', () => {
-        item.amount = amtInput.value;
-        const active = cleanVal(item.description) !== '' && parseAmount(item.amount) > 0;
-        row.classList.toggle('is-included', active);
-        badge.classList.toggle('is-included', active);
-        badge.textContent = active ? 'Included' : 'Skip';
-        saveDraft();
-        renderSheet();
+      metaChip.addEventListener('click', () => {
+        extra.classList.toggle('hidden');
       });
-      grid.appendChild(amtInput);
 
-      row.appendChild(grid);
+      extra.appendChild(dateInput);
+      extra.appendChild(ccInput);
+      row.appendChild(extra);
       container.appendChild(row);
       return;
     }
@@ -1562,6 +1628,7 @@ export function initFinanceModule(deps = {}) {
     itemsHeading: $('fin-items-heading'),
     itemsList: $('fin-items-list'),
     addRowBtn: $('fin-add-row-btn'),
+    addRowLbl: $('fin-add-row-lbl'),
     liveTotalLbl: $('fin-live-total-lbl'),
     liveTotalVal: $('fin-live-total-val'),
     clearBtn: $('fin-clear-btn'),

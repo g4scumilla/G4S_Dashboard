@@ -9877,13 +9877,21 @@ Best regards,</textarea>
 
               <div class="cc-workspace">
                 <section class="ata-card cc-form-card cc-nonprint" aria-label="Finance Form">
-                  <div class="cc-card-head">
-                    <div>
-                      <h3 id="fin-form-title" class="cc-card-title" data-i18n="fin.imprest.formTitle">Imprest Requisition (A4)</h3>
-                      <p id="fin-form-sub" class="cc-card-sub" data-i18n="fin.imprest.formSub">Request branch imprest funds with itemized breakdown and export A4 PDF.</p>
+                  <div class="cc-card-head fin-form-head">
+                    <div class="fin-form-head-left">
+                      <span class="fin-head-icon-badge" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M8 7h8"/><path d="M8 11h8"/><path d="M8 15h5"/></svg>
+                      </span>
+                      <div class="fin-form-head-copy">
+                        <h3 id="fin-form-title" class="cc-card-title" data-i18n="fin.imprest.formTitle">Imprest Requisition (A4)</h3>
+                        <p id="fin-form-sub" class="cc-card-sub" data-i18n="fin.imprest.formSub">Request branch imprest funds with itemized breakdown and export A4 PDF.</p>
+                      </div>
                     </div>
                     <div class="fin-form-top-actions">
-                      <button type="button" id="fin-clear-btn" class="btn btn-mint-outline btn-compact cc-clear-btn" data-i18n="cc.clearBtn">Clear</button>
+                      <button type="button" id="fin-clear-btn" class="btn btn-mint-outline btn-compact cc-clear-btn fin-icon-btn">
+                        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+                        <span data-i18n="cc.clearBtn">Clear</span>
+                      </button>
                     </div>
                   </div>
 
@@ -9895,45 +9903,66 @@ Best regards,</textarea>
                       aria-expanded="false"
                       aria-controls="fin-branch-wrap fin-name-wrap fin-desig-wrap fin-dept-wrap fin-cost-centre-wrap"
                     >
+                      <span class="fin-exp-details-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                      </span>
                       <span class="fin-exp-details-copy">
-                        <span class="fin-exp-details-title">Branch &amp; Claimant Details</span>
+                        <span class="fin-exp-details-title">Branch &amp; Claimant</span>
                         <span id="fin-exp-details-summary" class="fin-exp-details-summary">Cumilla Branch · Abdullahil Kuafi · Operations Officer · MSD</span>
                       </span>
                       <span class="fin-exp-details-action">
                         <span id="fin-exp-details-action-lbl">Edit</span>
-                        <svg class="fin-exp-details-chevron" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                        <svg class="fin-exp-details-chevron" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
                       </span>
                     </button>
                   </div>
 
-                  <div class="cc-form-grid">
+                  <div class="cc-form-grid fin-form-grid">
                     <div id="fin-ref-wrap" class="cc-field">
                       <label id="fin-ref-label" for="fin-ref-input" class="cc-label" data-i18n="fin.imprest.lbl.refNo">Requisition No.</label>
                       <input id="fin-ref-input" type="text" class="cc-input" placeholder="e.g. IR-2026-001" />
                     </div>
                     <div id="fin-branch-wrap" class="cc-field hidden">
-                      <label for="fin-branch-input" class="cc-label" data-i18n="fin.expense.lbl.branch">Branch</label>
+                      <label for="fin-branch-input" class="cc-label fin-lbl-icon">
+                        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/></svg>
+                        <span data-i18n="fin.expense.lbl.branch">Branch</span>
+                      </label>
                       <input id="fin-branch-input" type="text" class="cc-input" value="Cumilla Branch" placeholder="Cumilla Branch" />
                     </div>
                     <div id="fin-period-wrap" class="cc-field hidden">
-                      <label for="fin-period-input" class="cc-label" data-i18n="fin.expense.lbl.period">For the Month of</label>
+                      <label for="fin-period-input" class="cc-label fin-lbl-icon">
+                        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                        <span data-i18n="fin.expense.lbl.period">For the Month of</span>
+                      </label>
                       <input id="fin-period-input" type="month" class="cc-input" />
                     </div>
                     <div id="fin-bill-from-wrap" class="cc-field hidden">
-                      <label for="fin-bill-from-input" class="cc-label" data-i18n="fin.expense.lbl.billFrom">Bill Duration From</label>
+                      <label for="fin-bill-from-input" class="cc-label fin-lbl-icon">
+                        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><path d="m9 16 2-2 4 4"/></svg>
+                        <span data-i18n="fin.expense.lbl.billFrom">Bill From</span>
+                        <span id="fin-bill-from-hint" class="fin-field-hint hidden"></span>
+                      </label>
                       <input id="fin-bill-from-input" type="date" class="cc-input" />
-                      <span id="fin-bill-from-hint" class="fin-field-hint hidden"></span>
                     </div>
                     <div id="fin-bill-to-wrap" class="cc-field hidden">
-                      <label for="fin-bill-to-input" class="cc-label" data-i18n="fin.expense.lbl.billTo">Bill Duration To</label>
+                      <label for="fin-bill-to-input" class="cc-label fin-lbl-icon">
+                        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><path d="m9 16 2 2 4-4"/></svg>
+                        <span data-i18n="fin.expense.lbl.billTo">Bill To</span>
+                      </label>
                       <input id="fin-bill-to-input" type="date" class="cc-input" />
                     </div>
                     <div class="cc-field">
-                      <label id="fin-date-label" for="fin-date-input" class="cc-label" data-i18n="fin.lbl.date">Date</label>
+                      <label for="fin-date-input" class="cc-label fin-lbl-icon">
+                        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                        <span id="fin-date-label" data-i18n="fin.lbl.date">Date</span>
+                      </label>
                       <input id="fin-date-input" type="date" class="cc-input" />
                     </div>
                     <div id="fin-name-wrap" class="cc-field">
-                      <label id="fin-name-label" for="fin-name-input" class="cc-label" data-i18n="fin.imprest.lbl.name">Applicant Name</label>
+                      <label for="fin-name-input" class="cc-label fin-lbl-icon">
+                        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M20 21a8 8 0 1 0-16 0"/></svg>
+                        <span id="fin-name-label" data-i18n="fin.imprest.lbl.name">Applicant Name</span>
+                      </label>
                       <input id="fin-name-input" type="text" class="cc-input" placeholder="Full Name" />
                     </div>
                     <div id="fin-clock-wrap" class="cc-field">
@@ -9941,7 +9970,10 @@ Best regards,</textarea>
                       <input id="fin-clock-input" type="text" inputmode="numeric" pattern="[0-9]*" class="cc-input" placeholder="e.g. 29123" />
                     </div>
                     <div id="fin-desig-wrap" class="cc-field">
-                      <label for="fin-desig-input" class="cc-label" data-i18n="fin.lbl.designation">Designation</label>
+                      <label for="fin-desig-input" class="cc-label fin-lbl-icon">
+                        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>
+                        <span data-i18n="fin.lbl.designation">Designation</span>
+                      </label>
                       <input id="fin-desig-input" type="text" class="cc-input" placeholder="e.g. Operations Officer" />
                     </div>
                     <div id="fin-mobile-wrap" class="cc-field">
@@ -9949,11 +9981,17 @@ Best regards,</textarea>
                       <input id="fin-mobile-input" type="tel" class="cc-input" placeholder="01XXXXXXXXX" />
                     </div>
                     <div id="fin-dept-wrap" class="cc-field">
-                      <label id="fin-dept-label" for="fin-dept-input" class="cc-label" data-i18n="fin.lbl.dept">Department / Zone</label>
+                      <label for="fin-dept-input" class="cc-label fin-lbl-icon">
+                        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+                        <span id="fin-dept-label" data-i18n="fin.lbl.dept">Department / Zone</span>
+                      </label>
                       <input id="fin-dept-input" type="text" class="cc-input" value="Cumilla Branch" placeholder="Cumilla Branch" />
                     </div>
                     <div id="fin-cost-centre-wrap" class="cc-field hidden">
-                      <label for="fin-cost-centre-input" class="cc-label" data-i18n="fin.expense.lbl.costCentre">Default Cost Centre</label>
+                      <label for="fin-cost-centre-input" class="cc-label fin-lbl-icon">
+                        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M20.59 13.41 13.42 20.58a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82Z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
+                        <span data-i18n="fin.expense.lbl.costCentre">Cost Centre</span>
+                      </label>
                       <input id="fin-cost-centre-input" type="text" class="cc-input" value="MSD" placeholder="e.g. MSD" />
                     </div>
                     <div id="fin-payment-wrap" class="cc-field">
@@ -9992,14 +10030,23 @@ Best regards,</textarea>
                   <!-- Dynamic Line Items -->
                   <div class="fin-items-section">
                     <div class="fin-items-head">
-                      <span id="fin-items-heading" class="cc-label" data-i18n="fin.imprest.lbl.items">Requisition Items</span>
-                      <button type="button" id="fin-add-row-btn" class="btn btn-mint-outline btn-compact cc-clear-btn" data-i18n="fin.addRowBtn">+ Add Row</button>
+                      <span class="fin-items-title-wrap">
+                        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+                        <span id="fin-items-heading" class="cc-label" data-i18n="fin.imprest.lbl.items">Requisition Items</span>
+                      </span>
+                      <button type="button" id="fin-add-row-btn" class="btn btn-mint-outline btn-compact cc-clear-btn fin-icon-btn">
+                        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                        <span id="fin-add-row-lbl" data-i18n="fin.addRowBtn">Add Row</span>
+                      </button>
                     </div>
                     <div id="fin-items-list" class="fin-items-list"></div>
                   </div>
 
                   <div class="fin-live-total-bar">
-                    <span id="fin-live-total-lbl" class="fin-live-total-lbl">Total Requisition</span>
+                    <span class="fin-total-left">
+                      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+                      <span id="fin-live-total-lbl" class="fin-live-total-lbl">Total Requisition</span>
+                    </span>
                     <strong id="fin-live-total-val" class="fin-live-total-val">৳ 0</strong>
                   </div>
 
