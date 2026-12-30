@@ -455,6 +455,60 @@ function ensureBrimpMounted(targetPage = 'dashboard-page') {
   }
 }
 
+let nidStudioMounted = false;
+let nidStudioMountPromise = null;
+
+function renderNidStudioLoadErrorState(container) {
+  if (!container) return;
+  container.innerHTML =
+    '<div role="alert" style="margin:28px auto;max-width:400px;padding:20px 18px;border-radius:14px;border:1px solid #bfdbfe;background:#ffffff;color:#0f172a;text-align:center;">' +
+    '<h3 style="margin:0 0 6px;font-size:15px;font-weight:800;">Could not load NID Studio BD</h3>' +
+    '<p style="margin:0 0 14px;font-size:12.5px;color:#475569;">Please retry or reload the app to fetch the latest module.</p>' +
+    '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">' +
+    '<button type="button" id="nid-studio-retry-load-btn" style="padding:8px 16px;border-radius:10px;border:none;background:#2563eb;color:#fff;font-size:13px;font-weight:700;cursor:pointer;">Retry</button>' +
+    '<button type="button" id="nid-studio-reload-app-btn" style="padding:8px 16px;border-radius:10px;border:1px solid #bfdbfe;background:#eff6ff;color:#0f172a;font-size:13px;font-weight:700;cursor:pointer;">Reload App</button>' +
+    '</div></div>';
+  const retryBtn = document.getElementById('nid-studio-retry-load-btn');
+  if (retryBtn) {
+    retryBtn.addEventListener('click', () => {
+      container.innerHTML = '';
+      ensureNidStudioMounted();
+    });
+  }
+  const reloadBtn = document.getElementById('nid-studio-reload-app-btn');
+  if (reloadBtn) {
+    reloadBtn.addEventListener('click', () => window.location.reload());
+  }
+}
+
+function ensureNidStudioMounted() {
+  const container = document.getElementById('nid-studio-react-root');
+  if (!container || nidStudioMounted) return;
+  if (!nidStudioMountPromise) {
+    container.innerHTML =
+      '<div role="status" aria-live="polite" style="margin:28px auto;max-width:360px;padding:22px 16px;text-align:center;color:#2563eb;font-size:13px;font-weight:700;">' +
+      '<div style="width:28px;height:28px;margin:0 auto 10px;border-radius:999px;border:3px solid rgba(37,99,235,0.2);border-top-color:#2563eb;animation:g4sPreSpin 0.8s linear infinite;"></div>' +
+      '<span>Loading NID Studio BD...</span>' +
+      '</div>';
+    nidStudioMountPromise = import('./src/nidStudio/mountNidStudio.tsx')
+      .then((mod) => {
+        if (mod && typeof mod.mountNidStudioApp === 'function') {
+          container.innerHTML = '';
+          mod.mountNidStudioApp(container);
+          nidStudioMounted = true;
+        } else {
+          nidStudioMountPromise = null;
+          renderNidStudioLoadErrorState(container);
+        }
+      })
+      .catch((err) => {
+        nidStudioMountPromise = null;
+        console.error('Failed to load NID Studio BD module:', err);
+        renderNidStudioLoadErrorState(container);
+      });
+  }
+}
+
 const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwBMnDoMwWe6hfbB-pCsxMgfk-TZDI1yXfxovpT9VSoF4gteW5HxNx0j_T30m7pxtisKA/exec';
 
 const STORAGE_URL_KEY = 'g4s_pf_apps_script_url';
@@ -571,6 +625,9 @@ const els = {
   toolsBrimpLink: document.getElementById('tools-brimp-link'),
   toolsBrimpView: document.getElementById('tools-brimp-view'),
   toolsBrimpBackBtn: document.getElementById('brimp-back-btn'),
+  toolsNidStudioLink: document.getElementById('tools-nid-studio-link'),
+  toolsNidStudioView: document.getElementById('tools-nid-studio-view'),
+  toolsNidStudioBackBtn: document.getElementById('nid-studio-back-btn'),
   toolsFaqLink: document.getElementById('tools-faq-link'),
   toolsFaqView: document.getElementById('tools-faq-view'),
   toolsFaqBackBtn: document.getElementById('tools-faq-back-btn'),
@@ -2330,6 +2387,22 @@ function initToolsMenu() {
 
   if (els.toolsMushakBackBtn) {
     els.toolsMushakBackBtn.addEventListener('click', (event) => {
+      event.preventDefault();
+      navigateToHash('#tools');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  if (els.toolsNidStudioLink) {
+    els.toolsNidStudioLink.addEventListener('click', (event) => {
+      event.preventDefault();
+      navigateToHash('#tools-nid-studio');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  if (els.toolsNidStudioBackBtn) {
+    els.toolsNidStudioBackBtn.addEventListener('click', (event) => {
       event.preventDefault();
       navigateToHash('#tools');
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -5237,6 +5310,7 @@ function canGoBackInPortal() {
     hash === '#tools-script-runner' ||
     hash === '#tools-sheet-tabs' ||
     hash === '#tools-mushak-challan' ||
+    hash === '#tools-nid-studio' ||
     hash === '#tools-pdf-upload' ||
     hash === '#tools-deadlines' ||
     hash === '#tools-guard-info' ||
@@ -5518,6 +5592,7 @@ function handleNavBack() {
     hash === '#tools-script-runner' ||
     hash === '#tools-sheet-tabs' ||
     hash === '#tools-mushak-challan' ||
+    hash === '#tools-nid-studio' ||
     hash === '#tools-pdf-upload' ||
     hash === '#tools-deadlines' ||
     hash === '#tools-guard-info' ||
@@ -5632,6 +5707,7 @@ function syncMobileBottomNav(hash) {
     normalized === '#tools-script-runner' ||
     normalized === '#tools-sheet-tabs' ||
     normalized === '#tools-mushak-challan' ||
+    normalized === '#tools-nid-studio' ||
     normalized === '#tools-pdf-upload' ||
     normalized === '#tools-deadlines' ||
     normalized === '#tools-guard-info' ||
@@ -6350,6 +6426,7 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
       hash === '#tools-script-runner' ||
       hash === '#tools-sheet-tabs' ||
       hash === '#tools-mushak-challan' ||
+      hash === '#tools-nid-studio' ||
       hash === '#tools-pdf-upload' ||
       hash === '#tools-deadlines' ||
       hash === '#tools-guard-info' ||
@@ -6386,6 +6463,7 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
       hash === '#tools-script-runner' ||
       hash === '#tools-sheet-tabs' ||
       hash === '#tools-mushak-challan' ||
+      hash === '#tools-nid-studio' ||
       hash === '#tools-pdf-upload' ||
       hash === '#tools-deadlines' ||
       isBackupRouteHash(hash))
@@ -6429,6 +6507,7 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
     hash === '#tools-script-runner' ||
     hash === '#tools-sheet-tabs' ||
     hash === '#tools-mushak-challan' ||
+    hash === '#tools-nid-studio' ||
     hash === '#tools-pdf-upload' ||
     hash === '#tools-deadlines' ||
     hash === '#tools-guard-info' ||
@@ -6483,6 +6562,7 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
       hash === '#tools-script-runner' ||
       hash === '#tools-sheet-tabs' ||
       hash === '#tools-mushak-challan' ||
+      hash === '#tools-nid-studio' ||
       hash === '#tools-pdf-upload' ||
       hash === '#tools-deadlines' ||
       hash === '#tools-guard-info' ||
@@ -6515,6 +6595,7 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
   hideElement(els.toolsApplicationsView);
   hideElement(els.toolsFinanceView);
   hideElement(els.toolsBrimpView);
+  hideElement(els.toolsNidStudioView);
   hideElement(els.toolsScriptRunnerView);
   hideElement(els.toolsSheetTabsView);
   hideElement(els.toolsMushakView);
@@ -6667,6 +6748,11 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
     window.dispatchEvent(new CustomEvent('g4s:open-mushak-challan'));
     activeViewEl = els.toolsMushakView;
     activeRouteKey = `mushak-challan:${devOn ? 'dev' : 'guest'}`;
+  } else if (hash === '#tools-nid-studio') {
+    showElement(els.toolsNidStudioView);
+    ensureNidStudioMounted();
+    activeViewEl = els.toolsNidStudioView;
+    activeRouteKey = `nid-studio:${devOn ? 'dev' : 'guest'}`;
   } else if (hash === '#tools-pdf-upload') {
     showElement(els.toolsPdfUploadView);
     window.dispatchEvent(new CustomEvent('g4s:open-pdf-upload'));

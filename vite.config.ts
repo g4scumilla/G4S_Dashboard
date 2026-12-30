@@ -36,6 +36,9 @@ export default defineConfig(() => {
         '@': path.resolve(__dirname, '.'),
       },
     },
+    optimizeDeps: {
+      include: ['react', 'react-dom/client', 'html2canvas', 'lucide-react'],
+    },
     server: {
       host: '0.0.0.0',
       port: 3000,
