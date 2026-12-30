@@ -34113,20 +34113,19 @@ html.dark #tools-finance-view .fin-total-left {
   }
 }
 
-/* ChromeOS / Desktop side-by-side workspace: sticky compact form + live A4 sheet */
+/* ChromeOS / Desktop side-by-side workspace: free-flowing form + live A4 sheet */
 @media (min-width: 1024px) {
   body[data-platform="other"] #tools-finance-view #fin-doc-panel .cc-workspace {
     display: grid;
-    grid-template-columns: minmax(350px, 415px) minmax(0, 1fr);
+    grid-template-columns: minmax(360px, 430px) minmax(0, 1fr);
     gap: 14px;
     align-items: start;
   }
   body[data-platform="other"] #tools-finance-view #fin-doc-panel .cc-form-card {
-    position: sticky;
-    top: 72px;
-    max-height: calc(100dvh - 88px);
-    overflow-y: auto;
-    overscroll-behavior: contain;
+    position: static;
+    max-height: none;
+    overflow: visible;
+    overscroll-behavior: auto;
   }
   body[data-platform="other"] #tools-finance-view #fin-doc-panel .cc-preview-panel {
     min-width: 0;
