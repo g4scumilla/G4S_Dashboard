@@ -6042,13 +6042,13 @@ function syncAppAuthChrome(anyLoggedIn) {
     els.toolsPfExportLink.classList.toggle('hidden', officerOnly);
   }
   if (els.toolsFinanceLink) {
-    els.toolsFinanceLink.classList.toggle('hidden', officerOnly);
+    els.toolsFinanceLink.classList.toggle('hidden', nonDev);
   }
   if (els.toolsClearanceCertLink) {
     els.toolsClearanceCertLink.classList.toggle('hidden', officerOnly);
   }
   if (els.toolsFinanceRecruitmentLink) {
-    els.toolsFinanceRecruitmentLink.classList.toggle('hidden', officerOnly);
+    els.toolsFinanceRecruitmentLink.classList.toggle('hidden', nonDev);
   }
   const toolsFilterAdminTab = document.getElementById('tools-filter-admin-tab');
   if (toolsFilterAdminTab) {
@@ -6439,6 +6439,8 @@ function syncToolsRoute({ suppressGuestNotice = false } = {}) {
       hash === '#tools-notifications' ||
       hash === '#tools-masterlogs' ||
       hash === '#tools-limitations' ||
+      hash === '#tools-recruitment-bill' ||
+      isFinanceRouteHash(hash) ||
       hash === '#tools-script-runner' ||
       hash === '#tools-sheet-tabs' ||
       hash === '#tools-mushak-challan' ||
