@@ -85,6 +85,7 @@ const finState = {
   expDetailsExpanded: false,
   billFromEditedManually: false,
   detailsEditedManually: false,
+  exportFormat: 'pdf', // 'pdf' (auto default) | 'sheet'
   pdfBusy: false,
   savingSheet: false,
   sheetSyncLoaded: false,
@@ -698,9 +699,12 @@ async function saveExpenseClaimToSheet({ saveClaim = true, silent = false } = {}
   const customHeads = getAllKnownCustomHeads(d.items);
   saveCustomHeadsList(customHeads);
 
-  const submitDate = isValidIsoDate(d.billTo) ? cleanVal(d.billTo) : getTodayIso();
-  if (saveClaim && includedItems.length > 0) {
-    saveLastExpenseSubmissionDate(submitDate);
+  const today = getTodayIso();
+  const hasClaimItems = Boolean(saveClaim && includedItems.length > 0);
+  const lastSubmitDate = isValidIsoDate(d.billTo) ? cleanVal(d.billTo) : today;
+  const signatureDate = isValidIsoDate(d.docDate) ? cleanVal(d.docDate) : today;
+  if (hasClaimItems) {
+    saveLastExpenseSubmissionDate(lastSubmitDate);
     syncBillFromHint();
   }
 
@@ -721,11 +725,13 @@ async function saveExpenseClaimToSheet({ saveClaim = true, silent = false } = {}
   try {
     const res = await api.callApi(api.url, {
       action: 'expenseclaimsave',
-      saveClaim: Boolean(saveClaim && includedItems.length > 0),
-      submittedDate: submitDate,
-      periodMonth: d.periodMonth,
-      billFrom: d.billFrom,
-      billTo: d.billTo,
+      saveClaim: hasClaimItems,
+      submittedDate: today,
+      lastSubmissionDate: hasClaimItems ? lastSubmitDate : '',
+      signatureDate,
+      periodMonth: cleanVal(d.periodMonth),
+      billFrom: cleanVal(d.billFrom),
+      billTo: cleanVal(d.billTo),
       config: {
         branch: cleanVal(d.branch) || FIN_EXP_DEFAULT_BRANCH,
         name: cleanVal(d.name) || FIN_EXP_DEFAULT_NAME,
@@ -735,7 +741,7 @@ async function saveExpenseClaimToSheet({ saveClaim = true, silent = false } = {}
       },
       customHeads,
       items: includedItems.map((it) => ({
-        itemDate: cleanVal(it.itemDate),
+        itemDate: cleanVal(it.itemDate) || lastSubmitDate,
         description: cleanVal(it.description),
         costCentre: cleanVal(it.costCentre) || cleanVal(d.defaultCostCentre) || FIN_EXP_DEFAULT_CC,
         amount: parseAmount(it.amount)
@@ -880,9 +886,11 @@ function syncModeChrome() {
   if (e.advanceWrap) e.advanceWrap.classList.add('hidden');
   if (e.purposeWrap) e.purposeWrap.classList.toggle('hidden', isExpense);
 
-  // Show "Save" (to Sheet) button only for Expense Claim
+  // Show Export options (PDF auto / Sheet) and "Save" (to Sheet) button only for Expense Claim
+  if (e.exportOptWrap) e.exportOptWrap.classList.toggle('hidden', !isExpense);
   if (e.saveSheetBtn) e.saveSheetBtn.classList.toggle('hidden', !isExpense);
   if (e.actionsBar) e.actionsBar.classList.toggle('is-three-cols', !isExpense);
+  syncExportOptionsUi();
 
   // Branch, Name, Designation, Department, Cost Centre are collapsible in Expense mode and always visible in Imprest mode
   syncExpenseDetailsVisibility();
@@ -1428,6 +1436,292 @@ function buildPdfFileName() {
   return `${prefix}_${slug}.pdf`;
 }
 
+function syncExportOptionsUi() {
+  const e = finState.els;
+  const isExpense = finState.mode === 'expense';
+  const fmt = isExpense && finState.exportFormat === 'sheet' ? 'sheet' : 'pdf';
+  if (e.exportOptBtns && e.exportOptBtns.length) {
+    e.exportOptBtns.forEach((btn) => {
+      const btnFmt = btn.getAttribute('data-fin-export') === 'sheet' ? 'sheet' : 'pdf';
+      const active = btnFmt === fmt;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+  }
+  if (e.saveSheetBtn) {
+    e.saveSheetBtn.title = 'Save claim and dates to Google Sheet';
+    e.saveSheetBtn.setAttribute('aria-label', 'Save claim and dates to Google Sheet');
+  }
+  if (e.pdfBtn) {
+    const dlLabel = isExpense && fmt === 'sheet' ? 'Download Sheet (.xlsx)' : 'Download A4 PDF';
+    e.pdfBtn.title = dlLabel;
+    e.pdfBtn.setAttribute('aria-label', dlLabel);
+  }
+  if (e.printBtn) {
+    e.printBtn.title = 'Print A4 layout';
+    e.printBtn.setAttribute('aria-label', 'Print A4 layout');
+  }
+  if (e.shareBtn) {
+    const shLabel = isExpense && fmt === 'sheet' ? 'Share Sheet (.xlsx)' : 'Share A4 PDF';
+    e.shareBtn.title = shLabel;
+    e.shareBtn.setAttribute('aria-label', shLabel);
+  }
+}
+
+function csvSafeText(val) {
+  const s = String(val == null ? '' : val);
+  const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
+
+function safeSheetText(val) {
+  const s = cleanVal(val);
+  return /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+}
+
+function buildExpenseSpreadsheetBlob() {
+  const d = finState.draft || createEmptyDraft('expense');
+  const includedItems = getIncludedExpenseItems(d.items);
+  const today = getTodayIso();
+  const signatureDate = isValidIsoDate(d.docDate) ? cleanVal(d.docDate) : today;
+  const periodMonth = cleanVal(d.periodMonth);
+  const billFrom = cleanVal(d.billFrom);
+  const billTo = cleanVal(d.billTo);
+  const branch = cleanVal(d.branch) || FIN_EXP_DEFAULT_BRANCH;
+  const name = cleanVal(d.name) || FIN_EXP_DEFAULT_NAME;
+  const designation = cleanVal(d.designation) || FIN_EXP_DEFAULT_DESIG;
+  const department = cleanVal(d.department) || FIN_EXP_DEFAULT_DEPT;
+  const defaultCc = cleanVal(d.defaultCostCentre) || FIN_EXP_DEFAULT_CC;
+  const total = Math.round(includedItems.reduce((sum, it) => sum + parseAmount(it.amount), 0) * 100) / 100;
+  const baseName = buildPdfFileName().replace(/\.pdf$/i, '');
+
+  const flatHeaders = [
+    'Record Type',
+    'Submitted Date',
+    'Signature Date',
+    'Month',
+    'Bill From',
+    'Bill To',
+    'Branch',
+    'Claimant Name',
+    'Designation',
+    'Department',
+    'Cost Centre',
+    'Total Amount',
+    'Head Date',
+    'Head Name',
+    'Head Amount'
+  ];
+
+  const flatRows = [
+    [
+      'CLAIM',
+      today,
+      signatureDate,
+      periodMonth,
+      billFrom,
+      billTo,
+      safeSheetText(branch),
+      safeSheetText(name),
+      safeSheetText(designation),
+      safeSheetText(department),
+      safeSheetText(defaultCc),
+      total,
+      includedItems.length === 1 ? (cleanVal(includedItems[0].itemDate) || billTo || today) : '',
+      includedItems.length === 1 ? safeSheetText(includedItems[0].description) : `${includedItems.length} heads`,
+      includedItems.length === 1 ? Math.round(parseAmount(includedItems[0].amount) * 100) / 100 : ''
+    ]
+  ];
+  includedItems.forEach((it) => {
+    flatRows.push([
+      'CLAIM_ITEM',
+      today,
+      signatureDate,
+      periodMonth,
+      billFrom,
+      billTo,
+      safeSheetText(branch),
+      safeSheetText(name),
+      safeSheetText(designation),
+      safeSheetText(department),
+      safeSheetText(cleanVal(it.costCentre) || defaultCc),
+      '',
+      cleanVal(it.itemDate) || billTo || today,
+      safeSheetText(it.description),
+      Math.round(parseAmount(it.amount) * 100) / 100
+    ]);
+  });
+
+  const XLSX = typeof window !== 'undefined' ? window.XLSX : null;
+  if (XLSX && XLSX.utils && typeof XLSX.utils.aoa_to_sheet === 'function' && typeof XLSX.write === 'function') {
+    const summaryAoa = [
+      ['G4S Secure Solutions Bangladesh (P) Ltd. — Expense Claim'],
+      [],
+      ['Branch', safeSheetText(branch), '', 'Submitted Date', today],
+      ['Claimant Name', safeSheetText(name), '', 'Signature Date', signatureDate],
+      ['Designation', safeSheetText(designation), '', 'For the Month', periodMonth],
+      ['Department', safeSheetText(department), '', 'Bill From', billFrom],
+      ['Cost Centre', safeSheetText(defaultCc), '', 'Bill To', billTo],
+      [],
+      ['Sl', 'Head Date', 'Expense Head', 'Cost Centre', 'Amount (BDT)']
+    ];
+    includedItems.forEach((it, idx) => {
+      summaryAoa.push([
+        idx + 1,
+        cleanVal(it.itemDate) || billTo || today,
+        safeSheetText(it.description),
+        safeSheetText(cleanVal(it.costCentre) || defaultCc),
+        Math.round(parseAmount(it.amount) * 100) / 100
+      ]);
+    });
+    summaryAoa.push(['', '', 'Total Claim Amount', '', total]);
+
+    const wb = XLSX.utils.book_new();
+    const wsSummary = XLSX.utils.aoa_to_sheet(summaryAoa);
+    wsSummary['!cols'] = [{ wch: 18 }, { wch: 24 }, { wch: 30 }, { wch: 16 }, { wch: 16 }];
+    wsSummary['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 4 } }];
+
+    const setStyle = (ws, ref, style) => {
+      if (ws[ref]) ws[ref].s = style;
+    };
+    setStyle(wsSummary, 'A1', {
+      font: { name: 'Calibri', sz: 13, bold: true, color: { rgb: 'FFFFFF' } },
+      fill: { fgColor: { rgb: '047857' } },
+      alignment: { horizontal: 'center', vertical: 'center' }
+    });
+    ['A9', 'B9', 'C9', 'D9', 'E9'].forEach((ref) => {
+      setStyle(wsSummary, ref, {
+        font: { name: 'Calibri', sz: 10.5, bold: true, color: { rgb: 'FFFFFF' } },
+        fill: { fgColor: { rgb: '059669' } },
+        alignment: { horizontal: ref === 'E9' ? 'right' : 'left', vertical: 'center' }
+      });
+    });
+    for (let r = 0; r < includedItems.length; r++) {
+      const cell = wsSummary[`E${10 + r}`];
+      if (cell) cell.z = '#,##0.00';
+    }
+    const totalRowNum = 10 + includedItems.length;
+    const totalCell = wsSummary[`E${totalRowNum}`];
+    if (totalCell) {
+      totalCell.z = '#,##0.00';
+      totalCell.s = { font: { name: 'Calibri', sz: 11, bold: true }, alignment: { horizontal: 'right' } };
+    }
+    setStyle(wsSummary, `C${totalRowNum}`, { font: { name: 'Calibri', sz: 11, bold: true } });
+
+    const wsFlat = XLSX.utils.aoa_to_sheet([flatHeaders, ...flatRows]);
+    wsFlat['!cols'] = [
+      { wch: 12 }, { wch: 14 }, { wch: 14 }, { wch: 11 }, { wch: 12 }, { wch: 12 },
+      { wch: 16 }, { wch: 20 }, { wch: 18 }, { wch: 12 }, { wch: 12 }, { wch: 13 },
+      { wch: 12 }, { wch: 26 }, { wch: 13 }
+    ];
+    for (let c = 0; c < flatHeaders.length; c++) {
+      const ref = XLSX.utils.encode_cell({ r: 0, c });
+      setStyle(wsFlat, ref, {
+        font: { name: 'Calibri', sz: 10, bold: true, color: { rgb: 'FFFFFF' } },
+        fill: { fgColor: { rgb: '047857' } },
+        alignment: { horizontal: 'left', vertical: 'center' }
+      });
+    }
+    for (let r = 1; r <= flatRows.length; r++) {
+      const cTotal = wsFlat[XLSX.utils.encode_cell({ r, c: 11 })];
+      const cHeadAmt = wsFlat[XLSX.utils.encode_cell({ r, c: 14 })];
+      if (cTotal && typeof cTotal.v === 'number') cTotal.z = '#,##0.00';
+      if (cHeadAmt && typeof cHeadAmt.v === 'number') cHeadAmt.z = '#,##0.00';
+    }
+
+    XLSX.utils.book_append_sheet(wb, wsSummary, 'Expense Claim');
+    XLSX.utils.book_append_sheet(wb, wsFlat, 'Dates & Data');
+    const out = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+    return {
+      blob: new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
+      fileName: `${baseName}.xlsx`,
+      mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      total,
+      count: includedItems.length
+    };
+  }
+
+  // Fallback: UTF-8 BOM CSV if SheetJS hasn't loaded yet
+  const lines = [
+    flatHeaders.map(csvSafeText).join(','),
+    ...flatRows.map((row) =>
+      row.map((val) => (typeof val === 'number' ? val.toFixed(2) : csvSafeText(val))).join(',')
+    )
+  ];
+  return {
+    blob: new Blob([`\uFEFF${lines.join('\r\n')}`], { type: 'text/csv;charset=utf-8;' }),
+    fileName: `${baseName}.csv`,
+    mimeType: 'text/csv;charset=utf-8;',
+    total,
+    count: includedItems.length
+  };
+}
+
+async function exportExpenseSheet(mode = 'download') {
+  if (finState.mode !== 'expense' || !finState.draft || finState.pdfBusy) return;
+  const includedItems = getIncludedExpenseItems(finState.draft.items);
+  if (includedItems.length === 0) {
+    showBanner('info', 'Enter an amount for at least one expense head before exporting.', { autoMs: 3000 });
+    return;
+  }
+
+  finState.pdfBusy = true;
+  if (finState.els.saveSheetBtn) finState.els.saveSheetBtn.disabled = true;
+  if (finState.els.pdfBtn) finState.els.pdfBtn.disabled = true;
+  if (finState.els.shareBtn) finState.els.shareBtn.disabled = true;
+  showBanner('info', mode === 'share' ? 'Preparing spreadsheet to share...' : 'Preparing spreadsheet...');
+
+  try {
+    const { blob, fileName, mimeType, total, count } = buildExpenseSpreadsheetBlob();
+    const pdfProg = window.G4SPdfProgress;
+    if (pdfProg && typeof pdfProg.deliverFile === 'function') {
+      await pdfProg.deliverFile({
+        mode,
+        blob,
+        fileName,
+        mimeType,
+        title: 'Expense Claim Sheet',
+        text: `${fileName} (${count} heads — BDT ${formatMoney(total)})`
+      });
+    } else {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+    }
+
+    markExpenseSubmittedIfApplicable();
+    saveExpenseClaimToSheet({ saveClaim: true, silent: true });
+    showBanner('success', `Sheet ready: ${fileName}`, { autoMs: 3200 });
+
+    if (typeof finState.deps.recordMasterlog === 'function') {
+      finState.deps.recordMasterlog({
+        category: 'operations',
+        module: 'Finance · Expense Claim',
+        action: mode === 'share' ? 'Share Sheet Export' : 'Download Sheet Export',
+        status: 'success',
+        target: finState.draft.branch || finState.draft.name || 'Branch',
+        details: `${mode === 'share' ? 'Shared' : 'Downloaded'} ${fileName} (BDT ${formatMoney(total)})`
+      });
+    }
+  } catch (err) {
+    if (err && err.name === 'AbortError') {
+      showBanner('', '');
+      return;
+    }
+    showBanner('error', 'Could not export spreadsheet. Please try Save or PDF.', { autoMs: 3800 });
+  } finally {
+    finState.pdfBusy = false;
+    if (finState.els.saveSheetBtn) finState.els.saveSheetBtn.disabled = false;
+    if (finState.els.pdfBtn) finState.els.pdfBtn.disabled = false;
+    if (finState.els.shareBtn) finState.els.shareBtn.disabled = false;
+  }
+}
+
 async function downloadPdf(mode = 'download') {
   const sheet = finState.els.sheet;
   if (!sheet || finState.pdfBusy) return;
@@ -1559,6 +1853,7 @@ async function downloadPdf(mode = 'download') {
 function openFinanceMode(nextMode) {
   const mode = nextMode === 'expense' ? 'expense' : 'imprest';
   finState.mode = mode;
+  finState.exportFormat = 'pdf'; // PDF (auto) default
   finState.expDetailsExpanded = false;
   finState.billFromEditedManually = false;
   finState.detailsEditedManually = false;
@@ -1632,6 +1927,8 @@ export function initFinanceModule(deps = {}) {
     liveTotalLbl: $('fin-live-total-lbl'),
     liveTotalVal: $('fin-live-total-val'),
     clearBtn: $('fin-clear-btn'),
+    exportOptWrap: $('fin-export-opt-wrap'),
+    exportOptBtns: Array.from(document.querySelectorAll('#fin-export-opt-wrap [data-fin-export]')),
     actionsBar: document.querySelector('#fin-doc-panel .fin-actions-bar'),
     saveSheetBtn: $('fin-save-sheet-btn'),
     shareBtn: $('fin-share-btn'),
@@ -1794,14 +2091,39 @@ export function initFinanceModule(deps = {}) {
   }
 
   if (finState.els.clearBtn) finState.els.clearBtn.addEventListener('click', resetForm);
+  if (finState.els.exportOptBtns && finState.els.exportOptBtns.length) {
+    finState.els.exportOptBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextFmt = btn.getAttribute('data-fin-export') === 'sheet' ? 'sheet' : 'pdf';
+        finState.exportFormat = nextFmt;
+        syncExportOptionsUi();
+      });
+    });
+  }
   if (finState.els.saveSheetBtn) {
     finState.els.saveSheetBtn.addEventListener('click', () => {
       saveExpenseClaimToSheet({ saveClaim: true, silent: false });
     });
   }
-  if (finState.els.shareBtn) finState.els.shareBtn.addEventListener('click', () => downloadPdf('share'));
+  if (finState.els.pdfBtn) {
+    finState.els.pdfBtn.addEventListener('click', () => {
+      if (finState.mode === 'expense' && finState.exportFormat === 'sheet') {
+        exportExpenseSheet('download');
+      } else {
+        downloadPdf('download');
+      }
+    });
+  }
   if (finState.els.printBtn) finState.els.printBtn.addEventListener('click', triggerPrint);
-  if (finState.els.pdfBtn) finState.els.pdfBtn.addEventListener('click', () => downloadPdf('download'));
+  if (finState.els.shareBtn) {
+    finState.els.shareBtn.addEventListener('click', () => {
+      if (finState.mode === 'expense' && finState.exportFormat === 'sheet') {
+        exportExpenseSheet('share');
+      } else {
+        downloadPdf('share');
+      }
+    });
+  }
 
   window.addEventListener('g4s:open-finance-doc', (ev) => {
     const mode = ev && ev.detail ? ev.detail.mode : 'imprest';

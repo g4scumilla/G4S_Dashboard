@@ -33959,6 +33959,83 @@ html.dark #tools-finance-view .fin-total-left {
   padding: 10px 8px;
 }
 
+/* Compact Export options selector: PDF (auto) vs Sheet */
+#tools-finance-view .fin-export-opt-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  margin-top: 8px;
+  background: #f8fafc;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 10px;
+}
+
+#tools-finance-view .fin-export-opt-wrap.hidden {
+  display: none;
+}
+
+#tools-finance-view .fin-export-opt-lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #334155;
+  white-space: nowrap;
+}
+
+#tools-finance-view .fin-export-opt-lbl svg {
+  color: #059669;
+  flex-shrink: 0;
+}
+
+#tools-finance-view .fin-export-seg {
+  display: inline-grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px;
+  padding: 2px;
+  background: #ffffff;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 8px;
+  min-width: 196px;
+}
+
+#tools-finance-view .fin-export-seg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 29px;
+  padding: 4px 9px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #475569;
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+#tools-finance-view .fin-export-seg-btn:hover {
+  color: #0f172a;
+  background: #f1f5f9;
+}
+
+#tools-finance-view .fin-export-seg-btn.is-active {
+  background: #059669;
+  color: #ffffff;
+  box-shadow: 0 1px 2px rgba(5, 150, 105, 0.25);
+}
+
+#tools-finance-view .fin-export-seg-btn:focus-visible {
+  outline: 2px solid #059669;
+  outline-offset: 1px;
+}
+
 /* Android & ChromeOS responsive Expense Claim layout */
 #tools-finance-view .fin-actions-bar {
   display: grid;
@@ -34006,6 +34083,17 @@ html.dark #tools-finance-view .fin-total-left {
   }
   #tools-finance-view .fin-exp-details-toggle {
     min-height: 42px;
+  }
+  #tools-finance-view .fin-export-opt-wrap {
+    padding: 6px 8px;
+  }
+  #tools-finance-view .fin-export-seg {
+    flex: 1;
+    max-width: 230px;
+  }
+  #tools-finance-view .fin-export-seg-btn {
+    min-height: 36px;
+    font-size: 0.76rem;
   }
   #tools-finance-view .fin-actions-bar {
     grid-template-columns: repeat(2, minmax(0, 1fr));
